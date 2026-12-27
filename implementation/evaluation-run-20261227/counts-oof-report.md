@@ -4,19 +4,19 @@
 
 ## Objective
 
-Determine and execute earlier-fold out-of-fold non-shooting count-head (OREB/DREB/AST/STL/BLK/TOV) evaluations for folds 1-4 using `data/eval/20261227/v2-diagnostic-full` (pit-ml-features-2) and the read-only database reference. The dataset lacks corrected inputProvenance; the corrected `fit-counts-oof` path was therefore not used, and the legacy `ml_counts` fold APIs were used instead.
+Determine and execute earlier-fold out-of-fold non-shooting count-head (OREB/DREB/AST/STL/BLK/TOV) evaluations for folds 1-6 using `data/eval/20261227/v2-diagnostic-full` (pit-ml-features-2) and the read-only database reference. The dataset lacks corrected inputProvenance; the corrected `fit-counts-oof` path was therefore not used, and the legacy `ml_counts` fold APIs were used instead.
 
 ## Exact command
 
 ```bash
-cd /home/aether/Documents/fantasy/fantasy-projections && PYTHONDONTWRITEBYTECODE=1 /home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python implementation/scripts/eval_counts_oof_v2.py --input data/eval/20261227/v2-diagnostic-full --output-dir data/eval/20261227/counts-oof --folds 1,2,3,4 --draw-count 320 --scoring primary --exposure-dir data/eval/20261227/minutes-oof --report implementation/evaluation-run-20261227/counts-oof-report.md --resume --include-diagnostic
+cd /home/aether/Documents/fantasy/fantasy-projections && PYTHONDONTWRITEBYTECODE=1 /home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python implementation/scripts/eval_counts_oof_v2.py --input data/eval/20261227/v2-diagnostic-full --output-dir data/eval/20261227/counts-oof --folds 1,2,3,4,5,6 --draw-count 320 --scoring primary --exposure-dir data/eval/20261227/minutes-oof --report implementation/evaluation-run-20261227/counts-oof-report.md --resume --include-diagnostic
 ```
 
 Interpreter: `/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python`
 
 ## Fold protocol and counts
 
-Static fit cutoff = earliest validation ORIGIN minus 1 microsecond; training labels are capped at the prior UTC date. The legacy `trainEnd` is recorded but not used for fitting.
+Effective static fit cutoff = the earlier of earliest validation ORIGIN minus 1 microsecond and legacy `trainEnd` end-of-day minus 1 microsecond; training labels are capped at the cutoff date minus 1 UTC day. Folds 1-4, fold 6 and the diagnostic block are origin-bound; fold 5 is legacy-trainEnd-bound (2026-09-30T23:59:59.999999Z, training targetDate <= 2026-09-29, matching minutes-oof).
 
 | Fold | Legacy trainEnd | Earliest validation origin | Static fit cutoff | Max training targetDate | Val cases | Legacy train cases | Static train cases | Excluded from legacy | Played train rows | Evaluated played cases | Exposure |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -24,8 +24,10 @@ Static fit cutoff = earliest validation ORIGIN minus 1 microsecond; training lab
 | 2 | 2026-01-28 | 2026-01-22T12:00:00+00:00 | 2026-01-22T11:59:59.999999+00:00 | 2026-01-21 | 13167 | 55197 | 51195 | 4002 | 42750 | 10926 | minutes_oof_explicit_shared_exposure_fixture |
 | 3 | 2026-02-25 | 2026-02-19T12:00:00+00:00 | 2026-02-19T11:59:59.999999+00:00 | 2026-02-18 | 17025 | 68364 | 63978 | 4386 | 53310 | 13989 | minutes_oof_explicit_shared_exposure_fixture |
 | 4 | 2026-03-25 | 2026-03-19T12:00:00+00:00 | 2026-03-19T11:59:59.999999+00:00 | 2026-03-18 | 11112 | 85389 | 81084 | 4305 | 67437 | 9018 | minutes_oof_explicit_shared_exposure_fixture |
+| 5 | 2026-09-30 | 2026-10-13T12:00:00+00:00 | 2026-09-30T23:59:59.999999+00:00 | 2026-09-29 | 6660 | 96501 | 96501 | 0 | 79947 | 4593 | minutes_oof_explicit_shared_exposure_fixture |
+| 6 | 2026-10-28 | 2026-10-22T12:00:00+00:00 | 2026-10-22T11:59:59.999999+00:00 | 2026-10-21 | 18387 | 103161 | 97956 | 5205 | 80913 | 15591 | minutes_oof_explicit_shared_exposure_fixture |
 
-Validation windows are unchanged: fold 1 2026-01-01..2026-01-28, fold 2 2026-01-29..2026-02-25, fold 3 2026-02-26..2026-03-25, fold 4 2026-03-26..2026-04-30.
+Validation windows are unchanged: fold 1 2026-01-01..2026-01-28, fold 2 2026-01-29..2026-02-25, fold 3 2026-02-26..2026-03-25, fold 4 2026-03-26..2026-04-30, fold 5 2026-10-01..2026-10-28, fold 6 2026-10-29..2026-11-30.
 
 ### Separate reserved_diagnostic block (already-inspected development diagnostic)
 
@@ -37,7 +39,7 @@ This block is kept separate from folds 1-6: targetDate 2026-12-01..2026-12-15, s
 
 ## Count-head evaluation
 
-Each fold fits the module default boosted Poisson HistGradientBoosting per-minute rate heads on the static earlier slice only. Dispersion remains at the module default Poisson (`inf`) because legacy tuning uses folds 5-6 (future for folds 1-4). Role-pooled and historical count baselines are fitted on the same static earlier slice for comparison. All metrics use verified-played, positive-minute, canonical-box validation rows with case weights.
+Each fold fits the module default boosted Poisson HistGradientBoosting per-minute rate heads on the static earlier slice only. Dispersion remains at the module default Poisson (`inf`) because legacy tuning uses folds 5-6 (future for folds 1-4 and includes/future for folds 5-6). Role-pooled and historical count baselines are fitted on the same static earlier slice for comparison. All metrics use verified-played, positive-minute, canonical-box validation rows with case weights.
 
 | Fold | Scope | Model | Cases | Observed mean | Predicted mean | Bias | MAE | CRPS | Log score |
 |---|---|---|---|---|---|---|---|---|---|
@@ -113,6 +115,42 @@ Each fold fits the module default boosted Poisson HistGradientBoosting per-minut
 | 4 | tov | boosted count candidate | 9018 | 1.2475 | 1.2310 | -0.0165 | 0.9110 | 0.6005 | -1.3860 |
 | 4 | tov | role-pooled baseline | 9018 | 1.2475 | 1.2361 | -0.0114 | 0.9799 | 0.6429 | -1.4379 |
 | 4 | tov | historical baseline | 9018 | 1.2475 | 1.2331 | -0.0144 | 0.9755 | 0.6392 | -1.4308 |
+| 5 | oreb | boosted count candidate | 4593 | 1.0823 | 1.1210 | 0.0387 | 0.9285 | 0.5991 | -1.3408 |
+| 5 | oreb | role-pooled baseline | 4593 | 1.0823 | 1.0545 | -0.0278 | 0.9879 | 0.6656 | -1.4617 |
+| 5 | oreb | historical baseline | 4593 | 1.0823 | 1.0934 | 0.0111 | 0.9935 | 0.6562 | -1.4220 |
+| 5 | dreb | boosted count candidate | 4593 | 2.8805 | 3.4221 | 0.5416 | 1.7718 | 1.1808 | -2.0362 |
+| 5 | dreb | role-pooled baseline | 4593 | 2.8805 | 2.9997 | 0.1192 | 1.8924 | 1.3035 | -2.1551 |
+| 5 | dreb | historical baseline | 4593 | 2.8805 | 3.0278 | 0.1473 | 1.8999 | 1.2829 | -2.0973 |
+| 5 | ast | boosted count candidate | 4593 | 2.3129 | 2.7387 | 0.4258 | 1.5071 | 1.0000 | -1.8369 |
+| 5 | ast | role-pooled baseline | 4593 | 2.3129 | 2.4748 | 0.1619 | 1.7608 | 1.1998 | -2.0417 |
+| 5 | ast | historical baseline | 4593 | 2.3129 | 2.4723 | 0.1595 | 1.7433 | 1.1516 | -1.9279 |
+| 5 | stl | boosted count candidate | 4593 | 0.7812 | 0.7875 | 0.0063 | 0.7502 | 0.4698 | -1.1613 |
+| 5 | stl | role-pooled baseline | 4593 | 0.7812 | 0.7797 | -0.0015 | 0.7592 | 0.4793 | -1.1807 |
+| 5 | stl | historical baseline | 4593 | 0.7812 | 0.7915 | 0.0103 | 0.7599 | 0.4791 | -1.1769 |
+| 5 | blk | boosted count candidate | 4593 | 0.4605 | 0.5546 | 0.0942 | 0.5837 | 0.3241 | -0.8483 |
+| 5 | blk | role-pooled baseline | 4593 | 0.4605 | 0.4492 | -0.0113 | 0.6184 | 0.3503 | -0.9208 |
+| 5 | blk | historical baseline | 4593 | 0.4605 | 0.4648 | 0.0044 | 0.6262 | 0.3473 | -0.8980 |
+| 5 | tov | boosted count candidate | 4593 | 1.3952 | 1.3496 | -0.0455 | 1.0419 | 0.6953 | -1.5067 |
+| 5 | tov | role-pooled baseline | 4593 | 1.3952 | 1.2758 | -0.1193 | 1.1088 | 0.7474 | -1.5806 |
+| 5 | tov | historical baseline | 4593 | 1.3952 | 1.2678 | -0.1274 | 1.1044 | 0.7427 | -1.5609 |
+| 6 | oreb | boosted count candidate | 15591 | 1.0770 | 1.1950 | 0.1180 | 0.9150 | 0.5830 | -1.3154 |
+| 6 | oreb | role-pooled baseline | 15591 | 1.0770 | 1.0849 | 0.0079 | 1.0132 | 0.6741 | -1.4712 |
+| 6 | oreb | historical baseline | 15591 | 1.0770 | 1.0959 | 0.0190 | 1.0097 | 0.6619 | -1.4170 |
+| 6 | dreb | boosted count candidate | 15591 | 2.8524 | 3.1526 | 0.3002 | 1.5763 | 1.0575 | -1.9359 |
+| 6 | dreb | role-pooled baseline | 15591 | 2.8524 | 3.0915 | 0.2391 | 1.8006 | 1.2239 | -2.0892 |
+| 6 | dreb | historical baseline | 15591 | 2.8524 | 3.1107 | 0.2583 | 1.8061 | 1.2074 | -2.0449 |
+| 6 | ast | boosted count candidate | 15591 | 2.3937 | 2.3844 | -0.0093 | 1.3955 | 0.9479 | -1.7854 |
+| 6 | ast | role-pooled baseline | 15591 | 2.3937 | 2.5524 | 0.1587 | 1.7053 | 1.1581 | -2.0029 |
+| 6 | ast | historical baseline | 15591 | 2.3937 | 2.5710 | 0.1773 | 1.6670 | 1.1023 | -1.8967 |
+| 6 | stl | boosted count candidate | 15591 | 0.7258 | 0.8288 | 0.1030 | 0.7269 | 0.4425 | -1.1118 |
+| 6 | stl | role-pooled baseline | 15591 | 0.7258 | 0.8030 | 0.0772 | 0.7286 | 0.4506 | -1.1246 |
+| 6 | stl | historical baseline | 15591 | 0.7258 | 0.8071 | 0.0813 | 0.7285 | 0.4488 | -1.1232 |
+| 6 | blk | boosted count candidate | 15591 | 0.4337 | 0.4716 | 0.0379 | 0.5169 | 0.2910 | -0.7955 |
+| 6 | blk | role-pooled baseline | 15591 | 0.4337 | 0.4635 | 0.0298 | 0.5911 | 0.3276 | -0.8799 |
+| 6 | blk | historical baseline | 15591 | 0.4337 | 0.4702 | 0.0365 | 0.5963 | 0.3241 | -0.8639 |
+| 6 | tov | boosted count candidate | 15591 | 1.2632 | 1.3569 | 0.0936 | 0.9135 | 0.5885 | -1.3678 |
+| 6 | tov | role-pooled baseline | 15591 | 1.2632 | 1.3108 | 0.0476 | 0.9796 | 0.6378 | -1.4328 |
+| 6 | tov | historical baseline | 15591 | 1.2632 | 1.3099 | 0.0467 | 0.9706 | 0.6317 | -1.4236 |
 
 ### reserved_diagnostic count-head metrics (already-inspected development diagnostic, not confirmatory)
 
@@ -139,11 +177,11 @@ Each fold fits the module default boosted Poisson HistGradientBoosting per-minut
 
 ## Exposure dependency
 
-Preferred exposure artifact: `data/eval/20261227/minutes-oof`. Per-fold exposure kind used: 1=minutes_oof_explicit_shared_exposure_fixture, 2=minutes_oof_explicit_shared_exposure_fixture, 3=minutes_oof_explicit_shared_exposure_fixture, 4=minutes_oof_explicit_shared_exposure_fixture, 0=minutes_oof_explicit_shared_exposure_fixture.
+Preferred exposure artifact: `data/eval/20261227/minutes-oof`. Per-fold exposure kind used: 1=minutes_oof_explicit_shared_exposure_fixture, 2=minutes_oof_explicit_shared_exposure_fixture, 3=minutes_oof_explicit_shared_exposure_fixture, 4=minutes_oof_explicit_shared_exposure_fixture, 5=minutes_oof_explicit_shared_exposure_fixture, 6=minutes_oof_explicit_shared_exposure_fixture, 0=minutes_oof_explicit_shared_exposure_fixture.
 
 `minutes-oof` exposure is consumed when the per-fold `minutes_predictions.npz` exists and is identity/seed/draw aligned. If it is absent, the counts module's explicit `generated_pregame_exposure_fallback_not_task4` is used only when allowed and is labelled in every per-fold summary and prediction array. The fallback is not a task-4 exposure artifact.
 
-minutes-oof NPZ arrays were initially float32 and were corrected to float64 during integration. Counts always recomputes `gameMinutes = regulationMinutes + overtimeMinutes` in float64 to satisfy the shared exposure validator, and records the per-fold maximum stored-game delta. Observed maxima: fold 1=0.0000, fold 2=0.0000, fold 3=0.0000, fold 4=0.0000, fold 0=0.0000. The delta is recorded in `fold_<n>/predictions_summary.json` and `metrics.json`.
+minutes-oof NPZ arrays were initially float32 and were corrected to float64 during integration. Counts always recomputes `gameMinutes = regulationMinutes + overtimeMinutes` in float64 to satisfy the shared exposure validator, and records the per-fold maximum stored-game delta. Observed maxima: fold 1=0.0000, fold 2=0.0000, fold 3=0.0000, fold 4=0.0000, fold 5=0.0000, fold 6=0.0000, fold 0=0.0000. The delta is recorded in `fold_<n>/predictions_summary.json` and `metrics.json`.
 
 ## Validation checks
 
@@ -151,6 +189,8 @@ minutes-oof NPZ arrays were initially float32 and were corrected to float64 duri
 - Fold 2: static cutoff precedes earliest validation origin; training/validation outcome IDs disjoint; no fit-manifest training outcome overlap; per-case sample predictions match the batch path; component outputs validate; all draw arrays finite, nonnegative, shape [N, 320], uint16; exposure case IDs, identity fields and case seeds align.
 - Fold 3: static cutoff precedes earliest validation origin; training/validation outcome IDs disjoint; no fit-manifest training outcome overlap; per-case sample predictions match the batch path; component outputs validate; all draw arrays finite, nonnegative, shape [N, 320], uint16; exposure case IDs, identity fields and case seeds align.
 - Fold 4: static cutoff precedes earliest validation origin; training/validation outcome IDs disjoint; no fit-manifest training outcome overlap; per-case sample predictions match the batch path; component outputs validate; all draw arrays finite, nonnegative, shape [N, 320], uint16; exposure case IDs, identity fields and case seeds align.
+- Fold 5: static cutoff precedes earliest validation origin; training/validation outcome IDs disjoint; no fit-manifest training outcome overlap; per-case sample predictions match the batch path; component outputs validate; all draw arrays finite, nonnegative, shape [N, 320], uint16; exposure case IDs, identity fields and case seeds align.
+- Fold 6: static cutoff precedes earliest validation origin; training/validation outcome IDs disjoint; no fit-manifest training outcome overlap; per-case sample predictions match the batch path; component outputs validate; all draw arrays finite, nonnegative, shape [N, 320], uint16; exposure case IDs, identity fields and case seeds align.
 - Fold 0: static cutoff precedes earliest validation origin; training/validation outcome IDs disjoint; no fit-manifest training outcome overlap; per-case sample predictions match the batch path; component outputs validate; all draw arrays finite, nonnegative, shape [N, 320], uint16; exposure case IDs, identity fields and case seeds align.
 
 ## Hashes and outputs
@@ -167,21 +207,27 @@ Dataset files and manifest: see `data/eval/20261227/counts-oof/manifest.json`.
 | fold 3 fit artifact manifest | `768f13e040ae4f99cc252ef4a27c381992d9615066266f54af355d1c24837564` |
 | fold 4 predictions NPZ | `e3a3a27288c345ecf2a8445bea6854dc07c22ff47a915e9a85a10b80de053cf5` |
 | fold 4 fit artifact manifest | `f162736a12a086c43d5500d981ae0ee29f7d88ceafd1408b4c5b7b6dad9cbfc7` |
+| fold 5 predictions NPZ | `11ce8323dabb5958b41011985da315d779821bb6ace481612e2ee68465aeb845` |
+| fold 5 fit artifact manifest | `10bbe1ef58feb7fe936e281e69f60760d60b85dd2f86168c6293ffdd1c766aeb` |
+| fold 6 predictions NPZ | `542d2680a79a82ccaac6216ef491fc09599e644d94c1c0f111c5403ca4957115` |
+| fold 6 fit artifact manifest | `f0c960463462450c78cd40d3514d8781fb35b03a8b9f1c1a32a6a64953dbacc4` |
 | reserved_diagnostic predictions NPZ | `9fa295494ba0f127842316534ca07a4cf94940426ce8dec42f9dbdbedd3c4ea3` |
 | reserved_diagnostic fit artifact manifest | `b66b618558964220c578ef42c8cdd31bb7cdd5e68bbfc865142402b6411d65c4` |
 
-Script: `/home/aether/Documents/fantasy/fantasy-projections/implementation/scripts/eval_counts_oof_v2.py` (SHA-256 `ebd99401fdec1db0b8898fb3178ff699fe4aa6972634967f81f0af546d98fa24`).
+Script: `/home/aether/Documents/fantasy/fantasy-projections/implementation/scripts/eval_counts_oof_v2.py` (SHA-256 `bd09a92489d99bf5fc0863ef370a5eb81142e6c8e1e4494714d8c3b2f303c485`).
 
 Run manifest: `data/eval/20261227/counts-oof/manifest.json`; checksums: `data/eval/20261227/counts-oof/SHA256SUMS.txt`.
 
 ## Timings
 
-- Dataset load: 42.4 s
-- Total: 47.5 s
+- Dataset load: 39.9 s
+- Total: 164.9 s
 - Fold 1: 51.3 s total; fit 19.7 s; baseline fit 1.8 s; per-stat prediction ast=3.0s, blk=2.8s, dreb=3.0s, oreb=2.9s, stl=2.7s, tov=2.8s
 - Fold 2: 55.4 s total; fit 22.9 s; baseline fit 6.3 s; per-stat prediction ast=2.5s, blk=2.2s, dreb=2.2s, oreb=1.9s, stl=2.3s, tov=2.7s
 - Fold 3: 53.2 s total; fit 23.2 s; baseline fit 2.5 s; per-stat prediction ast=2.4s, blk=2.1s, dreb=2.4s, oreb=2.3s, stl=2.2s, tov=2.2s
 - Fold 4: 49.6 s total; fit 26.6 s; baseline fit 4.3 s; per-stat prediction ast=1.4s, blk=1.2s, dreb=1.3s, oreb=1.3s, stl=1.3s, tov=1.3s
+- Fold 5: 52.9 s total; fit 31.9 s; baseline fit 4.9 s; per-stat prediction oreb=0.7s, dreb=0.8s, ast=0.8s, stl=0.7s, blk=0.7s, tov=0.7s
+- Fold 6: 67.2 s total; fit 32.4 s; baseline fit 3.8 s; per-stat prediction oreb=2.4s, dreb=2.6s, ast=2.6s, stl=2.4s, blk=2.4s, tov=2.4s
 - reserved_diagnostic: 84.7 s total; fit 53.9 s; baseline fit 6.6 s; per-stat prediction ast=1.2s, blk=0.8s, dreb=1.1s, oreb=1.0s, stl=0.9s, tov=1.2s
 
 ## Limitations and blockers
@@ -190,7 +236,7 @@ Run manifest: `data/eval/20261227/counts-oof/manifest.json`; checksums: `data/ev
 - the separate reserved_diagnostic block (targetDate 2026-12-01..2026-12-15, fit cutoff 2026-11-24T11:59:59.999999Z, training targetDate <= 2026-11-23) is an already-inspected development diagnostic, not an untouched holdout, and is kept out of folds 1-6
 - corrected fit-counts-oof path blocked on missing corrected inputProvenance and authoritative label known_from timestamps; legacy ml_counts fold APIs were used
 - HGB hyperparameters left at predeclared module defaults; no future-fold tuning was used
-- dispersion left at module default Poisson (shape inf) because legacy tune_count_heads uses folds 5-6 (future for folds 1-4) and earlier-OOF tuning requires authoritative label availability
+- dispersion left at module default Poisson (shape inf) because legacy tune_count_heads uses folds 5-6 (future for folds 1-4 and includes/future for folds 5-6) and earlier-OOF tuning requires authoritative label availability
 - training labels capped by targetDate only (one day before earliest validation origin); outcome revision known_from is absent/null
 - exposure is either the minutes-oof shared sampled exposure artifact or an explicitly labelled generated_pregame fallback; the fallback is not a task-4 exposure artifact
 - minutes-oof exposure arrays are stored as float32; counts reconciles gameMinutes = regulationMinutes + overtimeMinutes in float64 to satisfy the shared exposure contract (recorded max stored-game delta is per fold)

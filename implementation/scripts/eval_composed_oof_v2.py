@@ -223,6 +223,78 @@ class _MetricAccumulator:
         }
 
 
+def _accumulator_from_summary(summary, fold, outcome_ids):
+    """Reconstruct a weighted accumulator from a saved block metric summary."""
+    acc = _MetricAccumulator()
+    if not isinstance(summary, dict) or not summary.get("metrics"):
+        return acc
+    acc.cases = int(summary.get("cases", 0))
+    acc.weight_sum = float(summary.get("weightSum", 0.0))
+    acc.outcomes = {str(item) for item in outcome_ids}
+    acc.folds = {int(fold)}
+    for key, value in (summary.get("metrics") or {}).items():
+        if value is not None:
+            acc.sums[key] = float(value) * acc.weight_sum
+    brier = summary.get("strictBeatBrierByThreshold") or {}
+    brier_weight = summary.get("brierWeightSumByThreshold") or {}
+    for threshold in BRIER_THRESHOLDS:
+        probability = brier.get(str(threshold))
+        weight = float(brier_weight.get(str(threshold), 0.0))
+        if probability is not None:
+            acc.brier[threshold] = float(probability) * weight
+        acc.brier_weight[threshold] = weight
+    return acc
+
+
+def _load_existing_block(spec, args, *, load_arrays=False):
+    """Load an already-written composed block without rewriting any of it."""
+    out_dir = Path(args.output_root) / spec["dir"]
+    predictions_path = out_dir / "predictions.npz"
+    manifest_path = out_dir / "manifest.json"
+    metrics_path = out_dir / "metrics.json"
+    for path in (predictions_path, manifest_path, metrics_path):
+        if not path.exists():
+            raise FileNotFoundError(str(path))
+    manifest = _read_json(manifest_path)
+    metrics = _read_json(metrics_path)
+    arrays = None
+    if load_arrays:
+        with np.load(predictions_path, allow_pickle=False) as archive:
+            arrays = {key: archive[key] for key in archive.files}
+    if arrays is not None:
+        all_outcome_ids = np.asarray(arrays["outcomeIds"])
+        verified_ids = all_outcome_ids[
+            np.asarray(arrays["primaryMetricEligible"]).astype(bool)].tolist()
+        provisional_ids = all_outcome_ids[
+            np.asarray(arrays["provisionalMetricEligible"]).astype(
+                bool)].tolist()
+    else:
+        verified_ids = []
+        provisional_ids = []
+    acc_verified = _accumulator_from_summary(
+        metrics.get("primaryVerifiedDiscipline"), spec["fold"],
+        verified_ids)
+    acc_provisional = _accumulator_from_summary(
+        metrics.get("primaryProvisionalUnverifiedDiscipline"),
+        spec["fold"], provisional_ids)
+    return {
+        "spec": spec,
+        "arrays": arrays,
+        "manifest": manifest,
+        "metrics": metrics,
+        "accVerified": acc_verified,
+        "accProvisional": acc_provisional,
+        "predictionsInfo": _file_info(predictions_path),
+        "metricsInfo": _file_info(metrics_path),
+        "manifestInfo": _file_info(manifest_path),
+        "outDir": out_dir,
+        "timings": {
+            "blockTotal": float(
+                (manifest.get("timingsSeconds") or {}).get("blockTotal", 0.0)),
+        },
+    }
+
+
 def _block_specs(blocks):
     specs = []
     for block in blocks:
@@ -1326,6 +1398,9 @@ def _combine_blocks(block_results, args, *, name, is_diagnostic):
     predictions_path = out_dir / "predictions.npz"
     np.savez_compressed(predictions_path, **combined)
     predictions_info = _file_info(predictions_path)
+    included_folds = [int(item["spec"]["fold"]) for item in block_results]
+    fold_span = (f"folds_{min(included_folds)}_to_{max(included_folds)}"
+                 if included_folds else "folds")
     manifest = {
         "manifestVersion": COMPOSER_VERSION,
         "evidenceKind": EVIDENCE_KIND,
@@ -1337,9 +1412,9 @@ def _combine_blocks(block_results, args, *, name, is_diagnostic):
         "artifact": name,
         "blockType": ("reserved_diagnostic_already_inspected_development_"
                       "diagnostic_combined" if is_diagnostic else
-                      "rolling_oof_folds_1_to_4_combined"),
+                      f"rolling_oof_{fold_span}_combined"),
         "includedBlocks": [item["spec"]["block"] for item in block_results],
-        "includedFolds": [int(item["spec"]["fold"]) for item in block_results],
+        "includedFolds": included_folds,
         "diagnosticIncluded": bool(is_diagnostic),
         "caseCount": n_rows,
         "lineCount": int(combined["lineTable"].shape[0]),
@@ -1416,6 +1491,11 @@ def _row_metrics_table(summary):
 
 def _write_report(args, block_results, combined, diagnostic):
     lines = []
+    combined_label = "combined"
+    if combined is not None:
+        folds = combined["manifest"].get("includedFolds") or []
+        if folds:
+            combined_label = f"folds{min(folds)}-{max(folds)}"
     lines.append("# Composed box-score earlier-fold OOF diagnostic "
                  "(v2 dataset)")
     lines.append("")
@@ -1429,16 +1509,19 @@ def _write_report(args, block_results, combined, diagnostic):
     lines.append(f"- **Output root:** `{args.output_root}`")
     lines.append(f"- **Evidence label:** `{EVIDENCE_KIND}`")
     lines.append("")
-    lines.append("## Exact command")
+    lines.append("## Exact commands")
     lines.append("")
     command = shlex.join([str(args.python), *args.argv])
     lines.append("```bash")
-    lines.append(command)
+    history_commands = list(getattr(args, "history_command", None) or [])
+    for item in history_commands + [command]:
+        lines.append(item)
     lines.append("```")
     lines.append("")
-    lines.append("The pinned interpreter was "
-                 f"`{args.python}` with `PYTHONDONTWRITEBYTECODE=1` and "
-                 "thread limits `OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=2`.")
+    lines.append("Commands are listed in chronological order. The pinned "
+                 f"interpreter was `{args.python}` with "
+                 "`PYTHONDONTWRITEBYTECODE=1` and thread limits "
+                 "`OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=2`.")
     lines.append("")
     lines.append("## Composition method")
     lines.append("")
@@ -1548,7 +1631,7 @@ def _write_report(args, block_results, combined, diagnostic):
         mets = summary.get("metrics") or {}
         brier = summary.get("strictBeatBrierByThreshold") or {}
         lines.append(
-            f"| **folds1-4 pooled** | {summary['cases']} | "
+            f"| **{combined_label} pooled** | {summary['cases']} | "
             f"{summary['distinctOutcomes']} | "
             f"{mets.get('crps', float('nan')):.6f} | "
             f"{mets.get('coverage50', float('nan')):.6f} | "
@@ -1612,9 +1695,10 @@ def _write_report(args, block_results, combined, diagnostic):
                  "identities; primary and alternate scores are exact "
                  "`score_box_arrays` results; minute-weighted scores are "
                  "independently sampled against canonical rescoring.")
-    lines.append("- Folds 1-4 are pooled only with each other. The diagnostic "
-                 "block, when present, is stored separately and never mixed "
-                 "into folds 1-6 or into the folds 1-4 combined file.")
+    lines.append(f"- Rolling OOF folds {combined_label.replace('folds', '')} "
+                 "are pooled only with each other. The diagnostic block, when "
+                 "present, is stored separately and never mixed into the fold "
+                 "combined file.")
     lines.append("- v2-diagnostic-full is built from current final database "
                  "rows, has no corrected `inputProvenance`, and has no exact "
                  "outcome revision `known_from`; this is retrospective "
@@ -1635,7 +1719,7 @@ def _write_report(args, block_results, combined, diagnostic):
         lines.append(f"| {item['spec']['block']} | "
                      f"{item['timings']['blockTotal']:.3f} |")
     if combined is not None:
-        lines.append("| folds1-4 combined | "
+        lines.append(f"| {combined_label} combined | "
                      f"{combined['manifest']['timingsSeconds']['combineTotal']:.3f} |")
     lines.append("")
     lines.append("## Input hashes")
@@ -1712,6 +1796,18 @@ def _parse_args(argv):
     parser.add_argument("--include-diagnostic", action="store_true")
     parser.add_argument("--no-report", action="store_true")
     parser.add_argument("--no-combine", action="store_true")
+    parser.add_argument(
+        "--extend-existing", action="store_true",
+        help="compose only --folds and rebuild the combined folds artifact "
+             "from --combined-folds without rewriting existing block files")
+    parser.add_argument(
+        "--combined-folds", nargs="*", type=int, default=None,
+        help="folds included in the rebuilt combined artifact when "
+             "--extend-existing is used (default: 1..6)")
+    parser.add_argument(
+        "--history-command", action="append", default=[],
+        help="earlier exact command to include in the generated report "
+             "(may be repeated)")
     args = parser.parse_args(argv)
     args.python = sys.executable
     args.argv = [sys.argv[0], *argv]
@@ -1771,7 +1867,63 @@ def main(argv=None):
                           if item["spec"]["isDiagnostic"]]
     combined = None
     diagnostic_combined = None
-    if not args.no_combine:
+    report_blocks = results
+    if args.extend_existing:
+        combined_folds = (list(args.combined_folds)
+                          if args.combined_folds else list(range(1, 7)))
+        new_by_block = {item["spec"]["block"]: item for item in results}
+        combined_inputs = []
+        for fold in combined_folds:
+            block = f"fold_{int(fold)}"
+            spec = {"block": block, "dir": block, "fold": int(fold),
+                    "isDiagnostic": False,
+                    "label": f"rolling OOF fold {fold}"}
+            if block in new_by_block:
+                item = new_by_block[block]
+            else:
+                try:
+                    item = _load_existing_block(
+                        spec, args, load_arrays=True)
+                except Exception as error:
+                    failures.append({
+                        "block": block,
+                        "stage": "load_existing_for_combined",
+                        "error": f"{type(error).__name__}: {error}",
+                        "traceback": traceback.format_exc(),
+                    })
+                    continue
+            combined_inputs.append(item)
+        if "diagnostic" in new_by_block:
+            diagnostic_combined = new_by_block["diagnostic"]
+        elif (args.output_root / "diagnostic" / "manifest.json").exists():
+            diag_spec = {
+                "block": "diagnostic", "dir": "diagnostic", "fold": 0,
+                "isDiagnostic": True,
+                "label": "already-inspected development diagnostic",
+            }
+            try:
+                diagnostic_combined = _load_existing_block(
+                    diag_spec, args, load_arrays=False)
+            except Exception as error:
+                failures.append({
+                    "block": "diagnostic",
+                    "stage": "load_existing_for_report",
+                    "error": f"{type(error).__name__}: {error}",
+                    "traceback": traceback.format_exc(),
+                })
+        report_blocks = list(combined_inputs)
+        if diagnostic_combined is not None:
+            report_blocks.append(diagnostic_combined)
+        if not args.no_combine and combined_inputs:
+            fold_name = (f"folds_{min(combined_folds)}_"
+                         f"to_{max(combined_folds)}")
+            combined = _combine_blocks(
+                combined_inputs, args, name=fold_name,
+                is_diagnostic=False)
+            print(f"[{_utc_now_iso()}] combined folds: cases="
+                  f"{combined['arrays']['caseIds'].shape[0]} lines="
+                  f"{combined['arrays']['lineTable'].shape[0]}", flush=True)
+    elif not args.no_combine:
         if fold_results:
             combined = _combine_blocks(
                 fold_results, args, name="folds_1_to_4",
@@ -1781,13 +1933,13 @@ def main(argv=None):
                   f"{combined['arrays']['lineTable'].shape[0]}", flush=True)
         if diagnostic_results:
             # The diagnostic block is already written to its own separate
-            # directory and is never appended to the folds 1-4 artifact.
+            # directory and is never appended to the folds combined artifact.
             diagnostic_combined = diagnostic_results[0]
     _write_sha256sums(args.output_root)
     report_path = None
     if not args.no_report:
         report_path = _write_report(
-            args, results, combined, diagnostic_combined)
+            args, report_blocks, combined, diagnostic_combined)
         print(f"[{_utc_now_iso()}] report written {report_path}", flush=True)
     root_manifest = {
         "manifestVersion": COMPOSER_VERSION,
@@ -1805,7 +1957,8 @@ def main(argv=None):
             "shooting": "data/eval/20261227/shooting-oof",
             "counts": "data/eval/20261227/counts-oof",
         },
-        "completedBlocks": [item["spec"]["block"] for item in results],
+        "completedBlocks": [item["spec"]["block"] for item in report_blocks],
+        "newlyComposedBlocks": [item["spec"]["block"] for item in results],
         "failures": failures,
         "combinedFolds": bool(combined is not None),
         "diagnosticComposed": bool(diagnostic_combined is not None),
@@ -1817,7 +1970,7 @@ def main(argv=None):
         "timingsSeconds": {
             "totalWallSeconds": float(time.perf_counter() - started),
             "blocks": {item["spec"]["block"]:
-                       item["timings"]["blockTotal"] for item in results},
+                       item["timings"]["blockTotal"] for item in report_blocks},
         },
     }
     root_manifest["manifestSha256"] = _canonical_sha256(root_manifest)

@@ -10,7 +10,7 @@ PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \
   implementation/scripts/eval_common_scorecard_v2.py
 ```
 
-Run completed `2026-12-27T13:13:05.618538+00:00`; wall time **72.61s**.
+Run completed `2026-12-27T17:54:00.081105+00:00`; wall time **82.892s**.
 
 ## Inputs and universe
 
@@ -19,6 +19,7 @@ Canonical primary scoring weights come from the dataset manifest and `ml_replay.
 - Base folds 1-6 common cases: **40,239**; distinct outcomes: **13,493**; ISO weeks: **22**.
 - Base diagnostic (2026-12-01..2026-12-15) common cases: **2,890**; distinct outcomes: **966**; ISO weeks: **3**.
 - Extended folds 1-4 common cases (direct/forest/recent/composed): **28,189**; distinct outcomes: **9,436**; ISO weeks: **15**.
+- Extended folds 5-6 common cases (direct/forest/recent/composed): **12,050**; distinct outcomes: **4,057**; ISO weeks: **7**.
 - Extended diagnostic common cases: **2,890**; distinct outcomes: **966**; ISO weeks: **3**.
 
 ### Component eligibility counts
@@ -152,6 +153,34 @@ Shown for the base common intersection of direct/forest/recent. `mixture` is the
 | fold4 | mixture | 5,400 | 1,809 | 3 | 3.531193 | 4.931176 | 0.4356/0.7361 | 0.132973 |
 | fold4 | equal_weights | 5,400 | 1,809 | 3 | 3.556302 | 4.975947 | 0.4422/0.7406 | 0.133636 |
 
+### extended_folds5_6
+
+| Group | Arm | Cases | Outcomes | Weeks | CRPS | Median MAE | Pinball .10/.50/.90 | Cov50/80 | Width50/80 | Brier mean |
+|---|---|---:|---:|---:|---:|---:|---|---|---|---:|
+| folds5_6 | direct | 12,050 | 4,057 | 7 | 3.289394 | 4.602171 | 3.9616/3.4344/2.9071 | 0.5440/0.8315 | 9.0391/16.4344 | 0.115597 |
+| folds5_6 | forest | 12,050 | 4,057 | 7 | 3.268076 | 4.618967 | 3.6926/3.3231/2.9537 | 0.5033/0.8052 | 8.0409/15.2417 | 0.113501 |
+| folds5_6 | recent | 12,050 | 4,057 | 7 | 3.775836 | 5.209780 | 3.9154/3.3765/2.8376 | 0.4083/0.6939 | 7.4266/14.0106 | 0.130496 |
+| folds5_6 | composed | 12,050 | 4,057 | 7 | 3.254636 | 4.580761 | 3.5451/3.1156/2.6862 | 0.4510/0.7372 | 7.2661/13.5504 | 0.112394 |
+| folds5_6 | mixture | 12,050 | 4,057 | 7 | 3.231504 | 4.553633 | 3.7593/3.2923/2.8253 | 0.5047/0.8013 | 8.1760/15.2962 | 0.112345 |
+| folds5_6 | equal_weights | 12,050 | 4,057 | 7 | 3.251039 | 4.590895 | 3.7787/3.3124/2.8462 | 0.5025/0.7996 | 8.1870/15.3400 | 0.112827 |
+
+#### Per-fold metrics (extended_folds5_6)
+
+| Fold | Arm | Cases | Outcomes | Weeks | CRPS | Median MAE | Cov50/80 | Brier mean |
+|---|---|---:|---:|---:|---:|---:|---|---:|
+| fold5 | direct | 2,546 | 882 | 2 | 3.453522 | 4.839022 | 0.5192/0.8209 | 0.121930 |
+| fold5 | forest | 2,546 | 882 | 2 | 3.426365 | 4.880263 | 0.4811/0.7875 | 0.120286 |
+| fold5 | recent | 2,546 | 882 | 2 | 3.609881 | 5.116280 | 0.4269/0.7203 | 0.128582 |
+| fold5 | composed | 2,546 | 882 | 2 | 3.487511 | 4.953555 | 0.4297/0.7364 | 0.121472 |
+| fold5 | mixture | 2,546 | 882 | 2 | 3.405696 | 4.836559 | 0.4819/0.7997 | 0.119253 |
+| fold5 | equal_weights | 2,546 | 882 | 2 | 3.367585 | 4.786729 | 0.4859/0.7930 | 0.118243 |
+| fold6 | direct | 9,504 | 3,175 | 6 | 3.245426 | 4.538722 | 0.5506/0.8344 | 0.113901 |
+| fold6 | forest | 9,504 | 3,175 | 6 | 3.225673 | 4.548969 | 0.5093/0.8100 | 0.111683 |
+| fold6 | recent | 9,504 | 3,175 | 6 | 3.820293 | 5.234827 | 0.4033/0.6869 | 0.131009 |
+| fold6 | composed | 9,504 | 3,175 | 6 | 3.192252 | 4.480895 | 0.4568/0.7374 | 0.109962 |
+| fold6 | mixture | 9,504 | 3,175 | 6 | 3.184840 | 4.477841 | 0.5108/0.8018 | 0.110495 |
+| fold6 | equal_weights | 9,504 | 3,175 | 6 | 3.219818 | 4.538434 | 0.5069/0.8013 | 0.111376 |
+
 ### extended_diagnostic
 
 | Group | Arm | Cases | Outcomes | Weeks | CRPS | Median MAE | Pinball .10/.50/.90 | Cov50/80 | Width50/80 | Brier mean |
@@ -208,6 +237,17 @@ Fixed week-block bootstrap: ISO-week blocks of `targetDate`, **2,000** replicate
 | extended_folds1_4 | folds1_4 | mixture_minus_direct | 28,189 | 9,436 | 15 | -0.021066 | [-0.027588, -0.013618] | -0.013618 |
 | extended_folds1_4 | folds1_4 | mixture_minus_forest | 28,189 | 9,436 | 15 | -0.072014 | [-0.082587, -0.062531] | -0.062531 |
 | extended_folds1_4 | folds1_4 | mixture_minus_composed | 28,189 | 9,436 | 15 | -0.032592 | [-0.044018, -0.022236] | -0.022236 |
+| extended_folds5_6 | folds5_6 | direct_minus_recent | 12,050 | 4,057 | 7 | -0.486442 | [-0.606123, -0.320138] | -0.320138 |
+| extended_folds5_6 | folds5_6 | forest_minus_recent | 12,050 | 4,057 | 7 | -0.507759 | [-0.639372, -0.336149] | -0.336149 |
+| extended_folds5_6 | folds5_6 | composed_minus_recent | 12,050 | 4,057 | 7 | -0.521200 | [-0.658910, -0.326421] | -0.326421 |
+| extended_folds5_6 | folds5_6 | direct_minus_forest | 12,050 | 4,057 | 7 | 0.021317 | [-0.008331, 0.048322] | 0.048322 |
+| extended_folds5_6 | folds5_6 | direct_minus_composed | 12,050 | 4,057 | 7 | 0.034758 | [0.004548, 0.052622] | 0.052622 |
+| extended_folds5_6 | folds5_6 | forest_minus_composed | 12,050 | 4,057 | 7 | 0.013440 | [-0.016724, 0.042896] | 0.042896 |
+| extended_folds5_6 | folds5_6 | mixture_minus_recent | 12,050 | 4,057 | 7 | -0.544331 | [-0.668647, -0.374444] | -0.374444 |
+| extended_folds5_6 | folds5_6 | equal_weights_minus_recent | 12,050 | 4,057 | 7 | -0.524796 | [-0.631422, -0.380136] | -0.380136 |
+| extended_folds5_6 | folds5_6 | mixture_minus_direct | 12,050 | 4,057 | 7 | -0.057889 | [-0.065361, -0.049458] | -0.049458 |
+| extended_folds5_6 | folds5_6 | mixture_minus_forest | 12,050 | 4,057 | 7 | -0.036572 | [-0.060311, -0.015611] | -0.015611 |
+| extended_folds5_6 | folds5_6 | mixture_minus_composed | 12,050 | 4,057 | 7 | -0.023132 | [-0.047679, -0.009402] | -0.009402 |
 | extended_diagnostic | diagnostic | direct_minus_recent | 2,890 | 966 | 3 | -0.300463 | [-0.347475, -0.209292] | -0.209292 |
 | extended_diagnostic | diagnostic | forest_minus_recent | 2,890 | 966 | 3 | -0.223983 | [-0.248716, -0.122031] | -0.122031 |
 | extended_diagnostic | diagnostic | composed_minus_recent | 2,890 | 966 | 3 | -0.298542 | [-0.327827, -0.138373] | -0.138373 |
@@ -240,6 +280,13 @@ Fixed week-block bootstrap: ISO-week blocks of `targetDate`, **2,000** replicate
 | fold3 | 7,867 | 2,640 | 5 | -0.414822 [-0.492439, -0.364404] | -0.376492 [-0.442325, -0.329050] | -0.428444 [-0.500947, -0.380919] | -0.038330 [-0.052677, -0.024449] | -0.444104 [-0.516466, -0.397911] |
 | fold4 | 5,400 | 1,809 | 3 | -0.372629 [-0.536281, -0.199409] | -0.315070 [-0.475223, -0.129665] | -0.355866 [-0.494030, -0.207130] | -0.057559 [-0.069745, -0.048628] | -0.380975 [-0.529293, -0.219897] |
 
+#### Per-fold paired CRPS differences (extended_folds5_6)
+
+| Fold | Cases | Outcomes | Weeks | direct_minus_recent | forest_minus_recent | composed_minus_recent | direct_minus_forest | mixture_minus_recent |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| fold5 | 2,546 | 882 | 2 | -0.156359 [-0.266399, -0.065134] | -0.183517 [-0.310172, -0.078516] | -0.122371 [-0.253301, -0.013826] | 0.027158 [0.013382, 0.043774] | -0.204185 [-0.321011, -0.107334] |
+| fold6 | 9,504 | 3,175 | 6 | -0.574867 [-0.641137, -0.484867] | -0.594620 [-0.670244, -0.493659] | -0.628041 [-0.689689, -0.540944] | 0.019753 [-0.025295, 0.051456] | -0.635452 [-0.697441, -0.549815] |
+
 ## Mixture weights
 
 - **base**: components `['direct', 'forest', 'recent']`; fit cases **28,189**; fit outcomes **9,436**; fit weeks **15**; fit folds `[1, 2, 3, 4]`.
@@ -255,9 +302,9 @@ Fixed week-block bootstrap: ISO-week blocks of `targetDate`, **2,000** replicate
 
 - Composed-oof status: `{"available": true, "detail": "composed-oof folds 1-4 combined predictions and diagnostic block loaded", "diagnosticPath": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261227/composed-oof/diagnostic/predictions.npz", "evidenceKind": "retrospective_diagnostic_composed_oof_non_authoritative", "mainPath": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261227/composed-oof/predictions.npz", "status": "available"}`.
 - Forest coherent-line check: `{"diagnostic": {"available": true, "coherent": true, "drawSource": "lineScoresPrimary[boxLineIndex]", "maxAbsDiff": 0.0, "rowsChecked": 6090}, "main": {"available": true, "coherent": true, "drawSource": "lineScoresPrimary[boxLineIndex]", "maxAbsDiff": 0.0, "rowsChecked": 82749}}`.
-- Composed coherent-line check: `{"diagnostic": {"available": true, "coherent": true, "drawSource": "lineScoresPrimary[drawLineIndex]", "maxAbsDiff": 0.0, "rowsChecked": 6090}, "main": {"available": true, "coherent": true, "drawSource": "lineScoresPrimary[drawLineIndex]", "maxAbsDiff": 0.0, "rowsChecked": 57702}}`.
+- Composed coherent-line check: `{"diagnostic": {"available": true, "coherent": true, "drawSource": "lineScoresPrimary[drawLineIndex]", "maxAbsDiff": 0.0, "rowsChecked": 6090}, "main": {"available": true, "coherent": true, "drawSource": "lineScoresPrimary[drawLineIndex]", "maxAbsDiff": 0.0, "rowsChecked": 82749}}`.
 - Forest score draws were verified to be exactly the coherent box lines (`scoreDraws == lineScoresPrimary[boxLineIndex]`); the forest arm is therefore a coherent-line box arm, but the score-only mixture above is not a coherent-box ensemble.
-- Coherent-line box mixture forest+composed: weights `{"composed": 0.6316704273300936, "forest": 0.36832957266990635}`; fit folds `[1, 2, 3, 4]`; fit cases **28,189**; CRPS on folds 1-4 3.165563, on diagnostic 2.890683.
+- Coherent-line box mixture forest+composed: weights `{"composed": 0.6316704273300936, "forest": 0.36832957266990635}`; fit folds `[1, 2, 3, 4]`; fit cases **28,189**; CRPS on folds 1-4 3.165563, on folds 5-6 3.222759, on diagnostic 2.890683.
 - The box mixture selects coherent lines from forest or composed per draw; it is labeled separately from the score-only mixture and is not an activation or release claim.
 - Direct and recent arms are score-only. Any mixture of their score draws must not be interpreted as rescorable coherent box lines.
 
@@ -292,16 +339,16 @@ Fixed week-block bootstrap: ISO-week blocks of `targetDate`, **2,000** replicate
 |---|---:|---|
 | 20261227/composed-oof/diagnostic/manifest.json | 18,864 | `fa6dc57a3c6ce8038b9bb6463ce723e1ef3ee282ea30a9fce936ff72c12e8b5d` |
 | 20261227/composed-oof/diagnostic/metrics.json | 3,392 | `ce15940b89f887d190ca86dbcd6ae0796de8769e773b5d136f5e6f4b25cb7dae` |
-| 20261227/composed-oof/manifest.json | 9,270 | `7aa25b9115d5145466a3d20374e5d0670c882c9459bb7c6cc76616ab75fb20ba` |
-| 20261227/composed-oof/metrics.json | 2,911 | `3f4ac9d9029915b87ff5a677f494de15f6c863f8163c8bf251d34c3c3fc43c76` |
+| 20261227/composed-oof/manifest.json | 9,362 | `1cbaca099912cf7f7dee3f2c9c577f9519f8f8b9109767dc44eee97e844f62c4` |
+| 20261227/composed-oof/metrics.json | 2,953 | `7b113065d441d55e77606477e871c2e674b313f4853f8ae3f209379f005d7878` |
 | 20261227/direct-oof/diagnostic/block_manifest.json | 10,665 | `71dba436613a992f69bfd7cc9079d93c528abe2860567dda00ce1bae4a73f06e` |
 | 20261227/direct-oof/diagnostic/predictions.npz | 3,428,441 | `7b276dea8ad06029f63cf14e95e8456d0511b43c1f4aa8b087db84d8815e7fbc` |
 | 20261227/forest-oof/metrics_diagnostic.json | 2,995 | `265386f3207fe1a26239c4fc1e6cec200beffe0e0a5aeae14b33cbac2e32348b` |
 | composed/diagnostic/manifest.json | 18,864 | `fa6dc57a3c6ce8038b9bb6463ce723e1ef3ee282ea30a9fce936ff72c12e8b5d` |
 | composed/diagnostic/predictions.npz | 45,265,120 | `4f74fd06977dd27342484a5f4cc85aa53b4fc748167d8c7b071a4b7b8e4f94f5` |
-| composed/main/predictions.npz | 417,719,736 | `d934d9b147902c1a2ef38e5ed8221768689fc46a82a043386b52a1a785351fc1` |
-| composed/manifest.json | 9,270 | `7aa25b9115d5145466a3d20374e5d0670c882c9459bb7c6cc76616ab75fb20ba` |
-| composed/metrics.json | 2,911 | `3f4ac9d9029915b87ff5a677f494de15f6c863f8163c8bf251d34c3c3fc43c76` |
+| composed/main/predictions.npz | 604,108,886 | `c53418e40747423c475cabe7195c8ec2ecba637e4cd436aade4ce0985cb16c83` |
+| composed/manifest.json | 9,362 | `1cbaca099912cf7f7dee3f2c9c577f9519f8f8b9109767dc44eee97e844f62c4` |
+| composed/metrics.json | 2,953 | `7b113065d441d55e77606477e871c2e674b313f4853f8ae3f209379f005d7878` |
 | dataset/cases.jsonl.gz | 26,201,374 | `36677d821dadb8eee59cb28f640b41f1d78ba2e5c116cbd7008aa0ee0d63a7f6` |
 | dataset/features.npz | 58,125,643 | `3343a1d029e687d52f91e76e0db873b7ffa2d250d0052b9e046b1767925ef16d` |
 | dataset/manifest.json | 49,541 | `3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580` |
@@ -317,7 +364,7 @@ Fixed week-block bootstrap: ISO-week blocks of `targetDate`, **2,000** replicate
 | recent/diagnostic/predictions.npz | 2,572,888 | `f42d815f3e90ebb3be35adee7da0f87078287832687e4c8987420bf6156282cd` |
 | recent/main/predictions.npz | 34,529,450 | `f1fb250484bf27333fd8c19af4a39c95cabc06b7c75fb1f230bb12690bc540f3` |
 | recent/manifest.json | 822,379 | `aa38529179747aaf290877cd19d494d8b35569aec76d700354f4de4c59a04631` |
-| script/eval_common_scorecard_v2.py | 112,426 | `ba53ed88e2fd4b4ab7b6cf94c7c70497715fea146e8dbebbd62dddbeb8354a25` |
+| script/eval_common_scorecard_v2.py | 119,343 | `ed9bbfe38a5b822fd52244fc398cbe5e65fcf9c28e36e9b63d6988dd06c775bf` |
 
 ## Limitations
 
@@ -326,5 +373,5 @@ Fixed week-block bootstrap: ISO-week blocks of `targetDate`, **2,000** replicate
 - The recent-empirical baseline is a diagnostic score reference, not the released production model.
 - Mixture weights are score-only and fitted on folds 1-4; folds 5-6 and the December diagnostic are not used in fitting. The December block was already inspected in Part I and is not an untouched holdout.
 - Coverage/width for the mixture use a deterministic stratified mixture sample of 3200 draws per case; CRPS, pinball, and Brier are computed from the exact weighted mixture distribution. Subgroup claims below 50 outcomes or 4 ISO weeks are not made.
-- Composed-oof covers folds 1-4 and the December diagnostic block, not folds 5-6; the extended four-component mixture and the box-line mixture are therefore not evaluated on development folds 5-6.
+- Composed-oof now covers folds 1-6 and the December diagnostic block. The extended four-component and box-line mixtures are fit only on folds 1-4 and evaluated frozen on folds 5-6 and the diagnostic block.
 

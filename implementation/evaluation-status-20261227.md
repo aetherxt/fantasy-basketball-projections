@@ -118,3 +118,29 @@ linked reports and in `data/eval/20261227/*/manifest.json`. No main DB rows,
 model defaults, scoring rules or plan files were changed. The read-only current
 blocker probe is
 [`evaluation-run-20261227/a09d-real-blockers-20261227.json`](evaluation-run-20261227/a09d-real-blockers-20261227.json).
+
+## Prospective continuation (2026-12-28)
+
+The updated handoff was started. The local/public
+[source coverage audit](evaluation-run-20261228/source-coverage-20261228.md) and
+[coverage table](evaluation-run-20261228/coverage-table-20261228.md) confirm
+that no local or public source supplies authoritative origin-known history for
+folds 1-4 or the full development period. Official NBA schedule and box-score
+endpoints are reachable with browser-style headers; completion metadata exists
+for all 83 elapsed confirmation-window games checked, but outcome values were
+not opened and the main DB still ends 2026-12-15.
+
+The composed arm was extended through folds 5-6. On the common development
+universe (12,050 cases, 4,057 outcomes, 7 ISO weeks), CRPS is direct 3.289394,
+forest 3.268076, composed 3.254636, recent reference 3.775836, frozen four-arm
+score mixture 3.231504, and frozen forest+composed coherent-box mixture
+3.222759. The 1,268-case all-arm diagnostic is recorded in
+[cohort-1268-arms-report.md](evaluation-run-20261227/cohort-1268-arms-report.md).
+
+A [draft prospective predeclaration](prospective-predeclaration-draft-20261228.md)
+is submitted for reviewer approval. It proposes excluding the elapsed
+2026-12-16..2027-01-03 confirmation period that lacks frozen side-by-side
+challenger captures, using 2027-01-04..2027-01-31 as new confirmation and
+preserving 2027-02-01..2027-03-31 as the untouched holdout. No prospective
+scored cases have been collected; reviewer approval of the candidate lineup,
+development basis, windows and capture schedule is required first.

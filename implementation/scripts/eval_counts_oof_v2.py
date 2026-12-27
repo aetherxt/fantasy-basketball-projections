@@ -7,11 +7,14 @@ baselines) because the corrected ``fit-counts-oof`` path requires corrected
 inputProvenance and authoritative outcome-availability timestamps that are
 absent from ``data/eval/20261227/v2-diagnostic-full``.
 
-Fold fitting follows the lead correction: each fold's static fit cutoff is one
-microsecond before the earliest validation ORIGIN in that fold's unchanged
-validation window; training labels are conservatively limited to
-``targetDate <= (earliestValidationOrigin date - 1 day)``.  The legacy
-``trainEnd`` is still recorded but is not used for fitting.
+Fold fitting follows the corrected static cutoff rule: the effective static fit
+cutoff is the earlier of one microsecond before the earliest validation ORIGIN
+in the fold's unchanged validation window and one microsecond before the end of
+the legacy ``trainEnd`` UTC day.  Training labels are conservatively limited to
+``targetDate <= (effectiveStaticCutoff date - 1 day)``.  Folds 1-4 and the
+diagnostic block are origin-bound; fold 5 is legacy-trainEnd-bound (effective
+cutoff 2026-09-30T23:59:59.999999Z, training targetDate <= 2026-09-29, matching
+the minutes-oof artifact).
 
 Every output is explicitly retrospective diagnostic only.  No default model,
 service, API, database, plan file or shared package source is modified.  The
@@ -200,10 +203,13 @@ def build_fold_plan(cases, fold_spec, train_start):
             f"fold {fold_spec.get('fold')} has no validation cases")
     earliest_origin = min(case["origin"] for case in validation_cases)
     earliest_dt = parse_origin(earliest_origin)
-    static_cutoff_dt = earliest_dt - timedelta(microseconds=1)
+    origin_cutoff_dt = earliest_dt - timedelta(microseconds=1)
+    legacy_cutoff_dt = datetime.fromisoformat(
+        f"{legacy_train_end}T23:59:59.999999+00:00")
+    static_cutoff_dt = min(origin_cutoff_dt, legacy_cutoff_dt)
     static_cutoff = static_cutoff_dt.isoformat()
     conservative_max_target = (
-        earliest_dt.date() - timedelta(days=1)).isoformat()
+        static_cutoff_dt.date() - timedelta(days=1)).isoformat()
     legacy_candidates = sorted(
         [case for case in cases
          if train_start <= day_of(case) <= legacy_train_end],
@@ -223,6 +229,11 @@ def build_fold_plan(cases, fold_spec, train_start):
         "validationStart": validation_start,
         "validationEnd": validation_end,
         "earliestValidationOrigin": earliest_origin,
+        "earliestOriginBasedCutoff": origin_cutoff_dt.isoformat(),
+        "legacyTrainEndBasedCutoff": legacy_cutoff_dt.isoformat(),
+        "bindingStaticCutoffRule": (
+            "min(earliestValidationOrigin - 1 microsecond, "
+            "legacyTrainEnd end-of-day - 1 microsecond)"),
         "staticFitCutoff": static_cutoff,
         "staticFitCutoffDate": static_cutoff_dt.date().isoformat(),
         "conservativeMaxTrainingTargetDate": conservative_max_target,
@@ -697,6 +708,12 @@ def make_fold_artifact(model, fold_dir, fold_plan, dataset_files,
             "authoritative known_from timestamps"),
         "correction": {
             "legacyTrainEnd": fold_plan["legacyTrainEnd"],
+            "earliestOriginBasedCutoff": fold_plan.get(
+                "earliestOriginBasedCutoff"),
+            "legacyTrainEndBasedCutoff": fold_plan.get(
+                "legacyTrainEndBasedCutoff"),
+            "bindingStaticCutoffRule": fold_plan.get(
+                "bindingStaticCutoffRule"),
             "staticFitCutoff": fold_plan["staticFitCutoff"],
             "earliestValidationOrigin": fold_plan[
                 "earliestValidationOrigin"],
@@ -758,7 +775,8 @@ def make_fold_artifact(model, fold_dir, fold_plan, dataset_files,
             },
             "dispersionSelection": (
                 "module default Poisson (shape inf) because legacy "
-                "tune_count_heads uses folds 5-6 (future for folds 1-4) and "
+                "tune_count_heads uses folds 5-6 (future for folds 1-4 and "
+                "includes/future for folds 5-6) and "
                 "corrected earlier-OOF tuning requires missing authoritative "
                 "label availability evidence"),
             "opportunityTableAvailable": bool(
@@ -821,7 +839,7 @@ def write_report(report_path, manifest, fold_summaries, output_dir,
     lines.append("")
     lines.append("Determine and execute earlier-fold out-of-fold non-shooting "
                  "count-head (OREB/DREB/AST/STL/BLK/TOV) evaluations for folds "
-                 "1-4 using `data/eval/20261227/v2-diagnostic-full` "
+                 "1-6 using `data/eval/20261227/v2-diagnostic-full` "
                  "(pit-ml-features-2) and the read-only database reference. "
                  "The dataset lacks corrected inputProvenance; the corrected "
                  "`fit-counts-oof` path was therefore not used, and the legacy "
@@ -841,10 +859,13 @@ def write_report(report_path, manifest, fold_summaries, output_dir,
     lines.append("")
     lines.append("## Fold protocol and counts")
     lines.append("")
-    lines.append("Static fit cutoff = earliest validation ORIGIN minus 1 "
-                 "microsecond; training labels are capped at the prior UTC "
-                 "date. The legacy `trainEnd` is recorded but not used for "
-                 "fitting.")
+    lines.append("Effective static fit cutoff = the earlier of earliest "
+                 "validation ORIGIN minus 1 microsecond and legacy `trainEnd` "
+                 "end-of-day minus 1 microsecond; training labels are capped "
+                 "at the cutoff date minus 1 UTC day. Folds 1-4, fold 6 and "
+                 "the diagnostic block are origin-bound; fold 5 is "
+                 "legacy-trainEnd-bound (2026-09-30T23:59:59.999999Z, "
+                 "training targetDate <= 2026-09-29, matching minutes-oof).")
     lines.append("")
     lines.append("| Fold | Legacy trainEnd | Earliest validation origin | "
                  "Static fit cutoff | Max training targetDate | Val cases | "
@@ -874,7 +895,8 @@ def write_report(report_path, manifest, fold_summaries, output_dir,
     lines.append("")
     lines.append("Validation windows are unchanged: "
                  "fold 1 2026-01-01..2026-01-28, fold 2 2026-01-29..2026-02-25, "
-                 "fold 3 2026-02-26..2026-03-25, fold 4 2026-03-26..2026-04-30.")
+                 "fold 3 2026-02-26..2026-03-25, fold 4 2026-03-26..2026-04-30, "
+                 "fold 5 2026-10-01..2026-10-28, fold 6 2026-10-29..2026-11-30.")
     lines.append("")
     diagnostic = manifest.get("diagnostic")
     if diagnostic:
@@ -920,7 +942,8 @@ def write_report(report_path, manifest, fold_summaries, output_dir,
                  "HistGradientBoosting per-minute rate heads on the static "
                  "earlier slice only. Dispersion remains at the module default "
                  "Poisson (`inf`) because legacy tuning uses folds 5-6 (future "
-                 "for folds 1-4). Role-pooled and historical count baselines "
+                 "for folds 1-4 and includes/future for folds 5-6). "
+                 "Role-pooled and historical count baselines "
                  "are fitted on the same static earlier slice for comparison. "
                  "All metrics use verified-played, positive-minute, "
                  "canonical-box validation rows with case weights.")
@@ -1672,6 +1695,11 @@ def run(args):
                 DIAGNOSTIC_EVIDENCE_KIND if int(fold_id) == 0
                 else EVIDENCE_KIND),
             "legacyTrainEnd": plan["legacyTrainEnd"],
+            "earliestOriginBasedCutoff": plan.get(
+                "earliestOriginBasedCutoff"),
+            "legacyTrainEndBasedCutoff": plan.get(
+                "legacyTrainEndBasedCutoff"),
+            "bindingStaticCutoffRule": plan.get("bindingStaticCutoffRule"),
             "staticFitCutoff": plan["staticFitCutoff"],
             "earliestValidationOrigin": plan["earliestValidationOrigin"],
             "conservativeMaxTrainingTargetDate": plan[
@@ -1761,8 +1789,11 @@ def run(args):
             "must not be used for activation, promotion, or authoritative "
             "claims."),
         "objective": (
-            "earlier-fold out-of-fold non-shooting count-head evaluation; "
-            "static fit cutoff strictly before earliest validation origin"),
+            "earlier-fold out-of-fold non-shooting count-head evaluation for "
+            "folds 1-6 plus the separate reserved_diagnostic block; effective "
+            "static fit cutoff = min(earliest validation origin - 1us, legacy "
+            "trainEnd end-of-day - 1us) with training targetDate <= cutoff "
+            "date - 1 day"),
         "dataset": {
             "input": str(input_path),
             "files": dataset_files,
@@ -1842,7 +1873,8 @@ def run(args):
             "HGB hyperparameters left at predeclared module defaults; no "
             "future-fold tuning was used",
             "dispersion left at module default Poisson (shape inf) because "
-            "legacy tune_count_heads uses folds 5-6 (future for folds 1-4) and "
+            "legacy tune_count_heads uses folds 5-6 (future for folds 1-4 and "
+            "includes/future for folds 5-6) and "
             "earlier-OOF tuning requires authoritative label availability",
             "training labels capped by targetDate only (one day before earliest "
             "validation origin); outcome revision known_from is absent/null",

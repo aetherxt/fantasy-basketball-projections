@@ -313,17 +313,17 @@ def fold_layout(fold: int, cases: list, manifest: dict) -> dict:
         index for index in raw_window if cases[index].get("split") != "training"
     ]
     capped_out = [
-        index for index in split_training_window if case_day(cases[index]) > target_max
+        index for index in raw_window if case_day(cases[index]) > target_max
     ]
     origin_excluded = [
         index
-        for index in split_training_window
+        for index in raw_window
         if case_day(cases[index]) <= target_max
         and case_origin_dt(cases[index]) >= static_dt
     ]
     training_indices = [
         index
-        for index in split_training_window
+        for index in raw_window
         if case_day(cases[index]) <= target_max
         and case_origin_dt(cases[index]) < static_dt
     ]
@@ -873,7 +873,7 @@ def calibrate_dispersion(
     }
 
 
-def run_fit_stage(args, dataset_info, db_info):
+def run_fit_stage(args, dataset_info, db_info, existing_fit_run=None):
     started_at = time.perf_counter()
     out_root = Path(args.output_root)
     out_root.mkdir(parents=True, exist_ok=True)
@@ -888,9 +888,27 @@ def run_fit_stage(args, dataset_info, db_info):
         for block in (manifest_dataset.get("rollingFolds") or [])
         if isinstance(block, dict) and block.get("fold") is not None
     }
+    existing_folds = {
+        int(entry["fold"]): entry
+        for entry in ((existing_fit_run or {}).get("folds") or [])
+        if isinstance(entry, dict) and entry.get("fold") is not None
+    }
     fold_entries = []
     prior_summary = []
     for fold in args.folds:
+        if existing_fit_run is not None and int(fold) in existing_folds:
+            print(
+                json.dumps(
+                    {
+                        "phase": "fold_preserved_existing",
+                        "fold": int(fold),
+                        "reason": "existing_fit_metadata_kept_unchanged",
+                    },
+                    sort_keys=True,
+                ),
+                flush=True,
+            )
+            continue
         fold_started = time.perf_counter()
         layout = fold_layout(fold, cases, manifest_dataset)
         raw_validation_outcome_id_set = {
@@ -1507,6 +1525,18 @@ def run_fit_stage(args, dataset_info, db_info):
                     layout["originExcludedIndices"]
                 ),
                 "fitInputCaseCount": len(layout["trainingIndices"]),
+                "fitInputSplitCounts": dict(
+                    Counter(
+                        str(cases[index].get("split"))
+                        for index in layout["trainingIndices"]
+                    )
+                ),
+                "rawWindowSplitCounts": dict(
+                    Counter(
+                        str(cases[index].get("split"))
+                        for index in layout["rawTrainingWindowIndices"]
+                    )
+                ),
                 "diagnostics": training_obs["diagnostics"],
                 "outcomeCount": int(len(training_outcome_ids)),
                 "observationCount": int(training_obs["X"].shape[0]),
@@ -1674,10 +1704,29 @@ def run_fit_stage(args, dataset_info, db_info):
         if "loaded" in locals():
             del loaded
         gc.collect()
+    if existing_fit_run is not None:
+        combined_folds = dict(existing_folds)
+        for entry in fold_entries:
+            combined_folds[int(entry["fold"])] = entry
+        fold_entries = [
+            combined_folds[key] for key in sorted(combined_folds)
+        ]
+    command_history = list(
+        (existing_fit_run or {}).get("commandHistory") or []
+    )
+    if (
+        existing_fit_run is not None
+        and existing_fit_run.get("command")
+        and existing_fit_run["command"] not in command_history
+    ):
+        command_history.append(existing_fit_run["command"])
+    if args.command not in command_history:
+        command_history.append(args.command)
     run_fit = {
         "runVersion": FIT_RUN_VERSION,
-        "stage": "fit",
+        "stage": "fit_extend" if existing_fit_run is not None else "fit",
         "command": args.command,
+        "commandHistory": command_history,
         "argv": list(sys.argv),
         "executable": sys.executable,
         "environment": {
@@ -1734,7 +1783,12 @@ def run_fit_stage(args, dataset_info, db_info):
                 "known_from evidence exists in v2-diagnostic-full)"
             ),
             "trainingOriginRule": "training case origin strictly before static fit cutoff",
-            "trainingInputSplit": "split == training",
+            "trainingMembership": (
+                "all earlier cases (any split) with origin strictly before the "
+                "static cutoff and targetDate <= conservative cap; per-fold "
+                "fitInputSplitCounts record training/development composition "
+                "(folds 1-4 have only training-split cases before their cutoffs)"
+            ),
             "eligibility": (
                 "training and grading require outcome playedVerified, positive "
                 "minutes and valid box; status override excluded; zero-attempt "
@@ -2637,16 +2691,28 @@ def role_dispersion_for_case(candidate, role, shot):
     return ms._decode_dispersion_value(gamma), ms._decode_dispersion_value(beta)
 
 
-def run_draw_stage(args, fit_run):
+def run_draw_stage(
+    args, fit_run, target_folds=None, existing_draw_run=None
+):
     started_at = time.perf_counter()
     out_root = Path(args.output_root)
     exposure_root = Path(args.exposure_root)
-    draw_entries = {}
+    draw_entries = dict((existing_draw_run or {}).get("draws") or {})
     blocker_reasons = Counter()
     total_cases = 0
     total_matched = 0
     total_missing = 0
-    for fold_entry in fit_run["folds"]:
+    target_fold_set = (
+        {int(fold) for fold in target_folds}
+        if target_folds is not None
+        else None
+    )
+    fold_entries_to_draw = [
+        entry
+        for entry in fit_run["folds"]
+        if target_fold_set is None or int(entry["fold"]) in target_fold_set
+    ]
+    for fold_entry in fold_entries_to_draw:
         fold = int(fold_entry["fold"])
         fold_dir = out_root / f"fold_{fold}"
         prediction_path = fold_dir / "predictions.npz"
@@ -3114,10 +3180,33 @@ def run_draw_stage(args, fit_run):
         )
         del candidate
         gc.collect()
+    recomputed_blockers = Counter()
+    recomputed_matched = 0
+    recomputed_missing = 0
+    for entry in draw_entries.values():
+        recomputed_matched += int(entry.get("matchedExposureCaseCount", 0))
+        recomputed_missing += int(entry.get("missingExposureCaseCount", 0))
+        if entry.get("status") == "blocked":
+            for blocker in entry.get("blockers") or ["unknown_blocker"]:
+                recomputed_blockers[str(blocker)] += 1
+        elif entry.get("status") != "complete":
+            recomputed_blockers["partial_missing_exposure"] += 1
+    command_history = list(
+        (existing_draw_run or {}).get("commandHistory") or []
+    )
+    if (
+        existing_draw_run is not None
+        and existing_draw_run.get("command")
+        and existing_draw_run["command"] not in command_history
+    ):
+        command_history.append(existing_draw_run["command"])
+    if args.command not in command_history:
+        command_history.append(args.command)
     run_draw = {
         "runVersion": DRAWS_VERSION,
-        "stage": "draw",
+        "stage": "draw_extend" if existing_draw_run is not None else "draw",
         "command": args.command,
+        "commandHistory": command_history,
         "argv": list(sys.argv),
         "executable": sys.executable,
         "environment": {
@@ -3131,12 +3220,13 @@ def run_draw_stage(args, fit_run):
             )
         },
         "exposureRoot": str(exposure_root),
-        "draws": {
-            key: value for key, value in draw_entries.items()
-        },
-        "drawCaseCount": int(total_matched),
-        "missingExposureCaseCount": int(total_missing),
-        "blockerCounts": dict(blocker_reasons),
+        "draws": {key: value for key, value in draw_entries.items()},
+        "drawCaseCount": int(recomputed_matched),
+        "missingExposureCaseCount": int(recomputed_missing),
+        "blockerCounts": dict(recomputed_blockers),
+        "drawnFoldsThisRun": [
+            int(entry["fold"]) for entry in fold_entries_to_draw
+        ],
         "evidenceKind": EVIDENCE_KIND,
         "retrospectiveDiagnosticOnly": True,
         "authoritative": False,
@@ -3636,6 +3726,9 @@ def build_final_manifest(args, fit_run, draw_run, diagnostic_run=None):
             "staticFitCutoffBoundary": entry["staticFitCutoffBoundary"],
             "trainingTargetDateMax": entry["trainingTargetDateMax"],
             "trainingCaseCount": entry["training"]["fitInputCaseCount"],
+            "trainingSplitCounts": entry["training"].get(
+                "fitInputSplitCounts"
+            ),
             "trainingObservationCount": entry["training"]["observationCount"],
             "trainingOutcomeCount": entry["training"]["outcomeCount"],
             "validationRawCaseCount": entry["validation"][
@@ -3894,7 +3987,11 @@ def build_final_manifest(args, fit_run, draw_run, diagnostic_run=None):
         },
         "commands": {
             "fit": fit_run.get("command"),
+            "fitHistory": fit_run.get("commandHistory"),
             "draw": draw_run.get("command") if draw_run else None,
+            "drawHistory": (
+                draw_run.get("commandHistory") if draw_run else None
+            ),
             "diagnosticFit": (
                 diagnostic_run.get("command") if diagnostic_run else None
             ),
@@ -3997,20 +4094,42 @@ def write_report(args, fit_run, draw_run, final_manifest, diagnostic_run=None):
     lines.append("")
     lines.append("## Exact commands")
     lines.append("")
-    lines.append("Fit stage:")
+    fit_commands = [
+        command
+        for command in (
+            fit_run.get("commandHistory") or [fit_run.get("command")]
+        )
+        if command
+    ]
+    lines.append("Fit stage commands (in order):")
+    for index, command in enumerate(fit_commands, 1):
+        lines.append("")
+        lines.append(f"{index}.")
+        lines.append("")
+        lines.append("```bash")
+        lines.append(command)
+        lines.append("```")
     lines.append("")
-    lines.append("```bash")
-    lines.append(fit_run.get("command") or "")
-    lines.append("```")
-    lines.append("")
-    lines.append("Draw stage:")
-    lines.append("")
-    lines.append("```bash")
-    lines.append(
-        (draw_run.get("command") if draw_run else "")
-        or "(draw stage not run)"
-    )
-    lines.append("```")
+    draw_commands = []
+    if draw_run:
+        draw_commands = [
+            command
+            for command in (
+                draw_run.get("commandHistory") or [draw_run.get("command")]
+            )
+            if command
+        ]
+    lines.append("Draw stage commands (in order):")
+    if not draw_commands:
+        lines.append("")
+        lines.append("(draw stage not run)")
+    for index, command in enumerate(draw_commands, 1):
+        lines.append("")
+        lines.append(f"{index}.")
+        lines.append("")
+        lines.append("```bash")
+        lines.append(command)
+        lines.append("```")
     lines.append("")
     if diagnostic_run is not None:
         lines.append("Separate reserved_diagnostic block fit stage:")
@@ -4097,7 +4216,7 @@ def write_report(args, fit_run, draw_run, final_manifest, diagnostic_run=None):
         lines.append("")
         lines.append(
             "- training: raw date-window cases "
-            f"{training['rawDateWindowCaseCount']}, non-training-split excluded "
+            f"{training['rawDateWindowCaseCount']}, non-training-split window cases "
             f"{training['nonTrainingSplitWindowCaseCount']}, conservative target "
             f"cap excluded {training['conservativeTargetCapExcludedCaseCount']}, "
             f"origin-not-before-cutoff excluded "
@@ -4110,6 +4229,11 @@ def write_report(args, fit_run, draw_run, final_manifest, diagnostic_run=None):
             "- training outcome exclusions: "
             f"`{json.dumps(training['diagnostics'], sort_keys=True)}`"
         )
+        if training.get("fitInputSplitCounts") is not None:
+            lines.append(
+                "- training input split counts: "
+                f"`{json.dumps(training.get('fitInputSplitCounts'), sort_keys=True)}`"
+            )
         lines.append(
             "- validation: raw cases "
             f"{validation['rawDateWindowCaseCount']}, raw outcomes "
@@ -4444,7 +4568,15 @@ def parse_args(argv=None):
     )
     parser.add_argument(
         "--stage",
-        choices=("all", "fit", "draw", "diagnostic", "diagnostic-draw"),
+        choices=(
+            "all",
+            "fit",
+            "draw",
+            "extend",
+            "report",
+            "diagnostic",
+            "diagnostic-draw",
+        ),
         default="all",
     )
     parser.add_argument(
@@ -4458,10 +4590,13 @@ def parse_args(argv=None):
     args = parser.parse_args(argv)
     if args.folds != sorted(set(args.folds)):
         raise SystemExit("--folds must be strictly increasing and unique")
-    if args.folds != list(range(1, max(args.folds) + 1)):
+    if args.stage != "extend" and args.folds != list(
+        range(1, max(args.folds) + 1)
+    ):
         raise SystemExit(
             "--folds must be a contiguous prefix 1..N so earlier-fold "
-            "dispersion calibration is well-defined"
+            "dispersion calibration is well-defined (use --stage extend for "
+            "existing-package extension)"
         )
     if args.command is None:
         args.command = (
@@ -4481,6 +4616,7 @@ def main(argv=None):
     out_root = Path(args.output_root)
     out_root.mkdir(parents=True, exist_ok=True)
     fit_run = None
+    draw_run = None
     diagnostic_run = None
     if args.stage in ("all", "fit"):
         dataset_files = inspect_dataset_files(Path(args.dataset))
@@ -4501,6 +4637,49 @@ def main(argv=None):
         fit_run = run_fit_stage(args, dataset_loaded, db_info)
         del dataset_loaded
         gc.collect()
+    elif args.stage == "extend":
+        fit_path = out_root / "run_fit.json"
+        draw_path = out_root / "run_draw.json"
+        if not fit_path.exists() or not draw_path.exists():
+            raise FileNotFoundError(
+                "extension requires existing run_fit.json and run_draw.json"
+            )
+        existing_fit_run = json.loads(
+            fit_path.read_text(encoding="utf-8")
+        )
+        existing_draw_run = json.loads(
+            draw_path.read_text(encoding="utf-8")
+        )
+        dataset_files = inspect_dataset_files(Path(args.dataset))
+        db_info = inspect_db_read_only(Path(args.db))
+        dataset_loaded = load_dataset(Path(args.dataset))
+        dataset_loaded["files"] = dataset_files
+        print(
+            json.dumps(
+                {
+                    "phase": "dataset_loaded",
+                    "cases": len(dataset_loaded["cases"]),
+                    "outcomes": len(dataset_loaded["outcomes"]),
+                    "extensionFolds": args.folds,
+                },
+                sort_keys=True,
+            ),
+            flush=True,
+        )
+        fit_run = run_fit_stage(
+            args,
+            dataset_loaded,
+            db_info,
+            existing_fit_run=existing_fit_run,
+        )
+        del dataset_loaded
+        gc.collect()
+        draw_run = run_draw_stage(
+            args,
+            fit_run,
+            target_folds=args.folds,
+            existing_draw_run=existing_draw_run,
+        )
     elif args.stage == "diagnostic":
         dataset_files = inspect_dataset_files(Path(args.dataset))
         db_info = inspect_db_read_only(Path(args.db))
@@ -4551,11 +4730,10 @@ def main(argv=None):
         write_json(diag_path, diagnostic_run)
     elif diag_path.exists():
         diagnostic_run = json.loads(diag_path.read_text(encoding="utf-8"))
-    draw_run = None
     draw_path = out_root / "run_draw.json"
     if args.stage in ("all", "draw"):
         draw_run = run_draw_stage(args, fit_run)
-    elif draw_path.exists():
+    elif draw_run is None and draw_path.exists():
         draw_run = json.loads(draw_path.read_text(encoding="utf-8"))
     final_manifest = build_final_manifest(
         args, fit_run, draw_run, diagnostic_run

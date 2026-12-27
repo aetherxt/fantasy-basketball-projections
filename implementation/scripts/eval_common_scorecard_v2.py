@@ -1427,6 +1427,7 @@ def render_report(
         f"**{diag_counts.get('isoWeeks', 'n/a')}**."
     )
     ext_fold_counts = counts["universes"].get("extended_folds1_4", {})
+    ext_f56_counts = counts["universes"].get("extended_folds5_6", {})
     ext_diag_counts = counts["universes"].get("extended_diagnostic", {})
     if ext_fold_counts:
         lines.append(
@@ -1434,6 +1435,13 @@ def render_report(
             f"**{ext_fold_counts.get('cases', 0):,}**; distinct outcomes: "
             f"**{ext_fold_counts.get('distinctOutcomes', 0):,}**; ISO weeks: "
             f"**{ext_fold_counts.get('isoWeeks', 0)}**."
+        )
+    if ext_f56_counts:
+        lines.append(
+            f"- Extended folds 5-6 common cases (direct/forest/recent/composed): "
+            f"**{ext_f56_counts.get('cases', 0):,}**; distinct outcomes: "
+            f"**{ext_f56_counts.get('distinctOutcomes', 0):,}**; ISO weeks: "
+            f"**{ext_f56_counts.get('isoWeeks', 0)}**."
         )
     if ext_diag_counts:
         lines.append(
@@ -1517,6 +1525,7 @@ def render_report(
         "base_folds1_6",
         "base_diagnostic",
         "extended_folds1_4",
+        "extended_folds5_6",
         "extended_diagnostic",
     ):
         universe = metrics["universes"].get(universe_name)
@@ -1528,6 +1537,8 @@ def render_report(
             display_groups = ["diagnostic"]
         elif universe_name == "extended_folds1_4":
             display_groups = ["folds1_4"]
+        elif universe_name == "extended_folds5_6":
+            display_groups = ["folds5_6"]
         else:
             display_groups = ["diagnostic"]
         lines.append(f"### {universe_name}")
@@ -1726,6 +1737,8 @@ def render_report(
             f"`{box_mixture.get('fitFolds')}`; fit cases "
             f"**{box_mixture.get('fitCaseCount', 0):,}**; CRPS on folds 1-4 "
             f"{box_mixture.get('folds1_4Metrics', {}).get('crps', float('nan')):.6f}, "
+            f"on folds 5-6 "
+            f"{(box_mixture.get('folds5_6Metrics') or {}).get('crps', float('nan')):.6f}, "
             f"on diagnostic "
             f"{box_mixture.get('diagnosticMetrics', {}).get('crps', float('nan')):.6f}."
         )
@@ -1779,9 +1792,9 @@ def render_report(
     )
     if box_arms.get("composed", {}).get("available"):
         lines.append(
-            "- Composed-oof covers folds 1-4 and the December diagnostic block, "
-            "not folds 5-6; the extended four-component mixture and the box-line "
-            "mixture are therefore not evaluated on development folds 5-6."
+            "- Composed-oof now covers folds 1-6 and the December diagnostic block. "
+            "The extended four-component and box-line mixtures are fit only on "
+            "folds 1-4 and evaluated frozen on folds 5-6 and the diagnostic block."
         )
     lines.append("")
     return "\n".join(lines) + "\n"
@@ -2036,14 +2049,19 @@ def main(argv=None) -> int:
 
     extended_components = list(available_components)
     extended_folds_ids = set()
+    extended_folds5_6_ids = set()
     extended_diag_ids = set()
     extended_folds_block = None
+    extended_folds5_6_block = None
     extended_diag_block = None
     extended_folds_arms = None
+    extended_folds5_6_arms = None
     extended_diag_arms = None
     extended_fit = None
     extended_folds_metrics = {}
+    extended_folds5_6_metrics = {}
     extended_folds_paired = {}
+    extended_folds5_6_paired = {}
     extended_diag_metrics = {}
     extended_diag_paired = {}
     box_mixture = None
@@ -2051,6 +2069,12 @@ def main(argv=None) -> int:
         extended_folds_ids = set.intersection(
             *(
                 component_analyses[name]["eligibleIdsByGroup"]["folds1_4"]
+                for name in extended_components
+            )
+        )
+        extended_folds5_6_ids = set.intersection(
+            *(
+                component_analyses[name]["eligibleIdsByGroup"]["folds5_6"]
                 for name in extended_components
             )
         )
@@ -2062,6 +2086,7 @@ def main(argv=None) -> int:
         )
         print(
             f"[scorecard] extended common folds1_4={len(extended_folds_ids):,} "
+            f"folds5_6={len(extended_folds5_6_ids):,} "
             f"diagnostic={len(extended_diag_ids):,}",
             flush=True,
         )
@@ -2089,6 +2114,19 @@ def main(argv=None) -> int:
             windows,
             diag_window,
         )
+        if extended_folds5_6_ids:
+            extended_folds5_6_block = build_block(
+                "extended_folds5_6",
+                "main",
+                extended_folds5_6_ids,
+                extended_components,
+                component_files,
+                component_analyses,
+                cases,
+                outcome_info,
+                windows,
+                diag_window,
+            )
         extended_fit_mask = np.isin(extended_folds_block["folds"], [1, 2, 3, 4])
         if extended_fit_mask.sum() == 0:
             raise ValueError("no extended folds 1-4 common cases available")
@@ -2136,6 +2174,42 @@ def main(argv=None) -> int:
                 b_ext_diag,
             ),
         }
+        if extended_folds5_6_block is not None:
+            extended_component_metrics_f56 = block_arm_metrics(
+                extended_folds5_6_block
+            )
+            extended_draws_f56 = [
+                extended_folds5_6_block["draws"][name]
+                for name in extended_components
+            ]
+            a_ext_f56, b_ext_f56 = mixture_terms(
+                extended_draws_f56, extended_folds5_6_block["actual"]
+            )
+            extended_folds5_6_arms = {
+                **extended_component_metrics_f56,
+                "mixture": mixture_case_metrics(
+                    extended_draws_f56,
+                    extended_folds5_6_block["actual"],
+                    frozen_extended,
+                    [
+                        extended_component_metrics_f56[name]
+                        for name in extended_components
+                    ],
+                    a_ext_f56,
+                    b_ext_f56,
+                ),
+                "equal_weights": mixture_case_metrics(
+                    extended_draws_f56,
+                    extended_folds5_6_block["actual"],
+                    np.full(len(extended_components), 1.0 / len(extended_components)),
+                    [
+                        extended_component_metrics_f56[name]
+                        for name in extended_components
+                    ],
+                    a_ext_f56,
+                    b_ext_f56,
+                ),
+            }
         extended_comparisons = [
             ("direct", "recent"),
             ("forest", "recent"),
@@ -2163,6 +2237,16 @@ def main(argv=None) -> int:
             "extended_diagnostic",
             extended_comparisons,
         )
+        if extended_folds5_6_block is not None:
+            extended_folds5_6_metrics, extended_folds5_6_paired = (
+                aggregate_block_results(
+                    extended_folds5_6_block,
+                    extended_folds5_6_arms,
+                    None,
+                    "extended_folds5_6",
+                    extended_comparisons,
+                )
+            )
         # Coherent-line box mixture of forest + composed.  Each draw is a
         # coherent line from exactly one component; the mixture weights are fit
         # on folds 1-4 only and evaluated on the diagnostic block separately.
@@ -2216,6 +2300,34 @@ def main(argv=None) -> int:
             extended_diag_block["outcomeIds"],
             extended_diag_block["targetDates"],
         )
+        box_f56_aggregate = None
+        if extended_folds5_6_block is not None:
+            box_f56_draws = [
+                extended_folds5_6_block["draws"][name] for name in box_components
+            ]
+            box_f56_a, box_f56_b = mixture_terms(
+                box_f56_draws, extended_folds5_6_block["actual"]
+            )
+            box_component_metrics_f56 = block_arm_metrics(
+                extended_folds5_6_block
+            )
+            box_mixture_f56_metrics = mixture_case_metrics(
+                box_f56_draws,
+                extended_folds5_6_block["actual"],
+                box_weights,
+                [box_component_metrics_f56[name] for name in box_components],
+                box_f56_a,
+                box_f56_b,
+            )
+            box_f56_aggregate = aggregate_metrics(
+                box_mixture_f56_metrics["flat"],
+                box_mixture_f56_metrics["probs"],
+                extended_folds5_6_block["weights"],
+                extended_folds5_6_block["actual"],
+                extended_folds5_6_block["caseIds"],
+                extended_folds5_6_block["outcomeIds"],
+                extended_folds5_6_block["targetDates"],
+            )
         box_mixture = {
             "components": box_components,
             "weights": {
@@ -2234,6 +2346,7 @@ def main(argv=None) -> int:
                 "remain rescorable lines in the component artifacts."
             ),
             "folds1_4Metrics": box_mixture_folds_aggregate,
+            "folds5_6Metrics": box_f56_aggregate,
             "diagnosticMetrics": box_mixture_diag_aggregate,
         }
 
@@ -2308,6 +2421,14 @@ def main(argv=None) -> int:
             cases,
             outcome_info,
         )
+        if extended_folds5_6_ids:
+            universes_counts["extended_folds5_6"] = build_universe_counts(
+                extended_folds5_6_ids,
+                extended_components,
+                component_analyses,
+                cases,
+                outcome_info,
+            )
         universes_counts["extended_diagnostic"] = build_universe_counts(
             extended_diag_ids,
             extended_components,
@@ -2361,6 +2482,15 @@ def main(argv=None) -> int:
             "groups": extended_folds_metrics,
             "note": "folds 1-4 are in-sample for the extended mixture weights",
         }
+        if extended_folds5_6_block is not None:
+            metrics_payload["universes"]["extended_folds5_6"] = {
+                "components": extended_components,
+                "groups": extended_folds5_6_metrics,
+                "note": (
+                    "frozen extended mixture weights from folds 1-4 fit; "
+                    "folds 5-6 are out-of-sample for the mixture"
+                ),
+            }
         metrics_payload["universes"]["extended_diagnostic"] = {
             "components": extended_components,
             "groups": extended_diag_metrics,
@@ -2403,6 +2533,10 @@ def main(argv=None) -> int:
         paired_payload["universes"]["extended_folds1_4"] = {
             "groups": extended_folds_paired,
         }
+        if extended_folds5_6_block is not None:
+            paired_payload["universes"]["extended_folds5_6"] = {
+                "groups": extended_folds5_6_paired,
+            }
         paired_payload["universes"]["extended_diagnostic"] = {
             "groups": extended_diag_paired,
         }
@@ -2455,6 +2589,15 @@ def main(argv=None) -> int:
                 for group in ("folds1_4",)
                 if group in metrics_payload["universes"]["extended_folds1_4"]["groups"]
             },
+            "extended_folds5_6": (
+                {
+                    "folds5_6": metrics_payload["universes"][
+                        "extended_folds5_6"
+                    ]["groups"]["folds5_6"]["arms"]["forest"]
+                }
+                if "extended_folds5_6" in metrics_payload["universes"]
+                else None
+            ),
             "extended_diagnostic": metrics_payload["universes"][
                 "extended_diagnostic"
             ]["groups"]["diagnostic"]["arms"]["forest"],
@@ -2467,6 +2610,15 @@ def main(argv=None) -> int:
                 for group in ("folds1_4",)
                 if group in metrics_payload["universes"]["extended_folds1_4"]["groups"]
             },
+            "extended_folds5_6": (
+                {
+                    "folds5_6": metrics_payload["universes"][
+                        "extended_folds5_6"
+                    ]["groups"]["folds5_6"]["arms"]["composed"]
+                }
+                if "extended_folds5_6" in metrics_payload["universes"]
+                else None
+            ),
             "extended_diagnostic": metrics_payload["universes"][
                 "extended_diagnostic"
             ]["groups"]["diagnostic"]["arms"]["composed"],
@@ -2730,8 +2882,17 @@ def main(argv=None) -> int:
             "components": extended_components,
             "groups": list(extended_folds_block["groups"].keys()),
             "mixtureFitFolds": [1, 2, 3, 4],
-            "note": "composed arm available for folds 1-4; folds 5-6 unavailable for composed",
+            "note": "extended mixture fit universe (folds 1-4); composed also available on folds 5-6",
         }
+        if extended_folds5_6_block is not None:
+            manifest["universes"]["extended_folds5_6"] = {
+                "cases": int(len(extended_folds5_6_block["caseIds"])),
+                "components": extended_components,
+                "groups": list(extended_folds5_6_block["groups"].keys()),
+                "mixtureFitFolds": [1, 2, 3, 4],
+                "mixtureFrozenFrom": "extended folds1-4 fit",
+                "note": "composed folds 5-6 available; frozen extended mixture evaluated out-of-sample",
+            }
         manifest["universes"]["extended_diagnostic"] = {
             "cases": int(len(extended_diag_block["caseIds"])),
             "components": extended_components,
@@ -2743,6 +2904,10 @@ def main(argv=None) -> int:
         manifest["counts"]["extended_folds1_4"] = universes_counts[
             "extended_folds1_4"
         ]
+        if "extended_folds5_6" in universes_counts:
+            manifest["counts"]["extended_folds5_6"] = universes_counts[
+                "extended_folds5_6"
+            ]
         manifest["counts"]["extended_diagnostic"] = universes_counts[
             "extended_diagnostic"
         ]

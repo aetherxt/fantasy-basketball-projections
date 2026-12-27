@@ -2,18 +2,20 @@
 
 **Status:** retrospective diagnostic only. This artifact is **not** authoritative point-in-time evidence, does **not** permit activation, and is **not** a released-model comparison.
 
-- **Generated:** 2026-12-27T13:10:53Z
+- **Generated:** 2026-12-27T17:40:43Z
 - **Dataset:** `/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261227/v2-diagnostic-full`
 - **Output root:** `/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261227/composed-oof`
 - **Evidence label:** `retrospective_diagnostic_composed_oof_non_authoritative`
 
-## Exact command
+## Exact commands
 
 ```bash
 /home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python implementation/scripts/eval_composed_oof_v2.py --folds 1 2 3 4 --include-diagnostic
+/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python implementation/scripts/eval_composed_oof_v2.py --folds 5 6 --extend-existing --combined-folds 1 2 3 4 5 6
+/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python implementation/scripts/eval_composed_oof_v2.py --folds --extend-existing --combined-folds 1 2 3 4 5 6 --history-command '/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python implementation/scripts/eval_composed_oof_v2.py --folds 1 2 3 4 --include-diagnostic' --history-command '/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python implementation/scripts/eval_composed_oof_v2.py --folds 5 6 --extend-existing --combined-folds 1 2 3 4 5 6'
 ```
 
-The pinned interpreter was `/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python` with `PYTHONDONTWRITEBYTECODE=1` and thread limits `OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=2`.
+Commands are listed in chronological order. The pinned interpreter was `/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python` with `PYTHONDONTWRITEBYTECODE=1` and thread limits `OMP/OPENBLAS/MKL/NUMEXPR_NUM_THREADS=2`.
 
 ## Composition method
 
@@ -32,6 +34,8 @@ The pinned interpreter was `/home/aether/Documents/fantasy/fantasy-projections/f
 | fold_2 | 14250 | 14250 | 9255 | 0 | 1469459 |
 | fold_3 | 17770 | 17770 | 11388 | 0 | 1951584 |
 | fold_4 | 22479 | 22479 | 14074 | 0 | 1324540 |
+| fold_5 | 26649 | 26649 | 16563 | 0 | 805518 |
+| fold_6 | 26971 | 26971 | 16713 | 0 | 2233515 |
 | diagnostic | 32421 | 32421 | 20084 | 0 | 740555 |
 
 Every composed row is reported as prediction-discipline partially verified (`rowDisciplineStatus=1`) because at least one of its 320 discipline draws comes from a complete-discipline donor whose own `disciplineVerified` is false; no row is labelled prediction-discipline verified. The word "verified" in the metrics table refers only to the target outcome's `disciplineVerified` flag.
@@ -44,6 +48,8 @@ Every composed row is reported as prediction-discipline partially verified (`row
 | fold_2 | 13167 | 4389 | 3368327 | 4213440 | 10926 | 6585 | 4341 |
 | fold_3 | 17025 | 5675 | 4368014 | 5448000 | 13989 | 7971 | 6018 |
 | fold_4 | 11112 | 3704 | 2800393 | 3555840 | 9018 | 5454 | 3564 |
+| fold_5 | 6660 | 2220 | 1870051 | 2131200 | 4593 | 2736 | 1857 |
+| fold_6 | 18387 | 6129 | 4793741 | 5883840 | 15591 | 9543 | 6048 |
 | diagnostic | 6090 | 2030 | 1617300 | 1948800 | 5121 | 2916 | 2205 |
 
 ## Primary-score metrics (verified discipline)
@@ -56,8 +62,10 @@ Metrics use case-weighted per-origin means over eligible verified-played rows wh
 | fold_2 | 6585 | 2195 | 3.167404 | 0.420805 | 0.719210 | 0.17724924959662128 | 0.13034149582384247 | 0.08621815382972739 | 0.06244438561835602 |
 | fold_3 | 7971 | 2657 | 3.076838 | 0.456404 | 0.737674 | 0.16806033933555983 | 0.12387723245789435 | 0.08948468839190611 | 0.06348574985690393 |
 | fold_4 | 5454 | 1818 | 3.552374 | 0.418042 | 0.686285 | 0.1982378615465717 | 0.15944043541724007 | 0.10491588025990152 | 0.07416139351565336 |
+| fold_5 | 2736 | 912 | 3.521406 | 0.426535 | 0.734284 | 0.1927825213872895 | 0.13407523885804976 | 0.08888841060169957 | 0.06512427257515546 |
+| fold_6 | 9543 | 3181 | 3.193222 | 0.455622 | 0.736980 | 0.16782258490352878 | 0.12042207700506943 | 0.08706161318342034 | 0.06369464917839092 |
 | diagnostic | 2916 | 972 | 2.894357 | 0.476680 | 0.760974 | 0.1494676026395325 | 0.11553866665059151 | 0.07836162551440311 | 0.05760113249099792 |
-| **folds1-4 pooled** | 28449 | 9483 | 3.190933 | 0.428732 | 0.712644 | 0.175310533762171 | 0.13417362470451524 | 0.09197639786877493 | 0.06655120340071323 |
+| **folds1-6 pooled** | 40728 | 13576 | 3.213670 | 0.434885 | 0.719800 | 0.17472975057086038 | 0.1309448827242623 | 0.09061736910686526 | 0.06578602515276714 |
 | **diagnostic Dec1-15** | 2916 | 972 | 2.894357 | 0.476680 | 0.760974 | 0.1494676026395325 | 0.11553866665059151 | 0.07836162551440311 | 0.05760113249099792 |
 
 ### Provisional discipline-unverified subset
@@ -70,6 +78,8 @@ Rows below are eligible verified-played observations whose target outcome has `d
 | fold_2 | 4341 | 1447 | 3.189516 | 0.426860 | 0.714121 |
 | fold_3 | 6018 | 2006 | 3.053125 | 0.451147 | 0.739116 |
 | fold_4 | 3564 | 1188 | 3.128153 | 0.434905 | 0.736251 |
+| fold_5 | 1857 | 619 | 3.626768 | 0.403339 | 0.701131 |
+| fold_6 | 6048 | 2016 | 3.081967 | 0.465939 | 0.744213 |
 | diagnostic | 2205 | 735 | 2.996445 | 0.437642 | 0.737868 |
 
 ## Validation and limitations
@@ -78,7 +88,7 @@ Rows below are eligible verified-played observations whose target outcome has `d
 - The counts artifact stores only per-case `exposureMean` and the seeded case alignment, not a per-draw exposure matrix; shooting stores exact shared gameMinutes draws. Counts per-draw exposure consumption is therefore validated through the exact case/seed alignment, its recorded minutes-oof source hash and its exposure means.
 - Every block checks component static cutoffs are strictly before the earliest validation origin, training caps match, and training-slice donor target dates are strictly earlier than validation origins and at or before the conservative training cap.
 - All lines validate complete nonnegative integer 16-field identities; primary and alternate scores are exact `score_box_arrays` results; minute-weighted scores are independently sampled against canonical rescoring.
-- Folds 1-4 are pooled only with each other. The diagnostic block, when present, is stored separately and never mixed into folds 1-6 or into the folds 1-4 combined file.
+- Rolling OOF folds 1-6 are pooled only with each other. The diagnostic block, when present, is stored separately and never mixed into the fold combined file.
 - v2-diagnostic-full is built from current final database rows, has no corrected `inputProvenance`, and has no exact outcome revision `known_from`; this is retrospective diagnostic material only.
 - Component artifacts and this composed output are not activation evidence; no default forecast was changed.
 - Prediction discipline draws are partially verified for every row under the existing unconstrained donor pool; only target-outcome discipline flags are used for the primary metric subset, and that distinction is preserved in per-row metadata.
@@ -91,8 +101,10 @@ Rows below are eligible verified-played observations whose target outcome has `d
 | fold_2 | 54.904 |
 | fold_3 | 66.866 |
 | fold_4 | 56.255 |
+| fold_5 | 37.943 |
+| fold_6 | 78.505 |
 | diagnostic | 47.274 |
-| folds1-4 combined | 44.260 |
+| folds1-6 combined | 65.202 |
 
 ## Input hashes
 
@@ -119,9 +131,16 @@ Each block's component input SHA-256 values are recorded in its manifest under `
 | `fold_4/predictions.npz` | 80600947 | `60035b3f9d5046b310ff9608903ec76eb4f6d5d1dfd3c771e1491bd69e11ad51` |
 | `fold_4/metrics.json` | 3403 | `b4df2861686ac35c01ff1f60a11a655794283e7a667937b36dd4dd1638996bc5` |
 | `fold_4/manifest.json` | 18936 | `fc4dff37bae7872f73ddc7c987d5dac36970c55d3dfaacface780c29e9642637` |
+| `fold_5/predictions.npz` | 50652141 | `2f004f12be54b361a1addc4e2f77f20b03e32126a84bfae26a00dd41f9981e3b` |
+| `fold_5/metrics.json` | 3393 | `c91c1b093d34bef8b1ed6243cacdd1f3f39ee4daeb44f790aa7842fb60d0abb1` |
+| `fold_5/manifest.json` | 18913 | `cce2620f7ed07da2fdbdbdf65c12ae14dda90c4e74bf6213921a15c24d2276c8` |
+| `fold_6/predictions.npz` | 135401586 | `97fcb871b20e71b473e90512536c02e5f8fd0214008ca461541d425d7d1a2ad3` |
+| `fold_6/metrics.json` | 3411 | `9cb3d11e56886ce04bcf889d64a8ad582019df3163c787442c8a250f33bb9c49` |
+| `fold_6/manifest.json` | 18971 | `d8f90344e119343884522a106a027e1ef8d3ee3ead27143ab91368981ba617da` |
 | `diagnostic/predictions.npz` | 45265120 | `4f74fd06977dd27342484a5f4cc85aa53b4fc748167d8c7b071a4b7b8e4f94f5` |
 | `diagnostic/metrics.json` | 3392 | `ce15940b89f887d190ca86dbcd6ae0796de8769e773b5d136f5e6f4b25cb7dae` |
 | `diagnostic/manifest.json` | 18864 | `fa6dc57a3c6ce8038b9bb6463ce723e1ef3ee282ea30a9fce936ff72c12e8b5d` |
-| `predictions.npz` | 417719736 | `d934d9b147902c1a2ef38e5ed8221768689fc46a82a043386b52a1a785351fc1` |
-| `manifest.json` | 9270 | `7aa25b9115d5145466a3d20374e5d0670c882c9459bb7c6cc76616ab75fb20ba` |
-| `metrics.json` | 2911 | `3f4ac9d9029915b87ff5a677f494de15f6c863f8163c8bf251d34c3c3fc43c76` |
+| `predictions.npz` | 604108886 | `c53418e40747423c475cabe7195c8ec2ecba637e4cd436aade4ce0985cb16c83` |
+| `manifest.json` | 9362 | `1cbaca099912cf7f7dee3f2c9c577f9519f8f8b9109767dc44eee97e844f62c4` |
+| `metrics.json` | 2953 | `7b113065d441d55e77606477e871c2e674b313f4853f8ae3f209379f005d7878` |
+
