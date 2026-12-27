@@ -2,9 +2,11 @@
 
 This responds to the updated handoff in `plan/tasks.md`: local/public source
 inventory, coverage by source and block, and the decision whether authoritative
-historical coverage supports the comparison. No protected outcome values were
-inspected; public box-score endpoints were checked for HTTP availability
-metadata only.
+historical coverage supports the comparison. Score fields were not extracted
+from live scoreboard payloads and no protected outcome values were used for
+grading or selection. Public box-score endpoints were checked for HTTP
+availability metadata only; response bodies were not read and HTTP 200 does
+not establish finality.
 
 ## Source coverage
 
@@ -16,7 +18,7 @@ metadata only.
 | `data/historical-cache` | 41 PBP Stats responses, retrieved 2026-10-29..2026-12-15 | Local file inventory (mtimes) | Retrospective advanced-stat inputs; no dated original availability and no schedule/roster history. |
 | `data/source-notes` / parent backups | 48 research notes (2026-10-26..2026-11-13); 69 backup directories | Local file inventory | Backup directories contain CSV logs, not full database source revisions. |
 | Historical work archive | Reported earlier: complete 2026-12-20 `pit-ml-features-1` dataset (127,638 cases/42,546 outcomes) and old artifacts | Verified SHA-256 file inventory | Retired leaked feature version; no current-contract per-case provenance. |
-| NBA official schedule | Current 2026-27 file: 1,298 games, 2026-10-03..2027-04-11 | HTTP 200 at 2026-12-27T16:44:27Z; Last-Modified `Sun, 27 Dec 2026 16:40:51 GMT`; SHA-256 `f7e6f220425b3ac810f906b6cd03767f3d39a6cbff29e8121612ce167933d752` in the audit run | Current download only; does not prove what was published before a historical origin. Useful for prospective capture if fetched and hashed daily. |
+| NBA official schedule | Current 2026-27 file: 1,298 games, 2026-10-03..2027-04-11 | HTTP 200 at 2026-12-27T19:15:32Z; Last-Modified `Sun, 27 Dec 2026 19:06:12 GMT`; SHA-256 `010a6dc122a1b88f06ce8e72a07b1c0072f015e030371c30428a51902990d0d6` in the audit run | Current download only; does not prove what was published before a historical origin. Useful for prospective capture if fetched and hashed daily. |
 | NBA live scoreboard | Current day's game metadata | HTTP 200 | Current only; no historical vintages. |
 | NBA box-score endpoints | 83 scheduled games in 2026-12-16..2026-12-26 | 83/83 endpoints returned HTTP 200 metadata; Last-Modified range 2026-12-18..2026-12-23; response bodies were not read, so finality is not established | Endpoint availability only, not verified final boxes. These games are not in the main DB and no frozen challenger captures exist for those dates. |
 | NBA injury-report page | Current page only | HTTP 200 | No historical edition archive or publication-time feed was found in the probe. |
@@ -72,3 +74,13 @@ period cannot be used for a challenger comparison because no frozen
 side-by-side candidate captures were made during Dec 16-27.
 
 See `source-coverage-20261228.md` / `.json` for the machine-readable audit.
+
+## Audit access note
+
+The initial source audit fetched current-day NBA and ESPN scoreboard JSON bodies
+to count games. No score fields were extracted, stored or used for grading or
+selection. This is recorded as a limited access deviation: future
+availability checks on endpoints that can contain protected outcomes must use
+HTTP metadata/HEAD only. Completed-game box-score endpoints were requested for
+headers only and their response bodies were not read; HTTP 200 is availability
+metadata, not verified finality.

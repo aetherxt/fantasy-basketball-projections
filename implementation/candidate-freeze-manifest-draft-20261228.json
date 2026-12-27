@@ -1,9 +1,23 @@
 {
   "manifestVersion": "prospective-candidate-freeze-draft-1",
   "status": "draft_not_approved",
-  "createdAtUtc": "2026-12-28T03:15:00Z",
+  "createdAtUtc": "2026-12-27T19:24:00Z",
   "note": "Draft freeze manifest for reviewer approval. It does not authorize capture or activation. Exact full SHA-256 values are listed here; live serving adapter and production per-origin artifact selections still require approval and capture-time recording.",
   "repositoryCommit": "b7aaaaa11bf3fceb0075963384528faf9a9ab208",
+  "sourceDatabase": {
+    "path": "data/player-projections.sqlite3",
+    "sha256": "3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693",
+    "dataThrough": "2026-12-15"
+  },
+  "sourceV2Dataset": {
+    "path": "data/eval/20261227/v2-diagnostic-full",
+    "files": {
+      "manifest.json": "3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580",
+      "cases.jsonl.gz": "36677d821dadb8eee59cb28f640b41f1d78ba2e5c116cbd7008aa0ee0d63a7f6",
+      "features.npz": "3343a1d029e687d52f91e76e0db873b7ffa2d250d0052b9e046b1767925ef16d",
+      "outcomes.jsonl.gz": "18520e26af67d4391adc5da643d8b87ecc9beff2bf118e6f2843547779c54324"
+    }
+  },
   "releasedBaseline": {
     "version": "quarter-role-closing-6",
     "servingPath": "ordinary production-equivalent path (fantasy_projections.model.forecast through service refresh / replay capture)",
@@ -21,6 +35,7 @@
       "fitCutoff": "2026-10-22T11:59:59.999999Z",
       "trainingTargetDateMax": "2026-10-21",
       "calibrationThroughDate": "2026-10-21",
+      "fitManifestSha256": "98463557d6d8b821dc6fac9169752fcdf5b02ec947086ffe82f9a1094efb0378",
       "artifactFiles": {
         "data/eval/20261227/direct-oof/folds/fold6/payload.json": "08272dca8028e1a40960c527d7df65833442de4842283352cf2284ac923a3a49",
         "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json": "1ede25b9515dfff5cb87d3057152d718a27721331f345ead86d7222cac75f5c4",
@@ -37,6 +52,7 @@
       "candidateVersion": "part2-task3-forest-weighted-box-lines-2",
       "fitCutoff": "2026-10-22T11:59:59.999999Z",
       "trainingTargetDateMax": "2026-10-21",
+      "fitManifestSha256": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f",
       "artifactFiles": {
         "data/eval/20261227/forest-oof/artifacts/fold6/payload.json": "fc476caf22b4c092583dc9c24d2c77d7f478e2c7664926ff3f16dd93629b46a2",
         "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json": "02f7a2655a57428b5ed9e681e4b5e3818f45cab22c3dc273e8227ef278ef9cc0",
@@ -62,6 +78,11 @@
         "data/eval/20261227/counts-oof/fold_6/artifact/artifact_manifest.json": "f0c960463462450c78cd40d3514d8781fb35b03a8b9f1c1a32a6a64953dbacc4",
         "data/eval/20261227/counts-oof/fold_6/artifact/arrays.npz": "fffdac836c8723d0040031f4dc866f201ec6b4645873d1161df288b632562573"
       },
+      "componentFitManifestSha256": {
+        "minutes": "1893b7d4eeca251ed5cc632c177d73de52952fbaec133da11eda402270628302",
+        "shooting": "db19164e29579564fc8ee11707eb7db2c1fbc1bdf32784722a3046826bedca88",
+        "counts": "b02d4f0a278b872111c844e0a6ed5216ecadb83332029a732931d7c68d58a1b0"
+      },
       "script": "implementation/scripts/eval_composed_oof_v2.py",
       "scriptSha256": "0952020f0eab43921e7fb7c851eba0d9eb0579d78e6452497c820656a4ebf35f",
       "representation": "coherent_16_field_box_lines_with_minutes",
@@ -69,10 +90,12 @@
     },
     "recentReference": {
       "candidateId": "recent-empirical-baseline",
-      "version": "recent-empirical-baseline-oof-v2-2",
+      "version": "recent-empirical-baseline-oof-v2-2-diagnostic-block",
       "role": "diagnostic recent-score reference; not the released model",
       "script": "implementation/scripts/eval_recent_baseline_oof_v2.py",
       "scriptSha256": "44817197763cc2b5db836824771cad51e1567cc6e688fbe4fa9d564beed0eb02",
+      "manifest": "data/eval/20261227/recent-baseline/manifest.json",
+      "manifestSha256": "aa38529179747aaf290877cd19d494d8b35569aec76d700354f4de4c59a04631",
       "representation": "score_only_empirical_reference",
       "gateStatus": "component of research mixtures only; not a release candidate"
     },
@@ -99,5 +122,18 @@
       "fitFolds": [1, 2, 3, 4],
       "gateStatus": "research-only; not gate-compatible as constructed; requires refit under the frozen ensemble gate or reviewer-approved amendment"
     }
+  }
+  ,
+  "consumedEvidenceLedger": {
+    "status": "draft; final ledger required at the pre-capture freeze verification",
+    "sourceDatasetManifestSha256": "3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580",
+    "perArmFitManifestHashes": {
+      "direct": "98463557d6d8b821dc6fac9169752fcdf5b02ec947086ffe82f9a1094efb0378",
+      "forest": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f",
+      "minutes": "1893b7d4eeca251ed5cc632c177d73de52952fbaec133da11eda402270628302",
+      "shooting": "db19164e29579564fc8ee11707eb7db2c1fbc1bdf32784722a3046826bedca88",
+      "counts": "b02d4f0a278b872111c844e0a6ed5216ecadb83332029a732931d7c68d58a1b0"
+    },
+    "note": "The final pre-capture approval record must include the full consumed case/outcome IDs, date ranges, calibration sources, donor pools and artifact-selection ledger for every arm, not only these fit-manifest summaries."
   }
 }

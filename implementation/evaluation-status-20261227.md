@@ -154,7 +154,11 @@ A fixture-only capture/grading dry run is recorded in
 [capture-dryrun-report.md](evaluation-run-20261228/capture-dryrun-report.md);
 it validated idempotent recapture, late/equal-to-tipoff rejection, conflicting
 duplicate rejection, missing-arm accounting, corrected/missing final handling
-and exact reproduction of source CRPS metrics on a development fixture. It does
-not authorize live capture; the live source adapter, model-serving calls and
+and exact reproduction of source CRPS metrics on a development fixture. Its
+bounded serving check invoked the released comparator, direct and forest
+artifacts and matched retained draws exactly or within the recorded float32
+tolerance; the recent/mixture arms were replayed and the composed serving
+bundle remains unresolved. It does not authorize live capture; the live source
+adapter, compatible composed serving bundle, full approved serving calls and
 reviewer approval remain outstanding. No prospective scored cases have been
 collected.

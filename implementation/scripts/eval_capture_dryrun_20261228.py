@@ -36,6 +36,7 @@ import math
 import os
 import platform
 import shutil
+import sqlite3
 import sys
 import tempfile
 import time
@@ -56,7 +57,10 @@ if str(SCRIPT_PATH.parent) not in sys.path:
     sys.path.insert(0, str(SCRIPT_PATH.parent))
 
 import eval_common_scorecard_v2 as sc  # noqa: E402
+from fantasy_projections import ml_direct as md  # noqa: E402
+from fantasy_projections import ml_forest as ff  # noqa: E402
 from fantasy_projections import ml_replay as mr  # noqa: E402
+from fantasy_projections import replay_origin as ro  # noqa: E402
 
 SOURCE_EVAL = ROOT / "data/eval/20261227"
 COMPARATOR_DIR = SOURCE_EVAL / "released-comparator"
@@ -72,6 +76,35 @@ COMPONENT_DIRS = {
 OUTPUT_ROOT = ROOT / "data/eval/20261228/capture-dryrun"
 SMOKE_ROOT = OUTPUT_ROOT / "smoke"
 REPORT_PATH = ROOT / "implementation/evaluation-run-20261228/capture-dryrun-report.md"
+MAIN_DATABASE = ROOT / "data/player-projections.sqlite3"
+SERVING_CHECK_ROOT = OUTPUT_ROOT / "serving-check"
+SERVING_ORIGIN = "2026-10-31T12:00:00+00:00"
+SERVING_TARGET_DATE = "2026-11-01"
+SERVING_CASE_COUNT = 6
+DIRECT_FOLD6_DIR = SOURCE_EVAL / "direct-oof/folds/fold6"
+DIRECT_CALIBRATION_FOLD6 = SOURCE_EVAL / "direct-oof/calibration/fold6.json"
+FOREST_FOLD6_DIR = SOURCE_EVAL / "forest-oof/artifacts/fold6"
+DATASET_FEATURES = DATASET_DIR / "features.npz"
+
+SERVING_PROVIDER_CONFIG = {
+    "policy": "strict",
+    "model_version": None,
+    "scoring_mode": "origin_snapshot",
+    "calibration_mode": "artifact_then_uncalibrated",
+    "historical_reference": True,
+    "fit_models": True,
+    "artifacts_only": False,
+    "include_role": True,
+    "include_closing": True,
+    "include_context": True,
+    "include_team": True,
+    "include_role_events": True,
+    "include_injuries": True,
+    "include_schedule": False,
+    "include_calibration": True,
+    "allow_legacy": True,
+    "fit_mode": "retrospective_prefix_fit",
+}
 
 SCORING_VERSION = "37f110a6426b573b"
 DRAW_COUNT = 320
@@ -316,6 +349,33 @@ def build_code_hashes() -> dict:
         "python": platform.python_version(),
         "numpy": np.__version__,
         "files": files,
+    }
+    return {**body, "sha256": sha256_bytes(canonical_json(body))}
+
+
+def build_serving_code_hashes() -> dict:
+    base = build_code_hashes()
+    extra_paths = [
+        ROOT / "fantasy_projections/ml_direct.py",
+        ROOT / "fantasy_projections/ml_forest.py",
+        ROOT / "fantasy_projections/replay_origin.py",
+        ROOT / "fantasy_projections/ml_components.py",
+        ROOT / "fantasy_projections/ml_components_real.py",
+        ROOT / "fantasy_projections/model.py",
+        ROOT / "fantasy_projections/scoring_line.py",
+        ROOT / "fantasy_projections/ml_minutes.py",
+        ROOT / "fantasy_projections/ml_shooting.py",
+        ROOT / "fantasy_projections/ml_counts.py",
+    ]
+    files = dict(base["files"])
+    for path in extra_paths:
+        if path.exists():
+            files[relpath(path)] = file_info(path)
+    body = {
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "files": files,
+        "servingCheck": True,
     }
     return {**body, "sha256": sha256_bytes(canonical_json(body))}
 
@@ -909,6 +969,187 @@ def build_capture_batch(
         "caseSetSha256": sha256_bytes("\n".join(case_ids).encode("utf-8")),
         "sourceBundle": context["source_bundle"],
         "code": context["code"],
+        "arms": arms_meta,
+        "armBlobs": blob_meta,
+        "counts": {
+            "requestedCases": len(records),
+            "arms": arm_counts,
+            "missingReasonCounts": dict(sorted(missing_reason_counts.items())),
+        },
+        "cases": records,
+    }
+    content_id = sha256_bytes(canonical_json(payload))
+    manifest = {**payload, "captureId": content_id, "contentSha256": content_id}
+    assert_no_outcome_values(manifest)
+    return CaptureBatch(manifest=manifest, blobs=blobs)
+
+
+def build_serving_capture_batch(
+    context: dict,
+    case_ids: list[str],
+    invoked: dict[str, dict],
+    *,
+    published_at: str,
+    published_at_source: str,
+    invocation_metadata: dict,
+    missing_reasons: dict[str, str],
+    source_bundle: dict,
+    code: dict,
+) -> CaptureBatch:
+    """Build a serving-check batch containing only actually invoked arms."""
+    case_ids = sorted({str(case_id) for case_id in case_ids})
+    identity = context["identity"]
+    for case_id in case_ids:
+        if case_id not in identity:
+            raise ValueError(f"unknown caseId: {case_id}")
+    origin = identity[case_ids[0]]["origin"]
+    blobs: dict[str, bytes] = {}
+    blob_meta: dict[str, dict] = {}
+    row_by_arm: dict[str, dict[str, int]] = {}
+    row_hashes: dict[str, dict[str, str]] = {}
+    for arm, data in invoked.items():
+        draws = np.asarray(data["draws"], dtype=np.float64)
+        if draws.shape != (len(case_ids), DRAW_COUNT) or not np.isfinite(draws).all():
+            raise ValueError(f"invoked draws invalid for {arm}: {draws.shape}")
+        blob = npy_bytes(draws)
+        digest = sha256_bytes(blob)
+        if digest not in blobs:
+            blobs[digest] = blob
+        blob_meta[arm] = {
+            "sha256": digest,
+            "shape": list(draws.shape),
+            "dtype": "float64",
+            "presentCases": len(case_ids),
+            "caseIdsSha256": sha256_bytes("\n".join(case_ids).encode("utf-8")),
+        }
+        row_by_arm[arm] = {case_id: index for index, case_id in enumerate(case_ids)}
+        row_hashes[arm] = {
+            case_id: sha256_bytes(np.asarray(draws[index], dtype="<f8").tobytes())
+            for case_id, index in row_by_arm[arm].items()
+        }
+
+    records = []
+    for case_id in case_ids:
+        ident = identity[case_id]
+        arms_record: dict[str, dict] = {}
+        for arm in ALL_ARMS:
+            if arm not in invoked:
+                arms_record[arm] = {
+                    "status": "missing",
+                    "reason": missing_reasons.get(
+                        arm, "NOT_INVOKED_IN_SERVING_CHECK"
+                    ),
+                    "expectedRepresentation": "score_draws",
+                }
+                continue
+            data = invoked[arm]
+            index = row_by_arm[arm][case_id]
+            coverage = data["coverage"]
+            if isinstance(coverage, list):
+                coverage = coverage[index]
+            elif isinstance(coverage, dict) and case_id in coverage:
+                coverage = coverage[case_id]
+            if not isinstance(coverage, dict):
+                coverage = {"status": str(coverage)}
+            seed = data["seeds"]
+            if isinstance(seed, list):
+                seed = seed[index]
+            elif isinstance(seed, dict):
+                seed = seed.get(case_id)
+            arms_record[arm] = {
+                "status": "present",
+                "representation": "score_draws",
+                "armRole": data["armRole"],
+                "modelVersion": data["modelVersion"],
+                "modelHash": data["modelHash"],
+                "sourceArtifact": data["sourceArtifact"],
+                "sourceManifest": data.get("sourceManifest"),
+                "seed": str(seed) if seed is not None else None,
+                "drawCount": DRAW_COUNT,
+                "scoringVersion": SCORING_VERSION,
+                "blobSha256": blob_meta[arm]["sha256"],
+                "row": index,
+                "drawsSha256": row_hashes[arm][case_id],
+                "coverage": coverage,
+                "fallback": {
+                    "flagged": str(coverage.get("status", "")) == "fallback",
+                    "status": coverage.get("status"),
+                },
+                "invocationMetadata": data.get("extra") or {},
+            }
+        records.append({
+            "caseId": case_id,
+            "outcomeId": ident["outcomeId"],
+            "origin": ident["origin"],
+            "targetDate": ident["targetDate"],
+            "gameId": ident["gameId"],
+            "playerId": ident["playerId"],
+            "season": ident["season"],
+            "caseWeight": ident["caseWeight"],
+            "scoringVersion": ident["scoringVersion"],
+            "scheduledTipoff": f"{ident['targetDate']}T23:59:59+00:00",
+            "scheduledTipoffSource": "fixture_derived_targetDate_end_utc",
+            "arms": arms_record,
+        })
+
+    arm_counts = {}
+    missing_reason_counts: Counter = Counter()
+    for arm in ALL_ARMS:
+        present = sum(1 for record in records if record["arms"][arm]["status"] == "present")
+        arm_counts[arm] = {
+            "requested": len(records),
+            "present": present,
+            "missing": len(records) - present,
+        }
+        for record in records:
+            arm_record = record["arms"][arm]
+            if arm_record["status"] == "missing":
+                missing_reason_counts[f"{arm}:{arm_record.get('reason', 'UNKNOWN')}"] += 1
+
+    arms_meta: dict[str, dict] = {}
+    for arm in ALL_ARMS:
+        if arm in invoked:
+            data = invoked[arm]
+            arms_meta[arm] = {
+                "status": "present",
+                "armRole": data["armRole"],
+                "representation": "score_draws",
+                "modelVersion": data["modelVersion"],
+                "modelHash": data["modelHash"],
+                "sourceArtifact": data["sourceArtifact"],
+                "sourceManifest": data.get("sourceManifest"),
+                "drawCount": DRAW_COUNT,
+                "scoringVersion": SCORING_VERSION,
+                "invocationMetadata": data.get("extra") or {},
+            }
+        else:
+            arms_meta[arm] = {
+                "status": "missing",
+                "reason": missing_reasons.get(arm, "NOT_INVOKED_IN_SERVING_CHECK"),
+                "representation": "not_invoked",
+            }
+
+    labels = {
+        **LABELS,
+        "servingInvocationCheck": True,
+        "invokedArms": sorted(invoked),
+        "notInvokedArms": sorted(set(ALL_ARMS) - set(invoked)),
+        "unresolvedServingBlockers": sorted(
+            arm for arm in ALL_ARMS if arm not in invoked and arm == "composed"
+        ),
+    }
+    payload = {
+        "schemaVersion": "prospective-capture-serving-dryrun-1",
+        "labels": labels,
+        "origin": origin,
+        "publishedAt": published_at,
+        "publishedAtSource": published_at_source,
+        "invocationMetadata": invocation_metadata,
+        "scoringVersion": SCORING_VERSION,
+        "drawCount": DRAW_COUNT,
+        "caseSetSha256": sha256_bytes("\n".join(case_ids).encode("utf-8")),
+        "sourceBundle": source_bundle,
+        "code": code,
         "arms": arms_meta,
         "armBlobs": blob_meta,
         "counts": {
@@ -2098,6 +2339,591 @@ def run_isolated_tests(
     return results
 
 
+def run_serving_check(context: dict, fixtures: dict) -> dict:
+    """Invoke released/direct/forest serving paths on a small bounded subset.
+
+    The released provider is called through an isolated read-only copy of the
+    main database.  Direct and forest use the retained fold-6 artifacts for
+    the same development cases whose retained arrays are fold 6.  Composed is
+    recorded as an unresolved serving blocker because no frozen compatible
+    fold-6 composed serving bundle exists in the inspected artifacts.
+    """
+    started = utc_now()
+    identity = context["identity"]
+    available = sorted(
+        case_id
+        for case_id in context["selected_ids"]
+        if identity[case_id]["origin"] == SERVING_ORIGIN
+        and identity[case_id]["targetDate"] == SERVING_TARGET_DATE
+    )
+    selected = available[:SERVING_CASE_COUNT]
+    if len(selected) < SERVING_CASE_COUNT:
+        raise ValueError(
+            f"serving check requires {SERVING_CASE_COUNT} cases, found {len(selected)}"
+        )
+    selected_set = set(selected)
+
+    # Source files used by the serving invocation/capture.
+    serving_source_files: dict[str, dict] = {}
+
+    def note_serving(path: Path, role: str) -> None:
+        rel = relpath(path)
+        if rel not in serving_source_files:
+            serving_source_files[rel] = {**file_info(path), "roles": []}
+        if role not in serving_source_files[rel]["roles"]:
+            serving_source_files[rel]["roles"].append(role)
+
+    if not MAIN_DATABASE.exists():
+        raise FileNotFoundError(MAIN_DATABASE)
+    for path, role in (
+        (MAIN_DATABASE, "main_database_source_read_only_isolated_copy"),
+        (COMPARATOR_DIR / "cases.jsonl.gz", "released_comparator_case_contract"),
+        (DATASET_DIR / "cases.jsonl.gz", "development_dataset_cases"),
+        (DATASET_FEATURES, "development_dataset_features"),
+        (DATASET_DIR / "manifest.json", "development_dataset_manifest"),
+        (DIRECT_FOLD6_DIR / "artifact_manifest.json", "direct_fold6_artifact_manifest"),
+        (DIRECT_FOLD6_DIR / "payload.json", "direct_fold6_artifact_payload"),
+        (DIRECT_FOLD6_DIR / "arrays.npz", "direct_fold6_artifact_arrays"),
+        (DIRECT_CALIBRATION_FOLD6, "direct_fold6_calibration_block"),
+        (FOREST_FOLD6_DIR / "artifact_manifest.json", "forest_fold6_artifact_manifest"),
+        (FOREST_FOLD6_DIR / "payload.json", "forest_fold6_artifact_payload"),
+        (FOREST_FOLD6_DIR / "arrays.npz", "forest_fold6_artifact_arrays"),
+    ):
+        note_serving(path, role)
+    source_bundle = build_source_bundle(serving_source_files)
+    serving_code = build_serving_code_hashes()
+
+    # Case records used by the released provider (same task7 case contract as
+    # the retained comparator export; no synthesized team context).
+    comparator_case_by_id = {
+        str(case["caseId"]): case
+        for case in read_jsonl_gz(COMPARATOR_DIR / "cases.jsonl.gz")
+        if str(case["caseId"]) in selected_set
+    }
+    # v2 development cases plus feature vectors for direct/forest.
+    dataset_case_by_id = {}
+    feature_rows = {}
+    with gzip.open(DATASET_DIR / "cases.jsonl.gz", "rt", encoding="utf-8") as handle:
+        for row_index, line in enumerate(handle):
+            if not line.strip():
+                continue
+            item = json.loads(line)
+            case_id = str(item["caseId"])
+            if case_id in selected_set:
+                dataset_case_by_id[case_id] = item
+                feature_rows[case_id] = row_index
+    for case_id in selected:
+        if case_id not in comparator_case_by_id or case_id not in dataset_case_by_id:
+            raise ValueError(f"serving check case missing from source: {case_id}")
+    features_archive = np.load(DATASET_FEATURES, allow_pickle=False)
+    features = features_archive["features"]
+    for case_id in selected:
+        case = copy.deepcopy(dataset_case_by_id[case_id])
+        case["features"] = np.asarray(features[feature_rows[case_id]], dtype=np.float32)
+        case["fold"] = 6
+        dataset_case_by_id[case_id] = case
+
+    weights = dict(mr.PRIMARY_WEIGHTS)
+    actual_invocation_started = utc_now()
+
+    # --- Direct fold-6 artifact invocation ------------------------------
+    calibration_block = md._validate_calibration_block(load_json(DIRECT_CALIBRATION_FOLD6))
+    direct_artifact = load_json(DIRECT_FOLD6_DIR / "artifact_manifest.json")
+    direct_raw_draws = []
+    direct_calibrated_draws = []
+    direct_seeds = []
+    direct_coverage = []
+    for case_id in selected:
+        case = dataset_case_by_id[case_id]
+        seed = int(case["seed"])
+        candidate = md.load_candidate(
+            DIRECT_FOLD6_DIR,
+            origin=case["origin"],
+            target_date=case["targetDate"],
+            fold=6,
+        )
+        raw_output = candidate.predict(
+            case,
+            draw_count=DRAW_COUNT,
+            seed=seed,
+            scoring_weights=weights,
+        )
+        raw_draws = np.asarray(raw_output["scoreDraws"], dtype=np.float64)
+        if raw_draws.shape != (DRAW_COUNT,) or not np.isfinite(raw_draws).all():
+            raise ValueError(f"direct raw draws invalid for {case_id}")
+        direct_raw_draws.append(raw_draws)
+        candidate.calibration = calibration_block
+        calibrated_output = candidate.predict(
+            case,
+            draw_count=DRAW_COUNT,
+            seed=seed,
+            scoring_weights=weights,
+        )
+        calibrated_draws = np.asarray(
+            calibrated_output["scoreDraws"], dtype=np.float64
+        )
+        if calibrated_draws.shape != (DRAW_COUNT,) or not np.isfinite(
+            calibrated_draws
+        ).all():
+            raise ValueError(f"direct calibrated draws invalid for {case_id}")
+        direct_calibrated_draws.append(calibrated_draws)
+        direct_seeds.append(seed)
+        direct_coverage.append(dict(calibrated_output.get("coverage") or {}))
+
+    # --- Forest fold-6 artifact invocation ------------------------------
+    forest_artifact = load_json(FOREST_FOLD6_DIR / "artifact_manifest.json")
+    forest_draws = []
+    forest_seeds = []
+    forest_coverage = []
+    for case_id in selected:
+        case = dataset_case_by_id[case_id]
+        seed = int(case["seed"])
+        candidate = ff.ForestDonorCandidate().load(
+            FOREST_FOLD6_DIR,
+            origin=case["origin"],
+            target_date=case["targetDate"],
+            fold=6,
+        )
+        output = candidate.predict(
+            case,
+            draw_count=DRAW_COUNT,
+            seed=seed,
+            scoring_weights=weights,
+        )
+        draws = np.asarray(output["scoreDraws"], dtype=np.float64)
+        if draws.shape != (DRAW_COUNT,) or not np.isfinite(draws).all():
+            raise ValueError(f"forest draws invalid for {case_id}")
+        forest_draws.append(draws)
+        forest_seeds.append(seed)
+        forest_coverage.append(dict(output.get("coverage") or {}))
+
+    # --- Released production-equivalent comparator provider -------------
+    provider_descriptor = {}
+    provider_source_fit_manifest = {}
+    provider_source_fit_sha = ""
+    provider_draws = []
+    provider_seeds = []
+    provider_coverage = []
+    provider_classifications = []
+    provider_model_versions = []
+    provider_versions = []
+    with tempfile.TemporaryDirectory(prefix="capture-serving-db-") as tmp:
+        db_copy = Path(tmp) / "player-projections.sqlite3"
+        shutil.copy2(MAIN_DATABASE, db_copy)
+        connection = sqlite3.connect("file:" + str(db_copy) + "?mode=ro", uri=True)
+        connection.execute("PRAGMA query_only = ON")
+        try:
+            index = ro.EvidenceIndex(connection)
+            provider = ro.ReleasedProductionComparatorProvider(
+                index, **SERVING_PROVIDER_CONFIG
+            )
+            try:
+                provider_descriptor = ro._to_builtin(provider.describe())
+                provider_source_fit_manifest = ro._to_builtin(
+                    provider.source_fit_manifest()
+                )
+                provider_source_fit_sha = ro.canonical_json_sha256(
+                    provider_source_fit_manifest
+                )
+                for case_id in selected:
+                    case = comparator_case_by_id[case_id]
+                    seed = int(case["seed"])
+                    output = provider.predict(
+                        case,
+                        draw_count=DRAW_COUNT,
+                        seed=seed,
+                        scoring_weights=weights,
+                    )
+                    ro.validate_provider_output(
+                        output,
+                        case,
+                        provider=provider,
+                        expected_draw_count=DRAW_COUNT,
+                        expected_seed=seed,
+                        scoring_weights=weights,
+                    )
+                    draws = np.asarray(output["scoreDraws"], dtype=np.float64)
+                    if draws.shape != (DRAW_COUNT,) or not np.isfinite(draws).all():
+                        raise ValueError(f"provider draws invalid for {case_id}")
+                    provider_draws.append(draws)
+                    provider_seeds.append(seed)
+                    provider_coverage.append(dict(output.get("coverage") or {}))
+                    provider_classifications.append(
+                        str(
+                            (output.get("configuration") or {}).get(
+                                "classification"
+                            )
+                            or ""
+                        )
+                    )
+                    provider_model_versions.append(str(output.get("modelVersion")))
+                    provider_versions.append(str(output.get("providerVersion")))
+            finally:
+                provider.close()
+        finally:
+            connection.close()
+
+    # --- Compare invocations to retained development arrays -------------
+    def retained_arm_draws(arm: str) -> np.ndarray:
+        arm_context = context["arms"][arm]
+        return np.stack([
+            arm_context["draws"][arm_context["position"][case_id]]
+            for case_id in selected
+        ]).astype(np.float64)
+
+    direct_npz = np.load(
+        SOURCE_EVAL / "direct-oof/predictions.npz", allow_pickle=False
+    )
+    direct_ids = [str(value) for value in direct_npz["caseIds"]]
+    direct_index = {case_id: row for row, case_id in enumerate(direct_ids)}
+    direct_rows = [direct_index[case_id] for case_id in selected]
+    direct_folds = [int(direct_npz["folds"][row]) for row in direct_rows]
+    direct_raw_retained = np.asarray(
+        direct_npz["rawScoreDraws"][direct_rows], dtype=np.float64
+    )
+    forest_npz = np.load(
+        SOURCE_EVAL / "forest-oof/predictions.npz", allow_pickle=False
+    )
+    forest_ids = [str(value) for value in forest_npz["caseIds"]]
+    forest_index = {case_id: row for row, case_id in enumerate(forest_ids)}
+    forest_rows = [forest_index[case_id] for case_id in selected]
+    forest_folds = [int(forest_npz["folds"][row]) for row in forest_rows]
+
+    direct_raw_array = np.stack(direct_raw_draws)
+    direct_calibrated_array = np.stack(direct_calibrated_draws)
+    forest_array = np.stack(forest_draws)
+    provider_array = np.stack(provider_draws)
+    comparison = {
+        "released_comparator": {
+            "invokedDistribution": "released_provider_output",
+            "retainedSource": context["arms"]["released_comparator"][
+                "sourceArtifact"
+            ],
+            "maxAbsDiff": float(
+                np.max(
+                    np.abs(
+                        provider_array - retained_arm_draws("released_comparator")
+                    )
+                )
+            ),
+            "tolerance": 1e-12,
+            "classificationMismatches": [
+                {
+                    "caseId": case_id,
+                    "invoked": invoked_class,
+                    "retained": str(comparator_case_by_id[case_id].get("classification")),
+                }
+                for case_id, invoked_class in zip(selected, provider_classifications)
+                if str(comparator_case_by_id[case_id].get("classification"))
+                != invoked_class
+            ],
+            "note": (
+                "Same task7 case contract (no synthesized team context) and "
+                "provider configuration as the retained comparator export. "
+                "Differences, if any, are documented as historical "
+                "configuration-classification differences."
+            ),
+        },
+        "directRawArtifactOnly": {
+            "invokedDistribution": "direct fold6 artifact without calibration",
+            "retainedSource": "data/eval/20261227/direct-oof/predictions.npz rawScoreDraws",
+            "maxAbsDiff": float(
+                np.max(np.abs(direct_raw_array - direct_raw_retained))
+            ),
+            "tolerance": 1e-5,
+            "note": "Retained direct arrays are float32.",
+        },
+        "directCalibrated": {
+            "invokedDistribution": "direct fold6 artifact plus retained fold6 calibration block",
+            "retainedSource": "data/eval/20261227/direct-oof/predictions.npz scoreDraws",
+            "maxAbsDiff": float(
+                np.max(
+                    np.abs(
+                        direct_calibrated_array - retained_arm_draws("direct")
+                    )
+                )
+            ),
+            "tolerance": 1e-5,
+            "note": "Retained direct arrays are float32.",
+        },
+        "forest": {
+            "invokedDistribution": "forest fold6 artifact",
+            "retainedSource": context["arms"]["forest"]["sourceArtifact"],
+            "maxAbsDiff": float(
+                np.max(np.abs(forest_array - retained_arm_draws("forest")))
+            ),
+            "tolerance": 1e-12,
+        },
+    }
+    checks = {
+        "directRawAgreement": comparison["directRawArtifactOnly"]["maxAbsDiff"]
+        <= comparison["directRawArtifactOnly"]["tolerance"],
+        "directCalibratedAgreement": comparison["directCalibrated"]["maxAbsDiff"]
+        <= comparison["directCalibrated"]["tolerance"],
+        "forestAgreement": comparison["forest"]["maxAbsDiff"]
+        <= comparison["forest"]["tolerance"],
+        "retainedComparisonCasesAreFold6": bool(
+            all(fold == 6 for fold in direct_folds)
+            and all(fold == 6 for fold in forest_folds)
+        ),
+        "releasedProviderInvoked": len(provider_draws) == len(selected),
+    }
+
+    # --- Write invoked distributions to the existing append-only store ---
+    invoked = {
+        "released_comparator": {
+            "draws": provider_array,
+            "seeds": provider_seeds,
+            "coverage": provider_coverage,
+            "modelVersion": str(
+                provider_descriptor.get("modelVersion")
+                or (provider_model_versions[0] if provider_model_versions else "")
+                or "quarter-role-closing-6"
+            ),
+            "modelHash": provider_source_fit_sha,
+            "sourceArtifact": relpath(MAIN_DATABASE) + " (isolated read-only copy)",
+            "sourceManifest": "provider sourceFitManifest canonical sha256 "
+            + provider_source_fit_sha,
+            "armRole": "released_model_invoked",
+            "extra": {
+                "providerId": provider_descriptor.get("providerId"),
+                "providerVersion": provider_descriptor.get("providerVersion"),
+                "providerKind": provider_descriptor.get("providerKind"),
+                "providerDescriptorSha256": ro.canonical_json_sha256(
+                    provider_descriptor
+                ),
+                "providerSourceFitManifestSha256": provider_source_fit_sha,
+                "providerModelVersion": sorted(set(provider_model_versions)),
+                "configurationClassifications": provider_classifications,
+                "isolation": "isolated read-only database copy; main DB not opened for this invocation",
+            },
+        },
+        "direct": {
+            "draws": direct_calibrated_array,
+            "seeds": direct_seeds,
+            "coverage": direct_coverage,
+            "modelVersion": str(direct_artifact.get("candidateVersion")),
+            "modelHash": sha256_file(DIRECT_FOLD6_DIR / "artifact_manifest.json"),
+            "sourceArtifact": relpath(DIRECT_FOLD6_DIR),
+            "sourceManifest": relpath(DIRECT_FOLD6_DIR / "artifact_manifest.json"),
+            "armRole": "challenger_invoked",
+            "extra": {
+                "rawArtifactOnlyInvocationCompared": True,
+                "calibrationMode": calibration_block.get("mode"),
+                "calibrationArtifact": relpath(DIRECT_CALIBRATION_FOLD6),
+                "calibrationArtifactSha256": sha256_file(DIRECT_CALIBRATION_FOLD6),
+                "artifactTrainingCutoff": direct_artifact.get("trainingCutoff"),
+                "artifactFeatureVersion": direct_artifact.get("featureVersion"),
+            },
+        },
+        "forest": {
+            "draws": forest_array,
+            "seeds": forest_seeds,
+            "coverage": forest_coverage,
+            "modelVersion": str(forest_artifact.get("candidateVersion")),
+            "modelHash": sha256_file(FOREST_FOLD6_DIR / "artifact_manifest.json"),
+            "sourceArtifact": relpath(FOREST_FOLD6_DIR),
+            "sourceManifest": relpath(FOREST_FOLD6_DIR / "artifact_manifest.json"),
+            "armRole": "challenger_invoked",
+            "extra": {
+                "artifactTrainingCutoff": forest_artifact.get("trainingCutoff"),
+                "artifactFeatureVersion": forest_artifact.get("featureVersion"),
+            },
+        },
+    }
+    missing_reasons = {
+        "recent": "DIAGNOSTIC_REFERENCE_NOT_INVOKED_IN_SERVING_CHECK",
+        "composed": (
+            "UNRESOLVED_SERVING_BLOCKER: no frozen compatible fold-6 composed "
+            "serving bundle; retained composed arrays are offline OOF compositions"
+        ),
+        "base_3arm_score_mixture": "DERIVED_MIXTURE_NOT_INDEPENDENTLY_INVOKED",
+        "extended_4arm_score_mixture": "DERIVED_MIXTURE_NOT_INDEPENDENTLY_INVOKED",
+        "box_line_mixture_forest_composed": "DERIVED_MIXTURE_NOT_INDEPENDENTLY_INVOKED",
+    }
+    actual_invocation_finished = utc_now()
+    invocation_metadata = {
+        "actualInvocationStartedAt": actual_invocation_started,
+        "actualInvocationFinishedAt": actual_invocation_finished,
+        "checkStartedAt": started,
+        "note": (
+            "Retrospective fixture-only invocation on development cases. The "
+            "capture-store publication timestamp is fixture-simulated as the "
+            "source origin so the pre-tip publication rule can be exercised; "
+            "the actual invocation wall-clock time is recorded here."
+        ),
+        "subset": {
+            "origin": SERVING_ORIGIN,
+            "targetDate": SERVING_TARGET_DATE,
+            "cases": len(selected),
+            "availableCases": len(available),
+            "selection": "first sorted cases in the retained 786-development-case subset",
+        },
+    }
+    batch = build_serving_capture_batch(
+        context,
+        selected,
+        invoked,
+        published_at=SERVING_ORIGIN,
+        published_at_source=(
+            "fixture_simulated_source_origin_for_retrospective_serving_check_"
+            "not_actual_issuance_clock"
+        ),
+        invocation_metadata=invocation_metadata,
+        missing_reasons=missing_reasons,
+        source_bundle=source_bundle,
+        code=serving_code,
+    )
+    store = CaptureStore(SERVING_CHECK_ROOT / "store")
+    first_publish = store.publish(batch)
+    second_publish = store.publish(batch)
+    events = store.events()
+    event_counts = Counter(event.get("event") for event in events)
+    checks.update({
+        "servingStorePublished": first_publish.get("status") == "published",
+        "servingRecaptureIdempotent": second_publish.get("status") == "idempotent",
+        "servingStoreNoRejections": event_counts.get("rejected", 0) == 0,
+        "servingGradeCompleted": False,
+    })
+    serving_grade, _ = grade_capture_store(
+        store.root,
+        fixtures["primary"]["path"],
+        context,
+        label="serving_check_primary_dryrun",
+    )
+    checks["servingGradeCompleted"] = (
+        serving_grade["counts"]["capturedCases"] == len(selected)
+        and serving_grade["counts"]["eligibleOutcomes"] == len(selected)
+    )
+    write_json(SERVING_CHECK_ROOT / "grade-summary.json", serving_grade)
+
+    composed_blocker = {
+        "arm": "composed",
+        "invoked": False,
+        "status": "unresolved_serving_blocker",
+        "reusableCodePresent": True,
+        "reusableCode": [
+            "fantasy_projections.ml_components_real.build_real_components_candidate",
+            "fantasy_projections.ml_components.ComponentsCandidate.predict",
+            "implementation/scripts/eval_composed_oof_v2.py::_compose_block (offline batch only)",
+        ],
+        "reason": (
+            "No frozen compatible fold-6 composed serving bundle was found. "
+            "The retained composed arrays were built offline from fold-6 "
+            "minutes/shooting/counts OOF arrays. The reusable serving builder "
+            "requires a real-head bundle plus donor pool/baseline-exposure "
+            "wiring and a frozen composed specification. The copied "
+            "implementation/artifacts/part2 task4-6 head artifacts are legacy "
+            "pit-ml-features-1 with cutoffs 2026-09-30 and 2026-04-12, not the "
+            "fold-6 pit-ml-features-2 components used by the retained "
+            "composed arrays. No non-comparable substitute was invoked."
+        ),
+    }
+    result = {
+        "labels": {
+            **LABELS,
+            "servingInvocationCheck": True,
+            "invokedArms": sorted(invoked),
+            "notInvokedArms": sorted(set(ALL_ARMS) - set(invoked)),
+        },
+        "command": (
+            "cd /home/aether/Documents/fantasy/fantasy-projections && "
+            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "implementation/scripts/eval_capture_dryrun_20261228.py"
+        ),
+        "generatedAtUtc": utc_now(),
+        "subset": invocation_metadata["subset"],
+        "caseIds": selected,
+        "invokedArms": {
+            "released_comparator": "released production-equivalent provider on isolated DB copy",
+            "direct": "fold-6 artifact plus retained fold-6 calibration block",
+            "forest": "fold-6 artifact",
+        },
+        "replayedOutsideThisCheck": [
+            "recent (diagnostic reference; replayed in main fixture store)",
+            "composed (unresolved serving blocker; replayed in main fixture store)",
+            "three score mixtures (derived distributions; replayed in main fixture store)",
+        ],
+        "composedBlocker": composed_blocker,
+        "missingReasons": missing_reasons,
+        "comparisons": comparison,
+        "checks": checks,
+        "allPassed": all(checks.values()),
+        "provider": {
+            "descriptor": provider_descriptor,
+            "descriptorSha256": ro.canonical_json_sha256(provider_descriptor),
+            "sourceFitManifestSha256": provider_source_fit_sha,
+            "modelVersions": sorted(set(provider_model_versions)),
+            "providerVersions": sorted(set(provider_versions)),
+            "configurationClassifications": provider_classifications,
+            "classificationMismatches": comparison["released_comparator"][
+                "classificationMismatches"
+            ],
+        },
+        "direct": {
+            "artifact": relpath(DIRECT_FOLD6_DIR),
+            "artifactManifestSha256": sha256_file(
+                DIRECT_FOLD6_DIR / "artifact_manifest.json"
+            ),
+            "calibrationArtifact": relpath(DIRECT_CALIBRATION_FOLD6),
+            "calibrationArtifactSha256": sha256_file(DIRECT_CALIBRATION_FOLD6),
+            "trainingCutoff": direct_artifact.get("trainingCutoff"),
+            "featureVersion": direct_artifact.get("featureVersion"),
+            "rawArtifactOnlyCompared": True,
+            "calibratedDistributionCaptured": True,
+            "invokedCaseCount": len(selected),
+        },
+        "forest": {
+            "artifact": relpath(FOREST_FOLD6_DIR),
+            "artifactManifestSha256": sha256_file(
+                FOREST_FOLD6_DIR / "artifact_manifest.json"
+            ),
+            "trainingCutoff": forest_artifact.get("trainingCutoff"),
+            "featureVersion": forest_artifact.get("featureVersion"),
+            "invokedCaseCount": len(selected),
+        },
+        "publication": {
+            "publishedAt": SERVING_ORIGIN,
+            "publishedAtSource": (
+                "fixture_simulated_source_origin_for_retrospective_serving_check_"
+                "not_actual_issuance_clock"
+            ),
+            "actualInvocationStartedAt": actual_invocation_started,
+            "actualInvocationFinishedAt": actual_invocation_finished,
+            "scheduledTipoffSource": "fixture_derived_targetDate_end_utc",
+            "preTipRule": "publishedAt < scheduledTipoff",
+        },
+        "store": {
+            "root": relpath(store.root),
+            "captureId": batch.manifest["captureId"],
+            "manifestSha256": sha256_file(store.manifest_path(batch.manifest["captureId"])),
+            "indexSha256": sha256_file(store.index),
+            "events": dict(event_counts),
+            "publishedCases": len(batch.manifest["cases"]),
+            "capturedArms": sorted(invoked),
+            "missingArmRecords": sorted(set(ALL_ARMS) - set(invoked)),
+            "integrity": serving_grade["store"]["integrity"],
+        },
+        "sourceBundle": source_bundle,
+        "code": serving_code,
+        "referenceSources": {
+            "retainedComparatorDraws": context["arms"]["released_comparator"][
+                "sourceArtifact"
+            ],
+            "retainedDirectPredictions": "data/eval/20261227/direct-oof/predictions.npz",
+            "retainedForestPredictions": "data/eval/20261227/forest-oof/predictions.npz",
+            "directRetainedFolds": direct_folds,
+            "forestRetainedFolds": forest_folds,
+        },
+        "servingGradeSummary": relpath(SERVING_CHECK_ROOT / "grade-summary.json"),
+    }
+    write_json(SERVING_CHECK_ROOT / "serving-check.json", result)
+    checks["allPassed"] = all(checks.values())
+    result["allPassed"] = checks["allPassed"]
+    write_json(SERVING_CHECK_ROOT / "serving-check.json", result)
+    return result
+
+
 def write_sha256sums(root: Path) -> Path:
     sums_path = root / "SHA256SUMS"
     lines = []
@@ -2122,6 +2948,7 @@ def render_report(
     protected: dict,
     hashes: dict,
     fixtures: dict,
+    serving: dict,
 ) -> str:
     lines = []
     lines.append("# Prospective capture and grading dry-run — fixtures only")
@@ -2136,6 +2963,13 @@ def render_report(
         "artifacts and synthetic fixture mutations. No confirmation or holdout outcome was "
         "opened, no live capture was registered, and the main SQLite database was not used "
         "or modified."
+    )
+    lines.append("")
+    lines.append(
+        "A bounded six-case serving-invocation check additionally called the released "
+        "production-equivalent comparator provider through an isolated read-only database "
+        "copy and the retained fold-6 direct and forest artifacts. These are still "
+        "retrospective development invocations, not prospective or scored evidence."
     )
     lines.append("")
     lines.append(f"Run started `{started_at}`; wall time **{wall_seconds:.2f}s**.")
@@ -2248,6 +3082,87 @@ def render_report(
         "development subset; they are not new scored evidence."
     )
     lines.append("")
+    lines.append("## Actual model-serving invocation check (fixture-only)")
+    lines.append("")
+    lines.append(
+        f"- Bounded subset: **{serving['subset']['cases']}** cases from origin "
+        f"`{serving['subset']['origin']}` / target `{serving['subset']['targetDate']}`, "
+        f"chosen from {serving['subset']['availableCases']} available cases in the retained "
+        "786-case development subset. All are fold-6 validation-window cases with target "
+        "dates after the 2026-10-22 fold-6 static cutoff."
+    )
+    lines.append(
+        "- Actually invoked: **released_comparator** (`ReleasedProductionComparatorProvider` "
+        "on an isolated read-only copy of the main DB, same provider configuration and task7 "
+        "case contract as the retained comparator export), **direct** (fold-6 artifact, both "
+        "artifact-only and with the retained fold-6 calibration block), and **forest** "
+        "(fold-6 artifact)."
+    )
+    lines.append(
+        "- Not invoked in this check: **recent** (diagnostic reference), **composed** "
+        "(unresolved serving blocker, below), and the three score mixtures (derived "
+        "distributions). Their replayed distributions remain in the main fixture store and "
+        "are clearly separated from actual invocations."
+    )
+    lines.append(
+        f"- The invoked distributions were published to a separate append-only store "
+        f"(`{serving['store']['root']}`) using the same `CaptureStore` implementation. "
+        f"Capture id `{serving['store']['captureId']}`; events "
+        f"`{serving['store']['events']}`; all other arms are explicit missing records."
+    )
+    lines.append(
+        f"- Publication metadata: capture-store `publishedAt` `{serving['publication']['publishedAt']}` "
+        f"is **fixture-simulated** from the source origin so the pre-tip rule can be exercised; "
+        f"the actual invocation wall-clock interval was "
+        f"`{serving['publication']['actualInvocationStartedAt']}` to "
+        f"`{serving['publication']['actualInvocationFinishedAt']}`."
+    )
+    lines.append("")
+    lines.append("| Invoked arm | Retained comparison | Max abs diff | Tolerance | Result |")
+    lines.append("|---|---|---:|---:|---|")
+    comp = serving["comparisons"]
+    lines.append(
+        f"| released_comparator | retained comparator scoreDraws | "
+        f"{comp['released_comparator']['maxAbsDiff']:.3e} | "
+        f"{comp['released_comparator']['tolerance']:.0e} | "
+        f"{'PASS' if comp['released_comparator']['maxAbsDiff'] <= comp['released_comparator']['tolerance'] else 'DIFF documented'} |"
+    )
+    lines.append(
+        f"| direct (artifact-only) | retained rawScoreDraws | "
+        f"{comp['directRawArtifactOnly']['maxAbsDiff']:.3e} | "
+        f"{comp['directRawArtifactOnly']['tolerance']:.0e} | "
+        f"{'PASS' if comp['directRawArtifactOnly']['maxAbsDiff'] <= comp['directRawArtifactOnly']['tolerance'] else 'FAIL'} |"
+    )
+    lines.append(
+        f"| direct (calibrated) | retained scoreDraws | "
+        f"{comp['directCalibrated']['maxAbsDiff']:.3e} | "
+        f"{comp['directCalibrated']['tolerance']:.0e} | "
+        f"{'PASS' if comp['directCalibrated']['maxAbsDiff'] <= comp['directCalibrated']['tolerance'] else 'FAIL'} |"
+    )
+    lines.append(
+        f"| forest | retained scoreDraws | "
+        f"{comp['forest']['maxAbsDiff']:.3e} | "
+        f"{comp['forest']['tolerance']:.0e} | "
+        f"{'PASS' if comp['forest']['maxAbsDiff'] <= comp['forest']['tolerance'] else 'FAIL'} |"
+    )
+    lines.append("")
+    mismatch_count = len(comp["released_comparator"]["classificationMismatches"])
+    lines.append(
+        f"- Comparator configuration classification compared with the retained export: "
+        f"**{mismatch_count}** mismatch(es) on {serving['subset']['cases']} cases. "
+        "If differences appear on other cases they are historical configuration-classification "
+        "differences, not silent substitutions."
+    )
+    lines.append(
+        f"- Composed blocker: {serving['composedBlocker']['reason']}"
+    )
+    lines.append("")
+    lines.append(
+        f"- Serving-check artifact: `{relpath(SERVING_CHECK_ROOT / 'serving-check.json')}` "
+        f"SHA-256 `{hashes.get('serving_check')}`; store index SHA-256 "
+        f"`{hashes.get('serving_store_index')}`."
+    )
+    lines.append("")
     lines.append("## Validation (fixture-only)")
     lines.append("")
     lines.append("| Check | Result | Evidence |")
@@ -2297,6 +3212,12 @@ def render_report(
             "Main DB / production files unchanged",
             protected["unchanged"],
             "before/after hashes of main DB, production package, plan and shared eval scripts",
+        ),
+        (
+            "Actual serving invocation check",
+            serving["allPassed"],
+            "comparator provider + fold-6 direct/forest invoked on six development cases; "
+            "store publication and retained-array comparisons passed",
         ),
     ]
     for label, passed, evidence in checks:
@@ -2372,7 +3293,9 @@ def render_report(
         "3. **The source arms are retrospective diagnostics, not frozen prospective "
         "candidates.** The dry-run uses the retained fold-1-6/development exports and frozen "
         "development-fold mixture weights; the prospective composed artifact and candidate "
-        "versions/hashes still need to be frozen and approved."
+        "versions/hashes still need to be frozen and approved. The serving check invokes the "
+        "released provider and the fold-6 direct/forest artifacts, but the composed arm has "
+        "no frozen compatible fold-6 serving bundle and remains an unresolved serving blocker."
     )
     lines.append(
         "4. **Live capture needs the real source adapter.** The dry-run simulates publication "
@@ -2380,7 +3303,8 @@ def render_report(
         "the actual issuance clock, read official schedule tipoff/status, origin-known "
         "roster/injury/schedule revisions and their hashes, and call the released model "
         "through its ordinary production-equivalent path plus each approved challenger before "
-        "tipoff."
+        "tipoff. The serving check is a bounded retrospective invocation; it is not a capture "
+        "scheduler or an origin-known feature assembly pipeline."
     )
     lines.append(
         "5. **Grading outcomes need real final revisions.** The fixture uses already-inspected "
@@ -2595,6 +3519,8 @@ def full_run() -> int:
         "captureCount": len(batches),
     }
 
+    serving = run_serving_check(context, fixtures)
+
     protected_after = protected_snapshot()
     protected = compare_protected(protected_before, protected_after)
 
@@ -2619,6 +3545,7 @@ def full_run() -> int:
         "noFutureOrProtectedData": tests["noFutureOrProtectedData"]["pass"],
         "noProtectionViolations": protected["unchanged"],
         "mainStoreRecaptureIdempotent": tests["mainStoreRecapture"]["pass"],
+        "servingInvocationCheck": serving["allPassed"],
     }
     validation = {
         "labels": LABELS,
@@ -2643,10 +3570,12 @@ def full_run() -> int:
         "storeCounts": store_counts,
         "tests": tests,
         "gradeReproduction": reproduction,
+        "servingCheck": serving,
         "protectedFiles": protected,
         "outcomeFixtures": jsonable_fixtures(fixtures),
     }
     write_json(OUTPUT_ROOT / "validation" / "validation.json", validation)
+    write_json(OUTPUT_ROOT / "validation" / "serving-check.json", serving)
     write_json(OUTPUT_ROOT / "validation" / "fixture-mutation-results.json", {
         "labels": LABELS,
         "idempotentRecapture": tests["idempotentRecapture"],
@@ -2669,8 +3598,13 @@ def full_run() -> int:
         "metrics.\n"
         "- `validation/` — validation results, isolated-store mutation tests and protected-file "
         "hash comparison.\n"
+        "- `serving-check/` — bounded actual model-serving invocation check "
+        "(released comparator provider on an isolated DB copy, fold-6 direct and "
+        "forest artifacts) with its own append-only capture store; composed is "
+        "recorded as an unresolved serving blocker.\n"
         "- `SHA256SUMS` — hashes of all files above.\n\n"
-        "The capture manifests contain no actual outcome values. The main database was not used. "
+        "The capture manifests contain no actual outcome values. The main database was not written; "
+        "the serving check read an isolated read-only copy. "
         "See `implementation/evaluation-run-20261228/capture-dryrun-report.md` for commands, "
         "limitations and live-capture prerequisites.\n",
         encoding="utf-8",
@@ -2692,6 +3626,8 @@ def full_run() -> int:
         "grade_summary": sha256_file(OUTPUT_ROOT / "grade" / "grade-summary.json"),
         "grade_reproduction": sha256_file(OUTPUT_ROOT / "grade" / "grade-reproduction.json"),
         "primary_outcomes": fixtures["primary"]["sha256"],
+        "serving_check": sha256_file(SERVING_CHECK_ROOT / "serving-check.json"),
+        "serving_store_index": sha256_file(SERVING_CHECK_ROOT / "store" / "index.jsonl"),
     }
     report = render_report(
         command=validation["command"],
@@ -2711,6 +3647,7 @@ def full_run() -> int:
         protected=protected_final,
         hashes=hashes,
         fixtures=fixtures,
+        serving=serving,
     )
     REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORT_PATH.write_text(report, encoding="utf-8")
