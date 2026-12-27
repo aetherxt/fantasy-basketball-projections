@@ -178,8 +178,9 @@ The following artifacts and hashes identify the proposed frozen challengers.
 Artifacts are the current v2 diagnostic outputs; exact freezing requires the
 reviewer decision and a final approval record. The production repository commit
 at freeze is the commit containing this draft's related evaluation scripts
-(`b7aaaaa` or its final successor); production model files were not changed by
-the evaluation work.
+(`4c0c928d0d0b8a6da8fc24af453467d48e5a0326` for the code/serving dry-run
+baseline; later approval-package commits contain only documentation/evidence
+updates); production model files were not changed by the evaluation work.
 
 | Arm | Fit/calibration cutoff | Artifact(s) and SHA-256 |
 |---|---|---|
