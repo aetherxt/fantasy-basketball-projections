@@ -1,0 +1,516 @@
+{
+  "approximations": {
+    "APPEARANCE_ROWS_WITH_BLANK_KNOWN_FROM_LEGACY": 124920,
+    "HMM_PREFIX_FIT_LABEL": 127638,
+    "NO_ORIGIN_SNAPSHOT_FALLBACK_LEAGUE_WEIGHTS": 127638,
+    "ROSTER_AT_ORIGIN_UNAVAILABLE": 127638,
+    "SAVED_SCHEDULE_FETCHED_AFTER_ORIGIN_NO_DATED_VINTAGE": 127638,
+    "SCHEDULE_AFTER_ORIGIN_APPROXIMATION": 31137,
+    "TEAM_ID_MAP_FROM_AFTER_ORIGIN_SCHEDULE": 127638,
+    "TEAM_ROWS_WITH_BLANK_AVAILABILITY_LEGACY": 124920,
+    "UNCALIBRATED_FALLBACK_MISSING_ARTIFACT": 127638
+  },
+  "caseLeagues": {
+    "1411448359499075584": 127638
+  },
+  "caseSeasons": {
+    "2025": 96501,
+    "2026": 31137
+  },
+  "caseWeightDistribution": {
+    "0.333333": 127638
+  },
+  "casesBySplit": {
+    "development": 25047,
+    "reserved_diagnostic": 6090,
+    "training": 96501
+  },
+  "counts": {
+    "cases": 127638,
+    "nonPlayedOutcomes": 7462,
+    "nonPlayedOutcomesWithoutZeroBox": 7462,
+    "outcomes": 42546,
+    "playedOutcomes": 35084,
+    "playedOutcomesMissingRequiredBox": 0,
+    "playedOutcomesPositiveMinutes": 35084,
+    "statusOverrideCases": 0,
+    "usableForPlayedModelingCases": 121323,
+    "zeroHistoryCases": 6315
+  },
+  "coverageBySplit": {
+    "development": {
+      "fallback": 2754,
+      "usable": 22293
+    },
+    "reserved_diagnostic": {
+      "fallback": 146,
+      "usable": 5944
+    },
+    "training": {
+      "fallback": 96501
+    }
+  },
+  "coverageReasons": {
+    "TEAM_CHANGED_OR_ROSTER_UNAVAILABLE": 2052,
+    "opponent_missing": 17139,
+    "scheduled_tipoff_unknown": 96501,
+    "sparse_history_lt3": 5263,
+    "team_changed_or_unconfirmed": 2052,
+    "team_identity_outcome_fallback": 6315,
+    "zero_history": 6315
+  },
+  "dataset": "/tmp/opencode/p2-t1-full-prepared",
+  "datasetFileHashes": {
+    "cases.jsonl.gz": {
+      "bytes": 17634427,
+      "sha256": "023640db00c164db5e9598c7fb250b08c7fd4b91c3da58dc4d5164ace87c71c3"
+    },
+    "features.npz": {
+      "bytes": 58606468,
+      "sha256": "7d9c8c312892abc36b158699d9b67cc0b047302c8a2f5407cfdad01962455ab5"
+    },
+    "manifest.json": {
+      "bytes": 47223,
+      "sha256": "a8614d05e43d4a95332182bb51cdac117fd35ba358cc35909cef03026843eb5b"
+    },
+    "outcomes.jsonl.gz": {
+      "bytes": 1212093,
+      "sha256": "c0d0c308f0adfdcfa2684b8b606026e22c13092e0818377ab2db67d3ae3bdecc"
+    }
+  },
+  "errors": [],
+  "featureGroups": {
+    "columnCounts": {
+      "advanced_opportunity": 21,
+      "core_history": 180,
+      "game_state": 16,
+      "matchup_quarter": 31,
+      "role_context": 35
+    },
+    "columnMissingSummary": {
+      "columnsAllMissing": 38,
+      "columnsAtLeastHalfMissing": 41,
+      "columnsFullyObserved": 43
+    },
+    "missingCells": {
+      "advanced_opportunity": 2425122,
+      "core_history": 2214457,
+      "game_state": 207006,
+      "matchup_quarter": 797011,
+      "role_context": 1255439
+    },
+    "missingRate": {
+      "advanced_opportunity": 0.904762,
+      "core_history": 0.096386,
+      "game_state": 0.101364,
+      "matchup_quarter": 0.201429,
+      "role_context": 0.281027
+    },
+    "observedZeroVsMissingExamples": {
+      "advanced_available": {
+        "missing": 0,
+        "observedNonZero": 0,
+        "observedZero": 127638
+      },
+      "hist_games_l3": {
+        "missing": 0,
+        "observedNonZero": 121323,
+        "observedZero": 6315
+      },
+      "hist_minutes_mean_l3": {
+        "missing": 6315,
+        "observedNonZero": 121323,
+        "observedZero": 0
+      },
+      "hist_starts_l3": {
+        "missing": 127638,
+        "observedNonZero": 0,
+        "observedZero": 0
+      },
+      "history_zero": {
+        "missing": 0,
+        "observedNonZero": 6315,
+        "observedZero": 121323
+      },
+      "opportunity_available": {
+        "missing": 0,
+        "observedNonZero": 0,
+        "observedZero": 127638
+      },
+      "target_opponent_known": {
+        "missing": 0,
+        "observedNonZero": 110499,
+        "observedZero": 17139
+      },
+      "target_scheduled_tipoff_known": {
+        "missing": 0,
+        "observedNonZero": 31137,
+        "observedZero": 96501
+      }
+    },
+    "topMissingColumns": [
+      {
+        "column": "adv_astPct",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_blkPer36",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_defRtg",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_eUsgPct",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_fg3aPer36",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_fgaPer36",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_ftaPer36",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_minutesPerGame",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_offRtg",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_opponentDefRtg",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_opponentPace",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_pace",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_rebPct",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_stlPer36",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_tovPer36",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_tsPct",
+        "missingRate": 1.0
+      },
+      {
+        "column": "adv_usgPct",
+        "missingRate": 1.0
+      },
+      {
+        "column": "closing_minutes_mean",
+        "missingRate": 1.0
+      },
+      {
+        "column": "closing_usage_rate",
+        "missingRate": 1.0
+      },
+      {
+        "column": "current_team_start_rate",
+        "missingRate": 1.0
+      },
+      {
+        "column": "current_team_start_rate_last8",
+        "missingRate": 1.0
+      },
+      {
+        "column": "current_team_starts",
+        "missingRate": 1.0
+      },
+      {
+        "column": "ew_starts",
+        "missingRate": 1.0
+      },
+      {
+        "column": "ew_starts_rate",
+        "missingRate": 1.0
+      },
+      {
+        "column": "hist_starts_l20",
+        "missingRate": 1.0
+      }
+    ]
+  },
+  "historyBucket": {
+    "developing_5_19": 30643,
+    "established_20_plus": 80497,
+    "sparse_1_4": 10183,
+    "zero": 6315
+  },
+  "knownStatusCategories": {
+    "none": 127638
+  },
+  "leadBucket": {
+    "lead_0_48h": 10379,
+    "lead_120h_plus": 10379,
+    "lead_48_120h": 10379,
+    "unknown": 96501
+  },
+  "leadBucketBySplit": {
+    "development": {
+      "lead_0_48h": 8349,
+      "lead_120h_plus": 8349,
+      "lead_48_120h": 8349
+    },
+    "reserved_diagnostic": {
+      "lead_0_48h": 2030,
+      "lead_120h_plus": 2030,
+      "lead_48_120h": 2030
+    },
+    "training": {
+      "unknown": 96501
+    }
+  },
+  "manifest": {
+    "featureColumnsSha256": "f611dd0990e71aca77ea0bc86e6b3c210278b19075e5d95e17d3ab60972113ef",
+    "featureVersion": "pit-ml-features-1",
+    "frozenThresholdBlocks": [
+      "development",
+      "reserved_diagnostic",
+      "training"
+    ],
+    "league": "1411448359499075584",
+    "rollingFoldCount": 6,
+    "scoringProvenance": "origin_snapshot_if_known_else_LEAGUE_WEIGHTS_NO_ORIGIN_SNAPSHOT_STATIC_CONFIGURATION",
+    "scoringVersion": "37f110a6426b573b",
+    "season": null,
+    "splitManifestVersion": "part2-task1-split-manifest-1",
+    "splits": {
+      "development": {
+        "caseCount": 25047,
+        "dateCount": 40,
+        "datesDisjoint": true,
+        "end": "2026-11-30",
+        "maxDate": "2026-11-30",
+        "minDate": "2026-10-20",
+        "outcomeCount": 8349,
+        "outcomeIdsDisjoint": true,
+        "outcomeIdsSha256": "667fa2c9722fddaa638bff650fdd21b651952a6dcfbf47fe2b3235526e3fc00a",
+        "playedOutcomeCount": 6728,
+        "start": "2026-10-01"
+      },
+      "reserved_diagnostic": {
+        "caseCount": 6090,
+        "dateCount": 13,
+        "datesDisjoint": true,
+        "diagnosticOnly": true,
+        "end": "2026-12-15",
+        "maxDate": "2026-12-15",
+        "minDate": "2026-12-01",
+        "outcomeCount": 2030,
+        "outcomeIdsDisjoint": true,
+        "outcomeIdsSha256": "86aea20ad809aa4f891534504c257976257c1178b8c7096b59811634df4b37ed",
+        "playedOutcomeCount": 1707,
+        "restrictionReason": "Earlier December results were inspected in Part I; pending a fresh future block",
+        "start": "2026-12-01",
+        "untouchedHoldout": false
+      },
+      "training": {
+        "caseCount": 96501,
+        "dateCount": 164,
+        "datesDisjoint": true,
+        "end": "2026-09-30",
+        "maxDate": "2026-04-12",
+        "minDate": "2025-10-21",
+        "outcomeCount": 32167,
+        "outcomeIdsDisjoint": true,
+        "outcomeIdsSha256": "a9395b38203db080c574a29998be9937f6fac6fbeebcdd68480b9974df1326e4",
+        "playedOutcomeCount": 26649,
+        "start": "2025-10-21"
+      }
+    },
+    "thresholdRule": "league-scaled thresholds from calibration.SCORE_GRID_QUANTILES computed from played outcome scores strictly preceding the split"
+  },
+  "missingContext": {
+    "casesWithMissingHomeAway": 97875,
+    "casesWithMissingOpponent": 17139,
+    "casesWithMissingTipoff": 96501
+  },
+  "opponentSources": {
+    "missing": 17139,
+    "origin_schedule": 29763,
+    "outcome_identity_fallback": 80736
+  },
+  "outcomeLeagues": {
+    "1411448359499075584": 42546
+  },
+  "outcomeSeasons": {
+    "2025": 32167,
+    "2026": 10379
+  },
+  "outcomeStatus": {
+    "dnd": 1080,
+    "dnp": 5933,
+    "inactive": 365,
+    "nwt": 84,
+    "played": 35084
+  },
+  "outcomeWeightSum": {
+    "distinctOutcomes": 42546,
+    "max": 1.0,
+    "min": 1.0
+  },
+  "outcomesBySplit": {
+    "development": 8349,
+    "reserved_diagnostic": 2030,
+    "training": 32167
+  },
+  "perMonth": {
+    "2025-10": {
+      "cases": 6441,
+      "casesMissingOpponent": 1068,
+      "casesMissingTipoff": 6441,
+      "coverage": {
+        "fallback": 6441
+      },
+      "distinctOutcomes": 2147
+    },
+    "2025-11": {
+      "cases": 17088,
+      "casesMissingOpponent": 2736,
+      "casesMissingTipoff": 17088,
+      "coverage": {
+        "fallback": 17088
+      },
+      "distinctOutcomes": 5696
+    },
+    "2025-12": {
+      "cases": 15270,
+      "casesMissingOpponent": 2475,
+      "casesMissingTipoff": 15270,
+      "coverage": {
+        "fallback": 15270
+      },
+      "distinctOutcomes": 5090
+    },
+    "2026-01": {
+      "cases": 18201,
+      "casesMissingOpponent": 3237,
+      "casesMissingTipoff": 18201,
+      "coverage": {
+        "fallback": 18201
+      },
+      "distinctOutcomes": 6067
+    },
+    "2026-02": {
+      "cases": 12921,
+      "casesMissingOpponent": 2151,
+      "casesMissingTipoff": 12921,
+      "coverage": {
+        "fallback": 12921
+      },
+      "distinctOutcomes": 4307
+    },
+    "2026-03": {
+      "cases": 18867,
+      "casesMissingOpponent": 3357,
+      "casesMissingTipoff": 18867,
+      "coverage": {
+        "fallback": 18867
+      },
+      "distinctOutcomes": 6289
+    },
+    "2026-04": {
+      "cases": 7713,
+      "casesMissingOpponent": 1530,
+      "casesMissingTipoff": 7713,
+      "coverage": {
+        "fallback": 7713
+      },
+      "distinctOutcomes": 2571
+    },
+    "2026-10": {
+      "cases": 8256,
+      "casesMissingOpponent": 435,
+      "casesMissingTipoff": 0,
+      "coverage": {
+        "fallback": 2203,
+        "usable": 6053
+      },
+      "distinctOutcomes": 2752
+    },
+    "2026-11": {
+      "cases": 16791,
+      "casesMissingOpponent": 129,
+      "casesMissingTipoff": 0,
+      "coverage": {
+        "fallback": 551,
+        "usable": 16240
+      },
+      "distinctOutcomes": 5597
+    },
+    "2026-12": {
+      "cases": 6090,
+      "casesMissingOpponent": 21,
+      "casesMissingTipoff": 0,
+      "coverage": {
+        "fallback": 146,
+        "usable": 5944
+      },
+      "distinctOutcomes": 2030
+    }
+  },
+  "playedOutcomesBySplit": {
+    "development": 6728,
+    "reserved_diagnostic": 1707,
+    "training": 26649
+  },
+  "roleBucket": {
+    "role_unknown": 4783,
+    "starter": 116540,
+    "unknown_zero_history": 6315
+  },
+  "scheduleSources": {
+    "legacy_saved_schedule": 31137,
+    "none": 96501
+  },
+  "scheduleStrictPointInTime": {
+    "False": 127638
+  },
+  "scoringVersions": {
+    "37f110a6426b573b": 127638
+  },
+  "scoringWeightHashes": {
+    "9099e87522c9c2e1": 127638
+  },
+  "splitOutcomeOverlap": {
+    "development|reserved_diagnostic": 0,
+    "training|development": 0,
+    "training|reserved_diagnostic": 0
+  },
+  "statusOverrideBySplit": {},
+  "teamSources": {
+    "origin_history": 120438,
+    "origin_trade_event": 885,
+    "outcome_identity_fallback": 6315
+  },
+  "unavailable": {
+    "{\"evidence\": \"calibration_artifact\", \"reason\": \"NO_ELIGIBLE_CALIBRATION_ARTIFACT\"}": 127638
+  },
+  "usableForPlayedModelingBySplit": {
+    "development": 24147,
+    "reserved_diagnostic": 6050,
+    "training": 91126
+  },
+  "valid": true
+}
