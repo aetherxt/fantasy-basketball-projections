@@ -18,7 +18,7 @@ metadata only.
 | Historical work archive | Reported earlier: complete 2026-12-20 `pit-ml-features-1` dataset (127,638 cases/42,546 outcomes) and old artifacts | Verified SHA-256 file inventory | Retired leaked feature version; no current-contract per-case provenance. |
 | NBA official schedule | Current 2026-27 file: 1,298 games, 2026-10-03..2027-04-11 | HTTP 200 at 2026-12-27T16:44:27Z; Last-Modified `Sun, 27 Dec 2026 16:40:51 GMT`; SHA-256 `f7e6f220425b3ac810f906b6cd03767f3d39a6cbff29e8121612ce167933d752` in the audit run | Current download only; does not prove what was published before a historical origin. Useful for prospective capture if fetched and hashed daily. |
 | NBA live scoreboard | Current day's game metadata | HTTP 200 | Current only; no historical vintages. |
-| NBA box-score endpoints | 83 scheduled games in 2026-12-16..2026-12-26 | 83/83 endpoints returned HTTP 200 metadata; Last-Modified range 2026-12-18..2026-12-23; no outcome values parsed | Final boxes are publicly retrievable now but not in main DB. They can grade old predictions only if the protocol permits opening them; no frozen challenger captures exist for those dates. |
+| NBA box-score endpoints | 83 scheduled games in 2026-12-16..2026-12-26 | 83/83 endpoints returned HTTP 200 metadata; Last-Modified range 2026-12-18..2026-12-23; response bodies were not read, so finality is not established | Endpoint availability only, not verified final boxes. These games are not in the main DB and no frozen challenger captures exist for those dates. |
 | NBA injury-report page | Current page only | HTTP 200 | No historical edition archive or publication-time feed was found in the probe. |
 | Sleeper API | Current state (season 2026, week 10) and league/rosters endpoints | HTTP 200 | Current state only; no historical as-of export for earlier origins. |
 | Basketball-data archive adapter | Season 2025/2026/2027 player-game-log and game-event Parquet files | HTTP 200 for the probes; files were updated recently | Current archive downloads, not origin-time vintages. |
@@ -63,10 +63,11 @@ metrics:
 
 Accordingly, the handoff's second step is complete: the historical coverage
 does not support an authoritative comparison. The next step is prospective
-setup. The source audit does establish that NBA schedules and completion
-metadata are reachable for upcoming windows and that the original holdout dates
-are still ahead, so a fresh paired capture is technically feasible once the
-reviewer approves the candidate lineup and windows. The original confirmation
+setup. The source audit does establish that NBA schedule metadata and box-score
+endpoint availability are reachable for upcoming windows and that the original
+holdout dates are still ahead, so a fresh paired capture is technically
+feasible once the reviewer approves the candidate lineup and windows. The
+original confirmation
 period cannot be used for a challenger comparison because no frozen
 side-by-side candidate captures were made during Dec 16-27.
 

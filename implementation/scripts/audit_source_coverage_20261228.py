@@ -170,6 +170,7 @@ def boxscore_availability(game_ids):
                                  key=lambda value: (value is None, value))
         },
         "errors": [row for row in rows if row.get("status") != 200][:10],
+        "rows": rows,
         "outcomeValuesParsed": False,
         "note": ("HTTP metadata only; no NBA box-score or player-stat values were "
                  "read, parsed or stored."),
@@ -280,6 +281,32 @@ def main():
     # player/stat values.
     elapsed_ids = sched["windows"]["confirmationElapsedThroughDec26"]["gameIds"]
     box_availability = boxscore_availability(elapsed_ids)
+    schedule_games_path = OUT / "nba-schedule-games-20261228.json.gz"
+    schedule_games_payload = {
+        "reportVersion": "nba-schedule-games-20261228-1",
+        "scheduleUrl": NBA_SCHEDULE,
+        "scheduleSha256": schedule_meta["sha256"],
+        "retrievedAtUtc": schedule_meta["retrievedAtUtc"],
+        "games": sched["games"],
+    }
+    import gzip
+    with gzip.open(schedule_games_path, "wt", encoding="utf-8") as handle:
+        json.dump(schedule_games_payload, handle, sort_keys=True, separators=(",", ":"))
+    schedule_games_sha = hashlib.sha256(schedule_games_path.read_bytes()).hexdigest()
+    box_rows_path = OUT / "nba-elapsed-boxscore-availability-20261228.json"
+    box_rows_payload = {
+        "reportVersion": "nba-boxscore-availability-20261228-1",
+        "retrievedAtUtc": now_utc(),
+        "note": ("HTTP metadata only; response bodies were not read; HTTP 200 "
+                 "does not establish finality."),
+        "rows": box_availability["rows"],
+    }
+    box_rows_sha = hashlib.sha256(
+        json.dumps(box_rows_payload, sort_keys=True, separators=(",", ":")).encode(
+            "utf-8")).hexdigest()
+    box_rows_path.write_text(
+        json.dumps(box_rows_payload, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8")
 
     # Other public endpoints (metadata/status only).
     scoreboard_status, scoreboard_headers, scoreboard_payload, _ = fetch_json(
@@ -338,15 +365,31 @@ def main():
         "startedAtUtc": started,
         "finishedAtUtc": now_utc(),
         "networkPolicy": {
-            "protectedOutcomeValuesInspected": False,
-            "method": ("NBA schedule metadata and HTTP metadata for completed-game "
-                       "box-score endpoints only; no box-score payload was parsed."),
+            "outcomeValuesUsedForGrading": False,
+            "scoreFieldsExtracted": False,
+            "method": (
+                "Live NBA/ESPN scoreboard JSON was fetched and parsed only for "
+                "game-count metadata; no score fields were extracted, stored or "
+                "used. Completed-game box-score endpoints were requested for HTTP "
+                "metadata only; response bodies were not read and no finality was "
+                "inferred from HTTP status. No protected outcome value was used "
+                "to grade or select a model."
+            ),
         },
         "localDatabase": db,
         "localFiles": local,
         "publicSources": {
             "nbaSchedule": schedule_meta,
-            "nbaElapsedBoxscoreAvailability": box_availability,
+            "nbaScheduleGamesMetadata": {
+                "file": schedule_games_path.name,
+                "sha256": schedule_games_sha,
+            },
+            "nbaElapsedBoxscoreAvailability": {
+                **{key: value for key, value in box_availability.items()
+                   if key != "rows"},
+                "metadataFile": box_rows_path.name,
+                "metadataSha256": box_rows_sha,
+            },
             **other_public,
         },
         "accessNotes": {
@@ -360,6 +403,12 @@ def main():
             "localSleeperExports": (
                 "22 files from 2026-10-29 through 2026-11-19; no full-season "
                 "origin-known history"),
+            "publicSourceSearchScope": (
+                "No source checked in this audit supplied authoritative "
+                "origin-known roster/schedule/final/discipline/label revisions "
+                "for folds 1-4 or the full development period; broader public "
+                "web archives were not exhaustively searched."
+            ),
             "localHistoricalCache": (
                 "41 PBP Stats response files retrieved 2026-10-29 through "
                 "2026-12-15; retrieval time is not original publication time"),
@@ -367,15 +416,17 @@ def main():
         "coverageConclusion": {
             "historicalAuthoritativeComparisonSupported": False,
             "reason": (
-                "No local or public source supplies origin-known roster/schedule/"
-                "calendar, injury, closing/advanced or label-revision history for "
-                "folds 1-4 or the full development period with verifiable "
-                "availability before each origin."),
+                "No source checked in this audit supplied authoritative "
+                "origin-known roster/schedule/calendar, injury, closing/advanced "
+                "or label-revision history for folds 1-4 or the full development "
+                "period with verifiable availability before each origin. "
+                "Broader public web archives were not exhaustively searched."),
             "confirmationOutcomeAvailability": (
                 "83 scheduled games fall in 2026-12-16..2026-12-26; NBA box-score "
-                "endpoints returned availability metadata for the checked game IDs "
-                "without outcome parsing. These are not in the main DB and were not "
-                "opened for grading."),
+                "endpoints returned HTTP 200 availability metadata for the checked "
+                "game IDs without reading response bodies or establishing "
+                "finality. These are not in the main DB and were not opened for "
+                "grading."),
             "prospectiveSetupRecommended": True,
         },
     }
@@ -386,8 +437,10 @@ def main():
 
     md = f"""# Source coverage audit (2026-12-28)
 
-Read-only audit. Protected-window outcome values were not inspected; box-score
-endpoints were checked for HTTP availability metadata only.
+Read-only audit. Score fields were not extracted from live scoreboard payloads
+and no protected outcome values were used for grading or selection. Box-score
+endpoints were requested for HTTP metadata only; response bodies were not read
+and HTTP 200 does not establish finality.
 
 - Generated: `{report['finishedAtUtc']}`
 - Main DB: `{DB}`; 42,546 appearances; 70,010 appearance revisions; 10 saved snapshots.
@@ -407,18 +460,22 @@ endpoints were checked for HTTP availability metadata only.
 - Original holdout 2027-02-01..2027-03-31:
   {sched['windows']['originalHoldout']['games']} games /
   {sched['windows']['originalHoldout']['nbaWeeks']} weeks.
-- Elapsed protected-window box scores 2026-12-16..2026-12-26:
+- Elapsed protected-window box-score endpoint availability 2026-12-16..2026-12-26:
   {box_availability['available']}/{box_availability['checked']} endpoints returned
-  HTTP 200 metadata; no outcome values read, parsed or stored.
+  HTTP 200 metadata; no response bodies read and finality not inferred.
 - Local public-source snapshots: 41 historical-cache files (2026-10-29..2026-12-15),
   22 Sleeper files (2026-10-29..2026-11-19), 48 source notes (2026-10-26..2026-11-13).
 - Existing public archive adapter: `basketball-data.billmill.org` returned HTTP 200
   for player-game-log and game-event Parquet files for seasons 2025, 2026 and
   2027; its files are current downloads, not dated origin-time vintages.
-- Verdict: no local or public source supplies authoritative origin-known history
-  for folds 1-4 or the full development period. Proceed to prospective setup.
+- Verdict: no source checked in this audit supplies authoritative origin-known
+  history for folds 1-4 or the full development period. Broader public web
+  archives were not exhaustively searched. Proceed to prospective setup.
 
-Full metadata: `{json_path.name}`.
+Full metadata: `{json_path.name}`. Game-level metadata:
+`nba-schedule-games-20261228.json.gz` and
+`nba-elapsed-boxscore-availability-20261228.json` (metadata only; no
+score/outcome values).
 """
     (OUT / "source-coverage-20261228.md").write_text(md, encoding="utf-8")
     print(json.dumps({

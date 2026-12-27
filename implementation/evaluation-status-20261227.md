@@ -124,11 +124,13 @@ blocker probe is
 The updated handoff was started. The local/public
 [source coverage audit](evaluation-run-20261228/source-coverage-20261228.md) and
 [coverage table](evaluation-run-20261228/coverage-table-20261228.md) confirm
-that no local or public source supplies authoritative origin-known history for
-folds 1-4 or the full development period. Official NBA schedule and box-score
-endpoints are reachable with browser-style headers; completion metadata exists
-for all 83 elapsed confirmation-window games checked, but outcome values were
-not opened and the main DB still ends 2026-12-15.
+that no source checked in this audit supplies authoritative origin-known history
+for folds 1-4 or the full development period. Official NBA schedule and
+box-score endpoints are reachable with browser-style headers; HTTP 200
+availability metadata exists for all 83 elapsed confirmation-window game
+endpoints checked, but response bodies were not read, finality was not
+inferred, no outcome values were used for grading, and the main DB still ends
+2026-12-15.
 
 The composed arm was extended through folds 5-6. On the common development
 universe (12,050 cases, 4,057 outcomes, 7 ISO weeks), CRPS is direct 3.289394,
@@ -137,10 +139,22 @@ score mixture 3.231504, and frozen forest+composed coherent-box mixture
 3.222759. The 1,268-case all-arm diagnostic is recorded in
 [cohort-1268-arms-report.md](evaluation-run-20261227/cohort-1268-arms-report.md).
 
-A [draft prospective predeclaration](prospective-predeclaration-draft-20261228.md)
-is submitted for reviewer approval. It proposes excluding the elapsed
-2026-12-16..2027-01-03 confirmation period that lacks frozen side-by-side
-challenger captures, using 2027-01-04..2027-01-31 as new confirmation and
-preserving 2027-02-01..2027-03-31 as the untouched holdout. No prospective
-scored cases have been collected; reviewer approval of the candidate lineup,
-development basis, windows and capture schedule is required first.
+A [revised draft prospective predeclaration](prospective-predeclaration-draft-20261228.md)
+is submitted for reviewer approval after an independent advisory review
+([memo](evaluation-run-20261228/predeclaration-review.md)) found the first draft
+needed revision. The revision separates the provisional blind evaluation path
+(activation blocked by the unmet development gate) from an activation-eligible
+path that would require a new prospective development block. It proposes
+excluding the elapsed 2026-12-16..2027-01-03 confirmation period that lacks
+frozen side-by-side challenger captures, using 2027-01-04..2027-01-31 as new
+confirmation and preserving 2027-02-01..2027-03-31 as the untouched holdout,
+with an explicit stop rule and approval deadline.
+
+A fixture-only capture/grading dry run is recorded in
+[capture-dryrun-report.md](evaluation-run-20261228/capture-dryrun-report.md);
+it validated idempotent recapture, late/equal-to-tipoff rejection, conflicting
+duplicate rejection, missing-arm accounting, corrected/missing final handling
+and exact reproduction of source CRPS metrics on a development fixture. It does
+not authorize live capture; the live source adapter, model-serving calls and
+reviewer approval remain outstanding. No prospective scored cases have been
+collected.

@@ -4,15 +4,16 @@
     "localHistoricalCache": "41 PBP Stats response files retrieved 2026-10-29 through 2026-12-15; retrieval time is not original publication time",
     "localSleeperExports": "22 files from 2026-10-29 through 2026-11-19; no full-season origin-known history",
     "nbaCdn": "accessible with nba_api-style Firefox headers; plain curl/urllib defaults returned 403",
-    "nbaStats": "timed out in earlier probes; not used here"
+    "nbaStats": "timed out in earlier probes; not used here",
+    "publicSourceSearchScope": "No source checked in this audit supplied authoritative origin-known roster/schedule/final/discipline/label revisions for folds 1-4 or the full development period; broader public web archives were not exhaustively searched."
   },
   "coverageConclusion": {
-    "confirmationOutcomeAvailability": "83 scheduled games fall in 2026-12-16..2026-12-26; NBA box-score endpoints returned availability metadata for the checked game IDs without outcome parsing. These are not in the main DB and were not opened for grading.",
+    "confirmationOutcomeAvailability": "83 scheduled games fall in 2026-12-16..2026-12-26; NBA box-score endpoints returned HTTP 200 availability metadata for the checked game IDs without reading response bodies or establishing finality. These are not in the main DB and were not opened for grading.",
     "historicalAuthoritativeComparisonSupported": false,
     "prospectiveSetupRecommended": true,
-    "reason": "No local or public source supplies origin-known roster/schedule/calendar, injury, closing/advanced or label-revision history for folds 1-4 or the full development period with verifiable availability before each origin."
+    "reason": "No source checked in this audit supplied authoritative origin-known roster/schedule/calendar, injury, closing/advanced or label-revision history for folds 1-4 or the full development period with verifiable availability before each origin. Broader public web archives were not exhaustively searched."
   },
-  "finishedAtUtc": "2026-12-27T16:50:43+00:00",
+  "finishedAtUtc": "2026-12-27T19:15:54+00:00",
   "localDatabase": {
     "appearance_revision_known_from_nonblank": 34926,
     "appearance_revisions": {
@@ -171,8 +172,9 @@
     }
   },
   "networkPolicy": {
-    "method": "NBA schedule metadata and HTTP metadata for completed-game box-score endpoints only; no box-score payload was parsed.",
-    "protectedOutcomeValuesInspected": false
+    "method": "Live NBA/ESPN scoreboard JSON was fetched and parsed only for game-count metadata; no score fields were extracted, stored or used. Completed-game box-score endpoints were requested for HTTP metadata only; response bodies were not read and no finality was inferred from HTTP status. No protected outcome value was used to grade or select a model.",
+    "outcomeValuesUsedForGrading": false,
+    "scoreFieldsExtracted": false
   },
   "publicSources": {
     "basketballDataArchive": {
@@ -180,7 +182,7 @@
         "game_events:2025": {
           "bodyRead": false,
           "contentLength": "11339632",
-          "date": "Sun, 27 Dec 2026 16:50:42 GMT",
+          "date": "Sun, 27 Dec 2026 19:15:53 GMT",
           "lastModified": "Tue, 27 Oct 2026 12:02:45 GMT",
           "status": 200,
           "url": "https://basketball-data.billmill.org/nba/stats/game_events/season=2025/data.parquet"
@@ -188,7 +190,7 @@
         "game_events:2026": {
           "bodyRead": false,
           "contentLength": "11508126",
-          "date": "Sun, 27 Dec 2026 16:50:43 GMT",
+          "date": "Sun, 27 Dec 2026 19:15:53 GMT",
           "lastModified": "Sun, 15 Nov 2026 00:50:19 GMT",
           "status": 200,
           "url": "https://basketball-data.billmill.org/nba/stats/game_events/season=2026/data.parquet"
@@ -196,7 +198,7 @@
         "game_events:2027": {
           "bodyRead": false,
           "contentLength": "4654109",
-          "date": "Sun, 27 Dec 2026 16:50:43 GMT",
+          "date": "Sun, 27 Dec 2026 19:15:54 GMT",
           "lastModified": "Sun, 27 Dec 2026 16:46:39 GMT",
           "status": 200,
           "url": "https://basketball-data.billmill.org/nba/stats/game_events/season=2027/data.parquet"
@@ -204,7 +206,7 @@
         "player_game_logs:2025": {
           "bodyRead": false,
           "contentLength": "1651318",
-          "date": "Sun, 27 Dec 2026 16:50:42 GMT",
+          "date": "Sun, 27 Dec 2026 19:15:52 GMT",
           "lastModified": "Sat, 10 Oct 2026 12:15:14 GMT",
           "status": 200,
           "url": "https://basketball-data.billmill.org/nba/stats/player_game_logs/season=2025/data.parquet"
@@ -212,7 +214,7 @@
         "player_game_logs:2026": {
           "bodyRead": false,
           "contentLength": "1673418",
-          "date": "Sun, 27 Dec 2026 16:50:43 GMT",
+          "date": "Sun, 27 Dec 2026 19:15:53 GMT",
           "lastModified": "Sat, 10 Oct 2026 12:15:11 GMT",
           "status": 200,
           "url": "https://basketball-data.billmill.org/nba/stats/player_game_logs/season=2026/data.parquet"
@@ -220,7 +222,7 @@
         "player_game_logs:2027": {
           "bodyRead": false,
           "contentLength": "733207",
-          "date": "Sun, 27 Dec 2026 16:50:43 GMT",
+          "date": "Sun, 27 Dec 2026 19:15:54 GMT",
           "lastModified": "Sun, 27 Dec 2026 16:46:39 GMT",
           "status": 200,
           "url": "https://basketball-data.billmill.org/nba/stats/player_game_logs/season=2027/data.parquet"
@@ -229,7 +231,7 @@
       "note": "existing archive adapter; Last-Modified is the archive's current file timestamp, not proof of origin-time availability"
     },
     "espnScoreboard": {
-      "dateHeader": "Sun, 27 Dec 2026 16:50:41 GMT",
+      "dateHeader": "Sun, 27 Dec 2026 19:15:51 GMT",
       "note": "secondary cross-check only; not the official NBA source",
       "status": 200,
       "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=20261227"
@@ -240,6 +242,8 @@
       "errors": [],
       "lastModifiedMax": "Wed, 23 Dec 2026 08:18:49 GMT",
       "lastModifiedMin": "Fri, 18 Dec 2026 04:36:41 GMT",
+      "metadataFile": "nba-elapsed-boxscore-availability-20261228.json",
+      "metadataSha256": "7692cc7964377a642975082b51c30bfe0221ea967fa9be8d7cd46f7e5162abf2",
       "note": "HTTP metadata only; no NBA box-score or player-stat values were read, parsed or stored.",
       "outcomeValuesParsed": false,
       "statusCounts": {
@@ -250,34 +254,34 @@
     "nbaInjuryReportPage": {
       "bodyRead": false,
       "contentLength": null,
-      "date": "Sun, 27 Dec 2026 16:50:40 GMT",
+      "date": "Sun, 27 Dec 2026 19:15:50 GMT",
       "lastModified": null,
       "status": 200,
       "url": "https://www.nba.com/players/injury-report"
     },
     "nbaLiveScoreboard": {
-      "dateHeader": "Sun, 27 Dec 2026 16:50:39 GMT",
-      "gameCount": 8,
-      "lastModified": "Sun, 27 Dec 2026 16:50:07 GMT",
+      "dateHeader": "Sun, 27 Dec 2026 19:15:50 GMT",
+      "gameCount": 12,
+      "lastModified": "Sun, 27 Dec 2026 19:15:44 GMT",
       "status": 200,
       "url": "https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json",
       "valuesParsed": false
     },
     "nbaSchedule": {
-      "bytes": 7786056,
-      "dateHeader": "Sun, 27 Dec 2026 16:49:56 GMT",
+      "bytes": 7786207,
+      "dateHeader": "Sun, 27 Dec 2026 19:15:09 GMT",
       "dateRange": [
         "2026-10-03",
         "2027-04-11"
       ],
-      "etag": "\"accf2cb033fd6be9779a1cb792894e90\"",
+      "etag": "\"3ec338c08d847963e5a064f252855cac\"",
       "gameCount": 1298,
       "gameDateCount": 177,
-      "lastModified": "Sun, 27 Dec 2026 16:40:51 GMT",
+      "lastModified": "Sun, 27 Dec 2026 19:06:12 GMT",
       "leagueId": "00",
-      "retrievedAtUtc": "2026-12-27T16:50:21+00:00",
+      "retrievedAtUtc": "2026-12-27T19:15:32+00:00",
       "seasonYear": "2026-27",
-      "sha256": "f7e6f220425b3ac810f906b6cd03767f3d39a6cbff29e8121612ce167933d752",
+      "sha256": "010a6dc122a1b88f06ce8e72a07b1c0072f015e030371c30428a51902990d0d6",
       "status": 200,
       "url": "https://cdn.nba.com/static/json/staticData/scheduleLeagueV2_1.json",
       "windows": {
@@ -342,11 +346,15 @@
         }
       }
     },
+    "nbaScheduleGamesMetadata": {
+      "file": "nba-schedule-games-20261228.json.gz",
+      "sha256": "3d392146057d73dae6ee28400a78e3b55ac51de52b418a4355f46edd2ef986ca"
+    },
     "sleeper": {
       "league": {
         "bodyRead": false,
         "contentLength": null,
-        "date": "Sun, 27 Dec 2026 16:50:40 GMT",
+        "date": "Sun, 27 Dec 2026 19:15:51 GMT",
         "lastModified": null,
         "status": 200,
         "url": "https://api.sleeper.app/v1/league/1411448359499075584"
@@ -354,13 +362,13 @@
       "rosters": {
         "bodyRead": false,
         "contentLength": null,
-        "date": "Sun, 27 Dec 2026 16:50:41 GMT",
+        "date": "Sun, 27 Dec 2026 19:15:51 GMT",
         "lastModified": null,
         "status": 200,
         "url": "https://api.sleeper.app/v1/league/1411448359499075584/rosters"
       },
       "state": {
-        "observedAtUtc": "2026-12-27T16:50:40+00:00",
+        "observedAtUtc": "2026-12-27T19:15:50+00:00",
         "season": "2026",
         "seasonType": "regular",
         "status": 200,
@@ -370,5 +378,5 @@
     }
   },
   "reportVersion": "source-coverage-20261228-1",
-  "startedAtUtc": "2026-12-27T16:49:56+00:00"
+  "startedAtUtc": "2026-12-27T19:15:09+00:00"
 }
