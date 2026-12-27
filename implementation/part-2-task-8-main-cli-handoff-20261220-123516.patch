@@ -1,0 +1,60 @@
+--- ../fantasy-projections-p2-shared-20261220-073300/code/__main__.py	2026-12-20 16:46:10.834199725 +0800
++++ fantasy_projections/__main__.py	2026-12-20 19:22:42.735485114 +0800
+@@ -458,6 +458,37 @@
+     ml_replay_cmd.add_argument("--scoring", choices=("primary", "alternate"), default="primary")
+     ml_replay_cmd.add_argument("--bootstrap-replicates", type=int, default=1000)
+     ml_replay_cmd.add_argument("--output", type=Path)
++    # Additive experimental Part II task 8 ensemble commands.  Existing ml
++    # commands and production entry points are unchanged.
++    ml_ens_pre = ml_sub.add_parser(
++        "ensemble-predeclare",
++        help="Freeze the experimental task 8 ensemble predeclaration JSON")
++    ml_ens_pre.add_argument("--output", type=Path, required=True)
++    ml_ens_pre.add_argument("--code", type=Path)
++    ml_ens_audit = ml_sub.add_parser(
++        "ensemble-fixture-audit",
++        help="Run the synthetic task 8 fixture/audit checklist")
++    ml_ens_audit.add_argument("--output", type=Path)
++    ml_ens_fit = ml_sub.add_parser(
++        "ensemble-fit",
++        help="Fit experimental ensemble weights and write compact metadata")
++    ml_ens_fit.add_argument("--input", type=Path, required=True)
++    ml_ens_fit.add_argument("--output", type=Path)
++    ml_ens_fit.add_argument("--scoring", choices=("primary", "alternate"))
++    ml_ens_fit.add_argument("--kind", dest="ensemble_kind",
++                            choices=("score_only", "rescoreable_box"))
++    ml_ens_fit.add_argument("--fallback-policy", dest="fallback_policy",
++                            choices=("renormalize", "baseline_fallback"))
++    ml_ens_fit.add_argument("--evidence-kind", dest="evidence_kind")
++    ml_ens_fit.add_argument("--method", dest="optimizer_method",
++                            choices=("slsqp", "projected_simplex"), default="slsqp")
++    ml_ens_fit.add_argument("--bootstrap-replicates", dest="bootstrap_replicates",
++                            type=int, default=2000)
++    ml_ens_fit.add_argument("--earlier-folds", dest="earlier_folds")
++    ml_ens_validate = ml_sub.add_parser(
++        "ensemble-validate-metadata",
++        help="Verify a versioned task 8 weight/calibration metadata artifact")
++    ml_ens_validate.add_argument("--artifact", type=Path, required=True)
+     options = parser.parse_args()
+     if options.action == "serve":
+         httpd = ThreadingHTTPServer(("127.0.0.1", options.port), handler(options.db))
+@@ -482,10 +513,15 @@
+                 effective_date=options.effective_date, known_from=options.known_from,
+                 end_date=options.end_date, team=options.team, note=options.note)
+     elif options.action == "ml":
+-        from . import ml_replay
+-        if getattr(options, "ml_action", None) == "build-features" and options.ml_db is not None:
+-            options.db = options.ml_db
+-        result = ml_replay.cli_command(options)
++        ml_action = str(getattr(options, "ml_action", ""))
++        if ml_action.startswith("ensemble-"):
++            from . import ml_ensemble
++            result = ml_ensemble.cli_command(options)
++        else:
++            from . import ml_replay
++            if ml_action == "build-features" and options.ml_db is not None:
++                options.db = options.ml_db
++            result = ml_replay.cli_command(options)
+     elif options.action == "lock-in":
+         from . import lock_in
+         with closing(service.connect(options.db)) as db:

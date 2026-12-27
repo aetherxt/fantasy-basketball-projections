@@ -1,0 +1,173 @@
+{
+  "assignment": "C03",
+  "baseline": {
+    "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+    "baselineDbSize": 106127360,
+    "baselineJsonSha256": "879c156bfafc122edc8ee0c9784ab0034d8c2c4bebced3009f99bb2388193522",
+    "baselineManifestSha256": "0d295938a104956e41ee19c0c7dc0aa06992875be6cfeb6d9cd0e7118bc28f05",
+    "path": "fantasy-projections-baseline-goal-corrective-c-20261223-180348"
+  },
+  "changedFiles": {
+    "fantasy_projections/__main__.py": {
+      "baselineSha256": "8e3a714fd83fa6cb8bb4e3150ebb250502237d14981a5b089fe75e2ff508a71b",
+      "trackSha256": "91b73ba70e6add19c6bc7f55d81a1e78461777f837cffa95033f8abe9dba2d8c"
+    },
+    "fantasy_projections/lock_in.py": {
+      "baselineSha256": "bdd02d175df1530a381a440ede0ca7ba8d38a5ce7e33a706b66b7654fe3badf1",
+      "trackSha256": "d15ce99119ae1dd78dd1403f8e30d8b8539b3bd081cf518ed77d7cebbbc459dd"
+    },
+    "fantasy_projections/lock_in_migrations.py": {
+      "baselineSha256": "7d6a2eacaa2f9f5db14c316c27f3c796a947f6ae964bdb8762c0a6fdf10095d7",
+      "trackSha256": "ae9817a16c5b3dbc809eecdde498397a933ed29c24d296caa3b74246856f24ec"
+    },
+    "fantasy_projections/openapi.json": {
+      "baselineSha256": "7fcff71eda154e383029dcab36f47e7e0a74245d0642b58f9e3f55dd51baf5ba",
+      "trackSha256": "1df19ff95844bcf75343e732f5ff6a0218b269702b7a538d2a8b7b6b522421d1"
+    },
+    "fantasy_projections/prospective_sample.py": {
+      "baselineSha256": "1eafb5f76b694b44fec55ffa539a71e070ea58e7dc3abdb82dcd9f64931bc045",
+      "trackSha256": "064c4307b183a17b1e56e72e583a4d2396930c0211b05f4e36b7985a2b96b21f"
+    },
+    "fantasy_projections/readiness.py": {
+      "baselineSha256": "2264774daf2664977104d711f81fde455327a374b076890a85bd9a7af7f96e38",
+      "trackSha256": "3d552ae6f1fc87e3b4e5917234370f80e557065b9462936080a2e893fe386ae2"
+    },
+    "fantasy_projections/test_finalization_asof.py": {
+      "baselineSha256": "f5e315ba41911e2880009ad7d4a64c3cf16790a3b679bbad86ca01620723d4f8",
+      "trackSha256": "9517b94e83b124dcdae1335643efd94610750d68b6c36060c869d6edfc91b5d2"
+    },
+    "fantasy_projections/test_lock_in_evidence.py": {
+      "baselineSha256": "a4304de5cb2577eed146f24f6d84c1840212f05f7ca2988597343fa6f83424c9",
+      "trackSha256": "6d0a2e5a7e7609b9b77518b0bec4f98fd8769984b3eb19155e4a6ed0f61a1026"
+    },
+    "fantasy_projections/test_prospective_sample.py": {
+      "baselineSha256": "1cbb7fb5175f613a495f6f41c84c460c969b1e4f0b9853095465fb0fabf729c2",
+      "trackSha256": "eaf5732d4d8fd21e0f3c3e1deef54bfc427c7f7a404f841976b589a84fd80b4d"
+    },
+    "fantasy_projections/test_readiness.py": {
+      "baselineSha256": "3a662c85611d30d299ead33a7e5394fa4a273835ddcf5cc7f097e3624b28fdf8",
+      "trackSha256": "25dcfab9ef6ceab8faaf42ecc9591919cc9de13df3098a65411edfc42dc72c10"
+    }
+  },
+  "createdAtUtc": "2026-12-23T20:43:27Z",
+  "limitations": [
+    "No real Sleeper Lock-In decision-record endpoint, provider-issued signature or independently captured raw artifact exists in this environment; default disposition remains INDEPENDENT_SOURCE_UNAVAILABLE.",
+    "Controlled capture-registry fixtures are explicitly synthetic/diagnostic (fixtureOnly=true/synthetic=true) and never count toward real prospective samples, weekly gates or activation.",
+    "C03 does not activate any candidate or change defaults/scoring/odds; official Doubtful/Out zero, strict Lock-In >, bonus scoring, refresh-on-request, pruning off, raw PBP temp-only, no auto-fit and inactive candidates preserved.",
+    "C04/C05 must consume the published contract/fixtures and integrate with their own slices; C03 does not implement historical as-of query or weekly gate binding."
+  ],
+  "migrations": {
+    "baselineCopyTest": {
+      "baselineDbUnchanged": true,
+      "changedExistingTableCounts": {
+        "lock_in_evidence_migration_audit": [
+          null,
+          0
+        ]
+      },
+      "firstSchemaVersion": 4,
+      "foreignKeyViolations": 0,
+      "integrity": "ok",
+      "lockInDecisionRows": 0,
+      "lockInEvidenceRows": 0,
+      "migrationAuditRows": 0,
+      "secondMigrationSameContract": true,
+      "source": "baseline data/player-projections.sqlite3 copied to /tmp/opencode/c03-baseline-copy.sqlite3",
+      "tableCount": 75
+    },
+    "newEvidenceRecordColumns": [
+      "structural_status",
+      "verification_result",
+      "capture_id",
+      "provider_published_at",
+      "actual_observed_at",
+      "fixture_only",
+      "provider_proof",
+      "capture_manifest",
+      "verification_disposition"
+    ],
+    "newTable": "lock_in_evidence_migration_audit",
+    "policy": "append_only_conservative_downgrade",
+    "schemaVersion": 4
+  },
+  "newFiles": {
+    "fantasy_projections/test_c03_source_verification.py": {
+      "trackSha256": "d53eca89dd942c16a3b43828261ef621097ba920555181614b7ffbcff0d68eb8"
+    }
+  },
+  "notRealEvidence": true,
+  "patch": {
+    "bytes": 306625,
+    "path": "implementation/goal-corrective-c03-patch-20261223-204327.diff",
+    "scope": "C03 own slice changed/new files only; excludes report, shared contract/fixtures, baseline/plan/main/shared existing files",
+    "sha256": "3bca30e14d7d60a1f61a2076707071a1e95fd49b3375a24a4aefab68e525cca3"
+  },
+  "realEvidenceStatus": "INDEPENDENT_SOURCE_UNAVAILABLE; real external capture/provider evidence remains pending",
+  "runStamp": "20261223-180348",
+  "sharedArtifacts": {
+    "contract/c03-source-verification-contract.json": {
+      "sha256": "b04d8c9d021f54fcba89775be5e0dd19b2f4f3fe995f4882b1544e883c89e6f7"
+    },
+    "contract/c03-source-verification-contract.md": {
+      "sha256": "237246d30af3d50506e9e463e91074403e771e7b68ba119ab2ecb599ffe451b6"
+    },
+    "fixtures/c03/c03-source-verification-fixtures.json": {
+      "sha256": "4ea24a5ff92f1224cfab643b3543087d3a33640c61ae2f55245b1007bf55b203"
+    }
+  },
+  "syntheticOnly": true,
+  "tests": {
+    "fullSuite": {
+      "command": "python -m unittest <all 61 fantasy_projections/test_*.py modules>",
+      "logSha256": "36cc01bb60d6c3fb0e37a6706d5a083dc933f27e6b3b119e7aaa623dbca0998d",
+      "result": "Ran 1168 tests in 671.368s - OK (skipped=7)"
+    },
+    "pinnedPython": "fantasy_projections/.venv/bin/python",
+    "pyCompile": "passed for all 9 changed/new Python modules (lock_in.py, lock_in_migrations.py, prospective_sample.py, __main__.py, readiness.py, test_lock_in_evidence.py, test_prospective_sample.py, test_finalization_asof.py, test_readiness.py, test_c03_source_verification.py)",
+    "reproduction": {
+      "baselineBefore": {
+        "authoritativeProspectiveEligible": true,
+        "evidenceClass": "independently_verified_contemporaneous",
+        "importedMethod": "sleeper_decision_export_adapter",
+        "importedStatus": "independently_verified",
+        "importedVerified": true,
+        "prospectiveBlockers": []
+      },
+      "trackAfter": {
+        "authoritativeProspectiveEligible": false,
+        "evidenceClass": "retrospective_local",
+        "importedBlockers": [
+          "UNVERIFIED_INLINE_EXPORT",
+          "PROVIDER_TIMESTAMP_UNVERIFIED",
+          "INDEPENDENT_SOURCE_UNAVAILABLE"
+        ],
+        "importedMethod": "inline_export_structural_only",
+        "importedStatus": "self_reported_unverified",
+        "importedVerified": false,
+        "prospectiveBlockers": [
+          "NOT_CONTEMPORANEOUS",
+          "RECORDED_AT_OR_AFTER_RELEVANT_CUTOFF"
+        ]
+      }
+    },
+    "targeted": {
+      "command": "python -m unittest fantasy_projections.test_c03_source_verification fantasy_projections.test_lock_in_evidence fantasy_projections.test_prospective_sample fantasy_projections.test_finalization_asof fantasy_projections.test_b07_finalization_idempotence fantasy_projections.test_readiness fantasy_projections.test_ml_release_gates_b05 fantasy_projections.test_projections.LockInDecisionTest -q",
+      "logSha256": "977b8f7fec21d8bc66e2f53e148438edffaefbc5d0d7183eca94d891e7c7b35b",
+      "result": "Ran 123 tests in 96.907s - OK"
+    },
+    "threadsEnv": {
+      "MKL_NUM_THREADS": "2",
+      "OMP_NUM_THREADS": "2",
+      "OPENBLAS_NUM_THREADS": "2"
+    }
+  },
+  "title": "Establish independent external source verification for Lock-In records",
+  "versions": {
+    "captureManifestVersion": "lock-in-capture-manifest-1",
+    "decisionEvidenceVersion": "lock-in-decision-evidence-3",
+    "evidenceRecordVersion": "lock-in-evidence-record-3",
+    "lockInSchemaVersion": 4,
+    "verificationContractVersion": "lock-in-evidence-verification-3",
+    "verifierVersion": "lock-in-source-verifier-1"
+  }
+}

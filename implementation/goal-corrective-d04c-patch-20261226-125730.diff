@@ -1,0 +1,3952 @@
+--- /dev/null
++++ b/fantasy_projections/ml_candidate_identity.py
+@@ -0,0 +1,1938 @@
++"""D04c — canonical candidate identity reference shape and weekly binding.
++
++The weekly Lock-In release gate and the game-level ensemble activation gate
++must qualify the *same* candidate.  Human-readable labels such as
++``candidateId`` / ``candidateVersion`` are not sufficient: two fits, arms,
++scoring configurations or calibration configurations can share those labels.
++
++This module is dependency-light (standard library + the shared UTC cutoff
++primitives in ``replay_origin``) and defines the canonical reference shape
++used by:
++
++* ``ml_ensemble_a10b`` (A10b fit pipeline and activation gate),
++* ``ml_ensemble`` (legacy activation gate and metadata persistence),
++* weekly reference manifests / candidate forecast exports produced by the
++  same fit (consumed fresh through the weekly resolver, never copied from
++  caller-supplied summary labels).
++
++Reference shape (``a10b-candidate-identity-1``)
++------------------------------------------------
++Every candidate identity is a JSON-safe mapping with these canonical fields:
++
++``identityVersion``
++    Always ``a10b-candidate-identity-1``.
++``modelArm``
++    Stable arm string derived from ensemble kind/versions, baseline component
++    and sorted fit component ids.
++``candidateId`` / ``candidateVersion``
++    Human-readable labels from the trusted predeclared run.
++``ensembleKind`` / ``ensembleVersion`` / ``pipelineVersion`` / ``leagueId``
++``pathModelVersion``
++    Weekly/comparator path semantics bound into the identity.
++``baselineComponentId`` / ``componentIds``
++    Sorted fit component ids (simple reference components are reported
++    separately and are not fitted).
++``componentManifests`` / ``componentManifestsSha256``
++    Exact per-component manifest metadata: component id/version/role, output
++    kinds, training cutoff, sorted fit-manifest hashes and source versions.
++``weights`` / ``weightsSha256``
++    Exact learned mixture weights and their canonical digest.
++``calibrationConfiguration`` / ``calibrationSha256``
++    Calibration mode/version, thresholds by block, threshold provenance,
++    distribution transform, calibration identity/cutoff/ledger/manifest hashes.
++``scoringVersion`` / ``scoringWeights`` / ``scoringWeightsSha256`` /
++``scoringIdentitySha256``
++    Exact scoring identity preserved for comparator/path/scoring checks.
++``fitInformationCutoff``
++    Canonical fit cutoff (date-only inclusive values remain date-only).
++``fitIdentitySha256`` / ``fitLedgerSha256`` / ``fitLedgerInputDigest`` /
++``fitCaseMembershipSha256`` / ``fitOutcomeIdsSha256`` /
++``fitManifestSha256``
++    Exact producing-fit identity from the weight fit artifact.
++``artifactSha256``
++    Deterministic digest of the complete fit-producing candidate bundle
++    (derived from the canonical fields above, never an independent label).
++``candidateIdentitySha256``
++    Digest of the full canonical identity mapping.
++
++Prospective weekly evidence produced for a *prior frozen fit* (or an
++alternate arm, calibration, scoring configuration or component manifest set)
++is explicitly ineligible for a newly fitted candidate: the binding check
++classifies the mismatch (``prior_frozen_fit_ineligible``,
++``different_fit_ineligible``, ``alternate_arm_ineligible``,
++``scoring_mismatch_ineligible``, ...) and never lets it satisfy the release
++gate or authorize activation/metadata persistence.
++"""
++from __future__ import annotations
++
++import copy
++import hashlib
++import json
++import math
++import re
++from collections.abc import Mapping
++from datetime import date, datetime, timezone
++
++CANDIDATE_IDENTITY_VERSION = "a10b-candidate-identity-1"
++CANDIDATE_BINDING_CONTRACT_VERSION = "weekly-candidate-binding-1"
++CANDIDATE_IDENTITY_DIGEST_FIELD = "candidateIdentitySha256"
++DEFAULT_WEEKLY_PATH_MODEL_VERSION = "weekly-lockin-independent-2"
++WEEKLY_IDENTITY_ANNOTATION_KEYS = frozenset({
++    "candidateIdentityBinding",
++    "candidateIdentityEligibleForRelease",
++    "candidateIdentityStatus",
++    "candidateIdentityMatched",
++    "candidateIdentityMismatchFields",
++    "candidateIdentityBlockers",
++    "candidateIdentityFitRelation",
++    "candidateIdentityPriorFrozenFit",
++    "candidateIdentityReleaseBlocked",
++    "releaseEligible",
++})
++
++CANONICAL_IDENTITY_FIELDS = (
++    "identityVersion",
++    "modelArm",
++    "candidateId",
++    "candidateVersion",
++    "ensembleKind",
++    "ensembleVersion",
++    "pipelineVersion",
++    "leagueId",
++    "pathModelVersion",
++    "baselineComponentId",
++    "componentIds",
++    "componentManifests",
++    "componentManifestsSha256",
++    "weights",
++    "weightsSha256",
++    "calibrationConfiguration",
++    "calibrationSha256",
++    "scoringVersion",
++    "scoringWeights",
++    "scoringWeightsSha256",
++    "scoringIdentitySha256",
++    "fitInformationCutoff",
++    "fitIdentitySha256",
++    "fitLedgerSha256",
++    "fitLedgerInputDigest",
++    "fitCaseMembershipSha256",
++    "fitOutcomeIdsSha256",
++    "fitManifestSha256",
++    "artifactSha256",
++    CANDIDATE_IDENTITY_DIGEST_FIELD,
++)
++
++_SEMANTIC_FIT_FIELDS = frozenset({
++    "fitIdentitySha256", "fitLedgerSha256", "fitLedgerInputDigest",
++    "fitCaseMembershipSha256", "fitOutcomeIdsSha256", "fitManifestSha256",
++    "fitInformationCutoff",
++})
++_SEMANTIC_ARM_FIELDS = frozenset({
++    "modelArm", "ensembleKind", "ensembleVersion", "pipelineVersion",
++    "baselineComponentId", "componentIds", "componentManifests",
++    "componentManifestsSha256", "weights", "weightsSha256",
++    "pathModelVersion",
++})
++_SEMANTIC_CALIBRATION_FIELDS = frozenset({
++    "calibrationConfiguration", "calibrationSha256",
++})
++_SEMANTIC_SCORING_FIELDS = frozenset({
++    "scoringVersion", "scoringWeights", "scoringWeightsSha256",
++    "scoringIdentitySha256",
++})
++_SEMANTIC_LABEL_FIELDS = frozenset({"candidateId", "candidateVersion"})
++
++_HEX64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
++
++
++# ---------------------------------------------------------------------------
++# Canonical JSON / hashing / normalization helpers
++
++def canonical_json(value):
++    return json.dumps(value, sort_keys=True, separators=(",", ":"),
++                      allow_nan=False)
++
++
++def sha256_canonical(value):
++    return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
++
++
++def _json_safe(value, label="value"):
++    try:
++        return json.loads(canonical_json(value))
++    except (TypeError, ValueError) as error:
++        raise ValueError(f"{label} must be a JSON-safe canonical value: {error}") from error
++
++
++def _text(value):
++    if value is None:
++        return None
++    text = str(value).strip()
++    return text or None
++
++
++def _hex64(value, label, *, required=False):
++    if value in (None, ""):
++        if required:
++            raise ValueError(f"{label} must be a 64-hex SHA-256 digest")
++        return None
++    text = str(value).strip().lower()
++    if not _HEX64_RE.fullmatch(text):
++        raise ValueError(f"{label} must be a 64-hex SHA-256 digest")
++    return text
++
++
++def _is_date_only(value):
++    if isinstance(value, (date, datetime)):
++        return False
++    text = str(value).strip() if value is not None else ""
++    if len(text) != 10 or text[4] != "-" or text[7] != "-":
++        return False
++    try:
++        date.fromisoformat(text)
++    except ValueError:
++        return False
++    return True
++
++
++def normalize_cutoff_value(value, *, label="fitInformationCutoff"):
++    """Normalize a fit cutoff preserving date-only inclusive semantics."""
++    if value is None or (isinstance(value, str) and not value.strip()):
++        raise ValueError(f"{label} is required")
++    text = value.isoformat() if isinstance(value, (date, datetime)) else str(value).strip()
++    if _is_date_only(text):
++        date.fromisoformat(text)
++        return text
++    try:
++        parsed = datetime.fromisoformat(text.replace("Z", "+00:00").replace("z", "+00:00"))
++    except ValueError as error:
++        raise ValueError(f"{label} must be an ISO date or timestamp: {value!r}") from error
++    if parsed.tzinfo is None or parsed.utcoffset() is None:
++        raise ValueError(f"{label} must be timezone-qualified: {value!r}")
++    return parsed.astimezone(timezone.utc).isoformat()
++
++
++def normalize_weights(weights, component_ids):
++    """Return canonical sorted mixture weights keyed by exact component id."""
++    ids = sorted({str(cid) for cid in component_ids})
++    if not ids:
++        raise ValueError("candidate identity requires nonempty component_ids")
++    if not isinstance(weights, Mapping):
++        raise ValueError("candidate identity weights must be a mapping")
++    normalized = {}
++    for key, value in weights.items():
++        if isinstance(value, bool):
++            raise ValueError(f"candidate weight for {key!r} must be numeric")
++        try:
++            number = float(value)
++        except (TypeError, ValueError) as error:
++            raise ValueError(
++                f"candidate weight for {key!r} must be numeric") from error
++        if not math.isfinite(number):
++            raise ValueError(f"candidate weight for {key!r} must be finite")
++        if number < -1e-12:
++            raise ValueError(f"candidate weight for {key!r} must be nonnegative")
++        normalized[str(key)] = 0.0 if abs(number) <= 1e-12 else number
++    if sorted(normalized) != ids:
++        raise ValueError(
++            "candidate identity weights keys must match component_ids "
++            f"(weights={sorted(normalized)}, components={ids})")
++    total = sum(normalized.values())
++    if abs(total - 1.0) > 1e-5:
++        raise ValueError(
++            f"candidate identity weights must sum to 1 (got {total})")
++    return {key: normalized[key] for key in sorted(normalized)}
++
++
++def normalize_scoring_weights(scoring_weights):
++    if not isinstance(scoring_weights, Mapping) or not scoring_weights:
++        raise ValueError("candidate identity requires nonempty scoringWeights")
++    normalized = {}
++    for key, value in scoring_weights.items():
++        if isinstance(value, bool):
++            raise ValueError(f"scoring weight for {key!r} must be numeric")
++        try:
++            number = float(value)
++        except (TypeError, ValueError) as error:
++            raise ValueError(
++                f"scoring weight for {key!r} must be numeric") from error
++        if not math.isfinite(number):
++            raise ValueError(f"scoring weight for {key!r} must be finite")
++        normalized[str(key)] = number
++    return {key: normalized[key] for key in sorted(normalized)}
++
++
++def _normalize_output_kinds(value):
++    if value in (None, ""):
++        return []
++    if isinstance(value, str):
++        values = [value]
++    elif isinstance(value, (list, tuple, set)):
++        values = list(value)
++    else:
++        raise ValueError("component outputKinds must be a string or list")
++    result = sorted({str(item) for item in values if str(item).strip()})
++    return result
++
++
++def normalize_component_manifest_entry(entry):
++    if not isinstance(entry, Mapping):
++        raise ValueError("component manifest entry must be a mapping")
++    component_id = _text(entry.get("componentId"))
++    component_version = _text(entry.get("componentVersion")
++                              or entry.get("version"))
++    if not component_id:
++        raise ValueError("component manifest entry requires componentId")
++    if not component_version:
++        raise ValueError(
++            f"component manifest {component_id!r} requires componentVersion")
++    role = _text(entry.get("componentRole"))
++    cutoff = entry.get("trainingCutoff")
++    normalized_cutoff = (
++        normalize_cutoff_value(cutoff, label=f"component {component_id} trainingCutoff")
++        if cutoff not in (None, "") else None)
++    hashes_raw = entry.get("fitManifestHashes") or []
++    if isinstance(hashes_raw, str):
++        hashes_raw = [hashes_raw]
++    if not isinstance(hashes_raw, (list, tuple, set)):
++        raise ValueError(
++            f"component {component_id!r} fitManifestHashes must be a list")
++    hashes = sorted({
++        _hex64(item, f"component {component_id} fitManifestHash", required=True)
++        for item in hashes_raw})
++    source_versions = entry.get("sourceVersions")
++    if source_versions is None:
++        source_versions = {}
++    if not isinstance(source_versions, Mapping):
++        raise ValueError(
++            f"component {component_id!r} sourceVersions must be a mapping")
++    source_versions = _json_safe(dict(source_versions),
++                                 f"component {component_id} sourceVersions")
++    return {
++        "componentId": component_id,
++        "componentVersion": component_version,
++        "componentRole": role,
++        "outputKinds": _normalize_output_kinds(
++            entry.get("outputKinds", entry.get("outputKind"))),
++        "trainingCutoff": normalized_cutoff,
++        "fitManifestHashes": hashes,
++        "sourceVersions": source_versions,
++    }
++
++
++def normalize_component_manifests(manifests, component_ids=None):
++    if isinstance(manifests, Mapping):
++        items = []
++        for key, value in manifests.items():
++            entry = dict(value) if isinstance(value, Mapping) else {}
++            if "componentId" not in entry:
++                entry["componentId"] = key
++            items.append(entry)
++    elif isinstance(manifests, (list, tuple)):
++        items = list(manifests)
++    else:
++        raise ValueError("componentManifests must be a mapping or list")
++    normalized = [normalize_component_manifest_entry(item) for item in items]
++    normalized.sort(key=lambda item: item["componentId"])
++    ids = [item["componentId"] for item in normalized]
++    if len(set(ids)) != len(ids):
++        raise ValueError("duplicate componentId in componentManifests")
++    if component_ids is not None:
++        expected = sorted({str(cid) for cid in component_ids})
++        if ids != expected:
++            raise ValueError(
++                "componentManifests component ids must match componentIds "
++                f"(manifests={ids}, componentIds={expected})")
++    return normalized
++
++
++def component_manifests_from_validated(validated, component_ids):
++    """Extract canonical stable component manifests from validated package."""
++    if not isinstance(validated, Mapping):
++        raise ValueError("validated package must be a mapping")
++    components = validated.get("components")
++    if not isinstance(components, Mapping):
++        raise ValueError(
++            "validated ensemble package missing component manifest metadata")
++    entries = []
++    for cid in sorted({str(item) for item in component_ids}):
++        meta = components.get(cid)
++        if not isinstance(meta, Mapping):
++            raise ValueError(
++                f"validated ensemble package missing component metadata for {cid!r}")
++        entries.append({
++            "componentId": cid,
++            "componentVersion": meta.get("componentVersion"),
++            "componentRole": meta.get("componentRole"),
++            "outputKinds": meta.get("outputKinds", meta.get("outputKind")),
++            "trainingCutoff": meta.get("trainingCutoff"),
++            "fitManifestHashes": meta.get("fitManifestHashes") or [],
++            "sourceVersions": meta.get("sourceVersions") or {},
++        })
++    return normalize_component_manifests(entries, component_ids)
++
++
++def component_manifests_from_cohort(cohort, component_ids):
++    """Extract canonical component manifests from the legacy cohort summary."""
++    if not isinstance(cohort, Mapping):
++        raise ValueError("cohort must be a mapping")
++    components = cohort.get("components")
++    if not isinstance(components, Mapping):
++        raise ValueError("legacy cohort missing component metadata")
++    entries = []
++    for cid in sorted({str(item) for item in component_ids}):
++        meta = components.get(cid)
++        if not isinstance(meta, Mapping):
++            raise ValueError(f"legacy cohort missing component metadata for {cid!r}")
++        entries.append({
++            "componentId": cid,
++            "componentVersion": meta.get("componentVersion"),
++            "componentRole": meta.get("componentRole"),
++            "outputKinds": meta.get("outputKinds", meta.get("outputKind")),
++            "trainingCutoff": meta.get("trainingCutoff"),
++            "fitManifestHashes": meta.get("fitManifestHashes") or [],
++            "sourceVersions": meta.get("sourceVersions") or {},
++        })
++    return normalize_component_manifests(entries, component_ids)
++
++
++def _thresholds_by_block_from_mapping(config, label="calibration"):
++    raw = config.get("thresholdsByBlock")
++    if isinstance(raw, Mapping):
++        source = raw
++    else:
++        raw = config.get("thresholds")
++        if isinstance(raw, Mapping):
++            if "byBlock" in raw and isinstance(raw.get("byBlock"), Mapping):
++                source = raw["byBlock"]
++            elif "grid" in raw and isinstance(raw.get("grid"), (list, tuple)):
++                source = {"development": list(raw["grid"])}
++            elif raw and all(isinstance(v, (list, tuple)) for v in raw.values()):
++                source = raw
++            else:
++                source = {}
++        elif isinstance(raw, (list, tuple)):
++            source = {"development": list(raw)}
++        elif isinstance(config.get("thresholdGrid"), (list, tuple)):
++            source = {"development": list(config["thresholdGrid"])}
++        else:
++            source = {}
++    normalized = {}
++    for block, values in source.items():
++        if not isinstance(values, (list, tuple)):
++            raise ValueError(
++                f"{label} thresholds for block {block!r} must be a list")
++        normalized[str(block)] = [float(value) for value in values]
++    return {key: normalized[key] for key in sorted(normalized)}
++
++
++def _provenance_by_block_from_mapping(config):
++    for key in ("thresholdProvenanceByBlock",):
++        value = config.get(key)
++        if isinstance(value, Mapping):
++            return _json_safe(dict(value), "thresholdProvenanceByBlock")
++    thresholds = config.get("thresholds")
++    if isinstance(thresholds, Mapping):
++        value = thresholds.get("provenanceByBlock")
++        if isinstance(value, Mapping):
++            return _json_safe(dict(value), "thresholdProvenanceByBlock")
++    dependencies = config.get("calibrationDependencies")
++    if isinstance(dependencies, Mapping):
++        value = dependencies.get("thresholdProvenanceByBlock")
++        if isinstance(value, Mapping):
++            return _json_safe(dict(value), "thresholdProvenanceByBlock")
++    return {}
++
++
++def calibration_configuration_from_mapping(config, *,
++                                           calibration_metadata_version=None):
++    """Build canonical calibration configuration from artifact/metadata block."""
++    if not isinstance(config, Mapping):
++        config = {}
++    dependencies = (config.get("calibrationDependencies")
++                    if isinstance(config.get("calibrationDependencies"), Mapping)
++                    else {})
++    thresholds_by_block = _thresholds_by_block_from_mapping(config)
++    provenance_by_block = _provenance_by_block_from_mapping(config)
++    calibration_mode = _text(config.get("calibrationMode")
++                             or dependencies.get("calibrationMode")
++                             or config.get("calibrationFitMode"))
++    if calibration_mode is None and (thresholds_by_block or provenance_by_block):
++        calibration_mode = "predeclared_fixed_thresholds_identity_distribution"
++    metadata_version = _text(config.get("calibrationMetadataVersion")
++                             or calibration_metadata_version)
++    transform = config.get("distributionTransform")
++    if transform is not None:
++        transform = _json_safe(transform, "calibration distributionTransform")
++    fit_identity = (config.get("fitIdentity")
++                    if isinstance(config.get("fitIdentity"), Mapping) else {})
++    calibration_identity_sha = _hex64(
++        config.get("calibrationIdentitySha256")
++        or fit_identity.get("calibrationIdentitySha256"),
++        "calibrationIdentitySha256")
++    fit_cutoff = config.get("fitInformationCutoff")
++    if fit_cutoff in (None, "") and isinstance(config.get("fitManifest"), Mapping):
++        fit_cutoff = config["fitManifest"].get("fitInformationCutoff")
++    if fit_cutoff in (None, ""):
++        fit_cutoff = config.get("calibrationFitInformationCutoff")
++    normalized_cutoff = (
++        normalize_cutoff_value(fit_cutoff, label="calibration fitInformationCutoff")
++        if fit_cutoff not in (None, "") else None)
++    fit_ledger_sha = _hex64(
++        config.get("fitLedgerSha256")
++        or config.get("calibrationFitLedgerSha256")
++        or dependencies.get("fitLedgerSha256"),
++        "calibrationFitLedgerSha256")
++    fit_manifest = config.get("fitManifest")
++    if isinstance(fit_manifest, Mapping):
++        fit_manifest_sha = sha256_canonical(fit_manifest)
++    else:
++        fit_manifest_sha = _hex64(config.get("calibrationFitManifestSha256"),
++                                  "calibrationFitManifestSha256")
++    return {
++        "calibrationMode": calibration_mode,
++        "calibrationMetadataVersion": metadata_version,
++        "thresholdsByBlock": thresholds_by_block,
++        "thresholdsByBlockSha256": sha256_canonical(thresholds_by_block),
++        "thresholdProvenanceByBlock": provenance_by_block,
++        "thresholdProvenanceByBlockSha256": sha256_canonical(
++            provenance_by_block),
++        "distributionTransform": transform,
++        "calibrationIdentitySha256": calibration_identity_sha,
++        "calibrationFitInformationCutoff": normalized_cutoff,
++        "calibrationFitLedgerSha256": fit_ledger_sha,
++        "calibrationFitManifestSha256": fit_manifest_sha,
++    }
++
++
++def normalize_calibration_configuration(config, *,
++                                        calibration_metadata_version=None):
++    if not isinstance(config, Mapping):
++        raise ValueError(
++            "candidate identity calibrationConfiguration must be a mapping")
++    # Round-trip through the canonical builder so derived hashes are checked
++    # and no extra unbound fields survive.
++    normalized = calibration_configuration_from_mapping(
++        config, calibration_metadata_version=calibration_metadata_version)
++    # If the supplied configuration already declares digest helper fields or
++    # provenance, ensure they agree with recomputation.
++    for field in ("thresholdsByBlockSha256",
++                  "thresholdProvenanceByBlockSha256"):
++        supplied = config.get(field)
++        if supplied not in (None, "") and str(supplied).lower() != normalized[field]:
++            raise ValueError(
++                f"calibrationConfiguration {field} disagrees with its content")
++    supplied_profile = _hex64(config.get("calibrationIdentitySha256"),
++                              "calibrationIdentitySha256")
++    if supplied_profile not in (None, "") and \
++            supplied_profile != normalized["calibrationIdentitySha256"]:
++        raise ValueError(
++            "calibrationConfiguration calibrationIdentitySha256 disagrees "
++            "with its content")
++    return normalized
++
++
++# ---------------------------------------------------------------------------
++# Candidate identity builder / validator
++
++def model_arm_id(*, ensemble_kind, ensemble_version, pipeline_version,
++                 baseline_component_id, component_ids):
++    ids = sorted({str(cid) for cid in component_ids})
++    return (
++        f"ensemble:{ensemble_kind}:{ensemble_version}:{pipeline_version}:"
++        f"{baseline_component_id}:{'+'.join(ids)}")
++
++
++def _derived_artifact_sha256(identity_core):
++    core = {
++        key: identity_core[key]
++        for key in (
++            "identityVersion", "modelArm", "candidateId", "candidateVersion",
++            "ensembleKind", "ensembleVersion", "pipelineVersion", "leagueId",
++            "pathModelVersion", "baselineComponentId", "componentIds",
++            "componentManifestsSha256", "weightsSha256", "calibrationSha256",
++            "scoringVersion", "scoringWeightsSha256", "scoringIdentitySha256",
++            "fitInformationCutoff", "fitIdentitySha256", "fitLedgerSha256",
++            "fitLedgerInputDigest", "fitCaseMembershipSha256",
++            "fitOutcomeIdsSha256", "fitManifestSha256",
++        )
++    }
++    return sha256_canonical(core)
++
++
++def build_candidate_identity(
++    *, candidate_id, candidate_version, ensemble_kind, ensemble_version,
++    pipeline_version, league_id, baseline_component_id, component_ids,
++    component_manifests, weights, calibration_configuration,
++    scoring_version, scoring_weights, fit_information_cutoff,
++    path_model_version=DEFAULT_WEEKLY_PATH_MODEL_VERSION,
++    fit_identity_sha256=None, fit_ledger_sha256=None,
++    fit_ledger_input_digest=None, fit_case_membership_sha256=None,
++    fit_outcome_ids_sha256=None, fit_manifest_sha256=None,
++):
++    """Build the canonical ``a10b-candidate-identity-1`` mapping."""
++    candidate_id = _text(candidate_id)
++    candidate_version = _text(candidate_version)
++    if not candidate_id:
++        raise ValueError("candidate identity requires candidate_id")
++    if not candidate_version:
++        raise ValueError("candidate identity requires candidate_version")
++    ensemble_kind = _text(ensemble_kind)
++    ensemble_version = _text(ensemble_version)
++    pipeline_version = _text(pipeline_version)
++    league_id = _text(league_id) or ""
++    baseline_component_id = _text(baseline_component_id)
++    if not ensemble_kind:
++        raise ValueError("candidate identity requires ensemble_kind")
++    if not ensemble_version:
++        raise ValueError("candidate identity requires ensemble_version")
++    if not pipeline_version:
++        raise ValueError("candidate identity requires pipeline_version")
++    if not baseline_component_id:
++        raise ValueError("candidate identity requires baseline_component_id")
++    ids = sorted({str(cid) for cid in component_ids})
++    if baseline_component_id not in ids:
++        raise ValueError(
++            "candidate identity baseline_component_id must be in component_ids")
++    manifests = normalize_component_manifests(component_manifests,
++                                              component_ids=ids)
++    normalized_weights = normalize_weights(weights, ids)
++    normalized_calibration = normalize_calibration_configuration(
++        calibration_configuration)
++    scoring_version = _text(scoring_version)
++    if not scoring_version:
++        raise ValueError("candidate identity requires scoring_version")
++    normalized_scoring = normalize_scoring_weights(scoring_weights)
++    scoring_weights_sha = sha256_canonical(normalized_scoring)
++    scoring_identity_sha = sha256_canonical({
++        "scoringVersion": scoring_version,
++        "scoringWeightsSha256": scoring_weights_sha,
++    })
++    cutoff = normalize_cutoff_value(fit_information_cutoff)
++    path_model_version = _text(path_model_version) or DEFAULT_WEEKLY_PATH_MODEL_VERSION
++    identity = {
++        "identityVersion": CANDIDATE_IDENTITY_VERSION,
++        "modelArm": model_arm_id(
++            ensemble_kind=ensemble_kind, ensemble_version=ensemble_version,
++            pipeline_version=pipeline_version,
++            baseline_component_id=baseline_component_id,
++            component_ids=ids),
++        "candidateId": candidate_id,
++        "candidateVersion": candidate_version,
++        "ensembleKind": ensemble_kind,
++        "ensembleVersion": ensemble_version,
++        "pipelineVersion": pipeline_version,
++        "leagueId": league_id,
++        "pathModelVersion": path_model_version,
++        "baselineComponentId": baseline_component_id,
++        "componentIds": ids,
++        "componentManifests": manifests,
++        "componentManifestsSha256": sha256_canonical(manifests),
++        "weights": normalized_weights,
++        "weightsSha256": sha256_canonical(normalized_weights),
++        "calibrationConfiguration": normalized_calibration,
++        "calibrationSha256": sha256_canonical(normalized_calibration),
++        "scoringVersion": scoring_version,
++        "scoringWeights": normalized_scoring,
++        "scoringWeightsSha256": scoring_weights_sha,
++        "scoringIdentitySha256": scoring_identity_sha,
++        "fitInformationCutoff": cutoff,
++        "fitIdentitySha256": _hex64(fit_identity_sha256,
++                                    "fitIdentitySha256"),
++        "fitLedgerSha256": _hex64(fit_ledger_sha256, "fitLedgerSha256"),
++        "fitLedgerInputDigest": _hex64(fit_ledger_input_digest,
++                                       "fitLedgerInputDigest"),
++        "fitCaseMembershipSha256": _hex64(fit_case_membership_sha256,
++                                          "fitCaseMembershipSha256"),
++        "fitOutcomeIdsSha256": _hex64(fit_outcome_ids_sha256,
++                                      "fitOutcomeIdsSha256"),
++        "fitManifestSha256": _hex64(fit_manifest_sha256,
++                                    "fitManifestSha256"),
++    }
++    identity["artifactSha256"] = _derived_artifact_sha256(identity)
++    identity[CANDIDATE_IDENTITY_DIGEST_FIELD] = sha256_canonical(identity)
++    return identity
++
++
++def normalize_candidate_identity(identity, *, require_digest=True,
++                                 label="candidate identity"):
++    """Validate a candidate identity mapping and recompute its canonical form."""
++    if not isinstance(identity, Mapping):
++        raise ValueError(f"{label} must be a mapping")
++    if _text(identity.get("identityVersion")) != CANDIDATE_IDENTITY_VERSION:
++        raise ValueError(
++            f"{label} requires identityVersion {CANDIDATE_IDENTITY_VERSION!r}")
++    calibration = identity.get("calibrationConfiguration")
++    rebuilt = build_candidate_identity(
++        candidate_id=identity.get("candidateId"),
++        candidate_version=identity.get("candidateVersion"),
++        ensemble_kind=identity.get("ensembleKind"),
++        ensemble_version=identity.get("ensembleVersion"),
++        pipeline_version=identity.get("pipelineVersion"),
++        league_id=identity.get("leagueId"),
++        baseline_component_id=identity.get("baselineComponentId"),
++        component_ids=identity.get("componentIds") or [],
++        component_manifests=identity.get("componentManifests") or [],
++        weights=identity.get("weights"),
++        calibration_configuration=calibration if isinstance(calibration, Mapping) else {},
++        scoring_version=identity.get("scoringVersion"),
++        scoring_weights=identity.get("scoringWeights"),
++        fit_information_cutoff=identity.get("fitInformationCutoff"),
++        path_model_version=identity.get("pathModelVersion")
++        or DEFAULT_WEEKLY_PATH_MODEL_VERSION,
++        fit_identity_sha256=identity.get("fitIdentitySha256"),
++        fit_ledger_sha256=identity.get("fitLedgerSha256"),
++        fit_ledger_input_digest=identity.get("fitLedgerInputDigest"),
++        fit_case_membership_sha256=identity.get("fitCaseMembershipSha256"),
++        fit_outcome_ids_sha256=identity.get("fitOutcomeIdsSha256"),
++        fit_manifest_sha256=identity.get("fitManifestSha256"),
++    )
++    for field in CANONICAL_IDENTITY_FIELDS:
++        if field == CANDIDATE_IDENTITY_DIGEST_FIELD:
++            continue
++        if field not in identity:
++            raise ValueError(f"{label} missing required field {field!r}")
++        try:
++            same = canonical_json(identity.get(field)) == canonical_json(
++                rebuilt[field])
++        except (TypeError, ValueError):
++            same = False
++        if not same:
++            raise ValueError(
++                f"{label} field {field!r} disagrees with canonical derivation")
++    supplied_digest = identity.get(CANDIDATE_IDENTITY_DIGEST_FIELD)
++    if supplied_digest in (None, ""):
++        if require_digest:
++            raise ValueError(
++                f"{label} missing {CANDIDATE_IDENTITY_DIGEST_FIELD}")
++    else:
++        supplied_digest = _hex64(supplied_digest,
++                                 CANDIDATE_IDENTITY_DIGEST_FIELD,
++                                 required=True)
++        if supplied_digest != rebuilt[CANDIDATE_IDENTITY_DIGEST_FIELD]:
++            raise ValueError(
++                f"{label} {CANDIDATE_IDENTITY_DIGEST_FIELD} disagrees with "
++                "its canonical content")
++    # Reject unknown caller fields (they cannot participate in the digest).
++    extras = sorted(set(identity) - set(CANONICAL_IDENTITY_FIELDS))
++    if extras:
++        raise ValueError(f"{label} carries unsupported fields: {extras}")
++    return rebuilt
++
++
++def candidate_identity_digest(identity):
++    normalized = normalize_candidate_identity(identity)
++    return normalized[CANDIDATE_IDENTITY_DIGEST_FIELD]
++
++
++def compare_candidate_identities(expected_identity, resolved_identity):
++    """Compare expected game-level and fresh-resolved weekly identities."""
++    try:
++        expected = normalize_candidate_identity(
++            expected_identity, label="expected candidate identity")
++    except ValueError as error:
++        return {
++            "matched": False,
++            "identityStatus": "expected_identity_invalid",
++            "expectedSha256": None,
++            "resolvedSha256": None,
++            "mismatchFields": [],
++            "ineligibilityClasses": ["expected_identity_invalid"],
++            "fitRelation": "expected_identity_invalid",
++            "priorFrozenFit": False,
++            "blockers": ["weekly_expected_candidate_identity_invalid"],
++            "reasons": [str(error)],
++        }
++    if resolved_identity is None:
++        return {
++            "matched": False,
++            "identityStatus": "unresolved_weekly_identity",
++            "expectedSha256": expected[CANDIDATE_IDENTITY_DIGEST_FIELD],
++            "resolvedSha256": None,
++            "mismatchFields": [],
++            "ineligibilityClasses": ["weekly_identity_unresolved"],
++            "fitRelation": "weekly_identity_unresolved",
++            "priorFrozenFit": False,
++            "blockers": ["weekly_candidate_identity_unresolved"],
++            "reasons": [
++                "weekly evidence has no fresh independently resolved "
++                "candidate identity"],
++        }
++    try:
++        resolved = normalize_candidate_identity(
++            resolved_identity, label="resolved weekly candidate identity")
++    except ValueError as error:
++        return {
++            "matched": False,
++            "identityStatus": "resolved_identity_invalid",
++            "expectedSha256": expected[CANDIDATE_IDENTITY_DIGEST_FIELD],
++            "resolvedSha256": None,
++            "mismatchFields": [],
++            "ineligibilityClasses": ["resolved_identity_invalid"],
++            "fitRelation": "resolved_identity_invalid",
++            "priorFrozenFit": False,
++            "blockers": ["weekly_candidate_identity_invalid"],
++            "reasons": [str(error)],
++        }
++    mismatch_fields = []
++    for field in CANONICAL_IDENTITY_FIELDS:
++        if canonical_json(expected[field]) != canonical_json(resolved[field]):
++            mismatch_fields.append(field)
++    mismatch_fields = sorted(mismatch_fields)
++    if not mismatch_fields:
++        return {
++            "matched": True,
++            "identityStatus": "matched",
++            "expectedSha256": expected[CANDIDATE_IDENTITY_DIGEST_FIELD],
++            "resolvedSha256": resolved[CANDIDATE_IDENTITY_DIGEST_FIELD],
++            "mismatchFields": [],
++            "ineligibilityClasses": [],
++            "fitRelation": "same_fit_exact_identity",
++            "priorFrozenFit": False,
++            "blockers": [],
++            "reasons": [],
++        }
++    classes = []
++    class_priority = (
++        ("alternate_arm_or_configuration", _SEMANTIC_ARM_FIELDS),
++        ("calibration_configuration_mismatch", _SEMANTIC_CALIBRATION_FIELDS),
++        ("fit_mismatch", _SEMANTIC_FIT_FIELDS),
++        ("scoring_mismatch", _SEMANTIC_SCORING_FIELDS),
++        ("candidate_label_mismatch", _SEMANTIC_LABEL_FIELDS),
++    )
++    mismatch_set = set(mismatch_fields)
++    for label, fields in class_priority:
++        if mismatch_set & fields:
++            if label == "fit_mismatch":
++                expected_cut = expected.get("fitInformationCutoff")
++                resolved_cut = resolved.get("fitInformationCutoff")
++                prior = False
++                try:
++                    if expected_cut and resolved_cut and not _is_date_only(
++                            expected_cut) and not _is_date_only(resolved_cut):
++                        prior = (
++                            datetime.fromisoformat(resolved_cut)
++                            < datetime.fromisoformat(expected_cut))
++                except ValueError:
++                    prior = False
++                classes.append("prior_frozen_fit" if prior else "different_fit")
++            else:
++                classes.append(label)
++    if not classes:
++        classes.append("identity_mismatch")
++    if "prior_frozen_fit" in classes:
++        fit_relation = "prior_frozen_fit_ineligible"
++    elif "different_fit" in classes:
++        fit_relation = "different_fit_ineligible"
++    elif "alternate_arm_or_configuration" in classes or \
++            "calibration_configuration_mismatch" in classes:
++        fit_relation = "alternate_arm_ineligible"
++    elif "scoring_mismatch" in classes:
++        fit_relation = "scoring_mismatch_ineligible"
++    elif "candidate_label_mismatch" in classes:
++        fit_relation = "candidate_label_mismatch_ineligible"
++    else:
++        fit_relation = "identity_mismatch_ineligible"
++    blockers = ["weekly_candidate_identity_mismatch"]
++    blockers.extend(f"weekly_candidate_identity_mismatch:{field}"
++                    for field in mismatch_fields)
++    return {
++        "matched": False,
++        "identityStatus": "mismatch",
++        "expectedSha256": expected[CANDIDATE_IDENTITY_DIGEST_FIELD],
++        "resolvedSha256": resolved[CANDIDATE_IDENTITY_DIGEST_FIELD],
++        "mismatchFields": mismatch_fields,
++        "ineligibilityClasses": sorted(set(classes)),
++        "fitRelation": fit_relation,
++        "priorFrozenFit": fit_relation == "prior_frozen_fit_ineligible",
++        "blockers": blockers,
++        "reasons": [
++            "weekly evidence candidate identity does not match the expected "
++            f"game-level candidate ({fit_relation}; mismatched fields="
++            f"{mismatch_fields})"],
++    }
++
++
++# ---------------------------------------------------------------------------
++# Builders from trusted game-level fit artifacts
++
++def candidate_identity_from_a10b_artifacts(
++    validated, weights_artifact, calibration_artifact, *,
++    candidate_id, candidate_version, component_ids, baseline_component_id,
++    ensemble_kind, league_id, scoring_version, scoring_weights,
++    ensemble_version, pipeline_version, calibration_metadata_version,
++    fit_information_cutoff=None,
++    path_model_version=DEFAULT_WEEKLY_PATH_MODEL_VERSION,
++):
++    ids = sorted({str(cid) for cid in component_ids})
++    manifests = component_manifests_from_validated(validated, ids)
++    weights = (weights_artifact.get("weights")
++               if isinstance(weights_artifact, Mapping)
++               and isinstance(weights_artifact.get("weights"), Mapping)
++               else weights_artifact)
++    fit_identity = (weights_artifact.get("fitIdentity")
++                    if isinstance(weights_artifact, Mapping)
++                    and isinstance(weights_artifact.get("fitIdentity"), Mapping)
++                    else {})
++    fit_manifest = (weights_artifact.get("fitManifest")
++                    if isinstance(weights_artifact, Mapping) else None)
++    fit_cutoff = fit_information_cutoff
++    if fit_cutoff in (None, ""):
++        fit_cutoff = (weights_artifact.get("fitInformationCutoff")
++                      if isinstance(weights_artifact, Mapping) else None)
++    if fit_cutoff in (None, ""):
++        fit_cutoff = fit_identity.get("fitInformationCutoff")
++    fit_manifest_sha = (sha256_canonical(fit_manifest)
++                        if isinstance(fit_manifest, Mapping) else None)
++    return build_candidate_identity(
++        candidate_id=candidate_id,
++        candidate_version=candidate_version,
++        ensemble_kind=ensemble_kind,
++        ensemble_version=ensemble_version,
++        pipeline_version=pipeline_version,
++        league_id=league_id,
++        baseline_component_id=baseline_component_id,
++        component_ids=ids,
++        component_manifests=manifests,
++        weights=weights,
++        calibration_configuration=calibration_configuration_from_mapping(
++            calibration_artifact,
++            calibration_metadata_version=calibration_metadata_version),
++        scoring_version=scoring_version,
++        scoring_weights=scoring_weights,
++        fit_information_cutoff=fit_cutoff,
++        path_model_version=path_model_version,
++        fit_identity_sha256=fit_identity.get("fitIdentitySha256"),
++        fit_ledger_sha256=(weights_artifact.get("fitLedgerSha256")
++                           if isinstance(weights_artifact, Mapping) else None),
++        fit_ledger_input_digest=(weights_artifact.get("fitLedgerInputDigest")
++                                 if isinstance(weights_artifact, Mapping) else None),
++        fit_case_membership_sha256=(
++            weights_artifact.get("fitLedgerCaseMembershipSha256")
++            if isinstance(weights_artifact, Mapping) else None),
++        fit_outcome_ids_sha256=(
++            weights_artifact.get("fitLedgerOutcomeIdsSha256")
++            if isinstance(weights_artifact, Mapping) else None),
++        fit_manifest_sha256=fit_manifest_sha,
++    )
++
++
++def _legacy_fit_identity_hashes(fit):
++    if not isinstance(fit, Mapping):
++        return {}
++    fit_identity = fit.get("fitIdentity")
++    fit_identity = fit_identity if isinstance(fit_identity, Mapping) else {}
++    fit_manifest = fit.get("fitManifest")
++    fit_manifest_sha = (sha256_canonical(fit_manifest)
++                        if isinstance(fit_manifest, Mapping) else None)
++    weights = fit.get("weights")
++    final_fit = fit.get("finalFit")
++    final_fit = final_fit if isinstance(final_fit, Mapping) else {}
++    penalty = fit.get("penalty")
++    penalty = penalty if isinstance(penalty, Mapping) else {}
++    deterministic_fit_payload = {
++        "fitManifest": fit_manifest,
++        "weights": normalize_weights(weights, sorted(weights))
++        if isinstance(weights, Mapping) and weights else None,
++        "penaltySelection": penalty.get("selection"),
++        "selectedLambda": final_fit.get("lambda"),
++        "fitOutcomeIds": fit.get("trainingOutcomeIds"),
++    }
++    computed_fit_identity = sha256_canonical(deterministic_fit_payload)
++    return {
++        "fit_identity_sha256": (
++            fit_identity.get("fitIdentitySha256")
++            or fit.get("fitIdentitySha256")
++            or computed_fit_identity),
++        "fit_ledger_sha256": (
++            fit.get("fitLedgerSha256")
++            or fit_identity.get("fitLedgerSha256")),
++        "fit_ledger_input_digest": (
++            fit.get("fitLedgerInputDigest")
++            or fit_identity.get("fitLedgerInputDigest")),
++        "fit_case_membership_sha256": (
++            fit.get("fitLedgerCaseMembershipSha256")
++            or fit_identity.get("caseMembershipSha256")),
++        "fit_outcome_ids_sha256": (
++            fit.get("fitLedgerOutcomeIdsSha256")
++            or fit_identity.get("fitOutcomeIdsSha256")),
++        "fit_manifest_sha256": (
++            fit_identity.get("fitManifestSha256") or fit_manifest_sha),
++    }
++
++
++def candidate_identity_from_legacy_fit(
++    cohort, fit, calibration_payload, *,
++    candidate_id, candidate_version, component_ids, baseline_component_id,
++    ensemble_kind, league_id, scoring_version, scoring_weights,
++    fit_information_cutoff, ensemble_version, pipeline_version,
++    calibration_metadata_version,
++    path_model_version=DEFAULT_WEEKLY_PATH_MODEL_VERSION,
++):
++    ids = sorted({str(cid) for cid in component_ids})
++    manifests = component_manifests_from_cohort(cohort, ids)
++    weights = (fit.get("weights")
++               if isinstance(fit, Mapping)
++               and isinstance(fit.get("weights"), Mapping)
++               else fit)
++    fit_hashes = _legacy_fit_identity_hashes(fit)
++    return build_candidate_identity(
++        candidate_id=candidate_id,
++        candidate_version=candidate_version,
++        ensemble_kind=ensemble_kind,
++        ensemble_version=ensemble_version,
++        pipeline_version=pipeline_version,
++        league_id=league_id,
++        baseline_component_id=baseline_component_id,
++        component_ids=ids,
++        component_manifests=manifests,
++        weights=weights,
++        calibration_configuration=calibration_configuration_from_mapping(
++            calibration_payload if isinstance(calibration_payload, Mapping)
++            else {},
++            calibration_metadata_version=calibration_metadata_version),
++        scoring_version=scoring_version,
++        scoring_weights=scoring_weights,
++        fit_information_cutoff=fit_information_cutoff,
++        path_model_version=path_model_version,
++        **fit_hashes,
++    )
++
++
++# ---------------------------------------------------------------------------
++# Metadata payload candidate identity validation
++
++def _metadata_weights(payload, weights_artifact):
++    if isinstance(weights_artifact, Mapping):
++        raw = weights_artifact.get("weights")
++        if isinstance(raw, Mapping):
++            return raw
++    raw = payload.get("weights")
++    if isinstance(raw, Mapping) and raw and all(
++            not isinstance(v, Mapping) for v in raw.values()):
++        return raw
++    return None
++
++
++def compact_candidate_identity_reference(identity):
++    """Return a compact metadata reference to the canonical identity digest.
++
++    The full canonical identity is deterministically reconstructible from the
++    persisted weights/calibration/validation component/fit fields; storing only
++    the digest and core labels avoids duplicating multi-kilobyte fit metadata
++    in compact metadata artifacts.
++    """
++    normalized = normalize_candidate_identity(identity)
++    reference = {
++        "compactReference": True,
++        "identityVersion": normalized["identityVersion"],
++        "candidateIdentitySha256": normalized[
++            CANDIDATE_IDENTITY_DIGEST_FIELD],
++        "candidateId": normalized["candidateId"],
++        "candidateVersion": normalized["candidateVersion"],
++    }
++    if normalized["pathModelVersion"] != DEFAULT_WEEKLY_PATH_MODEL_VERSION:
++        reference["pathModelVersion"] = normalized["pathModelVersion"]
++    return reference
++
++
++def compact_binding_metadata_record(binding):
++    """Compact metadata-only weekly candidate binding summary (no identities)."""
++    if not isinstance(binding, Mapping):
++        binding = {}
++    record = {
++        "identityStatus": binding.get("identityStatus"),
++        "candidateIdentityMatched": binding.get("candidateIdentityMatched"),
++        "identityEligibleForRelease": bool(
++            binding.get("identityEligibleForRelease")),
++        "fitRelation": binding.get("fitRelation"),
++    }
++    if binding.get("priorFrozenFit"):
++        record["priorFrozenFit"] = True
++    for key in ("expectedCandidateIdentitySha256",
++                "resolvedCandidateIdentitySha256",
++                "resolvedCandidateIdentitySource"):
++        value = binding.get(key)
++        if value not in (None, ""):
++            record[key] = value
++    for key in ("mismatchFields", "blockers"):
++        values = list(binding.get(key) or [])
++        if values:
++            record[key] = values
++    return record
++
++
++def _reconstruct_identity_from_compact_reference(
++        payload, reference, *, scoring_version=None, scoring_weights=None,
++        component_ids=None, training_cutoff=None):
++    errors = []
++    weights_artifact = (payload.get("weights")
++                        if isinstance(payload.get("weights"), Mapping) else {})
++    validation = (payload.get("validation")
++                  if isinstance(payload.get("validation"), Mapping) else {})
++    raw_weights = _metadata_weights(payload, weights_artifact)
++    ids = None
++    for source in (reference.get("componentIds"),
++                   payload.get("componentIds"),
++                   weights_artifact.get("componentIds")):
++        if source:
++            ids = sorted({str(cid) for cid in source})
++            break
++    if ids is None and isinstance(raw_weights, Mapping):
++        ids = sorted({str(cid) for cid in raw_weights})
++    if not ids:
++        return None, ["metadata_component_ids_missing_for_identity_reconstruction"]
++    if not isinstance(raw_weights, Mapping):
++        return None, ["metadata_weights_missing_for_identity_reconstruction"]
++    try:
++        normalized_weights = normalize_weights(raw_weights, ids)
++    except ValueError as error:
++        return None, [f"metadata_weights_identity_mismatch:{error}"]
++    components_meta = validation.get("components")
++    try:
++        if isinstance(components_meta, Mapping) and components_meta:
++            manifests = component_manifests_from_validated(
++                {"components": components_meta}, ids)
++        elif isinstance(payload.get("componentManifests"), (Mapping, list)):
++            manifests = normalize_component_manifests(
++                payload["componentManifests"], component_ids=ids)
++        else:
++            return None, [
++                "metadata_component_manifests_missing_for_identity_reconstruction"]
++    except ValueError as error:
++        return None, [f"metadata_component_manifests_invalid:{error}"]
++    calibration_block = payload.get("calibration")
++    if not isinstance(calibration_block, Mapping):
++        return None, ["metadata_calibration_missing_for_identity_reconstruction"]
++    cal_config = calibration_configuration_from_mapping(calibration_block)
++    if not (cal_config.get("thresholdsByBlock")
++            or cal_config.get("calibrationIdentitySha256")
++            or cal_config.get("calibrationFitManifestSha256")
++            or cal_config.get("calibrationFitLedgerSha256")):
++        return None, ["metadata_calibration_missing_for_identity_reconstruction"]
++    candidate_id = (_text(reference.get("candidateId"))
++                    or _text(payload.get("candidateId"))
++                    or _text(weights_artifact.get("candidateId")))
++    candidate_version = (_text(reference.get("candidateVersion"))
++                         or _text(payload.get("candidateVersion"))
++                         or _text(weights_artifact.get("candidateVersion")))
++    ensemble_kind = (_text(reference.get("ensembleKind"))
++                     or _text(weights_artifact.get("ensembleKind"))
++                     or _text(validation.get("ensembleKind")))
++    ensemble_version = (_text(payload.get("ensembleVersion"))
++                        or _text(weights_artifact.get("ensembleVersion")))
++    pipeline_version = (_text(payload.get("pipelineVersion"))
++                        or _text(weights_artifact.get("pipelineVersion")))
++    league_id = (_text(payload.get("leagueId"))
++                 or _text(weights_artifact.get("leagueId"))
++                 or _text(validation.get("leagueId")))
++    baseline_component_id = (
++        _text(reference.get("baselineComponentId"))
++        or _text(payload.get("baselineComponentId"))
++        or _text(weights_artifact.get("baselineComponentId"))
++        or _text(validation.get("baselineComponentId")))
++    if not candidate_id or not candidate_version or not ensemble_kind \
++            or not ensemble_version or not pipeline_version \
++            or not baseline_component_id:
++        return None, ["metadata_identity_core_fields_missing"]
++    resolved_scoring_version = (
++        _text(reference.get("scoringVersion"))
++        or _text(payload.get("scoringVersion"))
++        or _text(weights_artifact.get("scoringVersion"))
++        or _text(scoring_version))
++    raw_scoring_weights = (
++        payload.get("scoringWeights")
++        or weights_artifact.get("scoringWeights")
++        or scoring_weights)
++    if not resolved_scoring_version or not isinstance(raw_scoring_weights, Mapping):
++        return None, ["metadata_scoring_missing_for_identity_reconstruction"]
++    try:
++        normalized_scoring = normalize_scoring_weights(raw_scoring_weights)
++    except ValueError as error:
++        return None, [f"metadata_scoring_weights_invalid:{error}"]
++    cutoff_values = []
++    for value in (
++        reference.get("fitInformationCutoff"),
++        training_cutoff,
++        payload.get("trainingCutoff"),
++        (payload.get("fitManifest") or {}).get("fitInformationCutoff")
++        if isinstance(payload.get("fitManifest"), Mapping) else None,
++        weights_artifact.get("fitInformationCutoff"),
++        (weights_artifact.get("fitManifest") or {}).get("fitInformationCutoff")
++        if isinstance(weights_artifact.get("fitManifest"), Mapping) else None,
++    ):
++        if value in (None, ""):
++            continue
++        try:
++            normalized = normalize_cutoff_value(
++                value, label="metadata fitInformationCutoff")
++        except ValueError as error:
++            return None, [f"metadata_fit_cutoff_invalid:{error}"]
++        if normalized not in cutoff_values:
++            cutoff_values.append(normalized)
++    if len(cutoff_values) != 1:
++        return None, ["metadata_fit_cutoff_conflict_or_missing"]
++    fit_identity = (weights_artifact.get("fitIdentity")
++                    if isinstance(weights_artifact.get("fitIdentity"), Mapping)
++                    else {})
++    fit_manifest = weights_artifact.get("fitManifest")
++    fit_manifest_sha = (sha256_canonical(fit_manifest)
++                        if isinstance(fit_manifest, Mapping) else None)
++    fit_identity_sha = fit_identity.get("fitIdentitySha256")
++    fit_ledger_sha = (weights_artifact.get("fitLedgerSha256")
++                      or fit_identity.get("fitLedgerSha256"))
++    fit_ledger_input = (weights_artifact.get("fitLedgerInputDigest")
++                        or fit_identity.get("fitLedgerInputDigest"))
++    fit_case = (weights_artifact.get("fitLedgerCaseMembershipSha256")
++                or fit_identity.get("caseMembershipSha256"))
++    fit_outcome = (weights_artifact.get("fitLedgerOutcomeIdsSha256")
++                   or fit_identity.get("fitOutcomeIdsSha256"))
++    if fit_identity_sha is None and not fit_identity:
++        legacy = _legacy_fit_identity_hashes(weights_artifact)
++        fit_identity_sha = legacy.get("fit_identity_sha256")
++        fit_manifest_sha = legacy.get("fit_manifest_sha256") or fit_manifest_sha
++        fit_ledger_sha = legacy.get("fit_ledger_sha256")
++        fit_ledger_input = legacy.get("fit_ledger_input_digest")
++        fit_case = legacy.get("fit_case_membership_sha256")
++        fit_outcome = legacy.get("fit_outcome_ids_sha256")
++    try:
++        built = build_candidate_identity(
++            candidate_id=candidate_id,
++            candidate_version=candidate_version,
++            ensemble_kind=ensemble_kind,
++            ensemble_version=ensemble_version,
++            pipeline_version=pipeline_version,
++            league_id=league_id or "",
++            baseline_component_id=baseline_component_id,
++            component_ids=ids,
++            component_manifests=manifests,
++            weights=normalized_weights,
++            calibration_configuration=cal_config,
++            scoring_version=resolved_scoring_version,
++            scoring_weights=normalized_scoring,
++            fit_information_cutoff=cutoff_values[0],
++            path_model_version=reference.get("pathModelVersion")
++            or DEFAULT_WEEKLY_PATH_MODEL_VERSION,
++            fit_identity_sha256=fit_identity_sha,
++            fit_ledger_sha256=fit_ledger_sha,
++            fit_ledger_input_digest=fit_ledger_input,
++            fit_case_membership_sha256=fit_case,
++            fit_outcome_ids_sha256=fit_outcome,
++            fit_manifest_sha256=fit_manifest_sha,
++        )
++    except ValueError as error:
++        return None, [f"metadata_candidate_identity_reconstruction_failed:{error}"]
++    stored_digest = (reference.get("candidateIdentitySha256")
++                     if reference.get("candidateIdentitySha256") not in (None, "")
++                     else payload.get("candidateIdentitySha256"))
++    if stored_digest in (None, "") or not _HEX64_RE.fullmatch(
++            str(stored_digest).strip().lower()):
++        return None, ["metadata_candidate_identity_digest_missing"]
++    if str(stored_digest).strip().lower() != built[
++            CANDIDATE_IDENTITY_DIGEST_FIELD]:
++        return None, ["metadata_candidate_identity_sha_mismatch"]
++    for field in (
++            "identityVersion", "candidateId", "candidateVersion",
++            "ensembleKind", "pathModelVersion", "fitInformationCutoff",
++            "scoringVersion", "componentIds", "baselineComponentId",
++            "artifactSha256"):
++        if field in reference and reference.get(field) not in (None, ""):
++            if field == "componentIds":
++                same = sorted(str(c) for c in reference[field]) == built[field]
++            elif field == "artifactSha256":
++                same = str(reference[field]).lower() == built[field]
++            else:
++                try:
++                    same = canonical_json(reference[field]) == canonical_json(
++                        built[field])
++                except (TypeError, ValueError):
++                    same = False
++            if not same:
++                errors.append(
++                    f"metadata_candidate_identity_compact_{field}_mismatch")
++    if errors:
++        return None, errors
++    return built, []
++
++
++def candidate_identity_from_metadata_payload(
++    payload, *, scoring_version=None, scoring_weights=None,
++    component_ids=None, training_cutoff=None,
++):
++    """Validate/deduce the expected candidate identity stored in metadata.
++
++    Returns ``(identity_or_None, errors)``.  Structural fit identity is only
++    accepted when explicitly carried as ``candidateIdentity`` and it agrees
++    with the payload's own weights/calibration/scoring/fit fields.  Compact
++    digest references are reconstructed from those persisted fields.  Older
++    artifacts without that explicit identity remain readable as unbound
++    diagnostic metadata (identity ``None``) unless they claim authority.
++    """
++    if not isinstance(payload, Mapping):
++        return None, ["metadata payload must be a mapping"]
++    explicit = payload.get("candidateIdentity")
++    if explicit is None:
++        return None, []
++    if not isinstance(explicit, Mapping):
++        return None, ["metadata_candidate_identity_invalid:not a mapping"]
++    is_compact = bool(
++        explicit.get("compactReference") is True
++        or "componentManifests" not in explicit
++        or "calibrationConfiguration" not in explicit)
++    if is_compact:
++        identity, reconstruct_errors = _reconstruct_identity_from_compact_reference(
++            payload, explicit, scoring_version=scoring_version,
++            scoring_weights=scoring_weights, component_ids=component_ids,
++            training_cutoff=training_cutoff)
++        if reconstruct_errors:
++            return None, reconstruct_errors
++    else:
++        try:
++            identity = normalize_candidate_identity(
++                explicit, label="metadata candidateIdentity")
++        except ValueError as error:
++            return None, [f"metadata_candidate_identity_invalid:{error}"]
++    errors = []
++    weights_artifact = (payload.get("weights")
++                        if isinstance(payload.get("weights"), Mapping) else {})
++    raw_weights = _metadata_weights(payload, weights_artifact)
++    if isinstance(raw_weights, Mapping):
++        try:
++            normalized_weights = normalize_weights(raw_weights,
++                                                   identity["componentIds"])
++        except ValueError as error:
++            errors.append(f"metadata_weights_identity_mismatch:{error}")
++        else:
++            if canonical_json(normalized_weights) != canonical_json(
++                    identity["weights"]):
++                errors.append("metadata_weights_identity_mismatch")
++    payload_component_ids = payload.get("componentIds") or \
++        weights_artifact.get("componentIds")
++    if payload_component_ids is not None:
++        if sorted({str(cid) for cid in payload_component_ids}) != \
++                identity["componentIds"]:
++            errors.append("metadata_component_ids_identity_mismatch")
++    if component_ids is not None:
++        if sorted({str(cid) for cid in component_ids}) != \
++                identity["componentIds"]:
++            errors.append("metadata_component_ids_identity_mismatch")
++    payload_scoring_version = (
++        payload.get("scoringVersion")
++        or weights_artifact.get("scoringVersion")
++        or scoring_version)
++    if payload_scoring_version not in (None, "") and \
++            str(payload_scoring_version) != identity["scoringVersion"]:
++        errors.append("metadata_scoring_version_identity_mismatch")
++    payload_scoring_weights = (
++        payload.get("scoringWeights")
++        or weights_artifact.get("scoringWeights")
++        or scoring_weights)
++    if isinstance(payload_scoring_weights, Mapping) and payload_scoring_weights:
++        try:
++            normalized_scoring = normalize_scoring_weights(payload_scoring_weights)
++        except ValueError as error:
++            errors.append(f"metadata_scoring_weights_invalid:{error}")
++        else:
++            if canonical_json(normalized_scoring) != canonical_json(
++                    identity["scoringWeights"]):
++                errors.append("metadata_scoring_weights_identity_mismatch")
++    cutoff_candidates = []
++    for value in (
++        training_cutoff,
++        payload.get("trainingCutoff"),
++        (payload.get("fitManifest") or {}).get("fitInformationCutoff")
++        if isinstance(payload.get("fitManifest"), Mapping) else None,
++        weights_artifact.get("fitInformationCutoff"),
++        (weights_artifact.get("fitManifest") or {}).get("fitInformationCutoff")
++        if isinstance(weights_artifact.get("fitManifest"), Mapping) else None,
++    ):
++        if value in (None, ""):
++            continue
++        try:
++            normalized = normalize_cutoff_value(value, label="metadata fit cutoff")
++        except ValueError as error:
++            errors.append(f"metadata_fit_cutoff_invalid:{error}")
++            continue
++        if normalized not in cutoff_candidates:
++            cutoff_candidates.append(normalized)
++    if len(cutoff_candidates) > 1:
++        errors.append("metadata_fit_cutoff_conflict")
++    elif cutoff_candidates and cutoff_candidates[0] != \
++            identity["fitInformationCutoff"]:
++        errors.append("metadata_fit_cutoff_identity_mismatch")
++    calibration = payload.get("calibration")
++    if isinstance(calibration, Mapping):
++        derived_calibration = calibration_configuration_from_mapping(calibration)
++        if canonical_json(derived_calibration) != canonical_json(
++                identity["calibrationConfiguration"]):
++            # Older/minimal calibration summaries may omit the fit artifact
++            # fields; only reject when the block carries substantive fit
++            # calibration data that disagrees.
++            substantive = bool(
++                derived_calibration.get("thresholdsByBlock")
++                or derived_calibration.get("calibrationIdentitySha256")
++                or derived_calibration.get("calibrationFitManifestSha256"))
++            if substantive:
++                errors.append("metadata_calibration_identity_mismatch")
++    fit_identity = (weights_artifact.get("fitIdentity")
++                    if isinstance(weights_artifact.get("fitIdentity"), Mapping)
++                    else {})
++    fit_identity_sha = fit_identity.get("fitIdentitySha256")
++    if fit_identity_sha not in (None, "") and \
++            str(fit_identity_sha).lower() != identity["fitIdentitySha256"]:
++        errors.append("metadata_fit_identity_sha_mismatch")
++    fit_ledger_sha = (weights_artifact.get("fitLedgerSha256")
++                      or fit_identity.get("fitLedgerSha256"))
++    if fit_ledger_sha not in (None, "") and \
++            str(fit_ledger_sha).lower() != identity["fitLedgerSha256"]:
++        errors.append("metadata_fit_ledger_sha_mismatch")
++    fit_manifest = weights_artifact.get("fitManifest")
++    if isinstance(fit_manifest, Mapping):
++        if sha256_canonical(fit_manifest) != identity["fitManifestSha256"]:
++            errors.append("metadata_fit_manifest_sha_mismatch")
++    validation_components = (
++        (payload.get("validation") or {}).get("components")
++        if isinstance(payload.get("validation"), Mapping) else None)
++    if isinstance(validation_components, Mapping) and validation_components:
++        try:
++            manifests = component_manifests_from_validated(
++                {"components": validation_components},
++                identity["componentIds"])
++        except ValueError as error:
++            errors.append(f"metadata_component_manifests_invalid:{error}")
++        else:
++            if canonical_json(manifests) != canonical_json(
++                    identity["componentManifests"]):
++                errors.append("metadata_component_manifests_identity_mismatch")
++    return identity, sorted(set(errors))
++
++
++# ---------------------------------------------------------------------------
++# Fresh weekly resolution / binding evaluation
++
++def _extract_validator_identity(validation_result):
++    if not isinstance(validation_result, Mapping):
++        return None, None, None
++    for key in ("resolvedCandidateIdentity", "freshCandidateIdentity",
++                "resolvedWeeklyCandidateIdentity"):
++        candidate = validation_result.get(key)
++        if isinstance(candidate, Mapping):
++            try:
++                identity = normalize_candidate_identity(
++                    candidate, label=f"weekly validator {key}")
++            except ValueError as error:
++                return None, f"weekly_gate.validate_weekly_gate_summary.{key}", str(error)
++            declared_sha = validation_result.get(
++                "resolvedCandidateIdentitySha256")
++            if declared_sha not in (None, "") and \
++                    str(declared_sha).lower() != identity[
++                        CANDIDATE_IDENTITY_DIGEST_FIELD]:
++                return (None,
++                        f"weekly_gate.validate_weekly_gate_summary.{key}",
++                        "resolvedCandidateIdentitySha256 disagrees with fresh identity")
++            return identity, f"weekly_gate.validate_weekly_gate_summary.{key}", None
++    return None, None, None
++
++
++def _load_manifest_candidate_export(manifest, manifest_base_dir):
++    candidate = manifest.get("candidate") if isinstance(manifest, Mapping) else None
++    if not isinstance(candidate, Mapping):
++        return None, None, ["weekly_manifest_candidate_missing"]
++    export_ref = (candidate.get("forecastExport")
++                  or candidate.get("forecastExportPath")
++                  or candidate.get("candidateForecastExport"))
++    export_sha = (candidate.get("forecastExportSha256")
++                  or candidate.get("candidateForecastExportSha256"))
++    if isinstance(export_ref, Mapping):
++        export = dict(export_ref)
++        actual_sha = sha256_canonical(export)
++    elif isinstance(export_ref, (str, Path)):
++        path = Path(str(export_ref))
++        if not path.is_absolute() and manifest_base_dir:
++            path = Path(manifest_base_dir) / path
++        if not path.is_file():
++            return None, None, ["weekly_candidate_export_missing"]
++        raw = path.read_bytes()
++        actual_sha = hashlib.sha256(raw).hexdigest()
++        try:
++            export = json.loads(raw.decode("utf-8"))
++        except (UnicodeDecodeError, json.JSONDecodeError):
++            return None, None, ["weekly_candidate_export_invalid_json"]
++    else:
++        return None, None, ["weekly_candidate_export_missing"]
++    if not isinstance(export, Mapping):
++        return None, None, ["weekly_candidate_export_invalid"]
++    blockers = []
++    if export_sha not in (None, ""):
++        if not _HEX64_RE.fullmatch(str(export_sha)):
++            blockers.append("weekly_candidate_export_sha_invalid")
++        elif str(export_sha).lower() != actual_sha:
++            blockers.append("weekly_candidate_export_sha_mismatch")
++    return dict(export), actual_sha, blockers
++
++
++def _identity_field_matches(identity, field, value):
++    if value in (None, ""):
++        return True
++    if field == "fitInformationCutoff":
++        try:
++            return normalize_cutoff_value(
++                value, label="candidate fitInformationCutoff") == \
++                identity["fitInformationCutoff"]
++        except ValueError:
++            return False
++    if field == "scoringWeights":
++        try:
++            return canonical_json(normalize_scoring_weights(value)) == \
++                canonical_json(identity["scoringWeights"])
++        except ValueError:
++            return False
++    if field in ("candidateIdentitySha256",):
++        return _HEX64_RE.fullmatch(str(value)) is not None and \
++            str(value).lower() == identity[CANDIDATE_IDENTITY_DIGEST_FIELD]
++    if field in ("weightsSha256", "calibrationSha256", "fitIdentitySha256",
++                 "fitLedgerSha256", "componentManifestsSha256"):
++        return _HEX64_RE.fullmatch(str(value)) is not None and \
++            str(value).lower() == identity.get(field)
++    return str(value) == str(identity.get(field))
++
++
++def _verify_manifest_export_identity(manifest, manifest_base_dir, identity):
++    """Prove the weekly manifest/export/rows were produced by this fit."""
++    blockers = []
++    candidate = manifest.get("candidate") if isinstance(manifest, Mapping) else None
++    if not isinstance(candidate, Mapping):
++        return ["weekly_manifest_candidate_missing"]
++    top_fields = (
++        "candidateId", "candidateVersion", "artifactSha256",
++        "fitInformationCutoff", "scoringVersion", "scoringWeights",
++        "pathModelVersion",
++    )
++    for field in top_fields:
++        value = candidate.get(field)
++        if value in (None, ""):
++            if field in ("pathModelVersion", "scoringWeights"):
++                continue
++            continue
++        if field == "artifactSha256":
++            if not _identity_field_matches(identity, "artifactSha256", value):
++                blockers.append("weekly_manifest_identity_artifact_mismatch")
++            continue
++        if not _identity_field_matches(identity, field, value):
++            blockers.append(f"weekly_manifest_identity_{field}_mismatch")
++    export, _actual_sha, export_blockers = _load_manifest_candidate_export(
++        manifest, manifest_base_dir)
++    blockers.extend(export_blockers)
++    if export is None:
++        return sorted(set(blockers))
++    export_identity = export.get("candidateIdentity")
++    export_bound = False
++    if export_identity is not None:
++        try:
++            normalized_export_identity = normalize_candidate_identity(
++                export_identity, label="weekly export candidateIdentity")
++        except ValueError as error:
++            blockers.append(f"weekly_export_candidate_identity_invalid:{error}")
++        else:
++            if canonical_json(normalized_export_identity) != canonical_json(
++                    identity):
++                blockers.append("weekly_export_candidate_identity_mismatch")
++            else:
++                export_bound = True
++    if export.get("candidateIdentitySha256") not in (None, ""):
++        if _identity_field_matches(identity, "candidateIdentitySha256",
++                                   export.get("candidateIdentitySha256")):
++            export_bound = True
++        else:
++            blockers.append("weekly_export_candidate_identity_sha_mismatch")
++    for field in (
++            "candidateId", "candidateVersion", "artifactSha256",
++            "fitInformationCutoff", "scoringVersion", "scoringWeights",
++            "weightsSha256", "calibrationSha256", "fitIdentitySha256",
++            "fitLedgerSha256", "componentManifestsSha256",
++            "candidateIdentitySha256", "pathModelVersion"):
++        value = export.get(field)
++        if value in (None, ""):
++            continue
++        if field in ("weightsSha256", "calibrationSha256", "fitIdentitySha256",
++                     "fitLedgerSha256", "componentManifestsSha256",
++                     "candidateIdentitySha256"):
++            export_bound = True
++        if not _identity_field_matches(identity, field, value):
++            blockers.append(f"weekly_export_identity_{field}_mismatch")
++    rows = export.get("rows")
++    if rows is None and isinstance(export.get("forecasts"), list):
++        rows = export.get("forecasts")
++    if not isinstance(rows, list):
++        blockers.append("weekly_export_rows_missing")
++        return sorted(set(blockers))
++    # A non-empty rows list alone does not prove the export was produced by
++    # this fit: at least one row (or the export header) must carry a strong
++    # identity/hash binding field that matches the expected identity.
++    row_bound = False
++    for index, row in enumerate(rows):
++        if not isinstance(row, Mapping):
++            blockers.append(f"weekly_export_row_{index}_invalid")
++            continue
++        row_identity = row.get("candidateIdentity")
++        if row_identity is not None:
++            try:
++                normalized_row = normalize_candidate_identity(
++                    row_identity, label=f"weekly export row #{index} identity")
++            except ValueError as error:
++                blockers.append(
++                    f"weekly_export_row_identity_invalid:{index}:{error}")
++            else:
++                if canonical_json(normalized_row) != canonical_json(identity):
++                    blockers.append(
++                        f"weekly_export_row_identity_mismatch:{index}")
++                else:
++                    row_bound = True
++        for field in (
++                "candidateId", "candidateVersion", "artifactSha256",
++                "fitInformationCutoff", "scoringVersion", "scoringWeights",
++                "weightsSha256", "calibrationSha256", "fitIdentitySha256",
++                "fitLedgerSha256", "componentManifestsSha256",
++                "candidateIdentitySha256", "pathModelVersion"):
++            value = row.get(field)
++            if value in (None, ""):
++                continue
++            if field in ("weightsSha256", "calibrationSha256",
++                         "fitIdentitySha256", "fitLedgerSha256",
++                         "componentManifestsSha256",
++                         "candidateIdentitySha256"):
++                row_bound = True
++            if not _identity_field_matches(identity, field, value):
++                blockers.append(f"weekly_export_row_identity_{field}_mismatch:{index}")
++    if not export_bound and not row_bound:
++        blockers.append("weekly_export_not_bound_to_candidate_identity")
++    return sorted(set(blockers))
++
++
++def _fresh_identity_from_resolution(resolution, manifest):
++    """Extract freshly resolved candidate identity from a resolver result."""
++    if not isinstance(resolution, Mapping):
++        return None, None, ["weekly_resolution_invalid"]
++    for key in ("resolvedCandidateIdentity", "freshCandidateIdentity",
++                "candidateIdentity"):
++        candidate_identity = resolution.get(key)
++        if isinstance(candidate_identity, Mapping):
++            try:
++                identity = normalize_candidate_identity(
++                    candidate_identity, label=f"weekly resolution {key}")
++            except ValueError as error:
++                return None, None, [f"weekly_resolved_identity_invalid:{error}"]
++            manifest_candidate = (manifest.get("candidate")
++                                  if isinstance(manifest, Mapping) else None)
++            manifest_base = (
++                (resolution.get("manifestSource") or {}).get("baseDir")
++                if isinstance(resolution.get("manifestSource"), Mapping) else None)
++            blockers = _verify_manifest_export_identity(
++                manifest, manifest_base, identity)
++            if blockers:
++                return None, None, blockers
++            return identity, f"weekly_gate.resolve_reference_manifest.{key}", []
++    manifest_candidate = (manifest.get("candidate")
++                          if isinstance(manifest, Mapping) else None)
++    if not isinstance(manifest_candidate, Mapping):
++        return None, None, ["weekly_manifest_candidate_missing"]
++    raw_identity = manifest_candidate.get("candidateIdentity")
++    if not isinstance(raw_identity, Mapping):
++        return None, None, ["weekly_manifest_candidate_identity_missing"]
++    try:
++        identity = normalize_candidate_identity(
++            raw_identity, label="weekly manifest candidateIdentity")
++    except ValueError as error:
++        return None, None, [f"weekly_manifest_candidate_identity_invalid:{error}"]
++    declared_digest = manifest_candidate.get("candidateIdentitySha256")
++    if declared_digest not in (None, ""):
++        if str(declared_digest).lower() != identity[
++                CANDIDATE_IDENTITY_DIGEST_FIELD]:
++            return None, None, [
++                "weekly_manifest_candidate_identity_sha_mismatch"]
++    manifest_base = (
++        (resolution.get("manifestSource") or {}).get("baseDir")
++        if isinstance(resolution.get("manifestSource"), Mapping) else None)
++    blockers = _verify_manifest_export_identity(manifest, manifest_base, identity)
++    if blockers:
++        return None, None, blockers
++    return (identity, "weekly_gate.resolve_reference_manifest.referenceManifest",
++            [])
++
++
++def resolve_fresh_weekly_candidate_identity(
++    summary, *, evidence_kind=None, base_dir=None,
++    validation_result=None, summary_validation=None,
++):
++    """Return fresh weekly candidate identity and resolution provenance.
++
++    Uses the fresh identity returned by D04b's ``validate_weekly_gate_summary``
++    when available.  Otherwise independently re-resolves the canonical
++    reference manifest embedded in the summary binding (never trusting caller
++    labels or a digest copied from the summary itself).
++    """
++    validation = validation_result
++    if validation is None:
++        validation = summary_validation
++    identity, source, error = _extract_validator_identity(validation)
++    if identity is not None:
++        return {
++            "identity": identity,
++            "source": source,
++            "freshResolution": True,
++            "errors": [],
++        }
++    if error is not None:
++        return {
++            "identity": None,
++            "source": source,
++            "freshResolution": True,
++            "errors": [f"weekly_validator_identity_invalid:{error}"],
++        }
++    if not isinstance(summary, Mapping):
++        return {
++            "identity": None,
++            "source": None,
++            "freshResolution": False,
++            "errors": ["weekly_summary_not_mapping"],
++        }
++    binding = summary.get("binding") or summary.get("canonicalSummaryBinding")
++    if not isinstance(binding, Mapping):
++        return {
++            "identity": None,
++            "source": None,
++            "freshResolution": False,
++            "errors": ["weekly_candidate_identity_unbound_no_canonical_binding"],
++        }
++    manifest = binding.get("referenceManifest")
++    manifest_base = base_dir or binding.get("baseDir")
++    if not isinstance(manifest, Mapping):
++        manifest_path = binding.get("manifestPath")
++        if manifest_path in (None, ""):
++            return {
++                "identity": None,
++                "source": None,
++                "freshResolution": False,
++                "errors": ["weekly_binding_missing_reference_manifest"],
++            }
++        path = Path(str(manifest_path))
++        if not path.is_absolute() and manifest_base:
++            path = Path(str(manifest_base)) / path
++        if not path.is_file():
++            return {
++                "identity": None,
++                "source": None,
++                "freshResolution": False,
++                "errors": ["weekly_reference_manifest_missing"],
++            }
++        try:
++            manifest = json.loads(path.read_text(encoding="utf-8"))
++        except (OSError, json.JSONDecodeError) as error:
++            return {
++                "identity": None,
++                "source": None,
++                "freshResolution": False,
++                "errors": [f"weekly_reference_manifest_unreadable:{error}"],
++            }
++        if manifest_base in (None, ""):
++            manifest_base = str(path.resolve().parent)
++    expected_manifest_sha = (
++        binding.get("manifestCanonicalSha256") or binding.get("manifestSha256"))
++    if expected_manifest_sha not in (None, ""):
++        if str(expected_manifest_sha).lower() != sha256_canonical(manifest):
++            return {
++                "identity": None,
++                "source": None,
++                "freshResolution": False,
++                "errors": ["weekly_summary_manifest_digest_mismatch"],
++            }
++    from . import weekly_gate as wg
++    effective_kind = (
++        evidence_kind or summary.get("evidenceKind")
++        or manifest.get("evidenceKind") or "synthetic_fixture")
++    try:
++        resolution = wg.resolve_reference_manifest(
++            manifest, base_dir=manifest_base, validation_mode="production",
++            evidence_kind=effective_kind)
++    except Exception as error:
++        return {
++            "identity": None,
++            "source": "weekly_gate.resolve_reference_manifest",
++            "freshResolution": False,
++            "errors": [f"weekly_fresh_resolution_failed:{error}"],
++        }
++    identity, source, errors = _fresh_identity_from_resolution(
++        resolution, manifest)
++    return {
++        "identity": identity,
++        "source": source,
++        "freshResolution": errors == [],
++        "errors": errors,
++    }
++
++
++def evaluate_weekly_candidate_binding(
++    summary, *, expected_candidate_identity=None, evidence_kind=None,
++    base_dir=None, summary_validation=None,
++):
++    """Validate that fresh weekly evidence belongs to the expected candidate."""
++    expected = expected_candidate_identity
++    normalized_expected = None
++    expected_error = None
++    if expected is not None:
++        try:
++            normalized_expected = normalize_candidate_identity(
++                expected, label="expected candidate identity")
++        except ValueError as error:
++            expected_error = str(error)
++    fresh = resolve_fresh_weekly_candidate_identity(
++        summary, evidence_kind=evidence_kind, base_dir=base_dir,
++        summary_validation=summary_validation)
++    resolved = fresh.get("identity")
++    if normalized_expected is None:
++        status = ("expected_identity_invalid" if expected_error is not None
++                  else "missing_expected_identity")
++        blockers = ["weekly_expected_candidate_identity_invalid"
++                    if expected_error is not None
++                    else "weekly_expected_candidate_identity_missing"]
++        reasons = [
++            expected_error if expected_error is not None else
++            "trusted game-level workflow did not supply expected candidate "
++            "identity; weekly evidence cannot qualify this release"
++        ]
++        if fresh.get("errors"):
++            reasons.extend(str(item) for item in fresh["errors"])
++        result = {
++            "bindingVersion": CANDIDATE_BINDING_CONTRACT_VERSION,
++            "identityVersion": CANDIDATE_IDENTITY_VERSION,
++            "expectedCandidateIdentity": None,
++            "expectedCandidateIdentitySha256": None,
++            "resolvedCandidateIdentity": copy.deepcopy(resolved),
++            "resolvedCandidateIdentitySha256": (
++                resolved[CANDIDATE_IDENTITY_DIGEST_FIELD]
++                if isinstance(resolved, Mapping) else None),
++            "resolvedCandidateIdentitySource": fresh.get("source"),
++            "resolvedCandidateIdentityFreshResolution": bool(
++                fresh.get("freshResolution")),
++            "resolvedCandidateIdentityErrors": list(fresh.get("errors") or []),
++            "candidateIdentityMatched": False if expected_error else None,
++            "identityStatus": status,
++            "mismatchFields": [],
++            "ineligibilityClasses": [status],
++            "fitRelation": status,
++            "priorFrozenFit": False,
++            "identityEligibleForRelease": False,
++            "releaseEligible": False,
++            "blockers": blockers,
++            "reasons": reasons,
++        }
++        return result
++    if resolved is None:
++        comparison = compare_candidate_identities(normalized_expected, None)
++        blockers = list(comparison.get("blockers") or [])
++        reasons = list(comparison.get("reasons") or [])
++        reasons.extend(str(item) for item in (fresh.get("errors") or []))
++        result = {
++            "bindingVersion": CANDIDATE_BINDING_CONTRACT_VERSION,
++            "identityVersion": CANDIDATE_IDENTITY_VERSION,
++            "expectedCandidateIdentity": copy.deepcopy(normalized_expected),
++            "expectedCandidateIdentitySha256": normalized_expected[
++                CANDIDATE_IDENTITY_DIGEST_FIELD],
++            "resolvedCandidateIdentity": None,
++            "resolvedCandidateIdentitySha256": None,
++            "resolvedCandidateIdentitySource": fresh.get("source"),
++            "resolvedCandidateIdentityFreshResolution": bool(
++                fresh.get("freshResolution")),
++            "resolvedCandidateIdentityErrors": list(fresh.get("errors") or []),
++            "candidateIdentityMatched": False,
++            "identityStatus": comparison["identityStatus"],
++            "mismatchFields": [],
++            "ineligibilityClasses": comparison["ineligibilityClasses"],
++            "fitRelation": comparison["fitRelation"],
++            "priorFrozenFit": False,
++            "identityEligibleForRelease": False,
++            "releaseEligible": False,
++            "blockers": blockers,
++            "reasons": reasons,
++        }
++        return result
++    comparison = compare_candidate_identities(normalized_expected, resolved)
++    matched = bool(comparison.get("matched"))
++    blockers = list(comparison.get("blockers") or [])
++    if not matched and fresh.get("errors"):
++        blockers.extend(str(item) for item in fresh["errors"])
++    reasons = list(comparison.get("reasons") or [])
++    if not matched and fresh.get("errors"):
++        reasons.extend(str(item) for item in fresh["errors"])
++    eligible = bool(matched and comparison.get("identityStatus") == "matched")
++    return {
++        "bindingVersion": CANDIDATE_BINDING_CONTRACT_VERSION,
++        "identityVersion": CANDIDATE_IDENTITY_VERSION,
++        "expectedCandidateIdentity": copy.deepcopy(normalized_expected),
++        "expectedCandidateIdentitySha256": normalized_expected[
++            CANDIDATE_IDENTITY_DIGEST_FIELD],
++        "resolvedCandidateIdentity": copy.deepcopy(resolved),
++        "resolvedCandidateIdentitySha256": resolved[
++            CANDIDATE_IDENTITY_DIGEST_FIELD],
++        "resolvedCandidateIdentitySource": fresh.get("source"),
++        "resolvedCandidateIdentityFreshResolution": bool(
++            fresh.get("freshResolution")),
++        "resolvedCandidateIdentityErrors": list(fresh.get("errors") or []),
++        "candidateIdentityMatched": matched,
++        "identityStatus": comparison.get("identityStatus"),
++        "mismatchFields": list(comparison.get("mismatchFields") or []),
++        "ineligibilityClasses": list(
++            comparison.get("ineligibilityClasses") or []),
++        "fitRelation": comparison.get("fitRelation"),
++        "priorFrozenFit": bool(comparison.get("priorFrozenFit")),
++        "identityEligibleForRelease": eligible,
++        "releaseEligible": eligible,
++        "blockers": sorted(set(str(item) for item in blockers)),
++        "reasons": list(dict.fromkeys(str(item) for item in reasons)),
++    }
++
++
++def compact_binding_fields(binding):
++    """Return compact additive result fields for activation/metadata consumers."""
++    if not isinstance(binding, Mapping):
++        binding = {}
++    return {
++        "weeklyCandidateIdentityBinding": copy.deepcopy(binding),
++        "weeklyCandidateIdentityMatched": binding.get("candidateIdentityMatched"),
++        "weeklyCandidateIdentityStatus": binding.get("identityStatus"),
++        "weeklyCandidateIdentityEligibleForRelease": bool(
++            binding.get("identityEligibleForRelease")),
++        "weeklyCandidateIdentityMismatchFields": list(
++            binding.get("mismatchFields") or []),
++        "weeklyCandidateIdentityBlockers": list(
++            binding.get("blockers") or []),
++        "weeklyCandidateIdentityFitRelation": binding.get("fitRelation"),
++        "weeklyCandidateIdentityPriorFrozenFit": bool(
++            binding.get("priorFrozenFit")),
++    }
++
++
++def strip_weekly_identity_annotations(summary):
++    """Return a copy of a weekly result without D04c annotation fields."""
++    if not isinstance(summary, Mapping):
++        return copy.deepcopy(summary)
++    return {
++        key: copy.deepcopy(value)
++        for key, value in summary.items()
++        if key not in WEEKLY_IDENTITY_ANNOTATION_KEYS
++    }
++
++
++def expected_identity_from_weekly_manifest(manifest):
++    """Return canonical identity declared in a reference manifest candidate."""
++    if not isinstance(manifest, Mapping):
++        return None
++    candidate = manifest.get("candidate")
++    if not isinstance(candidate, Mapping):
++        return None
++    raw = candidate.get("candidateIdentity")
++    if not isinstance(raw, Mapping):
++        return None
++    return normalize_candidate_identity(
++        raw, label="weekly manifest candidateIdentity")
+--- a/fantasy_projections/ml_ensemble.py
++++ b/fantasy_projections/ml_ensemble.py
+@@ -30,12 +30,14 @@
+ import json
+ import math
+ from collections import Counter, defaultdict
++from collections.abc import Mapping
+ from datetime import date, datetime, timedelta, timezone
+ from pathlib import Path
+ 
+ import numpy as np
+ 
+ from . import grading_evidence
++from . import ml_candidate_identity as mci
+ from . import ml_evidence_kind as mek
+ from . import ml_features as mf
+ from . import ml_prediction_contract as mpc
+@@ -5141,6 +5143,7 @@
+     bootstrap_replicates=BOOTSTRAP_REPLICATES, bootstrap_seed=BOOTSTRAP_SEED,
+     split_manifest=None, weekly_lock_in_result=None, diagnostic_options=None,
+     validation_mode="production", source_verifier=None,
++    expected_candidate_identity=None,
+ ):
+     """Evaluate predeclared development/confirmation/holdout gates and activation rule.
+ 
+@@ -5316,6 +5319,11 @@
+     from . import weekly_gate as _weekly_gate
+     weekly_summary_validation = _weekly_gate.validate_weekly_gate_summary(
+         weekly, evidence_kind=evidence_kind)
++    weekly_candidate_binding = mci.evaluate_weekly_candidate_binding(
++        weekly, expected_candidate_identity=expected_candidate_identity,
++        evidence_kind=evidence_kind, summary_validation=weekly_summary_validation)
++    weekly_identity_ok = bool(
++        weekly_candidate_binding.get("identityEligibleForRelease"))
+     weekly_evaluated = bool(weekly and weekly.get("evaluated"))
+     weekly_passed = bool(weekly and weekly.get("passed"))
+     weekly_real_summary = bool(
+@@ -5325,7 +5333,7 @@
+     if evidence_is_real and weekly is not None and not weekly_real_summary:
+         weekly_evaluated = False
+         weekly_passed = False
+-    weekly_full = bool(
++    weekly_full_pre = bool(
+         weekly and weekly_evaluated and weekly_passed
+         and weekly.get("verifiedProspectiveEvidence") is True
+         and weekly.get("fullEvidencePass") is True
+@@ -5335,6 +5343,7 @@
+         and weekly.get("gateCriteriaSha256") == FROZEN_GATE_CRITERIA_SHA256
+         and weekly_summary_validation.get("realFullPass") is True
+         and weekly_summary_validation.get("valid") is True)
++    weekly_full = bool(weekly_full_pre and weekly_identity_ok)
+     weekly_partial = bool(
+         (weekly and weekly.get("partial"))
+         or (evidence_is_real and weekly is not None
+@@ -5376,7 +5385,17 @@
+                       "or requireSavedWeeklyLockIn=False cannot bypass); "
+                       "historical threshold proxies are never substituted")
+     elif weekly_partial or not weekly_full:
+-        if weekly_evaluated and not weekly_passed and not weekly_partial:
++        if weekly_full_pre and not weekly_identity_ok:
++            status = "experimental_ineligible_weekly_candidate_identity"
++            reason = ("saved weekly Lock-In evidence is for a different "
++                      "candidate identity/fit and cannot qualify this release "
++                      f"({weekly_candidate_binding.get('fitRelation')}; "
++                      f"status={weekly_candidate_binding.get('identityStatus')}; "
++                      "mismatchFields="
++                      f"{weekly_candidate_binding.get('mismatchFields')}; "
++                      "blockers="
++                      f"{weekly_candidate_binding.get('blockers')})")
++        elif weekly_evaluated and not weekly_passed and not weekly_partial:
+             status = "experimental_failed_saved_weekly_lockin_gate"
+             reason = ("saved weekly Lock-In strict-beat events failed the "
+                       "original frozen secondary Brier/calibration gate checks")
+@@ -5464,6 +5483,11 @@
+         "weeklyLockInPartial": weekly_partial,
+         "weeklyGateSummaryValidation": copy.deepcopy(
+             weekly_summary_validation),
++        "candidateIdentity": copy.deepcopy(
++            weekly_candidate_binding.get("expectedCandidateIdentity")),
++        "candidateIdentitySha256": weekly_candidate_binding.get(
++            "expectedCandidateIdentitySha256"),
++        **mci.compact_binding_fields(weekly_candidate_binding),
+         "activationAllowed": bool(activation_allowed),
+         "activationStatus": status,
+         "activationReason": reason,
+@@ -5567,7 +5591,7 @@
+         "activationAllowed": bool(activation_result.get("activationAllowed")),
+         "defaultModelUnchanged": True,
+         "weeklyLockInRequired": True,
+-        "weeklyLockIn": copy.deepcopy(
++        "weeklyLockIn": mci.strip_weekly_identity_annotations(
+             activation_result.get("weeklyLockIn") or {
+                 "status": "pending_no_saved_weekly_lock_in_decisions",
+                 "evaluated": False, "pending": True, "passed": None,
+@@ -5667,9 +5691,167 @@
+     return validated
+ 
+ 
++def _weekly_metadata_authority_claims(payload):
++    if not isinstance(payload, dict):
++        return False
++    if payload.get("activationAllowed") is True:
++        return True
++    if payload.get("savedWeeklyLockInGatePass") is True:
++        return True
++    if payload.get("weeklyLockInFullEvidencePass") is True:
++        return True
++    for summary in _weekly_summary_candidates(payload):
++        if not isinstance(summary, dict):
++            continue
++        if (summary.get("fullEvidencePass") is True
++                or summary.get("verifiedProspectiveEvidence") is True):
++            return True
++    return False
++
++
++def _validate_weekly_candidate_identity_payload(
++        payload, *, expected_candidate_identity=None, evidence_kind=None,
++        phase="load"):
++    """Bind persisted weekly summaries to the metadata candidate identity."""
++    from . import weekly_gate as _weekly_gate
++    summaries = _weekly_summary_candidates(payload)
++    unique = []
++    seen = set()
++    for summary in summaries:
++        if not isinstance(summary, dict):
++            continue
++        try:
++            digest = mci.sha256_canonical(summary)
++        except Exception:
++            digest = None
++        if digest is not None:
++            if digest in seen:
++                continue
++            seen.add(digest)
++        unique.append(summary)
++    evidence = ((payload.get("evidenceKind") if isinstance(payload, dict) else None)
++                or evidence_kind)
++    bindings = []
++    for summary in unique:
++        validation = _weekly_gate.validate_weekly_gate_summary(
++            summary, evidence_kind=evidence)
++        binding = mci.evaluate_weekly_candidate_binding(
++            summary, expected_candidate_identity=expected_candidate_identity,
++            evidence_kind=evidence, summary_validation=validation)
++        bindings.append(binding)
++    if not bindings:
++        return []
++    all_matched = all(
++        binding.get("candidateIdentityMatched") is True
++        and binding.get("identityEligibleForRelease") is True
++        for binding in bindings)
++    mismatch_fields = sorted({
++        field for binding in bindings
++        for field in (binding.get("mismatchFields") or [])})
++    blockers = sorted({
++        item for binding in bindings
++        for item in (binding.get("blockers") or [])})
++    if all_matched:
++        status = "matched"
++        fit_relation = "same_fit_exact_identity"
++    else:
++        priority = {
++            "mismatch": 0, "resolved_identity_invalid": 1,
++            "unresolved_weekly_identity": 2, "expected_identity_invalid": 3,
++            "missing_expected_identity": 4,
++        }
++        nonmatched = [binding for binding in bindings
++                      if not binding.get("identityEligibleForRelease")]
++        nonmatched.sort(key=lambda item: priority.get(
++            item.get("identityStatus"), 5))
++        status = nonmatched[0].get("identityStatus")
++        fit_relation = nonmatched[0].get("fitRelation")
++    prior = any(bool(binding.get("priorFrozenFit")) for binding in bindings)
++    compact_records = [
++        mci.compact_binding_metadata_record(binding)
++        for binding in bindings]
++    aggregate = compact_records[0] if len(compact_records) == 1 else {
++        "bindingVersion": mci.CANDIDATE_BINDING_CONTRACT_VERSION,
++        "identityStatus": status,
++        "candidateIdentityMatched": bool(all_matched),
++        "identityEligibleForRelease": bool(all_matched),
++        "fitRelation": fit_relation,
++        "priorFrozenFit": prior,
++        "mismatchFields": mismatch_fields,
++        "blockers": blockers,
++        "bindings": compact_records,
++    }
++    payload["weeklyCandidateIdentityBinding"] = copy.deepcopy(aggregate)
++    payload["weeklyCandidateIdentityMatched"] = bool(all_matched)
++    payload["weeklyCandidateIdentityStatus"] = status
++    payload["weeklyCandidateIdentityEligibleForRelease"] = bool(all_matched)
++    if mismatch_fields:
++        payload["weeklyCandidateIdentityMismatchFields"] = mismatch_fields
++    if blockers:
++        payload["weeklyCandidateIdentityBlockers"] = blockers
++    if not all_matched:
++        if _weekly_metadata_authority_claims(payload):
++            raise ValueError(
++                "weekly_candidate_identity_mismatch: metadata "
++                f"{phase} cannot claim real weekly/full-evidence gate pass or "
++                "activation for a different candidate identity "
++                f"(status={status}; mismatchFields={mismatch_fields}; "
++                f"blockers={blockers})")
++        payload["activationAllowed"] = False
++        payload["savedWeeklyLockInGatePass"] = False
++        payload["weeklyLockInFullEvidencePass"] = False
++    return bindings
++
++
++def _resolve_metadata_candidate_identity(
++        payload, *, scoring_version=None, scoring_weights=None,
++        component_ids=None, training_cutoff=None,
++        expected_candidate_identity=None, allow_attach=False,
++        phase="save"):
++    payload_identity, identity_errors = \
++        mci.candidate_identity_from_metadata_payload(
++            payload, scoring_version=scoring_version,
++            scoring_weights=scoring_weights, component_ids=component_ids,
++            training_cutoff=training_cutoff)
++    if identity_errors:
++        raise ValueError(
++            "metadata candidate identity inconsistent "
++            f"({phase}): {'; '.join(identity_errors)}")
++    if expected_candidate_identity is not None:
++        try:
++            supplied = mci.normalize_candidate_identity(
++                expected_candidate_identity,
++                label="expected candidate identity")
++        except ValueError as error:
++            raise ValueError(str(error)) from error
++        if payload_identity is not None and mci.canonical_json(
++                payload_identity) != mci.canonical_json(supplied):
++            raise ValueError(
++                "metadata candidateIdentity disagrees with expected "
++                "candidate identity")
++        if payload_identity is None:
++            probe = copy.deepcopy(payload)
++            probe["candidateIdentity"] = supplied
++            _, probe_errors = mci.candidate_identity_from_metadata_payload(
++                probe, scoring_version=scoring_version,
++                scoring_weights=scoring_weights, component_ids=component_ids,
++                training_cutoff=training_cutoff)
++            if probe_errors:
++                raise ValueError(
++                    "metadata payload disagrees with expected candidate "
++                    f"identity ({phase}): {'; '.join(probe_errors)}")
++            if not allow_attach:
++                raise ValueError(
++                    "metadata payload lacks candidateIdentity required by the "
++                    "expected candidate identity")
++        return supplied
++    return payload_identity
++
++
+ def save_ensemble_metadata(
+     path, payload, *, scoring_version, scoring_weights, component_ids,
+     training_cutoff, evidence_kind="unspecified", created_utc=None,
++    expected_candidate_identity=None,
+ ):
+     """Persist compact versioned weight/calibration metadata with hash manifest."""
+     created = created_utc or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+@@ -5809,6 +5991,38 @@
+         payload["trainingCutoff"] = cutoff_res["value"]
+     elif replay.normalize_cutoff(payload_cutoff, label="payload trainingCutoff") != cutoff_res["value"]:
+         raise ValueError("payload trainingCutoff disagrees with ensemble training_cutoff")
++    resolved_metadata_identity = _resolve_metadata_candidate_identity(
++        payload, scoring_version=scoring_version,
++        scoring_weights=scoring_weights, component_ids=component_ids,
++        training_cutoff=cutoff_res["value"],
++        expected_candidate_identity=expected_candidate_identity,
++        allow_attach=True, phase="save")
++    if resolved_metadata_identity is not None:
++        if resolved_metadata_identity["scoringVersion"] != str(scoring_version):
++            raise ValueError(
++                "metadata scoring_version disagrees with candidateIdentity "
++                "scoringVersion")
++        if mci.canonical_json(mci.normalize_scoring_weights(scoring_weights)) != \
++                mci.canonical_json(resolved_metadata_identity["scoringWeights"]):
++            raise ValueError(
++                "metadata scoring_weights disagree with candidateIdentity "
++                "scoringWeights")
++        if sorted({str(cid) for cid in component_ids}) != \
++                resolved_metadata_identity["componentIds"]:
++            raise ValueError(
++                "metadata component_ids disagree with candidateIdentity "
++                "componentIds")
++        if resolved_metadata_identity["fitInformationCutoff"] != \
++                cutoff_res["value"]:
++            raise ValueError(
++                "metadata trainingCutoff disagrees with candidateIdentity "
++                "fitInformationCutoff")
++        payload["candidateIdentity"] = \
++            mci.compact_candidate_identity_reference(
++                resolved_metadata_identity)
++    _validate_weekly_candidate_identity_payload(
++        payload, expected_candidate_identity=resolved_metadata_identity,
++        evidence_kind=evidence_kind, phase="save")
+     fit_manifest = payload.get("fitManifest")
+     if fit_manifest is None:
+         weights_payload = payload.get("weights") if isinstance(payload.get("weights"), dict) else {}
+@@ -5874,7 +6088,8 @@
+ def load_ensemble_metadata(path, *, origin=None, target_date=None, fold=None,
+                            evaluation_start=None, evaluated_outcome_ids=None,
+                            require_authoritative=False,
+-                           validation_mode="production"):
++                           validation_mode="production",
++                           expected_candidate_identity=None):
+     """Verify hashes, versions and point-in-time fit evidence of metadata."""
+     if validation_mode not in mek.VALIDATION_MODES:
+         raise ValueError(f"unsupported validation_mode {validation_mode!r}")
+@@ -5984,8 +6199,24 @@
+             or str(payload.get("evidenceKind")).casefold() in REAL_EVIDENCE_KINDS):
+         raise ValueError(
+             "metadata claims activationAllowed=True on non-real evidence")
++    resolved_metadata_identity = _resolve_metadata_candidate_identity(
++        payload,
++        scoring_version=payload.get("scoringVersion"),
++        scoring_weights=payload.get("scoringWeights"),
++        component_ids=payload.get("componentIds"),
++        training_cutoff=(fit_manifest or {}).get("fitInformationCutoff"),
++        expected_candidate_identity=expected_candidate_identity,
++        allow_attach=False, phase="load")
++    _validate_weekly_candidate_identity_payload(
++        payload, expected_candidate_identity=resolved_metadata_identity,
++        evidence_kind=payload.get("evidenceKind"), phase="load")
+     _validate_weekly_metadata_payload(
+         payload, evidence_kind=payload.get("evidenceKind"))
++    if resolved_metadata_identity is not None:
++        loaded["candidateIdentity"] = copy.deepcopy(
++            resolved_metadata_identity)
++    loaded["weeklyCandidateIdentityBinding"] = copy.deepcopy(
++        payload.get("weeklyCandidateIdentityBinding"))
+     return loaded
+ 
+ 
+@@ -6813,6 +7044,8 @@
+     block_thresholds=None, threshold_provenance_by_block=None,
+     lambda_multipliers=LAMBDA_MULTIPLIERS, created_utc=None,
+     validation_mode="production", source_verifier=None,
++    candidate_id=None, candidate_version=None, expected_candidate_identity=None,
++    weekly_lock_in_events=None,
+ ):
+     """Run fit -> confirmation gate -> compact metadata on a bundle package.
+ 
+@@ -6867,7 +7100,10 @@
+             lambda_multipliers=lambda_multipliers,
+             created_utc=created_utc,
+             validation_mode=validation_mode,
+-            source_verifier=source_verifier)
++            source_verifier=source_verifier,
++            candidate_id=candidate_id, candidate_version=candidate_version,
++            expected_candidate_identity=expected_candidate_identity,
++            weekly_lock_in_events=weekly_lock_in_events)
+     if isinstance(package, dict):
+         legacy_evidence = evidence_kind or package.get("evidenceKind") or ""
+         if mek.is_real_evidence_kind(legacy_evidence):
+@@ -7022,7 +7258,93 @@
+         optimizer_method=optimizer_method, evidence_kind=evidence,
+         created_utc=created, validation_mode=validation_mode,
+         source_verifier=source_verifier, package=package)
+-    weekly_events = package.get("weeklyLockInReferences")
++    # D04c: derive the canonical candidate identity from the exact same
++    # legacy fit/calibration/scoring configuration before evaluating weekly
++    # evidence, so the weekly gate cannot qualify a different fit/arm.
++    resolved_grids = _normalize_block_thresholds(
++        thresholds, resolved_block_thresholds)
++    legacy_default_provenance = {
++        "source": DEVELOPMENT_THRESHOLD_SOURCE["source"],
++        "split": "development",
++        "sourceSplitNames": DEVELOPMENT_THRESHOLD_SOURCE["sourceSplitNames"],
++        "sourceThrough": DEVELOPMENT_THRESHOLD_SOURCE["sourceThrough"],
++        "sourceOutcomeCount": DEVELOPMENT_THRESHOLD_SOURCE["sourceOutcomeCount"],
++        "quantiles": DEVELOPMENT_THRESHOLD_SOURCE["quantiles"],
++        "strictRule": DEVELOPMENT_THRESHOLD_SOURCE["strictRule"],
++    }
++    evaluated_blocks = ["development", "confirmation"]
++    if holdout_cases:
++        evaluated_blocks.append("untouchedHoldout")
++    supplied_legacy_provenance = resolved_provenance_by_block or {}
++    legacy_provenance_by_block = {}
++    for block_name in evaluated_blocks:
++        if (isinstance(supplied_legacy_provenance, Mapping)
++                and block_name in supplied_legacy_provenance):
++            legacy_provenance_by_block[block_name] = copy.deepcopy(
++                supplied_legacy_provenance[block_name])
++        elif block_name == "development":
++            legacy_provenance_by_block[block_name] = copy.deepcopy(
++                legacy_default_provenance)
++        else:
++            legacy_provenance_by_block[block_name] = {
++                "source": "development_threshold_grid_used_by_default",
++                "note": ("no block-specific provenance supplied; for genuine "
++                         "future evaluation freeze thresholds from played "
++                         "outcomes strictly before this block start and record "
++                         "provenance"),
++            }
++    legacy_calibration_mapping = {
++        "calibrationMetadataVersion": CALIBRATION_METADATA_VERSION,
++        "thresholds": {
++            "grid": [float(value) for value in thresholds],
++            "byBlock": {
++                block_name: [float(value) for value in resolved_grids[block_name]]
++                for block_name in evaluated_blocks},
++        },
++        "thresholdProvenanceByBlock": legacy_provenance_by_block,
++    }
++    resolved_candidate_id = (
++        str(candidate_id).strip() if candidate_id not in (None, "") else
++        str(package.get("candidateId")).strip()
++        if package.get("candidateId") not in (None, "") else
++        "part2-task8_distribution_ensemble")
++    resolved_candidate_version = (
++        str(candidate_version).strip() if candidate_version not in (None, "")
++        else str(package.get("candidateVersion")).strip()
++        if package.get("candidateVersion") not in (None, "") else
++        str(ENSEMBLE_VERSION))
++    legacy_fit_cutoff = (fit.get("fitInformationCutoff")
++                         or fit.get("trainingCutoff")
++                         or fit["finalFit"]["fitTrainingCutoffMax"])
++    derived_candidate_identity = mci.candidate_identity_from_legacy_fit(
++        cohort, fit, legacy_calibration_mapping,
++        candidate_id=resolved_candidate_id,
++        candidate_version=resolved_candidate_version,
++        component_ids=component_ids,
++        baseline_component_id=baseline_id,
++        ensemble_kind=kind,
++        league_id=cohort["leagueId"],
++        scoring_version=cohort["scoringVersion"],
++        scoring_weights=cohort["scoringWeights"],
++        fit_information_cutoff=legacy_fit_cutoff,
++        ensemble_version=ENSEMBLE_VERSION,
++        pipeline_version=ENSEMBLE_VERSION,
++        calibration_metadata_version=CALIBRATION_METADATA_VERSION)
++    if expected_candidate_identity is not None:
++        supplied_candidate_identity = mci.normalize_candidate_identity(
++            expected_candidate_identity,
++            label="supplied expected candidate identity")
++        if mci.canonical_json(supplied_candidate_identity) != \
++                mci.canonical_json(derived_candidate_identity):
++            raise ValueError(
++                "supplied expected candidate identity disagrees with the "
++                "legacy fitted weights/calibration/component artifacts")
++        candidate_identity = supplied_candidate_identity
++    else:
++        candidate_identity = derived_candidate_identity
++    weekly_events = weekly_lock_in_events
++    if weekly_events is None:
++        weekly_events = package.get("weeklyLockInReferences")
+     if weekly_events is None and isinstance(package.get("weeklyLockInEvents"), dict) \
+             and package["weeklyLockInEvents"].get("manifestVersion"):
+         weekly_events = package.get("weeklyLockInEvents")
+@@ -7035,7 +7357,8 @@
+     weekly_lock_in_result = _a10b.evaluate_weekly_lock_in_events(
+         weekly_events, evidence_kind=evidence,
+         validation_mode=validation_mode, source_verifier=source_verifier,
+-        base_dir=weekly_base_dir)
++        base_dir=weekly_base_dir,
++        expected_candidate_identity=candidate_identity)
+     activation = evaluate_activation_candidate(
+         development_cases, confirmation_cases, fit["weights"],
+         component_ids=component_ids, baseline_component_id=baseline_id,
+@@ -7047,7 +7370,8 @@
+         bootstrap_seed=int(bootstrap_seed),
+         split_manifest=package.get("splitManifest"),
+         weekly_lock_in_result=weekly_lock_in_result,
+-        validation_mode=validation_mode, source_verifier=source_verifier)
++        validation_mode=validation_mode, source_verifier=source_verifier,
++        expected_candidate_identity=candidate_identity)
+     calibration = calibration_metadata_payload(
+         activation, thresholds=thresholds,
+         threshold_provenance={
+@@ -7118,6 +7442,12 @@
+             "structuralValidationOnly": bool(
+                 legacy_disposition_summary["structuralValidationOnly"]),
+         },
++        "candidateIdentity": mci.compact_candidate_identity_reference(
++            candidate_identity),
++        "componentManifests": mci.component_manifests_from_cohort(
++            cohort, component_ids),
++        "pipelineVersion": ENSEMBLE_VERSION,
++        "ensembleVersion": ENSEMBLE_VERSION,
+     }
+     metadata_manifest = None
+     if metadata_output is not None:
+@@ -7128,7 +7458,8 @@
+             component_ids=component_ids,
+             training_cutoff=fit.get("trainingCutoff",
+                                    fit["finalFit"]["fitTrainingCutoffMax"]),
+-            evidence_kind=evidence, created_utc=created)
++            evidence_kind=evidence, created_utc=created,
++            expected_candidate_identity=candidate_identity)
+     return {
+         "pipelineVersion": ENSEMBLE_VERSION,
+         "evidenceKind": evidence,
+@@ -7150,6 +7481,17 @@
+         "weights": fit,
+         "activation": activation,
+         "calibration": calibration,
++        "candidateIdentity": copy.deepcopy(candidate_identity),
++        "candidateIdentitySha256": candidate_identity[
++            mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++        "weeklyCandidateIdentityBinding": copy.deepcopy(
++            activation.get("weeklyCandidateIdentityBinding")),
++        "weeklyCandidateIdentityMatched": activation.get(
++            "weeklyCandidateIdentityMatched"),
++        "weeklyCandidateIdentityStatus": activation.get(
++            "weeklyCandidateIdentityStatus"),
++        "weeklyCandidateIdentityEligibleForRelease": activation.get(
++            "weeklyCandidateIdentityEligibleForRelease"),
+         "metadataPayload": payload,
+         "metadataManifest": metadata_manifest,
+         "metadataOutput": str(metadata_output) if metadata_output is not None else None,
+@@ -7199,6 +7541,15 @@
+             "savedWeeklyLockInGatePass": activation.get(
+                 "savedWeeklyLockInGatePass"),
+             "weeklyLockIn": activation.get("weeklyLockIn"),
++            "candidateIdentity": activation.get("candidateIdentity"),
++            "weeklyCandidateIdentityBinding": activation.get(
++                "weeklyCandidateIdentityBinding"),
++            "weeklyCandidateIdentityMatched": activation.get(
++                "weeklyCandidateIdentityMatched"),
++            "weeklyCandidateIdentityStatus": activation.get(
++                "weeklyCandidateIdentityStatus"),
++            "weeklyCandidateIdentityEligibleForRelease": activation.get(
++                "weeklyCandidateIdentityEligibleForRelease"),
+             "blockGateSummary": activation["blockGateSummary"],
+         },
+         "metadataManifest": result.get("metadataManifest"),
+@@ -7206,7 +7557,8 @@
+         **{
+             key: to_json_safe(result[key])
+             for key in ("pipelineVersion", "identity", "sampler",
+-                        "preFitReport", "validation", "source")
++                        "preFitReport", "validation", "source",
++                        "candidateIdentity", "weeklyCandidateIdentityBinding")
+             if key in result
+         },
+     }
+--- a/fantasy_projections/ml_ensemble_a10b.py
++++ b/fantasy_projections/ml_ensemble_a10b.py
+@@ -38,6 +38,7 @@
+ import numpy as np
+ 
+ from . import ml_ensemble as me
++from . import ml_candidate_identity as mci
+ from . import ml_evidence_kind as mek
+ from . import ml_ensemble_fit_ledger as mfl
+ from . import ml_features as mf
+@@ -2915,12 +2916,50 @@
+     }
+ 
+ 
++def _annotate_weekly_candidate_identity(
++        result, *, expected_candidate_identity=None, evidence_kind=None,
++        base_dir=None, summary_validation=None):
++    """Attach fresh weekly-to-game-level candidate identity binding."""
++    if not isinstance(result, dict):
++        return result
++    binding = mci.evaluate_weekly_candidate_binding(
++        result, expected_candidate_identity=expected_candidate_identity,
++        evidence_kind=evidence_kind, base_dir=base_dir,
++        summary_validation=summary_validation)
++    result["candidateIdentityBinding"] = copy.deepcopy(binding)
++    result["candidateIdentityEligibleForRelease"] = bool(
++        binding.get("identityEligibleForRelease"))
++    result["candidateIdentityStatus"] = binding.get("identityStatus")
++    result["candidateIdentityMatched"] = binding.get("candidateIdentityMatched")
++    result["candidateIdentityMismatchFields"] = list(
++        binding.get("mismatchFields") or [])
++    result["candidateIdentityBlockers"] = list(binding.get("blockers") or [])
++    result["candidateIdentityFitRelation"] = binding.get("fitRelation")
++    result["candidateIdentityPriorFrozenFit"] = bool(
++        binding.get("priorFrozenFit"))
++    result["releaseEligible"] = bool(
++        binding.get("identityEligibleForRelease")
++        and _is_real_evidence(result.get("evidenceKind") or evidence_kind)
++        and result.get("fullEvidencePass") is True)
++    if expected_candidate_identity is not None and not binding.get(
++            "identityEligibleForRelease"):
++        if _is_real_evidence(result.get("evidenceKind") or evidence_kind):
++            # Weekly evidence resolved for a prior fit, alternate arm or
++            # different scoring/version is ineligible for this release: never
++            # let it report a real full evidence pass.
++            result["fullEvidencePass"] = False
++            result["verifiedProspectiveEvidence"] = False
++            result["activationAllowed"] = False
++            result["candidateIdentityReleaseBlocked"] = True
++    return result
++
++
+ def evaluate_weekly_lock_in_events(
+     events, *, evidence_kind="unspecified",
+     max_brier_deterioration=None, max_calibration_deterioration=None,
+     max_mean_brier=None, max_mean_calibration_error=None,
+     require_verified_prospective=None, validation_mode="production",
+-    source_verifier=None, base_dir=None,
++    source_verifier=None, base_dir=None, expected_candidate_identity=None,
+ ):
+     """Grade saved weekly Lock-In strict-beat events (canonical C04 boundary).
+ 
+@@ -2986,12 +3025,16 @@
+     if is_reference_manifest:
+         effective_kind = ("contract_fixture"
+                           if structural_mode and real_evidence else evidence_kind)
+-        return wg.evaluate_reference_manifest(
++        weekly_result = wg.evaluate_reference_manifest(
+             events, evidence_kind=effective_kind, base_dir=base_dir,
+             validation_mode=validation_mode, source_verifier=source_verifier,
+             max_brier_deterioration=max_brier_deterioration,
+             max_calibration_deterioration=max_calibration_deterioration,
+             require_verified_prospective=require_verified_prospective)
++        return _annotate_weekly_candidate_identity(
++            weekly_result,
++            expected_candidate_identity=expected_candidate_identity,
++            evidence_kind=effective_kind, base_dir=base_dir)
+     inspected = ({"events": events} if isinstance(events, (list, tuple))
+                  else {"events": [] if events is None else [events]})
+     disposition = wg.inspect_evidence(
+@@ -3054,7 +3097,7 @@
+                 "reason": "raw_package_event_mapping_not_accepted_as_verified_evidence",
+                 "canonicalReferenceResolverRequired": True,
+             })
+-        return {
++        raw_result = {
+             **base_pending,
+             "status": "pending_unverifiable_saved_weekly_lock_in_events",
+             "reason": (
+@@ -3080,6 +3123,10 @@
+                 "activationAllowedWhilePartial": False,
+             },
+         }
++        return _annotate_weekly_candidate_identity(
++            raw_result,
++            expected_candidate_identity=expected_candidate_identity,
++            evidence_kind=evidence_kind, base_dir=base_dir)
+     result = _evaluate_weekly_lock_in_events_legacy(
+         events, evidence_kind=evidence_kind,
+         max_brier_deterioration=max_brier_deterioration,
+@@ -3113,7 +3160,9 @@
+         result["passed"] = False
+         result["status"] = "pending_unverifiable_saved_weekly_lock_in_events"
+         result["realEvidenceBlocker"] = "weekly_reference_manifest_required"
+-    return result
++    return _annotate_weekly_candidate_identity(
++        result, expected_candidate_identity=expected_candidate_identity,
++        evidence_kind=evidence_kind, base_dir=base_dir)
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -3710,6 +3759,7 @@
+     split_manifest=None,
+     diagnostic_options=None,
+     validation_mode="production", source_verifier=None,
++    expected_candidate_identity=None,
+ ):
+     weights = me._as_weights_dict(weights)
+     component_ids = list(component_ids or sorted(weights))
+@@ -3905,6 +3955,11 @@
+     from . import weekly_gate as _weekly_gate
+     weekly_summary_validation = _weekly_gate.validate_weekly_gate_summary(
+         weekly, evidence_kind=evidence_kind)
++    weekly_candidate_binding = mci.evaluate_weekly_candidate_binding(
++        weekly, expected_candidate_identity=expected_candidate_identity,
++        evidence_kind=evidence_kind, summary_validation=weekly_summary_validation)
++    weekly_identity_ok = bool(
++        weekly_candidate_binding.get("identityEligibleForRelease"))
+     weekly_evaluated = bool(weekly and weekly.get("evaluated"))
+     weekly_passed = bool(weekly and weekly.get("passed"))
+     weekly_real_summary = bool(
+@@ -3916,7 +3971,7 @@
+         # real weekly gate; it remains explicit partial/pending evidence.
+         weekly_evaluated = False
+         weekly_passed = False
+-    weekly_full = bool(
++    weekly_full_pre = bool(
+         weekly and weekly_evaluated and weekly_passed
+         and weekly.get("verifiedProspectiveEvidence") is True
+         and weekly.get("fullEvidencePass") is True
+@@ -3926,6 +3981,7 @@
+         and weekly.get("gateCriteriaSha256") == me.FROZEN_GATE_CRITERIA_SHA256
+         and weekly_summary_validation.get("realFullPass") is True
+         and weekly_summary_validation.get("valid") is True)
++    weekly_full = bool(weekly_full_pre and weekly_identity_ok)
+     weekly_partial = bool(
+         (weekly and weekly.get("partial"))
+         or (evidence_is_real and weekly is not None
+@@ -4039,7 +4095,18 @@
+                       "substituted")
+     elif weekly_partial or not weekly_full:
+         activation_allowed = False
+-        if weekly_evaluated and not weekly_passed and not weekly_partial:
++        if weekly_full_pre and not weekly_identity_ok:
++            status = "experimental_ineligible_weekly_candidate_identity"
++            reason = (
++                "saved weekly Lock-In evidence is for a different candidate "
++                "identity/fit and cannot qualify this release "
++                f"({weekly_candidate_binding.get('fitRelation')}; "
++                f"status={weekly_candidate_binding.get('identityStatus')}; "
++                "mismatchFields="
++                f"{weekly_candidate_binding.get('mismatchFields')}; "
++                "blockers="
++                f"{weekly_candidate_binding.get('blockers')})")
++        elif weekly_evaluated and not weekly_passed and not weekly_partial:
+             status = "experimental_failed_saved_weekly_lockin_gate"
+             reason = ("saved weekly Lock-In strict-beat events failed the "
+                       "original frozen secondary Brier/calibration gate checks")
+@@ -4142,6 +4209,11 @@
+         "weeklyLockInFullEvidencePass": bool(weekly_full),
+         "weeklyGateSummaryValidation": copy.deepcopy(
+             weekly_summary_validation),
++        "candidateIdentity": copy.deepcopy(
++            weekly_candidate_binding.get("expectedCandidateIdentity")),
++        "candidateIdentitySha256": weekly_candidate_binding.get(
++            "expectedCandidateIdentitySha256"),
++        **mci.compact_binding_fields(weekly_candidate_binding),
+         "activationAllowed": bool(activation_allowed),
+         "activationStatus": status,
+         "activationReason": reason,
+@@ -4538,6 +4610,7 @@
+     lambda_multipliers=me.LAMBDA_MULTIPLIERS, created_utc=None,
+     weekly_lock_in_events=None, base_dir=None, _preloaded_source=None,
+     validation_mode="production", source_verifier=None,
++    candidate_id=None, candidate_version=None, expected_candidate_identity=None,
+ ):
+     """Run the corrected A10a-validated ensemble fit and gate pipeline.
+ 
+@@ -4928,6 +5001,46 @@
+             context="A10b calibration artifact binding")
+     except mfl.FitLedgerError as error:
+         mee._fail(error.code, error.message, **error.details)
++    # D04c: bind the weekly Lock-In gate to the exact same fitted candidate as
++    # the game-level gate.  The identity is derived from the fitted weight /
++    # calibration artifacts and validated package component manifests; it is
++    # never supplied as a caller label or copied from the weekly summary.
++    resolved_candidate_id = (
++        str(candidate_id).strip() if candidate_id not in (None, "") else
++        str(package_dict.get("candidateId")).strip()
++        if package_dict.get("candidateId") not in (None, "") else
++        "part2-task8_distribution_ensemble")
++    resolved_candidate_version = (
++        str(candidate_version).strip() if candidate_version not in (None, "")
++        else str(package_dict.get("candidateVersion")).strip()
++        if package_dict.get("candidateVersion") not in (None, "") else
++        str(me.ENSEMBLE_VERSION))
++    derived_candidate_identity = mci.candidate_identity_from_a10b_artifacts(
++        validated, weights_artifact, calibration_artifact,
++        candidate_id=resolved_candidate_id,
++        candidate_version=resolved_candidate_version,
++        component_ids=fit_component_ids,
++        baseline_component_id=baseline_id,
++        ensemble_kind=kind,
++        league_id=league_id,
++        scoring_version=scoring_version,
++        scoring_weights=scoring_weights,
++        fit_information_cutoff=fit_cutoff,
++        ensemble_version=me.ENSEMBLE_VERSION,
++        pipeline_version=A10B_PIPELINE_VERSION,
++        calibration_metadata_version=me.CALIBRATION_METADATA_VERSION)
++    if expected_candidate_identity is not None:
++        supplied_candidate_identity = mci.normalize_candidate_identity(
++            expected_candidate_identity,
++            label="supplied expected candidate identity")
++        if mci.canonical_json(supplied_candidate_identity) != \
++                mci.canonical_json(derived_candidate_identity):
++            raise ValueError(
++                "supplied expected candidate identity disagrees with the "
++                "fitted weight/calibration/component artifacts")
++        candidate_identity = supplied_candidate_identity
++    else:
++        candidate_identity = derived_candidate_identity
+     # Weekly Lock-In canonical references (never raw package proof in real mode).
+     weekly_events = weekly_lock_in_events
+     if weekly_events is None:
+@@ -4944,7 +5057,8 @@
+         weekly_events, evidence_kind=effective_evidence,
+         validation_mode=validation_mode, source_verifier=source_verifier,
+         base_dir=_package_resolution_base_dir(
+-            package_dict, input_source, base_dir=base_dir))
++            package_dict, input_source, base_dir=base_dir),
++        expected_candidate_identity=candidate_identity)
+     weekly_lock_in_result["required"] = True
+     # Evaluate activation gate on exact aligned comparison cases.
+     best_single = weights_artifact["finalFit"]["bestSingleComponentOnTraining"]
+@@ -4967,7 +5081,8 @@
+         holdout_evidence_status=(
+             "evaluated" if holdout_cases else "pending_missing_cases"),
+         validation_mode=validation_mode,
+-        source_verifier=source_verifier)
++        source_verifier=source_verifier,
++        expected_candidate_identity=candidate_identity)
+     # Merge predeclared calibration metadata (thresholds/calibration summary)
+     # with the fit-artifact evidence; no raw draws are stored.
+     calibration_summary = me.calibration_metadata_payload(
+@@ -5001,6 +5116,10 @@
+             "weeklyLockInRequired", "weeklyLockInVerifiedProspective",
+             "weeklyLockInPartial", "weeklyLockInFullEvidencePass",
+             "savedWeeklyLockInGatePass", "activationAllowed",
++            "candidateIdentitySha256",
++            "weeklyCandidateIdentityMatched",
++            "weeklyCandidateIdentityStatus",
++            "weeklyCandidateIdentityEligibleForRelease",
+             "activationStatus", "activationReason", "defaultModelUnchanged",
+             "syntheticOnly", "notRealEvidence", "fixtureOnly",
+             "contractFixtureOnly", "diagnosticOnly",
+@@ -5010,8 +5129,9 @@
+             "realConfirmationPending", "untouchedHoldoutPending",
+             "prospectiveValidationPending")
+     }
+-    compact_activation["weeklyLockIn"] = copy.deepcopy(
+-        activation.get("weeklyLockIn"))
++    compact_activation["weeklyLockIn"] = \
++        mci.strip_weekly_identity_annotations(
++            activation.get("weeklyLockIn"))
+     pipeline_disposition = copy.deepcopy(validated_disposition)
+     pipeline_disposition.update({
+         "evidenceKind": effective_evidence,
+@@ -5096,7 +5216,10 @@
+         "calibration": calibration,
+         "sampler": sampler_report,
+         "gateReport": compact_activation,
+-        "weeklyLockIn": copy.deepcopy(weekly_lock_in_result),
++        "weeklyLockIn": mci.strip_weekly_identity_annotations(
++            weekly_lock_in_result),
++        "candidateIdentity": mci.compact_candidate_identity_reference(
++            candidate_identity),
+         "rawPredictiveDrawsRetained": False,
+     }
+     safe_payload = _json_safe(metadata_payload)
+@@ -5113,7 +5236,8 @@
+             scoring_weights=scoring_weights,
+             component_ids=fit_component_ids,
+             training_cutoff=fit_cutoff, evidence_kind=effective_evidence,
+-            created_utc=created)
++            created_utc=created,
++            expected_candidate_identity=candidate_identity)
+     return {
+         "pipelineVersion": A10B_PIPELINE_VERSION,
+         "evidenceKind": effective_evidence,
+@@ -5151,6 +5275,17 @@
+         "activation": activation,
+         "gateReport": compact_activation,
+         "weeklyLockIn": weekly_lock_in_result,
++        "candidateIdentity": copy.deepcopy(candidate_identity),
++        "candidateIdentitySha256": candidate_identity[
++            mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++        "weeklyCandidateIdentityBinding": copy.deepcopy(
++            activation.get("weeklyCandidateIdentityBinding")),
++        "weeklyCandidateIdentityMatched": activation.get(
++            "weeklyCandidateIdentityMatched"),
++        "weeklyCandidateIdentityStatus": activation.get(
++            "weeklyCandidateIdentityStatus"),
++        "weeklyCandidateIdentityEligibleForRelease": activation.get(
++            "weeklyCandidateIdentityEligibleForRelease"),
+         "metadataPayload": safe_payload,
+         "metadataManifest": metadata_manifest,
+         "metadataOutput": (str(metadata_output)
+--- /dev/null
++++ b/fantasy_projections/test_d04c_weekly_candidate_identity.py
+@@ -0,0 +1,1151 @@
++"""D04c regression tests: bind the weekly gate to the same candidate as the
++game-level gate.
++
++All databases, manifests, exports and packages created here are synthetic
++temporary contract fixtures.  They exercise structural binding only and never
++count as real predictive evidence or model activation.
++"""
++from __future__ import annotations
++
++import copy
++import hashlib
++import json
++import tempfile
++import unittest
++from datetime import date, timedelta
++from pathlib import Path
++from unittest import mock
++
++import numpy as np
++
++from . import lock_in
++from . import ml_candidate_identity as mci
++from . import ml_ensemble as me
++from . import ml_ensemble_a10b as a10b
++from . import ml_ensemble_evidence as mee
++from . import ml_features as mf
++from . import ml_replay as mr
++from . import service, weekly_gate as wg
++from .service import connect, pack
++
++STAMP = "2026-12-10T10:00:00+00:00"
++DECISION_AT = "2026-12-10T12:00:00+00:00"
++TIP1 = "2026-12-12T23:00:00+00:00"
++TIP2 = "2026-12-13T23:00:00+00:00"
++DEADLINE = "2026-12-12T22:00:00+00:00"
++EVAL_CUTOFF = "2026-12-15T00:00:00+00:00"
++GRADE_CUTOFF = "2026-12-14T12:00:00+00:00"
++CALENDAR = {
++    "revisionId": "cal-d04c-1", "verified": True, "knownFrom": STAMP,
++    "source": "sleeper_matchup_calendar", "sourceVersion": "d04c-cal-1",
++    "sourceHash": "c" * 64, "weekOrder": [8],
++    "boundaries": [{
++        "week": 8, "startAt": "2026-12-07T00:00:00+00:00",
++        "endAt": "2026-12-14T00:00:00+00:00"}],
++}
++DEFAULT_GAMES = (
++    {"gameId": "g1", "tipoff": TIP1, "date": "2026-12-12", "week": 8,
++     "baselineDraws": [10, 20, 20, 30], "candidateDraws": [30, 30, 30, 30],
++     "pts": 25, "known": "2026-12-13T06:00:00+00:00"},
++    {"gameId": "g2", "tipoff": TIP2, "date": "2026-12-13", "week": 8,
++     "baselineDraws": [20, 40], "candidateDraws": [30, 30], "pts": 10,
++     "known": "2026-12-14T06:00:00+00:00"},
++)
++
++
++def _played_row(game):
++    return {
++        "game": game["gameId"], "player": "p1", "date": game["date"],
++        "team": "DEN", "opponent": "LAL", "status": "played",
++        "statusSource": "nba_final_box", "statusRaw": "1", "min": 30.0,
++        "pts": game.get("pts", 10), "fgm": 8, "fga": 15, "fg3m": 2,
++        "fg3a": 5, "ftm": 4, "fta": 5, "oreb": 1, "dreb": 4, "ast": 3,
++        "stl": 1, "blk": 0, "tov": 1, "pf": 2, "tf": 0, "ff": 0,
++        "disciplineVerified": True,
++    }
++
++
++def _component_manifest(component_id="task2_direct_score", **overrides):
++    entry = {
++        "componentId": component_id, "componentVersion": "v-dir-1",
++        "componentRole": "direct", "outputKinds": ["score"],
++        "trainingCutoff": "2026-12-01T00:00:00+00:00",
++        "fitManifestHashes": ["d" * 64], "sourceVersions": {},
++    }
++    entry.update(overrides)
++    return entry
++
++
++def _calibration():
++    return {
++        "calibrationMode":
++            "predeclared_fixed_thresholds_identity_distribution",
++        "calibrationMetadataVersion": me.CALIBRATION_METADATA_VERSION,
++        "thresholds": {"byBlock": {"development": [10.0, 20.0, 30.0]}},
++        "thresholdProvenanceByBlock": {
++            "development": {"source": "predeclared_fixture"}},
++    }
++
++
++def _build_identity(
++    *, candidate_id="cand-c04", candidate_version="v1",
++    ensemble_kind="score_only", pipeline_version=None,
++    component_ids=("task2_direct_score",), weights=None,
++    component_manifests=None, calibration=None, scoring_version="s1",
++    scoring_weights=None,
++    fit_information_cutoff="2026-12-01T00:00:00+00:00",
++    fit_identity_sha256="2" * 64, fit_ledger_sha256="5" * 64,
++    path_model_version=None,
++):
++    ids = list(component_ids)
++    if weights is None:
++        weights = ({ids[0]: 1.0} if len(ids) == 1
++                   else {cid: 1.0 / len(ids) for cid in ids})
++    if component_manifests is None:
++        component_manifests = [_component_manifest(cid) for cid in ids]
++    return mci.build_candidate_identity(
++        candidate_id=candidate_id, candidate_version=candidate_version,
++        ensemble_kind=ensemble_kind, ensemble_version=me.ENSEMBLE_VERSION,
++        pipeline_version=pipeline_version or a10b.A10B_PIPELINE_VERSION,
++        league_id="1", baseline_component_id=ids[0], component_ids=ids,
++        component_manifests=component_manifests, weights=weights,
++        calibration_configuration=calibration or _calibration(),
++        scoring_version=scoring_version,
++        scoring_weights=dict(scoring_weights or {"pts": 1.0}),
++        fit_information_cutoff=fit_information_cutoff,
++        path_model_version=path_model_version
++        or mci.DEFAULT_WEEKLY_PATH_MODEL_VERSION,
++        fit_identity_sha256=fit_identity_sha256,
++        fit_ledger_sha256=fit_ledger_sha256,
++    )
++
++
++def _rebuild_identity(identity, **overrides):
++    return mci.build_candidate_identity(
++        candidate_id=overrides.get("candidate_id", identity["candidateId"]),
++        candidate_version=overrides.get(
++            "candidate_version", identity["candidateVersion"]),
++        ensemble_kind=overrides.get(
++            "ensemble_kind", identity["ensembleKind"]),
++        ensemble_version=overrides.get(
++            "ensemble_version", identity["ensembleVersion"]),
++        pipeline_version=overrides.get(
++            "pipeline_version", identity["pipelineVersion"]),
++        league_id=overrides.get("league_id", identity["leagueId"]),
++        baseline_component_id=overrides.get(
++            "baseline_component_id", identity["baselineComponentId"]),
++        component_ids=overrides.get(
++            "component_ids", identity["componentIds"]),
++        component_manifests=overrides.get(
++            "component_manifests", identity["componentManifests"]),
++        weights=overrides.get("weights", identity["weights"]),
++        calibration_configuration=overrides.get(
++            "calibration_configuration",
++            identity["calibrationConfiguration"]),
++        scoring_version=overrides.get(
++            "scoring_version", identity["scoringVersion"]),
++        scoring_weights=overrides.get(
++            "scoring_weights", identity["scoringWeights"]),
++        fit_information_cutoff=overrides.get(
++            "fit_information_cutoff", identity["fitInformationCutoff"]),
++        path_model_version=overrides.get(
++            "path_model_version", identity["pathModelVersion"]),
++        fit_identity_sha256=overrides.get(
++            "fit_identity_sha256", identity["fitIdentitySha256"]),
++        fit_ledger_sha256=overrides.get(
++            "fit_ledger_sha256", identity["fitLedgerSha256"]),
++        fit_ledger_input_digest=overrides.get(
++            "fit_ledger_input_digest", identity["fitLedgerInputDigest"]),
++        fit_case_membership_sha256=overrides.get(
++            "fit_case_membership_sha256",
++            identity["fitCaseMembershipSha256"]),
++        fit_outcome_ids_sha256=overrides.get(
++            "fit_outcome_ids_sha256", identity["fitOutcomeIdsSha256"]),
++        fit_manifest_sha256=overrides.get(
++            "fit_manifest_sha256", identity["fitManifestSha256"]),
++    )
++
++
++def _write_weekly_fixture(base, *, scoring_version="s1",
++                          scoring_weights=None):
++    """Create a temporary synthetic canonical weekly source store."""
++    base = Path(base)
++    base.mkdir(parents=True, exist_ok=True)
++    db_path = base / "d04c-weekly-source.sqlite3"
++    db = connect(db_path)
++    weights = dict(scoring_weights or {"pts": 1.0})
++    games = [dict(item) for item in DEFAULT_GAMES]
++    snapshot = {
++        "leagueId": "1", "rosterId": "7", "issuedAt": STAMP,
++        "modelVersion": "m1", "scoringVersion": scoring_version,
++        "scoringWeights": weights, "scheduleVersion": "sched-1",
++        "season": "2026", "roster": [{"playerId": "p1"}],
++        "forecasts": {"p1": []},
++        "scheduleCalendar": copy.deepcopy(CALENDAR),
++    }
++    for game in games:
++        snapshot["forecasts"]["p1"].append({
++            "gameId": game["gameId"], "date": game["date"], "week": 8,
++            "tipoff": game["tipoff"], "forecastBasis": "assumes_playing",
++            "forecastId": f"f-p1-{game['gameId']}", "issuedAt": STAMP,
++            "_draws": list(game["baselineDraws"]),
++        })
++    db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++               ("1", "7", STAMP, pack(snapshot)))
++    db.commit()
++    decision = lock_in.record(
++        db, league="1", roster="7", player="p1", week=8,
++        decision_at=DECISION_AT, score_to_beat=20.0, game_ids="g1,g2",
++        deadline=DEADLINE, forecast_issued_at=STAMP, action="lock",
++        eligibility_source="sleeper_verified", now=DECISION_AT)
++    for game in games:
++        service._save_appearances(db, [_played_row(game)], game["known"])
++    db.commit()
++    db.close()
++    return {
++        "base": base, "dbPath": db_path, "snapshot": snapshot,
++        "decision": decision, "games": games, "weights": weights,
++        "scoringVersion": scoring_version,
++    }
++
++
++def _weekly_manifest(fixture, identity, *, bind_export=True,
++                     include_identity_in_manifest=True,
++                     candidate_overrides=None, export_overrides=None,
++                     row_overrides=None):
++    """Build a canonical reference manifest bound to ``identity``."""
++    fields = {
++        "candidateId": identity["candidateId"],
++        "candidateVersion": identity["candidateVersion"],
++        "artifactSha256": identity["artifactSha256"],
++        "fitInformationCutoff": identity["fitInformationCutoff"],
++        "scoringVersion": identity["scoringVersion"],
++        "scoringWeights": dict(identity["scoringWeights"]),
++        "pathModelVersion": identity["pathModelVersion"],
++    }
++    rows = []
++    for game in fixture["games"]:
++        row = {
++            "decisionId": fixture["decision"]["decisionId"],
++            "gameId": game["gameId"], "playerId": "p1",
++            "leagueId": "1", "rosterId": "7", "season": "2026", "week": 8,
++            "forecastId": f"cand-p1-{game['gameId']}",
++            "issuedAt": "2026-12-10T11:00:00+00:00",
++            "tipoff": game["tipoff"], "draws": list(game["candidateDraws"]),
++            **fields,
++        }
++        if bind_export:
++            digest = identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD]
++            row["candidateIdentity"] = identity
++            row["candidateIdentitySha256"] = digest
++        if row_overrides:
++            row.update(copy.deepcopy(row_overrides))
++        rows.append(row)
++    export = {
++        "forecastVersion": wg.WEEKLY_CANDIDATE_FORECAST_EXPORT_VERSION,
++        "rows": rows, **fields,
++    }
++    if bind_export:
++        export["candidateIdentity"] = identity
++        export["candidateIdentitySha256"] = identity[
++            mci.CANDIDATE_IDENTITY_DIGEST_FIELD]
++    if export_overrides:
++        export.update(copy.deepcopy(export_overrides))
++    candidate = {
++        **fields,
++        "forecastExport": export,
++        "forecastExportSha256": wg.sha256_canonical(export),
++        "protocol": "paired_pretip_as_issued",
++    }
++    if include_identity_in_manifest:
++        candidate["candidateIdentity"] = identity
++        candidate["candidateIdentitySha256"] = identity[
++            mci.CANDIDATE_IDENTITY_DIGEST_FIELD]
++    if candidate_overrides:
++        candidate.update(copy.deepcopy(candidate_overrides))
++    db_path = Path(fixture["dbPath"])
++    return {
++        "manifestVersion": wg.WEEKLY_REFERENCE_MANIFEST_VERSION,
++        "contractVersion": wg.WEEKLY_GATE_CONTRACT_VERSION,
++        "evidenceKind": "synthetic_fixture",
++        "evaluationCutoff": EVAL_CUTOFF, "gradeCutoff": GRADE_CUTOFF,
++        "sourceStore": {
++            "kind": "sqlite_read_only", "path": str(db_path),
++            "sha256": hashlib.sha256(db_path.read_bytes()).hexdigest(),
++        },
++        "candidate": candidate,
++        "events": [{
++            "referenceId": f"ref-{fixture['decision']['decisionId']}",
++            "decisionId": fixture["decision"]["decisionId"],
++            "evidenceRevision": 1,
++        }],
++        "contractFixtureOnly": True, "syntheticOnly": True,
++        "provenance": {"contractFixtureOnly": True},
++    }
++
++
++def _evaluate_weekly(manifest, base, *, expected=None,
++                     evidence_kind="synthetic_fixture"):
++    return a10b.evaluate_weekly_lock_in_events(
++        manifest, evidence_kind=evidence_kind, base_dir=base,
++        expected_candidate_identity=expected)
++
++
++def _legacy_package(dev_count=36, conf_count=16, folds_count=4, seed=17):
++    """Small synthetic legacy (non-A10a) bundle package for pipeline tests."""
++    rng = np.random.default_rng(seed)
++    weights = dict(mr.PRIMARY_WEIGHTS)
++    rows = {cid: [] for cid in ("baseline", "c2", "c3")}
++
++    def add(target_day, split, fold=None, strata=None):
++        mu = float(rng.uniform(8.0, 30.0))
++        actual = float(np.round(mu + rng.normal(0, 4.0), 1))
++        origin = (date.fromisoformat(target_day)
++                  - timedelta(days=1)).isoformat() + "T12:00:00+00:00"
++        index = len(rows["baseline"])
++        base = {"origin": origin, "targetDate": target_day,
++                "gameId": f"synthetic_game_{index}",
++                "playerId": f"synthetic_player_{index}",
++                "actual": actual, "evaluationSplit": split}
++        if fold is not None:
++            base["fold"] = fold
++            spec = next(item for item in mf.ROLLING_FOLDS
++                        if item["fold"] == fold)
++            earliest = date.fromisoformat(spec["validationStart"]) \
++                - timedelta(days=1)
++            base["trainingCutoff"] = (
++                earliest - timedelta(days=1)).isoformat() \
++                + "T00:00:00+00:00"
++        elif split == "development":
++            base["trainingCutoff"] = "2026-09-29T00:00:00+00:00"
++        elif split in ("confirmation", "untouched_holdout"):
++            base["trainingCutoff"] = "2026-12-15T00:00:00+00:00"
++        if strata:
++            base.update(strata)
++        for cid, center, sd in (
++                ("baseline", mu, 10.0), ("c2", mu + 1.0, 4.0),
++                ("c3", mu - 1.0, 4.0)):
++            draws = np.round(rng.normal(center, sd, size=16), 2).tolist()
++            rows[cid].append(dict(base, scoreDraws=draws))
++
++    for spec in mf.ROLLING_FOLDS[:folds_count]:
++        start = date.fromisoformat(spec["validationStart"])
++        end = date.fromisoformat(spec["validationEnd"])
++        span = (end - start).days
++        for i in range(10):
++            add((start + timedelta(days=int(i * span / 9))).isoformat(),
++                "fold_validation", fold=spec["fold"])
++    for i in range(dev_count):
++        day = date(2026, 10, 1) + timedelta(
++            days=int(i * 60 / max(1, dev_count - 1)))
++        add(day.isoformat(), "development",
++            strata={"roleBucket": "starter" if i % 2 == 0 else "bench",
++                    "historyBucket": "history_3_9",
++                    "leadBucket": "lead_0_48h"})
++    for i in range(conf_count):
++        day = date(2027, 1, 4) + timedelta(
++            days=(i % 4) * 7 + (i // 4) % 2)
++        add(day.isoformat(), "confirmation")
++    bundles = [
++        me.make_synthetic_bundle(
++            cid, row_list, scoring_weights=weights,
++            component_version="synthetic-1")
++        for cid, row_list in rows.items()
++    ]
++    return {
++        "components": bundles, "scoringWeights": weights,
++        "scoringVersion": mr.PRIMARY_SCORING_VERSION,
++        "leagueId": mr.PRIMARY_LEAGUE["leagueId"],
++        "ensembleKind": "score_only", "baselineComponentId": "baseline",
++        "evidenceKind": "synthetic_fixture",
++    }
++
++
++class D04cCandidateIdentityTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls._tmp = tempfile.TemporaryDirectory(
++            dir="/tmp/opencode", prefix="d04c-test-")
++        cls.tmp = Path(cls._tmp.name)
++        cls.legacy_package = _legacy_package()
++        cls.legacy_meta = cls.tmp / "legacy-pipeline-meta"
++        cls.legacy_result = me.run_package_pipeline(
++            copy.deepcopy(cls.legacy_package), bootstrap_replicates=30,
++            created_utc="2026-12-22T00:00:00Z",
++            metadata_output=cls.legacy_meta)
++        cls.legacy_identity = cls.legacy_result["candidateIdentity"]
++        cls.legacy_payload = json.loads(
++            (cls.legacy_meta / "payload.json").read_text(encoding="utf-8"))
++        cls.a10b_package = mee.build_synthetic_evidence_package(
++            ensemble_kind="score_only")
++        cls.a10b_meta = cls.tmp / "a10b-pipeline-meta"
++        cls.a10b_result = a10b.run_package_pipeline(
++            copy.deepcopy(cls.a10b_package), bootstrap_replicates=20,
++            created_utc="2026-12-22T00:00:00Z",
++            metadata_output=cls.a10b_meta)
++        cls.a10b_identity = cls.a10b_result["candidateIdentity"]
++        cls.a10b_payload = json.loads(
++            (cls.a10b_meta / "payload.json").read_text(encoding="utf-8"))
++
++    @classmethod
++    def tearDownClass(cls):
++        cls._tmp.cleanup()
++
++    def _dir(self, name):
++        path = self.tmp / f"{self._testMethodName}-{name}"
++        path.mkdir(parents=True, exist_ok=True)
++        return path
++
++    def _weekly_for(self, name, identity, *, fixture_scoring=None,
++                    **manifest_kwargs):
++        base = self._dir(name)
++        scoring_version = (fixture_scoring or {}).get(
++            "scoring_version", identity["scoringVersion"])
++        scoring_weights = (fixture_scoring or {}).get(
++            "scoring_weights", identity["scoringWeights"])
++        fixture = _write_weekly_fixture(
++            base, scoring_version=scoring_version,
++            scoring_weights=scoring_weights)
++        manifest = _weekly_manifest(fixture, identity, **manifest_kwargs)
++        return base, fixture, manifest
++
++    # ------------------------------------------------------------------
++    # 1. Canonical identity reference shape
++    def test_candidate_identity_reference_shape_and_tamper(self):
++        identity = _build_identity()
++        self.assertEqual(identity["identityVersion"],
++                         mci.CANDIDATE_IDENTITY_VERSION)
++        self.assertIn("ensemble:score_only:", identity["modelArm"])
++        self.assertIn("task2_direct_score", identity["modelArm"])
++        self.assertEqual(identity["weightsSha256"],
++                         mci.sha256_canonical(identity["weights"]))
++        core = {key: identity[key] for key in (
++            "identityVersion", "modelArm", "candidateId",
++            "candidateVersion", "ensembleKind", "ensembleVersion",
++            "pipelineVersion", "leagueId", "pathModelVersion",
++            "baselineComponentId", "componentIds", "componentManifestsSha256",
++            "weightsSha256", "calibrationSha256", "scoringVersion",
++            "scoringWeightsSha256", "scoringIdentitySha256",
++            "fitInformationCutoff", "fitIdentitySha256", "fitLedgerSha256",
++            "fitLedgerInputDigest", "fitCaseMembershipSha256",
++            "fitOutcomeIdsSha256", "fitManifestSha256")}
++        self.assertEqual(identity["artifactSha256"],
++                         mci.sha256_canonical(core))
++        self.assertEqual(identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++                         mci.candidate_identity_digest(identity))
++        normalized = mci.normalize_candidate_identity(identity)
++        self.assertEqual(mci.canonical_json(normalized),
++                         mci.canonical_json(identity))
++        # Every semantic dimension changes the digest.
++        variants = {
++            "candidate_id": _rebuild_identity(
++                identity, candidate_id="cand-other"),
++            "candidate_version": _rebuild_identity(
++                identity, candidate_version="v2"),
++            "weights": _rebuild_identity(
++                _build_identity(component_ids=("baseline", "c2")),
++                weights={"baseline": 0.4, "c2": 0.6}),
++            "fit_hash": _rebuild_identity(
++                identity, fit_identity_sha256="e" * 64),
++            "cutoff": _rebuild_identity(
++                identity,
++                fit_information_cutoff="2026-11-01T00:00:00+00:00"),
++            "scoring_version": _rebuild_identity(
++                identity, scoring_version="s2"),
++            "scoring_weights": _rebuild_identity(
++                identity, scoring_weights={"pts": 2.0}),
++            "pipeline_version": _rebuild_identity(
++                identity, pipeline_version="other-pipeline"),
++        }
++        digests = {identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD]}
++        for label, variant in variants.items():
++            digest = variant[mci.CANDIDATE_IDENTITY_DIGEST_FIELD]
++            self.assertNotIn(digest, digests, label)
++            digests.add(digest)
++        tampered = copy.deepcopy(identity)
++        tampered[mci.CANDIDATE_IDENTITY_DIGEST_FIELD] = "0" * 64
++        with self.assertRaisesRegex(ValueError, "disagrees"):
++            mci.normalize_candidate_identity(tampered)
++        tampered = copy.deepcopy(identity)
++        tampered["weights"] = {"task2_direct_score": 0.9}
++        with self.assertRaises(ValueError):
++            mci.normalize_candidate_identity(tampered)
++        tampered = copy.deepcopy(identity)
++        tampered["unexpectedField"] = True
++        with self.assertRaisesRegex(ValueError, "unsupported fields"):
++            mci.normalize_candidate_identity(tampered)
++        missing_digest = copy.deepcopy(identity)
++        del missing_digest[mci.CANDIDATE_IDENTITY_DIGEST_FIELD]
++        with self.assertRaises(ValueError):
++            mci.normalize_candidate_identity(missing_digest)
++        with self.assertRaisesRegex(ValueError, "sum to 1"):
++            _build_identity(weights={"task2_direct_score": 0.5})
++        with self.assertRaises(ValueError):
++            _build_identity(component_manifests=[
++                {"componentId": "task2_direct_score"}])
++        compact = mci.compact_candidate_identity_reference(identity)
++        self.assertTrue(compact["compactReference"])
++        self.assertEqual(
++            compact[mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++            identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++
++    # ------------------------------------------------------------------
++    # 2. Exact matching identity: structurally matched but inactive
++    def test_weekly_export_binding_exact_match_stays_inactive(self):
++        identity = _build_identity()
++        base, _fixture, manifest = self._weekly_for("match", identity)
++        unmatched = _evaluate_weekly(manifest, base)
++        self.assertTrue(unmatched["evaluated"])
++        self.assertTrue(unmatched["passed"])
++        self.assertIsNone(unmatched["candidateIdentityMatched"])
++        self.assertEqual(unmatched["candidateIdentityStatus"],
++                         "missing_expected_identity")
++        self.assertFalse(unmatched["candidateIdentityEligibleForRelease"])
++        self.assertFalse(unmatched["releaseEligible"])
++        self.assertFalse(unmatched["fullEvidencePass"])
++        self.assertFalse(unmatched["activationAllowed"])
++        result = _evaluate_weekly(manifest, base, expected=identity)
++        self.assertTrue(result["evaluated"])
++        self.assertTrue(result["passed"])
++        self.assertTrue(result["candidateIdentityMatched"])
++        self.assertEqual(result["candidateIdentityStatus"], "matched")
++        self.assertTrue(result["candidateIdentityEligibleForRelease"])
++        self.assertEqual(result["candidateIdentityFitRelation"],
++                         "same_fit_exact_identity")
++        self.assertEqual(result["candidateIdentityMismatchFields"], [])
++        self.assertFalse(result["candidateIdentityPriorFrozenFit"])
++        binding = result["candidateIdentityBinding"]
++        self.assertEqual(binding["expectedCandidateIdentitySha256"],
++                         identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        self.assertEqual(binding["resolvedCandidateIdentitySha256"],
++                         identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        self.assertTrue(binding["resolvedCandidateIdentityFreshResolution"])
++        self.assertEqual(binding["resolvedCandidateIdentityErrors"], [])
++        self.assertIn("weekly_gate.resolve_reference_manifest",
++                      binding["resolvedCandidateIdentitySource"])
++        # Positive structural fixture stays inactive: diagnostic arithmetic
++        # never certifies full prospective evidence or release authority.
++        self.assertFalse(result["fullEvidencePass"])
++        self.assertFalse(result["verifiedProspectiveEvidence"])
++        self.assertFalse(result["activationAllowed"])
++        self.assertTrue(result["diagnosticOnly"])
++        self.assertFalse(result["releaseEligible"])
++
++    # ------------------------------------------------------------------
++    # 3. Unbound export / manifest / row tampering is rejected
++    def test_weekly_export_unbound_or_tampered_rejected(self):
++        identity = _build_identity()
++        base, _fixture, unbound = self._weekly_for(
++            "unbound", identity, bind_export=False)
++        result = _evaluate_weekly(unbound, base, expected=identity)
++        self.assertFalse(result["candidateIdentityMatched"])
++        self.assertEqual(result["candidateIdentityStatus"],
++                         "unresolved_weekly_identity")
++        self.assertFalse(result["candidateIdentityEligibleForRelease"])
++        errors = result["candidateIdentityBinding"][
++            "resolvedCandidateIdentityErrors"]
++        self.assertIn("weekly_export_not_bound_to_candidate_identity", errors)
++        # Manifest candidate header tamper: identity declares {"pts": 1.0}
++        # scoring weights but the manifest candidate header claims {"pts": 2.0}.
++        base, _fixture, header_tampered = self._weekly_for(
++            "header", identity,
++            candidate_overrides={"scoringWeights": {"pts": 2.0}})
++        result = _evaluate_weekly(header_tampered, base, expected=identity)
++        self.assertFalse(result["candidateIdentityMatched"])
++        errors = result["candidateIdentityBinding"][
++            "resolvedCandidateIdentityErrors"]
++        self.assertIn("weekly_manifest_identity_scoringWeights_mismatch",
++                      errors)
++        # Export header carries a different hash for the same identity.
++        base, _fixture, export_tampered = self._weekly_for(
++            "export", identity,
++            export_overrides={"weightsSha256": "f" * 64})
++        result = _evaluate_weekly(export_tampered, base, expected=identity)
++        self.assertEqual(result["candidateIdentityStatus"],
++                         "unresolved_weekly_identity")
++        errors = result["candidateIdentityBinding"][
++            "resolvedCandidateIdentityErrors"]
++        self.assertIn("weekly_export_identity_weightsSha256_mismatch", errors)
++        # One row tampered with a different fit hash.
++        base, _fixture, row_tampered = self._weekly_for(
++            "row", identity, row_overrides={"fitIdentitySha256": "e" * 64})
++        result = _evaluate_weekly(row_tampered, base, expected=identity)
++        self.assertEqual(result["candidateIdentityStatus"],
++                         "unresolved_weekly_identity")
++        errors = result["candidateIdentityBinding"][
++            "resolvedCandidateIdentityErrors"]
++        self.assertTrue(any(
++            "weekly_export_row_identity_fitIdentitySha256_mismatch" in item
++            for item in errors), errors)
++        # Reference manifest without candidateIdentity cannot bind.
++        base, _fixture, no_identity = self._weekly_for(
++            "no-identity", identity, include_identity_in_manifest=False)
++        result = _evaluate_weekly(no_identity, base, expected=identity)
++        self.assertFalse(result["candidateIdentityMatched"])
++        self.assertTrue(result["candidateIdentityBinding"][
++            "resolvedCandidateIdentityErrors"])
++        self.assertFalse(result["candidateIdentityEligibleForRelease"])
++
++    # ------------------------------------------------------------------
++    # 4. Equal human-readable IDs with mismatched identity components
++    def test_equal_labels_mismatched_identity_fields_ineligible(self):
++        expected = _build_identity()
++        two_expected = _build_identity(
++            component_ids=("baseline", "c2"),
++            weights={"baseline": 0.5, "c2": 0.5})
++
++        def check(name, resolved, expected_identity, relation, fields,
++                  *, fixture_scoring=None, prior=False):
++            base, _fixture, manifest = self._weekly_for(
++                name, resolved, fixture_scoring=fixture_scoring)
++            result = _evaluate_weekly(
++                manifest, base, expected=expected_identity)
++            self.assertTrue(result["evaluated"], name)
++            self.assertTrue(result["passed"], name)
++            self.assertFalse(result["candidateIdentityMatched"], name)
++            self.assertEqual(result["candidateIdentityStatus"], "mismatch",
++                             name)
++            self.assertFalse(result["candidateIdentityEligibleForRelease"],
++                             name)
++            self.assertEqual(result["candidateIdentityFitRelation"],
++                             relation, name)
++            self.assertEqual(result["candidateIdentityPriorFrozenFit"],
++                             prior, name)
++            self.assertFalse(result["releaseEligible"], name)
++            self.assertFalse(result["activationAllowed"], name)
++            for field in fields:
++                self.assertIn(field,
++                              result["candidateIdentityMismatchFields"],
++                              f"{name}:{field}")
++            binding = result["candidateIdentityBinding"]
++            self.assertEqual(binding["resolvedCandidateIdentitySha256"],
++                             resolved[mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++                             name)
++            self.assertEqual(binding["expectedCandidateIdentitySha256"],
++                             expected_identity[
++                                 mci.CANDIDATE_IDENTITY_DIGEST_FIELD], name)
++            return result
++
++        # Same readable labels but a different weight vector.
++        changed_weights = _rebuild_identity(
++            two_expected, weights={"baseline": 0.4, "c2": 0.6})
++        check("weights", changed_weights, two_expected,
++              "alternate_arm_ineligible",
++              ("weights", "weightsSha256", "artifactSha256",
++               "candidateIdentitySha256"))
++        # Same labels + weights but a different fit identity hash.
++        check("fit-hash", _rebuild_identity(
++            expected, fit_identity_sha256="e" * 64), expected,
++            "different_fit_ineligible",
++            ("fitIdentitySha256", "artifactSha256",
++             "candidateIdentitySha256"))
++        # Same labels, different candidateVersion.
++        check("version", _rebuild_identity(
++            expected, candidate_version="v2"), expected,
++            "candidate_label_mismatch_ineligible",
++            ("candidateVersion", "artifactSha256",
++             "candidateIdentitySha256"))
++        # Weekly evidence scored under a different scoring version.
++        check("scoring-version", _rebuild_identity(
++            expected, scoring_version="s2"), expected,
++            "scoring_mismatch_ineligible",
++            ("scoringVersion", "scoringIdentitySha256"),
++            fixture_scoring={"scoring_version": "s2",
++                             "scoring_weights": {"pts": 1.0}})
++        # Different scoring weights under the same scoring version.
++        check("scoring-weights", _rebuild_identity(
++            expected, scoring_weights={"pts": 2.0}), expected,
++            "scoring_mismatch_ineligible",
++            ("scoringWeights", "scoringWeightsSha256",
++             "scoringIdentitySha256"),
++            fixture_scoring={"scoring_version": "s1",
++                             "scoring_weights": {"pts": 2.0}})
++        # Alternate arm / pipeline version.
++        check("arm", _rebuild_identity(
++            expected, pipeline_version="other-pipeline"), expected,
++            "alternate_arm_ineligible",
++            ("pipelineVersion", "modelArm", "artifactSha256",
++             "candidateIdentitySha256"))
++        # Genuine prior frozen fit: earlier fit cutoff + different fit hash.
++        check("prior-fit", _rebuild_identity(
++            expected, fit_identity_sha256="e" * 64,
++            fit_information_cutoff="2026-11-01T00:00:00+00:00"), expected,
++            "prior_frozen_fit_ineligible",
++            ("fitInformationCutoff", "fitIdentitySha256", "artifactSha256",
++             "candidateIdentitySha256"), prior=True)
++        # Exact matching identity: structurally eligible, still inactive.
++        base, _fixture, match_manifest = self._weekly_for("exact", expected)
++        matched = _evaluate_weekly(match_manifest, base, expected=expected)
++        self.assertTrue(matched["candidateIdentityMatched"])
++        self.assertEqual(matched["candidateIdentityStatus"], "matched")
++        self.assertTrue(matched["candidateIdentityEligibleForRelease"])
++        self.assertFalse(matched["fullEvidencePass"])
++        self.assertFalse(matched["activationAllowed"])
++
++    # ------------------------------------------------------------------
++    # 5. Fresh resolver identity vs caller labels / copied summary digest
++    def test_fresh_resolver_identity_ignores_caller_labels_and_digest(self):
++        expected = _build_identity()
++        other = _build_identity(candidate_version="v2",
++                                fit_identity_sha256="e" * 64)
++        other_base, _f, other_manifest = self._weekly_for("other", other)
++        match_base, _f, match_manifest = self._weekly_for("match", expected)
++        other_summary = _evaluate_weekly(other_manifest, other_base)
++        match_summary = _evaluate_weekly(match_manifest, match_base)
++        # Caller labels / digests copied into the summary cannot override the
++        # fresh resolution of the embedded manifest/export.
++        forged = copy.deepcopy(other_summary)
++        forged["resolvedCandidateIdentity"] = expected
++        forged["candidateIdentity"] = expected
++        forged["candidateVersion"] = expected["candidateVersion"]
++        forged[mci.CANDIDATE_IDENTITY_DIGEST_FIELD] = expected[
++            mci.CANDIDATE_IDENTITY_DIGEST_FIELD]
++        forged["binding"] = copy.deepcopy(forged["binding"])
++        forged["binding"]["candidateIdentitySha256"] = expected[
++            mci.CANDIDATE_IDENTITY_DIGEST_FIELD]
++        forged["binding"]["candidateVersion"] = expected["candidateVersion"]
++        binding = mci.evaluate_weekly_candidate_binding(
++            forged, expected_candidate_identity=expected,
++            evidence_kind="synthetic_fixture")
++        self.assertFalse(binding["candidateIdentityMatched"])
++        self.assertEqual(binding["identityStatus"], "mismatch")
++        self.assertEqual(binding["resolvedCandidateIdentitySha256"],
++                         other[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        self.assertFalse(binding["identityEligibleForRelease"])
++        # D04b validator seam: the fresh identity returned by the canonical
++        # summary validator is authoritative over summary labels/digests.
++        mismatch_via_validator = mci.evaluate_weekly_candidate_binding(
++            match_summary, expected_candidate_identity=expected,
++            evidence_kind="synthetic_fixture",
++            summary_validation={
++                "valid": True, "realFullPass": True,
++                "resolvedCandidateIdentity": other,
++                "resolvedCandidateIdentitySha256": other[
++                    mci.CANDIDATE_IDENTITY_DIGEST_FIELD]})
++        self.assertFalse(mismatch_via_validator["candidateIdentityMatched"])
++        self.assertEqual(mismatch_via_validator["identityStatus"], "mismatch")
++        self.assertIn("validate_weekly_gate_summary",
++                      mismatch_via_validator[
++                          "resolvedCandidateIdentitySource"])
++        matched_via_validator = mci.evaluate_weekly_candidate_binding(
++            other_summary, expected_candidate_identity=expected,
++            evidence_kind="synthetic_fixture",
++            summary_validation={
++                "valid": True, "realFullPass": True,
++                "resolvedCandidateIdentity": expected,
++                "resolvedCandidateIdentitySha256": expected[
++                    mci.CANDIDATE_IDENTITY_DIGEST_FIELD]})
++        self.assertTrue(matched_via_validator["candidateIdentityMatched"])
++        self.assertEqual(matched_via_validator["identityStatus"], "matched")
++        # Validator identity with a mismatched declared digest is rejected.
++        bad_digest = mci.evaluate_weekly_candidate_binding(
++            match_summary, expected_candidate_identity=expected,
++            evidence_kind="synthetic_fixture",
++            summary_validation={
++                "valid": True, "realFullPass": True,
++                "resolvedCandidateIdentity": expected,
++                "resolvedCandidateIdentitySha256": "0" * 64})
++        self.assertFalse(bad_digest["candidateIdentityMatched"])
++        self.assertEqual(bad_digest["identityStatus"],
++                         "unresolved_weekly_identity")
++        self.assertFalse(bad_digest["identityEligibleForRelease"])
++        self.assertTrue(any("weekly_validator_identity_invalid" in err
++                            for err in bad_digest[
++                                "resolvedCandidateIdentityErrors"]))
++        # Tampered manifest digest in the summary binding fails re-resolution.
++        tampered_summary = copy.deepcopy(match_summary)
++        tampered_summary["binding"]["manifestCanonicalSha256"] = "0" * 64
++        tampered = mci.evaluate_weekly_candidate_binding(
++            tampered_summary, expected_candidate_identity=expected,
++            evidence_kind="synthetic_fixture")
++        self.assertFalse(tampered["candidateIdentityMatched"])
++        self.assertIn("weekly_summary_manifest_digest_mismatch",
++                      tampered["resolvedCandidateIdentityErrors"])
++
++    # ------------------------------------------------------------------
++    # 6. Both activation evaluators accept/pass the expected identity
++    def test_activation_evaluators_diagnostic_identity_fields(self):
++        from .test_ml_release_gates_b05 import (
++            _build_real_gate_dataset, _gate_cases_for_split)
++        _c, _o, _s, split_manifest = _build_real_gate_dataset(
++            development_weeks=8, development_outcomes=40,
++            confirmation_outcomes=20, holdout_outcomes=20)
++        dev = _gate_cases_for_split(split_manifest, "development")
++        conf = _gate_cases_for_split(split_manifest, "confirmation")
++        hold = _gate_cases_for_split(split_manifest, "untouched_holdout")
++        expected = _build_identity()
++        other = _build_identity(candidate_version="v2",
++                                fit_identity_sha256="e" * 64)
++        base, _f, manifest = self._weekly_for("expected", expected)
++        weekly_match = _evaluate_weekly(manifest, base, expected=expected)
++        base_other, _f2, manifest_other = self._weekly_for("other", other)
++        weekly_mismatch = _evaluate_weekly(
++            manifest_other, base_other, expected=expected)
++        self.assertTrue(weekly_match["candidateIdentityMatched"])
++        self.assertFalse(weekly_mismatch["candidateIdentityMatched"])
++        weights = {"baseline": 0.0, "good": 1.0}
++
++        def run_legacy(weekly, expected_identity=expected):
++            return me.evaluate_activation_candidate(
++                dev, conf, weights, component_ids=["baseline", "good"],
++                baseline_component_id="baseline",
++                evidence_kind="synthetic_fixture",
++                untouched_holdout_cases=hold,
++                best_single_fit_component="good",
++                bootstrap_replicates=50, bootstrap_seed=20261220,
++                split_manifest=split_manifest,
++                weekly_lock_in_result=weekly,
++                expected_candidate_identity=expected_identity)
++
++        def run_a10b(weekly, expected_identity=expected):
++            return a10b.evaluate_candidate_a10b(
++                dev, conf, weights, component_ids=["baseline", "good"],
++                baseline_component_id="baseline",
++                evidence_kind="synthetic_fixture",
++                untouched_holdout_cases=hold,
++                best_single_fit_component="good",
++                bootstrap_replicates=50, bootstrap_seed=20261220,
++                split_manifest=split_manifest,
++                weekly_lock_in_result=weekly,
++                expected_candidate_identity=expected_identity)
++
++        for label, runner in (("legacy", run_legacy), ("a10b", run_a10b)):
++            matched = runner(weekly_match)
++            self.assertEqual(matched["candidateIdentity"], expected, label)
++            self.assertEqual(matched["candidateIdentitySha256"],
++                             expected[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++            self.assertTrue(matched["weeklyCandidateIdentityMatched"], label)
++            self.assertEqual(matched["weeklyCandidateIdentityStatus"],
++                             "matched", label)
++            self.assertTrue(
++                matched["weeklyCandidateIdentityEligibleForRelease"], label)
++            self.assertEqual(matched["weeklyCandidateIdentityFitRelation"],
++                             "same_fit_exact_identity", label)
++            self.assertFalse(matched["activationAllowed"], label)
++            self.assertFalse(matched["savedWeeklyLockInGatePass"], label)
++            self.assertFalse(matched["weeklyLockInFullEvidencePass"], label)
++            self.assertEqual(matched["defaultModelUnchanged"], True, label)
++            mismatched = runner(weekly_mismatch)
++            self.assertFalse(
++                mismatched["weeklyCandidateIdentityMatched"], label)
++            self.assertEqual(mismatched["weeklyCandidateIdentityStatus"],
++                             "mismatch", label)
++            self.assertFalse(
++                mismatched["weeklyCandidateIdentityEligibleForRelease"], label)
++            self.assertEqual(
++                mismatched["weeklyCandidateIdentityFitRelation"],
++                "different_fit_ineligible", label)
++            self.assertFalse(mismatched["activationAllowed"], label)
++            self.assertIn("candidateVersion",
++                          mismatched["weeklyCandidateIdentityMismatchFields"])
++            missing = runner(weekly_match, expected_identity=None)
++            self.assertFalse(
++                missing["weeklyCandidateIdentityEligibleForRelease"], label)
++            self.assertEqual(missing["weeklyCandidateIdentityStatus"],
++                             "missing_expected_identity", label)
++            self.assertIsNone(missing["weeklyCandidateIdentityMatched"], label)
++            self.assertFalse(missing["activationAllowed"], label)
++
++    # ------------------------------------------------------------------
++    # 7. Real-evidence branch: prior-fit / mismatched identity blocks release
++    def test_activation_evaluators_block_real_weekly_identity_mismatch(self):
++        from .test_ml_release_gates_b05 import (
++            _build_real_gate_dataset, _gate_cases_for_split,
++            _provenance_with_grid)
++        _c, _o, _s, split_manifest = _build_real_gate_dataset()
++        dev = _gate_cases_for_split(split_manifest, "development")
++        conf = _gate_cases_for_split(split_manifest, "confirmation")
++        hold = _gate_cases_for_split(split_manifest, "untouched_holdout")
++        expected = _build_identity()
++        prior_fit = _rebuild_identity(
++            expected, fit_identity_sha256="e" * 64,
++            fit_information_cutoff="2026-11-01T00:00:00+00:00")
++        weekly = {
++            "evaluated": True, "pending": False, "passed": True,
++            "partial": False, "fullEvidencePass": True,
++            "verifiedProspectiveEvidence": True,
++            "verificationRequired": True, "diagnosticOnly": False,
++            "realEvidenceBound": True, "authoritativeEligible": True,
++            "evidenceKind": "real",
++            "gatePolicyVersion": me.GATE_POLICY_VERSION,
++            "gateCriteriaSha256": me.FROZEN_GATE_CRITERIA_SHA256,
++            "activationAllowed": False, "usableSavedEvents": 3,
++        }
++        verifier = lambda binding, context=None: {"verified": True}
++        validation = {
++            "valid": True, "bindingPresent": True, "realFullPass": True,
++            "resolvedCandidateIdentity": prior_fit,
++            "resolvedCandidateIdentitySha256": prior_fit[
++                mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++        }
++        weights = {"baseline": 0.0, "good": 1.0}
++        with mock.patch.object(
++                wg, "validate_weekly_gate_summary",
++                lambda summary, **kwargs: dict(validation)):
++            a10b_result = a10b.evaluate_candidate_a10b(
++                dev, conf, weights, component_ids=["baseline", "good"],
++                baseline_component_id="baseline", evidence_kind="real",
++                source_verifier=verifier, untouched_holdout_cases=hold,
++                best_single_fit_component="good",
++                bootstrap_replicates=2000, bootstrap_seed=20261220,
++                threshold_provenance_by_block=_provenance_with_grid(),
++                split_manifest=split_manifest,
++                weekly_lock_in_result=copy.deepcopy(weekly),
++                expected_candidate_identity=expected)
++            legacy_result = me.evaluate_activation_candidate(
++                dev, conf, weights, component_ids=["baseline", "good"],
++                baseline_component_id="baseline", evidence_kind="real",
++                source_verifier=verifier, untouched_holdout_cases=hold,
++                best_single_fit_component="good",
++                bootstrap_replicates=2000, bootstrap_seed=20261220,
++                split_manifest=split_manifest,
++                weekly_lock_in_result=copy.deepcopy(weekly),
++                expected_candidate_identity=expected)
++        for label, result in (("a10b", a10b_result),
++                              ("legacy", legacy_result)):
++            self.assertEqual(
++                result["activationStatus"],
++                "experimental_ineligible_weekly_candidate_identity", label)
++            self.assertFalse(result["activationAllowed"], label)
++            self.assertFalse(result["savedWeeklyLockInGatePass"], label)
++            self.assertFalse(result["weeklyLockInFullEvidencePass"], label)
++            self.assertFalse(result["weeklyCandidateIdentityMatched"], label)
++            self.assertFalse(
++                result["weeklyCandidateIdentityEligibleForRelease"], label)
++            self.assertEqual(result["weeklyCandidateIdentityStatus"],
++                             "mismatch", label)
++            self.assertEqual(result["weeklyCandidateIdentityFitRelation"],
++                             "prior_frozen_fit_ineligible", label)
++            self.assertTrue(
++                result["weeklyCandidateIdentityPriorFrozenFit"], label)
++            self.assertIn("fitInformationCutoff",
++                          result["weeklyCandidateIdentityMismatchFields"],
++                          label)
++            self.assertEqual(result["candidateIdentitySha256"],
++                             expected[mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++                             label)
++            self.assertIn("ineligible",
++                          result["activationReason"].lower(), label)
++
++    # ------------------------------------------------------------------
++    # 8. Trusted game-level workflows derive + pass the same identity
++    def test_pipelines_derive_identity_and_bind_weekly_evidence(self):
++        legacy_again = me.run_package_pipeline(
++            copy.deepcopy(self.legacy_package), bootstrap_replicates=30,
++            created_utc="2026-12-22T00:00:00Z")
++        legacy_identity = legacy_again["candidateIdentity"]
++        self.assertEqual(
++            legacy_identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++            self.legacy_identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        self.assertEqual(legacy_again["candidateIdentitySha256"],
++                         self.legacy_identity[
++                             mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        # Legacy fit cutoffs are date-only inclusive values.  A weekly
++        # manifest must use a timestamp cutoff, so weekly evidence for the
++        # same labels/fit hash at the same-day timestamp is still ineligible
++        # (exact identity comparison, never silently relaxed).
++        legacy_other_ts = _rebuild_identity(
++            legacy_identity, fit_identity_sha256="e" * 64,
++            fit_information_cutoff=(
++                legacy_identity["fitInformationCutoff"]
++                + "T23:59:59.999999+00:00"))
++        base = self._dir("legacy-mismatch")
++        fixture = _write_weekly_fixture(
++            base, scoring_version=legacy_identity["scoringVersion"],
++            scoring_weights=legacy_identity["scoringWeights"])
++        manifest = _weekly_manifest(fixture, legacy_other_ts)
++        package = copy.deepcopy(self.legacy_package)
++        package["_weeklyLockInBaseDir"] = str(base)
++        out = self._dir("legacy-mismatch-meta")
++        result = me.run_package_pipeline(
++            package, bootstrap_replicates=30,
++            created_utc="2026-12-22T00:00:00Z", metadata_output=out,
++            weekly_lock_in_events=manifest)
++        activation = result["activation"]
++        self.assertFalse(activation["weeklyCandidateIdentityMatched"])
++        self.assertEqual(activation["weeklyCandidateIdentityStatus"], "mismatch")
++        self.assertFalse(
++            activation["weeklyCandidateIdentityEligibleForRelease"])
++        self.assertEqual(activation["weeklyCandidateIdentityFitRelation"],
++                         "different_fit_ineligible")
++        self.assertIn("fitInformationCutoff",
++                      activation["weeklyCandidateIdentityMismatchFields"])
++        self.assertFalse(activation["activationAllowed"])
++        self.assertEqual(result["candidateIdentitySha256"],
++                         legacy_identity[
++                             mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        loaded = me.load_ensemble_metadata(
++            out, expected_candidate_identity=legacy_identity)
++        loaded_binding = loaded["weeklyCandidateIdentityBinding"]
++        self.assertFalse(loaded_binding["candidateIdentityMatched"])
++        self.assertEqual(loaded_binding["identityStatus"], "mismatch")
++        a10b_again = a10b.run_package_pipeline(
++            copy.deepcopy(self.a10b_package), bootstrap_replicates=20,
++            created_utc="2026-12-22T00:00:00Z")
++        a10b_identity = a10b_again["candidateIdentity"]
++        self.assertEqual(
++            a10b_identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++            self.a10b_identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        a10b_other = _rebuild_identity(
++            a10b_identity, fit_identity_sha256="e" * 64)
++        for label, identity, expect_match in (
++                ("match", a10b_identity, True),
++                ("mismatch", a10b_other, False)):
++            base = self._dir(f"a10b-{label}")
++            fixture = _write_weekly_fixture(
++                base, scoring_version=identity["scoringVersion"],
++                scoring_weights=identity["scoringWeights"])
++            manifest = _weekly_manifest(fixture, identity)
++            out = self._dir(f"a10b-{label}-meta")
++            result = a10b.run_package_pipeline(
++                copy.deepcopy(self.a10b_package),
++                bootstrap_replicates=20,
++                created_utc="2026-12-22T00:00:00Z", metadata_output=out,
++                weekly_lock_in_events=manifest, base_dir=str(base))
++            activation = result["activation"]
++            self.assertEqual(activation["weeklyCandidateIdentityMatched"],
++                             expect_match, f"a10b:{label}")
++            self.assertEqual(activation["weeklyCandidateIdentityStatus"],
++                             "matched" if expect_match else "mismatch",
++                             f"a10b:{label}")
++            self.assertEqual(
++                activation["weeklyCandidateIdentityEligibleForRelease"],
++                expect_match, f"a10b:{label}")
++            self.assertFalse(activation["activationAllowed"],
++                             f"a10b:{label}")
++            self.assertFalse(activation["savedWeeklyLockInGatePass"])
++            self.assertEqual(result["candidateIdentitySha256"],
++                             a10b_identity[
++                                 mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++            loaded = me.load_ensemble_metadata(
++                out, expected_candidate_identity=a10b_identity)
++            self.assertEqual(loaded["candidateIdentity"][
++                mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++                a10b_identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++            self.assertIs(
++                loaded["weeklyCandidateIdentityBinding"][
++                    "candidateIdentityMatched"], expect_match)
++
++    # ------------------------------------------------------------------
++    # 9. Metadata persistence identity binding, tamper and legacy artifacts
++    def test_metadata_identity_persistence_tamper_and_legacy_artifact(self):
++        identity = self.a10b_identity
++        payload_base = self.a10b_payload
++        meta_dir_base = self.a10b_meta
++        other = _rebuild_identity(identity, fit_identity_sha256="e" * 64)
++        common = {
++            "scoring_version": identity["scoringVersion"],
++            "scoring_weights": identity["scoringWeights"],
++            "component_ids": identity["componentIds"],
++            "training_cutoff": identity["fitInformationCutoff"],
++            "evidence_kind": "synthetic_fixture",
++            "created_utc": "2026-12-22T00:00:00Z",
++        }
++        loaded = me.load_ensemble_metadata(
++            meta_dir_base, expected_candidate_identity=identity)
++        self.assertEqual(
++            loaded["candidateIdentity"][
++                mci.CANDIDATE_IDENTITY_DIGEST_FIELD],
++            identity[mci.CANDIDATE_IDENTITY_DIGEST_FIELD])
++        with self.assertRaisesRegex(
++                ValueError, "disagrees with expected candidate identity"):
++            me.load_ensemble_metadata(
++                meta_dir_base, expected_candidate_identity=other)
++        with self.assertRaisesRegex(ValueError, "identityVersion"):
++            me.load_ensemble_metadata(
++                meta_dir_base, expected_candidate_identity={"bad": 1})
++        with self.assertRaisesRegex(
++                ValueError, "disagrees with expected candidate identity"):
++            me.save_ensemble_metadata(
++                self._dir("save-other"), copy.deepcopy(payload_base),
++                expected_candidate_identity=other, **common)
++        saved = me.save_ensemble_metadata(
++            self._dir("save-match"), copy.deepcopy(payload_base),
++            expected_candidate_identity=identity, **common)
++        self.assertIn("payload.json", saved["files"])
++        base, _fixture, manifest_other = self._weekly_for(
++            "meta-other", other)
++        weekly_mismatch = _evaluate_weekly(
++            manifest_other, base, expected=identity)
++        self.assertFalse(weekly_mismatch["candidateIdentityMatched"])
++        authority = copy.deepcopy(payload_base)
++        authority["weeklyLockIn"] = copy.deepcopy(weekly_mismatch)
++        authority["savedWeeklyLockInGatePass"] = True
++        with self.assertRaisesRegex(
++                ValueError, "weekly_candidate_identity_mismatch"):
++            me.save_ensemble_metadata(
++                self._dir("save-authority"), authority,
++                expected_candidate_identity=identity, **common)
++        diagnostic = copy.deepcopy(payload_base)
++        diagnostic["weeklyLockIn"] = copy.deepcopy(weekly_mismatch)
++        diagnostic["activationAllowed"] = False
++        meta_dir = self._dir("save-diagnostic")
++        me.save_ensemble_metadata(
++            meta_dir, diagnostic, expected_candidate_identity=identity,
++            **common)
++        saved_payload = json.loads(
++            (meta_dir / "payload.json").read_text(encoding="utf-8"))
++        self.assertFalse(saved_payload["weeklyCandidateIdentityMatched"])
++        self.assertEqual(saved_payload["weeklyCandidateIdentityStatus"],
++                         "mismatch")
++        self.assertFalse(
++            saved_payload["weeklyCandidateIdentityEligibleForRelease"])
++        self.assertFalse(saved_payload["activationAllowed"])
++        self.assertFalse(saved_payload["savedWeeklyLockInGatePass"])
++        self.assertFalse(saved_payload["weeklyLockInFullEvidencePass"])
++        diagnostic_loaded = me.load_ensemble_metadata(
++            meta_dir, expected_candidate_identity=identity)
++        self.assertFalse(diagnostic_loaded[
++            "weeklyCandidateIdentityBinding"]["candidateIdentityMatched"])
++        self.assertFalse(diagnostic_loaded["payload"]["activationAllowed"])
++        # Older artifacts without candidateIdentity stay readable unbound,
++        # but cannot be loaded against an expected identity.
++        old_payload = copy.deepcopy(payload_base)
++        for key in list(old_payload):
++            if key.startswith("weeklyCandidateIdentity") \
++                    or key == "candidateIdentity":
++                del old_payload[key]
++        old_dir = self._dir("legacy-artifact")
++        me.save_ensemble_metadata(old_dir, old_payload, **common)
++        old_loaded = me.load_ensemble_metadata(old_dir)
++        self.assertIsNone(old_loaded.get("candidateIdentity"))
++        with self.assertRaisesRegex(
++                ValueError, "lacks candidateIdentity required"):
++            me.load_ensemble_metadata(
++                old_dir, expected_candidate_identity=identity)
++        # Tampered compact candidateIdentity digest fails load.
++        tampered_payload = copy.deepcopy(payload_base)
++        tampered_payload["candidateIdentity"][
++            mci.CANDIDATE_IDENTITY_DIGEST_FIELD] = "0" * 64
++        tampered_dir = self._dir("tampered-digest")
++        mr.save_artifact(
++            tampered_dir, tampered_payload,
++            candidate_id="part2-task8_distribution_ensemble",
++            candidate_version=me.ENSEMBLE_VERSION,
++            training_cutoff=identity["fitInformationCutoff"],
++            fit_manifest=tampered_payload["fitManifest"],
++            source_versions={"evidenceKind": "synthetic_fixture"},
++            scoring_version=identity["scoringVersion"])
++        with self.assertRaisesRegex(
++                ValueError, "metadata_candidate_identity_sha_mismatch"):
++            me.load_ensemble_metadata(tampered_dir)
++        # Tampered fit identity in weights disagrees with the compact digest.
++        tampered_fit = copy.deepcopy(payload_base)
++        tampered_fit["weights"] = copy.deepcopy(tampered_fit["weights"])
++        tampered_fit["weights"]["fitIdentity"] = {
++            "fitIdentitySha256": "f" * 64}
++        fit_dir = self._dir("tampered-fit")
++        mr.save_artifact(
++            fit_dir, tampered_fit,
++            candidate_id="part2-task8_distribution_ensemble",
++            candidate_version=me.ENSEMBLE_VERSION,
++            training_cutoff=identity["fitInformationCutoff"],
++            fit_manifest=tampered_fit["fitManifest"],
++            source_versions={"evidenceKind": "synthetic_fixture"},
++            scoring_version=identity["scoringVersion"])
++        with self.assertRaisesRegex(ValueError, "candidate identity"):
++            me.load_ensemble_metadata(fit_dir)
++
++
++if __name__ == "__main__":
++    unittest.main()

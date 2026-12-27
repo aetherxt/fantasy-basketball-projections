@@ -1,0 +1,2762 @@
+--- a/fantasy_projections/lock_in.py
++++ b/fantasy_projections/lock_in.py
+@@ -24,6 +24,7 @@
+ import numpy as np
+ 
+ from . import final_resolution, game_sets, prospective_sample, weekly
++from . import snapshot_identity
+ from .model import score
+ from .service import unpack
+ 
+@@ -5042,34 +5043,54 @@
+ # Snapshot revision selection and immutable decision storage
+ 
+ 
++def _entry_from_identity(identity, selection=None):
++    """Build the Lock-In snapshot entry from one canonical identity."""
++    snapshot = identity["payload"]
++    payload_issued = (snapshot.get("issuedAt")
++                      if isinstance(snapshot, dict) else None)
++    resolution = (selection or {}).get("resolution")
++    return {
++        "rowIssued": identity["representativeStoredIssued"],
++        "rowIssuedCanonical": identity["issuedAt"],
++        "payloadIssued": payload_issued,
++        "issuedAt": identity["issuedAt"],
++        "snapshot": snapshot,
++        "storedKeys": list(identity.get("storedKeys") or []),
++        "equivalentStoredKeys": list(
++            identity.get("equivalentStoredKeys") or []),
++        "resolvedByPublicationIdentity": bool(
++            identity.get("resolvedByPublicationIdentity")),
++        "rowPayloadTimestampConflictResolved": bool(
++            identity.get("rowPayloadTimestampConflictResolved")),
++        "resolution": resolution,
++        "labels": list(identity.get("labels") or []),
++        "skipped": list((selection or {}).get("skipped") or []),
++    }
++
++
+ def _snapshots(db, league, roster):
+-    rows = db.execute(
+-        "SELECT issued, body FROM snapshots WHERE league=? AND roster=?",
+-        (str(league), str(roster)),
+-    ).fetchall()
++    resolution = snapshot_identity.resolve_snapshot_rows(
++        db, league=str(league), roster=str(roster))
+     result = []
+-    for row_issued, body in rows:
+-        snapshot = unpack(body)
+-        row_norm = _norm_ts(str(row_issued), "snapshot issued")
+-        payload_raw = snapshot.get("issuedAt")
+-        payload_norm = (
+-            _norm_ts(payload_raw, "snapshot issuedAt") if payload_raw else None
+-        )
+-        canonical = payload_norm or row_norm
+-        result.append({
+-            "rowIssued": row_norm,
+-            "payloadIssued": payload_norm,
+-            "issuedAt": canonical,
+-            "snapshot": snapshot,
+-        })
++    for identity in resolution["identities"]:
++        selection = {"resolution": snapshot_identity._resolution_metadata(
++            identity, purpose="lock_in_snapshot_list", basis="implicit_latest",
++            status="available", requested=None, cutoff=None, fallback=False,
++            fallback_reason=None, skipped=(), labels=identity.get("labels") or ())}
++        result.append(_entry_from_identity(identity, selection))
+     return result
+ 
+ 
+ def _snapshot_matches_issued(entry, target):
+-    keys = {entry["rowIssued"], entry["issuedAt"]}
+-    if entry["payloadIssued"]:
+-        keys.add(entry["payloadIssued"])
+-    return target in keys
++    try:
++        target_norm = _parse_ts(str(target), "issuedAt").isoformat()
++    except ValueError:
++        return False
++    keys = {
++        item for item in (
++            entry.get("rowIssued"), entry.get("rowIssuedCanonical"),
++            entry.get("issuedAt")) if item}
++    return target_norm in keys
+ 
+ 
+ def _revision_expired_evidence(db, league, roster, target):
+@@ -5109,24 +5130,41 @@
+ 
+ 
+ def _select_snapshot(db, league, roster, decision_dt, forecast_issued_at):
+-    entries = _snapshots(db, league, roster)
++    """Select one canonical snapshot identity for record or replay.
++
++    Explicit ``forecastIssuedAt`` requests and implicit latest-at-decision
++    selection pass the same identity eligibility/conflict rules.  Explicit
++    requests never fall back to a different instant; implicit selection may
++    fall back to an older valid identity with an explicit resolution label.
++    """
++    resolution = snapshot_identity.resolve_snapshot_rows(
++        db, league=str(league), roster=str(roster))
+     if forecast_issued_at is not None:
+         requested_dt = _parse_ts(forecast_issued_at, "forecastIssuedAt")
+         requested = requested_dt.isoformat()
+-        for entry in entries:
+-            if _snapshot_matches_issued(entry, requested):
+-                if requested_dt > decision_dt:
+-                    raise ValueError(
+-                        "forecastIssuedAt cannot be after decisionAt; "
+-                        "a later forecast cannot be used"
+-                    )
+-                return entry
++        selection = snapshot_identity.select_snapshot(
++            resolution, requested_issued_at=requested_dt,
++            allow_fallback=False, purpose="lock_in_explicit_record")
++        if selection["available"]:
++            if requested_dt > decision_dt:
++                raise ValueError(
++                    "forecastIssuedAt cannot be after decisionAt; "
++                    "a later forecast cannot be used"
++                )
++            return _entry_from_identity(selection["identity"], selection)
++        if selection["status"] in ("unavailable_conflict",
++                                   "unavailable_ineligible"):
++            raise snapshot_identity.selection_error(
++                selection, league=str(league), roster=str(roster))
+         if _revision_expired_evidence(db, league, roster, requested):
+             raise ForecastRevisionExpired(
+                 requested, league=str(league), roster=str(roster), operation="record",
+                 detail="explicitly requested revision is missing from retained snapshots",
+             )
+-        if any(entry["issuedAt"] > requested for entry in entries):
++        if any(identity["instant"] > requested_dt
++               for identity in resolution["identities"]) or any(
++                group["instant"] > requested_dt
++                for group in resolution["groups"]):
+             raise ForecastRevisionExpired(
+                 requested, league=str(league), roster=str(roster), operation="record",
+                 detail="explicitly requested revision is older than retained snapshots",
+@@ -5135,13 +5173,19 @@
+             f"Requested forecast revision issued at {requested} is not saved for "
+             f"league {league} roster {roster}; a later forecast is never substituted"
+         )
+-    candidates = [entry for entry in entries if entry["issuedAt"] <= decision_dt.isoformat()]
+-    if not candidates:
+-        raise LookupError(
+-            f"No saved forecast revision for league {league} roster {roster} at or "
+-            f"before decisionAt {decision_dt.isoformat()}; a later forecast is never substituted"
+-        )
+-    return max(candidates, key=lambda entry: (_parse_ts(entry["issuedAt"], "issued"), entry["issuedAt"]))
++    selection = snapshot_identity.select_snapshot(
++        resolution, as_of=decision_dt, allow_fallback=True,
++        purpose="lock_in_implicit_record")
++    if selection["available"]:
++        return _entry_from_identity(selection["identity"], selection)
++    if selection["status"] in ("unavailable_conflict",
++                               "unavailable_ineligible"):
++        raise snapshot_identity.selection_error(
++            selection, league=str(league), roster=str(roster))
++    raise LookupError(
++        f"No saved forecast revision for league {league} roster {roster} at or "
++        f"before decisionAt {decision_dt.isoformat()}; a later forecast is never substituted"
++    )
+ 
+ 
+ def _load_player_games(snapshot, player, issued_at):
+@@ -5833,6 +5877,7 @@
+     requested_forecast = None
+     if forecast_raw is not None:
+         requested_forecast = _parse_ts(forecast_raw, "forecastIssuedAt").isoformat()
++    selected_resolution = selected_entry.get("resolution") or {}
+     snapshot_selection = {
+         "mode": ("explicit_forecast_issued_at" if forecast_raw is not None
+                  else "latest_retained_at_or_before_decision"),
+@@ -5840,6 +5885,27 @@
+         "selectedForecastIssuedAt": issued_norm,
+         "selectionBoundary": decision_norm,
+         "neverSelectsLaterRevision": True,
++        "contractVersion": snapshot_identity.CONTRACT_VERSION,
++        "resolutionStatus": selected_resolution.get("status"),
++        "selectionBasis": selected_resolution.get("selectionBasis"),
++        "selectedStoredIssued": selected_resolution.get(
++            "selectedStoredIssued",
++            selected_entry.get("rowIssued")),
++        "selectedStoredKeys": selected_resolution.get(
++            "selectedStoredKeys", selected_entry.get("storedKeys") or []),
++        "equivalentStoredKeys": selected_resolution.get(
++            "equivalentStoredKeys",
++            selected_entry.get("equivalentStoredKeys") or []),
++        "fallback": bool(selected_resolution.get("fallback")),
++        "fallbackReason": selected_resolution.get("fallbackReason"),
++        "resolvedByPublicationIdentity": bool(
++            selected_resolution.get("resolvedByPublicationIdentity")),
++        "rowPayloadTimestampConflictResolved": bool(
++            selected_resolution.get(
++                "rowPayloadTimestampConflictResolved")),
++        "labels": list(selected_resolution.get("labels") or []),
++        "skippedCandidates": list(
++            selected_resolution.get("skippedCandidates") or []),
+     }
+     built = _build_decision_evidence(
+         decision_id=decision_id, decision_norm=decision_norm,
+@@ -5993,74 +6059,86 @@
+ 
+ 
+ def _snapshot_for_decision(db, decision):
+-    entries = _snapshots(db, decision["leagueId"], decision["rosterId"])
+     target = decision["forecastIssuedAt"]
+-    for entry in entries:
+-        if _snapshot_matches_issued(entry, target):
+-            snapshot = entry["snapshot"]
+-            if snapshot.get("scoringVersion") != decision["scoringVersion"]:
+-                raise ValueError(
+-                    "Saved snapshot revision scoringVersion does not match the Lock-In decision"
+-                )
+-            if (snapshot.get("modelVersion") is not None
+-                    and decision["modelVersion"] is not None
+-                    and str(snapshot.get("modelVersion")) != str(decision["modelVersion"])):
+-                raise ValueError(
+-                    "Saved snapshot revision modelVersion does not match the Lock-In decision"
+-                )
+-            weights = snapshot.get("scoringWeights")
+-            if not isinstance(weights, dict):
+-                raise ValueError(
+-                    "Saved snapshot revision has no scoringWeights for the Lock-In decision"
+-                )
+-            normalized_weights = {str(key): float(value) for key, value in weights.items()}
+-            if normalized_weights != {
+-                    str(key): float(value)
+-                    for key, value in decision["scoringWeights"].items()}:
+-                raise ValueError(
+-                    "Saved snapshot revision scoringWeights do not match the Lock-In decision"
+-                )
+-            games = _load_player_games(snapshot, decision["playerId"], target)
+-            for game_input in decision["gameInputs"]:
+-                game_id = game_input["gameId"]
+-                game = games.get(game_id)
+-                if game is None:
+-                    raise ValueError(
+-                        f"Listed game {game_id} is missing from the saved forecast revision "
+-                        f"issued at {target}"
+-                    )
+-                if game.get("forecastId") != game_input.get("forecastId"):
+-                    raise ValueError(
+-                        f"Saved forecastId for game {game_id} does not match the Lock-In decision"
+-                    )
+-                if game.get("forecastBasis") != game_input.get("forecastBasis"):
+-                    raise ValueError(
+-                        f"Saved forecastBasis for game {game_id} does not match the Lock-In decision"
+-                    )
+-                try:
+-                    game_week = int(game.get("week"))
+-                except (TypeError, ValueError) as error:
+-                    raise ValueError(
+-                        f"Saved week for game {game_id} is invalid in the forecast revision"
+-                    ) from error
+-                if game_week != int(game_input.get("week")):
+-                    raise ValueError(
+-                        f"Saved week for game {game_id} does not match the Lock-In decision"
+-                    )
+-                tipoff = game.get("tipoff")
+-                if tipoff is None:
+-                    raise ValueError(f"Saved tipoff for game {game_id} is missing")
+-                normalized_tipoff = _parse_ts(str(tipoff), f"tipoff for game {game_id}").isoformat()
+-                if normalized_tipoff != game_input.get("tipoff"):
+-                    raise ValueError(
+-                        f"Saved tipoff for game {game_id} does not match the Lock-In decision"
+-                    )
+-            return entry
+-    raise ForecastRevisionExpired(
+-        target, league=decision["leagueId"], roster=decision["rosterId"],
+-        operation="finalize",
+-        detail="the original decision and previously appended results remain readable",
+-    )
++    target_dt = _parse_ts(str(target), "forecastIssuedAt")
++    resolution = snapshot_identity.resolve_snapshot_rows(
++        db, league=str(decision["leagueId"]), roster=str(decision["rosterId"]))
++    selection = snapshot_identity.select_snapshot(
++        resolution, requested_issued_at=target_dt, allow_fallback=False,
++        purpose="lock_in_finalize_snapshot")
++    if not selection["available"]:
++        if selection["status"] in ("unavailable_conflict",
++                                   "unavailable_ineligible"):
++            raise snapshot_identity.selection_error(
++                selection, league=str(decision["leagueId"]),
++                roster=str(decision["rosterId"]),
++                message=("Saved snapshot revision is not eligible for "
++                         "Lock-In finalization"))
++        raise ForecastRevisionExpired(
++            target, league=decision["leagueId"], roster=decision["rosterId"],
++            operation="finalize",
++            detail="the original decision and previously appended results remain readable",
++        )
++    entry = _entry_from_identity(selection["identity"], selection)
++    snapshot = entry["snapshot"]
++    if snapshot.get("scoringVersion") != decision["scoringVersion"]:
++        raise ValueError(
++            "Saved snapshot revision scoringVersion does not match the Lock-In decision"
++        )
++    if (snapshot.get("modelVersion") is not None
++            and decision["modelVersion"] is not None
++            and str(snapshot.get("modelVersion")) != str(decision["modelVersion"])):
++        raise ValueError(
++            "Saved snapshot revision modelVersion does not match the Lock-In decision"
++        )
++    weights = snapshot.get("scoringWeights")
++    if not isinstance(weights, dict):
++        raise ValueError(
++            "Saved snapshot revision has no scoringWeights for the Lock-In decision"
++        )
++    normalized_weights = {str(key): float(value) for key, value in weights.items()}
++    if normalized_weights != {
++            str(key): float(value)
++            for key, value in decision["scoringWeights"].items()}:
++        raise ValueError(
++            "Saved snapshot revision scoringWeights do not match the Lock-In decision"
++        )
++    games = _load_player_games(snapshot, decision["playerId"], target)
++    for game_input in decision["gameInputs"]:
++        game_id = game_input["gameId"]
++        game = games.get(game_id)
++        if game is None:
++            raise ValueError(
++                f"Listed game {game_id} is missing from the saved forecast revision "
++                f"issued at {target}"
++            )
++        if game.get("forecastId") != game_input.get("forecastId"):
++            raise ValueError(
++                f"Saved forecastId for game {game_id} does not match the Lock-In decision"
++            )
++        if game.get("forecastBasis") != game_input.get("forecastBasis"):
++            raise ValueError(
++                f"Saved forecastBasis for game {game_id} does not match the Lock-In decision"
++            )
++        try:
++            game_week = int(game.get("week"))
++        except (TypeError, ValueError) as error:
++            raise ValueError(
++                f"Saved week for game {game_id} is invalid in the forecast revision"
++            ) from error
++        if game_week != int(game_input.get("week")):
++            raise ValueError(
++                f"Saved week for game {game_id} does not match the Lock-In decision"
++            )
++        tipoff = game.get("tipoff")
++        if tipoff is None:
++            raise ValueError(f"Saved tipoff for game {game_id} is missing")
++        normalized_tipoff = _parse_ts(str(tipoff), f"tipoff for game {game_id}").isoformat()
++        if normalized_tipoff != game_input.get("tipoff"):
++            raise ValueError(
++                f"Saved tipoff for game {game_id} does not match the Lock-In decision"
++            )
++    return entry
+ 
+ 
+ def _classify_appearance(appearance):
+--- a/fantasy_projections/retention.py
++++ b/fantasy_projections/retention.py
+@@ -40,6 +40,7 @@
+ import warnings as warnings_module
+ import zlib
+ 
++from . import snapshot_identity
+ from . import utc_order
+ 
+ ENV_RETENTION_DAYS = "FANTASY_PROJECTIONS_SCORECARD_RETENTION_DAYS"
+@@ -1065,11 +1066,12 @@
+     return inventory
+ 
+ 
+-def _record_snapshot_conflict_once(db, league, roster, existing, incoming):
+-    """Record an explicit equivalent-instant payload conflict if supported."""
++def _record_snapshot_conflict_once(db, league, roster, existing, incoming,
++                                   resolution="equivalent_timestamp_payload_conflict_retained",
++                                   detail=None):
++    """Record an explicit snapshot identity conflict if supported."""
+     if not _table_columns(db, "publication_conflicts"):
+         return False
+-    resolution = "equivalent_timestamp_payload_conflict_retained"
+     candidate_issued = str(incoming["issued"])
+     existing_issued = str(existing["issued"])
+     try:
+@@ -1089,8 +1091,9 @@
+             existing_sha256=_snapshot_body_digest(existing["body"]),
+             incoming_sha256=_snapshot_body_digest(incoming["body"]),
+             resolution=resolution,
+-            detail=("legacy snapshots share one canonical UTC instant with "
+-                    "different immutable payloads; both retained"))
++            detail=(detail or
++                    ("legacy snapshots share one canonical UTC instant with "
++                     "different immutable payloads; both retained")))
+         return True
+     except sqlite3.Error:
+         return False
+@@ -1119,6 +1122,7 @@
+         "warnings": [],
+         "invalidIssued": [],
+         "conflictingIssued": [],
++        "identityConflicts": [],
+         "retainedBeyondWindow": [],
+     }
+     if not _table_columns(db, "snapshots"):
+@@ -1135,21 +1139,61 @@
+     ordered_instants = sorted(groups, reverse=True)
+     keep_instants = set(ordered_instants[:keep])
+ 
++    # D16: use the shared canonical identity resolver for conflict and
++    # ineligible (row/payload timestamp disagreement, malformed body) groups so
++    # retention preserves every conflicting stored body and audit history.
++    identity_resolution = snapshot_identity.resolve_snapshot_rows(
++        db, league=str(league), roster=str(roster))
++    identity_groups = {
++        group["instant"]: group for group in identity_resolution["groups"]}
+     conflict_groups = {}
+     for instant, items in groups.items():
+         items_sorted = sorted(items, key=lambda item: str(item["issued"]))
+         digests = {_snapshot_body_digest(item["body"]) for item in items_sorted}
+-        if len(digests) > 1:
++        identity_group = identity_groups.get(instant)
++        identity_conflict = bool(
++            identity_group is not None
++            and (identity_group["status"] != "eligible"
++                 or identity_group.get("skippedRows")))
++        if len(digests) > 1 or identity_conflict:
++            reason = ((identity_group or {}).get("reason")
++                      or ("equivalent_timestamp_payload_conflict"
++                          if len(digests) > 1 else None)
++                      or "snapshot_identity_conflict")
+             conflict_groups[instant] = items_sorted
+             result["conflictingIssued"].extend(
+                 item["issued"] for item in items_sorted)
++            result["identityConflicts"].append({
++                "issued": sorted(str(item["issued"]) for item in items_sorted),
++                "canonicalInstant": instant.isoformat(),
++                "reason": reason,
++                "status": ((identity_group or {}).get("status")
++                           or ("conflict" if len(digests) > 1
++                               else "ineligible")),
++            })
+             result["warnings"].append(
+                 f"snapshots {league}/{roster} at canonical instant "
+-                f"{instant.isoformat()} have differing payloads; retained "
+-                "all conflicting legacy rows")
+-            for extra in items_sorted[1:]:
++                f"{instant.isoformat()} have an identity conflict "
++                f"({reason}); retained all conflicting legacy rows")
++            if len(digests) > 1:
++                for extra in items_sorted[1:]:
++                    _record_snapshot_conflict_once(
++                        db, league, roster, items_sorted[0], extra)
++            elif len(items_sorted) == 1:
+                 _record_snapshot_conflict_once(
+-                    db, league, roster, items_sorted[0], extra)
++                    db, league, roster, items_sorted[0], items_sorted[0],
++                    resolution="snapshot_identity_conflict_retained",
++                    detail=(
++                        "snapshot identity conflict/ineligible row retained "
++                        f"with its exact stored key and body ({reason})"))
++            else:
++                for extra in items_sorted[1:]:
++                    _record_snapshot_conflict_once(
++                        db, league, roster, items_sorted[0], extra,
++                        resolution="snapshot_identity_conflict_retained",
++                        detail=(
++                            "snapshot identity conflict/ineligible rows "
++                            f"retained ({reason})"))
+ 
+     to_delete = []
+     for instant in ordered_instants:
+@@ -1203,28 +1247,52 @@
+     issued_text = issued_dt.isoformat()
+     requested = str(forecast_id) if forecast_id is not None else None
+     if _table_columns(db, "snapshots"):
+-        for (issued, body) in db.execute(
+-                """SELECT issued,body FROM snapshots WHERE league=? AND roster=?""",
+-                (str(league), str(roster))):
+-            if _parse_ts(issued) != issued_dt:
+-                continue
++        # D16: exact revision availability uses the shared canonical snapshot
++        # identity resolver so a conflicted/ineligible retained row reports a
++        # specific status instead of "available".
++        resolution = snapshot_identity.resolve_snapshot_rows(
++            db, league=str(league), roster=str(roster))
++        selection = snapshot_identity.select_snapshot(
++            resolution, requested_issued_at=issued_dt, allow_fallback=False,
++            purpose="retention_revision_status")
++        if selection["available"]:
++            identity = selection["identity"]
++            available = {
++                "status": "available", "code": None, "source": "snapshot",
++                "issuedAt": issued_text, "snapshotRetained": True,
++                "retainedMetadata": True, "drawsExpired": False,
++                "snapshotResolution": selection.get("resolution"),
++                "equivalentStoredKeys": list(
++                    identity.get("equivalentStoredKeys") or []),
++                "selectedStoredIssued": identity["representativeStoredIssued"],
++            }
+             if requested is None:
+-                return {"status": "available", "code": None, "source": "snapshot",
+-                        "issuedAt": issued_text, "snapshotRetained": True,
+-                        "retainedMetadata": True, "forecastIdPresent": None,
+-                        "drawsExpired": False}
+-            if _snapshot_has_forecast_ids(body, {requested}):
+-                return {"status": "available", "code": None, "source": "snapshot",
+-                        "issuedAt": issued_text, "snapshotRetained": True,
+-                        "retainedMetadata": True, "forecastIdPresent": True,
+-                        "drawsExpired": False}
+-            return {"status": "missing", "code": FORECAST_REVISION_MISSING,
+-                    "error": FORECAST_REVISION_MISSING, "source": "snapshot",
+-                    "issuedAt": issued_text, "snapshotRetained": True,
+-                    "retainedMetadata": True, "forecastIdPresent": False,
+-                    "drawsExpired": False,
++                return {**available, "forecastIdPresent": None}
++            if _snapshot_has_forecast_ids(identity["bodyBytes"], {requested}):
++                return {**available, "forecastIdPresent": True}
++            return {**available, "status": "missing",
++                    "code": FORECAST_REVISION_MISSING,
++                    "error": FORECAST_REVISION_MISSING,
++                    "forecastIdPresent": False,
+                     "message": ("The saved snapshot at issuedAt is retained, but it does "
+                                 "not contain the requested forecastId revision.")}
++        if selection["status"] in ("unavailable_conflict",
++                                   "unavailable_ineligible"):
++            kind = ("conflict" if selection["status"] == "unavailable_conflict"
++                    else "ineligible")
++            code = selection.get("code") or snapshot_identity.SNAPSHOT_IDENTITY_CONFLICT
++            return {
++                "status": kind, "code": code, "error": code,
++                "source": "snapshot_identity", "issuedAt": issued_text,
++                "snapshotRetained": True, "forecastId": requested,
++                "retainedMetadata": False, "drawsExpired": False,
++                "forecastIdPresent": None,
++                "identityStatus": selection.get("identityStatus"),
++                "detail": selection.get("detail"),
++                "snapshotResolution": selection.get("resolution"),
++                "message": ("The saved snapshot at issuedAt is retained but is "
++                            f"{kind} under snapshot identity rules: {code}"),
++            }
+     metadata_rows = []
+     input_columns = _table_columns(db, "scorecard_inputs")
+     if input_columns:
+--- a/fantasy_projections/scorecard.py
++++ b/fantasy_projections/scorecard.py
+@@ -27,6 +27,7 @@
+ from . import final_resolution
+ from . import grading_evidence
+ from . import schedule as schedule_model
++from . import snapshot_identity
+ from . import thresholds as threshold_stats
+ from . import utc_order
+ from .calibration import score_thresholds
+@@ -625,27 +626,34 @@
+ 
+ 
+ def _snapshot_revisions(db, league, roster=None):
+-    """Enumerate every pre-tip forecast revision stored in snapshots."""
+-    query = "SELECT league,roster,issued,body FROM snapshots WHERE league=?"
+-    args = [league]
+-    if roster is not None:
+-        query += " AND roster=?"
+-        args.append(str(roster))
++    """Enumerate every pre-tip forecast revision stored in snapshots.
++
++    D16: saved snapshot rows are resolved to canonical identities with the
++    shared ``snapshot_identity`` resolver.  Equivalent timestamp spellings of
++    one body are enumerated once; conflicting or ineligible rows (distinct
++    bodies at one instant, row/payload timestamp disagreement, malformed
++    timestamps/bodies) are excluded from grading and replay unless durable
++    publication identity evidence resolves the identity.
++    """
++    try:
++        resolution = snapshot_identity.resolve_snapshot_rows(
++            db, league=str(league),
++            roster=None if roster is None else str(roster))
++    except sqlite3.Error:
++        resolution = {"identities": []}
+     revisions = []
+     cache = {}
+-    try:
+-        rows = db.execute(query, args).fetchall()
+-    except sqlite3.Error:
+-        rows = []
+-    rows = utc_order.sort_rows_by_timestamp(
+-        rows, lambda row: row[2], reverse=True)
+-    for league_id, roster_id, snapshot_issued, body in rows:
+-        try:
+-            snapshot = unpack(body)
+-        except (TypeError, ValueError, EOFError, OSError, AttributeError, zlib.error):
+-            continue
++    identities = sorted(
++        resolution.get("identities") or [],
++        key=lambda item: (item["instant"], item["league"], item["roster"]),
++        reverse=True)
++    for identity in identities:
++        snapshot = identity.get("payload")
+         if not isinstance(snapshot, dict):
+             continue
++        league_id = identity["league"]
++        roster_id = identity["roster"]
++        snapshot_issued = identity["issuedAt"]
+         weights = snapshot.get("scoringWeights") or {}
+         scoring = snapshot.get("scoringVersion")
+         model = snapshot.get("modelVersion")
+@@ -654,6 +662,8 @@
+             if str(pid) not in roster_players:
+                 continue
+             for game in games:
++                if not isinstance(game, dict):
++                    continue
+                 game_id = game.get("gameId")
+                 if not game_id:
+                     continue
+@@ -1002,20 +1012,27 @@
+ 
+ 
+ def _snapshot_draws_for_revision(db, revision):
+-    """Return raw draws from a still-retained matching snapshot, if present."""
++    """Return raw draws from a still-retained matching snapshot, if present.
++
++    D16: only eligible canonical snapshot identities are consulted (the same
++    resolver as roster/player lookup, Lock-In and scorecard enumeration); a
++    conflicted/ineligible stored body never supplies draws for a revision.
++    """
+     try:
+-        rows = db.execute(
+-            """SELECT issued,body FROM snapshots WHERE league=? AND roster=?""",
+-            (str(revision["league"]), str(revision["roster"]))).fetchall()
++        resolution = snapshot_identity.resolve_snapshot_rows(
++            db, league=str(revision["league"]),
++            roster=str(revision["roster"]))
+     except sqlite3.Error:
+         return None
+-    rows = utc_order.sort_rows_by_timestamp(
+-        rows, lambda row: row[0], reverse=True)
+-    for snapshot_issued, body in rows:
+-        try:
+-            snapshot = unpack(body)
+-        except (TypeError, ValueError, EOFError, OSError, zlib.error):
++    identities = sorted(
++        resolution.get("identities") or [],
++        key=lambda item: (item["instant"], item["league"], item["roster"]),
++        reverse=True)
++    for identity in identities:
++        snapshot = identity.get("payload")
++        if not isinstance(snapshot, dict):
+             continue
++        snapshot_issued = identity["issuedAt"]
+         if snapshot.get("modelVersion") != revision.get("modelVersion"):
+             continue
+         if snapshot.get("scoringVersion") != revision.get("scoringVersion"):
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -1,6 +1,7 @@
+ """Local compact store, requested refresh and shared API/CLI queries."""
+ from __future__ import annotations
+ 
++import copy
+ import gzip
+ import hashlib
+ import json
+@@ -24,6 +25,7 @@
+ from . import player_schedule
+ from . import revision_store
+ from . import role_events as role_event_store
++from . import snapshot_identity
+ from . import utc_order
+ from . import schedule as schedule_model
+ from . import sources
+@@ -342,32 +344,36 @@
+ 
+ 
+ def snapshot(db, league, roster=None, as_of=None):
+-    query = "SELECT issued, body FROM snapshots WHERE league=?"
+-    args = [league]
+-    if roster is not None:
+-        query += " AND roster=?"
+-        args.append(roster)
+-    rows = db.execute(query, args).fetchall()
++    """Return the canonical saved snapshot payload for a league/roster/time.
++
++    D16: identity eligibility and conflict resolution are shared with Lock-In,
++    scorecard/replay and retention through ``snapshot_identity``.  An invalid
++    or conflicting newest candidate is skipped with an explicit
++    ``snapshotResolution`` label when an older valid snapshot exists; without
++    a fallback the lookup raises a typed conflict/ineligible error.  Ordinary
++    valid snapshots keep returning the unchanged stored payload.
++    """
++    target = None
+     if as_of is not None:
+         value = ts(as_of) if isinstance(as_of, str) else as_of
+         if value.tzinfo is None:
+             raise ValueError("asOf needs an explicit timezone")
+         target = value.astimezone(timezone.utc)
+-        eligible = []
+-        for issued_text, body in rows:
+-            parsed = revision_store.optional_timestamp(issued_text)
+-            if parsed is not None and parsed <= target:
+-                eligible.append((parsed, str(issued_text), body))
+-        if not eligible:
+-            raise LookupError("No saved forecast for this league, roster and time. Request a refresh first.")
+-        chosen = max(eligible, key=lambda item: (item[0], item[1]))
+-        return unpack(chosen[2])
+-    if not rows:
+-        raise LookupError("No saved forecast for this league, roster and time. Request a refresh first.")
+-    chosen = max(rows, key=lambda item: (
+-        revision_store.optional_timestamp(item[0]) or datetime.min.replace(tzinfo=timezone.utc),
+-        str(item[0])))
+-    return unpack(chosen[1])
++    selection = snapshot_identity.lookup_snapshot(
++        db, league=league, roster=roster, as_of=target,
++        allow_fallback=True, purpose="public_snapshot_lookup")
++    if selection["available"]:
++        payload = copy.deepcopy(selection["snapshot"])
++        if selection["degraded"] and selection.get("resolution") is not None:
++            payload["snapshotResolution"] = copy.deepcopy(
++                selection["resolution"])
++        return payload
++    if selection["status"] == "unavailable_missing":
++        raise LookupError(
++            "No saved forecast for this league, roster and time. "
++            "Request a refresh first.")
++    raise snapshot_identity.selection_error(
++        selection, league=league, roster=roster)
+ 
+ 
+ def _source(status, **more):
+@@ -3359,13 +3365,16 @@
+ 
+ 
+ def public_meta(value):
+-    return {key: value.get(key) for key in ("schemaVersion", "modelVersion", "scoringVersion", "scheduleVersion",
++    meta = {key: value.get(key) for key in ("schemaVersion", "modelVersion", "scoringVersion", "scheduleVersion",
+                                             "season", "scheduleKnownFrom", "boundaryRevisionId",
+                                             "nextWeek", "forecastWeeks", "currentWeekSource",
+                                             "currentWeekVerified", "weekOrder", "scheduleCalendar",
+                                             "issuedAt", "dataThrough",
+                                              "leagueId", "leagueName", "rosterId", "currentWeek", "sources", "state",
+                                              "validation", "leadCalibration")}
++    if isinstance(value.get("snapshotResolution"), dict):
++        meta["snapshotResolution"] = value["snapshotResolution"]
++    return meta
+ 
+ 
+ def _qualifying_floor(snapshot_data, pid, results):
+--- /dev/null
++++ b/fantasy_projections/snapshot_identity.py
+@@ -0,0 +1,941 @@
++"""Canonical saved snapshot identity resolution (corrective assignment D16).
++
++One saved forecast revision is identified by ``(league, roster, canonical UTC
++issued instant)``.  Legacy databases can contain rows whose stored ``issued``
++key and payload ``issuedAt`` use different but equivalent timestamp spellings,
++different rows at the same canonical instant, or a row key and payload
++timestamp that disagree.  This module resolves those rows consistently for
++roster/player views, Lock-In record/finalize, scorecard/replay and retention
++without rewriting any stored row, key or body.
++
++Rules (contract ``d16-snapshot-identity-1``):
++
++* Malformed stored ``issued`` keys and undecodable bodies are ineligible with
++  an explicit ``SNAPSHOT_*`` status; they are never ordered lexically.
++* Equivalent stored timestamp spellings whose bodies are semantically equal
++  resolve as one immutable identity (all stored keys are reported and kept).
++* Distinct bodies at one canonical instant, a row/payload timestamp
++  disagreement, or a malformed payload ``issuedAt`` are conflict/ineligible
++  unless durable ``publication_identity`` evidence (status ``published``,
++  matching stored key/canonical instant, semantic body digest and payload
++  ``issuedAt``) resolves the identity to exactly one published body.
++* Readers may select an older valid identity when a newer candidate is
++  conflicted/ineligible only when the caller allows fallback; the selection is
++  then explicitly labelled (``fallback=True``, ``fallbackReason``, skipped
++  candidate summaries, resolution metadata).
++* Explicit selection of one revision applies the same identity eligibility
++  rules and never falls back to a different instant.
++
++Read-only callers never write audit rows; retention/refresh writers keep using
++``publication_conflicts``/``source_revision_conflicts`` as before.
++"""
++from __future__ import annotations
++
++import hashlib
++import sqlite3
++from datetime import datetime, timezone
++
++from . import revision_store
++from . import utc_order
++
++CONTRACT_VERSION = "d16-snapshot-identity-1"
++
++# Specific status/reason codes shared by all consumers.
++SNAPSHOT_ISSUED_TIMESTAMP_INVALID = "SNAPSHOT_ISSUED_TIMESTAMP_INVALID"
++SNAPSHOT_BODY_INVALID = "SNAPSHOT_BODY_INVALID"
++SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID = (
++    "SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID")
++SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT = (
++    "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++SNAPSHOT_IDENTITY_CONFLICT = "SNAPSHOT_IDENTITY_CONFLICT"
++SNAPSHOT_REVISION_NOT_FOUND = "SNAPSHOT_REVISION_NOT_FOUND"
++
++IDENTITY_REASON_CODES = frozenset({
++    SNAPSHOT_ISSUED_TIMESTAMP_INVALID,
++    SNAPSHOT_BODY_INVALID,
++    SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID,
++    SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT,
++    SNAPSHOT_IDENTITY_CONFLICT,
++})
++
++_LABEL_EQUIVALENT = "EQUIVALENT_TIMESTAMP_SAME_BODY_RESOLVED_AS_ONE_IDENTITY"
++_LABEL_ROW_PAYLOAD_RESOLVED = (
++    "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT_RESOLVED_BY_PUBLICATION_IDENTITY")
++_LABEL_IDENTITY_RESOLVED = (
++    "SNAPSHOT_IDENTITY_CONFLICT_RESOLVED_BY_PUBLICATION_IDENTITY")
++_LABEL_FALLBACK = "OLDER_VALID_SNAPSHOT_FALLBACK_AFTER_INELIGIBLE_LATEST"
++_LABEL_SAME_INSTANT_SKIPPED = (
++    "CONFLICTING_SNAPSHOT_CANDIDATE_AT_SAME_INSTANT_SKIPPED")
++_LABEL_INVALID_ROWS_SKIPPED = "MALFORMED_SNAPSHOT_ROWS_SKIPPED"
++
++
++class SnapshotIdentityError(ValueError):
++    """Typed conflict/ineligible error raised by strict snapshot lookups."""
++
++    def __init__(self, message, *, code=SNAPSHOT_IDENTITY_CONFLICT,
++                 status="ineligible", details=None, issued_at=None,
++                 league=None, roster=None):
++        self.code = str(code)
++        self.status = str(status)
++        self.reason = self.code
++        self.details = dict(details or {})
++        self.issuedAt = issued_at
++        self.issued_at = issued_at
++        self.leagueId = league
++        self.rosterId = roster
++        # The CLI includes typed details/code when present.
++        self.cli_details = True
++        super().__init__(f"{self.code}: {message}")
++
++
++def normalize_instant(value, label="timestamp"):
++    """Return an aware UTC datetime; reject naive or malformed values."""
++    if value is None:
++        return None
++    if isinstance(value, datetime):
++        parsed = value
++        if parsed.tzinfo is None or parsed.utcoffset() is None:
++            raise ValueError(f"{label} needs an explicit timezone")
++        return parsed.astimezone(timezone.utc)
++    if isinstance(value, str):
++        text = value.strip()
++        if not text:
++            raise ValueError(
++                f"{label} needs a timezone-qualified ISO 8601 timestamp")
++        if text.endswith(("Z", "z")):
++            text = text[:-1] + "+00:00"
++        try:
++            parsed = datetime.fromisoformat(text)
++        except ValueError as error:
++            raise ValueError(
++                f"{label} needs a timezone-qualified ISO 8601 timestamp"
++            ) from error
++        if parsed.tzinfo is None or parsed.utcoffset() is None:
++            raise ValueError(f"{label} needs an explicit timezone")
++        return parsed.astimezone(timezone.utc)
++    parsed = utc_order.parse_instant(value)
++    if parsed is None:
++        raise ValueError(
++            f"{label} needs a timezone-qualified ISO 8601 timestamp")
++    return parsed
++
++
++def _text(value):
++    if value is None:
++        return ""
++    return value if isinstance(value, str) else str(value)
++
++
++def _published_status(identity):
++    return _text(identity.get("status")).strip().lower() == "published"
++
++
++def _issued_raw_equivalent(left, right):
++    left_present = left not in (None, "")
++    right_present = right not in (None, "")
++    if not left_present and not right_present:
++        return True
++    if left_present != right_present:
++        return False
++    if _text(left).strip() == _text(right).strip():
++        return True
++    left_instant = utc_order.parse_instant(left)
++    right_instant = utc_order.parse_instant(right)
++    return (left_instant is not None and right_instant is not None
++            and left_instant == right_instant)
++
++
++def _stored_key_rank(row):
++    """Deterministic representative-key preference independent of insert order."""
++    canonical = row.get("rowIssuedCanonical") or ""
++    stored = row.get("storedIssued") or ""
++    return (0 if stored == canonical else 1, stored)
++
++
++def _row_summary(row, *, reason=None, status=None):
++    return {
++        "league": row["league"],
++        "roster": row["roster"],
++        "storedIssued": row["storedIssued"],
++        "rowIssuedCanonical": row["rowIssuedCanonical"],
++        "payloadIssuedAt": row["payloadIssuedRaw"],
++        "payloadIssuedCanonical": row["payloadIssuedCanonical"],
++        "bodySha256": row["bodySha256"],
++        "rawBodySha256": row["rawBodySha256"],
++        "status": status or row.get("status") or "ineligible",
++        "reason": reason if reason is not None else row.get("reason"),
++        "rowPayloadTimestampConflict": bool(row["rowPayloadTimestampConflict"]),
++        "durablePublicationIdentityPresent": bool(
++            row.get("durablePublicationIdentity")),
++    }
++
++
++def _publication_conflicts_for(db, *, league=None, roster=None):
++    """Read existing conflict audit evidence without writing anything."""
++    items = []
++    try:
++        for row in revision_store.publication_conflicts(db):
++            if league is not None and str(row.get("league")) != str(league):
++                continue
++            if roster is not None and str(row.get("roster")) != str(roster):
++                continue
++            items.append({
++                "table": "publication_conflicts",
++                "league": row.get("league"),
++                "roster": row.get("roster"),
++                "candidateIssued": row.get("candidateIssued"),
++                "existingIssued": row.get("existingIssued"),
++                "existingSha256": row.get("existingSha256"),
++                "incomingSha256": row.get("incomingSha256"),
++                "resolution": row.get("resolution"),
++                "allocatedIssued": row.get("allocatedIssued"),
++                "recordedAt": row.get("recordedAt"),
++                "detail": row.get("detail"),
++            })
++    except Exception:
++        pass
++    try:
++        rows = db.execute(
++            """SELECT game,subject,known_from,resolution,detail
++               FROM source_revision_conflicts WHERE kind='publication'""")
++        for game, subject, known_from, resolution, detail in rows:
++            if league is not None and str(game) != str(league):
++                continue
++            if roster is not None and str(subject) != str(roster):
++                continue
++            items.append({
++                "table": "source_revision_conflicts",
++                "league": str(game),
++                "roster": str(subject),
++                "candidateIssued": None,
++                "existingIssued": known_from,
++                "existingSha256": None,
++                "incomingSha256": None,
++                "resolution": resolution,
++                "allocatedIssued": None,
++                "recordedAt": None,
++                "detail": detail,
++            })
++    except sqlite3.Error:
++        pass
++    return items
++
++
++def _identity_match(identity_rows, row):
++    """Match durable publication identity evidence against one stored row."""
++    matched = None
++    mismatches = []
++    if row["bodySha256"] is None or row["rowInstant"] is None:
++        return None, mismatches
++    for identity in identity_rows:
++        if not _published_status(identity):
++            continue
++        identity_issued = _text(identity.get("issued"))
++        identity_canonical = _text(identity.get("issuedAtCanonical"))
++        key_match = (identity_issued == row["storedIssued"]
++                     or (identity_canonical
++                         and identity_canonical == row["rowIssuedCanonical"]))
++        if not key_match:
++            continue
++        id_instant = utc_order.parse_instant(
++            identity.get("issuedAtCanonical") or identity.get("issued"))
++        if id_instant is None or id_instant != row["rowInstant"]:
++            mismatches.append({"reason": "issued_at_mismatch",
++                               "identityIssued": identity_issued})
++            continue
++        if identity.get("bodySha256") != row["bodySha256"]:
++            mismatches.append({"reason": "body_digest_mismatch",
++                               "identityIssued": identity_issued})
++            continue
++        if not _issued_raw_equivalent(identity.get("payloadIssuedAt"),
++                                      row["payloadIssuedRaw"]):
++            mismatches.append({"reason": "payload_issued_at_mismatch",
++                               "identityIssued": identity_issued})
++            continue
++        matched = identity
++        break
++    return matched, mismatches
++
++
++def _build_row(league, roster, stored_issued, body, identity_rows):
++    stored_text = _text(stored_issued)
++    row_instant = utc_order.parse_instant(stored_issued)
++    raw_body = (bytes(body)
++                if isinstance(body, (bytes, bytearray, memoryview)) else b"")
++    payload = None
++    payload_error = None
++    try:
++        decoded = revision_store.unpack(raw_body)
++        if isinstance(decoded, dict):
++            payload = decoded
++        else:
++            payload_error = "snapshot payload is not a JSON object"
++    except Exception as error:  # corrupt/legacy non-gzip body
++        payload_error = f"snapshot body cannot be decoded: {type(error).__name__}"
++    payload_issued_raw = (payload.get("issuedAt")
++                          if isinstance(payload, dict) else None)
++    payload_issued_present = (payload is not None
++                              and payload_issued_raw not in (None, ""))
++    payload_instant = (utc_order.parse_instant(payload_issued_raw)
++                       if payload_issued_present else None)
++    payload_malformed = bool(payload_issued_present
++                             and payload_instant is None)
++    body_sha = None
++    if payload is not None:
++        try:
++            body_sha = revision_store.publication_digest(payload)
++        except Exception:
++            payload = None
++            payload_error = "snapshot payload cannot be canonicalized"
++    row = {
++        "league": str(league),
++        "roster": str(roster),
++        "storedIssued": stored_text,
++        "rowInstant": row_instant,
++        "rowIssuedCanonical": (row_instant.isoformat()
++                               if row_instant is not None else None),
++        "payload": payload,
++        "payloadError": payload_error,
++        "bodyBytes": raw_body,
++        "bodySha256": body_sha,
++        "rawBodySha256": hashlib.sha256(raw_body).hexdigest(),
++        "payloadIssuedRaw": payload_issued_raw,
++        "payloadIssuedPresent": payload_issued_present,
++        "payloadInstant": payload_instant,
++        "payloadIssuedCanonical": (payload_instant.isoformat()
++                                   if payload_instant is not None else None),
++        "payloadIssuedMalformed": payload_malformed,
++        "durablePublicationIdentity": None,
++        "publicationIdentityMismatches": [],
++        "eligible": False,
++        "status": "ineligible",
++        "reason": None,
++        "labels": [],
++        "rowPayloadTimestampConflict": False,
++        "resolvedByPublicationIdentity": False,
++    }
++    if row_instant is None:
++        row["reason"] = SNAPSHOT_ISSUED_TIMESTAMP_INVALID
++        return row
++    if payload is None:
++        row["reason"] = SNAPSHOT_BODY_INVALID
++        return row
++    matched, mismatches = _identity_match(identity_rows, row)
++    row["durablePublicationIdentity"] = matched
++    row["publicationIdentityMismatches"] = mismatches
++    if payload_malformed or (payload_issued_present
++                             and payload_instant != row_instant):
++        row["rowPayloadTimestampConflict"] = True
++        if matched is not None:
++            row["eligible"] = True
++            row["status"] = "eligible"
++            row["reason"] = None
++            row["resolvedByPublicationIdentity"] = True
++            row["labels"].append(_LABEL_ROW_PAYLOAD_RESOLVED)
++        else:
++            row["reason"] = (SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID
++                             if payload_malformed
++                             else SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT)
++            row["status"] = "conflict"
++        return row
++    if mismatches and matched is None:
++        row["reason"] = SNAPSHOT_IDENTITY_CONFLICT
++        row["status"] = "conflict"
++        return row
++    row["eligible"] = True
++    row["status"] = "eligible"
++    row["reason"] = None
++    return row
++
++
++def _group_record(league, roster, instant, rows, *, status, reason=None,
++                  chosen_rows=(), skipped_rows=(), labels=(),
++                  resolved_by_publication_identity=False,
++                  equivalent_stored_keys=(), detail=None):
++    rows = sorted(rows, key=_stored_key_rank)
++    chosen_rows = list(chosen_rows)
++    if status == "eligible" and not chosen_rows:
++        chosen_rows = rows
++    representative = (min(chosen_rows, key=_stored_key_rank)
++                      if chosen_rows else (rows[0] if rows else None))
++    group_labels = list(dict.fromkeys(labels))
++    if len(chosen_rows) > 1 and _LABEL_EQUIVALENT not in group_labels:
++        group_labels.append(_LABEL_EQUIVALENT)
++    selected_keys = sorted(row["storedIssued"] for row in chosen_rows)
++    equivalent_keys = (sorted(row["storedIssued"] for row in chosen_rows)
++                       if len(chosen_rows) > 1 else [])
++    payload = None
++    body_sha = None
++    body_bytes = None
++    if status == "eligible" and representative is not None:
++        payload = representative["payload"]
++        body_sha = representative["bodySha256"]
++        body_bytes = representative["bodyBytes"]
++    row_summaries = [
++        _row_summary(row) for row in rows
++    ]
++    skipped = []
++    if status == "eligible":
++        skipped = [item for item in skipped_rows]
++    else:
++        for row in rows:
++            override = None
++            if row["eligible"]:
++                override = reason or SNAPSHOT_IDENTITY_CONFLICT
++            skipped.append(_row_summary(
++                row, reason=override,
++                status=("conflict" if status == "conflict"
++                        else row.get("status") or "ineligible")))
++    labels_from_chosen = []
++    if status == "eligible":
++        for row in chosen_rows:
++            for label in row.get("labels") or ():
++                if label not in labels_from_chosen:
++                    labels_from_chosen.append(label)
++        for label in labels_from_chosen:
++            if label not in group_labels:
++                group_labels.append(label)
++    return {
++        "league": str(league),
++        "roster": str(roster),
++        "instant": instant,
++        "issuedAt": instant.isoformat() if instant is not None else None,
++        "status": status,
++        "reason": reason,
++        "detail": detail,
++        "payload": payload,
++        "bodySha256": body_sha,
++        "rawBodySha256": (representative["rawBodySha256"]
++                          if status == "eligible"
++                          and representative is not None else None),
++        "bodyBytes": body_bytes,
++        "storedIssued": (representative["storedIssued"]
++                         if representative is not None else None),
++        "representativeStoredIssued": (
++            representative["storedIssued"]
++            if representative is not None else None),
++        "storedKeys": (selected_keys if status == "eligible"
++                       else sorted(row["storedIssued"] for row in rows)),
++        "equivalentStoredKeys": equivalent_keys,
++        "rowPayloadTimestampConflictResolved": bool(
++            status == "eligible"
++            and any(row["rowPayloadTimestampConflict"]
++                    for row in chosen_rows)),
++        "durablePublicationIdentityResolved": bool(
++            resolved_by_publication_identity),
++        "resolvedByPublicationIdentity": bool(
++            resolved_by_publication_identity),
++        "labels": group_labels,
++        "rows": row_summaries,
++        "rowRecords": rows,
++        "skippedRows": skipped,
++        "warnings": [],
++    }
++
++
++def resolve_snapshot_rows(db, *, league=None, roster=None):
++    """Resolve every retained snapshot row for a league/roster scope.
++
++    Returns a dict with eligible canonical ``identities``, all parseable
++    ``groups`` (including conflict/ineligible groups), ``invalidRows`` (rows
++    with unparseable stored ``issued`` keys) and existing conflict audit
++    evidence.  No database writes occur.
++    """
++    result = {
++        "contractVersion": CONTRACT_VERSION,
++        "league": str(league) if league is not None else None,
++        "roster": str(roster) if roster is not None else None,
++        "identities": [],
++        "groups": [],
++        "conflicts": [],
++        "ineligible": [],
++        "invalidRows": [],
++        "invalidRowRecords": [],
++        "skippedRows": [],
++        "warnings": [],
++        "publicationConflictEvidence": [],
++    }
++    if league is None and roster is not None:
++        # Roster-only scope is not used by consumers; be explicit instead of
++        # accidentally returning every league's matching roster rows.
++        pass
++    query = "SELECT league,roster,issued,body FROM snapshots"
++    clauses = []
++    args = []
++    if league is not None:
++        clauses.append("league=?")
++        args.append(str(league))
++    if roster is not None:
++        clauses.append("roster=?")
++        args.append(str(roster))
++    if clauses:
++        query += " WHERE " + " AND ".join(clauses)
++    try:
++        raw_rows = db.execute(query, args).fetchall()
++    except sqlite3.Error:
++        raw_rows = []
++    identity_rows = revision_store.publication_identity_rows(
++        db, league=league, roster=roster)
++    identities_by_scope = {}
++    for identity in identity_rows:
++        identities_by_scope.setdefault(
++            (str(identity.get("league")), str(identity.get("roster"))),
++            []).append(identity)
++    rows = []
++    invalid_rows = []
++    for row_league, row_roster, stored_issued, body in raw_rows:
++        row = _build_row(
++            row_league, row_roster, stored_issued, body,
++            identities_by_scope.get((str(row_league), str(row_roster)), ()))
++        if row["rowInstant"] is None:
++            invalid_rows.append(row)
++        else:
++            rows.append(row)
++    groups = {}
++    for row in rows:
++        key = (row["league"], row["roster"], row["rowInstant"])
++        groups.setdefault(key, []).append(row)
++    resolved_groups = []
++    for key in sorted(groups, key=lambda item: (item[2], item[0], item[1])):
++        group_rows = sorted(groups[key], key=_stored_key_rank)
++        valid_rows = [row for row in group_rows if row["eligible"]]
++        bad_rows = [row for row in group_rows if not row["eligible"]]
++        digests = {row["bodySha256"] for row in valid_rows}
++        durable_digests = {
++            row["bodySha256"] for row in group_rows
++            if row.get("durablePublicationIdentity") is not None
++            and row["bodySha256"] is not None}
++        chosen_rows = []
++        resolved_by_identity = False
++        status = "eligible"
++        reason = None
++        detail = None
++        labels = []
++        skipped = []
++        if not bad_rows and len(digests) == 1:
++            chosen_rows = valid_rows
++            resolved_by_identity = any(
++                row.get("resolvedByPublicationIdentity")
++                for row in chosen_rows)
++            if resolved_by_identity:
++                labels.append(_LABEL_ROW_PAYLOAD_RESOLVED)
++        else:
++            durable_resolvable = (
++                len(durable_digests) == 1 and bool(valid_rows)
++                and next(iter(durable_digests)) in digests)
++            if durable_resolvable:
++                winning_digest = next(iter(durable_digests))
++                chosen_rows = [row for row in valid_rows
++                               if row["bodySha256"] == winning_digest]
++                resolved_by_identity = True
++                if len(digests) > 1 or bad_rows:
++                    labels.append(_LABEL_IDENTITY_RESOLVED)
++                skipped = [
++                    _row_summary(row, reason=(
++                        row.get("reason") or SNAPSHOT_IDENTITY_CONFLICT))
++                    for row in group_rows if row not in chosen_rows]
++            else:
++                chosen_rows = []
++                if len(digests) > 1:
++                    status = "conflict"
++                    reason = SNAPSHOT_IDENTITY_CONFLICT
++                    detail = (
++                        "distinct snapshot bodies share canonical instant "
++                        f"{key[2].isoformat()} without durable publication "
++                        "identity resolution")
++                elif valid_rows and bad_rows:
++                    status = "conflict"
++                    reason = SNAPSHOT_IDENTITY_CONFLICT
++                    detail = (
++                        "snapshot identity has an ineligible sibling row at "
++                        f"{key[2].isoformat()}")
++                else:
++                    row_reasons = [
++                        row.get("reason") for row in bad_rows
++                        if row.get("reason")]
++                    has_conflict = any(
++                        row.get("status") == "conflict" for row in bad_rows)
++                    status = "conflict" if has_conflict else "ineligible"
++                    priority = (
++                        SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT,
++                        SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID,
++                        SNAPSHOT_BODY_INVALID,
++                        SNAPSHOT_ISSUED_TIMESTAMP_INVALID,
++                        SNAPSHOT_IDENTITY_CONFLICT,
++                    )
++                    reason = next(
++                        (code for code in priority if code in row_reasons),
++                        SNAPSHOT_IDENTITY_CONFLICT)
++                    detail = (
++                        "snapshot row at "
++                        f"{key[2].isoformat()} is ineligible: {reason}")
++                skipped = [
++                    _row_summary(
++                        row,
++                        reason=(row.get("reason") if not row["eligible"]
++                                else reason or SNAPSHOT_IDENTITY_CONFLICT),
++                        status=("conflict" if status == "conflict"
++                                else row.get("status") or "ineligible"))
++                    for row in group_rows]
++        group = _group_record(
++            key[0], key[1], key[2], group_rows,
++            status=status, reason=reason,
++            chosen_rows=chosen_rows, skipped_rows=skipped, labels=labels,
++            resolved_by_publication_identity=resolved_by_identity,
++            detail=detail)
++        resolved_groups.append(group)
++        if status == "eligible":
++            result["identities"].append(group)
++        else:
++            result["skippedRows"].extend(group["skippedRows"])
++            result["warnings"].append(
++                f"snapshot {group['league']}/{group['roster']} at "
++                f"{group['issuedAt']} is {status}: {reason}")
++            if status == "conflict":
++                result["conflicts"].append(group)
++            else:
++                result["ineligible"].append(group)
++    result["groups"] = resolved_groups
++    for row in sorted(invalid_rows, key=lambda item: item["storedIssued"]):
++        summary = _row_summary(row)
++        result["invalidRows"].append(summary)
++        result["skippedRows"].append(summary)
++        result["warnings"].append(
++            f"snapshot {row['league']}/{row['roster']} has unparseable "
++            f"issued timestamp {row['storedIssued']!r}; row is ineligible")
++    result["invalidRowRecords"] = invalid_rows
++    result["publicationConflictEvidence"] = _publication_conflicts_for(
++        db, league=league, roster=roster)
++    return result
++
++
++def _empty_selection(*, as_of=None, requested=None, purpose="lookup"):
++    return {
++        "contractVersion": CONTRACT_VERSION,
++        "available": False,
++        "snapshot": None,
++        "identity": None,
++        "issuedAt": None,
++        "requestedIssuedAt": (requested.isoformat()
++                              if requested is not None else None),
++        "cutoff": as_of.isoformat() if as_of is not None else None,
++        "selectionBasis": None,
++        "status": "unavailable_missing",
++        "reason": SNAPSHOT_REVISION_NOT_FOUND,
++        "code": SNAPSHOT_REVISION_NOT_FOUND,
++        "detail": None,
++        "fallback": False,
++        "fallbackReason": None,
++        "degraded": False,
++        "skipped": [],
++        "purpose": purpose,
++        "resolution": None,
++    }
++
++
++def _resolution_metadata(identity, *, purpose, basis, status, requested,
++                         cutoff, fallback, fallback_reason, skipped, labels):
++    return {
++        "contractVersion": CONTRACT_VERSION,
++        "purpose": str(purpose),
++        "selectionBasis": basis,
++        "status": status,
++        "requestedIssuedAt": requested.isoformat() if requested else None,
++        "cutoff": cutoff.isoformat() if cutoff else None,
++        "selectedIssuedAt": identity["issuedAt"],
++        "selectedStoredIssued": identity["representativeStoredIssued"],
++        "selectedStoredKeys": list(identity["storedKeys"]),
++        "selectedBodySha256": identity["bodySha256"],
++        "equivalentStoredKeys": list(identity.get("equivalentStoredKeys") or []),
++        "fallback": bool(fallback),
++        "fallbackReason": fallback_reason,
++        "labels": list(dict.fromkeys(labels)),
++        "resolvedByPublicationIdentity": bool(
++            identity.get("resolvedByPublicationIdentity")),
++        "rowPayloadTimestampConflictResolved": bool(
++            identity.get("rowPayloadTimestampConflictResolved")),
++        "durablePublicationIdentityResolved": bool(
++            identity.get("durablePublicationIdentityResolved")),
++        "skippedCandidates": [dict(item) for item in skipped],
++        "neverSelectsLaterRevision": True,
++    }
++
++
++def _available_selection(identity, *, purpose, basis, requested, cutoff,
++                         fallback=False, fallback_reason=None, skipped=(),
++                         labels=()):
++    labels = list(dict.fromkeys(
++        list(identity.get("labels") or []) + list(labels)))
++    skipped = [dict(item) for item in
++               (list(identity.get("skippedRows") or ()) + list(skipped))]
++    degraded = bool(
++        fallback or skipped or len(identity.get("equivalentStoredKeys") or []) > 1
++        or identity.get("resolvedByPublicationIdentity")
++        or identity.get("rowPayloadTimestampConflictResolved")
++        or identity.get("durablePublicationIdentityResolved"))
++    if fallback:
++        status = "fallback_older_valid"
++    elif degraded:
++        status = "available_degraded"
++    else:
++        status = "available"
++    resolution = _resolution_metadata(
++        identity, purpose=purpose, basis=basis, status=status,
++        requested=requested, cutoff=cutoff, fallback=fallback,
++        fallback_reason=fallback_reason, skipped=skipped, labels=labels)
++    return {
++        "contractVersion": CONTRACT_VERSION,
++        "available": True,
++        "snapshot": identity["payload"],
++        "identity": identity,
++        "issuedAt": identity["issuedAt"],
++        "requestedIssuedAt": (requested.isoformat()
++                              if requested is not None else None),
++        "cutoff": cutoff.isoformat() if cutoff is not None else None,
++        "selectionBasis": basis,
++        "status": status,
++        "reason": None,
++        "code": None,
++        "detail": None,
++        "fallback": bool(fallback),
++        "fallbackReason": fallback_reason,
++        "degraded": degraded,
++        "skipped": skipped,
++        "labels": labels,
++        "purpose": purpose,
++        "resolution": resolution,
++    }
++
++
++def _unavailable_selection(*, kind, code, detail, requested, cutoff, purpose,
++                           skipped=(), identity_status=None, later_exists=False):
++    status = f"unavailable_{kind}"
++    skipped = [dict(item) for item in skipped]
++    resolution = {
++        "contractVersion": CONTRACT_VERSION,
++        "purpose": str(purpose),
++        "selectionBasis": None,
++        "status": status,
++        "requestedIssuedAt": requested.isoformat() if requested else None,
++        "cutoff": cutoff.isoformat() if cutoff else None,
++        "selectedIssuedAt": None,
++        "selectedStoredKeys": [],
++        "selectedBodySha256": None,
++        "fallback": False,
++        "fallbackReason": None,
++        "labels": [],
++        "reason": code,
++        "detail": detail,
++        "skippedCandidates": skipped,
++        "laterRevisionExists": bool(later_exists),
++        "neverSelectsLaterRevision": True,
++    }
++    result = _empty_selection(as_of=cutoff, requested=requested, purpose=purpose)
++    result.update({
++        "status": status,
++        "reason": code,
++        "code": code,
++        "detail": detail,
++        "identityStatus": identity_status or kind,
++        "skipped": skipped,
++        "laterRevisionExists": bool(later_exists),
++        "resolution": resolution,
++    })
++    return result
++
++
++def _row_matches_request(row_summary, requested_iso):
++    return (row_summary.get("rowIssuedCanonical") == requested_iso
++            or row_summary.get("payloadIssuedCanonical") == requested_iso)
++
++
++def select_snapshot(resolution, *, as_of=None, requested_issued_at=None,
++                    allow_fallback=True, purpose="lookup"):
++    """Select one canonical snapshot identity from a resolved row set.
++
++    ``as_of`` (implicit latest/as-of selection) and ``requested_issued_at``
++    (explicit exact-revision selection) are mutually exclusive.  Both use the
++    same identity eligibility rules.  Explicit selection never falls back.
++    """
++    cutoff = normalize_instant(as_of, "asOf") if as_of is not None else None
++    requested = (normalize_instant(requested_issued_at, "issuedAt")
++                 if requested_issued_at is not None else None)
++    if cutoff is not None and requested is not None:
++        raise ValueError("select_snapshot cannot combine as_of and explicit request")
++    identities = resolution.get("identities") or []
++    groups = resolution.get("groups") or []
++    invalid_rows = resolution.get("invalidRows") or []
++
++    def visible(group):
++        return cutoff is None or (
++            group.get("instant") is not None and group["instant"] <= cutoff)
++
++    if requested is not None:
++        requested_iso = requested.isoformat()
++        for identity in identities:
++            if identity["instant"] == requested:
++                return _available_selection(
++                    identity, purpose=purpose, basis="explicit_request",
++                    requested=requested, cutoff=None, skipped=())
++        matching_groups = []
++        for group in groups:
++            if group["status"] == "eligible":
++                continue
++            row_match = any(_row_matches_request(row, requested_iso)
++                            for row in group.get("rows") or ())
++            if group["instant"] == requested or row_match:
++                matching_groups.append(group)
++        if matching_groups:
++            group = sorted(
++                matching_groups,
++                key=lambda item: (0 if item["status"] == "conflict" else 1,
++                                  item["instant"]))[0]
++            kind = "conflict" if group["status"] == "conflict" else "ineligible"
++            return _unavailable_selection(
++                kind=kind, code=group["reason"] or SNAPSHOT_IDENTITY_CONFLICT,
++                detail=(group.get("detail")
++                        or f"snapshot identity at {group['issuedAt']} is "
++                           f"{group['status']}"),
++                requested=requested, cutoff=None, purpose=purpose,
++                skipped=group.get("skippedRows") or (),
++                identity_status=group["status"])
++        invalid_matches = [
++            row for row in invalid_rows
++            if row.get("payloadIssuedCanonical") == requested_iso]
++        if invalid_matches:
++            return _unavailable_selection(
++                kind="ineligible", code=SNAPSHOT_ISSUED_TIMESTAMP_INVALID,
++                detail=(
++                    "snapshot payload is issued at the requested instant but "
++                    "its stored issued key is unparseable; the row is "
++                    "ineligible rather than a different revision"),
++                requested=requested, cutoff=None, purpose=purpose,
++                skipped=invalid_matches, identity_status="ineligible")
++        later = any(identity["instant"] > requested for identity in identities)
++        later_bad = any(group["instant"] > requested for group in groups)
++        return _unavailable_selection(
++            kind="missing", code=SNAPSHOT_REVISION_NOT_FOUND,
++            detail=(f"Requested forecast revision issued at {requested_iso} "
++                    "is not saved; a later forecast is never substituted"),
++            requested=requested, cutoff=None, purpose=purpose,
++            skipped=(), identity_status="missing",
++            later_exists=bool(later or later_bad))
++
++    eligible = [identity for identity in identities if visible(identity)]
++    bad_groups = [group for group in groups
++                  if group["status"] != "eligible" and visible(group)]
++    if not eligible:
++        if bad_groups:
++            newest = max(
++                bad_groups,
++                key=lambda item: (item["instant"], item["league"],
++                                  item["roster"]))
++            kind = "conflict" if newest["status"] == "conflict" else "ineligible"
++            return _unavailable_selection(
++                kind=kind, code=newest["reason"] or SNAPSHOT_IDENTITY_CONFLICT,
++                detail=(newest.get("detail")
++                        or f"newest snapshot identity at {newest['issuedAt']} "
++                           f"is {newest['status']}"),
++                requested=None, cutoff=cutoff, purpose=purpose,
++                skipped=newest.get("skippedRows") or (),
++                identity_status=newest["status"])
++        if invalid_rows:
++            selection = _unavailable_selection(
++                kind="ineligible", code=SNAPSHOT_ISSUED_TIMESTAMP_INVALID,
++                detail=("retained snapshots have unparseable issued "
++                        "timestamps and no eligible revision exists"),
++                requested=None, cutoff=cutoff, purpose=purpose,
++                skipped=invalid_rows, identity_status="ineligible")
++            selection["resolution"]["labels"] = [_LABEL_INVALID_ROWS_SKIPPED]
++            return selection
++        return _unavailable_selection(
++            kind="missing", code=SNAPSHOT_REVISION_NOT_FOUND,
++            detail=("No saved forecast for this league, roster and time. "
++                    "Request a refresh first."),
++            requested=None, cutoff=cutoff, purpose=purpose,
++            skipped=(), identity_status="missing")
++    chosen = max(
++        eligible,
++        key=lambda identity: (
++            identity["instant"], str(identity["roster"]),
++            str(identity["league"]), identity["bodySha256"],
++            identity["representativeStoredIssued"]))
++    newer_bad = sorted(
++        (group for group in bad_groups
++         if group["instant"] > chosen["instant"]),
++        key=lambda item: (item["instant"], item["league"], item["roster"]),
++        reverse=True)
++    same_instant_bad = [
++        group for group in bad_groups
++        if group["instant"] == chosen["instant"]]
++    if newer_bad and not allow_fallback:
++        newest = newer_bad[0]
++        kind = "conflict" if newest["status"] == "conflict" else "ineligible"
++        return _unavailable_selection(
++            kind=kind, code=newest["reason"] or SNAPSHOT_IDENTITY_CONFLICT,
++            detail=(newest.get("detail")
++                    or f"newer snapshot identity at {newest['issuedAt']} "
++                       f"is {newest['status']}"),
++            requested=None, cutoff=cutoff, purpose=purpose,
++            skipped=newest.get("skippedRows") or (),
++            identity_status=newest["status"])
++    fallback = bool(newer_bad)
++    fallback_reason = None
++    labels = []
++    skipped = []
++    if fallback:
++        newest = newer_bad[0]
++        fallback_reason = newest["reason"] or (
++            SNAPSHOT_IDENTITY_CONFLICT if newest["status"] == "conflict"
++            else SNAPSHOT_ISSUED_TIMESTAMP_INVALID)
++        labels.append(_LABEL_FALLBACK)
++    if same_instant_bad:
++        labels.append(_LABEL_SAME_INSTANT_SKIPPED)
++    for group in list(newer_bad) + list(same_instant_bad):
++        skipped.extend(group.get("skippedRows") or ())
++    older_bad = [group for group in bad_groups
++                 if group["instant"] < chosen["instant"]]
++    for group in older_bad:
++        skipped.extend(group.get("skippedRows") or ())
++    if invalid_rows:
++        labels.append(_LABEL_INVALID_ROWS_SKIPPED)
++    skipped.extend(invalid_rows)
++    if cutoff is None:
++        basis = "fallback_older_valid" if fallback else "implicit_latest"
++    else:
++        basis = "fallback_older_valid" if fallback else "implicit_as_of"
++    return _available_selection(
++        chosen, purpose=purpose, basis=basis, requested=None, cutoff=cutoff,
++        fallback=fallback, fallback_reason=fallback_reason, skipped=skipped,
++        labels=labels)
++
++
++def lookup_snapshot(db, *, league=None, roster=None, as_of=None,
++                    requested_issued_at=None, allow_fallback=True,
++                    purpose="lookup"):
++    """Convenience wrapper: resolve rows and select one identity."""
++    resolution = resolve_snapshot_rows(db, league=league, roster=roster)
++    return select_snapshot(
++        resolution, as_of=as_of, requested_issued_at=requested_issued_at,
++        allow_fallback=allow_fallback, purpose=purpose)
++
++
++def selection_error(selection, *, league=None, roster=None, message=None):
++    """Build a typed SnapshotIdentityError from an unavailable selection."""
++    code = selection.get("code") or selection.get("reason") or (
++        SNAPSHOT_IDENTITY_CONFLICT)
++    kind = ("conflict" if selection.get("status") == "unavailable_conflict"
++            else "ineligible")
++    detail = selection.get("detail") or f"snapshot identity is {kind}"
++    if message:
++        detail = f"{message}; {detail}"
++    return SnapshotIdentityError(
++        detail, code=code, status=kind,
++        details=selection.get("resolution") or {},
++        issued_at=(selection.get("requestedIssuedAt")
++                   or selection.get("issuedAt")),
++        league=league, roster=roster)
++
++
++def is_identity_reason(code):
++    return code in IDENTITY_REASON_CODES
+--- /dev/null
++++ b/fantasy_projections/test_d16_snapshot_identity.py
+@@ -0,0 +1,939 @@
++"""D16 focused regression tests: canonical saved snapshot identity resolution.
++
++All databases, snapshots and decisions in this module are synthetic temporary
++contract fixtures.  They exercise equivalent/conflicting snapshot identity
++resolution across roster/player views, Lock-In record/finalize, scorecard
++enumeration, weekly-gate baseline resolution and retention/pruning.
++"""
++from __future__ import annotations
++
++import json
++import os
++import subprocess
++import sys
++import unittest
++import warnings
++from datetime import datetime, timezone
++from pathlib import Path
++from tempfile import TemporaryDirectory
++
++from . import lock_in, retention, revision_store, scorecard, service
++from . import snapshot_identity, weekly_gate
++from .service import connect, pack
++
++T_OLDER = "2026-12-01T08:00:00+00:00"
++T_1100 = "2026-12-01T11:00:00+00:00"
++T_1200 = "2026-12-01T12:00:00+00:00"
++T_1300 = "2026-12-01T13:00:00+00:00"
++T_1400 = "2026-12-01T14:00:00+00:00"
++T_NOON = "2026-12-01T12:00:00+00:00"
++T_AFTER = "2026-12-02T01:00:00+00:00"
++INSTANT = "2026-12-01T23:00:00+00:00"
++INSTANT_OFFSET = "2026-12-02T04:00:00+05:00"
++INSTANT_Z = "2026-12-01T23:00:00Z"
++TIPOFF = "2026-12-12T23:00:00+00:00"
++
++
++def snapshot_body(tag, issued_at, *, forecast_id=None, league="1", roster="7",
++                  player="p1", game="g1", include_issued_at=True):
++    payload = {
++        "schemaVersion": 1,
++        "leagueId": league, "rosterId": roster, "issuedAt": issued_at,
++        "modelVersion": "m1", "scoringVersion": "s1",
++        "scoringWeights": {"pts": 1.0}, "scheduleVersion": "sched-1",
++        "dataThrough": "2026-12-01", "currentWeek": 8,
++        "roster": [{"playerId": player, "name": f"Player {player}"}],
++        "people": {player: {"id": player, "name": f"Player {player}",
++                            "team": "DEN", "position": "G"}},
++        "forecasts": {player: [{
++            "gameId": game, "date": "2026-12-12", "week": 8,
++            "tipoff": TIPOFF, "forecastBasis": "assumes_playing",
++            "forecastId": forecast_id or f"f-{tag}",
++            "issuedAt": issued_at, "_draws": [10, 30],
++        }]},
++        "results": {}, "forms": {}, "weekSchedule": {},
++        "scheduleWeeksByDate": {},
++        "tag": tag,
++    }
++    if not include_issued_at:
++        payload.pop("issuedAt", None)
++    return payload
++
++
++def put_snapshot(db, key, payload):
++    raw = payload if isinstance(payload, (bytes, bytearray)) else pack(payload)
++    db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++               ("1", "7", key, raw))
++    db.commit()
++    return raw
++
++
++def record_decision(db, *, decision_at=T_NOON, forecast_issued_at=None,
++                    player="p1", game_id="g1", week=8, score=20,
++                    now="2026-12-01T14:00:00+00:00"):
++    kwargs = {
++        "league": "1", "roster": "7", "player": player, "week": week,
++        "decision_at": decision_at, "score_to_beat": score,
++        "game_ids": game_id, "action": "lock",
++        "score_source": "user_entered",
++        "eligibility_source": "user_entered", "now": now,
++    }
++    if forecast_issued_at is not None:
++        kwargs["forecast_issued_at"] = forecast_issued_at
++    return lock_in.record(db, **kwargs)
++
++
++def selection_of(entry):
++    return entry.get("resolution") or {}
++
++
++class SnapshotIdentityTestBase(unittest.TestCase):
++    def make_db(self, name="d16.db"):
++        tmp = TemporaryDirectory(prefix="d16-test-", dir="/tmp/opencode")
++        self.addCleanup(tmp.cleanup)
++        path = Path(tmp.name) / name
++        db = connect(path)
++        self.addCleanup(db.close)
++        return db, path
++
++    def baseline_resolution(self, db, league="1", roster="7"):
++        return snapshot_identity.resolve_snapshot_rows(
++            db, league=league, roster=roster)
++
++
++class D16SnapshotIdentityTest(SnapshotIdentityTestBase):
++    def test_equal_instant_same_body_resolves_one_identity_both_orders(self):
++        representatives = []
++        for index, order in enumerate((
++                (INSTANT_OFFSET, INSTANT_Z), (INSTANT_Z, INSTANT_OFFSET))):
++            db, _ = self.make_db(f"equivalent_{index}.db")
++            payload = snapshot_body("same", INSTANT)
++            raw_a = put_snapshot(db, INSTANT_OFFSET, payload)
++            # Same semantic body, stored under the second equivalent key.
++            db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++                       ("1", "7", INSTANT_Z, pack(payload)))
++            db.commit()
++            resolution = self.baseline_resolution(db)
++            self.assertEqual(resolution["contractVersion"],
++                             snapshot_identity.CONTRACT_VERSION)
++            self.assertEqual(len(resolution["identities"]), 1)
++            identity = resolution["identities"][0]
++            expected_keys = sorted([INSTANT_OFFSET, INSTANT_Z])
++            self.assertEqual(identity["storedKeys"], expected_keys)
++            self.assertEqual(identity["equivalentStoredKeys"], expected_keys)
++            self.assertIn(
++                "EQUIVALENT_TIMESTAMP_SAME_BODY_RESOLVED_AS_ONE_IDENTITY",
++                identity["labels"])
++            self.assertEqual(identity["representativeStoredIssued"],
++                             "2026-12-01T23:00:00Z")
++            self.assertEqual(identity["status"], "eligible")
++            representatives.append(
++                (identity["representativeStoredIssued"],
++                 identity["bodySha256"], identity["storedKeys"]))
++            # Both stored bodies/keys are preserved byte-for-byte.
++            rows = db.execute(
++                "SELECT issued,body FROM snapshots ORDER BY issued").fetchall()
++            self.assertEqual(len(rows), 2)
++            self.assertEqual(dict(rows)[INSTANT_OFFSET], raw_a)
++
++            snap = service.snapshot(db, "1", "7")
++            self.assertEqual(snap["tag"], "same")
++            meta = snap["snapshotResolution"]
++            self.assertEqual(meta["status"], "available_degraded")
++            self.assertEqual(meta["equivalentStoredKeys"], expected_keys)
++            self.assertEqual(meta["selectedStoredKeys"], expected_keys)
++            self.assertIn(
++                "EQUIVALENT_TIMESTAMP_SAME_BODY_RESOLVED_AS_ONE_IDENTITY",
++                meta["labels"])
++
++            entries = lock_in._snapshots(db, "1", "7")
++            self.assertEqual(len(entries), 1)
++            self.assertEqual(entries[0]["equivalentStoredKeys"],
++                             expected_keys)
++            self.assertEqual(entries[0]["storedKeys"], expected_keys)
++            self.assertEqual(
++                selection_of(entries[0])["labels"],
++                ["EQUIVALENT_TIMESTAMP_SAME_BODY_RESOLVED_AS_ONE_IDENTITY"])
++            implicit = lock_in._select_snapshot(
++                db, "1", "7", datetime.fromisoformat(T_AFTER), None)
++            explicit = lock_in._select_snapshot(
++                db, "1", "7", datetime.fromisoformat(T_AFTER),
++                INSTANT_OFFSET)
++            self.assertEqual(implicit["snapshot"]["tag"], "same")
++            self.assertEqual(explicit["snapshot"]["tag"], "same")
++            self.assertEqual(explicit["issuedAt"], INSTANT)
++
++            _snap, info, row, weekly_selection = weekly_gate._snapshot_row(
++                db, "1", "7", INSTANT_Z)
++            self.assertEqual(_snap["tag"], "same")
++            self.assertEqual(info["equivalentStoredKeys"], expected_keys)
++            self.assertEqual(info["storedIssuedKeys"], expected_keys)
++            self.assertEqual(row["issued"], INSTANT)
++            self.assertEqual(weekly_selection["status"],
++                             "available_degraded")
++
++            revisions = scorecard._snapshot_revisions(db, "1")
++            self.assertEqual([rev["forecastId"] for rev in revisions],
++                             ["f-same"])
++
++            with warnings.catch_warnings(record=True) as caught:
++                warnings.simplefilter("always")
++                pruned = retention.prune_snapshots(db, "1", "7", keep=1)
++            self.assertEqual(caught, [])
++            self.assertEqual(pruned["deleted"], 0)
++            self.assertEqual(pruned["retained"], 2)
++            self.assertEqual(pruned["conflictingIssued"], [])
++            self.assertEqual(pruned["identityConflicts"], [])
++            self.assertEqual(
++                {r[0] for r in db.execute("SELECT issued FROM snapshots")},
++                {INSTANT_OFFSET, INSTANT_Z})
++        # Representative selection is independent of insertion order.
++        self.assertEqual(representatives[0], representatives[1])
++
++    def test_conflicting_equivalent_instant_bodies_reversed_order_and_publication(self):
++        bodies = {
++            "a": (INSTANT_OFFSET, snapshot_body("conflict_a", INSTANT_OFFSET)),
++            "b": (INSTANT_Z, snapshot_body("conflict_b", INSTANT_Z)),
++        }
++        fallback_results = []
++        for order in (("a", "b"), ("b", "a")):
++            db, _ = self.make_db(f"conflict_{''.join(order)}.db")
++            stored = {}
++            for name in order:
++                key, payload = bodies[name]
++                stored[key] = put_snapshot(db, key, payload)
++            resolution = self.baseline_resolution(db)
++            self.assertEqual(resolution["identities"], [])
++            self.assertEqual(len(resolution["conflicts"]), 1)
++            group = resolution["conflicts"][0]
++            self.assertEqual(group["status"], "conflict")
++            self.assertEqual(group["reason"], "SNAPSHOT_IDENTITY_CONFLICT")
++            self.assertEqual(group["storedKeys"], sorted(stored))
++            self.assertEqual(len(group["skippedRows"]), 2)
++            self.assertTrue(all(
++                row["status"] == "conflict"
++                for row in group["skippedRows"]))
++
++            with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++                service.snapshot(db, "1", "7")
++            self.assertIsInstance(caught.exception, ValueError)
++            self.assertEqual(caught.exception.code,
++                             "SNAPSHOT_IDENTITY_CONFLICT")
++            self.assertEqual(caught.exception.status, "conflict")
++            with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++                service.snapshot(db, "1", "7", as_of=T_AFTER)
++            self.assertEqual(caught.exception.code,
++                             "SNAPSHOT_IDENTITY_CONFLICT")
++
++            when = datetime.fromisoformat(T_AFTER)
++            with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++                lock_in._select_snapshot(db, "1", "7", when, None)
++            self.assertEqual(caught.exception.code,
++                             "SNAPSHOT_IDENTITY_CONFLICT")
++            with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++                lock_in._select_snapshot(db, "1", "7", when, INSTANT)
++            self.assertEqual(caught.exception.code,
++                             "SNAPSHOT_IDENTITY_CONFLICT")
++
++            weekly_snapshot, _info, _row, weekly_selection = (
++                weekly_gate._snapshot_row(db, "1", "7", INSTANT))
++            self.assertIsNone(weekly_snapshot)
++            self.assertEqual(weekly_selection["status"],
++                             "unavailable_conflict")
++            self.assertEqual(weekly_selection["code"],
++                             "SNAPSHOT_IDENTITY_CONFLICT")
++            self.assertEqual(scorecard._snapshot_revisions(db, "1"), [])
++
++            # Both stored bodies stay byte-for-byte intact.
++            rows = dict(db.execute(
++                "SELECT issued,body FROM snapshots").fetchall())
++            self.assertEqual(rows, stored)
++
++            # A retained older valid snapshot is an explicitly labelled
++            # fallback and is identical under either insertion order.
++            older = put_snapshot(db, T_OLDER,
++                                 snapshot_body("older", T_OLDER))
++            snap = service.snapshot(db, "1", "7", as_of=T_AFTER)
++            self.assertEqual(snap["tag"], "older")
++            meta = snap["snapshotResolution"]
++            self.assertEqual(meta["status"], "fallback_older_valid")
++            self.assertTrue(meta["fallback"])
++            self.assertEqual(meta["fallbackReason"],
++                             "SNAPSHOT_IDENTITY_CONFLICT")
++            self.assertIn(
++                "OLDER_VALID_SNAPSHOT_FALLBACK_AFTER_INELIGIBLE_LATEST",
++                meta["labels"])
++            self.assertEqual(len(meta["skippedCandidates"]), 2)
++            self.assertEqual(meta["selectedIssuedAt"], T_OLDER)
++            entry = lock_in._select_snapshot(db, "1", "7", when, None)
++            self.assertEqual(entry["snapshot"]["tag"], "older")
++            self.assertEqual(entry["issuedAt"], T_OLDER)
++            self.assertTrue(selection_of(entry)["fallback"])
++            self.assertEqual(selection_of(entry)["fallbackReason"],
++                             "SNAPSHOT_IDENTITY_CONFLICT")
++            self.assertEqual(
++                [rev["forecastId"] for rev in
++                 scorecard._snapshot_revisions(db, "1")],
++                ["f-older"])
++            fallback_results.append((
++                synopsis := (meta["status"], meta["fallbackReason"],
++                             meta["selectedIssuedAt"],
++                             tuple(r["storedIssued"] for r in meta["skippedCandidates"])),
++                dict(db.execute(
++                    "SELECT issued,body FROM snapshots").fetchall()) == {**stored, T_OLDER: older},
++            ))
++            del synopsis
++
++            # Durable publication identity resolves the conflicting instant.
++            revision_store.record_publication_identity(
++                db, league="1", roster="7", issued=INSTANT_Z,
++                payload=bodies["b"][1])
++            db.commit()
++            resolved = self.baseline_resolution(db)
++            self.assertEqual(len(resolved["identities"]), 2)
++            identity = next(
++                item for item in resolved["identities"]
++                if item["payload"]["tag"] == "conflict_b")
++            self.assertTrue(identity["resolvedByPublicationIdentity"])
++            self.assertIn(
++                "SNAPSHOT_IDENTITY_CONFLICT_RESOLVED_BY_PUBLICATION_IDENTITY",
++                identity["labels"])
++            self.assertEqual(len(identity["skippedRows"]), 1)
++            self.assertEqual(identity["skippedRows"][0]["storedIssued"],
++                             INSTANT_OFFSET)
++            snap = service.snapshot(db, "1", "7")
++            self.assertEqual(snap["tag"], "conflict_b")
++            self.assertTrue(
++                snap["snapshotResolution"]["resolvedByPublicationIdentity"])
++            self.assertIn(
++                "SNAPSHOT_IDENTITY_CONFLICT_RESOLVED_BY_PUBLICATION_IDENTITY",
++                snap["snapshotResolution"]["labels"])
++            self.assertEqual(
++                [row["storedIssued"] for row in
++                 snap["snapshotResolution"]["skippedCandidates"]],
++                [INSTANT_OFFSET])
++            entry = lock_in._select_snapshot(
++                db, "1", "7", when, INSTANT_OFFSET)
++            self.assertEqual(entry["snapshot"]["tag"], "conflict_b")
++            weekly_snapshot, _info, _row, weekly_selection = (
++                weekly_gate._snapshot_row(db, "1", "7", INSTANT))
++            self.assertEqual(weekly_snapshot["tag"], "conflict_b")
++            self.assertEqual(weekly_selection["status"],
++                             "available_degraded")
++            self.assertEqual(
++                [rev["forecastId"] for rev in
++                 scorecard._snapshot_revisions(db, "1")],
++                ["f-conflict_b", "f-older"])
++        self.assertEqual(fallback_results[0], fallback_results[1])
++
++    def test_row_stamped_1100_with_1300_payload_queries_at_noon(self):
++        db, _ = self.make_db("row_payload_only.db")
++        put_snapshot(db, T_1100, snapshot_body("future_payload", T_1300))
++        resolution = self.baseline_resolution(db)
++        self.assertEqual(resolution["identities"], [])
++        self.assertEqual(len(resolution["conflicts"]), 1)
++        group = resolution["conflicts"][0]
++        self.assertEqual(group["instant"],
++                         datetime.fromisoformat(T_1100))
++        self.assertEqual(group["status"], "conflict")
++        self.assertEqual(group["reason"],
++                         "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        self.assertEqual(group["issuedAt"], T_1100)
++        self.assertTrue(group["rows"][0]["rowPayloadTimestampConflict"])
++        self.assertEqual(group["rows"][0]["payloadIssuedCanonical"], T_1300)
++
++        for as_of in (T_NOON, T_1400, None):
++            with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++                service.snapshot(db, "1", "7", as_of=as_of)
++            self.assertEqual(
++                caught.exception.code,
++                "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++            self.assertEqual(caught.exception.status, "conflict")
++        when = datetime.fromisoformat(T_NOON)
++        with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++            lock_in._select_snapshot(db, "1", "7", when, None)
++        self.assertEqual(caught.exception.code,
++                         "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        # Explicit requests pass the same eligibility rules: both the row key
++        # (11:00) and the payload instant (13:00) are conflicted, never valid.
++        for requested in (T_1100, T_1300):
++            with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++                lock_in._select_snapshot(
++                    db, "1", "7", datetime.fromisoformat(T_1400), requested)
++            self.assertEqual(caught.exception.code,
++                             "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        for requested in (T_1100, T_1300):
++            snap, _info, _row, weekly_selection = weekly_gate._snapshot_row(
++                db, "1", "7", requested)
++            self.assertIsNone(snap)
++            self.assertEqual(weekly_selection["status"],
++                             "unavailable_conflict")
++            self.assertEqual(weekly_selection["code"],
++                             "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        self.assertEqual(scorecard._snapshot_revisions(db, "1"), [])
++        for requested in (T_1100, T_1300):
++            status = retention.revision_status(db, "1", "7", requested)
++            self.assertEqual(status["status"], "conflict")
++            self.assertEqual(status["code"],
++                             "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++            self.assertEqual(status["source"], "snapshot_identity")
++
++        # Adding an older valid snapshot yields an explicitly labelled
++        # fallback at noon; the conflicted row is never selected and the
++        # explicit 11:00/13:00 requests still fail as conflicts.
++        put_snapshot(db, T_OLDER, snapshot_body("older", T_OLDER))
++        snap = service.snapshot(db, "1", "7", as_of=T_NOON)
++        self.assertEqual(snap["tag"], "older")
++        self.assertEqual(snap["issuedAt"], T_OLDER)
++        meta = snap["snapshotResolution"]
++        self.assertEqual(meta["status"], "fallback_older_valid")
++        self.assertTrue(meta["fallback"])
++        self.assertEqual(meta["fallbackReason"],
++                         "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        self.assertEqual(meta["selectedIssuedAt"], T_OLDER)
++        self.assertEqual(
++            [row["storedIssued"]
++             for row in meta["skippedCandidates"]], [T_1100])
++        entry = lock_in._select_snapshot(db, "1", "7", when, None)
++        self.assertEqual(entry["snapshot"]["tag"], "older")
++        self.assertEqual(entry["issuedAt"], T_OLDER)
++        self.assertTrue(selection_of(entry)["fallback"])
++        self.assertEqual(selection_of(entry)["fallbackReason"],
++                         "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        self.assertEqual(
++            [rev["forecastId"] for rev in
++             scorecard._snapshot_revisions(db, "1")],
++            ["f-older"])
++        older_snap, _info, _row, weekly_selection = (
++            weekly_gate._snapshot_row(db, "1", "7", T_OLDER))
++        self.assertEqual(older_snap["tag"], "older")
++        self.assertEqual(weekly_selection["status"], "available")
++
++        # Durable publication identity at the row instant resolves the
++        # row/payload disagreement to the published body.
++        db2, _ = self.make_db("row_payload_resolved.db")
++        payload = snapshot_body("future_payload", T_1300)
++        put_snapshot(db2, T_1100, payload)
++        revision_store.record_publication_identity(
++            db2, league="1", roster="7", issued=T_1100, payload=payload)
++        db2.commit()
++        resolved = self.baseline_resolution(db2)
++        self.assertEqual(len(resolved["identities"]), 1)
++        identity = resolved["identities"][0]
++        self.assertTrue(identity["resolvedByPublicationIdentity"])
++        self.assertTrue(identity["rowPayloadTimestampConflictResolved"])
++        self.assertIn(
++            "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT_RESOLVED_BY_PUBLICATION_IDENTITY",
++            identity["labels"])
++        snap = service.snapshot(db2, "1", "7", as_of=T_NOON)
++        self.assertEqual(snap["tag"], "future_payload")
++        self.assertTrue(
++            snap["snapshotResolution"]["rowPayloadTimestampConflictResolved"])
++        self.assertFalse(snap["snapshotResolution"]["fallback"])
++        entry = lock_in._select_snapshot(
++            db2, "1", "7", datetime.fromisoformat(T_1400), T_1100)
++        self.assertEqual(entry["snapshot"]["tag"], "future_payload")
++        self.assertTrue(entry["rowPayloadTimestampConflictResolved"])
++        resolved_snap, _info, _row, weekly_selection = (
++            weekly_gate._snapshot_row(db2, "1", "7", T_1100))
++        self.assertEqual(resolved_snap["tag"], "future_payload")
++        self.assertEqual(weekly_selection["status"], "available_degraded")
++        self.assertEqual(
++            [rev["forecastId"] for rev in
++             scorecard._snapshot_revisions(db2, "1")],
++            ["f-future_payload"])
++        # A durable-resolved identity expires normally once beyond window.
++        put_snapshot(db2, T_1400, snapshot_body("newer", T_1400))
++        with warnings.catch_warnings(record=True) as caught:
++            warnings.simplefilter("always")
++            pruned = retention.prune_snapshots(db2, "1", "7", keep=1)
++        self.assertEqual(caught, [])
++        self.assertEqual(pruned["deleted"], 1)
++        self.assertEqual(
++            [r[0] for r in db2.execute("SELECT issued FROM snapshots")],
++            [T_1400])
++        self.assertEqual(pruned["identityConflicts"], [])
++
++    def test_malformed_timestamps_bodies_and_payload_issued_at(self):
++        db, _ = self.make_db("malformed.db")
++        put_snapshot(db, T_OLDER, snapshot_body("older", T_OLDER))
++        put_snapshot(db, "not-a-timestamp",
++                     snapshot_body("malformed_row", "2026-12-01T09:30:00+00:00"))
++        put_snapshot(db, "2026-12-01T10:00:00+00:00", b"not-a-gzip-body")
++        put_snapshot(db, "2026-12-01T10:30:00+00:00", pack([1, 2, 3]))
++        put_snapshot(db, T_1100, snapshot_body("garbled_payload", "garbled"))
++        resolution = self.baseline_resolution(db)
++        self.assertEqual(
++            [rev["forecastId"] for rev in
++             scorecard._snapshot_revisions(db, "1")],
++            ["f-older"])
++        self.assertEqual(len(resolution["invalidRows"]), 1)
++        invalid = resolution["invalidRows"][0]
++        self.assertEqual(invalid["storedIssued"], "not-a-timestamp")
++        self.assertEqual(invalid["reason"],
++                         "SNAPSHOT_ISSUED_TIMESTAMP_INVALID")
++        self.assertEqual(invalid["payloadIssuedCanonical"],
++                         "2026-12-01T09:30:00+00:00")
++        reasons = {group["reason"]: group for group in resolution["groups"]}
++        self.assertEqual(
++            reasons["SNAPSHOT_BODY_INVALID"]["status"], "ineligible")
++        self.assertEqual(
++            reasons["SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID"]["status"],
++            "conflict")
++
++        snap = service.snapshot(db, "1", "7", as_of=T_NOON)
++        self.assertEqual(snap["tag"], "older")
++        meta = snap["snapshotResolution"]
++        self.assertEqual(meta["status"], "fallback_older_valid")
++        self.assertTrue(meta["fallback"])
++        self.assertEqual(meta["fallbackReason"],
++                         "SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID")
++        self.assertIn("MALFORMED_SNAPSHOT_ROWS_SKIPPED", meta["labels"])
++        self.assertIn(
++            "OLDER_VALID_SNAPSHOT_FALLBACK_AFTER_INELIGIBLE_LATEST",
++            meta["labels"])
++        skipped = {row["storedIssued"] for row in meta["skippedCandidates"]}
++        self.assertEqual(skipped, {
++            "not-a-timestamp", "2026-12-01T10:00:00+00:00",
++            "2026-12-01T10:30:00+00:00", T_1100})
++        self.assertEqual(meta["selectedIssuedAt"], T_OLDER)
++
++        # Lock-In implicit selection skips malformed rows instead of crashing.
++        entry = lock_in._select_snapshot(
++            db, "1", "7", datetime.fromisoformat(T_NOON), None)
++        self.assertEqual(entry["snapshot"]["tag"], "older")
++        self.assertEqual(selection_of(entry)["status"],
++                         "fallback_older_valid")
++        self.assertTrue(selection_of(entry)["fallback"])
++        self.assertIn("MALFORMED_SNAPSHOT_ROWS_SKIPPED",
++                      selection_of(entry)["labels"])
++        self.assertEqual(
++            {row["storedIssued"]
++             for row in selection_of(entry)["skippedCandidates"]}, skipped)
++        with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++            lock_in._select_snapshot(
++                db, "1", "7", datetime.fromisoformat(T_NOON),
++                "2026-12-01T09:30:00+00:00")
++        self.assertEqual(caught.exception.code,
++                         "SNAPSHOT_ISSUED_TIMESTAMP_INVALID")
++        self.assertEqual(caught.exception.status, "ineligible")
++
++        expected_weekly = {
++            "2026-12-01T09:30:00+00:00": (
++                "unavailable_ineligible", "SNAPSHOT_ISSUED_TIMESTAMP_INVALID"),
++            "2026-12-01T10:00:00+00:00": (
++                "unavailable_ineligible", "SNAPSHOT_BODY_INVALID"),
++            T_1100: ("unavailable_conflict",
++                     "SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID"),
++        }
++        for requested, (status, code) in expected_weekly.items():
++            snap_row, _info, _row, weekly_selection = (
++                weekly_gate._snapshot_row(db, "1", "7", requested))
++            self.assertIsNone(snap_row)
++            self.assertEqual(weekly_selection["status"], status)
++            self.assertEqual(weekly_selection["code"], code)
++        older_snap, _info, _row, weekly_selection = (
++            weekly_gate._snapshot_row(db, "1", "7", T_OLDER))
++        self.assertEqual(older_snap["tag"], "older")
++        self.assertEqual(weekly_selection["status"], "available")
++
++        status = retention.revision_status(
++            db, "1", "7", "2026-12-01T09:30:00+00:00")
++        self.assertEqual(status["status"], "ineligible")
++        self.assertEqual(status["code"], "SNAPSHOT_ISSUED_TIMESTAMP_INVALID")
++        self.assertEqual(
++            retention.revision_status(db, "1", "7", T_OLDER)["status"],
++            "available")
++
++        # Payload without issuedAt uses the stored row instant (compatible).
++        db2, _ = self.make_db("missing_payload_issued.db")
++        put_snapshot(db2, "2026-12-01T06:00:00+00:00",
++                     snapshot_body("no_payload_issued",
++                                   "2026-12-01T06:00:00+00:00",
++                                   include_issued_at=False))
++        resolved = self.baseline_resolution(db2)
++        self.assertEqual(len(resolved["identities"]), 1)
++        self.assertEqual(resolved["identities"][0]["issuedAt"],
++                         "2026-12-01T06:00:00+00:00")
++        self.assertEqual(
++            service.snapshot(db2, "1", "7")["tag"], "no_payload_issued")
++        weekly_snap, _info, _row, weekly_selection = (
++            weekly_gate._snapshot_row(db2, "1", "7",
++                                      "2026-12-01T06:00:00+00:00"))
++        self.assertEqual(weekly_snap["tag"], "no_payload_issued")
++        self.assertEqual(weekly_selection["status"], "available")
++
++        # No eligible snapshot at all: specific ineligible status everywhere.
++        db3, _ = self.make_db("only_malformed.db")
++        put_snapshot(db3, "not-a-timestamp",
++                     snapshot_body("malformed_row",
++                                   "2026-12-01T09:30:00+00:00"))
++        with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++            service.snapshot(db3, "1", "7")
++        self.assertEqual(caught.exception.code,
++                         "SNAPSHOT_ISSUED_TIMESTAMP_INVALID")
++        self.assertEqual(caught.exception.status, "ineligible")
++        with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++            lock_in._select_snapshot(
++                db3, "1", "7", datetime.fromisoformat(T_NOON), None)
++        self.assertEqual(caught.exception.code,
++                         "SNAPSHOT_ISSUED_TIMESTAMP_INVALID")
++        snap_row, _info, _row, weekly_selection = (
++            weekly_gate._snapshot_row(db3, "1", "7",
++                                      "2026-12-01T09:30:00+00:00"))
++        self.assertIsNone(snap_row)
++        self.assertEqual(weekly_selection["status"], "unavailable_ineligible")
++        self.assertEqual(weekly_selection["code"],
++                         "SNAPSHOT_ISSUED_TIMESTAMP_INVALID")
++
++    def test_actual_retention_expiry_agrees_across_consumers(self):
++        db, _ = self.make_db("expiry.db")
++        put_snapshot(db, T_OLDER, snapshot_body("t1", T_OLDER))
++        put_snapshot(db, "2026-12-01T10:00:00+00:00",
++                     snapshot_body("t2", "2026-12-01T10:00:00+00:00"))
++        with warnings.catch_warnings(record=True) as caught:
++            warnings.simplefilter("always")
++            pruned = retention.prune_snapshots(db, "1", "7", keep=1)
++        self.assertEqual(caught, [])
++        self.assertEqual(pruned["deleted"], 1)
++        self.assertEqual(pruned["retained"], 1)
++        self.assertEqual(pruned["conflictingIssued"], [])
++        self.assertEqual(
++            [row[0] for row in db.execute("SELECT issued FROM snapshots")],
++            ["2026-12-01T10:00:00+00:00"])
++
++        # Roster/player snapshot lookup and Lock-In agree on the expiry.
++        with self.assertRaises(LookupError) as caught:
++            service.snapshot(db, "1", "7", as_of="2026-12-01T09:00:00+00:00")
++        self.assertEqual(
++            str(caught.exception),
++            "No saved forecast for this league, roster and time. "
++            "Request a refresh first.")
++        self.assertEqual(service.snapshot(db, "1", "7")["tag"], "t2")
++        when = datetime.fromisoformat("2026-12-01T09:00:00+00:00")
++        with self.assertRaises(LookupError):
++            lock_in._select_snapshot(db, "1", "7", when, None)
++        with self.assertRaises(lock_in.ForecastRevisionExpired) as caught:
++            lock_in._select_snapshot(
++                db, "1", "7", datetime.fromisoformat(T_1400), T_OLDER)
++        self.assertEqual(caught.exception.code, "FORECAST_REVISION_EXPIRED")
++        expired = lock_in._select_snapshot(
++            db, "1", "7", datetime.fromisoformat(T_1400),
++            "2026-12-01T10:00:00+00:00")
++        self.assertEqual(expired["snapshot"]["tag"], "t2")
++        self.assertEqual(
++            retention.revision_status(db, "1", "7", T_OLDER)["status"],
++            "expired")
++        self.assertEqual(
++            retention.revision_status(
++                db, "1", "7", T_OLDER)["code"],
++            "FORECAST_REVISION_EXPIRED")
++        self.assertEqual(
++            retention.revision_status(
++                db, "1", "7", "2026-12-01T10:00:00+00:00")["status"],
++            "available")
++        snap_row, _info, _row, weekly_selection = (
++            weekly_gate._snapshot_row(db, "1", "7", T_OLDER))
++        self.assertIsNone(snap_row)
++        self.assertEqual(weekly_selection["status"], "unavailable_missing")
++        self.assertEqual(weekly_selection["code"],
++                         "SNAPSHOT_REVISION_NOT_FOUND")
++        self.assertEqual(
++            [rev["forecastId"] for rev in
++             scorecard._snapshot_revisions(db, "1")], ["f-t2"])
++
++        # Weekly-gate baseline resolution reports the missing snapshot.
++        decision = {
++            "leagueId": "1", "rosterId": "7", "playerId": "p1",
++            "week": 8, "forecastIssuedAt": T_OLDER,
++            "scoringVersion": "s1", "modelVersion": "m1",
++            "scoringWeights": {"pts": 1.0}, "gameIds": ["g1"],
++            "gameInputs": [], "scoreToBeat": 20,
++        }
++        baseline, blockers = weekly_gate._resolve_baseline_forecast(
++            db, decision, None,
++            cutoff_dt=datetime.fromisoformat(T_1400))
++        self.assertIsNone(baseline)
++        self.assertIn("forecast_snapshot_revision_expired_or_missing",
++                      blockers)
++        self.assertIn("absent_retention_evidence", blockers)
++
++    def test_conflict_rows_retained_beyond_window_and_audited(self):
++        db, _ = self.make_db("conflict_retention.db")
++        older_valid = put_snapshot(db, T_OLDER, snapshot_body("old", T_OLDER))
++        conflict_a = put_snapshot(
++            db, "2026-12-01T09:00:00+00:00",
++            snapshot_body("conflict_a", "2026-12-01T09:00:00+00:00"))
++        conflict_b = put_snapshot(
++            db, "2026-12-01T09:30:00+00:00",
++            snapshot_body("conflict_b", "2026-12-01T09:30:00+00:00"))
++        # Equivalent canonical instant with differing bodies: rewrite key b to
++        # an offset spelling of the same 09:00Z instant.
++        db.execute("DELETE FROM snapshots WHERE issued=?",
++                   ("2026-12-01T09:30:00+00:00",))
++        conflict_b = put_snapshot(
++            db, "2026-12-01T14:00:00+05:00",
++            snapshot_body("conflict_b", "2026-12-01T14:00:00+05:00"))
++        db.commit()
++        row_payload = put_snapshot(
++            db, "2026-12-01T10:00:00+00:00",
++            snapshot_body("row_payload", "2026-12-01T12:00:00+00:00"))
++        newer_valid = put_snapshot(
++            db, "2026-12-01T11:00:00+00:00",
++            snapshot_body("newer", "2026-12-01T11:00:00+00:00"))
++
++        with warnings.catch_warnings(record=True) as caught:
++            warnings.simplefilter("always")
++            pruned = retention.prune_snapshots(db, "1", "7", keep=1)
++        self.assertTrue(caught)
++        self.assertEqual(pruned["deleted"], 1)
++        self.assertEqual(pruned["retained"], 4)
++        expected_conflicting = {
++            "2026-12-01T09:00:00+00:00",
++            "2026-12-01T14:00:00+05:00",
++            "2026-12-01T10:00:00+00:00",
++        }
++        self.assertEqual(set(pruned["conflictingIssued"]),
++                         expected_conflicting)
++        self.assertEqual(set(pruned["retainedBeyondWindow"]),
++                         expected_conflicting)
++        self.assertEqual(len(pruned["identityConflicts"]), 2)
++        conflict_reasons = {
++            entry["reason"] for entry in pruned["identityConflicts"]}
++        self.assertEqual(conflict_reasons, {
++            "SNAPSHOT_IDENTITY_CONFLICT",
++            "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT"})
++        self.assertTrue(all(
++            entry["status"] == "conflict"
++            for entry in pruned["identityConflicts"]))
++        remaining = dict(db.execute(
++            "SELECT issued,body FROM snapshots").fetchall())
++        self.assertEqual(remaining, {
++            "2026-12-01T09:00:00+00:00": conflict_a,
++            "2026-12-01T14:00:00+05:00": conflict_b,
++            "2026-12-01T10:00:00+00:00": row_payload,
++            "2026-12-01T11:00:00+00:00": newer_valid,
++        })
++        self.assertNotIn(T_OLDER, remaining)
++        del older_valid
++        audit = revision_store.publication_conflicts(db)
++        self.assertEqual(len(audit), 2)
++        self.assertEqual(
++            {row["resolution"] for row in audit},
++            {"equivalent_timestamp_payload_conflict_retained",
++             "snapshot_identity_conflict_retained"})
++        # Retrying pruning is idempotent for the audit trail.
++        with warnings.catch_warnings():
++            warnings.simplefilter("ignore")
++            again = retention.prune_snapshots(db, "1", "7", keep=1)
++        self.assertEqual(again["deleted"], 0)
++        self.assertEqual(len(revision_store.publication_conflicts(db)), 2)
++
++    def test_public_views_lock_in_record_finalize_and_weekly_gate_agree(self):
++        db, db_path = self.make_db("public.db")
++        put_snapshot(db, T_OLDER, snapshot_body("older", T_OLDER))
++        put_snapshot(db, T_1100, snapshot_body("bad", T_1300))
++        db.commit()
++
++        value = service.snapshot(db, "1", "7", as_of=T_NOON)
++        self.assertEqual(value["tag"], "older")
++        self.assertEqual(value["issuedAt"], T_OLDER)
++        self.assertEqual(value["snapshotResolution"]["status"],
++                         "fallback_older_valid")
++        self.assertIn("OLDER_VALID_SNAPSHOT_FALLBACK_AFTER_INELIGIBLE_LATEST",
++                      value["snapshotResolution"]["labels"])
++        roster = service.roster_view(value)
++        player = service.player_view(value, "p1")
++        self.assertEqual(roster["issuedAt"], T_OLDER)
++        self.assertEqual(roster["snapshotResolution"]["status"],
++                         "fallback_older_valid")
++        self.assertEqual(roster["players"][0]["games"][0]["forecastId"],
++                         "f-older")
++        self.assertEqual(player["games"][0]["forecastId"], "f-older")
++        meta = service.public_meta(value)
++        self.assertEqual(meta["snapshotResolution"]["fallbackReason"],
++                         "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++
++        # CLI projections (roster view) and player-lookup (individual view)
++        # agree on the same fallback snapshot identity.
++        env = dict(os.environ)
++        env["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent)
++        env["PYTHONDONTWRITEBYTECODE"] = "1"
++        base_cmd = [sys.executable, "-m", "fantasy_projections",
++                    "--db", str(db_path)]
++        roster_run = subprocess.run(
++            base_cmd + ["projections", "--league", "1", "--roster", "7",
++                        "--as-of", T_NOON],
++            capture_output=True, text=True, env=env)
++        self.assertEqual(roster_run.returncode, 0, roster_run.stderr)
++        roster_cli = json.loads(roster_run.stdout)
++        self.assertEqual(roster_cli["issuedAt"], T_OLDER)
++        self.assertEqual(roster_cli["snapshotResolution"]["status"],
++                         "fallback_older_valid")
++        self.assertEqual(
++            roster_cli["snapshotResolution"]["fallbackReason"],
++            "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        self.assertEqual(
++            roster_cli["players"][0]["games"][0]["forecastId"], "f-older")
++        self.assertNotIn("f-bad", roster_run.stdout)
++        player_run = subprocess.run(
++            base_cmd + ["player-lookup", "--league", "1", "--roster", "7",
++                        "--player", "p1", "--as-of", T_NOON],
++            capture_output=True, text=True, env=env)
++        self.assertEqual(player_run.returncode, 0, player_run.stderr)
++        player_cli = json.loads(player_run.stdout)
++        self.assertEqual(player_cli["issuedAt"], T_OLDER)
++        self.assertEqual(player_cli["snapshotResolution"]["status"],
++                         "fallback_older_valid")
++        self.assertEqual(player_cli["games"][0]["forecastId"], "f-older")
++        self.assertNotIn("f-bad", player_run.stdout)
++
++        # Lock-In implicit record falls back to the same older snapshot with
++        # explicit labels; finalize resolves the exact recorded revision.
++        decision = record_decision(db)
++        self.assertEqual(decision["forecastIssuedAt"], T_OLDER)
++        selection = decision["evidence"]["forecast"]["snapshotSelection"]
++        self.assertEqual(selection["resolutionStatus"],
++                         "fallback_older_valid")
++        self.assertTrue(selection["fallback"])
++        self.assertEqual(selection["fallbackReason"],
++                         "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        self.assertIn("OLDER_VALID_SNAPSHOT_FALLBACK_AFTER_INELIGIBLE_LATEST",
++                      selection["labels"])
++        self.assertEqual(selection["selectedStoredIssued"], T_OLDER)
++        self.assertEqual(selection["selectedForecastIssuedAt"], T_OLDER)
++        finalized = lock_in.finalize(
++            db, decision["decisionId"], now="2026-12-01T14:05:00+00:00")
++        self.assertEqual(finalized["decisionId"], decision["decisionId"])
++        self.assertEqual(finalized["forecastIssuedAt"], T_OLDER)
++        self.assertEqual(finalized["gradeStatus"], "pending")
++
++        # Lock-In explicit request at the conflicted instant fails with the
++        # same specific conflict status as implicit/roster lookup.
++        with self.assertRaises(snapshot_identity.SnapshotIdentityError) as caught:
++            record_decision(db, forecast_issued_at=T_1100)
++        self.assertEqual(caught.exception.code,
++                         "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT")
++        explicit_ok = record_decision(
++            db, forecast_issued_at=T_OLDER, score=21,
++            now="2026-12-01T14:01:00+00:00")
++        self.assertEqual(explicit_ok["forecastIssuedAt"], T_OLDER)
++        explicit_selection = (
++            explicit_ok["evidence"]["forecast"]["snapshotSelection"])
++        self.assertEqual(explicit_selection["resolutionStatus"], "available")
++        self.assertFalse(explicit_selection["fallback"])
++
++        # Weekly-gate baseline resolution agrees for the Lock-In decision.
++        stored_decision = lock_in._fetch_decision(
++            db, decision["decisionId"])
++        baseline, blockers = weekly_gate._resolve_baseline_forecast(
++            db, stored_decision, None,
++            cutoff_dt=datetime.fromisoformat("2026-12-01T14:00:00+00:00"))
++        self.assertEqual(blockers, [])
++        self.assertEqual(baseline["snapshot"]["issuedAt"], T_OLDER)
++        self.assertEqual(baseline["snapshot"]["resolutionStatus"], "available")
++        self.assertEqual(baseline["snapshotRow"]["issued"], T_OLDER)
++        self.assertEqual(
++            baseline["snapshotIdentityResolution"]["status"], "available")
++
++        conflict_decision = dict(
++            stored_decision, forecastIssuedAt=T_1100, issuedAt=T_1100)
++        baseline_conflict, blockers_conflict = (
++            weekly_gate._resolve_baseline_forecast(
++                db, conflict_decision, None,
++                cutoff_dt=datetime.fromisoformat("2026-12-01T14:00:00+00:00")))
++        self.assertIsNone(baseline_conflict)
++        self.assertIn("snapshot_identity_conflict", blockers_conflict)
++        self.assertIn(
++            "snapshot_identity_reason:SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT",
++            blockers_conflict)
++
++    def test_resolver_contract_cutoffs_explicit_requests_and_read_only(self):
++        self.assertEqual(snapshot_identity.CONTRACT_VERSION,
++                         "d16-snapshot-identity-1")
++        for code in ("SNAPSHOT_ISSUED_TIMESTAMP_INVALID",
++                     "SNAPSHOT_BODY_INVALID",
++                     "SNAPSHOT_PAYLOAD_ISSUED_TIMESTAMP_INVALID",
++                     "SNAPSHOT_ROW_PAYLOAD_TIMESTAMP_CONFLICT",
++                     "SNAPSHOT_IDENTITY_CONFLICT"):
++            self.assertTrue(snapshot_identity.is_identity_reason(code))
++        self.assertFalse(snapshot_identity.is_identity_reason("OTHER"))
++        with self.assertRaises(ValueError):
++            snapshot_identity.normalize_instant(
++                datetime(2026, 12, 1, 12, 0, 0))
++        with self.assertRaises(ValueError):
++            snapshot_identity.normalize_instant("not-a-time")
++        self.assertEqual(
++            snapshot_identity.normalize_instant(INSTANT_OFFSET).isoformat(),
++            INSTANT)
++
++        db, _ = self.make_db("contract.db")
++        put_snapshot(db, T_OLDER, snapshot_body("t1", T_OLDER))
++        put_snapshot(db, "2026-12-01T10:00:00+00:00",
++                     snapshot_body("t2", "2026-12-01T10:00:00+00:00"))
++        db.commit()
++        resolution = self.baseline_resolution(db)
++        # Selection is read-only: rows and audit trail unchanged.
++        before_rows = db.execute(
++            "SELECT issued,body FROM snapshots ORDER BY issued").fetchall()
++        before_audit = db.execute(
++            "SELECT COUNT(*) FROM publication_conflicts").fetchone()[0]
++        self.assertEqual(resolution["publicationConflictEvidence"], [])
++        selection = snapshot_identity.select_snapshot(
++            resolution, as_of="2026-12-01T09:00:00+00:00",
++            purpose="test_as_of")
++        self.assertTrue(selection["available"])
++        self.assertEqual(selection["identity"]["payload"]["tag"], "t1")
++        self.assertEqual(selection["selectionBasis"], "implicit_as_of")
++        self.assertEqual(selection["status"], "available")
++        self.assertFalse(selection["degraded"])
++        self.assertEqual(
++            snapshot_identity.select_snapshot(
++                resolution, as_of="2026-12-01T11:00:00+00:00",
++                purpose="test_as_of")["identity"]["payload"]["tag"], "t2")
++        self.assertEqual(
++            snapshot_identity.select_snapshot(
++                resolution, purpose="test_latest")["identity"]["payload"]["tag"],
++            "t2")
++        # Before the earliest retained revision -> missing (never later).
++        early = snapshot_identity.select_snapshot(
++            resolution, as_of="2026-12-01T06:00:00+00:00",
++            purpose="test_as_of")
++        self.assertFalse(early["available"])
++        self.assertEqual(early["status"], "unavailable_missing")
++        self.assertEqual(early["code"], "SNAPSHOT_REVISION_NOT_FOUND")
++        # Explicit request for a missing revision never substitutes a later one.
++        explicit_missing = snapshot_identity.select_snapshot(
++            resolution, requested_issued_at="2026-12-01T09:00:00+00:00",
++            purpose="test_explicit")
++        self.assertFalse(explicit_missing["available"])
++        self.assertEqual(explicit_missing["status"], "unavailable_missing")
++        self.assertTrue(explicit_missing["laterRevisionExists"])
++        self.assertTrue(
++            explicit_missing["resolution"]["neverSelectsLaterRevision"])
++        self.assertEqual(
++            explicit_missing["resolution"]["requestedIssuedAt"],
++            "2026-12-01T09:00:00+00:00")
++        with self.assertRaises(ValueError):
++            snapshot_identity.select_snapshot(
++                resolution, as_of=T_NOON, requested_issued_at=T_OLDER)
++        error = snapshot_identity.selection_error(
++            early, league="1", roster="7")
++        self.assertIsInstance(error, ValueError)
++        self.assertEqual(error.code, "SNAPSHOT_REVISION_NOT_FOUND")
++        self.assertEqual(error.leagueId, "1")
++        self.assertEqual(error.rosterId, "7")
++        with self.assertRaises(ValueError):
++            snapshot_identity.select_snapshot(
++                resolution, as_of="2026-12-01T12:00:00",
++                purpose="naive_cutoff")
++        after_rows = db.execute(
++            "SELECT issued,body FROM snapshots ORDER BY issued").fetchall()
++        after_audit = db.execute(
++            "SELECT COUNT(*) FROM publication_conflicts").fetchone()[0]
++        self.assertEqual(before_rows, after_rows)
++        self.assertEqual(before_audit, after_audit)
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/weekly_gate.py
++++ b/fantasy_projections/weekly_gate.py
+@@ -38,6 +38,7 @@
+ 
+ from . import final_resolution, game_sets, lock_in, prospective_sample
+ from . import replay_origin, schedule as schedule_model, service, weekly
++from . import snapshot_identity
+ 
+ WEEKLY_GATE_CONTRACT_VERSION = "weekly-lockin-gate-source-binding-1"
+ WEEKLY_REFERENCE_MANIFEST_VERSION = "weekly-lockin-evaluation-manifest-1"
+@@ -910,45 +911,53 @@
+ 
+ 
+ def _snapshot_row(db, league, roster, issued_at):
++    """Resolve one exact saved snapshot revision for weekly-gate verification.
++
++    D16: exact-revision selection uses the shared canonical snapshot identity
++    resolver (same eligibility/conflict rules as roster/player lookup and
++    Lock-In, without falling back to a different instant).  Returns
++    ``(snapshot, info, row, selection)``; when the requested revision is
++    missing/conflicted/ineligible the payload triple is ``(None, None, None)``
++    and ``selection`` carries the specific status/reason code.
++    """
+     if not _table_exists(db, "snapshots"):
+-        return None, None, None
++        return None, None, None, None
+     target = _norm_ts(issued_at, "forecastIssuedAt")
+-    rows = db.execute(
+-        "SELECT issued, body FROM snapshots WHERE league=? AND roster=?",
+-        (str(league), str(roster))).fetchall()
+-    for stored_issued, body in rows:
+-        parsed_row = _parse_ts(str(stored_issued))
+-        if parsed_row is None:
+-            continue
+-        try:
+-            snapshot = service.unpack(body)
+-        except Exception:
+-            continue
+-        payload_issued = snapshot.get("issuedAt")
+-        parsed_payload = _parse_ts(payload_issued) if payload_issued else None
+-        matches = {parsed_row.isoformat()}
+-        if parsed_payload is not None:
+-            matches.add(parsed_payload.isoformat())
+-        if target not in matches:
+-            continue
+-        body_bytes = bytes(body) if isinstance(body, (bytes, bytearray)) else None
+-        info = {
+-            "leagueId": str(league),
+-            "rosterId": str(roster),
+-            "issuedAt": target,
+-            "storedIssuedAt": parsed_row.isoformat(),
+-            "bodySha256": (hashlib.sha256(body_bytes).hexdigest()
+-                           if body_bytes is not None else None),
+-            "snapshotSha256": sha256_canonical(snapshot),
+-        }
+-        return snapshot, info, {
+-            "table": "snapshots",
+-            "league": str(league), "roster": str(roster),
+-            "issued": parsed_row.isoformat(),
+-            "bodySha256": info["bodySha256"],
+-            "snapshotSha256": info["snapshotSha256"],
+-        }
+-    return None, None, None
++    target_dt = _parse_ts(target)
++    resolution = snapshot_identity.resolve_snapshot_rows(
++        db, league=str(league), roster=str(roster))
++    selection = snapshot_identity.select_snapshot(
++        resolution, requested_issued_at=target_dt, allow_fallback=False,
++        purpose="weekly_gate_baseline_snapshot")
++    if not selection["available"]:
++        return None, None, None, selection
++    identity = selection["identity"]
++    snapshot = identity["payload"]
++    body_sha256 = (identity.get("rawBodySha256")
++                   or identity.get("bodySha256"))
++    info = {
++        "leagueId": str(league),
++        "rosterId": str(roster),
++        "issuedAt": target,
++        "storedIssuedAt": identity["issuedAt"],
++        "storedIssuedKey": identity["representativeStoredIssued"],
++        "storedIssuedKeys": list(identity.get("storedKeys") or []),
++        "equivalentStoredKeys": list(
++            identity.get("equivalentStoredKeys") or []),
++        "bodySha256": body_sha256,
++        "snapshotSha256": sha256_canonical(snapshot),
++        "resolutionStatus": selection.get("status"),
++        "resolvedByPublicationIdentity": bool(
++            identity.get("resolvedByPublicationIdentity")),
++    }
++    row = {
++        "table": "snapshots",
++        "league": str(league), "roster": str(roster),
++        "issued": identity["issuedAt"],
++        "bodySha256": body_sha256,
++        "snapshotSha256": info["snapshotSha256"],
++    }
++    return snapshot, info, row, selection
+ 
+ 
+ def _result_rows(db, decision_id):
+@@ -1678,11 +1687,21 @@
+             if norm_declared != norm_actual:
+                 blockers.append("declared_baseline_snapshot_mismatch")
+     try:
+-        snapshot, snapshot_info, snapshot_row = _snapshot_row(
++        snapshot, snapshot_info, snapshot_row, snapshot_selection = _snapshot_row(
+             db, league, roster, issued_at)
+     except WeeklyGateResolutionError:
+         return None, ["invalid_decision_forecast_issued_at"]
+     if snapshot is None:
++        if snapshot_selection is not None and snapshot_selection.get(
++                "status") in ("unavailable_conflict", "unavailable_ineligible"):
++            kind = ("conflict"
++                    if snapshot_selection.get("status") == "unavailable_conflict"
++                    else "ineligible")
++            identity_blockers = [f"snapshot_identity_{kind}"]
++            code = snapshot_selection.get("code")
++            if code:
++                identity_blockers.append(f"snapshot_identity_reason:{code}")
++            return None, list(dict.fromkeys(blockers + identity_blockers))
+         return None, list(dict.fromkeys(blockers + [
+             "forecast_snapshot_revision_expired_or_missing",
+             "absent_retention_evidence"]))
+@@ -1845,6 +1864,7 @@
+     return {
+         "snapshot": snapshot_info,
+         "snapshotRow": snapshot_row,
++        "snapshotIdentityResolution": (snapshot_selection or {}).get("resolution"),
+         "snapshotPayload": snapshot,
+         "snapshotWeights": snapshot_weights,
+         "snapshotScoringVersion": snapshot.get("scoringVersion"),

@@ -1,0 +1,2415 @@
+--- a/fantasy_projections/history_aggregates.py
++++ b/fantasy_projections/history_aggregates.py
+@@ -48,6 +48,7 @@
+     "FUTURE_FORECAST_IN_WEEK",
+     "GAME_MEMBERSHIP_AMBIGUOUS",
+     "TEAM_MEMBERSHIP_PROVISIONAL",
++    "BOUNDARY_REFERENCE_INVALID",
+ })
+ _PARTICIPATION_BLOCK_TOKENS = ("MINUTES", "CONTRADICTORY", "STATUS")
+ 
+--- a/fantasy_projections/lock_in.py
++++ b/fantasy_projections/lock_in.py
+@@ -3731,6 +3731,36 @@
+     if (verified_records and observed_before_cutoff is False
+             and evidence_class == "contemporaneous_local"):
+         advisories.append("AUTHORITATIVE_EVIDENCE_OBSERVED_AFTER_CUTOFF")
++    boundary_invalid = bool(
++        odds.get("boundaryRevisionInvalid")
++        or any(gi.get("boundaryRevisionInvalid") is True
++               for gi in game_inputs if isinstance(gi, dict)))
++    boundary_requested_rejected = bool(
++        odds.get("boundaryRevisionRequestedRejected")
++        or any(gi.get("boundaryRevisionRequestedRejected") is True
++               for gi in game_inputs if isinstance(gi, dict)))
++    boundary_fallback_used = bool(
++        odds.get("boundaryRevisionFallbackUsed")
++        or any(gi.get("boundaryRevisionFallbackUsed") is True
++               for gi in game_inputs if isinstance(gi, dict)))
++    boundary_reason = (odds.get("boundaryRevisionRejectionReason")
++                       or odds.get("boundaryRevisionEvidenceReason"))
++    if boundary_reason is None:
++        for entry in game_inputs:
++            if isinstance(entry, dict):
++                boundary_reason = (entry.get("boundaryRevisionRejectionReason")
++                                   or entry.get("boundaryRevisionEvidenceReason"))
++                if boundary_reason:
++                    break
++    if boundary_invalid:
++        if boundary_reason and boundary_reason not in blockers:
++            blockers.append(boundary_reason)
++        if "BOUNDARY_REFERENCE_INVALID" not in blockers:
++            blockers.append("BOUNDARY_REFERENCE_INVALID")
++    elif boundary_requested_rejected and boundary_fallback_used:
++        advisories.append("BOUNDARY_REVISION_FALLBACK_USED")
++        if boundary_reason and boundary_reason not in advisories:
++            advisories.append(boundary_reason)
+     prospective_eligible = bool(
+         not blockers and not legacy and not excluded and action != "unknown")
+     authoritative_prospective_eligible = bool(
+@@ -5178,19 +5208,141 @@
+     return draws
+ 
+ 
+-def _calendar_metadata(snapshot):
+-    """Return the applicable boundary revision metadata saved with a snapshot."""
++def _snapshot_season_value(snapshot):
++    if not isinstance(snapshot, dict):
++        return None
++    from . import schedule as schedule_model
++    for value in (
++            snapshot.get("season"),
++            (snapshot.get("scheduleCalendar") or {}).get("season")
++            if isinstance(snapshot.get("scheduleCalendar"), dict) else None):
++        if value in (None, ""):
++            continue
++        try:
++            return schedule_model.normalize_season(value)
++        except ValueError:
++            return str(value)
++    return None
++
++
++def _calendar_metadata(snapshot, *, db=None, league=None, season=None, cutoff=None):
++    """Return validated applicable boundary metadata saved with a snapshot.
++
++    An explicit boundary reference is validated against the snapshot's exact
++    historical cutoff using the canonical scope/observed-availability rule.
++    Invalid future/foreign/observed-late references never supply verified
++    boundary metadata: an earlier eligible same-scope edition may be selected
++    with explicit fallback provenance, otherwise boundary evidence is marked
++    invalid and the decision cannot confer a prospective grade.
++    """
+     calendar = snapshot.get("scheduleCalendar")
+     calendar = calendar if isinstance(calendar, dict) else {}
+     sources_schedule = ((snapshot.get("sources") or {}).get("schedule")
+                         if isinstance(snapshot.get("sources"), dict) else {}) or {}
+-    revision_id = snapshot.get("boundaryRevisionId") or calendar.get("revisionId")
++    requested_id = (snapshot.get("boundaryRevisionId")
++                    or calendar.get("revisionId")
++                    or sources_schedule.get("boundaryRevisionId"))
++    if requested_id in (None, ""):
++        requested_id = None
++    else:
++        requested_id = str(requested_id)
++    cutoff_value = cutoff or snapshot.get("issuedAt")
++    season_value = season if season not in (None, "") else _snapshot_season_value(snapshot)
++    selection = None
++    selection_provenance = None
++    selected = None
++    if snapshot and requested_id is not None:
++        from . import schedule as schedule_model
++        try:
++            selection = schedule_model.boundary_revision_selection(
++                db, league=(league if league not in (None, "")
++                            else snapshot.get("leagueId")),
++                season=season_value, boundary_revision_id=requested_id,
++                timestamp=cutoff_value, embedded_revision=(calendar or None))
++            selection_provenance = schedule_model.boundary_selection_provenance(
++                selection)
++            selected = selection.get("selectedRevision")
++        except (sqlite3.Error, ValueError, KeyError, TypeError):
++            selection = None
++            selection_provenance = None
++            selected = None
++    if selection_provenance is not None:
++        requested_rejected = bool(selection_provenance.get("requestedRejected"))
++        fallback_used = bool(selection_provenance.get("fallbackUsed"))
++        selected_id = (selected.get("revisionId")
++                       if isinstance(selected, dict) else None)
++        boundary_invalid = bool(requested_rejected and selected_id is None)
++        if isinstance(selected, dict):
++            revision_id = selected_id
++            verified = bool(selected.get("verified"))
++            week_order = []
++            if fallback_used or not (calendar.get("weekOrder")
++                                     or snapshot.get("weekOrder")):
++                # The validated edition (or fallback edition) supplies the
++                # ordered week calendar; a rejected late edition's saved order
++                # must not be reused for the fallback edition.
++                from . import schedule as schedule_model
++                try:
++                    week_order = [int(row["week"]) for row in
++                                  schedule_model.ordered_boundaries(
++                                      selected.get("boundaries") or [])]
++                except (ValueError, TypeError, KeyError):
++                    week_order = []
++            if not week_order:
++                week_order = list(calendar.get("weekOrder")
++                                  or snapshot.get("weekOrder") or [])
++            metadata = {
++                "boundaryRevisionId": revision_id,
++                "boundaryRevisionKnownFrom": selected.get("knownFrom"),
++                "boundaryRevisionSource": (selected.get("source")
++                                           or calendar.get("source")
++                                           or sources_schedule.get("boundarySource")),
++                "boundaryRevisionSourceVersion": (
++                    selected.get("sourceVersion")
++                    or calendar.get("sourceVersion")
++                    or sources_schedule.get("boundarySourceVersion")),
++                "boundaryRevisionSourceHash": (
++                    selected.get("sourceHash") or selected.get("payloadHash")
++                    or calendar.get("sourceHash")
++                    or sources_schedule.get("boundarySourceHash")),
++                "boundaryRevisionObservedAt": (
++                    selected.get("observedAt") or calendar.get("observedAt")
++                    or sources_schedule.get("boundaryObservedAt")),
++                "boundaryRevisionVerified": verified,
++                "boundaryRevisionProvisional": not verified,
++                "weekOrder": week_order,
++            }
++        else:
++            metadata = {
++                "boundaryRevisionId": None,
++                "boundaryRevisionKnownFrom": None,
++                "boundaryRevisionSource": None,
++                "boundaryRevisionSourceVersion": None,
++                "boundaryRevisionSourceHash": None,
++                "boundaryRevisionObservedAt": None,
++                "boundaryRevisionVerified": False,
++                "boundaryRevisionProvisional": True,
++                "weekOrder": [],
++            }
++        metadata.update({
++            "boundaryRevisionRequestedId": selection_provenance.get("requestedRevisionId"),
++            "boundaryRevisionRequestedRejected": requested_rejected,
++            "boundaryRevisionRejectionReason": selection_provenance.get("rejectionReason"),
++            "boundaryRevisionFallbackUsed": fallback_used,
++            "boundaryRevisionInvalid": boundary_invalid,
++            "boundaryRevisionSelectionStatus": selection_provenance.get("status"),
++            "boundaryRevisionEffectiveAvailableAt": selection_provenance.get(
++                "effectiveAvailableAt"),
++            "boundaryRevisionEvidenceReason": selection_provenance.get("reason"),
++            "boundarySelection": selection_provenance,
++        })
++        return metadata
+     verified_value = calendar.get("verified")
+     if verified_value is None:
+         verified_value = sources_schedule.get("boundariesVerified")
+-    verified = bool(verified_value) if revision_id is not None else False
++    verified = bool(verified_value) if requested_id is not None else False
+     return {
+-        "boundaryRevisionId": revision_id,
++        "boundaryRevisionId": requested_id,
+         "boundaryRevisionKnownFrom": calendar.get("knownFrom"),
+         "boundaryRevisionSource": (calendar.get("source")
+                                    or sources_schedule.get("boundarySource")),
+@@ -5201,7 +5353,7 @@
+         "boundaryRevisionObservedAt": (calendar.get("observedAt")
+                                        or sources_schedule.get("boundaryObservedAt")),
+         "boundaryRevisionVerified": verified,
+-        "boundaryRevisionProvisional": (not verified) if revision_id is not None else None,
++        "boundaryRevisionProvisional": (not verified) if requested_id is not None else None,
+         "weekOrder": list(calendar.get("weekOrder") or snapshot.get("weekOrder") or []),
+     }
+ 
+@@ -5652,7 +5804,10 @@
+         schedule_version = str(schedule_version)
+ 
+     games_by_id = _load_player_games(snapshot, player, issued_norm)
+-    calendar_metadata = _calendar_metadata(snapshot)
++    calendar_metadata = _calendar_metadata(
++        snapshot, db=db, league=league,
++        season=(explicit_season if explicit_season is not None else None),
++        cutoff=issued_norm)
+     game_inputs = []
+     for game_id in ids:
+         game = games_by_id.get(game_id)
+@@ -5695,6 +5850,17 @@
+             "boundaryRevisionSource": calendar_metadata["boundaryRevisionSource"],
+             "boundaryRevisionVerified": calendar_metadata["boundaryRevisionVerified"],
+         }
++        for boundary_key in (
++                "boundaryRevisionRequestedId",
++                "boundaryRevisionRequestedRejected",
++                "boundaryRevisionRejectionReason",
++                "boundaryRevisionFallbackUsed",
++                "boundaryRevisionInvalid",
++                "boundaryRevisionSelectionStatus",
++                "boundaryRevisionEvidenceReason",
++                "boundarySelection"):
++            if boundary_key in calendar_metadata:
++                game_input[boundary_key] = calendar_metadata[boundary_key]
+         # Preserve optional explicit weekly-eligibility evidence captured with
+         # the saved forecast revision; older snapshots simply omit these keys.
+         for evidence_key in (
+@@ -6501,6 +6667,16 @@
+     selected_ids = list(odds["selectedGameIds"])
+     selected_set = set(selected_ids)
+     eligibility_verified = decision["eligibilitySource"] == "sleeper_verified"
++    boundary_invalid_ids = [
++        str(entry.get("gameId"))
++        for entry in (decision.get("gameInputs") or [])
++        if isinstance(entry, dict)
++        and entry.get("boundaryRevisionInvalid") is True]
++    if boundary_invalid_ids:
++        # An explicit future/foreign/observed-late boundary reference without
++        # an eligible fallback can never confer verified weekly eligibility or
++        # a prospective Lock-In grade.
++        eligibility_verified = False
+     score_to_beat = float(decision["scoreToBeat"])
+     decision_week = int(decision["week"])
+ 
+@@ -6811,6 +6987,7 @@
+         "gameCancelled": bool(selected_cancelled_ids),
+         "movedOutsideDecisionWeek": bool(cross_week_excluded_ids),
+         "identityUnverified": bool(identity_ids),
++        "boundaryReferenceInvalid": bool(boundary_invalid_ids),
+         "changedBoundaryAssignment": bool(boundary_ids),
+         "scoringProvisional": any(
+             g.get("scoringStatus") == "provisional_unverified_discipline"
+@@ -6841,6 +7018,7 @@
+          and weekly_reason == "pending_scoring_evidence"),
+         ("no_selected_games", not selected_ids),
+         ("non_appearance", bool(selected_dnp_ids)),
++        ("boundary_reference_invalid", bool(boundary_invalid_ids)),
+         ("unverifiable_eligibility", not eligibility_verified),
+     ):
+         if active and code not in reason_codes:
+@@ -7024,6 +7202,7 @@
+                 entry["gameId"]: entry.get("boundaryRevisionId")
+                 for entry in game_results
+             },
++            "boundaryReferenceInvalidGameIds": sorted(boundary_invalid_ids),
+             "coverageGaps": verification_gaps,
+             "discrepancies": {
+                 entry["gameId"]: entry.get("scheduleDiscrepancies") or []
+--- a/fantasy_projections/player_schedule.py
++++ b/fantasy_projections/player_schedule.py
+@@ -46,6 +46,7 @@
+     "FUTURE_FORECAST_IN_WEEK",
+     "GAME_MEMBERSHIP_AMBIGUOUS",
+     "TEAM_MEMBERSHIP_PROVISIONAL",
++    "BOUNDARY_REFERENCE_INVALID",
+ })
+ 
+ 
+@@ -570,7 +571,7 @@
+                               for game in all_games if game.get("weekAssignmentSource")})
+     coverage = {
+         "available": True,
+-        "reason": None,
++        "reason": metadata.get("reason"),
+         "source": metadata.get("source"),
+         "sourceKind": metadata.get("sourceKind"),
+         "leagueId": metadata.get("leagueId"),
+@@ -586,9 +587,18 @@
+         "duplicateGameIds": duplicates,
+         "assignmentSources": source_versions,
+     }
+-    return {
++    provenance_keys = (
++        "boundarySelection", "boundaryRevisionRequestedId",
++        "boundaryEvidenceReason", "boundaryRequestedRejected",
++        "boundaryRejectionReason", "boundaryFallbackUsed",
++        "boundaryRevisionSourceVersion", "boundaryRevisionSourceHash",
++    )
++    for key in provenance_keys:
++        if metadata.get(key) is not None:
++            coverage[key] = metadata.get(key)
++    result = {
+         "available": True,
+-        "reason": None,
++        "reason": metadata.get("reason"),
+         "sourceKind": metadata.get("sourceKind"),
+         "leagueId": str(metadata.get("leagueId")) if metadata.get("leagueId") is not None else None,
+         "season": metadata.get("season"),
+@@ -614,6 +624,10 @@
+         "duplicateGameIds": duplicates,
+         "coverage": coverage,
+     }
++    for key in provenance_keys:
++        if metadata.get(key) is not None:
++            result[key] = metadata.get(key)
++    return result
+ 
+ 
+ def context_from_db(db, *, league=None, season=None, as_of=None, people=None):
+@@ -665,8 +679,12 @@
+ 
+ 
+ def context_from_fixture(schedule_data, *, as_of=None, league=None, season=None,
+-                         people=None):
+-    """Build a resolver context from a Task 6 contract-shaped fixture."""
++                         people=None, source_kind=None, fixture_mode=None):
++    """Build a resolver context from a Task 6 contract-shaped fixture.
++
++    ``source_kind``/``fixture_mode`` let stored snapshot schedule views reuse
++    this builder without being mislabelled as synthetic fixtures.
++    """
+     if isinstance(schedule_data, (str, Path)):
+         path = Path(schedule_data)
+         try:
+@@ -733,9 +751,10 @@
+                     pass
+             filtered.append(row)
+         boundaries = filtered
++    is_fixture = True if fixture_mode is None else bool(fixture_mode)
+     metadata = {
+-        "sourceKind": "fixture",
+-        "fixture": True,
++        "sourceKind": source_kind or ("fixture" if is_fixture else "stored_schedule_revision"),
++        "fixture": is_fixture,
+         "leagueId": (str(schedule_data.get("leagueId"))
+                      if schedule_data.get("leagueId") is not None
+                      else (str(league) if league is not None else None)),
+@@ -746,10 +765,21 @@
+         "resolvedAsOf": as_text,
+         "source": schedule_data.get("source"),
+     }
++    for key in (
++            "boundarySelection", "boundaryRevisionRequestedId",
++            "boundaryEvidenceReason", "boundaryRequestedRejected",
++            "boundaryRejectionReason", "boundaryFallbackUsed",
++            "boundaryRevisionSourceVersion", "boundaryRevisionSourceHash"):
++        if schedule_data.get(key) is not None:
++            metadata[key] = schedule_data.get(key)
++    if (metadata.get("boundaryRequestedRejected")
++            and not schedule_data.get("boundaryRevisionId")
++            and metadata.get("boundaryEvidenceReason")):
++        metadata["reason"] = metadata.get("boundaryEvidenceReason")
+     return _build_context(
+         schedule_data.get("games") or (), boundaries, metadata,
+         teams_map=schedule_data.get("teams") or {}, people=people,
+-        week_intervals=schedule_data.get("nbaWeeks") or [], fixture=True)
++        week_intervals=schedule_data.get("nbaWeeks") or [], fixture=is_fixture)
+ 
+ 
+ def context_from_compact(compact, snapshot=None):
+@@ -885,6 +915,23 @@
+                                     season=season, people=people or snapshot.get("people"))
+     db_context = None
+     if db is not None:
++        if (snapshot.get("scheduleVersion")
++                or snapshot.get("boundaryRevisionId")):
++            try:
++                snapshot_schedule = schedule_model.schedule_fixture_for_snapshot(
++                    db, league=league,
++                    schedule_version=snapshot.get("scheduleVersion"),
++                    boundary_revision_id=snapshot.get("boundaryRevisionId"),
++                    timestamp=stamp, season=season)
++            except (sqlite3.Error, ValueError, KeyError, TypeError):
++                snapshot_schedule = None
++            if isinstance(snapshot_schedule, dict):
++                return context_from_fixture(
++                    snapshot_schedule, as_of=stamp, league=league,
++                    season=season,
++                    people=people or snapshot.get("people"),
++                    source_kind="stored_schedule_revision",
++                    fixture_mode=False)
+         db_context = context_from_db(
+             db, league=league, season=season, as_of=stamp,
+             people=people or snapshot.get("people"))
+@@ -1734,6 +1781,15 @@
+             game_times[str(gid)] = forecast["tipoff"]
+ 
+     coverage = _coverage_from_context(context)
++    boundary_reference_invalid = bool(
++        context.get("boundaryRequestedRejected")
++        and not context.get("boundaryRevisionId"))
++    if boundary_reference_invalid:
++        coverage["boundaryReferenceInvalid"] = True
++        coverage["boundaryEvidenceReason"] = (
++            context.get("boundaryEvidenceReason")
++            or (context.get("boundarySelection") or {}).get("reason")
++            or "BOUNDARY_REFERENCE_INVALID")
+     coverage.update({
+         "available": bool(context.get("available")),
+         "reason": context.get("reason"),
+@@ -1783,6 +1839,10 @@
+             gaps.append(context.get("reason") or "SCHEDULE_NOT_AVAILABLE")
+         elif not spells:
+             gaps.append("TEAM_MEMBERSHIP_UNAVAILABLE")
++        if boundary_reference_invalid:
++            reasons.append("BOUNDARY_REFERENCE_INVALID")
++            gaps.append(coverage.get("boundaryEvidenceReason")
++                        or "BOUNDARY_REFERENCE_INVALID")
+         start_info = _week_start_info(context, week_key)
+         week_start_day = start_info.get("startDate")
+         week_start_at = start_info.get("startAt")
+--- a/fantasy_projections/schedule.py
++++ b/fantasy_projections/schedule.py
+@@ -849,6 +849,474 @@
+ def boundaries_for_cutoff(db, *, league, season=None, cutoff=None):
+     revision = boundary_revision_for_cutoff(db, league=league, season=season, cutoff=cutoff)
+     return revision["boundaries"] if revision else []
++
++
++BOUNDARY_SELECTION_VERSION = "d25b-snapshot-boundary-selection-1"
++
++
++def _boundary_earlier_publication_verified(revision):
++    """Whether an explicitly earlier publication is independently verified.
++
++    Baseline retained revisions carry no independent earlier-publication proof,
++    so a supplied backdate alongside a later explicit observation stays
++    conservative.  Additive D03 verification metadata is honored when present.
++    """
++    if not isinstance(revision, dict):
++        return False
++    for key in (
++            "verifiedEarlierPublication", "earlierPublicationVerified",
++            "publicationVerified", "earlierPublicationIndependentlyVerified",
++            "availabilityVerified"):
++        value = revision.get(key)
++        if value is True:
++            return True
++        if isinstance(value, dict) and value.get("verified") is True:
++            return True
++    observation = revision.get("sourceObservation")
++    if isinstance(observation, dict):
++        if (observation.get("verifiedEarlierPublication") is True
++                or observation.get("verifiedPublication") is True):
++            return True
++    return False
++
++
++def boundary_revision_availability(revision):
++    """Return canonical cutoff-availability metadata for one boundary revision.
++
++    Conservative observation-time rule shared with D03: boundary evidence may
++    not become available before its explicit source observation time unless an
++    independently verified earlier publication is present.  Ingestion time
++    (``recordedAt``) is reported separately and never substitutes for source
++    availability.  An explicit D03 effective-availability field is reused when
++    present.
++    """
++    empty = {
++        "effectiveAvailableAt": None, "claimedKnownFrom": None,
++        "observedAt": None, "observedAtExplicit": None,
++        "recordedAt": None, "availabilityBasis": "missing",
++        "verifiedEarlierPublication": False,
++    }
++    if not isinstance(revision, dict):
++        return empty
++
++    def text(value, label):
++        if value in (None, ""):
++            return None
++        try:
++            return parse_timestamp(value, label).isoformat()
++        except ValueError:
++            return None
++
++    recorded = text(revision.get("recordedAt") or revision.get("recorded_at"),
++                    "boundary recordedAt")
++    for key in ("effectiveAvailableAt", "effectiveAvailableFrom",
++                "effectiveKnownFrom"):
++        explicit = text(revision.get(key), key)
++        if explicit is not None:
++            return {
++                "effectiveAvailableAt": explicit,
++                "claimedKnownFrom": text(revision.get("knownFrom")
++                                         or revision.get("known_from"),
++                                         "boundary knownFrom"),
++                "observedAt": text(revision.get("observedAt")
++                                   or revision.get("observed_at"),
++                                   "boundary observedAt"),
++                "observedAtExplicit": revision.get("observedAtExplicit"),
++                "recordedAt": recorded,
++                "availabilityBasis": str(revision.get("availabilityBasis")
++                                          or "d03_canonical_effective_availability"),
++                "verifiedEarlierPublication": _boundary_earlier_publication_verified(
++                    revision),
++            }
++    known = text(revision.get("knownFrom") or revision.get("known_from"),
++                 "boundary knownFrom")
++    observed = text(revision.get("observedAt") or revision.get("observed_at"),
++                    "boundary observedAt")
++    verified_earlier = _boundary_earlier_publication_verified(revision)
++    known_dt = parse_timestamp(known, "boundary knownFrom") if known else None
++    observed_dt = parse_timestamp(observed, "boundary observedAt") if observed else None
++    if known_dt is None and observed_dt is None:
++        effective = None
++        basis = "missing"
++    elif known_dt is None:
++        effective = observed_dt.isoformat()
++        basis = "observed_at"
++    elif observed_dt is not None and observed_dt > known_dt:
++        if verified_earlier:
++            effective = known_dt.isoformat()
++            basis = "verified_earlier_publication"
++        else:
++            effective = observed_dt.isoformat()
++            basis = "conservative_observed_at"
++    else:
++        effective = known_dt.isoformat()
++        basis = "known_from"
++    return {
++        "effectiveAvailableAt": effective,
++        "claimedKnownFrom": known,
++        "observedAt": observed,
++        "observedAtExplicit": revision.get("observedAtExplicit"),
++        "recordedAt": recorded,
++        "availabilityBasis": basis,
++        "verifiedEarlierPublication": verified_earlier,
++    }
++
++
++def boundary_revision_eligible_at(revision, cutoff):
++    """Return ``(eligible, reason, availability)`` for a boundary revision."""
++    availability = boundary_revision_availability(revision)
++    if cutoff is None:
++        return True, None, availability
++    cutoff_text = utc_text(cutoff, "cutoff")
++    effective = availability.get("effectiveAvailableAt")
++    if effective is None:
++        return False, "BOUNDARY_AVAILABILITY_UNKNOWN", availability
++    if parse_timestamp(effective, "effective availability") > parse_timestamp(
++            cutoff_text, "cutoff"):
++        if availability.get("availabilityBasis") == "conservative_observed_at":
++            reason = "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF"
++        else:
++            reason = "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF"
++        return False, reason, availability
++    return True, None, availability
++
++
++def _boundary_revision_summary(revision):
++    if not isinstance(revision, dict):
++        return None
++    summary = {}
++    for key in ("revisionId", "leagueId", "season", "source", "sourceVersion",
++                "sourceHash", "payloadHash", "knownFrom", "observedAt",
++                "observedAtExplicit", "recordedAt", "verified", "provisional"):
++        if key in revision:
++            summary[key] = revision.get(key)
++    availability = boundary_revision_availability(revision)
++    summary["effectiveAvailableAt"] = availability.get("effectiveAvailableAt")
++    summary["availabilityBasis"] = availability.get("availabilityBasis")
++    summary["verifiedEarlierPublication"] = availability.get(
++        "verifiedEarlierPublication")
++    return summary
++
++
++def _boundary_scope_check(revision, *, league=None, season=None):
++    expected_league = str(league) if league not in (None, "") else None
++    season_norm = None
++    if season not in (None, ""):
++        try:
++            season_norm = normalize_season(season)
++        except ValueError:
++            season_norm = str(season)
++    candidate_league = None
++    if isinstance(revision, dict) and revision.get("leagueId") not in (None, ""):
++        candidate_league = str(revision.get("leagueId"))
++    candidate_season = None
++    if isinstance(revision, dict) and revision.get("season") not in (None, ""):
++        try:
++            candidate_season = normalize_season(revision.get("season"))
++        except ValueError:
++            candidate_season = str(revision.get("season"))
++    if (expected_league is not None and candidate_league is not None
++            and candidate_league != expected_league):
++        return False, "BOUNDARY_SCOPE_LEAGUE_MISMATCH", False
++    if (season_norm is not None and candidate_season is not None
++            and candidate_season != season_norm):
++        return False, "BOUNDARY_SCOPE_SEASON_MISMATCH", False
++    validated = bool(
++        (expected_league is None or candidate_league is not None)
++        and (season_norm is None or candidate_season is not None))
++    return True, None, validated
++
++
++def _eligible_boundary_revision_for_cutoff(db, *, league, season=None, cutoff):
++    """Select the newest cutoff-eligible boundary edition in one scope.
++
++    Consults the canonical cutoff resolver first (D03 makes it observation-time
++    aware) and verifies its candidate with :func:`boundary_revision_eligible_at`.
++    If a legacy/latest edition is still ineligible, retained older editions in
++    the same league/season are checked in deterministic reverse-chronological
++    order.  Returns ``(revision, candidateRejections)``.
++    """
++    cutoff_text = utc_text(cutoff, "cutoff")
++    rejections = []
++    seen = set()
++    canonical = boundary_revision_for_cutoff(
++        db, league=league, season=season, cutoff=cutoff_text)
++    if canonical is not None:
++        revision_id = canonical.get("revisionId")
++        if revision_id:
++            seen.add(str(revision_id))
++        eligible, reason, availability = boundary_revision_eligible_at(
++            canonical, cutoff_text)
++        if eligible:
++            return canonical, rejections
++        rejections.append({
++            "revisionId": revision_id,
++            "reason": reason,
++            "effectiveAvailableAt": availability.get("effectiveAvailableAt"),
++            "availabilityBasis": availability.get("availabilityBasis"),
++        })
++    query = """SELECT DISTINCT b.revision_id
++               FROM matchup_week_boundaries b
++               JOIN schedule_revisions s ON s.revision_id=b.revision_id
++               WHERE b.league=?"""
++    args = [str(league)]
++    if season is not None:
++        query += " AND b.season=?"
++        args.append(normalize_season(season))
++    query += (" ORDER BY s.known_from DESC, s.recorded_at DESC, "
++              "b.revision_id DESC")
++    for (revision_id,) in db.execute(query, args).fetchall():
++        revision_id = str(revision_id)
++        if revision_id in seen:
++            continue
++        seen.add(revision_id)
++        candidate = _boundary_revision_details(db, revision_id)
++        if candidate is None:
++            continue
++        eligible, reason, availability = boundary_revision_eligible_at(
++            candidate, cutoff_text)
++        if eligible:
++            return candidate, rejections
++        rejections.append({
++            "revisionId": candidate.get("revisionId"),
++            "reason": reason,
++            "effectiveAvailableAt": availability.get("effectiveAvailableAt"),
++            "availabilityBasis": availability.get("availabilityBasis"),
++        })
++    return None, rejections
++
++
++def boundary_selection_provenance(selection):
++    """Return the compact JSON-compatible provenance for a selection record."""
++    if not isinstance(selection, dict):
++        return None
++    return {key: value for key, value in selection.items()
++            if key != "selectedRevision"}
++
++
++def boundary_revision_selection(db, *, league=None, season=None,
++                                boundary_revision_id=None, timestamp=None,
++                                embedded_revision=None):
++    """Validate a snapshot boundary reference at one exact historical cutoff.
++
++    An explicit revision ID is never trusted solely because it exists or its
++    claimed ``knownFrom`` precedes the snapshot timestamp: scope (league and
++    season) and the canonical observed-availability rule are both enforced.
++    When the reference is invalid, the newest earlier eligible same-scope
++    edition is returned with explicit fallback provenance; when none exists the
++    result selects no boundaries and carries an explicit reason.
++    """
++    cutoff_text = None
++    if timestamp is not None:
++        try:
++            cutoff_text = utc_text(timestamp, "snapshot timestamp")
++        except ValueError:
++            cutoff_text = None
++            cutoff_invalid = True
++        else:
++            cutoff_invalid = False
++    else:
++        cutoff_invalid = False
++    season_norm = None
++    if season not in (None, ""):
++        try:
++            season_norm = normalize_season(season)
++        except ValueError:
++            season_norm = str(season)
++    league_norm = str(league) if league not in (None, "") else None
++    requested_id = (str(boundary_revision_id)
++                    if boundary_revision_id not in (None, "") else None)
++    embedded = dict(embedded_revision) if isinstance(embedded_revision, dict) else None
++    embedded_id = None
++    if embedded is not None:
++        raw_embedded_id = embedded.get("revisionId")
++        if raw_embedded_id not in (None, ""):
++            embedded_id = str(raw_embedded_id)
++    requested_rejection = None
++    requested_rejected = False
++    selected = None
++    selected_source = None
++    status = None
++    scope_validated = False
++    candidate_rejections = []
++    cutoff_checked = bool(cutoff_text is not None and not cutoff_invalid)
++
++    def reject_requested(reason):
++        nonlocal requested_rejected, requested_rejection
++        requested_rejected = True
++        requested_rejection = reason
++        candidate_rejections.append({
++            "revisionId": requested_id or embedded_id,
++            "reason": reason,
++            "role": "requested",
++        })
++
++    def validate_candidate(candidate, *, role="requested"):
++        nonlocal scope_validated
++        scope_ok, scope_reason, validated = _boundary_scope_check(
++            candidate, league=league_norm, season=season_norm)
++        if not scope_ok:
++            return False, scope_reason, validated
++        status_scope_validated = validated
++        if cutoff_invalid:
++            return False, "BOUNDARY_CUTOFF_INVALID", status_scope_validated
++        eligible, reason, _availability = boundary_revision_eligible_at(
++            candidate, cutoff_text)
++        if not eligible:
++            return False, reason, status_scope_validated
++        return True, None, status_scope_validated
++
++    if requested_id is not None:
++        candidate = None
++        if db is not None:
++            candidate = boundary_revision_by_id(db, requested_id)
++        if candidate is None:
++            if embedded is not None and (embedded_id == requested_id or embedded_id is None):
++                # Legacy snapshots may carry a self-contained calendar when the
++                # retained boundary row is absent; still validate scope/cutoff.
++                candidate = embedded
++                selected_source = "embedded_calendar"
++            else:
++                reject_requested("BOUNDARY_REVISION_NOT_FOUND")
++        else:
++            selected_source = "stored_boundary_revision"
++        if candidate is not None:
++            ok, reason, validated = validate_candidate(candidate)
++            scope_validated = validated
++            if ok and not cutoff_invalid:
++                selected = candidate
++                if cutoff_checked:
++                    status = ("explicit_eligible" if selected_source == "stored_boundary_revision"
++                              else "explicit_embedded_eligible")
++                else:
++                    status = "explicit_cutoff_unchecked"
++            else:
++                reject_requested(reason or "BOUNDARY_CUTOFF_INVALID")
++    elif embedded is not None:
++        candidate = embedded
++        selected_source = "embedded_calendar"
++        ok, reason, validated = validate_candidate(candidate)
++        if ok:
++            selected = candidate
++            scope_validated = validated
++            if cutoff_invalid:
++                selected = None
++                reject_requested("BOUNDARY_CUTOFF_INVALID")
++            else:
++                status = ("embedded_eligible" if cutoff_checked
++                          else "embedded_cutoff_unchecked")
++        else:
++            scope_validated = validated
++            reject_requested(reason)
++    else:
++        selected_source = "stored_boundary_revision"
++
++    if selected is None and requested_rejection is None and cutoff_invalid:
++        requested_rejected = True
++        requested_rejection = "BOUNDARY_CUTOFF_INVALID"
++
++    fallback_used = False
++    if selected is None and (requested_id is not None or embedded is not None):
++        # Explicit/embedded reference failed: prefer an earlier eligible
++        # same-scope edition at the exact cutoff with explicit provenance.
++        if (db is not None and league_norm is not None
++                and season_norm is not None and cutoff_checked):
++            fallback, rejections = _eligible_boundary_revision_for_cutoff(
++                db, league=league_norm, season=season_norm, cutoff=cutoff_text)
++            candidate_rejections.extend(rejections)
++            if fallback is not None:
++                selected = fallback
++                selected_source = "stored_boundary_revision"
++                fallback_used = True
++                status = "fallback_eligible"
++                scope_validated = True
++            else:
++                status = "invalid_reference_no_eligible_edition"
++        elif requested_id is not None or embedded is not None:
++            status = "invalid_reference_no_eligible_edition"
++        reason = requested_rejection or "NO_ELIGIBLE_BOUNDARY_REVISION_AT_CUTOFF"
++    elif selected is None:
++        # Ordinary cutoff lookup (no explicit reference).  An unknown season
++        # preserves the baseline league-wide cutoff lookup.
++        if (db is not None and league_norm is not None
++                and cutoff_checked):
++            fallback, rejections = _eligible_boundary_revision_for_cutoff(
++                db, league=league_norm, season=season_norm, cutoff=cutoff_text)
++            candidate_rejections.extend(rejections)
++            if fallback is not None:
++                selected = fallback
++                selected_source = "stored_boundary_revision"
++                status = "cutoff_eligible"
++                scope_validated = True
++            else:
++                status = "no_boundary_revision_available"
++                reason = (rejections[0].get("reason") if rejections
++                          else "NO_MATCHUP_BOUNDARY_REVISION")
++        else:
++            status = "no_boundary_revision_available"
++            reason = None
++
++    if selected is not None:
++        if fallback_used:
++            reason = requested_rejection
++        else:
++            reason = None
++        if status is None:
++            status = "explicit_eligible" if requested_id else "cutoff_eligible"
++    deduped_rejections = []
++    seen_rejections = set()
++    for item in candidate_rejections:
++        key = (item.get("revisionId"), item.get("reason"))
++        if key in seen_rejections:
++            continue
++        seen_rejections.add(key)
++        deduped_rejections.append(item)
++    candidate_rejections = deduped_rejections
++    selected_summary = _boundary_revision_summary(selected)
++    selection = {
++        "selectionVersion": BOUNDARY_SELECTION_VERSION,
++        "requestedRevisionId": requested_id,
++        "embeddedRevisionId": embedded_id,
++        "selectedRevisionId": (selected.get("revisionId")
++                               if isinstance(selected, dict) else None),
++        "selectedRevisionSource": selected_source if selected is not None else None,
++        "status": status,
++        "fallbackUsed": bool(fallback_used),
++        "requestedRejected": bool(requested_rejected),
++        "rejectionReason": requested_rejection,
++        "reason": reason,
++        "evidenceReason": reason,
++        "cutoff": cutoff_text,
++        "cutoffChecked": cutoff_checked,
++        "cutoffInvalid": bool(cutoff_invalid),
++        "scope": {
++            "leagueId": league_norm,
++            "season": season_norm,
++            "scopeValidated": bool(scope_validated),
++        },
++        "selectedVerified": bool(selected and selected.get("verified")),
++        "selectedProvisional": (bool(selected and not selected.get("verified"))
++                                if selected is not None else True),
++        "requested": (_boundary_revision_summary(embedded)
++                      if (requested_id is None and embedded is not None)
++                      else None),
++        "selected": selected_summary,
++        "effectiveAvailableAt": ((selected_summary or {}).get("effectiveAvailableAt")),
++        "availabilityBasis": ((selected_summary or {}).get("availabilityBasis")),
++        "candidateRejections": candidate_rejections,
++        "selectedRevision": selected,
++    }
++    if requested_id is not None and requested_rejected:
++        # Preserve a summary of the rejected requested edition when available.
++        rejected = None
++        if db is not None:
++            rejected = boundary_revision_by_id(db, requested_id)
++        if rejected is None and embedded is not None and (
++                embedded_id == requested_id or embedded_id is None):
++            rejected = embedded
++        if rejected is not None:
++            selection["requested"] = _boundary_revision_summary(rejected)
++    return selection
+ 
+ 
+ def week_for_timestamp(boundaries, timestamp):
+@@ -1585,7 +2053,7 @@
+         return None
+     boundary_revision = None
+     if league is not None:
+-        boundary_revision = boundary_revision_for_cutoff(
++        boundary_revision, _rejections = _eligible_boundary_revision_for_cutoff(
+             db, league=league, season=season or revision["season"], cutoff=cutoff)
+     boundaries = boundary_revision["boundaries"] if boundary_revision else []
+     games = []
+@@ -1645,14 +2113,31 @@
+ 
+ 
+ def schedule_fixture_for_snapshot(db, *, league=None, schedule_version=None,
+-                                  boundary_revision_id=None, timestamp=None):
++                                  boundary_revision_id=None, timestamp=None,
++                                  season=None):
+     """Build a contract-shaped schedule view for one stored snapshot revision.
+ 
+-    Uses the exact stored schedule version and the exact boundary revision
+-    captured with the snapshot (falling back to the boundary revision known at
+-    the snapshot cutoff).  Returns None when the schedule revision is absent.
++    Uses the exact stored schedule version and validates the snapshot's explicit
++    boundary reference at its exact historical cutoff.  An invalid future,
++    foreign or observed-late boundary reference is never used: the selection
++    either falls back to the newest earlier eligible same-scope boundary edition
++    with explicit provenance or returns an explicit invalid/missing evidence
++    reason.  Returns None when the schedule revision is absent, foreign, future
++    or outside its requested season.
+     """
+     migrate(db)
++    timestamp_text = None
++    if timestamp is not None:
++        try:
++            timestamp_text = utc_text(timestamp, "snapshot timestamp")
++        except ValueError:
++            return None
++    season_norm = None
++    if season not in (None, ""):
++        try:
++            season_norm = normalize_season(season)
++        except ValueError:
++            season_norm = str(season)
+     rev_row = None
+     if schedule_version:
+         rev_row = db.execute(
+@@ -1660,53 +2145,111 @@
+             "FROM schedule_revisions WHERE revision_id=? AND kind='nba_schedule'",
+             (str(schedule_version),)).fetchone()
+     elif timestamp is not None:
+-        latest = _latest_schedule_row(db, cutoff=timestamp)
++        latest = _latest_schedule_row(db, season=season_norm, cutoff=timestamp_text)
+         if latest:
+             rev_row = (latest["revisionId"], latest["source"], latest["knownFrom"],
+                        latest["season"], latest["payloadHash"], _pack(latest["payload"]))
+     if not rev_row:
+         return None
+-    if timestamp is not None:
++    payload = _unpack(rev_row[5])
++    row_season = None
++    if rev_row[3] not in (None, ""):
+         try:
+-            if parse_timestamp(rev_row[2], "schedule knownFrom") > parse_timestamp(timestamp, "snapshot timestamp"):
++            row_season = normalize_season(rev_row[3])
++        except ValueError:
++            row_season = str(rev_row[3])
++    payload_league = payload.get("leagueId")
++    if season_norm is not None and row_season is not None and row_season != season_norm:
++        return None
++    if season_norm is not None and row_season is None:
++        payload_season = payload.get("season")
++        if payload_season not in (None, ""):
++            try:
++                payload_season = normalize_season(payload_season)
++            except ValueError:
++                payload_season = str(payload_season)
++            if payload_season != season_norm:
++                return None
++    if (league is not None and payload_league not in (None, "")
++            and str(payload_league) != str(league)):
++        return None
++    if timestamp_text is not None:
++        schedule_revision = {
++            "knownFrom": rev_row[2],
++            "observedAt": payload.get("observedAt") or payload.get("observed_at"),
++            "observedAtExplicit": payload.get("observedAtExplicit"),
++            "effectiveAvailableAt": (payload.get("effectiveAvailableAt")
++                                     or payload.get("effectiveAvailableFrom")),
++            "availabilityBasis": payload.get("availabilityBasis"),
++            "verifiedEarlierPublication": payload.get("verifiedEarlierPublication"),
++            "sourceObservation": payload.get("sourceObservation"),
++        }
++        try:
++            eligible, _reason, _availability = boundary_revision_eligible_at(
++                schedule_revision, timestamp_text)
++        except ValueError:
++            return None
++        if not eligible:
++            return None
++        if not rev_row[2]:
++            return None
++        try:
++            if parse_timestamp(rev_row[2], "schedule knownFrom") > parse_timestamp(
++                    timestamp_text, "snapshot timestamp"):
+                 return None
+         except ValueError:
+             return None
+-    payload = _unpack(rev_row[5])
+-    season = rev_row[3] or payload.get("season")
+-    boundary_revision = None
+-    if boundary_revision_id:
+-        candidate = boundary_revision_by_id(db, boundary_revision_id)
+-        if (candidate is not None
+-                and (league is None or candidate.get("leagueId") == str(league))
+-                and (season is None or candidate.get("season") == season)):
+-            boundary_revision = candidate
+-    if (boundary_revision is None and timestamp is not None
+-            and league is not None and season is not None):
+-        boundary_revision = boundary_revision_for_cutoff(
+-            db, league=league, season=season, cutoff=timestamp)
++    season = row_season or payload.get("season")
++    expected_league = str(league) if league is not None else payload_league
++    selection = boundary_revision_selection(
++        db, league=expected_league, season=season,
++        boundary_revision_id=boundary_revision_id, timestamp=timestamp_text)
++    boundary_revision = selection.get("selectedRevision")
++    selection_public = boundary_selection_provenance(selection)
+     boundaries = boundary_revision["boundaries"] if boundary_revision else []
++    requested_rejected = bool(selection_public.get("requestedRejected"))
++    mismatch_unresolved = bool(requested_rejected and boundary_revision is None)
+     games = []
+     for raw_game in payload.get("games") or []:
+         item = dict(raw_game)
+         assignment = assign_game_week(raw_game, boundaries)
+         item["week"] = (assignment["week"] if assignment["week"] is not None
+                         else raw_game.get("week"))
+-        item["weekAssignmentSource"] = assignment["weekAssignmentSource"]
+-        item["weekAssignmentVerified"] = bool(assignment["weekAssignmentVerified"])
++        source = assignment["weekAssignmentSource"]
++        verified = bool(assignment["weekAssignmentVerified"])
++        if mismatch_unresolved:
++            # An invalid boundary reference without an eligible fallback must
++            # not confer verified week membership through raw game labels.
++            verified = False
++            if source in BOUNDARY_ASSIGNMENT_SOURCES:
++                source = "boundary_reference_invalid_provisional"
++        item["weekAssignmentSource"] = source
++        item["weekAssignmentVerified"] = verified
+         item.setdefault("verifiedTipoff", None)
+         item["timingVerified"] = bool(raw_game.get("verifiedTipoff"))
+         item["effectiveTipoff"] = raw_game.get("verifiedTipoff") or raw_game.get("tipoff")
+         games.append(item)
++    provisional = bool(
++        boundary_revision is None or not boundary_revision.get("verified"))
+     return {
+         "scheduleVersion": rev_row[0], "knownFrom": rev_row[2],
+         "season": season,
+-        "leagueId": str(league) if league is not None else payload.get("leagueId"),
++        "leagueId": (str(league) if league is not None
++                     else (str(payload_league) if payload_league is not None
++                           else selection_public.get("scope", {}).get("leagueId"))),
+         "source": rev_row[1],
+-        "provisional": bool(boundary_revision is None
+-                            or not boundary_revision.get("verified")),
++        "provisional": provisional,
+         "boundaries": boundaries, "games": games,
+-        "boundaryRevisionId": boundary_revision["revisionId"] if boundary_revision else None,
++        "teams": payload.get("teams") or {},
++        "nbaWeeks": payload.get("nbaWeeks") or [],
++        "boundaryRevisionId": (boundary_revision["revisionId"]
++                               if boundary_revision else None),
++        "boundaryRevisionRequestedId": selection_public.get("requestedRevisionId"),
++        "boundarySelection": selection_public,
++        "boundaryEvidenceReason": selection_public.get("reason"),
++        "boundaryFallbackUsed": bool(selection_public.get("fallbackUsed")),
++        "boundaryRequestedRejected": requested_rejected,
++        "boundaryRejectionReason": selection_public.get("rejectionReason"),
+         "scheduleCalendar": boundary_revision,
+     }
+ 
+@@ -2154,7 +2697,7 @@
+         if resolved is not None and resolved.get("boundaryRevision") is not None:
+             boundary_revision = resolved["boundaryRevision"]
+         else:
+-            boundary_revision = boundary_revision_for_cutoff(
++            boundary_revision, _rejections = _eligible_boundary_revision_for_cutoff(
+                 db, league=league, season=season_norm, cutoff=cutoff)
+     if boundary_revision is not None:
+         calendar = dict(boundary_revision)
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -3646,21 +3646,88 @@
+     if isinstance(schedule, (str, Path)):
+         from . import player_outputs
+         schedule = player_outputs.load_schedule_fixture(schedule)
++    snapshot_season = value.get("season") or player_schedule.infer_snapshot_season(value)
+     snapshot_calendar = value.get("scheduleCalendar")
+-    calendar = dict(snapshot_calendar) if isinstance(snapshot_calendar, dict) else None
+-    if schedule is None and db is not None and value.get("scheduleVersion"):
++    snapshot_calendar = dict(snapshot_calendar) if isinstance(snapshot_calendar, dict) else None
++    embedded_calendar = (
++        snapshot_calendar
++        if (isinstance(snapshot_calendar, dict)
++            and (snapshot_calendar.get("revisionId") not in (None, "")
++                 or snapshot_calendar.get("boundaries")))
++        else None)
++    boundary_selection = None
++    schedule_loaded_from_snapshot = False
++    if (not explicit_schedule_argument and db is not None
++            and (value.get("scheduleVersion") or value.get("boundaryRevisionId"))):
+         try:
+             schedule = schedule_model.schedule_fixture_for_snapshot(
+                 db, league=value.get("leagueId"),
+                 schedule_version=value.get("scheduleVersion"),
+                 boundary_revision_id=value.get("boundaryRevisionId"),
+-                timestamp=stamp)
++                timestamp=stamp, season=snapshot_season)
+         except (sqlite3.Error, ValueError, KeyError, TypeError):
+             schedule = None
+-        if (calendar is None and isinstance(schedule, dict)
+-                and isinstance(schedule.get("scheduleCalendar"), dict)):
+-            calendar = dict(schedule["scheduleCalendar"])
++        if isinstance(schedule, dict):
++            schedule_loaded_from_snapshot = True
++            boundary_selection = schedule.get("boundarySelection")
++    calendar = None
++    if schedule_loaded_from_snapshot and isinstance(schedule, dict):
++        selected_revision = (schedule.get("scheduleCalendar")
++                             if isinstance(schedule.get("scheduleCalendar"), dict)
++                             else None)
++        if selected_revision is not None:
++            calendar = dict(selected_revision)
+             calendar["available"] = True
++        elif embedded_calendar is not None and isinstance(boundary_selection, dict):
++            # If no stored boundary was selected, validate any embedded snapshot
++            # calendar through the same scope/cutoff rule before rejecting it.
++            embedded_selection = schedule_model.boundary_revision_selection(
++                db, league=value.get("leagueId"), season=snapshot_season,
++                boundary_revision_id=value.get("boundaryRevisionId"),
++                timestamp=stamp, embedded_revision=embedded_calendar)
++            boundary_selection = schedule_model.boundary_selection_provenance(
++                embedded_selection)
++            if embedded_selection.get("selectedRevision") is not None:
++                calendar = dict(embedded_selection["selectedRevision"])
++                calendar["available"] = True
++            else:
++                calendar = {
++                    "available": False,
++                    "reason": (boundary_selection.get("reason")
++                               or "NO_MATCHUP_BOUNDARY_REVISION"),
++                    "revisionId": None, "boundaries": [], "verified": False,
++                    "provisional": True,
++                }
++        else:
++            calendar = {
++                "available": False,
++                "reason": ((boundary_selection or {}).get("reason")
++                           or "NO_MATCHUP_BOUNDARY_REVISION"),
++                "revisionId": None, "boundaries": [], "verified": False,
++                "provisional": True,
++            }
++    elif embedded_calendar is not None:
++        embedded_selection = schedule_model.boundary_revision_selection(
++            db, league=value.get("leagueId"), season=snapshot_season,
++            boundary_revision_id=value.get("boundaryRevisionId"),
++            timestamp=stamp, embedded_revision=embedded_calendar)
++        boundary_selection = schedule_model.boundary_selection_provenance(
++            embedded_selection)
++        if embedded_selection.get("selectedRevision") is not None:
++            calendar = dict(embedded_selection["selectedRevision"])
++            calendar["available"] = True
++        else:
++            calendar = {
++                "available": False,
++                "reason": (boundary_selection.get("reason")
++                           or "NO_MATCHUP_BOUNDARY_REVISION"),
++                "revisionId": None, "boundaries": [], "verified": False,
++                "provisional": True,
++            }
++    elif snapshot_calendar is not None:
++        # Preserve an older snapshot's self-described calendar (for example an
++        # explicit unavailable-calendar marker with no boundary identity).
++        calendar = dict(snapshot_calendar)
+     if calendar is None and isinstance(schedule, dict):
+         fixture_boundaries = schedule.get("boundaries") or []
+         if fixture_boundaries:
+@@ -3681,7 +3748,8 @@
+                 "gaps": schedule_model.boundary_gaps(fixture_boundaries),
+             }
+     if calendar is not None:
+-        boundaries = calendar.get("boundaries") or []
++        calendar_available = bool(calendar.get("available", True))
++        boundaries = (calendar.get("boundaries") or []) if calendar_available else []
+         try:
+             ordered_rows = schedule_model.ordered_boundaries(boundaries)
+         except (ValueError, TypeError, KeyError):
+@@ -3705,10 +3773,15 @@
+             next_week = current_int + 1
+         else:
+             next_week = calendar.get("nextWeek")
+-        verified = bool(calendar.get("verified"))
+-        ordered_calendar = bool(week_order and current_int in week_order)
++        verified = bool(calendar.get("verified")) if calendar_available else False
++        ordered_calendar = bool(
++            calendar_available and week_order and current_int in week_order)
+         source = value.get("currentWeekSource")
+-        if not source:
++        if not calendar_available:
++            source = (calendar.get("reason")
++                      or (boundary_selection or {}).get("reason")
++                      or "NO_MATCHUP_BOUNDARY_REVISION")
++        elif not source:
+             if ordered_calendar:
+                 boundary_source = calendar.get("source")
+                 if boundaries:
+@@ -3720,12 +3793,35 @@
+                     boundary_source, verified)
+             elif current_int is not None:
+                 source = "numerical_nba_week_fallback"
++        selection_rejected = bool(
++            isinstance(boundary_selection, dict)
++            and boundary_selection.get("requestedRejected")
++            and not boundary_selection.get("selectedRevisionId"))
++        current_verified = bool(
++            (verified and ordered_calendar) if ordered_calendar
++            else value.get("currentWeekVerified", False))
++        if not calendar_available or selection_rejected:
++            current_verified = False
+         calendar = {
+             **calendar,
+-            "available": bool(calendar.get("available", True)),
++            "available": calendar_available,
++            "verified": verified,
++            "provisional": (not verified) if calendar_available else True,
+             "weekOrder": week_order,
+             "currentWeek": current_week,
+             "nextWeek": next_week,
++            "boundarySelection": boundary_selection,
++            "boundaryEvidenceReason": (
++                (boundary_selection or {}).get("reason")
++                or (None if calendar_available else calendar.get("reason"))),
++            "boundaryRequestedRejected": bool(
++                (boundary_selection or {}).get("requestedRejected")),
++            "boundaryFallbackUsed": bool(
++                (boundary_selection or {}).get("fallbackUsed")),
++            "boundaryRevisionRequestedId": (
++                (boundary_selection or {}).get("requestedRevisionId")),
++            "boundaryRejectionReason": (
++                (boundary_selection or {}).get("rejectionReason")),
+             "weekContext": {
+                 "currentWeek": current_week,
+                 "nextWeek": next_week,
+@@ -3734,9 +3830,7 @@
+                 "weekOrder": week_order,
+                 "orderedCalendar": ordered_calendar,
+                 "currentWeekSource": source,
+-                "currentWeekVerified": bool(
+-                    (verified and ordered_calendar)
+-                    if ordered_calendar else value.get("currentWeekVerified", False)),
++                "currentWeekVerified": current_verified,
+             },
+         }
+     else:
+@@ -3746,6 +3840,7 @@
+             "provisional": True, "weekOrder": [],
+             "currentWeek": value.get("currentWeek"),
+             "nextWeek": value.get("nextWeek"),
++            "boundarySelection": boundary_selection,
+         }
+     if role_priors is None:
+         role_priors = value.get("rolePriors")
+@@ -3766,7 +3861,16 @@
+         }
+     context = schedule_context
+     if context is None:
+-        if not explicit_schedule_argument and db is not None:
++        if explicit_schedule_argument:
++            context = player_schedule.resolve_context(
++                value, db=db, schedule_override=schedule, as_of=stamp,
++                people=value.get("people"))
++        elif schedule_loaded_from_snapshot and isinstance(schedule, dict):
++            context = player_schedule.context_from_fixture(
++                schedule, as_of=stamp, league=value.get("leagueId"),
++                season=snapshot_season, people=value.get("people"),
++                source_kind="stored_schedule_revision", fixture_mode=False)
++        if context is None and db is not None:
+             db_context = player_schedule.resolve_context(
+                 value, db=db, schedule_override=None, as_of=stamp,
+                 people=value.get("people"))
+@@ -3797,6 +3901,7 @@
+         appearance_coverage, stamp)
+     return {**public_meta(value), "player": value["people"][pid],
+             "scheduleCalendar": calendar,
++            "boundarySelection": boundary_selection,
+             "appearanceCoverage": appearance_coverage,
+             "roleEventProvenance": role_event_resolution["provenance"],
+             **history(rows, value["scoringWeights"], n, window, today,
+--- /dev/null
++++ b/fantasy_projections/test_d25b_boundary_cutoff.py
+@@ -0,0 +1,1110 @@
++"""D25b synthetic contract-only tests: cutoff eligibility for explicit
++historical boundary references.
++
++All fixtures in this module are synthetic engineering fixtures.  They exercise
++the canonical observed-availability rule, snapshot boundary selection and the
++player-history / Lock-In consumers without network access or real data.
++"""
++from __future__ import annotations
++
++import json
++import tempfile
++import unittest
++from pathlib import Path
++
++from . import lock_in, player_schedule, schedule, service
++from .service import _save_appearances, _save_team_games, connect, pack
++
++LEAGUE = "L"
++SEASON = "2026"
++DEC1 = "2026-12-01T00:00:00+00:00"
++DEC2 = "2026-12-02T12:00:00+00:00"
++DEC5 = "2026-12-05T12:00:00+00:00"
++DEC6_OBS = "2026-12-06T12:00:00+00:00"
++DEC7 = "2026-12-07T12:00:00+00:00"
++DEC10 = "2026-12-10T12:00:00+00:00"
++
++EARLY_WINDOWS = [
++    {"week": 9, "startAt": "2026-12-01T05:00:00+00:00",
++     "endAt": "2026-12-08T05:00:00+00:00"},
++    {"week": 10, "startAt": "2026-12-08T05:00:00+00:00",
++     "endAt": "2026-12-15T05:00:00+00:00"},
++]
++LATE_WINDOWS = [
++    {"week": 9, "startAt": "2026-12-01T05:00:00+00:00",
++     "endAt": "2026-12-07T05:00:00+00:00"},
++    {"week": 10, "startAt": "2026-12-07T05:00:00+00:00",
++     "endAt": "2026-12-14T05:00:00+00:00"},
++]
++
++
++def _tempdir():
++    base = Path("/tmp/opencode")
++    if base.is_dir():
++        return tempfile.TemporaryDirectory(prefix="d25b-", dir=str(base))
++    return tempfile.TemporaryDirectory(prefix="d25b-")
++
++
++def _raw_schedule(games=None):
++    return {
++        "season": SEASON,
++        "teams": {"DEN": "DEN", "LAL": "LAL"},
++        "games": games if games is not None else [
++            {"gameId": "g_dec2", "week": 9, "date": "2026-12-02",
++             "tipoff": "2026-12-02T18:00:00+00:00",
++             "verifiedTipoff": "2026-12-02T18:00:00+00:00",
++             "status": 3, "homeTeamId": "DEN", "awayTeamId": "LAL"},
++            {"gameId": "g_dec7", "week": 9, "date": "2026-12-07",
++             "tipoff": "2026-12-07T18:00:00+00:00",
++             "status": 1, "homeTeamId": "DEN", "awayTeamId": "LAL"},
++        ],
++    }
++
++
++def _boundary_row(game, day, pts, team="DEN"):
++    return {
++        "game": game, "date": day, "player": "p1", "team": team,
++        "opponent": "OPP", "min": 30.0, "pts": pts, "fgm": pts // 2,
++        "fga": pts // 2 + 4, "fg3m": 0, "fg3a": 1,
++        "ftm": pts - 2 * (pts // 2), "fta": pts - 2 * (pts // 2),
++        "oreb": 1, "dreb": 4, "ast": 3, "stl": 1, "blk": 0, "tov": 2,
++        "pf": 1, "tf": 0, "ff": 0, "status": "played", "starter": True,
++        "disciplineVerified": True,
++    }
++
++
++def _team_game(game, day, team="DEN"):
++    return {
++        "game": game, "date": day, "team": team, "pace": 99.0,
++        "off_rating": 112.0, "def_rating": 110.0, "opp_tov_per100": 14.0,
++        "opp_misses_per100": 44.0, "opp_fta_per100": 21.0,
++    }
++
++
++def _snapshot(issued, *, boundary_revision_id=None, schedule_version=None,
++              calendar=None, current_week=10,
++              week_by_date=None, forecasts=None, league=LEAGUE):
++    value = {
++        "schemaVersion": 1, "leagueId": league, "rosterId": "7",
++        "issuedAt": issued, "currentWeek": current_week, "season": SEASON,
++        "scoringVersion": "s1", "scoringWeights": {"pts": 1.0},
++        "scheduleWeeksByDate": (week_by_date if week_by_date is not None
++                                else {"2026-12-02": 9, "2026-12-07": 9}),
++        "people": {"p1": {"id": "p1", "name": "Test Player", "team": "DEN",
++                          "nbaTeamId": "DEN"}},
++        "forecasts": {"p1": forecasts or []},
++        "results": {"p1": []}, "roster": [{"playerId": "p1"}],
++        "weekSchedule": {},
++    }
++    if schedule_version is not None:
++        value["scheduleVersion"] = schedule_version
++    if boundary_revision_id is not None:
++        value["boundaryRevisionId"] = boundary_revision_id
++    if calendar is not None:
++        value["scheduleCalendar"] = calendar
++    return value
++
++
++def _forecast(game_id, week, *, day, tipoff, issued, draws=(10, 30)):
++    return {
++        "gameId": game_id, "date": day, "week": week, "tipoff": tipoff,
++        "forecastBasis": "assumes_playing", "forecastId": f"f-{game_id}",
++        "issuedAt": issued, "_draws": list(draws),
++    }
++
++
++def _store_schedule(db, *, revision_id=None, known_from=DEC1):
++    return schedule.store_schedule_revision(
++        db, _raw_schedule(), source="nba_official_schedule",
++        known_from=known_from, season=SEASON, revision_id=revision_id)
++
++
++def _import_boundary(db, *, league=LEAGUE, season=SEASON, known_from=DEC1,
++                     observed_at=None, windows=None, source_observation=None,
++                     revision_id=None):
++    return schedule.import_boundaries(
++        db, league=league, season=season, known_from=known_from,
++        observed_at=observed_at, source="sleeper_matchup_calendar",
++        verified=True, boundaries=windows or EARLY_WINDOWS,
++        revision_id=revision_id, source_observation=source_observation)
++
++
++class BoundaryRevisionAvailabilityTest(unittest.TestCase):
++    def test_availability_rules_and_verified_earlier_publication(self):
++        plain = schedule.boundary_revision_availability({
++            "knownFrom": DEC1, "observedAt": DEC1,
++            "observedAtExplicit": False, "recordedAt": DEC6_OBS})
++        self.assertEqual(plain["effectiveAvailableAt"], DEC1)
++        self.assertEqual(plain["availabilityBasis"], "known_from")
++        self.assertEqual(plain["recordedAt"], DEC6_OBS)
++        self.assertFalse(plain["verifiedEarlierPublication"])
++
++        backdated = schedule.boundary_revision_availability({
++            "knownFrom": DEC1, "observedAt": DEC6_OBS,
++            "observedAtExplicit": True})
++        self.assertEqual(backdated["effectiveAvailableAt"], DEC6_OBS)
++        self.assertEqual(backdated["availabilityBasis"],
++                         "conservative_observed_at")
++        eligible, reason, _ = schedule.boundary_revision_eligible_at(
++            {"knownFrom": DEC1, "observedAt": DEC6_OBS,
++             "observedAtExplicit": True}, DEC5)
++        self.assertFalse(eligible)
++        self.assertEqual(reason, "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        eligible, reason, _ = schedule.boundary_revision_eligible_at(
++            {"knownFrom": DEC1, "observedAt": DEC6_OBS,
++             "observedAtExplicit": True}, DEC6_OBS)
++        self.assertTrue(eligible)
++        self.assertIsNone(reason)
++
++        early_observation = schedule.boundary_revision_availability({
++            "knownFrom": DEC2, "observedAt": DEC1,
++            "observedAtExplicit": True})
++        self.assertEqual(early_observation["effectiveAvailableAt"], DEC2)
++        self.assertEqual(early_observation["availabilityBasis"], "known_from")
++
++        for verified in (
++                {"knownFrom": DEC1, "observedAt": DEC6_OBS,
++                 "observedAtExplicit": True, "verifiedEarlierPublication": True},
++                {"knownFrom": DEC1, "observedAt": DEC6_OBS,
++                 "observedAtExplicit": True,
++                 "sourceObservation": {"verifiedEarlierPublication": True}},
++                {"knownFrom": DEC1, "observedAt": DEC6_OBS,
++                 "observedAtExplicit": True,
++                 "sourceObservation": {"verifiedPublication": True}}):
++            info = schedule.boundary_revision_availability(verified)
++            self.assertEqual(info["effectiveAvailableAt"], DEC1)
++            self.assertEqual(info["availabilityBasis"],
++                             "verified_earlier_publication")
++            self.assertTrue(info["verifiedEarlierPublication"])
++            self.assertTrue(schedule.boundary_revision_eligible_at(
++                verified, DEC2)[0])
++
++        explicit = schedule.boundary_revision_availability({
++            "knownFrom": DEC1, "observedAt": DEC6_OBS,
++            "effectiveAvailableAt": DEC2,
++            "availabilityBasis": "d03_canonical_effective_availability"})
++        self.assertEqual(explicit["effectiveAvailableAt"], DEC2)
++        self.assertEqual(explicit["availabilityBasis"],
++                         "d03_canonical_effective_availability")
++
++        missing = schedule.boundary_revision_availability({})
++        self.assertIsNone(missing["effectiveAvailableAt"])
++        self.assertEqual(missing["availabilityBasis"], "missing")
++        eligible, reason, _ = schedule.boundary_revision_eligible_at({}, DEC2)
++        self.assertFalse(eligible)
++        self.assertEqual(reason, "BOUNDARY_AVAILABILITY_UNKNOWN")
++        self.assertTrue(schedule.boundary_revision_eligible_at({}, None)[0])
++
++        offset = schedule.boundary_revision_availability({
++            "knownFrom": "2026-12-02T01:00:00+08:00",
++            "observedAtExplicit": False})
++        self.assertEqual(offset["effectiveAvailableAt"],
++                         "2026-12-01T17:00:00+00:00")
++        self.assertTrue(schedule.boundary_revision_eligible_at(
++            {"knownFrom": "2026-12-02T01:00:00+08:00"},
++            "2026-12-01T17:00:00+00:00")[0])
++        eligible, reason, _ = schedule.boundary_revision_eligible_at(
++            {"knownFrom": "2026-12-02T01:00:00+08:00"},
++            "2026-12-01T16:59:59+00:00")
++        self.assertFalse(eligible)
++        self.assertEqual(reason, "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++
++    def test_selection_validation_errors_and_provenance(self):
++        with _tempdir() as tmp:
++            db = connect(Path(tmp) / "avail.db")
++            try:
++                early = _import_boundary(db, known_from=DEC1,
++                                         windows=EARLY_WINDOWS)
++                late = _import_boundary(db, known_from=DEC6_OBS,
++                                        windows=LATE_WINDOWS)
++                other_league = _import_boundary(
++                    db, league="L2", known_from=DEC1, windows=LATE_WINDOWS)
++                other_season = _import_boundary(
++                    db, season="2025", known_from=DEC1, windows=LATE_WINDOWS)
++
++                ok = schedule.boundary_revision_selection(
++                    db, league=LEAGUE, season=SEASON,
++                    boundary_revision_id=early["revisionId"], timestamp=DEC2)
++                self.assertEqual(ok["status"], "explicit_eligible")
++                self.assertEqual(ok["selectedRevisionId"], early["revisionId"])
++                self.assertFalse(ok["requestedRejected"])
++                self.assertFalse(ok["fallbackUsed"])
++                self.assertIsNone(ok["rejectionReason"])
++                self.assertTrue(ok["scope"]["scopeValidated"])
++                self.assertEqual(ok["availabilityBasis"], "known_from")
++                self.assertEqual(ok["effectiveAvailableAt"], DEC1)
++                self.assertEqual(ok["candidateRejections"], [])
++                provenance = schedule.boundary_selection_provenance(ok)
++                self.assertNotIn("selectedRevision", provenance)
++                self.assertEqual(provenance["selectionVersion"],
++                                 schedule.BOUNDARY_SELECTION_VERSION)
++                json.dumps(provenance)
++
++                normalized = schedule.boundary_revision_selection(
++                    db, league=LEAGUE, season="2026-27",
++                    boundary_revision_id=early["revisionId"], timestamp=DEC2)
++                self.assertEqual(normalized["status"], "explicit_eligible")
++
++                bad_cutoff = schedule.boundary_revision_selection(
++                    db, league=LEAGUE, season=SEASON,
++                    boundary_revision_id=early["revisionId"],
++                    timestamp="not-a-timestamp")
++                self.assertTrue(bad_cutoff["cutoffInvalid"])
++                self.assertEqual(bad_cutoff["status"],
++                                 "invalid_reference_no_eligible_edition")
++                self.assertEqual(bad_cutoff["rejectionReason"],
++                                 "BOUNDARY_CUTOFF_INVALID")
++                self.assertIsNone(bad_cutoff["selectedRevisionId"])
++
++                for candidate, expected_reason in (
++                        (other_league, "BOUNDARY_SCOPE_LEAGUE_MISMATCH"),
++                        (other_season, "BOUNDARY_SCOPE_SEASON_MISMATCH")):
++                    selection = schedule.boundary_revision_selection(
++                        db, league=LEAGUE, season=SEASON,
++                        boundary_revision_id=candidate["revisionId"],
++                        timestamp=DEC2)
++                    self.assertEqual(selection["status"], "fallback_eligible")
++                    self.assertTrue(selection["requestedRejected"])
++                    self.assertEqual(selection["rejectionReason"],
++                                     expected_reason)
++                    self.assertTrue(selection["fallbackUsed"])
++                    self.assertEqual(selection["selectedRevisionId"],
++                                     early["revisionId"])
++                    self.assertTrue(selection["scope"]["scopeValidated"])
++                    requested = [item for item in
++                                 selection["candidateRejections"]
++                                 if item.get("revisionId") ==
++                                 candidate["revisionId"]]
++                    self.assertEqual(len(requested), 1)
++
++                no_fallback = _import_boundary(
++                    db, league="L3", known_from=DEC6_OBS, windows=LATE_WINDOWS)
++                selection = schedule.boundary_revision_selection(
++                    db, league="L3", season=SEASON,
++                    boundary_revision_id=no_fallback["revisionId"],
++                    timestamp=DEC2)
++                self.assertIsNone(selection["selectedRevisionId"])
++                self.assertTrue(selection["requestedRejected"])
++                self.assertFalse(selection["fallbackUsed"])
++                self.assertEqual(selection["rejectionReason"],
++                                 "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++            finally:
++                db.close()
++
++
++class SnapshotBoundaryFixtureTest(unittest.TestCase):
++    def setUp(self):
++        self._tmp = _tempdir()
++        self.db = connect(Path(self._tmp.name) / "fixture.db")
++        self.addCleanup(self.db.close)
++        self.addCleanup(self._tmp.cleanup)
++
++    def test_dec2_snapshot_cannot_use_dec6_boundary_and_uses_dec1_fallback(self):
++        stored = _store_schedule(self.db)
++        early = _import_boundary(self.db, known_from=DEC1,
++                                 windows=EARLY_WINDOWS)
++        late = _import_boundary(self.db, known_from=DEC6_OBS,
++                                windows=LATE_WINDOWS)
++        fixture = schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++            boundary_revision_id=late["revisionId"], timestamp=DEC2,
++            season=SEASON)
++        self.assertNotEqual(
++            (fixture.get("scheduleCalendar") or {}).get("revisionId"),
++            late["revisionId"])
++        self.assertEqual(fixture["boundaryRevisionId"], early["revisionId"])
++        self.assertEqual((fixture["scheduleCalendar"] or {})["revisionId"],
++                         early["revisionId"])
++        self.assertEqual(fixture["boundaryRevisionRequestedId"],
++                         late["revisionId"])
++        self.assertTrue(fixture["boundaryRequestedRejected"])
++        self.assertTrue(fixture["boundaryFallbackUsed"])
++        self.assertEqual(fixture["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++        self.assertEqual(fixture["boundaryRejectionReason"],
++                         "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++        self.assertFalse(fixture["provisional"])
++        games = {game["gameId"]: game for game in fixture["games"]}
++        self.assertEqual(
++            (games["g_dec2"]["week"], games["g_dec2"]["weekAssignmentSource"],
++             games["g_dec2"]["weekAssignmentVerified"]),
++            (9, "sleeper_matchup_boundaries", True))
++        self.assertEqual(
++            (games["g_dec7"]["week"], games["g_dec7"]["weekAssignmentSource"],
++             games["g_dec7"]["weekAssignmentVerified"]),
++            (9, "sleeper_matchup_boundaries", True))
++        selection = fixture["boundarySelection"]
++        self.assertEqual(selection["selectionVersion"],
++                         schedule.BOUNDARY_SELECTION_VERSION)
++        self.assertEqual(selection["status"], "fallback_eligible")
++        self.assertEqual(selection["selectedRevisionId"], early["revisionId"])
++        self.assertTrue(selection["requestedRejected"])
++        self.assertTrue(selection["fallbackUsed"])
++
++    def test_explicit_eligible_same_id_replay_matches_implicit_selection(self):
++        stored = _store_schedule(self.db)
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        late = _import_boundary(self.db, known_from=DEC6_OBS, windows=LATE_WINDOWS)
++
++        def fixture(**kwargs):
++            return schedule.schedule_fixture_for_snapshot(
++                self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++                timestamp=kwargs.pop("timestamp", DEC2), season=SEASON,
++                **kwargs)
++
++        explicit_first = fixture(boundary_revision_id=early["revisionId"])
++        explicit_replay = fixture(boundary_revision_id=early["revisionId"])
++        implicit = fixture()
++        self.assertEqual(explicit_first["boundaryRevisionId"],
++                         early["revisionId"])
++        self.assertEqual(explicit_first["boundarySelection"]["status"],
++                         "explicit_eligible")
++        self.assertFalse(explicit_first["boundaryRequestedRejected"])
++        self.assertFalse(explicit_first["boundaryFallbackUsed"])
++        self.assertIsNone(explicit_first["boundaryEvidenceReason"])
++        self.assertEqual(explicit_first["boundaryRevisionRequestedId"],
++                         early["revisionId"])
++        self.assertEqual(explicit_first["boundarySelection"],
++                         explicit_replay["boundarySelection"])
++        self.assertEqual(explicit_first["boundaries"], implicit["boundaries"])
++        self.assertEqual(
++            [(g["gameId"], g["week"], g["weekAssignmentSource"],
++              g["weekAssignmentVerified"]) for g in explicit_first["games"]],
++            [(g["gameId"], g["week"], g["weekAssignmentSource"],
++              g["weekAssignmentVerified"]) for g in implicit["games"]])
++        self.assertEqual(implicit["boundarySelection"]["status"],
++                         "cutoff_eligible")
++        self.assertEqual(implicit["boundaryRevisionId"], early["revisionId"])
++        self.assertIsNone(implicit["boundaryRevisionRequestedId"])
++        self.assertFalse(implicit["boundaryRequestedRejected"])
++
++        at_dec7 = fixture(timestamp=DEC7,
++                          boundary_revision_id=late["revisionId"])
++        self.assertEqual(at_dec7["boundaryRevisionId"], late["revisionId"])
++        self.assertEqual(at_dec7["boundarySelection"]["status"],
++                         "explicit_eligible")
++        self.assertFalse(at_dec7["boundaryRequestedRejected"])
++        self.assertFalse(at_dec7["boundaryFallbackUsed"])
++        games = {game["gameId"]: game for game in at_dec7["games"]}
++        self.assertEqual(games["g_dec7"]["week"], 10)
++        early_later = fixture(timestamp=DEC7,
++                              boundary_revision_id=early["revisionId"])
++        self.assertEqual(early_later["boundarySelection"]["status"],
++                         "explicit_eligible")
++        self.assertEqual({g["gameId"]: g["week"] for g in early_later["games"]},
++                         {"g_dec2": 9, "g_dec7": 9})
++
++    def test_future_observation_with_earlier_declared_publication(self):
++        stored = _store_schedule(self.db, revision_id="sch-lb")
++        backdated = _import_boundary(
++            self.db, league="LB", known_from=DEC1, observed_at=DEC6_OBS,
++            windows=LATE_WINDOWS)
++
++        implicit = schedule.schedule_fixture_for_snapshot(
++            self.db, league="LB", schedule_version=stored["revisionId"],
++            timestamp=DEC2, season=SEASON)
++        self.assertIsNone(implicit["boundaryRevisionId"])
++        self.assertIsNone(implicit["scheduleCalendar"])
++        self.assertEqual(implicit["boundaries"], [])
++        self.assertTrue(implicit["provisional"])
++        self.assertEqual(implicit["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertEqual(implicit["boundarySelection"]["status"],
++                         "no_boundary_revision_available")
++        rejection = implicit["boundarySelection"]["candidateRejections"][0]
++        self.assertEqual(rejection["reason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertEqual(rejection["effectiveAvailableAt"], DEC6_OBS)
++        self.assertEqual(rejection["availabilityBasis"],
++                         "conservative_observed_at")
++        for game in implicit["games"]:
++            self.assertFalse(game["weekAssignmentVerified"])
++            self.assertNotIn(game["weekAssignmentSource"],
++                             schedule.BOUNDARY_ASSIGNMENT_SOURCES)
++
++        explicit = schedule.schedule_fixture_for_snapshot(
++            self.db, league="LB", schedule_version=stored["revisionId"],
++            boundary_revision_id=backdated["revisionId"], timestamp=DEC2,
++            season=SEASON)
++        self.assertIsNone(explicit["boundaryRevisionId"])
++        self.assertEqual(explicit["boundaryRevisionRequestedId"],
++                         backdated["revisionId"])
++        self.assertTrue(explicit["boundaryRequestedRejected"])
++        self.assertFalse(explicit["boundaryFallbackUsed"])
++        self.assertEqual(explicit["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertEqual(explicit["boundaryRejectionReason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertEqual(explicit["boundarySelection"]["status"],
++                         "invalid_reference_no_eligible_edition")
++        self.assertTrue(explicit["provisional"])
++        for game in explicit["games"]:
++            self.assertFalse(game["weekAssignmentVerified"])
++
++        observed = schedule.schedule_fixture_for_snapshot(
++            self.db, league="LB", schedule_version=stored["revisionId"],
++            timestamp=DEC6_OBS, season=SEASON)
++        self.assertEqual(observed["boundaryRevisionId"],
++                         backdated["revisionId"])
++        self.assertEqual(observed["boundarySelection"]["status"],
++                         "cutoff_eligible")
++        self.assertFalse(observed["provisional"])
++        games = {game["gameId"]: game for game in observed["games"]}
++        self.assertEqual(games["g_dec7"]["week"], 10)
++        self.assertTrue(games["g_dec7"]["weekAssignmentVerified"])
++
++        stored_v = _store_schedule(self.db, revision_id="sch-lv")
++        verified = _import_boundary(
++            self.db, league="LV", known_from=DEC1, observed_at=DEC6_OBS,
++            windows=LATE_WINDOWS,
++            source_observation={"verifiedEarlierPublication": True})
++        accepted = schedule.schedule_fixture_for_snapshot(
++            self.db, league="LV", schedule_version=stored_v["revisionId"],
++            boundary_revision_id=verified["revisionId"], timestamp=DEC2,
++            season=SEASON)
++        self.assertEqual(accepted["boundaryRevisionId"],
++                         verified["revisionId"])
++        self.assertFalse(accepted["boundaryRequestedRejected"])
++        self.assertEqual(accepted["boundarySelection"]["status"],
++                         "explicit_eligible")
++        self.assertEqual(accepted["boundarySelection"]["availabilityBasis"],
++                         "verified_earlier_publication")
++        self.assertFalse(accepted["provisional"])
++        games = {game["gameId"]: game for game in accepted["games"]}
++        self.assertEqual(games["g_dec7"]["week"], 10)
++
++    def test_same_instant_boundary_and_schedule_availability(self):
++        stored = _store_schedule(self.db, revision_id="sch-tz",
++                                 known_from="2026-12-01T16:00:00+00:00")
++        boundary = _import_boundary(
++            self.db, league="L", known_from="2026-12-02T01:00:00+08:00",
++            windows=EARLY_WINDOWS)
++        same_instant = schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++            boundary_revision_id=boundary["revisionId"],
++            timestamp="2026-12-01T17:00:00+00:00", season=SEASON)
++        self.assertEqual(same_instant["boundaryRevisionId"],
++                         boundary["revisionId"])
++        self.assertEqual(same_instant["boundarySelection"]["status"],
++                         "explicit_eligible")
++        before = schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++            boundary_revision_id=boundary["revisionId"],
++            timestamp="2026-12-01T16:59:59+00:00", season=SEASON)
++        self.assertIsNone(before["boundaryRevisionId"])
++        self.assertTrue(before["boundaryRequestedRejected"])
++        self.assertFalse(before["boundaryFallbackUsed"])
++        self.assertEqual(before["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++        due = schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++            timestamp="2026-12-01T16:00:00+00:00", season=SEASON)
++        self.assertIsNotNone(due)
++        self.assertIsNone(due["boundaryRevisionId"])
++        self.assertEqual(due["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++        self.assertIsNone(schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++            timestamp="2026-12-01T15:59:59+00:00", season=SEASON))
++
++    def test_wrong_league_and_season_references(self):
++        stored = _store_schedule(self.db)
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        other_league = _import_boundary(
++            self.db, league="L2", known_from=DEC1, windows=LATE_WINDOWS)
++        other_season = _import_boundary(
++            self.db, season="2025", known_from=DEC1, windows=LATE_WINDOWS)
++        for candidate, expected in (
++                (other_league, "BOUNDARY_SCOPE_LEAGUE_MISMATCH"),
++                (other_season, "BOUNDARY_SCOPE_SEASON_MISMATCH")):
++            fixture = schedule.schedule_fixture_for_snapshot(
++                self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++                boundary_revision_id=candidate["revisionId"], timestamp=DEC2,
++                season=SEASON)
++            self.assertEqual(fixture["boundaryRevisionRequestedId"],
++                             candidate["revisionId"])
++            self.assertTrue(fixture["boundaryRequestedRejected"])
++            self.assertEqual(fixture["boundaryEvidenceReason"], expected)
++            self.assertTrue(fixture["boundaryFallbackUsed"])
++            self.assertEqual(fixture["boundaryRevisionId"], early["revisionId"])
++            self.assertEqual(fixture["boundarySelection"]["status"],
++                             "fallback_eligible")
++        self.assertIsNone(schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++            timestamp=DEC2, season="2025"))
++
++        solo = schedule.schedule_fixture_for_snapshot(
++            self.db, league="SOLO", schedule_version=stored["revisionId"],
++            boundary_revision_id=other_league["revisionId"], timestamp=DEC2,
++            season=SEASON)
++        self.assertIsNone(solo["boundaryRevisionId"])
++        self.assertTrue(solo["boundaryRequestedRejected"])
++        self.assertFalse(solo["boundaryFallbackUsed"])
++        self.assertEqual(solo["boundaryEvidenceReason"],
++                         "BOUNDARY_SCOPE_LEAGUE_MISMATCH")
++        self.assertTrue(solo["provisional"])
++        for game in solo["games"]:
++            self.assertFalse(game["weekAssignmentVerified"])
++
++    def test_missing_revision_and_missing_older_editions(self):
++        stored = _store_schedule(self.db)
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        missing_with_fallback = schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=stored["revisionId"],
++            boundary_revision_id="bnd-does-not-exist", timestamp=DEC2,
++            season=SEASON)
++        self.assertEqual(missing_with_fallback["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_NOT_FOUND")
++        self.assertTrue(missing_with_fallback["boundaryFallbackUsed"])
++        self.assertEqual(missing_with_fallback["boundaryRevisionId"],
++                         early["revisionId"])
++
++        _store_schedule(self.db, revision_id="sch-lonely")
++        late = _import_boundary(self.db, league="LONELY", known_from=DEC6_OBS,
++                                windows=LATE_WINDOWS)
++        no_older = schedule.schedule_fixture_for_snapshot(
++            self.db, league="LONELY", schedule_version="sch-lonely",
++            boundary_revision_id=late["revisionId"], timestamp=DEC2,
++            season=SEASON)
++        self.assertIsNone(no_older["boundaryRevisionId"])
++        self.assertIsNone(no_older["scheduleCalendar"])
++        self.assertTrue(no_older["boundaryRequestedRejected"])
++        self.assertFalse(no_older["boundaryFallbackUsed"])
++        self.assertEqual(no_older["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++        self.assertTrue(no_older["provisional"])
++        for game in no_older["games"]:
++            self.assertFalse(game["weekAssignmentVerified"])
++            self.assertNotIn(game["weekAssignmentSource"],
++                             schedule.BOUNDARY_ASSIGNMENT_SOURCES)
++
++        missing_only = schedule.schedule_fixture_for_snapshot(
++            self.db, league="LONELY", schedule_version="sch-lonely",
++            boundary_revision_id="bnd-absent", timestamp=DEC2, season=SEASON)
++        self.assertIsNone(missing_only["boundaryRevisionId"])
++        self.assertEqual(missing_only["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_NOT_FOUND")
++
++        self.assertIsNone(schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version="sched-missing",
++            timestamp=DEC2, season=SEASON))
++        future = _store_schedule(self.db, revision_id="sch-future",
++                                 known_from=DEC7)
++        self.assertIsNone(schedule.schedule_fixture_for_snapshot(
++            self.db, league=LEAGUE, schedule_version=future["revisionId"],
++            timestamp=DEC2, season=SEASON))
++
++
++class PlayerHistoryBoundaryConsumerTest(unittest.TestCase):
++    def setUp(self):
++        self._tmp = _tempdir()
++        self.db = connect(Path(self._tmp.name) / "history.db")
++        self.addCleanup(self.db.close)
++        self.addCleanup(self._tmp.cleanup)
++
++    def _seed_played_dec2(self):
++        _save_appearances(self.db, [_boundary_row("g_dec2", "2026-12-02", 20)],
++                          "2026-12-02T06:00:00+00:00")
++        _save_team_games(self.db, [_team_game("g_dec2", "2026-12-02")],
++                         "2026-12-02T06:00:00+00:00")
++        self.db.commit()
++
++    def test_player_history_dec2_snapshot_uses_early_edition_and_provenance(self):
++        stored = _store_schedule(self.db)
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        late = _import_boundary(self.db, known_from=DEC6_OBS, windows=LATE_WINDOWS)
++        self._seed_played_dec2()
++        snapshot = _snapshot(
++            DEC2, boundary_revision_id=late["revisionId"],
++            schedule_version=stored["revisionId"],
++            forecasts=[_forecast("g_dec7", 9, day="2026-12-07",
++                                 tipoff="2026-12-07T18:00:00+00:00",
++                                 issued=DEC2)])
++        result = service.player_history(self.db, snapshot, "p1", 10, "teamGames")
++        calendar = result["scheduleCalendar"]
++        self.assertEqual(calendar["revisionId"], early["revisionId"])
++        self.assertTrue(calendar["available"])
++        self.assertTrue(calendar["verified"])
++        self.assertFalse(calendar["provisional"])
++        self.assertTrue(calendar["boundaryRequestedRejected"])
++        self.assertTrue(calendar["boundaryFallbackUsed"])
++        self.assertEqual(calendar["boundaryRevisionRequestedId"],
++                         late["revisionId"])
++        self.assertEqual(calendar["boundaryRejectionReason"],
++                         "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++        selection = result["boundarySelection"]
++        self.assertEqual(selection["status"], "fallback_eligible")
++        self.assertEqual(selection["selectedRevisionId"], early["revisionId"])
++        self.assertEqual(selection["requestedRevisionId"], late["revisionId"])
++        self.assertTrue(selection["requestedRejected"])
++        self.assertTrue(selection["fallbackUsed"])
++        source_schedule = result["historySource"]["schedule"]
++        self.assertEqual(source_schedule["boundaryRevisionId"],
++                         early["revisionId"])
++        self.assertTrue(source_schedule["boundaryVerified"])
++        self.assertFalse(source_schedule["provisional"])
++        weeks = {str(row["week"]): row for row in result["weekCounts"]}
++        self.assertEqual(weeks["9"]["scheduled"], 2)
++        self.assertTrue(weeks["9"]["scheduleVerified"])
++        self.assertEqual(weeks["9"]["boundaryRevisionId"], early["revisionId"])
++        self.assertFalse(weeks["9"]["teamScheduledOneGame"])
++        self.assertEqual(weeks["10"]["scheduled"], 0)
++        self.assertTrue(weeks["10"]["scheduleVerified"])
++        self.assertIn("SCHEDULED_FUTURE_GAME", weeks["9"]["incompleteReasons"])
++        self.assertTrue(weeks["9"]["finalHighMayChange"])
++        self.assertEqual(result["weeklyHighs"]["highs"], [])
++        excluded = {str(row["week"]): row for row in
++                    result["weeklyHighs"]["excludedIncompleteWeeks"]}
++        self.assertIn("SCHEDULED_FUTURE_GAME", excluded["9"]["reasons"])
++
++        after = _snapshot(
++            DEC7, boundary_revision_id=late["revisionId"],
++            schedule_version=stored["revisionId"],
++            current_week=10,
++            week_by_date={"2026-12-02": 9, "2026-12-07": 10},
++            forecasts=[_forecast("g_dec7", 10, day="2026-12-07",
++                                 tipoff="2026-12-07T18:00:00+00:00",
++                                 issued=DEC7)])
++        result_after = service.player_history(
++            self.db, after, "p1", 10, "teamGames")
++        calendar_after = result_after["scheduleCalendar"]
++        self.assertEqual(calendar_after["revisionId"], late["revisionId"])
++        self.assertFalse(calendar_after["boundaryRequestedRejected"])
++        self.assertFalse(calendar_after["boundaryFallbackUsed"])
++        selection_after = result_after["boundarySelection"]
++        self.assertEqual(selection_after["status"], "explicit_eligible")
++        self.assertEqual(selection_after["selectedRevisionId"],
++                         late["revisionId"])
++        weeks_after = {str(row["week"]): row
++                       for row in result_after["weekCounts"]}
++        self.assertEqual(weeks_after["9"]["scheduled"], 1)
++        self.assertTrue(weeks_after["9"]["scheduleVerified"])
++        self.assertEqual(weeks_after["10"]["scheduled"], 1)
++        self.assertEqual(weeks_after["10"]["boundaryRevisionId"],
++                         late["revisionId"])
++        highs_after = {str(row["week"]): row
++                       for row in result_after["weeklyHighs"]["highs"]}
++        self.assertEqual(highs_after["9"]["high"], 20.0)
++        self.assertEqual(highs_after["9"]["qualifyingGames"], 1)
++
++    def test_backdated_observation_never_confers_week_counts_or_high(self):
++        stored = _store_schedule(self.db, revision_id="sch-back")
++        backdated = _import_boundary(
++            self.db, known_from=DEC1, observed_at=DEC6_OBS,
++            windows=LATE_WINDOWS, revision_id="bnd-backdated")
++        self._seed_played_dec2()
++        snapshot = _snapshot(
++            DEC5, boundary_revision_id=backdated["revisionId"],
++            schedule_version=stored["revisionId"],
++            forecasts=[_forecast("g_dec7", 9, day="2026-12-07",
++                                 tipoff="2026-12-07T18:00:00+00:00",
++                                 issued=DEC5)])
++        result = service.player_history(self.db, snapshot, "p1", 10, "teamGames")
++        calendar = result["scheduleCalendar"]
++        self.assertFalse(calendar["available"])
++        self.assertFalse(calendar["verified"])
++        self.assertTrue(calendar["provisional"])
++        self.assertIsNone(calendar["revisionId"])
++        self.assertEqual(calendar["reason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        selection = result["boundarySelection"]
++        self.assertEqual(selection["status"],
++                         "invalid_reference_no_eligible_edition")
++        self.assertTrue(selection["requestedRejected"])
++        self.assertFalse(selection["fallbackUsed"])
++        self.assertEqual(selection["rejectionReason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertIsNone(selection["selectedRevisionId"])
++        weeks = {str(row["week"]): row for row in result["weekCounts"]}
++        self.assertIsNone(weeks["9"]["scheduled"])
++        self.assertFalse(weeks["9"]["scheduleVerified"])
++        self.assertIsNone(weeks["9"]["boundaryRevisionId"])
++        self.assertIn("BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF",
++                      weeks["9"]["coverageGaps"])
++        self.assertIn("WEEK_ASSIGNMENT_PROVISIONAL",
++                      weeks["9"]["coverageGaps"])
++        self.assertIn("BOUNDARY_REFERENCE_INVALID",
++                      weeks["9"]["incompleteReasons"])
++        self.assertTrue(weeks["9"]["finalHighMayChange"])
++        self.assertEqual(result["weeklyHighs"]["highs"], [])
++        excluded = {str(row["week"]): row for row in
++                    result["weeklyHighs"]["excludedIncompleteWeeks"]}
++        self.assertIn("BOUNDARY_REFERENCE_INVALID", excluded["9"]["reasons"])
++        source_schedule = result["historySource"]["schedule"]
++        self.assertIsNone(source_schedule["boundaryRevisionId"])
++        self.assertFalse(source_schedule["boundaryVerified"])
++        self.assertTrue(source_schedule["provisional"])
++
++        observed = _snapshot(
++            DEC7, boundary_revision_id=backdated["revisionId"],
++            schedule_version=stored["revisionId"], current_week=10,
++            week_by_date={"2026-12-02": 9, "2026-12-07": 10},
++            forecasts=[])
++        result_after = service.player_history(
++            self.db, observed, "p1", 10, "teamGames")
++        self.assertEqual(result_after["scheduleCalendar"]["revisionId"],
++                         "bnd-backdated")
++        self.assertFalse(result_after["boundarySelection"]["requestedRejected"])
++        highs = {str(row["week"]): row
++                 for row in result_after["weeklyHighs"]["highs"]}
++        self.assertEqual(highs["9"]["high"], 20.0)
++        self.assertEqual(highs["9"]["qualifyingGames"], 1)
++        self.assertTrue(highs["9"]["tentative"])
++
++    def test_embedded_snapshot_calendar_validated_and_placeholders_preserved(self):
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        backdated = _import_boundary(
++            self.db, league="LEMB", known_from=DEC1, observed_at=DEC6_OBS,
++            windows=LATE_WINDOWS, revision_id="bnd-embed-back")
++        backdated_l = _import_boundary(
++            self.db, known_from=DEC1, observed_at=DEC6_OBS,
++            windows=LATE_WINDOWS, revision_id="bnd-embed-back-l")
++        early_calendar = schedule.boundary_revision_by_id(
++            self.db, early["revisionId"])
++        back_calendar = schedule.boundary_revision_by_id(
++            self.db, backdated["revisionId"])
++        self._seed_played_dec2()
++
++        rejected = _snapshot(
++            DEC5, boundary_revision_id=backdated["revisionId"],
++            calendar=back_calendar, league="LEMB")
++        rejected_result = service.player_history(
++            self.db, rejected, "p1", 10, "teamGames")
++        self.assertFalse(rejected_result["scheduleCalendar"]["available"])
++        self.assertEqual(
++            rejected_result["scheduleCalendar"]["reason"],
++            "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertTrue(
++            rejected_result["boundarySelection"]["requestedRejected"])
++        self.assertIsNone(
++            rejected_result["boundarySelection"]["selectedRevisionId"])
++
++        fallback_calendar = schedule.boundary_revision_by_id(
++            self.db, backdated_l["revisionId"])
++        fallback = _snapshot(
++            DEC5, boundary_revision_id=backdated_l["revisionId"],
++            calendar=fallback_calendar)
++        fallback_result = service.player_history(
++            self.db, fallback, "p1", 10, "teamGames")
++        self.assertTrue(fallback_result["scheduleCalendar"]["available"])
++        self.assertEqual(fallback_result["scheduleCalendar"]["revisionId"],
++                         early["revisionId"])
++        self.assertTrue(
++            fallback_result["boundarySelection"]["requestedRejected"])
++        self.assertTrue(fallback_result["boundarySelection"]["fallbackUsed"])
++        self.assertEqual(
++            fallback_result["boundarySelection"]["selectedRevisionId"],
++            early["revisionId"])
++
++        accepted = _snapshot(
++            DEC2, boundary_revision_id=early["revisionId"],
++            calendar=early_calendar)
++        accepted_result = service.player_history(
++            self.db, accepted, "p1", 10, "teamGames")
++        self.assertTrue(accepted_result["scheduleCalendar"]["available"])
++        self.assertEqual(accepted_result["scheduleCalendar"]["revisionId"],
++                         early["revisionId"])
++        self.assertEqual(accepted_result["boundarySelection"]["status"],
++                         "explicit_eligible")
++        self.assertFalse(
++            accepted_result["boundarySelection"]["requestedRejected"])
++
++        placeholder = _snapshot(DEC2)
++        placeholder["scheduleCalendar"] = {
++            "available": False, "reason": "NO_MATCHUP_BOUNDARY_REVISION",
++            "revisionId": None, "boundaries": [], "verified": False,
++            "provisional": True, "weekOrder": [],
++        }
++        placeholder_result = service.player_history(
++            self.db, placeholder, "p1", 10, "teamGames")
++        self.assertFalse(placeholder_result["scheduleCalendar"]["available"])
++        self.assertEqual(placeholder_result["scheduleCalendar"]["reason"],
++                         "NO_MATCHUP_BOUNDARY_REVISION")
++        self.assertIsNone(placeholder_result["boundarySelection"])
++
++    def test_legacy_snapshot_without_boundary_metadata_preserves_history(self):
++        self._seed_played_dec2()
++        legacy = _snapshot(DEC2)
++        legacy["scheduleWeeksByDate"] = {}
++        result = service.player_history(self.db, legacy, "p1", 10, "teamGames")
++        self.assertIsNone(result["boundarySelection"])
++        self.assertFalse(result["scheduleCalendar"]["available"])
++        self.assertEqual(result["scheduleCalendar"]["reason"],
++                         "NO_MATCHUP_BOUNDARY_REVISION")
++        self.assertIsInstance(result["weekCounts"], list)
++        self.assertIn("games", result)
++        self.assertEqual(result["summary"]["appearances"], 1)
++
++    def test_resolve_context_and_weekly_resolution_follow_eligible_edition(self):
++        stored = _store_schedule(self.db)
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        late = _import_boundary(self.db, known_from=DEC6_OBS, windows=LATE_WINDOWS)
++        self._seed_played_dec2()
++
++        fallback_snapshot = _snapshot(
++            DEC2, boundary_revision_id=late["revisionId"],
++            schedule_version=stored["revisionId"])
++        context = player_schedule.resolve_context(fallback_snapshot, db=self.db)
++        self.assertTrue(context["available"])
++        self.assertEqual(context["boundaryRevisionId"], early["revisionId"])
++        self.assertTrue(context["boundaryRequestedRejected"])
++        self.assertTrue(context["boundaryFallbackUsed"])
++        self.assertEqual(context["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF")
++        self.assertEqual(context["sourceKind"], "stored_schedule_revision")
++        self.assertTrue(context["boundaryVerified"])
++        self.assertFalse(context["provisional"])
++        self.assertEqual(context["gamesById"]["g_dec7"]["week"], 9)
++        self.assertTrue(context["gamesById"]["g_dec7"]["weekAssignmentVerified"])
++
++        after_snapshot = _snapshot(
++            DEC7, boundary_revision_id=late["revisionId"],
++            schedule_version=stored["revisionId"])
++        context_after = player_schedule.resolve_context(after_snapshot, db=self.db)
++        self.assertEqual(context_after["boundaryRevisionId"], late["revisionId"])
++        self.assertFalse(context_after["boundaryRequestedRejected"])
++        self.assertFalse(context_after["boundaryFallbackUsed"])
++        self.assertEqual(context_after["gamesById"]["g_dec7"]["week"], 10)
++
++        stored_back = _store_schedule(self.db, revision_id="sch-back2")
++        backdated = _import_boundary(
++            self.db, league="LBACK", known_from=DEC1, observed_at=DEC6_OBS,
++            windows=LATE_WINDOWS, revision_id="bnd-back2")
++        back_snapshot = _snapshot(
++            DEC5, boundary_revision_id=backdated["revisionId"],
++            schedule_version=stored_back["revisionId"], league="LBACK")
++        context_back = player_schedule.resolve_context(back_snapshot, db=self.db)
++        self.assertIsNone(context_back["boundaryRevisionId"])
++        self.assertTrue(context_back["boundaryRequestedRejected"])
++        self.assertEqual(context_back["boundaryEvidenceReason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertFalse(context_back["boundaryVerified"])
++        self.assertTrue(context_back["provisional"])
++        self.assertEqual(context_back["gamesById"]["g_dec7"]["week"], 9)
++        self.assertFalse(
++            context_back["gamesById"]["g_dec7"]["weekAssignmentVerified"])
++        resolution = player_schedule.weekly_high_resolution(
++            back_snapshot, "p1", context=context_back, db=self.db,
++            rows=[_boundary_row("g_dec2", "2026-12-02", 20)], as_of=DEC5)
++        week9 = resolution["result"]["weeks"]["9"]
++        self.assertFalse(week9["scheduleVerified"])
++        self.assertIn("BOUNDARY_REFERENCE_INVALID",
++                      week9["incompleteReasons"])
++        self.assertIn("BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF",
++                      week9["coverageGaps"])
++        self.assertTrue(week9["finalHighMayChange"])
++        self.assertTrue(resolution["scheduleCoverage"]["boundaryReferenceInvalid"])
++        self.assertEqual(
++            resolution["scheduleCoverage"]["boundaryEvidenceReason"],
++            "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++
++
++class LockInBoundaryConsumerTest(unittest.TestCase):
++    def setUp(self):
++        self._tmp = _tempdir()
++        self.db = connect(Path(self._tmp.name) / "lockin.db")
++        self.addCleanup(self.db.close)
++        self.addCleanup(self._tmp.cleanup)
++
++    def _save_snapshot(self, snapshot, stamp):
++        self.db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++                        (str(snapshot["leagueId"]), str(snapshot["rosterId"]),
++                         stamp, pack(snapshot)))
++        self.db.commit()
++
++    def _lock_in_snapshot(self, issued, *, boundary_revision_id=None,
++                          calendar=None, week=9):
++        return {
++            "leagueId": LEAGUE, "rosterId": "7", "issuedAt": issued,
++            "season": SEASON, "modelVersion": "m1", "scoringVersion": "s1",
++            "scoringWeights": {"pts": 1.0}, "scheduleVersion": "sched-1",
++            "boundaryRevisionId": boundary_revision_id,
++            "scheduleCalendar": calendar,
++            "roster": [{"playerId": "p1"}],
++            "forecasts": {"p1": [
++                _forecast("g_dec7", week, day="2026-12-07",
++                          tipoff="2026-12-07T18:00:00+00:00", issued=issued)]},
++        }
++
++    def test_invalid_boundary_reference_blocks_prospective_eligibility_and_grade(self):
++        backdated = _import_boundary(
++            self.db, known_from=DEC1, observed_at=DEC6_OBS,
++            windows=LATE_WINDOWS, revision_id="bnd-lock-back")
++        calendar = schedule.boundary_revision_by_id(
++            self.db, backdated["revisionId"])
++        self._save_snapshot(
++            self._lock_in_snapshot(DEC5,
++                                   boundary_revision_id=backdated["revisionId"],
++                                   calendar=calendar, week=10), DEC5)
++        decision = lock_in.record(
++            self.db, league=LEAGUE, roster="7", player="p1", week=10,
++            decision_at="2026-12-05T12:30:00+00:00", score_to_beat=20,
++            game_ids=["g_dec7"], action="lock",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified",
++            now="2026-12-05T12:35:00+00:00")
++        self.assertFalse(decision["prospectiveEligible"])
++        self.assertFalse(decision["authoritativeProspectiveEligible"])
++        self.assertIn("BOUNDARY_REFERENCE_INVALID",
++                      decision["prospectiveBlockers"])
++        self.assertIn("BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF",
++                      decision["prospectiveBlockers"])
++        advisories = decision["evidence"]["prospectiveEligibility"]["advisories"]
++        self.assertNotIn("BOUNDARY_REVISION_FALLBACK_USED", advisories)
++        game_input = decision["gameInputs"][0]
++        self.assertIsNone(game_input["boundaryRevisionId"])
++        self.assertEqual(game_input["boundaryRevisionRequestedId"],
++                         backdated["revisionId"])
++        self.assertTrue(game_input["boundaryRevisionRequestedRejected"])
++        self.assertFalse(game_input["boundaryRevisionFallbackUsed"])
++        self.assertTrue(game_input["boundaryRevisionInvalid"])
++        self.assertEqual(game_input["boundaryRevisionRejectionReason"],
++                         "BOUNDARY_REVISION_OBSERVED_AFTER_CUTOFF")
++        self.assertEqual(game_input["boundaryRevisionSelectionStatus"],
++                         "invalid_reference_no_eligible_edition")
++        self.assertTrue(decision["odds"]["boundaryRevisionInvalid"])
++        self.assertIsNone(decision["odds"]["boundaryRevisionId"])
++
++        _store_schedule(self.db)
++        _save_appearances(self.db, [_boundary_row("g_dec7", "2026-12-07", 25)],
++                          "2026-12-08T06:00:00+00:00")
++        self.db.commit()
++        finalized = lock_in.finalize(
++            self.db, decision["decisionId"], now=DEC10)
++        self.assertEqual(finalized["gradeStatus"], "excluded")
++        self.assertFalse(finalized["eligibilityVerified"])
++        self.assertFalse(finalized["prospectiveEligible"])
++        self.assertTrue(finalized["flags"]["boundaryReferenceInvalid"])
++        self.assertIn("boundary_reference_invalid",
++                      finalized["weekly"]["reasonCodes"])
++        self.assertIn("unverifiable_eligibility",
++                      finalized["weekly"]["reasonCodes"])
++        self.assertEqual(
++            finalized["scheduleVerification"]["boundaryReferenceInvalidGameIds"],
++            ["g_dec7"])
++
++    def test_fallback_boundary_advisory_and_idempotent_replay(self):
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        late = _import_boundary(self.db, known_from=DEC6_OBS, windows=LATE_WINDOWS)
++        calendar = schedule.boundary_revision_by_id(
++            self.db, early["revisionId"])
++        self._save_snapshot(
++            self._lock_in_snapshot(DEC2,
++                                   boundary_revision_id=late["revisionId"],
++                                   calendar=calendar, week=9), DEC2)
++        decision = lock_in.record(
++            self.db, league=LEAGUE, roster="7", player="p1", week=9,
++            decision_at="2026-12-02T13:00:00+00:00", score_to_beat=20,
++            game_ids=["g_dec7"], action="lock",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified",
++            now="2026-12-02T14:00:00+00:00")
++        self.assertTrue(decision["prospectiveEligible"])
++        self.assertEqual(decision["prospectiveBlockers"], [])
++        advisories = decision["evidence"]["prospectiveEligibility"]["advisories"]
++        self.assertIn("BOUNDARY_REVISION_FALLBACK_USED", advisories)
++        self.assertIn("BOUNDARY_REVISION_NOT_AVAILABLE_AT_CUTOFF", advisories)
++        game_input = decision["gameInputs"][0]
++        self.assertEqual(game_input["boundaryRevisionId"], early["revisionId"])
++        self.assertEqual(game_input["boundaryRevisionRequestedId"],
++                         late["revisionId"])
++        self.assertTrue(game_input["boundaryRevisionRequestedRejected"])
++        self.assertTrue(game_input["boundaryRevisionFallbackUsed"])
++        self.assertFalse(game_input["boundaryRevisionInvalid"])
++        self.assertTrue(game_input["boundaryRevisionVerified"])
++        self.assertEqual(game_input["boundaryRevisionSelectionStatus"],
++                         "fallback_eligible")
++        self.assertTrue(decision["odds"]["boundaryRevisionFallbackUsed"])
++        self.assertEqual(decision["odds"]["boundaryRevisionId"],
++                         early["revisionId"])
++        self.assertEqual(decision["odds"]["selectedGameIds"], ["g_dec7"])
++
++        replay = lock_in.record(
++            self.db, league=LEAGUE, roster="7", player="p1", week=9,
++            decision_at="2026-12-02T13:00:00+00:00", score_to_beat=20,
++            game_ids=["g_dec7"], action="lock",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified",
++            now="2026-12-02T14:05:00+00:00")
++        self.assertTrue(replay["idempotentReplay"])
++        self.assertEqual(replay["decisionId"], decision["decisionId"])
++
++    def test_lock_in_game_set_follows_calendar_correction_visibility(self):
++        early = _import_boundary(self.db, known_from=DEC1, windows=EARLY_WINDOWS)
++        late = _import_boundary(self.db, known_from=DEC6_OBS, windows=LATE_WINDOWS)
++        early_calendar = schedule.boundary_revision_by_id(
++            self.db, early["revisionId"])
++        late_calendar = schedule.boundary_revision_by_id(
++            self.db, late["revisionId"])
++        self._save_snapshot(
++            self._lock_in_snapshot(DEC2,
++                                   boundary_revision_id=late["revisionId"],
++                                   calendar=early_calendar, week=9), DEC2)
++        first = lock_in.record(
++            self.db, league=LEAGUE, roster="7", player="p1", week=9,
++            decision_at="2026-12-02T13:00:00+00:00", score_to_beat=20,
++            game_ids=["g_dec7"], action="lock",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified",
++            now="2026-12-02T14:00:00+00:00")
++        self.assertEqual(first["odds"]["selectedGameIds"], ["g_dec7"])
++        self.assertEqual(first["gameInputs"][0]["boundaryRevisionId"],
++                         early["revisionId"])
++        self.assertTrue(first["gameInputs"][0]["boundaryRevisionFallbackUsed"])
++
++        self._save_snapshot(
++            self._lock_in_snapshot(DEC7,
++                                   boundary_revision_id=late["revisionId"],
++                                   calendar=late_calendar, week=10), DEC7)
++        with self.assertRaises(ValueError) as caught:
++            lock_in.record(
++                self.db, league=LEAGUE, roster="7", player="p1", week=9,
++                decision_at="2026-12-07T13:00:00+00:00", score_to_beat=20,
++                game_ids=["g_dec7"], action="lock",
++                score_source="sleeper_verified",
++                eligibility_source="sleeper_verified",
++                now="2026-12-07T14:00:00+00:00")
++        self.assertIn("does not match decision week", str(caught.exception))
++        second = lock_in.record(
++            self.db, league=LEAGUE, roster="7", player="p1", week=10,
++            decision_at="2026-12-07T13:00:00+00:00", score_to_beat=20,
++            game_ids=["g_dec7"], action="lock",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified",
++            now="2026-12-07T14:00:00+00:00")
++        self.assertEqual(second["odds"]["selectedGameIds"], ["g_dec7"])
++        second_input = second["gameInputs"][0]
++        self.assertEqual(second_input["boundaryRevisionId"], late["revisionId"])
++        self.assertFalse(second_input["boundaryRevisionRequestedRejected"])
++        self.assertFalse(second_input["boundaryRevisionFallbackUsed"])
++        self.assertFalse(second_input["boundaryRevisionInvalid"])
++        self.assertEqual(second_input["boundaryRevisionSelectionStatus"],
++                         "explicit_eligible")
++
++    def test_legacy_snapshot_without_calendar_preserves_lock_in_metadata(self):
++        snapshot = {
++            "leagueId": LEAGUE, "rosterId": "7", "issuedAt": DEC5,
++            "modelVersion": "m1", "scoringVersion": "s1",
++            "scoringWeights": {"pts": 1.0}, "scheduleVersion": "sched-1",
++            "roster": [{"playerId": "p1"}],
++            "forecasts": {"p1": [
++                _forecast("g_dec7", 10, day="2026-12-07",
++                          tipoff="2026-12-07T18:00:00+00:00", issued=DEC5)]},
++        }
++        self._save_snapshot(snapshot, DEC5)
++        decision = lock_in.record(
++            self.db, league=LEAGUE, roster="7", player="p1", week=10,
++            decision_at="2026-12-05T12:30:00+00:00", score_to_beat=20,
++            game_ids=["g_dec7"], action="lock",
++            score_source="user_entered", eligibility_source="user_entered",
++            now="2026-12-05T12:35:00+00:00")
++        game_input = decision["gameInputs"][0]
++        self.assertIsNone(game_input["boundaryRevisionId"])
++        self.assertFalse(game_input["boundaryRevisionVerified"])
++        self.assertNotIn("BOUNDARY_REFERENCE_INVALID",
++                         decision["prospectiveBlockers"])
++        self.assertIsNone(decision["odds"]["boundaryRevisionId"])
++
++
++if __name__ == "__main__":  # pragma: no cover
++    unittest.main()

@@ -1,0 +1,2203 @@
+--- a/fantasy_projections/weekly.py
++++ b/fantasy_projections/weekly.py
+@@ -1,10 +1,17 @@
+ """Weekly Lock-In path models and contract-shaped task 4/5 fixture helpers.
+ 
+ The published weekly comparison keeps independent played-game draws as its
+-default.  The shared-role challenger couples each game's conditional score
+-distribution through one latent role/workload factor using a Gaussian copula.
+-Every game's marginal distribution is preserved exactly, so the individual
+-game forecasts and per-game beat odds do not change with the number of games.
++default.  Under that assumption each eligible game contributes its exact
++empirical marginal draw distribution: with ``F_i(s) = count(draw <= s) / N``
++the strict weekly beat probability is ``P(max draw > s) = 1 - prod_i F_i(s)``
++and weekly maximum quantiles are derived from the exact product empirical CDF
++on the sorted union of support values (no Monte Carlo sampling).  A one-game
++week inherits the single-game marginal beat probability and the historical
++linear type-7 quantiles.  The shared-role challenger keeps its seeded
++Gaussian-copula simulation: it couples each game's conditional score
++distribution through one latent role/workload factor while preserving every
++game's marginal exactly, so individual game forecasts and per-game beat odds
++do not change with the number of games.
+ """
+ from __future__ import annotations
+ 
+@@ -15,11 +22,15 @@
+ 
+ import numpy as np
+ 
+-INDEPENDENT_PATH_VERSION = "weekly-lockin-independent-1"
++INDEPENDENT_PATH_VERSION = "weekly-lockin-independent-2"
+ SHARED_ROLE_PATH_VERSION = "weekly-lockin-shared-role-1"
++INDEPENDENT_PROBABILITY_METHOD = "exact_empirical_cdf"
++INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION = "linear_type7_marginal"
++INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION = "max_empirical_cdf_left_inverse"
+ DEFAULT_PATH_DRAWS = 5000
+ SHARED_ROLE_CORRELATION = 0.40
+ QUANTILE_LEVELS = (0.10, 0.25, 0.50, 0.75, 0.90)
++QUANTILE_NAMES = ("p10", "p25", "p50", "p75", "p90")
+ 
+ 
+ def _seed(text):
+@@ -45,6 +56,317 @@
+     return {f"p{int(level * 100)}": round(float(value), 2) for level, value in zip(QUANTILE_LEVELS, q)}
+ 
+ 
++def _finite_score(value):
++    if isinstance(value, (bool, np.bool_)):
++        raise ValueError("score_to_beat must be a finite number")
++    try:
++        score = float(value)
++    except (TypeError, ValueError) as error:
++        raise ValueError("score_to_beat must be a finite number") from error
++    if not math.isfinite(score):
++        raise ValueError("score_to_beat must be a finite number")
++    return score
++
++
++def _validated_game_draws(game):
++    if not isinstance(game, dict):
++        raise ValueError("each game must be a mapping with gameId and draws")
++    raw_id = game.get("gameId")
++    if raw_id is None or str(raw_id).strip() == "":
++        raise ValueError("each game must have a non-empty gameId")
++    game_id = str(raw_id)
++    raw_draws = game.get("draws")
++    if (raw_draws is None or isinstance(raw_draws, (str, bytes))
++            or not isinstance(raw_draws, (list, tuple, np.ndarray))):
++        raise ValueError(
++            f"draws for game {game_id} must be a non-empty sequence of finite numbers")
++    values = list(raw_draws)
++    if not values:
++        raise ValueError(
++            f"draws for game {game_id} must be a non-empty sequence of finite numbers")
++    draws = []
++    for value in values:
++        if isinstance(value, (bool, np.bool_)):
++            raise ValueError(
++                f"draws for game {game_id} must be a non-empty sequence of finite numbers")
++        try:
++            number = float(value)
++        except (TypeError, ValueError) as error:
++            raise ValueError(
++                f"draws for game {game_id} must be a non-empty sequence of finite numbers"
++            ) from error
++        if not math.isfinite(number):
++            raise ValueError(
++                f"draws for game {game_id} must be a non-empty sequence of finite numbers")
++        draws.append(number)
++    raw_array = np.asarray(draws, dtype=float)
++    return {
++        "gameId": game_id,
++        "rawDraws": raw_array,
++        "draws": np.sort(raw_array),
++        "drawCount": int(len(raw_array)),
++    }
++
++
++def _prepare_games(games):
++    if games is None:
++        return []
++    if not isinstance(games, (list, tuple)):
++        raise ValueError("games must be a sequence of game mappings")
++    prepared = []
++    seen = set()
++    for game in games:
++        entry = _validated_game_draws(game)
++        if entry["gameId"] in seen:
++            raise ValueError(f"duplicate gameId {entry['gameId']}")
++        seen.add(entry["gameId"])
++        prepared.append(entry)
++    prepared.sort(key=lambda item: item["gameId"])
++    return prepared
++
++
++def _empty_distribution():
++    return {
++        "gameIds": [],
++        "support": np.asarray([], dtype=float),
++        "cdf": np.asarray([], dtype=float),
++        "pmf": np.asarray([], dtype=float),
++        "logCdf": np.asarray([], dtype=float),
++        "drawCounts": {},
++        "singleGame": False,
++    }
++
++
++def _exact_max_distribution(prepared):
++    """Exact product empirical CDF of the maximum on sorted union support.
++
++    The sweep merges per-game sorted unique draw events in ``O(n log n)``.
++    Probabilities are accumulated as a log product of per-game empirical CDF
++    fractions with explicit zero-count tracking so large game sets do not
++    underflow before the endpoint is handled.
++    """
++    if not prepared:
++        return _empty_distribution()
++    game_count = len(prepared)
++    events = []
++    counts_by_game = []
++    for index, entry in enumerate(prepared):
++        draws = entry["draws"]
++        counts_by_game.append(entry["drawCount"])
++        values, counts = np.unique(draws, return_counts=True)
++        cumulative = np.cumsum(counts)
++        for value, cumulative_count in zip(values, cumulative):
++            events.append((float(value), index, int(cumulative_count)))
++    events.sort(key=lambda item: (item[0], item[1]))
++
++    fractions = [0.0] * game_count
++    zero_count = game_count
++    log_sum = 0.0
++    support = []
++    cdf = []
++    log_cdf = []
++    position = 0
++    event_total = len(events)
++    while position < event_total:
++        value = events[position][0]
++        while position < event_total and events[position][0] == value:
++            _value, game_index, cumulative_count = events[position]
++            old = fractions[game_index]
++            new = cumulative_count / counts_by_game[game_index]
++            if old == 0.0:
++                zero_count -= 1
++                if new < 1.0:
++                    log_sum += math.log(new)
++            elif old < 1.0:
++                if old > 0.0:
++                    log_sum -= math.log(old)
++                if new < 1.0:
++                    log_sum += math.log(new)
++            fractions[game_index] = new
++            position += 1
++        if zero_count > 0:
++            current_log = -math.inf
++            current_cdf = 0.0
++        else:
++            # Clamp tiny positive rounding residue; mathematically log_sum <= 0.
++            current_log = min(0.0, log_sum)
++            current_cdf = 1.0 if current_log >= 0.0 else math.exp(current_log)
++        # Enforce monotonicity against tiny floating-point noise.
++        if cdf and current_cdf < cdf[-1]:
++            current_cdf = cdf[-1]
++            current_log = log_cdf[-1]
++        support.append(value)
++        cdf.append(current_cdf)
++        log_cdf.append(current_log)
++
++    support_array = np.asarray(support, dtype=float)
++    cdf_array = np.asarray(cdf, dtype=float)
++    log_cdf_array = np.asarray(log_cdf, dtype=float)
++    # Exact endpoint at the maximum of the union support: every game is <= max.
++    cdf_array[-1] = 1.0
++    log_cdf_array[-1] = 0.0
++    pmf_array = np.diff(np.concatenate(([0.0], cdf_array)))
++    result = {
++        "gameIds": [entry["gameId"] for entry in prepared],
++        "support": support_array,
++        "cdf": cdf_array,
++        "pmf": pmf_array,
++        "logCdf": log_cdf_array,
++        "drawCounts": {entry["gameId"]: entry["drawCount"] for entry in prepared},
++        "singleGame": game_count == 1,
++    }
++    if game_count == 1:
++        result["rawDraws"] = prepared[0]["rawDraws"].copy()
++    return result
++
++
++def _distribution_for(games):
++    return _exact_max_distribution(_prepare_games(games))
++
++
++def _strict_beat_from_prepared(prepared, score_to_beat):
++    if not prepared:
++        return None
++    if len(prepared) == 1:
++        entry = prepared[0]
++        n = entry["drawCount"]
++        count = int(np.searchsorted(entry["draws"], score_to_beat, side="right"))
++        return float(n - count) / float(n)
++    terms = []
++    for entry in prepared:
++        n = entry["drawCount"]
++        count = int(np.searchsorted(entry["draws"], score_to_beat, side="right"))
++        if count == 0:
++            return 1.0
++        if count < n:
++            terms.append(math.log(count / n))
++    if not terms:
++        return 0.0
++    return -math.expm1(math.fsum(terms))
++
++
++def _strict_beat_from_distribution(distribution, score_to_beat, single_draws=None):
++    support = np.asarray(distribution.get("support"), dtype=float)
++    if not len(support):
++        return None
++    if single_draws is not None and distribution.get("singleGame"):
++        n = int(len(single_draws))
++        count = int(np.searchsorted(single_draws, score_to_beat, side="right"))
++        return float(n - count) / float(n)
++    index = int(np.searchsorted(support, score_to_beat, side="right")) - 1
++    if index < 0:
++        return 1.0
++    if index >= len(support) - 1:
++        return 0.0
++    log_cdf = np.asarray(distribution.get("logCdf"), dtype=float)
++    log_fraction = float(log_cdf[index])
++    if log_fraction == -math.inf:
++        return 1.0
++    if log_fraction >= 0.0:
++        return 0.0
++    return -math.expm1(log_fraction)
++
++
++def _cdf_at(distribution, score_to_beat):
++    support = np.asarray(distribution.get("support"), dtype=float)
++    if not len(support):
++        return None
++    index = int(np.searchsorted(support, score_to_beat, side="right")) - 1
++    if index < 0:
++        return 0.0
++    if index >= len(support) - 1:
++        return 1.0
++    return float(np.asarray(distribution.get("cdf"), dtype=float)[index])
++
++
++def max_distribution(games):
++    """Return the exact weekly maximum distribution for independent games.
++
++    ``F_i(s) = count(draw <= s) / N`` per eligible game; the returned
++    distribution contains the sorted union ``support``, product CDF ``cdf``,
++    discrete probability masses ``pmf`` and log-product ``logCdf``.  Empty
++    ``games`` returns an empty distribution.
++    """
++    return _distribution_for(games)
++
++
++def strict_beat_probability(games, score_to_beat):
++    """Exact independent strict weekly probability ``P(max draw > s)``.
++
++    Ties never beat (``F_i(s)`` counts draws ``<= s``).  Returns ``None`` when
++    no eligible game draws are supplied.  Log-product accumulation and
++    ``-expm1`` keep many-game results stable and exact at 0/1 endpoints.
++    """
++    score = _finite_score(score_to_beat)
++    prepared = _prepare_games(games)
++    if not prepared:
++        return None
++    return _strict_beat_from_prepared(prepared, score)
++
++
++def strict_beat_probability_from_distribution(distribution, score_to_beat):
++    """Exact strict beat probability from a precomputed max distribution."""
++    score = _finite_score(score_to_beat)
++    return _strict_beat_from_distribution(distribution or {}, score)
++
++
++def maximum_cdf_at(games, score_to_beat):
++    """Exact product empirical CDF ``F_max(s) = prod_i F_i(s)`` at ``s``."""
++    score = _finite_score(score_to_beat)
++    distribution = _distribution_for(games)
++    return _cdf_at(distribution, score)
++
++
++def max_distribution_quantiles(distribution, levels=QUANTILE_LEVELS):
++    """Weekly maximum quantiles from the exact product empirical CDF.
++
++    For multi-game weeks ``Q(p) = min { x in union support : F_max(x) >= p }``
++    (``max_empirical_cdf_left_inverse``).  Single-game weeks preserve the
++    historical ``np.quantile`` linear type-7 convention on the inherited
++    marginal draws.
++    """
++    distribution = distribution or {}
++    if (distribution.get("singleGame")
++            and distribution.get("rawDraws") is not None):
++        draws = np.asarray(distribution["rawDraws"], dtype=float)
++        if len(draws):
++            return [float(value) for value in np.quantile(draws, levels)]
++    support = np.asarray(distribution.get("support"), dtype=float)
++    cdf = np.asarray(distribution.get("cdf"), dtype=float)
++    if not len(support) or not len(cdf):
++        return None
++    values = []
++    for level in levels:
++        index = int(np.searchsorted(cdf, float(level), side="left"))
++        if index >= len(support):
++            index = len(support) - 1
++        values.append(float(support[index]))
++    return values
++
++
++def crps_max_distribution(distribution, actual):
++    """Exact CRPS of a discrete weekly maximum distribution against ``actual``."""
++    support = np.asarray((distribution or {}).get("support"), dtype=float)
++    pmf = np.asarray((distribution or {}).get("pmf"), dtype=float)
++    cdf = np.asarray((distribution or {}).get("cdf"), dtype=float)
++    if not len(support) or not len(pmf):
++        return None
++    actual = _finite_score(actual)
++    mean_absolute = float(np.sum(pmf * np.abs(support - actual)))
++    cdf_previous = np.concatenate(([0.0], cdf[:-1]))
++    weighted_previous = np.concatenate(([0.0], np.cumsum(pmf * support)[:-1]))
++    gini_half = float(np.sum(pmf * (support * cdf_previous - weighted_previous)))
++    value = mean_absolute - gini_half
++    return max(0.0, value)
++
++
++def _quantile_dict(values):
++    if values is None:
++        return None
++    return {name: round(float(value), 2)
++            for name, value in zip(QUANTILE_NAMES, values)}
++
++
+ def _seed_key(games, week=None, seed=None):
+     if seed is not None:
+         return str(seed)
+@@ -52,34 +374,93 @@
+     return f"week:{week}:games:{ids}"
+ 
+ 
++def _simulate_independent_exact(prepared, score_to_beat, n_paths):
++    if not prepared:
++        return {
++            "pathModelVersion": INDEPENDENT_PATH_VERSION,
++            "probabilityMethod": INDEPENDENT_PROBABILITY_METHOD,
++            "quantileConvention": None,
++            "pBeats": None,
++            "weeklyBest": None,
++            "weeklyBestQuantileValues": None,
++            "samples": np.asarray([], dtype=float),
++            "pathDraws": 0,
++            "singleGame": False,
++            "roleCorrelation": None,
++            "maxDistribution": _empty_distribution(),
++        }
++    if len(prepared) == 1:
++        entry = prepared[0]
++        draws = entry["rawDraws"]
++        distribution = _exact_max_distribution(prepared)
++        probability = _strict_beat_from_prepared(prepared, score_to_beat)
++        raw_quantiles = max_distribution_quantiles(distribution, QUANTILE_LEVELS)
++        return {
++            "pathModelVersion": INDEPENDENT_PATH_VERSION,
++            "probabilityMethod": INDEPENDENT_PROBABILITY_METHOD,
++            "quantileConvention": INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION,
++            "pBeats": probability,
++            "weeklyBest": _quantile_dict(raw_quantiles),
++            "weeklyBestQuantileValues": raw_quantiles,
++            "samples": draws,
++            "pathDraws": int(len(draws)),
++            "singleGame": True,
++            "roleCorrelation": None,
++            "maxDistribution": distribution,
++        }
++    n_paths = int(n_paths)
++    if n_paths <= 0:
++        raise ValueError("n_paths must be positive")
++    distribution = _exact_max_distribution(prepared)
++    probability = _strict_beat_from_prepared(prepared, score_to_beat)
++    raw_quantiles = max_distribution_quantiles(distribution, QUANTILE_LEVELS)
++    return {
++        "pathModelVersion": INDEPENDENT_PATH_VERSION,
++        "probabilityMethod": INDEPENDENT_PROBABILITY_METHOD,
++        "quantileConvention": INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION,
++        "pBeats": probability,
++        "weeklyBest": _quantile_dict(raw_quantiles),
++        "weeklyBestQuantileValues": raw_quantiles,
++        "samples": np.asarray([], dtype=float),
++        "pathDraws": 0,
++        "singleGame": False,
++        "roleCorrelation": None,
++        "maxDistribution": distribution,
++    }
++
++
+ def simulate_weekly_paths(games, score_to_beat, *, path_model="independent",
+                           n_paths=DEFAULT_PATH_DRAWS, role_correlation=SHARED_ROLE_CORRELATION,
+                           week=None, seed=None):
+-    """Simulate matched weekly played-game paths for one player and game set.
++    """Compute weekly played-game maximum distribution for one player and game set.
+ 
+-    ``games`` contains usable games with non-empty ``draws`` (conditional FPTS
+-    if the player plays).  The independent model draws an independent uniform
+-    index per game and path.  The shared-role challenger applies a single
+-    latent role/workload factor with rank correlation ``role_correlation``
+-    before mapping each game's uniform through its own empirical forecast
+-    quantiles.  The same idiosyncratic uniforms are reused across arms for
+-    paired comparisons and seeded deterministically.
++    ``games`` contains eligible games with non-empty finite ``draws``
++    (conditional FPTS if the player plays).  The default ``independent`` path
++    is exact (no Monte Carlo sampling): per-game ``F_i(s)=count(draw<=s)/N``
++    gives strict ``P(max draw > s) = 1 - prod_i F_i(s)`` (stable log product)
++    and weekly maximum quantiles from the product empirical CDF on the sorted
++    union support.  One usable game inherits its marginal exact beat
++    probability and historical linear type-7 quantiles.  The experimental
++    ``shared_role`` challenger retains the seeded Gaussian-copula path
++    simulation, applying one latent role/workload factor with rank
++    correlation ``role_correlation`` before mapping each game's uniform
++    through its own empirical forecast quantiles; its outputs are unchanged.
+     """
+     if path_model not in {"independent", "shared_role"}:
+         raise ValueError("path_model must be independent or shared_role")
+     if not 0.0 <= float(role_correlation) < 1.0:
+         raise ValueError("role_correlation must be in [0, 1)")
+-    games = sorted(games, key=lambda game: str(game["gameId"]))
+-    if not games:
+-        version = (SHARED_ROLE_PATH_VERSION if path_model == "shared_role"
+-                   else INDEPENDENT_PATH_VERSION)
+-        return {"pathModelVersion": version, "pBeats": None, "weeklyBest": None,
+-                "samples": np.asarray([], dtype=float), "pathDraws": 0,
+-                "singleGame": False, "roleCorrelation": None}
+-    version = SHARED_ROLE_PATH_VERSION if path_model == "shared_role" else INDEPENDENT_PATH_VERSION
+-    if len(games) == 1:
+-        draws = np.asarray(games[0]["draws"], dtype=float)
+-        return {"pathModelVersion": version,
++    score_to_beat = _finite_score(score_to_beat)
++    prepared = _prepare_games(games)
++    if path_model == "independent":
++        return _simulate_independent_exact(prepared, score_to_beat, n_paths)
++    if not prepared:
++        return {"pathModelVersion": SHARED_ROLE_PATH_VERSION, "pBeats": None,
++                "weeklyBest": None, "samples": np.asarray([], dtype=float),
++                "pathDraws": 0, "singleGame": False, "roleCorrelation": None}
++    if len(prepared) == 1:
++        draws = np.asarray(prepared[0]["rawDraws"], dtype=float)
++        return {"pathModelVersion": SHARED_ROLE_PATH_VERSION,
+                 "pBeats": float(np.mean(draws > score_to_beat)),
+                 "weeklyBest": quantiles(draws),
+                 "samples": draws,
+@@ -89,31 +470,31 @@
+     n_paths = int(n_paths)
+     if n_paths <= 0:
+         raise ValueError("n_paths must be positive")
+-    key = _seed_key(games, week=week, seed=seed)
+-    latent = None
+-    if path_model == "shared_role":
+-        latent = np.random.default_rng(_seed(f"weekly-role:{key}")).standard_normal(n_paths)
+-    correlation = float(role_correlation) if path_model == "shared_role" else 0.0
++    key = _seed_key(prepared, week=week, seed=seed)
++    latent = np.random.default_rng(_seed(f"weekly-role:{key}")).standard_normal(n_paths)
++    correlation = float(role_correlation)
+     start = math.sqrt(correlation)
+     residual = math.sqrt(max(0.0, 1.0 - correlation))
+     best = None
+     beat = None
+-    for index, game in enumerate(games):
+-        draws = np.sort(np.asarray(game["draws"], dtype=float))
+-        eps = np.random.default_rng(_seed(f"weekly-eps:{key}:{index}:{game['gameId']}")).standard_normal(n_paths)
+-        normal = start * latent + residual * eps if path_model == "shared_role" else eps
++    for index, entry in enumerate(prepared):
++        draws = entry["draws"]
++        eps = np.random.default_rng(
++            _seed(f"weekly-eps:{key}:{index}:{entry['gameId']}")).standard_normal(n_paths)
++        normal = start * latent + residual * eps
+         uniform = _norm_cdf(normal)
+         positions = np.minimum((uniform * len(draws)).astype(int), len(draws) - 1)
+         scores = draws[positions]
+-        beat = (scores > score_to_beat) if beat is None else (beat | (scores > score_to_beat))
++        beat = ((scores > score_to_beat) if beat is None
++                else (beat | (scores > score_to_beat)))
+         best = scores if best is None else np.maximum(best, scores)
+-    return {"pathModelVersion": version,
++    return {"pathModelVersion": SHARED_ROLE_PATH_VERSION,
+             "pBeats": float(np.mean(beat)),
+             "weeklyBest": quantiles(best),
+             "samples": best,
+             "pathDraws": n_paths,
+             "singleGame": False,
+-            "roleCorrelation": round(correlation, 4) if path_model == "shared_role" else None}
++            "roleCorrelation": round(correlation, 4)}
+ 
+ 
+ def schedule_fixture(path):
+--- a/fantasy_projections/model.py
++++ b/fantasy_projections/model.py
+@@ -735,13 +735,17 @@
+ def comparisons(games, score_to_beat, week, selected_ids=None, *, path_model="independent",
+                 n_paths=weekly.DEFAULT_PATH_DRAWS,
+                 role_correlation=weekly.SHARED_ROLE_CORRELATION, seed=None):
+-    """Weekly Lock-In comparisons using played-game path draws.
++    """Weekly Lock-In comparisons using played-game draw distributions.
+ 
+-    The default ``independent`` path keeps the released played-game draw
+-    assumption and now also reports ``weeklyBestIfPlays`` and
+-    ``pathModelVersion``.  ``shared_role`` is the experimental challenger that
+-    couples each game's marginal conditional score distribution through one
+-    shared role/workload latent factor while preserving each game's marginal.
++    The default ``independent`` path uses the exact product empirical CDF of
++    the eligible played-game draws (no Monte Carlo sampling): ``F_i(s) =
++    count(draw <= s)/N`` gives strict ``P(max > s) = 1 - prod F_i(s)`` and
++    weekly maximum quantiles on the sorted union support.  It also reports
++    ``weeklyBestIfPlays``, ``pathModelVersion``, ``probabilityMethod`` and
++    ``weeklyBestQuantileConvention``.  ``shared_role`` is the experimental
++    challenger that couples each game's marginal conditional score
++    distribution through one shared role/workload latent factor while
++    preserving each game's marginal and seeded simulation.
+     Existing response keys are unchanged.
+     """
+     resolved_model = {
+@@ -775,6 +779,14 @@
+                 if path_result["pBeats"] is not None else None),
+             "weeklyBestIfPlays": path_result["weeklyBest"],
+             "pathModelVersion": path_result["pathModelVersion"],
++            "probabilityMethod": path_result.get(
++                "probabilityMethod",
++                "seeded_gaussian_copula_paths" if resolved_model == "shared_role"
++                else weekly.INDEPENDENT_PROBABILITY_METHOD),
++            "weeklyBestQuantileConvention": path_result.get(
++                "quantileConvention",
++                "seeded_paths_linear_type7" if resolved_model == "shared_role"
++                else weekly.INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION),
+             "missingGameIds": [g["gameId"] for g in selected if g["forecastBasis"] == "unavailable"],
+             "games": [{"gameId": g["gameId"], "pBeatsScoreIfPlays": (
+                 0 if g["forecastBasis"] == "official_status_zero" else
+--- a/fantasy_projections/lock_in.py
++++ b/fantasy_projections/lock_in.py
+@@ -408,6 +408,10 @@
+         "pBeatsScoreIfPlaysSelectedGames": weekly_probability,
+         "weeklyBestIfPlays": path_result["weeklyBest"],
+         "pathModelVersion": path_result["pathModelVersion"],
++        "probabilityMethod": path_result.get(
++            "probabilityMethod", weekly.INDEPENDENT_PROBABILITY_METHOD),
++        "weeklyBestQuantileConvention": path_result.get(
++            "quantileConvention", weekly.INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION),
+         **(calendar_metadata or {}),
+     }
+ 
+@@ -1295,6 +1299,9 @@
+         "crossWeekExcludedGameIds": sorted(cross_week_excluded_ids),
+         "authoritativeWeeklyEligibilityGameIds": sorted(authoritative_weekly_ids),
+         "gameResolutions": game_resolutions,
++        "savedProbabilitySource": "saved_decision_odds",
++        "savedProbabilityPathVersion": odds.get("pathModelVersion"),
++        "savedProbabilityMethod": odds.get("probabilityMethod"),
+     }
+     payload = {
+         "decisionId": decision["decisionId"],
+@@ -1331,6 +1338,8 @@
+         "weekly": {
+             "selectedGameIds": selected_ids,
+             "pBeatsScoreIfPlaysSelectedGames": odds.get("pBeatsScoreIfPlaysSelectedGames"),
++            "pathModelVersion": odds.get("pathModelVersion"),
++            "probabilityMethod": odds.get("probabilityMethod"),
+             "graded": weekly_status == "graded",
+             "gradeStatus": weekly_status,
+             "reason": weekly_reason,
+--- a/fantasy_projections/weekly_validation.py
++++ b/fantasy_projections/weekly_validation.py
+@@ -915,19 +915,42 @@
+             path_games, WEEKLY_GATE["referenceScoreToBeat"], path_model=model_name,
+             n_paths=WEEKLY_GATE["weeklyPathDraws"],
+             role_correlation=WEEKLY_GATE["roleCorrelation"], week=week)
+-        samples = np.asarray(simulated["samples"], dtype=float)
+-        q_named, q_values = _quantiles(samples)
+-        p_beat = {float(t): round(float(np.mean(samples > float(t))), 6) for t in thresholds}
++        if model_name == "independent":
++            distribution = simulated["maxDistribution"]
++            q_named = simulated["weeklyBest"]
++            q_values = simulated.get("weeklyBestQuantileValues")
++            if q_values is None:
++                q_values = [float(q_named[name]) for name in
++                            ("p10", "p25", "p50", "p75", "p90")]
++            p_beat = {
++                float(t): round(float(weekly.strict_beat_probability_from_distribution(
++                    distribution, float(t))), 6)
++                for t in thresholds
++            }
++            crps_value = weekly.crps_max_distribution(distribution, actual_max)
++            probability_method = simulated.get(
++                "probabilityMethod", weekly.INDEPENDENT_PROBABILITY_METHOD)
++            quantile_convention = simulated.get("quantileConvention")
++        else:
++            samples = np.asarray(simulated["samples"], dtype=float)
++            q_named, q_values = _quantiles(samples)
++            p_beat = {float(t): round(float(np.mean(samples > float(t))), 6)
++                      for t in thresholds}
++            crps_value = _crps(samples, actual_max)
++            probability_method = "seeded_gaussian_copula_paths"
++            quantile_convention = "seeded_paths_linear_type7"
+         brier = {float(t): round(float((p_beat[float(t)] - (actual_max > float(t))) ** 2), 6)
+                  for t in thresholds}
+         arms[arm] = {
+             "pathModelVersion": simulated["pathModelVersion"],
++            "probabilityMethod": probability_method,
++            "weeklyBestQuantileConvention": quantile_convention,
+             "weeklyBestIfPlays": q_named,
+             "pBeatsByThreshold": {str(t): p_beat[float(t)] for t in thresholds},
+             "brierByThreshold": {str(t): brier[float(t)] for t in thresholds},
+             "brier": round(float(np.mean(list(brier.values()))), 6),
+             "referenceBrier": brier[WEEKLY_GATE["referenceScoreToBeat"]],
+-            "crps": round(_crps(samples, actual_max), 6),
++            "crps": round(float(crps_value), 6),
+             "coverage50": float(q_values[1] <= actual_max <= q_values[3]),
+             "coverage80": float(q_values[0] <= actual_max <= q_values[4]),
+             "width50": round(float(q_values[3] - q_values[1]), 4),
+@@ -1147,6 +1170,9 @@
+             "pBeatsScoreIfPlaysSelectedGames": odds.get("pBeatsScoreIfPlaysSelectedGames"),
+             "weeklyBestIfPlaysPresent": "weeklyBestIfPlays" in odds,
+             "pathModelVersion": odds.get("pathModelVersion"),
++            "probabilityMethod": odds.get("probabilityMethod"),
++            "weeklyBestQuantileConvention": odds.get(
++                "weeklyBestQuantileConvention"),
+             "resultCount": len(decision.get("results") or []),
+             "latestResult": ({key: latest.get(key) for key in
+                               ("recordedAt", "gradeStatus", "reason", "beat")}
+@@ -1433,10 +1459,20 @@
+             "default": "independent",
+             "independentVersion": weekly.INDEPENDENT_PATH_VERSION,
+             "sharedRoleVersion": weekly.SHARED_ROLE_PATH_VERSION,
++            "independentMethod": weekly.INDEPENDENT_PROBABILITY_METHOD,
++            "independentProbabilityRule": "P(max draw > s) = 1 - prod_i "
++                                          "count(draw_i <= s)/N_i with stable log product; no Monte Carlo sampling",
++            "independentSingleGameQuantileConvention": (
++                weekly.INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION),
++            "independentMultiGameQuantileConvention": (
++                weekly.INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION),
++            "sharedRoleMethod": "seeded_gaussian_copula_paths",
+             "roleCorrelation": WEEKLY_GATE["roleCorrelation"],
+             "weeklyPathDraws": WEEKLY_GATE["weeklyPathDraws"],
++            "weeklyPathDrawsAppliesTo": "shared_role_challenger_only",
+             "singleGameRule": "one usable game inherits the game's conditional draw "
+-                              "distribution and exact beat probability",
++                              "distribution and exact beat probability with historical "
++                              "linear type-7 quantiles",
+         },
+         "thresholds": {"values": thresholds, **threshold_meta},
+         "cohort": criteria.get("cohort"),
+--- a/fantasy_projections/form_replay.py
++++ b/fantasy_projections/form_replay.py
+@@ -58,7 +58,10 @@
+ FORECAST_DRAWS = 200
+ SCENARIO_DRAWS = 200
+ INTERVAL_DRAWS = 250
+-WEEKLY_PATH_DRAWS = 5000
++# The historical weekly-event replay uses the exact independent product
++# empirical CDF for multi-game weeks (no Monte Carlo weekly path draws).  The
++# constant is retained (zero) for report/config compatibility.
++WEEKLY_PATH_DRAWS = 0
+ THRESHOLD_QUANTILES = (0.50, 0.75, 0.85, 0.90)
+ REFERENCE_SCORE_TO_BEAT = 22.0
+ MIN_PRIOR_PLAYED_APPEARANCES = 8
+@@ -588,7 +591,84 @@
+                  - np.dot(2 * np.arange(n) - n + 1, values) / (n * n))
+ 
+ 
++def _is_exact_distribution(value):
++    return (isinstance(value, dict) and "support" in value and "cdf" in value
++            and "pmf" in value)
++
++
++def _validated_distribution(value):
++    support = np.asarray(value.get("support"), dtype=float)
++    cdf = np.asarray(value.get("cdf"), dtype=float)
++    pmf = np.asarray(value.get("pmf"), dtype=float)
++    if (support.ndim != 1 or cdf.ndim != 1 or pmf.ndim != 1 or not len(support)
++            or len(support) != len(cdf) or len(support) != len(pmf)
++            or not np.all(np.isfinite(support)) or not np.all(np.isfinite(cdf))
++            or not np.all(np.isfinite(pmf))):
++        return None
++    return value
++
++
++def _arm_distribution_metrics(distribution, actual, thresholds):
++    support = np.asarray(distribution["support"], dtype=float)
++    pmf = np.asarray(distribution["pmf"], dtype=float)
++    if not len(support) or np.any(pmf < -1e-12):
++        return None
++    actual = float(actual)
++    q = weekly.max_distribution_quantiles(
++        distribution, [.10, .25, .50, .75, .90])
++    if q is None:
++        return None
++    p10, p25, p50, p75, p90 = (float(x) for x in q)
++    predicted = {}
++    realized = {}
++    brier = {}
++    for threshold in thresholds:
++        key = str(float(threshold))
++        probability = float(weekly.strict_beat_probability_from_distribution(
++            distribution, float(threshold)))
++        happened = 1.0 if actual > float(threshold) else 0.0
++        predicted[key] = probability
++        realized[key] = happened
++        brier[key] = (probability - happened) ** 2
++    reference_probability = float(
++        weekly.strict_beat_probability_from_distribution(
++            distribution, float(REFERENCE_SCORE_TO_BEAT)))
++    reference_happened = 1.0 if actual > float(REFERENCE_SCORE_TO_BEAT) else 0.0
++    return {
++        "n": 1,
++        "crps": weekly.crps_max_distribution(distribution, actual),
++        "medianAbsError": abs(p50 - actual),
++        "coverage50": 1.0 if p25 <= actual <= p75 else 0.0,
++        "width50": p75 - p25,
++        "coverage80": 1.0 if p10 <= actual <= p90 else 0.0,
++        "width80": p90 - p10,
++        "brierByThreshold": brier,
++        "meanBrier": float(np.mean(list(brier.values()))),
++        "referenceBrier": brier.get(
++            str(float(REFERENCE_SCORE_TO_BEAT)),
++            (reference_probability - reference_happened) ** 2),
++        "predictedBeatByThreshold": predicted,
++        "realizedBeatByThreshold": realized,
++        "meanPredictedBeatRate": float(np.mean(list(predicted.values()))),
++        "meanRealizedBeatRate": float(np.mean(list(realized.values()))),
++        "referencePredictedBeatRate": predicted.get(
++            str(float(REFERENCE_SCORE_TO_BEAT)), reference_probability),
++        "referenceRealizedBeatRate": realized.get(
++            str(float(REFERENCE_SCORE_TO_BEAT)), reference_happened),
++        "draws": 0,
++        "supportSize": int(len(support)),
++        "probabilityMethod": weekly.INDEPENDENT_PROBABILITY_METHOD,
++        "weeklyBestQuantileConvention": (
++            weekly.INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION),
++    }
++
++
+ def arm_draw_metrics(draws, actual, thresholds):
++    distribution = _validated_distribution(draws) if _is_exact_distribution(draws) else None
++    if distribution is not None:
++        return _arm_distribution_metrics(distribution, actual, thresholds)
++    if _is_exact_distribution(draws):
++        return None
+     values = np.asarray(draws, dtype=float)
+     if not len(values) or not np.all(np.isfinite(values)):
+         return None
+@@ -693,11 +773,27 @@
+     }
+ 
+ 
+-def _case_arm_draws(case, arm):
++def _case_arm_value(case, arm):
++    """Return a case arm's exact max distribution or historical draw array.
++
++    Single-game weekly cases inherit the marginal draw array directly.  Exact
++    multi-game independent cases carry ``maxDistribution`` and ``draws: None``
++    (no Monte Carlo sampling).  Synthetic/legacy cases may still provide draw
++    arrays; both forms are supported by metrics and paired comparisons.
++    """
+     entry = (case.get("arms") or {}).get(arm)
+     if not isinstance(entry, dict) or not entry.get("available"):
+         return None
+-    draws = entry.get("draws")
++    if entry.get("singleGame") and entry.get("draws") is not None:
++        draws = entry.get("draws")
++    else:
++        distribution = entry.get("maxDistribution")
++        if _is_exact_distribution(distribution):
++            validated = _validated_distribution(distribution)
++            if validated is not None:
++                return validated
++            return None
++        draws = entry.get("draws")
+     if draws is None:
+         return None
+     array = np.asarray(draws, dtype=float)
+@@ -706,6 +802,19 @@
+     return array
+ 
+ 
++def _case_arm_draws(case, arm):
++    value = _case_arm_value(case, arm)
++    return value if isinstance(value, np.ndarray) else None
++
++
++def _arm_values_compatible(left, right):
++    if isinstance(left, np.ndarray) and isinstance(right, np.ndarray):
++        return len(left) == len(right)
++    if _is_exact_distribution(left) and _is_exact_distribution(right):
++        return True
++    return False
++
++
+ def _arm_reason(case, arm):
+     entry = (case.get("arms") or {}).get(arm) or {}
+     return entry.get("reason") or "ARM_UNAVAILABLE"
+@@ -737,7 +846,7 @@
+     for case in cases:
+         actual = float(case["actualFpts"])
+         for arm in arms:
+-            draws = _case_arm_draws(case, arm)
++            draws = _case_arm_value(case, arm)
+             if draws is None:
+                 unavailable_counts[arm] += 1
+                 unavailable[arm][_arm_reason(case, arm)] += 1
+@@ -768,11 +877,11 @@
+         case_diffs = []
+         draw_count_mismatches = 0
+         for case in cases:
+-            baseline_draws = _case_arm_draws(case, baseline)
+-            candidate_draws = _case_arm_draws(case, candidate)
++            baseline_draws = _case_arm_value(case, baseline)
++            candidate_draws = _case_arm_value(case, candidate)
+             if baseline_draws is None or candidate_draws is None:
+                 continue
+-            if len(baseline_draws) != len(candidate_draws):
++            if not _arm_values_compatible(baseline_draws, candidate_draws):
+                 draw_count_mismatches += 1
+                 continue
+             actual = float(case["actualFpts"])
+@@ -915,16 +1024,18 @@
+     if cases and "selectedGames" in cases[0]:
+         result["meanSelectedGames"] = float(np.mean([case["selectedGames"] for case in cases]))
+         result["singleGameCases"] = sum(1 for case in cases if case.get("selectedGames") == 1)
+-        result["singleGameMatchedByArmPair"] = {
+-            key: sum(
+-                1 for case in cases
+-                if case.get("selectedGames") == 1
+-                and _case_arm_draws(case, comparison["baseline"]) is not None
+-                and _case_arm_draws(case, comparison["candidate"]) is not None
+-                and len(_case_arm_draws(case, comparison["baseline"]))
+-                == len(_case_arm_draws(case, comparison["candidate"])))
+-            for key, comparison in comparison_summaries.items()
+-        }
++        result["singleGameMatchedByArmPair"] = {}
++        for key, comparison in comparison_summaries.items():
++            count = 0
++            for case in cases:
++                if case.get("selectedGames") != 1:
++                    continue
++                baseline_value = _case_arm_value(case, comparison["baseline"])
++                candidate_value = _case_arm_value(case, comparison["candidate"])
++                if (baseline_value is not None and candidate_value is not None
++                        and _arm_values_compatible(baseline_value, candidate_value)):
++                    count += 1
++            result["singleGameMatchedByArmPair"][key] = count
+     return result
+ 
+ 
+@@ -1572,16 +1683,29 @@
+         game_draws.append({"gameId": game_id, "draws": array})
+     simulated = weekly.simulate_weekly_paths(
+         game_draws, REFERENCE_SCORE_TO_BEAT, path_model="independent",
+-        n_paths=WEEKLY_PATH_DRAWS, week=int(week), seed=int(week_seed_value))
+-    samples = np.asarray(simulated["samples"], dtype=float)
+-    if samples.ndim != 1 or not len(samples) or not np.all(np.isfinite(samples)):
+-        return {"available": False, "reason": "WEEKLY_SAMPLES_INVALID"}
++        week=int(week), seed=int(week_seed_value))
++    single_game = bool(simulated.get("singleGame"))
++    distribution = _validated_distribution(simulated.get("maxDistribution"))
++    if single_game:
++        samples = np.asarray(simulated["samples"], dtype=float)
++        if samples.ndim != 1 or not len(samples) or not np.all(np.isfinite(samples)):
++            return {"available": False, "reason": "WEEKLY_SAMPLES_INVALID"}
++    else:
++        if distribution is None:
++            return {"available": False, "reason": "WEEKLY_MAX_DISTRIBUTION_INVALID"}
++        samples = None
+     return {
+         "available": True,
+         "source": "weekly.simulate_weekly_paths:independent",
+         "draws": samples,
+-        "pathDraws": int(simulated.get("pathDraws") or len(samples)),
+-        "singleGame": bool(simulated.get("singleGame")),
++        "maxDistribution": distribution,
++        "pBeats": simulated.get("pBeats"),
++        "weeklyBestIfPlays": simulated.get("weeklyBest"),
++        "probabilityMethod": simulated.get(
++            "probabilityMethod", weekly.INDEPENDENT_PROBABILITY_METHOD),
++        "weeklyBestQuantileConvention": simulated.get("quantileConvention"),
++        "pathDraws": int(simulated.get("pathDraws") or (len(samples) if samples is not None else 0)),
++        "singleGame": single_game,
+         "pathModelVersion": simulated.get("pathModelVersion"),
+         "weekSeed": int(week_seed_value),
+         "perGameDraws": {
+@@ -1772,6 +1896,12 @@
+                 and _norm_ts(schedule.get("knownFrom")) > _norm_ts(issue)),
+             "teamIdentitySource": "latest_prior_played_appearance_at_origin",
+             "pathModel": "independent",
++            "pathModelVersion": weekly.INDEPENDENT_PATH_VERSION,
++            "probabilityMethod": weekly.INDEPENDENT_PROBABILITY_METHOD,
++            "weeklyBestQuantileConvention": (
++                weekly.INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION
++                if len(selected_games) == 1 else
++                weekly.INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION),
+             "pathDraws": WEEKLY_PATH_DRAWS,
+             "singleGameInherited": len(selected_games) == 1,
+             "order": "selected team games in schedule week, fixed before outcomes",
+@@ -2289,6 +2419,8 @@
+         "weekly": {
+             "selectedGameIds": selected_ids,
+             "pBeatsScoreIfPlaysSelectedGames": odds.get("pBeatsScoreIfPlaysSelectedGames"),
++            "pathModelVersion": odds.get("pathModelVersion"),
++            "probabilityMethod": odds.get("probabilityMethod"),
+             "graded": grade_status == "graded",
+             "gradeStatus": grade_status,
+             "beat": weekly_beat,
+@@ -2351,6 +2483,8 @@
+             "selectedGameIds": list((decision.get("odds") or {}).get("selectedGameIds") or []),
+             "pBeatsScoreIfPlaysSelectedGames": (decision.get("odds") or {}).get(
+                 "pBeatsScoreIfPlaysSelectedGames"),
++            "pathModelVersion": (decision.get("odds") or {}).get("pathModelVersion"),
++            "probabilityMethod": (decision.get("odds") or {}).get("probabilityMethod"),
+             "graded": False,
+             "gradeStatus": "excluded",
+             "beat": None,
+@@ -2527,6 +2661,7 @@
+                 "pBeatsScoreIfPlaysSelectedGames": (
+                     payload.get("weekly") or {}).get("pBeatsScoreIfPlaysSelectedGames"),
+                 "selectedGameIds": (payload.get("weekly") or {}).get("selectedGameIds"),
++                "pathModelVersion": (payload.get("weekly") or {}).get("pathModelVersion"),
+             },
+             "singleGame": payload.get("singleGame") or [],
+             "flags": payload.get("flags") or {},
+@@ -3243,6 +3378,12 @@
+             "intervalDraws": INTERVAL_DRAWS,
+             "weeklyPathDraws": WEEKLY_PATH_DRAWS,
+             "weeklyPathModel": "independent",
++            "weeklyPathModelVersion": weekly.INDEPENDENT_PATH_VERSION,
++            "weeklyProbabilityMethod": weekly.INDEPENDENT_PROBABILITY_METHOD,
++            "weeklyBestQuantileConventions": {
++                "singleGame": weekly.INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION,
++                "multiGame": weekly.INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION,
++            },
+             "bootstrapResamples": BOOTSTRAP_RESAMPLES,
+             "bootstrapSeed": BOOTSTRAP_SEED,
+             "minimumPriorPlayedAppearances": MIN_PRIOR_PLAYED_APPEARANCES,
+--- a/fantasy_projections/openapi.json
++++ b/fantasy_projections/openapi.json
+@@ -1658,7 +1658,7 @@
+           },
+           "lockInComparisons": {
+             "type": "array",
+-            "description": "Weekly Lock-In comparisons returned when scoreToBeat is supplied. Existing keys are preserved and each item adds weeklyBestIfPlays quantiles and pathModelVersion. The default remains independent_played_game_draws; shared_role_weekly_paths is experimental after failing its predeclared holdout gate.",
++            "description": "Weekly Lock-In comparisons returned when scoreToBeat is supplied. Existing keys are preserved and each item adds weeklyBestIfPlays quantiles, pathModelVersion, probabilityMethod and weeklyBestQuantileConvention. The default independent_played_game_draws path (weekly-lockin-independent-2) uses the exact product empirical CDF with no Monte Carlo sampling; shared_role_weekly_paths remains experimental after failing its predeclared holdout gate.",
+             "items": {
+               "$ref": "#/components/schemas/WeeklyPathComparison"
+             }
+@@ -2764,7 +2764,7 @@
+       },
+       "WeeklyPathComparison": {
+         "type": "object",
+-        "description": "Weekly Lock-In comparison for one Sleeper week. Empty or unavailable selected sets yield null weeklyBestIfPlays and null weekly probability; one usable game inherits that game's conditional draw distribution and exact beat probability.",
++        "description": "Weekly Lock-In comparison for one Sleeper week. Empty or unavailable selected sets yield null weeklyBestIfPlays and null weekly probability; one usable game inherits that game's conditional draw distribution, exact beat probability and historical linear type-7 quantiles. Under the default independent_played_game_draws assumption (weekly-lockin-independent-2) each eligible game contributes F_i(s)=count(draw<=s)/N, strict P(max draw>s)=1-prod_i F_i(s) with a stable log product and exact 0/1 endpoints (O(n log n), no Monte Carlo sampling in the default independent path), and multi-game weeklyBestIfPlays quantiles use the lower generalized inverse of the exact product empirical CDF on the sorted union support (max_empirical_cdf_left_inverse). The shared-role challenger retains seeded simulation and its separate gate.",
+         "required": [
+           "week",
+           "comparisonScore",
+@@ -2798,7 +2798,8 @@
+             "type": "array",
+             "items": {
+               "type": "string"
+-            }
++            },
++            "description": "Usable games selected into the played-game distribution."
+           },
+           "missingGameIds": {
+             "type": "array",
+@@ -2812,7 +2813,8 @@
+               "null"
+             ],
+             "minimum": 0,
+-            "maximum": 1
++            "maximum": 1,
++            "description": "Strict P(max eligible played-game draw > comparisonScore). Ties never beat. Default independent path is exact product empirical CDF (0.625 for draws [10,20,20,30] and [20,40] at score 20)."
+           },
+           "weeklyBestIfPlays": {
+             "anyOf": [
+@@ -2822,14 +2824,38 @@
+               {
+                 "type": "null"
+               }
+-            ]
++            ],
++            "description": "Weekly maximum quantiles p10-p90. Single usable game preserves linear type-7 marginal quantiles; multi-game independent weeks use the lower generalized inverse of the exact product empirical CDF on the sorted union support (max_empirical_cdf_left_inverse), rounded to 2 decimals."
+           },
+           "pathModelVersion": {
+             "type": "string",
+             "enum": [
+               "weekly-lockin-independent-1",
++              "weekly-lockin-independent-2",
+               "weekly-lockin-shared-role-1"
+-            ]
++            ],
++            "description": "Current default independent path is weekly-lockin-independent-2 (exact empirical CDF). weekly-lockin-independent-1 denotes legacy saved Monte Carlo decisions, whose original saved probabilities are graded unchanged. shared_role remains experimental."
++          },
++          "probabilityMethod": {
++            "type": "string",
++            "enum": [
++              "exact_empirical_cdf",
++              "seeded_gaussian_copula_paths"
++            ],
++            "description": "Independent default is exact_empirical_cdf (no Monte Carlo sampling); shared_role is seeded_gaussian_copula_paths."
++          },
++          "weeklyBestQuantileConvention": {
++            "type": [
++              "string",
++              "null"
++            ],
++            "enum": [
++              "linear_type7_marginal",
++              "max_empirical_cdf_left_inverse",
++              "seeded_paths_linear_type7",
++              null
++            ],
++            "description": "Quantile convention for weeklyBestIfPlays: single-game independent inherits linear_type7_marginal; multi-game independent uses max_empirical_cdf_left_inverse; shared_role uses seeded_paths_linear_type7. Null only when no usable game is available."
+           },
+           "games": {
+             "type": "array",
+--- /dev/null
++++ b/fantasy_projections/test_exact_weekly_probability.py
+@@ -0,0 +1,836 @@
++"""A19b exact independent weekly probability and maximum distribution tests.
++
++All inputs, snapshots and temporary databases in this module are synthetic.
++The tests exercise the published independent weekly path (product empirical
++CDF, no Monte Carlo sampling), path versioning and quantile conventions,
++public comparison/saved-decision/weekly-evaluator parity, and preservation of
++immutable saved decision odds.  Game-set coverage assertions run when the A19a
++contract module is present in the integrated tree.
++"""
++import json
++import math
++import unittest
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++import numpy as np
++
++from . import form_replay as fr, lock_in, model, service, weekly, weekly_validation
++from .service import connect, pack
++from .test_projections import (
++    lock_game, lock_save_snapshot, lock_snapshot)
++
++try:  # A19a dependency; the isolated A19b track may not carry it yet.
++    from . import game_sets
++except ImportError:  # pragma: no cover - exercised in the isolated track
++    game_sets = None
++
++
++EXACT_GAMES = [
++    {"gameId": "g1", "draws": [10, 20, 20, 30]},
++    {"gameId": "g2", "draws": [20, 40]},
++]
++
++
++def _player_snapshot(*, players=("p1",), draws_by_game=None):
++    stamp = "2026-12-10T10:00:00+00:00"
++    draws_by_game = draws_by_game or {
++        "g1": [10, 20, 20, 30],
++        "g2": [20, 40],
++    }
++    forecasts = {}
++    people = {}
++    roster = []
++    for index, pid in enumerate(players):
++        people[pid] = {
++            "id": pid, "name": f"Test Player {index + 1}", "team": "DEN",
++            "nbaTeamId": "1610612743",
++        }
++        roster.append({"playerId": pid, "sleeperId": str(index + 1),
++                       "name": f"Test Player {index + 1}"})
++        forecasts[pid] = []
++        for game_id, date_text in (("g1", "2026-12-11"),
++                                   ("g2", "2026-12-12")):
++            forecasts[pid].append({
++                "gameId": game_id, "date": date_text, "week": 8,
++                "tipoff": date_text + "T23:00:00+00:00",
++                "forecastBasis": "assumes_playing",
++                "forecastId": f"f-{pid}-{game_id}", "issuedAt": stamp,
++                "_draws": list(draws_by_game[game_id]),
++                "projectedFpts": {"p10": 10, "p25": 15, "p50": 20,
++                                  "p75": 25, "p90": 30},
++            })
++    return {
++        "schemaVersion": 1, "modelVersion": "m1", "scoringVersion": "s1",
++        "issuedAt": stamp, "dataThrough": "2026-12-09", "leagueId": "1",
++        "leagueName": "Test", "rosterId": "7", "username": "u",
++        "currentWeek": 8, "sources": {}, "state": "complete", "validation": None,
++        "scoringWeights": {"pts": 1.0},
++        "scheduleWeeksByDate": {"2026-12-11": 8, "2026-12-12": 8},
++        "people": people, "forecasts": forecasts, "results": {}, "forms": {},
++        "roster": roster,
++    }
++
++
++class ExactWeeklyProbabilityTest(unittest.TestCase):
++    def test_audit_example_probability_formula_and_public_paths(self):
++        expected = 1.0 - (0.75 * 0.5)
++        self.assertEqual(weekly.strict_beat_probability(EXACT_GAMES, 20), expected)
++        self.assertEqual(weekly.strict_beat_probability(EXACT_GAMES, 20), 0.625)
++        self.assertAlmostEqual(weekly.maximum_cdf_at(EXACT_GAMES, 20), 0.375)
++
++        result = weekly.simulate_weekly_paths(EXACT_GAMES, 20)
++        self.assertEqual(result["pBeats"], 0.625)
++        self.assertEqual(result["pathModelVersion"], "weekly-lockin-independent-2")
++        self.assertEqual(result["probabilityMethod"], "exact_empirical_cdf")
++        self.assertEqual(result["quantileConvention"],
++                         "max_empirical_cdf_left_inverse")
++        self.assertEqual(result["pathDraws"], 0)
++        self.assertEqual(len(result["samples"]), 0)
++        self.assertFalse(result["singleGame"])
++        self.assertIsNone(result["roleCorrelation"])
++
++        games = [
++            {"gameId": "g1", "week": 8, "forecastBasis": "assumes_playing",
++             "_draws": [10, 20, 20, 30]},
++            {"gameId": "g2", "week": 8, "forecastBasis": "assumes_playing",
++             "_draws": [20, 40]},
++        ]
++        item = model.comparisons(games, 20, 8)[0]
++        self.assertEqual(item["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++        self.assertEqual(item["pathModelVersion"], "weekly-lockin-independent-2")
++        self.assertEqual(item["probabilityMethod"], "exact_empirical_cdf")
++        self.assertEqual(item["weeklyBestQuantileConvention"],
++                         "max_empirical_cdf_left_inverse")
++        self.assertEqual(item["weeklyBestIfPlays"], result["weeklyBest"])
++
++        # Saved Lock-In decision odds use the same exact implementation.
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "exact.db")
++            try:
++                stamp = "2026-12-10T10:00:00+00:00"
++                snapshot = lock_snapshot(stamp, {"p1": [
++                    lock_game("g1", week=8, day="2026-12-11",
++                              tipoff="2026-12-12T00:00:00Z",
++                              draws=(10, 20, 20, 30), issued_at=stamp),
++                    lock_game("g2", week=8, day="2026-12-12",
++                              tipoff="2026-12-13T00:00:00Z",
++                              draws=(20, 40), issued_at=stamp),
++                ]})
++                lock_save_snapshot(db, stamp, snapshot)
++                decision = lock_in.record(
++                    db, league="1", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00",
++                    score_to_beat=20, game_ids="g1,g2",
++                    eligibility_source="sleeper_verified")
++                self.assertEqual(
++                    decision["odds"]["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++                self.assertEqual(decision["odds"]["pathModelVersion"],
++                                 "weekly-lockin-independent-2")
++                self.assertEqual(decision["odds"]["probabilityMethod"],
++                                 "exact_empirical_cdf")
++                self.assertEqual(decision["odds"]["weeklyBestIfPlays"],
++                                 result["weeklyBest"])
++            finally:
++                db.close()
++
++    def test_ties_negative_scores_zero_and_duplicate_draws(self):
++        # Ties never beat: count(draw <= score) includes every equal draw.
++        self.assertEqual(weekly.strict_beat_probability(
++            [{"gameId": "g", "draws": [20, 20, 30]}], 20), 1.0 / 3.0)
++        self.assertEqual(weekly.strict_beat_probability(
++            [{"gameId": "g", "draws": [20, 20, 20]}], 20), 0.0)
++        two_ties = [
++            {"gameId": "a", "draws": [20, 20, 40]},
++            {"gameId": "b", "draws": [20, 20, 40]},
++        ]
++        # F_a(20)=2/3 and F_b(20)=2/3 => strict P(max > 20) = 1 - 4/9 = 5/9.
++        self.assertAlmostEqual(
++            weekly.strict_beat_probability(two_ties, 20), 5.0 / 9.0, places=12)
++
++        # Negative scores use the same strict > rule.
++        negative = [{"gameId": "g", "draws": [-10, -5, 0]}]
++        self.assertAlmostEqual(
++            weekly.strict_beat_probability(negative, -5), 1.0 / 3.0)
++        self.assertEqual(
++            weekly.simulate_weekly_paths(negative, -5)["pBeats"], 1.0 / 3.0)
++
++        # Zero-valued draws are real draws (duplicates count in N); empty draws
++        # are not a usable distribution and are rejected explicitly.
++        zero_valued = [{"gameId": "g", "draws": [0, 0, 10]}]
++        self.assertAlmostEqual(
++            weekly.strict_beat_probability(zero_valued, 0), 1.0 / 3.0)
++        self.assertEqual(
++            weekly.simulate_weekly_paths(zero_valued, 0)["pBeats"], 1.0 / 3.0)
++        with self.assertRaises(ValueError):
++            weekly.strict_beat_probability(
++                [{"gameId": "g", "draws": []}], 0)
++        with self.assertRaises(ValueError):
++            weekly.strict_beat_probability(
++                [{"gameId": "g", "draws": None}], 0)
++        with self.assertRaises(ValueError):
++            weekly.strict_beat_probability(
++                [{"gameId": "g", "draws": [1.0, float("nan")]}], 0)
++        with self.assertRaises(ValueError):
++            weekly.strict_beat_probability(
++                [{"gameId": "g", "draws": [1.0]},
++                 {"gameId": "g", "draws": [2.0]}], 0)
++        with self.assertRaises(ValueError):
++            weekly.strict_beat_probability(EXACT_GAMES, float("inf"))
++
++    def test_no_usable_games_null_and_one_game_inherits_marginal(self):
++        empty = weekly.simulate_weekly_paths([], 20)
++        self.assertIsNone(empty["pBeats"])
++        self.assertIsNone(empty["weeklyBest"])
++        self.assertIsNone(weekly.strict_beat_probability([], 20))
++        self.assertIsNone(weekly.maximum_cdf_at([], 20))
++        self.assertEqual(empty["pathModelVersion"], "weekly-lockin-independent-2")
++        self.assertEqual(empty["pathModelVersion"], weekly.INDEPENDENT_PATH_VERSION)
++        self.assertEqual(empty["pathDraws"], 0)
++        self.assertFalse(empty["singleGame"])
++        self.assertEqual(len(empty["maxDistribution"]["support"]), 0)
++
++        single_draws = [10, 20, 20, 30]
++        single = weekly.simulate_weekly_paths(
++            [{"gameId": "g1", "draws": single_draws}], 20)
++        self.assertTrue(single["singleGame"])
++        self.assertEqual(single["pBeats"], 0.25)
++        self.assertEqual(single["weeklyBest"], weekly.quantiles(single_draws))
++        self.assertEqual(single["weeklyBest"], {
++            "p10": 13.0, "p25": 17.5, "p50": 20.0,
++            "p75": 22.5, "p90": 27.0})
++        self.assertEqual(single["quantileConvention"], "linear_type7_marginal")
++        self.assertEqual(single["pathDraws"], len(single_draws))
++        self.assertEqual(single["pathModelVersion"], "weekly-lockin-independent-2")
++        np.testing.assert_allclose(single["samples"], np.asarray(single_draws))
++
++        games = [
++            {"gameId": "g1", "week": 8, "forecastBasis": "assumes_playing",
++             "_draws": single_draws},
++            {"gameId": "g2", "week": 8, "forecastBasis": "unavailable",
++             "_draws": None},
++            {"gameId": "g3", "week": 8, "forecastBasis": "official_status_zero"},
++        ]
++        no_usable = model.comparisons(games[1:], 20, 8)[0]
++        self.assertIsNone(no_usable["pBeatsScoreIfPlaysSelectedGames"])
++        self.assertIsNone(no_usable["weeklyBestIfPlays"])
++        self.assertEqual(no_usable["selectedGameIds"], [])
++        self.assertEqual(no_usable["pathModelVersion"], "weekly-lockin-independent-2")
++        self.assertIsNone(no_usable["weeklyBestQuantileConvention"])
++        single_item = model.comparisons(games[:1], 20, 8)[0]
++        self.assertEqual(single_item["weeklyBestIfPlays"],
++                         weekly.quantiles(single_draws))
++        self.assertEqual(single_item["weeklyBestQuantileConvention"],
++                         "linear_type7_marginal")
++        self.assertEqual(single_item["pBeatsScoreIfPlaysSelectedGames"], 0.25)
++
++    def test_exact_probability_matches_seeded_monte_carlo_within_tolerance(self):
++        # Deterministic reproduction of the prior independent Monte Carlo
++        # convention (uniform index per game/path) compared with the exact CDF.
++        rng = np.random.default_rng(20261221)
++        n_paths = 20000
++        best = None
++        for game in EXACT_GAMES:
++            draws = np.sort(np.asarray(game["draws"], dtype=float))
++            positions = rng.integers(0, len(draws), size=n_paths)
++            scores = draws[positions]
++            best = scores if best is None else np.maximum(best, scores)
++        monte_carlo = float(np.mean(best > 20))
++        exact = weekly.strict_beat_probability(EXACT_GAMES, 20)
++        self.assertEqual(exact, 0.625)
++        self.assertLess(abs(monte_carlo - exact), 0.015)
++        # Exact outputs are invariant to the legacy n_paths parameter.
++        for n_paths_argument in (1, 100, 5000):
++            result = weekly.simulate_weekly_paths(
++                EXACT_GAMES, 20, n_paths=n_paths_argument)
++            self.assertEqual(result["pBeats"], exact)
++            self.assertEqual(result["weeklyBest"], {
++                "p10": 20.0, "p25": 20.0, "p50": 30.0,
++                "p75": 40.0, "p90": 40.0})
++            self.assertEqual(result["pathDraws"], 0)
++
++    def test_exact_max_support_cdf_and_quantile_convention(self):
++        distribution = weekly.max_distribution(EXACT_GAMES)
++        self.assertEqual(distribution["gameIds"], ["g1", "g2"])
++        np.testing.assert_allclose(
++            distribution["support"], [10.0, 20.0, 30.0, 40.0])
++        np.testing.assert_allclose(
++            distribution["cdf"], [0.0, 0.375, 0.5, 1.0])
++        np.testing.assert_allclose(
++            distribution["pmf"], [0.0, 0.375, 0.125, 0.5])
++        self.assertEqual(distribution["drawCounts"], {"g1": 4, "g2": 2})
++        # F_max endpoint and strict endpoints.
++        for score, expected_cdf in ((-100, 0.0), (9.9, 0.0), (10, 0.0),
++                                    (19.9, 0.0), (20, 0.375), (30, 0.5),
++                                    (39.9, 0.5), (40, 1.0), (100, 1.0)):
++            self.assertEqual(weekly.maximum_cdf_at(EXACT_GAMES, score),
++                             expected_cdf)
++        self.assertEqual(weekly.strict_beat_probability(EXACT_GAMES, -100), 1.0)
++        self.assertEqual(weekly.strict_beat_probability(EXACT_GAMES, 100), 0.0)
++
++        # Multi-game quantiles: lower generalized inverse of the product CDF,
++        # i.e. the smallest support value with F_max(x) >= p.
++        result = weekly.simulate_weekly_paths(EXACT_GAMES, 20)
++        support = distribution["support"]
++        cdf = distribution["cdf"]
++        expected_quantiles = {}
++        expected_raw = []
++        for level, name in zip(weekly.QUANTILE_LEVELS, weekly.QUANTILE_NAMES):
++            index = int(np.searchsorted(cdf, level, side="left"))
++            value = float(support[index])
++            expected_raw.append(value)
++            expected_quantiles[name] = round(value, 2)
++        self.assertEqual(result["weeklyBest"], expected_quantiles)
++        self.assertEqual(result["weeklyBest"], {
++            "p10": 20.0, "p25": 20.0, "p50": 30.0,
++            "p75": 40.0, "p90": 40.0})
++        self.assertEqual(result["weeklyBestQuantileValues"], expected_raw)
++        self.assertEqual(
++            weekly.max_distribution_quantiles(distribution), expected_raw)
++
++    def test_many_games_log_stability_and_exact_endpoints(self):
++        # Many independent games with probability 1/1000 of beating at score 0.
++        games = [
++            {"gameId": f"g{index:04d}", "draws": [0] * 999 + [1]}
++            for index in range(50)
++        ]
++        expected = -math.expm1(50 * math.log(0.999))
++        probability = weekly.strict_beat_probability(games, 0)
++        self.assertAlmostEqual(probability, expected, places=15)
++        self.assertEqual(
++            weekly.simulate_weekly_paths(games, 0)["pBeats"], probability)
++        # Log product avoids underflow for extremely small individual F_i.
++        many = [
++            {"gameId": f"g{index:04d}", "draws": [0] * 9 + [10]}
++            for index in range(200)
++        ]
++        expected_many = -math.expm1(200 * math.log(0.9))
++        self.assertAlmostEqual(
++            weekly.strict_beat_probability(many, 5), expected_many, places=14)
++        self.assertAlmostEqual(
++            weekly.simulate_weekly_paths(many, 5)["pBeats"],
++            expected_many, places=14)
++        # Exact endpoints for any number of games.
++        self.assertEqual(weekly.strict_beat_probability(games, -1), 1.0)
++        self.assertEqual(weekly.strict_beat_probability(games, 1), 0.0)
++        self.assertEqual(weekly.strict_beat_probability(games, 100), 0.0)
++        # Distribution support and CDF stay sorted, monotone and end at 1.
++        distribution = weekly.simulate_weekly_paths(games, 0)["maxDistribution"]
++        self.assertTrue(np.all(np.diff(distribution["support"]) >= 0))
++        self.assertTrue(np.all(np.diff(distribution["cdf"]) >= -1e-15))
++        self.assertEqual(distribution["cdf"][-1], 1.0)
++        self.assertEqual(distribution["support"][-1], 1.0)
++
++    def test_determinism_no_sampling_and_shared_role_unchanged(self):
++        calls = []
++        original = np.random.default_rng
++
++        def guard(*args, **kwargs):
++            calls.append(args)
++            raise AssertionError("independent exact path must not sample RNG")
++
++        with mock.patch.object(np.random, "default_rng", side_effect=guard):
++            first = weekly.simulate_weekly_paths(EXACT_GAMES, 20, n_paths=7)
++            second = weekly.simulate_weekly_paths(
++                list(reversed(EXACT_GAMES)), 20, n_paths=9999, seed=12345)
++            self.assertEqual(calls, [])
++        self.assertEqual(first["pBeats"], second["pBeats"])
++        self.assertEqual(first["weeklyBest"], second["weeklyBest"])
++        np.testing.assert_allclose(
++            first["maxDistribution"]["cdf"], second["maxDistribution"]["cdf"])
++        self.assertEqual(first["pathDraws"], 0)
++        self.assertEqual(len(first["samples"]), 0)
++        # n_paths validation is preserved for the multi-game API.
++        with self.assertRaises(ValueError):
++            weekly.simulate_weekly_paths(EXACT_GAMES, 20, n_paths=0)
++
++        # Shared-role challenger still uses its seeded simulation and separate
++        # path version; repeated calls are bit-for-bit identical.
++        with mock.patch.object(np.random, "default_rng", side_effect=original):
++            shared = weekly.simulate_weekly_paths(
++                EXACT_GAMES, 20, path_model="shared_role", n_paths=500, seed=3)
++            repeated = weekly.simulate_weekly_paths(
++                EXACT_GAMES, 20, path_model="shared_role", n_paths=500, seed=3)
++        self.assertEqual(shared["pathModelVersion"], weekly.SHARED_ROLE_PATH_VERSION)
++        self.assertEqual(shared["pathModelVersion"], "weekly-lockin-shared-role-1")
++        self.assertEqual(shared["pBeats"], repeated["pBeats"])
++        self.assertEqual(shared["weeklyBest"], repeated["weeklyBest"])
++        self.assertEqual(shared["pathDraws"], 500)
++        self.assertEqual(len(shared["samples"]), 500)
++        self.assertEqual(shared["roleCorrelation"], weekly.SHARED_ROLE_CORRELATION)
++        self.assertNotIn("probabilityMethod", shared)
++        # Independent exact probability differs from a finite seeded shared
++        # simulation but shared-role remains the experimental challenger.
++        self.assertNotEqual(shared["pathModelVersion"],
++                            weekly.INDEPENDENT_PATH_VERSION)
++
++    def test_weekly_validation_independent_arm_is_exact(self):
++        week = 8
++        from datetime import date
++        from .context import TeamHistory
++        from .test_form_replay import (
++            TEAM_NUMERIC, _played_row, _schedule, _scheduled_game)
++        g1, g2 = "0022600801", "0022600802"
++        game1, teams = _scheduled_game(g1, day="2026-12-08", week=week)
++        game2, _ = _scheduled_game(g2, day="2026-12-09", week=week)
++        schedule = _schedule([game1, game2], teams=teams,
++                             week_starts={week: date(2026, 12, 7)})
++        case = {
++            "playerId": "p1", "week": week, "weekStart": "2026-12-07",
++            "targetRows": [
++                _played_row(g1, "2026-12-08", player="p1"),
++                _played_row(g2, "2026-12-09", player="p1"),
++            ],
++            "priorPlayed": [],
++        }
++        forecasts = {
++            g1: {"forecastBasis": "assumes_playing",
++                 "_draws": [10.0, 20.0, 20.0, 30.0]},
++            g2: {"forecastBasis": "assumes_playing", "_draws": [20.0, 40.0]},
++        }
++        from . import replay_origin
++        with mock.patch.object(
++                replay_origin, "production_forecast",
++                side_effect=lambda _e, *, player_id, game, **kwargs: forecasts[game["id"]]):
++            evaluated = weekly_validation._evaluate_case(
++                case, schedule, {"pts": 0.5}, {}, TeamHistory([]),
++                [20.0, 22.0], {}, evidence={})
++        self.assertTrue(evaluated["usable"])
++        independent = evaluated["arms"]["independent"]
++        self.assertEqual(independent["pathModelVersion"],
++                         "weekly-lockin-independent-2")
++        self.assertEqual(independent["probabilityMethod"], "exact_empirical_cdf")
++        self.assertEqual(independent["weeklyBestQuantileConvention"],
++                         "max_empirical_cdf_left_inverse")
++        self.assertEqual(independent["pBeatsByThreshold"]["20.0"], 0.625)
++        self.assertEqual(independent["weeklyBestIfPlays"], {
++            "p10": 20.0, "p25": 20.0, "p50": 30.0,
++            "p75": 40.0, "p90": 40.0})
++        self.assertEqual(independent["pathDraws"], 0)
++        # Shared-role arm remains seeded simulation at its own path version.
++        shared = evaluated["arms"]["shared_role"]
++        self.assertEqual(shared["pathModelVersion"], "weekly-lockin-shared-role-1")
++        self.assertEqual(shared["pathDraws"], weekly_validation.WEEKLY_GATE[
++            "weeklyPathDraws"])
++        self.assertEqual(shared["roleCorrelation"], 0.40)
++
++    def test_player_roster_record_and_replay_parity(self):
++        snapshot = _player_snapshot(players=("p1", "p2"))
++        selected = ["g1", "g2"]
++        player = service.player_view(
++            snapshot, "p1", threshold=20, week=8, selected_ids=selected)
++        player_item = player["lockInComparisons"][0]
++        self.assertEqual(player_item["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++        self.assertEqual(player_item["selectedGameIds"], selected)
++        self.assertEqual(player_item["pathModelVersion"],
++                         "weekly-lockin-independent-2")
++
++        roster = service.roster_view(
++            snapshot, threshold=20, week=8, selected_ids=selected)
++        by_player = {row["playerId"]: row for row in roster["players"]}
++        for pid in ("p1", "p2"):
++            item = by_player[pid]["lockInComparisons"][0]
++            self.assertEqual(item["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++            self.assertEqual(item["selectedGameIds"], selected)
++            self.assertEqual(item["weeklyBestIfPlays"],
++                             player_item["weeklyBestIfPlays"])
++
++        # Saved decision record uses the same game set/odds.
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "parity.db")
++            try:
++                stamp = snapshot["issuedAt"]
++                lock_snapshot_value = {
++                    key: snapshot[key]
++                    for key in ("leagueId", "rosterId", "issuedAt",
++                                "modelVersion", "scoringVersion",
++                                "scoringWeights", "roster", "forecasts")
++                }
++                db.execute(
++                    "INSERT INTO snapshots VALUES (?,?,?,?)",
++                    ("1", "7", stamp, pack(lock_snapshot_value)))
++                db.commit()
++                decision = lock_in.record(
++                    db, league="1", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00",
++                    score_to_beat=20, game_ids="g1,g2",
++                    eligibility_source="sleeper_verified")
++                odds = decision["odds"]
++                self.assertEqual(odds["selectedGameIds"], selected)
++                self.assertEqual(odds["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++                self.assertEqual(odds["weeklyBestIfPlays"],
++                                 player_item["weeklyBestIfPlays"])
++                self.assertEqual(odds["pathModelVersion"],
++                                 "weekly-lockin-independent-2")
++                replay = lock_in.record(
++                    db, league="1", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00",
++                    score_to_beat=20, game_ids="g1,g2",
++                    eligibility_source="sleeper_verified")
++                self.assertTrue(replay["idempotentReplay"])
++                self.assertEqual(replay["decisionId"], decision["decisionId"])
++                self.assertEqual(replay["odds"], odds)
++            finally:
++                db.close()
++
++        # Weekly replay arms use the same exact distribution for the same
++        # two-game set (per-game conditional draws).
++        per_game = {
++            gid: {arm: {"available": True, "source": "synthetic",
++                        "draws": np.asarray(draws, dtype=float)}
++                   for arm in fr.ARMS}
++            for gid, draws in (
++                ("g1", [10.0, 20.0, 20.0, 30.0]),
++                ("g2", [20.0, 40.0]),
++            )
++        }
++        arm = fr._build_weekly_arm_paths(
++            arm="deployedProduction", per_game_arms=per_game,
++            selected_game_ids=selected, week=8, week_seed_value=99)
++        self.assertTrue(arm["available"])
++        self.assertEqual(arm["pathModelVersion"], "weekly-lockin-independent-2")
++        self.assertAlmostEqual(arm["pBeats"], 0.625)
++        self.assertEqual(arm["weeklyBestIfPlays"],
++                         player_item["weeklyBestIfPlays"])
++        self.assertIsNone(arm["draws"])
++        self.assertEqual(arm["pathDraws"], 0)
++        metrics = fr.arm_draw_metrics(
++            arm["maxDistribution"], 25.0, [20.0, 22.0])
++        self.assertAlmostEqual(metrics["predictedBeatByThreshold"]["20.0"],
++                               0.625)
++        self.assertEqual(metrics["probabilityMethod"], "exact_empirical_cdf")
++
++    def test_saved_decision_odds_remain_immutable_and_saved_probability_graded(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "immutable.db")
++            try:
++                stamp = "2026-12-10T10:00:00+00:00"
++                snapshot = lock_snapshot(stamp, {"p1": [
++                    lock_game("g1", week=8, day="2026-12-11",
++                              tipoff="2026-12-12T00:00:00Z",
++                              draws=(10, 20, 20, 30), issued_at=stamp),
++                    lock_game("g2", week=8, day="2026-12-12",
++                              tipoff="2026-12-13T00:00:00Z",
++                              draws=(20, 40), issued_at=stamp),
++                ]})
++                lock_save_snapshot(db, stamp, snapshot)
++                decision = lock_in.record(
++                    db, league="1", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00",
++                    score_to_beat=20, game_ids="g1,g2",
++                    eligibility_source="sleeper_verified")
++                decision_id = decision["decisionId"]
++                self.assertEqual(
++                    decision["odds"]["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++
++                # Simulate a legacy saved decision issued by the previous
++                # Monte Carlo independent path: its immutable odds/distribution
++                # (0.5) must be graded as saved, never recomputed to 0.625.
++                legacy_odds = dict(decision["odds"])
++                legacy_odds["pBeatsScoreIfPlaysSelectedGames"] = 0.5
++                legacy_odds["pathModelVersion"] = "weekly-lockin-independent-1"
++                legacy_odds.pop("probabilityMethod", None)
++                legacy_odds["weeklyBestIfPlays"] = {
++                    "p10": 15.0, "p25": 20.0, "p50": 25.0,
++                    "p75": 30.0, "p90": 35.0,
++                }
++                stored_text = json.dumps(legacy_odds, sort_keys=True)
++                db.execute(
++                    "UPDATE lock_in_decisions SET odds=? WHERE decision_id=?",
++                    (stored_text, decision_id))
++                db.commit()
++
++                def resolver(_db, _decision, game_input, _now):
++                    game_id = game_input["gameId"]
++                    return {
++                        "status": "played", "played": True,
++                        "realizedFpts": 25.0 if game_id == "g1" else 15.0,
++                        "realizedRawFpts": 25.0 if game_id == "g1" else 15.0,
++                        "beat": game_id == "g1",
++                        "appearanceStatus": "played",
++                        "appearanceDate": game_input["date"],
++                        "verifiedTipoff": game_input["tipoff"],
++                        "actualWeek": 8, "timingVerified": True,
++                        "weekAssignmentVerified": True,
++                        "source": "synthetic_resolver",
++                        "reschedulePendingVerification": False,
++                    }
++
++                graded = lock_in.finalize(
++                    db, decision_id, resolver=resolver,
++                    now="2026-12-14T00:00:00+00:00")
++                self.assertEqual(graded["gradeStatus"], "graded")
++                self.assertEqual(
++                    graded["weekly"]["pBeatsScoreIfPlaysSelectedGames"], 0.5)
++                self.assertEqual(graded["weekly"]["pathModelVersion"],
++                                 "weekly-lockin-independent-1")
++                self.assertEqual(
++                    graded["weekly"]["provenance"]["savedProbabilitySource"],
++                    "saved_decision_odds")
++                self.assertEqual(
++                    graded["weekly"]["provenance"]["savedProbabilityPathVersion"],
++                    "weekly-lockin-independent-1")
++                # Stored odds and distributions are unchanged by finalization.
++                stored = json.loads(db.execute(
++                    "SELECT odds FROM lock_in_decisions WHERE decision_id=?",
++                    (decision_id,)).fetchone()[0])
++                self.assertEqual(stored, legacy_odds)
++                # New comparisons for the same request use exact probability.
++                games = [
++                    {"gameId": "g1", "week": 8,
++                     "forecastBasis": "assumes_playing",
++                     "_draws": [10, 20, 20, 30]},
++                    {"gameId": "g2", "week": 8,
++                     "forecastBasis": "assumes_playing",
++                     "_draws": [20, 40]},
++                ]
++                fresh = model.comparisons(games, 20, 8)[0]
++                self.assertEqual(
++                    fresh["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++                self.assertEqual(fresh["pathModelVersion"],
++                                 "weekly-lockin-independent-2")
++            finally:
++                db.close()
++
++    def test_missing_and_unavailable_inputs_are_explicit(self):
++        games = [
++            {"gameId": "g1", "week": 8, "forecastBasis": "assumes_playing",
++             "_draws": [10, 20, 20, 30]},
++            {"gameId": "g2", "week": 8, "forecastBasis": "unavailable",
++             "_draws": None},
++            {"gameId": "g3", "week": 8, "forecastBasis": "official_status_zero"},
++        ]
++        items = model.comparisons(games, 20, 8, ["g1", "g2", "g3", "g999"],
++                                  game_set_context={} if game_sets else None) \
++            if game_sets else model.comparisons(games, 20, 8,
++                                                ["g1", "g2", "g3"])
++        if not items:
++            # Baseline explicit unknown-only request drops unknown tokens.
++            items = model.comparisons(games, 20, 8, ["g1", "g2", "g3"])
++        item = items[0]
++        self.assertEqual(item["selectedGameIds"], ["g1"])
++        self.assertEqual(item["pBeatsScoreIfPlaysSelectedGames"], 0.25)
++        self.assertEqual(item["pathModelVersion"], "weekly-lockin-independent-2")
++        if game_sets is not None:
++            self.assertEqual(item["requestedGameIds"],
++                             ["g1", "g2", "g3", "g999"])
++            self.assertEqual(item["usableGameIds"], ["g1"])
++            self.assertEqual(item["unavailableGameIds"], ["g2"])
++            self.assertEqual(item["officialStatusZeroGameIds"], ["g3"])
++            self.assertEqual(item["unrecognizedGameIds"], ["g999"])
++            self.assertEqual(item["coverageStatus"], "partial")
++            self.assertEqual(item["probabilityStatus"], "available")
++            self.assertEqual(item["probabilityGameIds"], ["g1"])
++            self.assertIn("g999", item["missingGameIds"])
++            # An absent-draw assumed-playing row is explicit too.
++            absent = dict(games[0], gameId="g4")
++            absent.pop("_draws")
++            absent_item = model.comparisons(
++                [games[0], absent], 20, 8, ["g1", "g4"])[0]
++            self.assertEqual(absent_item["absentDrawGameIds"], ["g4"])
++            self.assertEqual(absent_item["missingGameIds"], ["g4"])
++            self.assertEqual(absent_item["coverageStatus"], "partial")
++            self.assertEqual(absent_item["pBeatsScoreIfPlaysSelectedGames"], 0.25)
++            zero_only = model.comparisons(
++                [games[2]], -5, 8, ["g3"])[0]
++            self.assertIsNone(zero_only["pBeatsScoreIfPlaysSelectedGames"])
++            self.assertIsNone(zero_only["weeklyBestIfPlays"])
++            self.assertEqual(zero_only["coverageStatus"], "unavailable")
++            self.assertEqual(zero_only["probabilityStatus"], "unavailable")
++            self.assertEqual(zero_only["officialStatusZeroGameIds"], ["g3"])
++        else:
++            self.assertEqual(item["missingGameIds"], ["g2"])
++
++    def test_a19b_synthetic_fixture_cases_and_hashes(self):
++        fixture_path = (Path(__file__).parent / "fixtures" / "a19b"
++                        / "exact_weekly_probability_fixture.json")
++        fixture = json.loads(fixture_path.read_text())
++        self.assertTrue(fixture["syntheticOnly"])
++        self.assertTrue(fixture["notRealEvidence"])
++        self.assertEqual(fixture["fixtureVersion"],
++                         "a19b-exact-weekly-probability-fixture-1")
++        contract = fixture["contract"]
++        self.assertEqual(contract["pathModelVersion"],
++                         weekly.INDEPENDENT_PATH_VERSION)
++        self.assertEqual(contract["probabilityMethod"],
++                         weekly.INDEPENDENT_PROBABILITY_METHOD)
++        self.assertEqual(contract["singleGameQuantileConvention"],
++                         weekly.INDEPENDENT_SINGLE_GAME_QUANTILE_CONVENTION)
++        self.assertEqual(contract["multiGameQuantileConvention"],
++                         weekly.INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION)
++        self.assertEqual(contract["sharedRolePathModelVersion"],
++                         weekly.SHARED_ROLE_PATH_VERSION)
++        for case in fixture["cases"]:
++            with self.subTest(case=case["name"]):
++                result = weekly.simulate_weekly_paths(
++                    case["games"], case["scoreToBeat"])
++                expected = case["expected"]
++                if "pBeats" in expected:
++                    if expected["pBeats"] is None:
++                        self.assertIsNone(result["pBeats"])
++                    else:
++                        self.assertAlmostEqual(result["pBeats"],
++                                               expected["pBeats"], places=12)
++                if "weeklyBest" in expected:
++                    if expected["weeklyBest"] is None:
++                        self.assertIsNone(result["weeklyBest"])
++                    else:
++                        self.assertEqual(result["weeklyBest"],
++                                         expected["weeklyBest"])
++                for key in ("pathModelVersion", "probabilityMethod",
++                            "pathDraws", "singleGame", "quantileConvention"):
++                    if key in expected:
++                        self.assertEqual(result[key], expected[key])
++                distribution = result["maxDistribution"]
++                for key, target in (("support", "support"), ("cdf", "cdf"),
++                                    ("pmf", "pmf")):
++                    if target in expected:
++                        np.testing.assert_allclose(
++                            distribution[key], expected[target], rtol=0, atol=1e-12)
++        legacy = fixture["legacySavedDecisionDistinction"]
++        self.assertEqual(legacy["savedProbability"], 0.5)
++        self.assertEqual(legacy["newExactComparisonProbability"], 0.625)
++        self.assertEqual(legacy["gradedProbabilityMustEqualSaved"], 0.5)
++        self.assertEqual(legacy["gradedProbabilitySource"],
++                         "saved_decision_odds")
++
++    def test_openapi_and_docs_record_path_version_and_convention(self):
++        root = Path(__file__).resolve().parent
++        spec = json.loads((root / "openapi.json").read_text())
++        schema = spec["components"]["schemas"]["WeeklyPathComparison"]
++        self.assertIn("weekly-lockin-independent-2",
++                      schema["properties"]["pathModelVersion"]["enum"])
++        self.assertIn("probabilityMethod", schema["properties"])
++        self.assertIn("weeklyBestQuantileConvention", schema["properties"])
++        convention = schema["properties"]["weeklyBestQuantileConvention"]["enum"]
++        self.assertIn("linear_type7_marginal", convention)
++        self.assertIn("max_empirical_cdf_left_inverse", convention)
++        description = schema["description"]
++        self.assertIn("weekly-lockin-independent-2", description)
++        self.assertIn("no Monte Carlo sampling", description)
++        readme = (root.parent / "README.md").read_text()
++        usage = (root.parent / "usage.md").read_text()
++        for text in (readme, usage):
++            self.assertIn("weekly-lockin-independent-2", text)
++            self.assertIn("max_empirical_cdf_left_inverse", text)
++            self.assertIn("0.625", text)
++
++
++@unittest.skipUnless(game_sets is not None,
++                     "requires integrated A19a game_sets coverage contract")
++class IntegratedA19aParityTest(unittest.TestCase):
++    def test_comparison_record_and_replay_share_game_set_and_coverage(self):
++        snapshot = _player_snapshot(players=("p1", "p2"))
++        # p2 lacks g2 forecast so a shared roster request commits usable odds
++        # only for each player's applicable games and reports omissions.
++        snapshot["forecasts"]["p2"] = [
++            game for game in snapshot["forecasts"]["p2"]
++            if game["gameId"] == "g1"
++        ]
++        # p1 has an explicit unavailable forecast for g3; g999 is unknown.
++        snapshot["forecasts"]["p1"].append({
++            "gameId": "g3", "date": "2026-12-13", "week": 8,
++            "tipoff": "2026-12-13T23:00:00+00:00",
++            "forecastBasis": "unavailable", "forecastId": "f-p1-g3",
++            "issuedAt": snapshot["issuedAt"], "_draws": None,
++            "projectedFpts": None,
++        })
++        requested = ["g1", "g2", "g3", "g999"]
++        player = service.player_view(
++            snapshot, "p1", threshold=20, week=8, selected_ids=requested)
++        item = player["lockInComparisons"][0]
++        self.assertEqual(item["requestedGameIds"], requested)
++        self.assertEqual(item["usableGameIds"], ["g1", "g2"])
++        self.assertEqual(item["unavailableGameIds"], ["g3"])
++        self.assertEqual(item["unrecognizedGameIds"], ["g999"])
++        self.assertEqual(item["coverageStatus"], "partial")
++        self.assertEqual(item["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++        roster = service.roster_view(
++            snapshot, threshold=20, week=8, selected_ids=requested)
++        by_player = {row["playerId"]: row for row in roster["players"]}
++        p1_item = by_player["p1"]["lockInComparisons"][0]
++        p2_item = by_player["p2"]["lockInComparisons"][0]
++        self.assertEqual(p1_item["usableGameIds"], ["g1", "g2"])
++        self.assertEqual(p1_item["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++        self.assertEqual(p2_item["usableGameIds"], ["g1"])
++        self.assertEqual(p2_item["notApplicableGameIds"], ["g2", "g3"])
++        self.assertEqual(p2_item["unrecognizedGameIds"], ["g999"])
++        self.assertEqual(p2_item["coverageStatus"], "partial")
++        self.assertEqual(
++            p2_item["pBeatsScoreIfPlaysSelectedGames"],
++            round(float(np.mean(np.asarray([10, 20, 20, 30]) > 20)), 5))
++        self.assertEqual(p1_item["pathModelVersion"],
++                         "weekly-lockin-independent-2")
++
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "integrated.db")
++            try:
++                stamp = snapshot["issuedAt"]
++                lock_value = {
++                    key: snapshot[key]
++                    for key in ("leagueId", "rosterId", "issuedAt",
++                                "modelVersion", "scoringVersion",
++                                "scoringWeights", "roster", "forecasts")
++                }
++                db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++                           ("1", "7", stamp, pack(lock_value)))
++                db.commit()
++                decision = lock_in.record(
++                    db, league="1", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00",
++                    score_to_beat=20, game_ids="g1,g2,g3",
++                    eligibility_source="sleeper_verified")
++                odds = decision["odds"]
++                self.assertEqual(odds["requestedGameIds"],
++                                 ["g1", "g2", "g3"])
++                self.assertEqual(odds["usableGameIds"], ["g1", "g2"])
++                self.assertEqual(odds["unavailableGameIds"], ["g3"])
++                self.assertEqual(odds["coverageStatus"], "partial")
++                self.assertEqual(odds["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++                self.assertEqual(odds["pathModelVersion"],
++                                 "weekly-lockin-independent-2")
++                # Replay grading keeps the same saved coverage and odds.
++                def resolver(_db, _decision, game_input, _now):
++                    return {
++                        "status": "played", "played": True,
++                        "realizedFpts": 25.0, "realizedRawFpts": 25.0,
++                        "beat": True, "appearanceStatus": "played",
++                        "appearanceDate": game_input["date"],
++                        "verifiedTipoff": game_input["tipoff"],
++                        "actualWeek": 8, "timingVerified": True,
++                        "weekAssignmentVerified": True,
++                        "source": "synthetic_resolver",
++                        "reschedulePendingVerification": False,
++                    }
++                graded = lock_in.finalize(
++                    db, decision["decisionId"], resolver=resolver,
++                    now="2026-12-14T00:00:00+00:00")
++                self.assertEqual(graded["requestedGameIds"],
++                                 ["g1", "g2", "g3"])
++                self.assertEqual(graded["usableGameIds"], ["g1", "g2"])
++                self.assertEqual(graded["unavailableGameIds"], ["g3"])
++                self.assertEqual(graded["coverageStatus"], "partial")
++                self.assertEqual(
++                    graded["weekly"]["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++                self.assertEqual(graded["weekly"]["pathModelVersion"],
++                                 "weekly-lockin-independent-2")
++                replay = fr.grade_decision(
++                    db, {**decision, "results": decision.get("results") or []},
++                    now="2026-12-14T00:00:00+00:00",
++                    final_resolver=resolver)
++                self.assertEqual(replay["gradeStatus"], "graded")
++                self.assertEqual(replay["requestedGameIds"],
++                                 ["g1", "g2", "g3"])
++                self.assertEqual(replay["usableGameIds"], ["g1", "g2"])
++                self.assertEqual(replay["coverageStatus"], "partial")
++                self.assertEqual(
++                    replay["weekly"]["pBeatsScoreIfPlaysSelectedGames"], 0.625)
++                self.assertEqual(replay["weekly"]["pathModelVersion"],
++                                 "weekly-lockin-independent-2")
++            finally:
++                db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_form_replay.py
++++ b/fantasy_projections/test_form_replay.py
+@@ -835,14 +835,21 @@
+         self.assertEqual(case["evidenceBlock"], "retrospective_not_untouched")
+         self.assertIn("weekly.simulate_weekly_paths", case["arms"][
+             "deployedProduction"]["source"])
+-        self.assertEqual(len(case["arms"]["deployedProduction"]["draws"]), 5000)
+-        self.assertFalse(case["arms"]["deployedProduction"]["singleGame"])
+-        self.assertEqual(case["provenance"]["pathDraws"], 5000)
++        arm = case["arms"]["deployedProduction"]
++        self.assertIsNone(arm["draws"])
++        self.assertIn("maxDistribution", arm)
++        self.assertEqual(arm["pathDraws"], 0)
++        self.assertEqual(arm["pathModelVersion"], weekly.INDEPENDENT_PATH_VERSION)
++        self.assertFalse(arm["singleGame"])
++        self.assertEqual(case["provenance"]["pathDraws"], 0)
+         self.assertEqual(case["provenance"]["pathModel"], "independent")
++        self.assertEqual(case["provenance"]["pathModelVersion"],
++                         weekly.INDEPENDENT_PATH_VERSION)
+         metrics = fr.arm_draw_metrics(
+-            case["arms"]["deployedProduction"]["draws"], case["actualMaxFpts"],
+-            [22.0])
++            arm["maxDistribution"], case["actualMaxFpts"], [22.0])
+         self.assertEqual(metrics["realizedBeatByThreshold"]["22.0"], 1.0)
++        self.assertAlmostEqual(metrics["predictedBeatByThreshold"]["22.0"], 0.75)
++        self.assertEqual(metrics["probabilityMethod"], "exact_empirical_cdf")
+         # Single-game selected event inherits the 200 conditional draws.
+         single_rows = {(g1, "p1"): tie_row}
+         with mock.patch.object(fr, "_weekly_case_arms",
+@@ -939,12 +946,21 @@
+             arm="deployedProduction", per_game_arms=per_game,
+             selected_game_ids=["g1", "g2"], week=8, week_seed_value=seed + 1)
+         self.assertTrue(multi["available"])
+-        self.assertEqual(multi["pathDraws"], 5000)
+-        self.assertEqual(len(multi["draws"]), 5000)
+-        self.assertTrue(np.all(multi["draws"] >= draws_a.min()))
+-        self.assertTrue(np.all(multi["draws"] <= max(draws_a.max(), draws_b.max())))
+-        np.testing.assert_allclose(multi["draws"], multi_again["draws"])
+-        self.assertFalse(np.allclose(multi["draws"], other_seed["draws"]))
++        self.assertEqual(multi["pathDraws"], 0)
++        self.assertIsNone(multi["draws"])
++        distribution = multi["maxDistribution"]
++        support = np.asarray(distribution["support"], dtype=float)
++        self.assertTrue(np.all(support >= draws_a.min()))
++        self.assertTrue(np.all(support <= max(draws_a.max(), draws_b.max())))
++        self.assertEqual(multi["pathModelVersion"], weekly.INDEPENDENT_PATH_VERSION)
++        self.assertEqual(multi["probabilityMethod"], "exact_empirical_cdf")
++        self.assertEqual(multi["weeklyBestQuantileConvention"],
++                         weekly.INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION)
++        np.testing.assert_allclose(distribution["cdf"],
++                                   multi_again["maxDistribution"]["cdf"])
++        np.testing.assert_allclose(distribution["support"],
++                                   other_seed["maxDistribution"]["support"])
++        self.assertAlmostEqual(multi["pBeats"], other_seed["pBeats"])
+         self.assertEqual(multi["perGameDraws"], {"g1": 200, "g2": 200})
+         broken = copy.deepcopy(per_game)
+         broken["g2"]["deployedProduction"] = {
+@@ -1716,7 +1732,11 @@
+                 self.assertEqual(report["configuration"]["forecastDraws"], 200)
+                 self.assertEqual(report["configuration"]["scenarioDraws"], 200)
+                 self.assertEqual(report["configuration"]["intervalDraws"], 250)
+-                self.assertEqual(report["configuration"]["weeklyPathDraws"], 5000)
++                self.assertEqual(report["configuration"]["weeklyPathDraws"], 0)
++                self.assertEqual(report["configuration"]["weeklyPathModelVersion"],
++                                 weekly.INDEPENDENT_PATH_VERSION)
++                self.assertEqual(report["configuration"]["weeklyProbabilityMethod"],
++                                 "exact_empirical_cdf")
+                 self.assertEqual(report["configuration"]["bootstrapResamples"], 2000)
+                 self.assertEqual(report["configuration"]["bootstrapSeed"], 20261219)
+                 self.assertFalse(report["prospective"]["sample"]["sufficient"])
+--- a/fantasy_projections/test_projections.py
++++ b/fantasy_projections/test_projections.py
+@@ -9343,9 +9343,15 @@
+         self.assertEqual(independent["weeklyBest"], reordered["weeklyBest"])
+         self.assertEqual(set(independent["weeklyBest"]),
+                          {"p10", "p25", "p50", "p75", "p90"})
+-        self.assertEqual(independent["pathDraws"], 8000)
++        self.assertEqual(independent["pathDraws"], 0)
++        self.assertEqual(len(independent["samples"]), 0)
++        self.assertEqual(independent["probabilityMethod"], "exact_empirical_cdf")
++        self.assertEqual(independent["quantileConvention"],
++                         weekly.INDEPENDENT_MULTI_GAME_QUANTILE_CONVENTION)
+         self.assertIsNone(independent["roleCorrelation"])
+         self.assertFalse(independent["singleGame"])
++        self.assertEqual(independent["pathModelVersion"],
++                         "weekly-lockin-independent-2")
+         shared = weekly.simulate_weekly_paths(
+             games, 24, path_model="shared_role", n_paths=8000)
+         repeated = weekly.simulate_weekly_paths(
+--- /dev/null
++++ b/fantasy_projections/fixtures/a19b/README.md
+@@ -0,0 +1,35 @@
++# A19b exact independent weekly probability fixture
++
++Owner: corrective assignment **A19b — Exact independent weekly probability**.
++
++> **SYNTHETIC ONLY — NOT REAL EVIDENCE.** Every game ID, draw list and score
++> in `exact_weekly_probability_fixture.json` is synthetic test data. It
++> exercises the exact product-empirical-CDF probability, maximum distribution
++> support/CDF, quantile conventions, path version and legacy saved-decision
++> distinction. It must never be imported into a production/real evidence
++> database or counted toward a release gate.
++
++## Contract
++
++- Current default independent path: `weekly-lockin-independent-2`
++  (`probabilityMethod: "exact_empirical_cdf"`), no Monte Carlo sampling.
++- Strict weekly beat probability: for eligible games with empirical draws
++  `F_i(s) = count(draw <= s)/N`, `P(max draw > s) = 1 - product_i F_i(s)` with
++  stable log-product handling and exact 0/1 endpoints (`O(n log n)`).
++- Single-game week inherits the marginal exact probability and historical
++  linear type-7 quantiles (`linear_type7_marginal`).
++- Multi-game week weeklyBestIfPlays quantiles use the lower generalized inverse
++  of the exact product empirical CDF on the sorted union support
++  (`max_empirical_cdf_left_inverse`: smallest `x` with `F_max(x) >= p`, rounded
++  to 2 decimals).
++- Audit example: draws `[10,20,20,30]` and `[20,40]` at score `20` give
++  `1 - (.75 * .5) = 0.625`.
++- Legacy `weekly-lockin-independent-1` saved decisions keep immutable saved
++  odds/distributions and are graded with their saved probability; new
++  comparisons/decisions use `weekly-lockin-independent-2`.
++- Experimental shared-role challenger `weekly-lockin-shared-role-1` keeps its
++  seeded simulation and separate gate unchanged.
++
++The cases are verified by
++`fantasy_projections.test_exact_weekly_probability` together with the weekly,
++Lock-In, replay and OpenAPI regression suites.
+--- /dev/null
++++ b/fantasy_projections/fixtures/a19b/exact_weekly_probability_fixture.json
+@@ -0,0 +1,148 @@
++{
++  "fixtureVersion": "a19b-exact-weekly-probability-fixture-1",
++  "assignment": "A19b - Exact independent weekly probability",
++  "syntheticOnly": true,
++  "notRealEvidence": true,
++  "syntheticRecordsOnly": true,
++  "note": "Synthetic-only contract fixture for exact independent weekly probability, maximum distribution support/CDF, quantile conventions, path version and legacy saved-decision distinction. Never import into a real evidence database or count toward a release gate.",
++  "contract": {
++    "pathModelVersion": "weekly-lockin-independent-2",
++    "legacyPathModelVersion": "weekly-lockin-independent-1",
++    "probabilityMethod": "exact_empirical_cdf",
++    "sharedRolePathModelVersion": "weekly-lockin-shared-role-1",
++    "strictProbabilityRule": "P(max draw > s) = 1 - product_i F_i(s), F_i(s)=count(draw_i <= s)/N_i; stable log product and exact 0/1 endpoints; O(n log n); no Monte Carlo sampling",
++    "singleGameQuantileConvention": "linear_type7_marginal",
++    "multiGameQuantileConvention": "max_empirical_cdf_left_inverse",
++    "multiGameQuantileRule": "smallest support value x in sorted union support with F_max(x) >= p, rounded to 2 decimals",
++    "savedDecisionRule": "Saved issued odds/path version/probability/distributions are immutable; legacy weekly-lockin-independent-1 decisions are graded against their saved probability; new comparisons use weekly-lockin-independent-2."
++  },
++  "cases": [
++    {
++      "name": "audit_example_exact_625",
++      "games": [
++        {"gameId": "g1", "draws": [10, 20, 20, 30]},
++        {"gameId": "g2", "draws": [20, 40]}
++      ],
++      "scoreToBeat": 20,
++      "expected": {
++        "pBeats": 0.625,
++        "formula": "1 - (0.75 * 0.5)",
++        "weeklyBest": {"p10": 20.0, "p25": 20.0, "p50": 30.0, "p75": 40.0, "p90": 40.0},
++        "support": [10.0, 20.0, 30.0, 40.0],
++        "cdf": [0.0, 0.375, 0.5, 1.0],
++        "pmf": [0.0, 0.375, 0.125, 0.5],
++        "singleGame": false,
++        "quantileConvention": "max_empirical_cdf_left_inverse",
++        "pathModelVersion": "weekly-lockin-independent-2",
++        "probabilityMethod": "exact_empirical_cdf",
++        "pathDraws": 0
++      }
++    },
++    {
++      "name": "ties_strict_not_at_least",
++      "games": [
++        {"gameId": "a", "draws": [20, 20, 40]},
++        {"gameId": "b", "draws": [20, 20, 40]}
++      ],
++      "scoreToBeat": 20,
++      "expected": {
++        "pBeats": 0.5555555555555556,
++        "formula": "1 - (2/3 * 2/3) = 5/9",
++        "weeklyBest": {"p10": 20.0, "p25": 20.0, "p50": 40.0, "p75": 40.0, "p90": 40.0},
++        "support": [20.0, 40.0],
++        "cdf": [0.4444444444444444, 1.0],
++        "pmf": [0.4444444444444444, 0.5555555555555556],
++        "singleGame": false,
++        "quantileConvention": "max_empirical_cdf_left_inverse"
++      }
++    },
++    {
++      "name": "negative_score_single_game_inherits_marginal",
++      "games": [
++        {"gameId": "neg", "draws": [-10, -5, 0]}
++      ],
++      "scoreToBeat": -5,
++      "expected": {
++        "pBeats": 0.3333333333333333,
++        "formula": "1 - 2/3",
++        "weeklyBest": {"p10": -9.0, "p25": -7.5, "p50": -5.0, "p75": -2.5, "p90": -1.0},
++        "support": [-10.0, -5.0, 0.0],
++        "cdf": [0.3333333333333333, 0.6666666666666666, 1.0],
++        "pmf": [0.3333333333333333, 0.3333333333333333, 0.33333333333333337],
++        "singleGame": true,
++        "quantileConvention": "linear_type7_marginal",
++        "pathDraws": 3
++      }
++    },
++    {
++      "name": "zero_valued_and_duplicate_draws",
++      "games": [
++        {"gameId": "zero", "draws": [0, 0, 10]}
++      ],
++      "scoreToBeat": 0,
++      "expected": {
++        "pBeats": 0.3333333333333333,
++        "weeklyBest": {"p10": 0.0, "p25": 0.0, "p50": 0.0, "p75": 5.0, "p90": 8.0},
++        "support": [0.0, 10.0],
++        "cdf": [0.6666666666666666, 1.0],
++        "singleGame": true,
++        "quantileConvention": "linear_type7_marginal"
++      }
++    },
++    {
++      "name": "single_game_single_week_inherits_marginal",
++      "games": [
++        {"gameId": "single", "draws": [10, 20, 20, 30]}
++      ],
++      "scoreToBeat": 20,
++      "expected": {
++        "pBeats": 0.25,
++        "weeklyBest": {"p10": 13.0, "p25": 17.5, "p50": 20.0, "p75": 22.5, "p90": 27.0},
++        "support": [10.0, 20.0, 30.0],
++        "cdf": [0.25, 0.75, 1.0],
++        "pmf": [0.25, 0.5, 0.25],
++        "singleGame": true,
++        "quantileConvention": "linear_type7_marginal",
++        "pathDraws": 4
++      }
++    },
++    {
++      "name": "no_usable_games_null",
++      "games": [],
++      "scoreToBeat": 20,
++      "expected": {
++        "pBeats": null,
++        "weeklyBest": null,
++        "pathModelVersion": "weekly-lockin-independent-2",
++        "pathDraws": 0,
++        "singleGame": false
++      }
++    },
++    {
++      "name": "many_games_log_product_stability",
++      "games": [
++        {"gameId": "g0000", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
++        {"gameId": "g0001", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
++        {"gameId": "g0002", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
++        {"gameId": "g0003", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
++        {"gameId": "g0004", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]}
++      ],
++      "scoreToBeat": 0,
++      "expected": {
++        "pBeats": 0.40951,
++        "formula": "1 - 0.9^5 = 0.40951",
++        "pathModelVersion": "weekly-lockin-independent-2",
++        "pathDraws": 0
++      },
++      "note": "Scaling to 50 or more games uses the same stable log-product path."
++    }
++  ],
++  "legacySavedDecisionDistinction": {
++    "savedPathModelVersion": "weekly-lockin-independent-1",
++    "savedProbability": 0.5,
++    "newExactComparisonProbability": 0.625,
++    "gradedProbabilityMustEqualSaved": 0.5,
++    "gradedProbabilitySource": "saved_decision_odds",
++    "note": "A legacy Monte Carlo decision is graded with its immutable saved probability/path version; new comparisons and decisions use the exact probability and weekly-lockin-independent-2."
++  }
++}
+--- /dev/null
++++ b/fantasy_projections/fixtures/a19b/SHA256SUMS
+@@ -0,0 +1,2 @@
++e98821d4db6f685f91ec0f908dde5e70c1f37687cfb7460d50dacc37d7c8bf63  README.md
++74007d236a0d5d135b8df06f567611dead50ccde7e9f70f36b0eef2edad6e21c  exact_weekly_probability_fixture.json
+--- a/README.md
++++ b/README.md
+@@ -29,7 +29,7 @@
+ 
+ The forecast query accepts `from`, `to`, `asOf`, `week`, `gameIds`, `scoreToBeat`, `fptsThresholds`, and `minutesThresholds`. Use a comma-separated list of NBA game IDs to limit the score comparison. `asOf` selects from saved forecast revisions within the retention window. History uses the recorded line version known at the selected revision. Score comparisons assume the listed games are eligible and report that assumption. A verified Doubtful or Out designation yields zero FPTS and zero beat probability for that game. The threshold parameters are comma-separated inclusive (`>=`) lists; defaults are `20,22,25,30` for FPTS and `25,30` for minutes. FPTS thresholds may be negative or fractional; minutes thresholds must be finite and non-negative. Values are validated (NaN/infinite, empty tokens and negative minutes reject with HTTP 400/CLI error), duplicates are removed in input order, and at most 50 thresholds are allowed per family. Omitting them keeps the defaults and does not alter existing comparison behavior. CLI equivalents are `--fpts-thresholds` and `--minutes-thresholds` on `projections`, `player-lookup`, and `player-history`.
+ 
+-Weekly Lock-In comparisons preserve `week`, `scope`, `dependence`, `selectedGameIds`, `missingGameIds`, `pBeatsScoreIfPlaysSelectedGames`, and per-game odds while adding `weeklyBestIfPlays` (`p10`, `p25`, `p50`, `p75`, `p90`) and `pathModelVersion`. Empty or unavailable selected sets yield `null` weekly-best quantiles and weekly probability; a single usable game inherits that game's conditional draw distribution and exact beat probability. The default uses `weekly-lockin-independent-1` and `dependence: "independent_played_game_draws"`. The experimental shared-role challenger (`weekly-lockin-shared-role-1`, `dependence: "shared_role_weekly_paths"`) preserves each game's marginal while coupling games through one shared role/workload Gaussian-copula factor (rho 0.40); it is available only for replay/evaluation and does not change the default.
++Weekly Lock-In comparisons preserve `week`, `scope`, `dependence`, `selectedGameIds`, `missingGameIds`, `pBeatsScoreIfPlaysSelectedGames`, and per-game odds while adding `weeklyBestIfPlays` (`p10`, `p25`, `p50`, `p75`, `p90`) and `pathModelVersion`. Empty or unavailable selected sets yield `null` weekly-best quantiles and weekly probability; a single usable game inherits that game's conditional draw distribution and exact beat probability. The default uses `weekly-lockin-independent-2` (exact product empirical CDF, no Monte Carlo sampling, `probabilityMethod: "exact_empirical_cdf"`) and `dependence: "independent_played_game_draws"`; single-game weeks preserve linear type-7 marginal quantiles while multi-game weeks use `max_empirical_cdf_left_inverse`. Saved `weekly-lockin-independent-1` decisions retain immutable Monte Carlo odds and are graded as issued. The experimental shared-role challenger (`weekly-lockin-shared-role-1`, `dependence: "shared_role_weekly_paths"`) preserves each game's marginal while coupling games through one shared role/workload Gaussian-copula factor (rho 0.40); it is available only for replay/evaluation and does not change the default.
+ 
+ History adds `weeklyHighs.byQualifyingGames` buckets `one`, `two`, and `threePlus` (each with nullable `median` and `weeks`), per-week `scheduledGames`, `playedGames`, and `qualifyingGames` where available (with `scheduleVerified` and `scheduleSource`), `floorSensitivity` rules (`default`, `percent50`, `percent70`, `fixed10`, `fixed15`, `fixed20`), `restrictionExclusions`, and `scheduleCoverage`. Timestamped `minutes_cap`/`minutes_restriction` role events known by the selected revision exclude affected appearances from qualification and are marked on game rows with `minutesRestricted` and `restriction`. `roleComparison.recent` uses the last 8 played appearances and `roleComparison.prior` the immediately preceding 20, with no overlap and the selected revision cutoff; each window reports sample sizes, minutes, starts, status-known and missing-starter counts, minutes-weighted FPTS per 36 (also `fptsPer36`), and explicit `coverage`/`missingCoverage` reasons. `pooledPrior` and `observedVersusPooled` report cohort-versus-league prior rates and observed exposure/attempt weighting (240 exposure for rates, 250 attempts for conversion); older snapshots reconstruct the pooled catalog read-only from their point-in-time rows.
+ 
+@@ -89,6 +89,8 @@
+ 
+ Task 6 ships contract-shaped regression fixtures under `fantasy_projections/fixtures/task6/`: `schedule.json` (verified boundaries, a one-game week, a cross-week postponement, and an unknown tipoff), `decisions.json` (task 4 decision fields plus saved odds and an unresolved final), and `predeclared_criteria.json` (frozen eligible cohort, dates, coverage, and gate margins). `player_outputs.load_schedule_fixture(path)` loads the schedule for pure history calls, or pass the path to `service.player_history(..., schedule=path)`; `weekly.decisions_fixture(path)` loads the decision fixture.
+ 
++Exact independent weekly probability (`weekly-lockin-independent-2`, `probabilityMethod: "exact_empirical_cdf"`) replaces the finite Monte Carlo independent weekly path. For eligible played games with empirical draws, let `F_i(s) = count(draw <= s) / N`; the strict weekly beat probability is `P(max draw > s) = 1 - product_i F_i(s)` using a stable log product and exact 0/1 endpoints in `O(n log n)` time, with no Monte Carlo sampling in the default independent path (for example draws `[10,20,20,30]` and `[20,40]` at `20` give `1 - (.75 * .5) = 0.625`). Single-game weeks inherit the marginal beat probability and preserve historical linear type-7 `weeklyBestIfPlays` quantiles (`weeklyBestQuantileConvention: "linear_type7_marginal"`); multi-game weeks compute exact weekly maximum quantiles as the lower generalized inverse of the product empirical CDF on the sorted union of available score support (`max_empirical_cdf_left_inverse`, smallest support value with `F_max(x) >= p`, rounded to 2 decimals). The experimental shared-role challenger (`weekly-lockin-shared-role-1`) keeps its seeded Gaussian-copula simulation and separate gate unchanged. Existing saved decision odds/distributions remain immutable: decisions issued before the version bump keep `weekly-lockin-independent-1` and are graded against their original saved probability, while newly recorded decisions use `weekly-lockin-independent-2` and expose `savedProbabilityPathVersion`/`probabilityMethod` in finalization evidence.
++
+ The shared-role weekly-path replay is standalone and opens the supplied database read-only. Run it on a temporary copy of the saved database:
+ 
+ ```sh
+--- a/usage.md
++++ b/usage.md
+@@ -56,7 +56,7 @@
+ 
+ - **Game projections.** Report the `projectedFpts.p50` median and `p25`–`p75` middle-50% range in the league's fantasy points. Include the opponent, upcoming tipoff in the user's timezone, and the official status when relevant. `assumes_playing` means the forecast is conditional on play. `official_status_zero` means an official Doubtful or Out status triggered a zero and zero beat odds. `null`, an empty list, or an unresolved player means report the applicable coverage gap.
+ - **Schedule and weeks.** Snapshots expose `scheduleVersion`; forecast games expose `tipoff`, `weekAssignmentSource` and `weekAssignmentVerified`. Treat weeks from unverified/provisional or `nba_schedule_week` fallback sources as unverified, and do not describe them as verified Sleeper matchup weeks. Older snapshots preserve their saved week/date and default missing new fields to `saved_snapshot_week`/`false`. `weekCounts` distinguishes `teamScheduledOneGame` (one scheduled team game), `singleQualifyingAppearance` (one qualifying appearance in a longer schedule, still tentative) and `oneEligibleGameRemaining` (one usable forecast left). With one usable forecast, the weekly Lock-In beat probability equals that game's conditional `pBeatsScoreIfPlays`; extra scheduled games do not change an individual game's forecast.
+-- **Lock-In.** Use `pBeatsScoreIfPlays` for a single game and `pBeatsScoreIfPlaysSelectedGames` for the chance of at least one strictly better score across the selected games. Ties fail to beat the score. The default weekly probability (`pathModelVersion: "weekly-lockin-independent-1"`, `dependence: "independent_played_game_draws"`) assumes eligible played games are independent and the selected games are played; also report `weeklyBestIfPlays` quantiles (`p10`–`p90`) for the best remaining score. A single usable game inherits that game's conditional score distribution and exact beat probability; an empty or unavailable game set returns `null` weekly-best quantiles and weekly probability. The shared-role model (`weekly-lockin-shared-role-1`, `dependence: "shared_role_weekly_paths"`) is experimental replay-only after failing its predeclared holdout gate and is not the default. State the threshold and included games, flag any `missingGameIds`, convert probabilities from 0–1 to percentages, and use Sleeper to verify eligibility and deadlines.
++- **Lock-In.** Use `pBeatsScoreIfPlays` for a single game and `pBeatsScoreIfPlaysSelectedGames` for the chance of at least one strictly better score across the selected games. Ties fail to beat the score. The default weekly probability (`pathModelVersion: "weekly-lockin-independent-2"`, `dependence: "independent_played_game_draws"`, exact product empirical CDF with no Monte Carlo sampling) assumes eligible played games are independent and the selected games are played; also report `weeklyBestIfPlays` quantiles (`p10`–`p90`) for the best remaining score (single-game weeks preserve linear type-7 marginal quantiles; multi-game weeks use `max_empirical_cdf_left_inverse`). A single usable game inherits that game's conditional score distribution and exact beat probability; an empty or unavailable game set returns `null` weekly-best quantiles and weekly probability. Legacy saved `weekly-lockin-independent-1` decisions keep and grade their original saved probability. See the exact weekly probability bullet below for the formula and version distinction. The shared-role model (`weekly-lockin-shared-role-1`, `dependence: "shared_role_weekly_paths"`) is experimental replay-only after failing its predeclared holdout gate and is not the default. State the threshold and included games, flag any `missingGameIds`, convert probabilities from 0–1 to percentages, and use Sleeper to verify eligibility and deadlines.
+ - **Threshold attainment.** Forecast games include `thresholdStats` (`version: "threshold-stats-1"`) with full-game conditional `P(FPTS >= threshold)` and `P(minutes >= threshold)` from the same final weighted/resampled simulated lines and league scoring that produce `projectedFpts`/`minutesIfPlays`: report inclusive attainment separately from strict Lock-In `FPTS > scoreToBeat`. Example: draws `[20,22,22,25]` give `P(FPTS >= 22) = .75` but strict `P(FPTS > 22) = .25`; minutes `[10,25,30]` give `P(minutes >= 25) = 2/3`; one draw yields exact 0/1. `fpts`/`minutes` families expose `thresholds` (`threshold`, `operator: ">="`, `hits`, `probability`/`rate`, `draws`/`sampleSize`, `available`, `source`), `p10`–`p90`/`quantiles`, `probabilityBasis`, and `coverage`/`coverageReason`; top-level includes `scoringVersion`, `modelVersion`, `issuedAt`, `fixedThresholds`, `draws`, `source`, and compact `distributionEvidence`. Official Doubtful/Out forecasts (`official_status_zero`) have deterministic zero FPTS (probability 1 for thresholds `<= 0`, 0 above; top-level `draws: 0`, deterministic entries `draws`/`sampleSize` 1) while minutes thresholds are `null` with `OFFICIAL_STATUS_ZERO_MINUTES_UNAVAILABLE` and coverage `partial`. Unavailable forecasts return explicit `FORECAST_UNAVAILABLE`/`UNKNOWN_FORECAST_BASIS` nulls, not zeros. If saved draws exist, custom thresholds are recomputed exactly from them; if draws are missing/expired, only stored fixed thresholds are returned (`source: "stored_fixed_thresholds"`, `fixedThresholdEvidenceOnly: true`) and custom/missing thresholds are `null` with explicit expiry/coverage labels (`DRAWS_EXPIRED_FIXED_THRESHOLD_EVIDENCE_ONLY`, `THRESHOLD_NOT_IN_STORED_FIXED_EVIDENCE_DRAWS_EXPIRED`, `MINUTES_DRAWS_NOT_SAVED`, `MINUTES_DRAWS_NOT_SAVED_OR_EXPIRED`, `FORECAST_THRESHOLD_EVIDENCE_UNAVAILABLE`). Never estimate exact probabilities from published quantiles or present an expired/unavailable gap as zero.
+ - **Scorecard.** The persistent scorecard reports accuracy after finals arrive, using the same strict `FPTS > scoreToBeat` rule, with beat Brier and reliability, CRPS, 50%/80% coverage and width, lead-time buckets and week-block bootstrap intervals. It excludes official status-zero forecasts and non-appearances, and assumes the player is eligible. Grading resolves the actual game date/week and effective tipoff from stored schedule revisions, recalculates lead from the saved `issuedAt`, and excludes forecasts issued at or after the resolved tipoff; a scheduled-time fallback is reported as unverified timing, and an unresolved postponement/reschedule is excluded as `unverifiedTimingExcluded`. Compact pre-tip revisions are persisted before snapshots expire, including excluded status revisions and their issue times; `minimumLeadHours` selects the latest revision meeting the cutoff and then applies its status exclusion, and latest-status selection across rescheduled dates happens before `from`/`to` date filters. Pending inputs survive until a final arrives. Threshold grids freeze at the earliest forecast cutoff using only historical box-score versions known by then, resolving earlier rows through `appearance_revisions` so later corrections do not rewrite a reconstructed grid; roster grading uses only resolved NBA player IDs. `matchedComparisons` searches retained eligible revisions with a bounded sorted lead-window algorithm (not a Cartesian product) to compare model versions at the same issue origin or within 24 hours of lead time (preferring a common origin), reporting normalized UTC selected origin times, `cases` with selected revisions, min/max lead times and lead spreads, window, matched counts and exclusion reasons/counts; `matchedComparisonCoverage` reports these per scoring configuration including zero-match/single-model diagnostics; individual model summaries keep the latest eligible revision. `recordCount: 0` means no forecast has both a saved pre-tip revision and a verified final yet. Scorecard full-draw retention is off by default; if an operator opts in, old full draws expire after the configured post-tipoff window (`scorecard` reports `expiredDrawInputs`, `drawsComplete` and `drawsStatus: "partial_draws_expired"`). Compact metadata, retained quantiles/grades, fixed-threshold scorecard metrics, inclusive attainment reliability from preserved compact threshold evidence (legacy rows without evidence report `evidence_unavailable` rather than a zero probability), and frozen threshold grid evidence remain readable; `evaluate` reports `expiredDraws` plus explicit versioned arrays `expiredDrawByScoringModel`/`coverageByScoringModel` (league, roster, scoringVersion, modelVersion and sample/draw statuses) and `brierByScoringModel` under `customThreshold`; convenience fields such as `expiredDrawByModel`, `expiredDrawModels`, `customThreshold.brierByModel` and `customThreshold.brier` are populated only when unambiguous (single scoring version; `brier` also requires one model and one scoring version), otherwise they are `null` with a `*Status` marker and `summaryStatus: "unavailable_ambiguous_scoring_versions"` so distinct scores/counts are never pooled. Expired draws with retained compact empirical distribution evidence still grade exactly (`metricsStatus: "available"`, `thresholdBrierStatus: "available"`, `histogramEvaluatedRevisions`, with `drawsComplete: false` and expiry counts kept explicit); legacy rows without compact evidence report `thresholdBrier: null`, `thresholdBrierStatus: "FORECAST_REVISION_EXPIRED"`, `drawsComplete: false` and `sampleStatus: "partial_draws_expired"` or `"draws_expired"`, and fully expired legacy models remain visible in versioned coverage/expiry arrays. `customThreshold` reports `status: "available"` when the requested score can be evaluated from retained draws or exact compact evidence (`brier` is filled only when exactly one model and one scoring version are evaluated; otherwise use `brierByModel`/`brierByScoringModel`), or `status: "FORECAST_REVISION_EXPIRED"`, `evaluable: false` and `brier: null` when expired draws without evidence or ambiguous scoring versions prevent a complete custom-threshold score. Evaluation, scorecard and backtest model summaries include an `attainment` object (`operator: ">="`, `fpts`/`minutes` families with per-threshold `n`, `hits`, `observedRate`, `meanPredicted`, `brier`, `ece`, reliability bins, `adequateSample`, and `status` of `available`, `sparse`, `insufficient_observations` or `evidence_unavailable`; minimum reliable sample 30) alongside strict beat metrics without changing Lock-In odds. Never present `thresholdBrier: null` with an expired status as a valid zero or silently recomputed score. Pending Lock-In decision revisions/snapshots are protected when task-4 tables are present; if an exact snapshot has rolled out of the 24-revision window, report the explicit `FORECAST_REVISION_EXPIRED` revision gap and its `issuedAt` while noting the original decision log remains readable.
+ - **Role and form.** New player-lookup revisions include an optional `form` object; older `asOf` revisions omit it. Treat playing time (`role.minutes`), opportunity/production rates (`role.opportunities`), persistent efficiency (`efficiency`), and latest-game surprise (`latestGame`) as separate evidence with their own intervals and coverage flags—never combine them into one form score. Check `periods` for baseline/evidence dates, played games, starts, minutes, DNPs, and exposure; check `coverage.status` and `coverage.reasons` for thin inputs (for example, assists/rebounds are production rates rather than verified chances). `role.minutes` reports state probabilities (`reduced`, `typical`, `expanded`), expected/predictive minutes, change interval, and `suspectedChangeDate` when supported. `latestGame` compares the last game with a pregame baseline using point-in-time pregame parameters and expected pace: minutes/attempts tails first, then conversion (`pAtLeastObserved`, `midTailProbability`) given actual attempts (which can change with realized attempts), count tails given actual exposure, and FPTS tail. `scenarios` are conditional on the player appearing and date-filtered lookups return only scenarios for the selected forecast game IDs: compare `priorRoleBaselineConversion`, `currentRoleBaselineConversion`, and `currentRoleUpdatedEfficiency` using `projectedFpts` median and P25–P75 under the same opponent, pace, overtime, and status assumptions. The updated-efficiency scenario substitutes updated conversion only for shot types that pass their own gate (check `updatedEfficiencyGate.shotTypes` and `updatedShotTypes`) and is `null` unless `updatedEfficiencyGate.included` is true; official Doubtful/Out (`official_status_zero`) yields zero scenarios. Form signals are explanation-only and do not change default forecasts or Lock-In odds.
+@@ -66,6 +66,8 @@
+ 
+ Task 6 regression fixtures are at `fantasy_projections/fixtures/task6/schedule.json`, `decisions.json`, and the frozen `predeclared_criteria.json`. To reproduce the weekly-path gate on a temporary database copy, run `python3 -m fantasy_projections.weekly_validation --db /tmp/opencode/task6-.../db.sqlite3 --league 1411448359499075584`. In the integrated workspace the replay uses stored Task 5 schedule/boundary revisions when present (otherwise provisional saved-schedule grouping), treats unverified/synthetic boundaries as unverified, and summarizes real Task 4 decisions read-only; the predeclared criteria hash and gate are unchanged. Results, limitations, and handoff details are recorded in [Task 6 weekly player outputs](implementation/task-6-weekly-player-outputs-20261219-125311.md).
+ 
++- **Exact weekly probability and quantiles.** The current default independent weekly path is `weekly-lockin-independent-2` (`probabilityMethod: "exact_empirical_cdf"`): for eligible played games `F_i(s) = count(draw <= s) / N` and strict `P(max draw > s) = 1 - product_i F_i(s)` with stable log-product handling and exact endpoints (no Monte Carlo sampling; `[10,20,20,30]` and `[20,40]` at `20` give `0.625`; ties never beat). Single-game weeks inherit the marginal exact probability and historical linear type-7 quantiles (`weeklyBestQuantileConvention: "linear_type7_marginal"`); multi-game weeks report exact weekly maximum quantiles from the product empirical CDF on the sorted union support using the lower generalized inverse convention (`max_empirical_cdf_left_inverse`, rounded to 2 decimals). Read `pathModelVersion` on each comparison/saved decision: legacy `weekly-lockin-independent-1` decisions retain their original saved Monte Carlo probability/distributions and are graded as issued, while new comparisons and decisions use `weekly-lockin-independent-2`; report the saved path version and never substitute recomputed exact odds for a saved decision's grade. The shared-role challenger (`weekly-lockin-shared-role-1`) keeps its seeded simulation and separate gate unchanged.
++
+ ## Local CLI fallback
+ 
+ Run from `fantasy-projections/`. Commands emit JSON on standard output and can read the saved database with the server stopped.

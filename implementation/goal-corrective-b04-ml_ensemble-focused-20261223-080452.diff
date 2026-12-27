@@ -1,0 +1,111 @@
+--- a/fantasy_projections/ml_ensemble.py
++++ b/fantasy_projections/ml_ensemble.py
+@@ -4184,7 +4184,8 @@
+ def _select_lambda_by_earlier_folds(fold_terms, lambda_scale, *,
+                                     component_ids,
+                                     lambda_multipliers=LAMBDA_MULTIPLIERS,
+-                                    optimizer_method="slsqp"):
++                                    optimizer_method="slsqp",
++                                    lambda_scale_by_fold=None):
+     component_ids = [str(cid) for cid in component_ids]
+     if not component_ids or len(set(component_ids)) != len(component_ids):
+         raise ValueError("lambda selection requires unique component_ids")
+@@ -4208,6 +4209,22 @@
+                 f"folds overlap: {previous} validationEnd "
+                 f"{prev_info['validationEnd']} >= {current} validationStart "
+                 f"{curr_info['validationStart']}")
++    fold_scale_map = None
++    if lambda_scale_by_fold is not None:
++        if not isinstance(lambda_scale_by_fold, dict):
++            raise ValueError(
++                "lambda_scale_by_fold must map validation fold -> earlier-only scale")
++        fold_scale_map = {}
++        for key, value in lambda_scale_by_fold.items():
++            try:
++                numeric = float(value)
++            except (TypeError, ValueError):
++                raise ValueError(
++                    f"lambda_scale_by_fold[{key!r}] must be positive and finite")
++            if not math.isfinite(numeric) or numeric <= 0:
++                raise ValueError(
++                    f"lambda_scale_by_fold[{key!r}] must be positive and finite")
++            fold_scale_map[str(key)] = numeric
+     selected_multiplier = float(lambda_multipliers[0])
+     candidate_rows = {float(mult): {
+         "multiplier": float(mult), "lambda": float(mult) * float(lambda_scale),
+@@ -4220,10 +4237,23 @@
+         training_labels = labels[:labels.index(validation_label)]
+         if not training_labels:
+             continue
++        if fold_scale_map is not None:
++            # B04: a data-dependent lambda scale for each expanding validation
++            # fold must be derived only from that fold's earlier training
++            # inputs, never from the validation fold's own targets or future
++            # folds.
++            if str(validation_label) not in fold_scale_map:
++                raise ValueError(
++                    "lambda_scale_by_fold missing scale for validation fold "
++                    f"{validation_label!r}; validation-fold targets cannot "
++                    "supply the tuning scale")
++            fold_lambda_scale = fold_scale_map[str(validation_label)]
++        else:
++            fold_lambda_scale = float(lambda_scale)
+         A_train, B_train, train_weight = _combine_weighted_A_B(
+             [fold_terms[label] for label in training_labels])
+         for mult in lambda_multipliers:
+-            lam = float(mult) * float(lambda_scale)
++            lam = float(mult) * float(fold_lambda_scale)
+             solution = optimize_from_ab(
+                 A_train, B_train, lam, method=optimizer_method)
+             weights = solution["weights"]
+@@ -4236,6 +4266,12 @@
+             row["folds"].append({
+                 "validationFold": str(validation_label),
+                 "trainingFolds": [str(item) for item in training_labels],
++                "lambdaScale": float(fold_lambda_scale),
++                "lambda": float(lam),
++                "scaleTrainingFolds": [str(item) for item in training_labels],
++                "scaleSource": (
++                    "earlier_training_folds_only" if fold_scale_map is not None
++                    else "global_lambda_scale"),
+                 "weights": {cid: float(weights[i])
+                             for i, cid in enumerate(component_ids)},
+                 "validationCrpsMean": float(val_crps),
+@@ -4254,6 +4290,11 @@
+             raise ValueError("no validation case weights for lambda selection")
+         row["validationCrpsMean"] = (
+             row["weightedValidationSum"] / row["validationWeightSum"])
++        if fold_scale_map is not None:
++            row["foldLambdaScales"] = {
++                str(label): float(fold_scale_map[str(label)])
++                for label in validation_fold_labels
++                if str(label) in fold_scale_map}
+         candidates.append(row)
+     best_value = min(item["validationCrpsMean"] for item in candidates)
+     tolerance = 1e-6 * max(1.0, abs(best_value))
+@@ -4261,9 +4302,16 @@
+             if abs(item["validationCrpsMean"] - best_value) <= tolerance]
+     chosen = min(tied, key=lambda item: float(item["multiplier"]))
+     selected_multiplier = float(chosen["multiplier"])
+-    return {
++    result = {
+         "lambdaMultipliers": [float(mult) for mult in lambda_multipliers],
+         "lambdaScale": float(lambda_scale),
++        "lambdaScaleByValidationFold": (
++            {str(label): float(fold_scale_map[str(label)])
++             for label in validation_fold_labels}
++            if fold_scale_map is not None else None),
++        "lambdaScaleSource": (
++            "per_validation_fold_earlier_training_inputs_only"
++            if fold_scale_map is not None else "global_lambda_scale"),
+         "candidates": candidates,
+         "selectedMultiplier": selected_multiplier,
+         "selectedLambda": float(selected_multiplier) * float(lambda_scale),
+@@ -4272,6 +4320,7 @@
+         "validationFolds": [str(item) for item in validation_fold_labels],
+         "trainingSchedule": "expanding chronological folds: fit on all earlier folds",
+     }
++    return result
+ 
+ 
+ def fit_ensemble_weights(

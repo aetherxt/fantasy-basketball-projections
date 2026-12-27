@@ -1,0 +1,309 @@
+{
+  "assignment": "C12",
+  "contractVersion": "c12-selection-gate-1",
+  "predeclarationVersion": "c12-selection-predeclaration-1",
+  "fitManifestVersion": "c12-fit-manifest-1",
+  "gateVersion": "c12-release-gate-1",
+  "classification": "synthetic_contract_only_not_real_evidence",
+  "baseline": {
+    "runStamp": "20261223-180348",
+    "baselineJsonSha256": "879c156bfafc122edc8ee0c9784ab0034d8c2c4bebced3009f99bb2388193522",
+    "baselineCalibrationSha256": "6a8fd9f3b4636e7414e40b8afa020de5f20ddda9673ddb80ecbaaca12b664b83",
+    "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987"
+  },
+  "producer": {
+    "module": "fantasy_projections/calibration.py",
+    "functions": {
+      "predeclare_selection": "Builds chronological training/development/release-check partition with stable case/game/outcome IDs, fit cutoffs, unchanged sample minima, scoring/model identity, seed rules, metric grid, tolerances and selection policy; returns predeclarationSha256.",
+      "choose_count_stats": "Development-block-only individual count-channel selection (CRPS >0.2% improvement; rare stl/blk also non-worsening hit-rate Brier). Returns selected stats and development metrics/reasons; never reads release-check outcomes.",
+      "fit_release": "Replays baseline/default and selected combined count-arm cases, selects count channels, combined arm, matchup/historicalWeight, CDF calibration and thresholds on training+development only, freezes candidate/reference configs and release predictions with fitManifest/manifestSha256, then evaluates one prespecified gate on later matched release-check cases. Failed gate returns default prior configuration; deployment CDF refit is separate and unclaimed.",
+      "fit": "Public single-config path with the same separated selection/freeze/gate/deployment-refit behavior for matchup/historicalWeight and CDF calibration (no count-arm selection)."
+    }
+  },
+  "selectionPolicy": {
+    "countStatSelection": "development block only; trial CRPS < 0.998 * baseline CRPS; rare stl/blk also trial Brier <= baseline Brier",
+    "combinedCountArm": "development block only; combined count-arm config CRPS <= and thresholdBrier <= no-count baseline selection config",
+    "matchupWeight": "development block only; proposed matchup/historicalWeight must improve CRPS by >=0.2% vs base",
+    "cdfCalibration": "fixed earlier split: map fitted on training labels only, assessed on development cases; frozen release map fitted on training+development; no validation/release label leakage in predictions",
+    "thresholds": "played-game actual FPTS quantiles .50/.75/.85/.90 from training dates only",
+    "releaseGate": "single prespecified component gate evaluated once on frozen candidate and default reference predictions on later matched release-check cases",
+    "fallback": "existing default prior configuration: no count channels, matchupEnabled=false, historicalWeight=0, calibrated=false, cdf=null"
+  },
+  "metricGrid": {
+    "thresholdQuantiles": [0.5, 0.75, 0.85, 0.9],
+    "primary": ["crps", "thresholdBrier"],
+    "diagnostic": ["medianMae", "iqrCoverage", "iqrMeanWidth"],
+    "beatOddsThresholdSource": "training-only scoreThresholds"
+  },
+  "sampleMinima": {
+    "training": 150,
+    "development": 65,
+    "releaseCheck": 65,
+    "unchanged": true
+  },
+  "tolerances": {
+    "countChannels": {
+      "crpsRatio": 1.0,
+      "rareBrierRatio": 1.0,
+      "rule": "existing count-stat holdout rule: CRPS <= baseline and rare stl/blk Brier <= baseline"
+    },
+    "combinedCountArm": {
+      "referenceCrpsRatio": 1.0,
+      "referenceThresholdBrierRatio": 1.0,
+      "rule": "existing combined count gate: candidate CRPS <= reference and thresholdBrier <= reference"
+    },
+    "matchupWeight": {
+      "referenceCrpsRatio": 1.01,
+      "referenceThresholdBrierRatio": 1.05,
+      "rule": "existing fit matchup/weight gate: 1.01 CRPS and 1.05 thresholdBrier tolerance vs default reference"
+    },
+    "cdfCalibration": {
+      "uncalibratedCrpsRatio": 1.02,
+      "iqrCoverageCloserToHalf": true,
+      "rule": "existing fit calibration gate: calibrated CRPS <= 1.02 * uncalibrated and |IQR coverage - 0.5| non-worsening"
+    }
+  },
+  "predeclarationFields": [
+    "version",
+    "selectionGateVersion",
+    "source",
+    "frozenBeforeOutcomes",
+    "historicalOpened",
+    "syntheticFixture",
+    "realEvidence",
+    "scoringVersion",
+    "modelVersion",
+    "through",
+    "splits.developmentStart",
+    "splits.releaseCheckStart",
+    "splits.training.caseCount/dateRange/cases",
+    "splits.development.caseCount/dateRange/cases",
+    "splits.releaseCheck.caseCount/dateRange/cases",
+    "fitCutoffs.trainingExclusiveEnd",
+    "fitCutoffs.developmentExclusiveEnd",
+    "fitCutoffs.selectionInformationCutoffExclusive",
+    "fitCutoffs.releaseCheckStart",
+    "fitCutoffs.deploymentRefitThrough",
+    "sampleMinima",
+    "seeds",
+    "metricGrid",
+    "tolerances",
+    "selectionPolicy",
+    "predeclarationSha256"
+  ],
+  "caseIdentityFields": [
+    "caseId",
+    "gameId",
+    "playerId",
+    "targetDate",
+    "predictionOrigin",
+    "outcomeId",
+    "labelStatus",
+    "scoringVersion",
+    "modelVersion"
+  ],
+  "fitManifestFields": [
+    "version",
+    "selectionGateVersion",
+    "gateVersion",
+    "predeclaration",
+    "predeclarationSha256",
+    "scoringVersion",
+    "modelVersion",
+    "through",
+    "fitCutoffs",
+    "sampleMinima",
+    "metricGrid",
+    "tolerances",
+    "selectionPolicy",
+    "candidateConfig",
+    "referenceConfig",
+    "scoreThresholds",
+    "selection",
+    "selectionFrozenPredictions",
+    "releaseCheckFrozenPredictions",
+    "frozenBeforeReleaseCheckEvaluation",
+    "releaseCheckOutcomesIncludedInManifest",
+    "manifestSha256"
+  ],
+  "resultFields": {
+    "topLevelPreserved": [
+      "modelVersion",
+      "through",
+      "method",
+      "calibrated",
+      "matchupEnabled",
+      "historicalWeight",
+      "scoreThresholds",
+      "scoreThresholdSource",
+      "cdf",
+      "proposed",
+      "trainCases",
+      "validationCases",
+      "holdoutCases",
+      "holdoutFrom",
+      "validation",
+      "holdout"
+    ],
+    "c12Additive": [
+      "countStats",
+      "boxScoreCountStats",
+      "countTrials",
+      "combinedCountSelection",
+      "combinedCountReleaseCheck",
+      "combinedCountHoldout",
+      "selectionGate",
+      "fitManifest",
+      "releaseCheck",
+      "deploymentRefit",
+      "legacyDiagnostics",
+      "replayProvenance"
+    ],
+    "selectionGate": [
+      "version",
+      "predeclarationVersion",
+      "selectionGateVersion",
+      "gateVersion",
+      "predeclaration",
+      "fitManifest",
+      "selection",
+      "candidateConfig",
+      "referenceConfig",
+      "releasedConfig",
+      "selectionUsesReleaseCheckOutcomes",
+      "candidateSelectionCompletedBeforeReleaseCheck",
+      "diagnosticCohorts"
+    ],
+    "releaseCheck": [
+      "role",
+      "selectionRole",
+      "releaseCheckRole",
+      "untouchedReleaseCheck",
+      "untouchedClaimSource",
+      "historicalRetrospective",
+      "syntheticFixture",
+      "realEvidence",
+      "evidenceClass",
+      "accuracyClaimStatus",
+      "independentPerformanceEstimate",
+      "gatePassed",
+      "gateStatus",
+      "failedReasons",
+      "rules",
+      "matchedCaseCount",
+      "matchedCaseIds",
+      "unmatchedCandidateCaseIds",
+      "dateRange",
+      "candidateMetrics",
+      "referenceMetrics",
+      "candidateRawMetrics",
+      "releasedMetrics",
+      "baselineMetrics",
+      "countChannelMetrics",
+      "candidateConfig",
+      "referenceConfig",
+      "releasedConfig",
+      "retainedDefault",
+      "frozenPredictionsPreserved",
+      "frozenPredictionDigestsSha256",
+      "frozenPredictionCaseCount",
+      "releaseCheckOutcomesUsedInSelection",
+      "releaseCheckOutcomesUsedInFrozenPredictions",
+      "deploymentRefitMetricsClaimed",
+      "scoringVersion",
+      "modelVersion",
+      "metricGrid",
+      "tolerances",
+      "fitCutoffs",
+      "manifestSha256",
+      "predeclarationSha256"
+    ],
+    "deploymentRefit": [
+      "version",
+      "performed",
+      "conditionalOnFixedSelectionPolicy",
+      "fitCutoff",
+      "policyFrozenManifestSha256",
+      "performanceClaim",
+      "releaseCheckMetricsDescribeDeploymentRefit",
+      "reason (when not performed)",
+      "casesUsed (when performed)",
+      "dateRange (when performed)",
+      "includesReleaseCheckOutcomes (when performed)",
+      "usesReleaseCheckOutcomes (when performed)",
+      "frozenSelectionMapSha256 (when performed)",
+      "deploymentCdfSha256 (when performed)",
+      "deploymentMapEqualsFrozenSelectionMap (when performed)",
+      "note"
+    ]
+  },
+  "gateRules": [
+    {
+      "rule": "countChannels",
+      "applicableWhen": "candidate boxScoreCountStats non-empty",
+      "check": "for every selected stat, release-check trial CRPS <= baseline CRPS and rare stl/blk Brier <= baseline Brier over >=65 matched cases"
+    },
+    {
+      "rule": "combinedCountArm",
+      "applicableWhen": "candidate countStats non-empty",
+      "check": "frozen candidate CRPS <= default reference CRPS and candidate thresholdBrier <= reference thresholdBrier"
+    },
+    {
+      "rule": "matchupWeight",
+      "applicableWhen": "candidate matchupEnabled or historicalWeight != 0",
+      "check": "candidate raw (uncalibrated) CRPS <= reference CRPS * 1.01 and thresholdBrier <= reference * 1.05"
+    },
+    {
+      "rule": "cdfCalibration",
+      "applicableWhen": "candidate calibrated true",
+      "check": "candidate calibrated CRPS <= candidate raw CRPS * 1.02 and |calibrated IQR coverage - .5| <= |raw IQR coverage - .5|"
+    },
+    {
+      "rule": "matchedReleaseCheckSample",
+      "applicableWhen": "always",
+      "check": "matched release-check case count >= MIN_HOLDOUT (65)"
+    },
+    {
+      "rule": "frozenPredictionIntegrity",
+      "applicableWhen": "when frozen prediction digest mismatch detected",
+      "check": "recomputed frozen prediction digests equal manifest digests"
+    }
+  ],
+  "rolesAndEvidence": {
+    "selectionRole": "training_plus_development_selection",
+    "releaseCheckRole": "later_matched_release_check of frozen candidate vs default reference",
+    "derivedWithinCallRelease": "historical_retrospective_diagnostic; untouchedReleaseCheck=false; no independent accuracy claim",
+    "callerPredeclaredFrozen": "predeclared_release_check only if caller supplies predeclaration frozen_before_outcomes=true; synthetic fixture remains synthetic_fixture_contract_only",
+    "syntheticFixture": "not_real_evidence_synthetic_fixture_only; independentPerformanceEstimate=false; never activation authority",
+    "deploymentRefit": "conditional_deployment_refit_after_release_gate; usesReleaseCheckOutcomes=true only when performed after gate; performanceClaim=none_requires_future_outcomes; release-check metrics describe frozen selection model only",
+    "falseClaimGuard": "Default derived/historical calls cannot be relabelled untouched; provisional/pending/excluded/unavailable and non-allowed legacy diagnostic cohorts are excluded from selection/gate and reported separately in selectionGate.diagnosticCohorts"
+  },
+  "consumerHandoff": {
+    "C14": "Read fitManifest.candidateConfig/referenceConfig/manifestSha256, releaseCheck.gatePassed/gateStatus/evidenceClass and deploymentRefit before any release/default pointer decision. Never treat synthetic_fixture_contract_only or historical_retrospective_diagnostic as independent real performance; keep inactive lead artifacts inactive and default prior retained on failed gate.",
+    "C05": "Use releaseCheck.role/selectionRole/historicalRetrospective/untouchedReleaseCheck/accuracyClaimStatus/realEvidence to label historical vs predeclared evidence; do not relabel already-opened blocks or legacy diagnostics as untouched; cite fitManifestSha256 and predeclarationSha256.",
+    "GateConsumers": "Read releaseCheck.rules, matchedCaseIds/matchedCaseCount, dateRange, candidateMetrics/referenceMetrics/candidateRawMetrics, countChannelMetrics, retainedDefault, scoringVersion, metricGrid and tolerances. Default prior configuration is retained on failed gate; do not search alternate subsets/thresholds/calibration on the same release block. Conditional deployment refit requires future outcomes for any performance claim.",
+    "C10a": "Reconcile C12 orchestration with C10a replay_cases_report authoritative/legacy/provisional/pending/excluded/unavailable cohorts and fitMetadata; C12 label filtering helper matches C10a _case_label_status/_case_allowed semantics. Ensure selection replay passes selection cutoff fit_information_cutoff and release block labels only open after manifest freeze.",
+    "C11": "Include manifestSha256/fitManifest/predeclarationSha256 and scoring/model/case identity in prefix cache provenance; cache reuse must not alias predeclaration or selected configuration.",
+    "C18": "Selection/release profiles use validated profile donors via replay_cases/make_profile; donor/profile digest provenance may be attached additively without changing gate tolerances/defaults.",
+    "C07": "Shared C12 fixture/contract/manifest files are synthetic-only and checksum-pinned in manifest/c12-*."
+  },
+  "fixtures": {
+    "directory": "fixtures/c12",
+    "classification": "synthetic_contract_only_not_real_evidence",
+    "conflicting-count-arm-cases.json": "739d24ac8475304f3fa24e1b6391eff9463f183b137253c79ae5d4dcb997948a",
+    "cdf-calibration-selection-cases.json": "46142ce7cfe4ac087adf080c9ac1c351d95cf4682e9b2f8829a5bee0c17282e5",
+    "README.md": "bfc2664ef20752f404bd0f0dbdb0391e4369a140250d9be4520254ec84e3f392"
+  },
+  "notRealEvidence": true,
+  "noActivation": true,
+  "preservedDefaults": [
+    "strict Lock-In FPTS > scoreToBeat",
+    "official Doubtful/Out zero",
+    "Sleeper bonuses",
+    "refresh on request",
+    "scorecard prune off by default",
+    "raw play-by-play temporary only",
+    "no auto-fit",
+    "experimental candidates inactive"
+  ]
+}

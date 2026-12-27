@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "part2-task5-predeclaration-1",
+  "task": "Part II task 5 — Boosted shooting volume and conversion heads",
+  "frozenAtUtc": "2026-12-20T11:02:14Z",
+  "status": "FROZEN_BEFORE_REAL_CANDIDATE_TUNING_AND_EVALUATION",
+  "trackCopy": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-p2-t5-20261220-073300",
+  "sharedDataset": {
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-p2-shared-20261220-073300/dataset/full_prepared",
+    "datasetVersion": "part2-task1-feature-dataset-1",
+    "featureVersion": "pit-ml-features-1",
+    "featureColumnsSha256": "f611dd0990e71aca77ea0bc86e6b3c210278b19075e5d95e17d3ab60972113ef",
+    "scoringVersionPrimary": "37f110a6426b573b",
+    "scoringVersionAlternate": "4effbd2a355f2e82",
+    "caseContractVersion": "part2-task1-shared-contract-1",
+    "exposureContractVersion": "shared-exposure-1",
+    "componentContractVersion": "shared-component-1",
+    "artifactContractVersion": "part2-task1-artifact-1"
+  },
+  "candidate": {
+    "module": "fantasy_projections/ml_shooting.py",
+    "candidateId": "boosted_shooting_heads",
+    "candidateVersion": "part2-task5-shooting-1",
+    "shootingVersion": "part2-task5-shooting-1",
+    "artifactVersion": "part2-task5-shooting-artifact-1",
+    "outputKind": "rescoreable_shooting_box_component",
+    "scope": "Shooting counts only (fga2/fga3/fta attempts, fg2/fg3/ft makes, derived fgm/fga/fg3m/fg3a/ftm/fta/pts); non-shooting fields are explicit zero placeholders for component-contract validation and are owned by task 6/task 7.",
+    "experimental": true,
+    "defaultForecastChanged": false
+  },
+  "dataUseAndSplits": {
+    "trainOnlyForPlayedModels": "verified played outcomes with positive minutes, valid nonnegative integer box score, makes <= attempts, and non-status-override cases; zero-exposure and status-override rows excluded and counted",
+    "trainingSplit": ["2025-10-21", "2026-04-12"],
+    "developmentSplit": ["2026-10-20", "2026-11-30"],
+    "reservedDiagnosticSplit": ["2026-12-01", "2026-12-15"],
+    "tuningFolds": [
+      {"fold": 5, "trainEnd": "2026-09-30", "validationStart": "2026-10-01", "validationEnd": "2026-10-28"},
+      {"fold": 6, "trainEnd": "2026-10-28", "validationStart": "2026-10-29", "validationEnd": "2026-11-30"}
+    ],
+    "selectionRule": "Hyperparameters, dispersion shapes/concentrations and role shrinkage are selected only on held-out predictions from shared development rolling folds 5 and 6 (pooled case-weight-weighted log score). Reserved diagnostic is diagnostic only and never used for tuning or model selection. Task 5 has no standalone promotion gate; the coherent combined candidate is evaluated in task 7.",
+    "weights": "shared caseWeight = 1/3 per origin (sum 1 per outcome); sample_weight for attempt heads = actual minutes * caseWeight; conversion class weights = makes * caseWeight (class 1) and (attempts - makes) * caseWeight (class 0)"
+  },
+  "algorithm": {
+    "attemptHeads": {
+      "model": "HistGradientBoostingRegressor(loss='poisson')",
+      "perShotTypes": ["fg2 (fga2 = fga - fg3a)", "fg3 (fg3a)", "ft (fta)"],
+      "target": "attempts / actual_minutes",
+      "sampleWeight": "actual_minutes * caseWeight",
+      "zeroExposure": "excluded",
+      "zeroAttempts": "retained",
+      "wholeTargetZeroFallback": "smoothed existing-rate feature (EW attempts per minute / rate36 / recent L8 rate36) with pooled training fallback then static positive prior",
+      "prediction": "positive clipped rate * sampled game exposure minutes from shared exposure contract (never actual target minutes, never a pace shock/extra pace adjustment)"
+    },
+    "conversionHeads": {
+      "model": "HistGradientBoostingClassifier(loss='log_loss')",
+      "perShotTypes": ["fg2 makes = fgm - fg3m", "fg3 makes = fg3m", "ft makes = ftm"],
+      "rows": "at most two rows per observation: class 1 weight makes*caseWeight, class 0 weight (attempts-makes)*caseWeight; skip zero-weight rows and zero attempts",
+      "oneClassOrThinFallback": "pooled Beta prior alpha [5.0, 3.5, 7.5] of pseudo-total 10 (existing simulator pool prior) combined with training weighted makes/attempts; explicit fallback flag",
+      "prediction": "clipped conversion probability in (0,1), Beta-Binomial mixture around p"
+    },
+    "initialHgbSettings": {
+      "learning_rate": 0.05,
+      "max_iter": 200,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 40,
+      "l2_regularization": 1.0,
+      "early_stopping": false,
+      "random_state": 20261220
+    },
+    "tuningGrid": [
+      {"max_leaf_nodes": 15, "min_samples_leaf": 40},
+      {"max_leaf_nodes": 31, "min_samples_leaf": 40},
+      {"max_leaf_nodes": 15, "min_samples_leaf": 80},
+      {"max_leaf_nodes": 31, "min_samples_leaf": 80}
+    ],
+    "tuningObjective": {
+      "attemptHeads": "pooled development count log score (Poisson log pmf of actual attempts at rate*predicted exposure; higher better) summed/weighted across three shot types",
+      "conversionHeads": "pooled development conversion Binomial log score (actual makes out of attempts at predicted p; higher better) summed/weighted across three shot types"
+    },
+    "dispersion": {
+      "countGrid": [2.0, 5.0, 10.0, 25.0, 100.0, "inf"],
+      "conversionGrid": [20.0, 50.0, 100.0, "inf"],
+      "countSelection": "held-out development count log score using Gamma-Poisson predictive pmf conditional on actual minutes for grading only; inf = Poisson; Poisson is preferred when weighted Pearson dispersion <= 1.0 (underdispersed) or at tie",
+      "conversionSelection": "held-out development Beta-Binomial log score; inf = Binomial; Binomial is preferred when weighted Pearson dispersion <= 1.0 or at tie",
+      "roleGroupShrinkage": "role groups with effective sample size < 100 or log-score gain over pooled shape < 0.005 nats per weighted case retain pooled shape; sparse stats with ESS < 100 shrink to cross-stat pooled shape",
+      "simulation": "finite shape: Gamma(shape, 1/shape) mean-1 multiplier per exposure, then Poisson(mean attempts * multiplier); finite concentration: Beta(p*kappa, (1-p)*kappa) then Binomial(attempts, probability); stable positive finite bounds"
+    },
+    "exactPointsIdentity": "pts = 2*fg2m + 3*fg3m + ftm = 2*(fg2m+fg3m) + fg3m + ftm = 2*fgm + fg3m + ftm; fga = fg2a+fg3a; fgm = fg2m+fg3m; fg3m <= fgm <= fga and makes <= attempts on all draws"
+  },
+  "baselines": {
+    "fullGameEw": "per-minute rate = ew_{attempt}_total / ew_minutes (fallback ew_{attempt}_rate36/36 then pooled training rate); conversion = ew_fg2_pct/ew_fg3_pct/ew_ft_pct (fallback L8 then pooled Beta prior)",
+    "fullGameRecentL8": "per-minute rate = hist_attempts_{attempt}_l8 / hist_minutes_total_l8 (fallback hist rate36 L8 then EW then pooled); conversion = hist_fg2_pct_l8/hist_fg3_pct_l8/hist_ft_pct_l8 (fallback EW then pooled)",
+    "quarterQ4Usage": "EW full-game per-shot rates scaled by shrunk ratio of case Q4 FGA/min to EW total FGA/min (weight quarter_games_available/(quarter_games_available+4)), fallback EW; conversion uses EW baseline (frozen feature schema has no per-shot quarter conversion columns)",
+    "pooledPrior": "training pooled weighted attempts per minute and Beta-prior conversion"
+  },
+  "metricsAndUncertainty": {
+    "headMetrics": ["weighted mean count log score (Poisson and selected Gamma-Poisson)", "weighted mean conversion log score (Binomial and selected Beta-Binomial)", "weighted count bias/MAE", "weighted conversion bias", "underdispersion Pearson diagnostics"],
+    "comparisonProtocol": "each head (fg2, fg3, ft volume and conversion separately) compared on the same matched played cases, outcome weights and conditional realized-minute grading exposure; predictions never consume realized target minutes",
+    "uncertainty": "paired week-block and date-block bootstrap (seed 20261220, 1000 replicates) of candidate-minus-baseline log-score differences; reserved diagnostic reported only as diagnostic"
+  },
+  "auditCasesRequired": [
+    "zero attempts retained for attempt heads and skipped for conversion",
+    "zero exposure excluded from training and rejected by shared exposure validator",
+    "all-zero attempt target fallback; all-one/all-zero conversion fallback",
+    "different minute exposures with similar per-minute rates",
+    "very small sample and sparse role shrinkage",
+    "known cap and overtime exposure preserved without generating minutes",
+    "impossible makes > attempts rejected/flagged",
+    "fractional scoring and bonus thresholds/scorer identities",
+    "reproducible deterministic nonnegative integer outcomes and point identities over thousands of draws",
+    "changing realized exposure affects training outcome/diagnostic only, never candidate prediction",
+    "predictions consume sampled exposure from shared exposure contract, not actual target minutes"
+  ],
+  "artifacts": {
+    "artifactDir": "artifacts/part2_task5_shooting/training_split",
+    "fixtureDir": "fantasy_projections/fixtures/part2_task5",
+    "fixtureCase": {
+      "caseId": "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103",
+      "exposureFile": "fantasy_projections/fixtures/part2_task1/exposure_fixture.json",
+      "drawCount": 320,
+      "seed": 4522045908389352833
+    }
+  }
+}

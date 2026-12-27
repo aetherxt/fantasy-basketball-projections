@@ -1,0 +1,236 @@
+{
+  "contractVersion": "pit-cutoff-1",
+  "fixtureVersion": "pit-cutoff-fixture-1",
+  "ownerAssignment": "A01a",
+  "generatedAtUtc": "2026-12-21T07:21:55Z",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "description": "Versioned shared point-in-time UTC cutoff, case/outcome identity, input availability and fit-artifact validation contract published by A01a for A01b/A01c and downstream consumer tracks. All values are synthetic contract fixtures, never real evidence or fitted models.",
+  "constants": {
+    "ORIGIN_VERSION": "origin-evidence-1",
+    "ARTIFACT_SCHEMA_VERSION": 1,
+    "KNOWN_FIT_KINDS": [
+      "calibration",
+      "form_hmm",
+      "role_priors",
+      "closing_model"
+    ],
+    "CUTOFF_CONTRACT_VERSION": "pit-cutoff-1",
+    "FIT_MANIFEST_VERSION": "pit-fit-manifest-1",
+    "FIT_MANIFEST_PLACEHOLDER_STATUS": "placeholder_non_point_in_time",
+    "FIT_TYPES": [
+      "retrospective_reconstruction",
+      "contemporaneous_saved_artifact"
+    ],
+    "FIT_ARTIFACT_ROLES": [
+      "component",
+      "calibration_transform",
+      "threshold_grid",
+      "feature_imputer",
+      "dispersion_reference",
+      "donor_reference",
+      "ensemble_weights",
+      "preprocessing"
+    ],
+    "PLACEHOLDER_FIT_CUTOFF_SENTINELS": [
+      "unspecified",
+      "unfitted",
+      "fixture_mock_no_training_split"
+    ],
+    "AUTHORITATIVE_INPUT_EVIDENCE_QUALITIES": [
+      "recorded_observation",
+      "verified_publication",
+      "verified_source_artifact"
+    ],
+    "INPUT_EVIDENCE_QUALITIES": [
+      "recorded_observation",
+      "verified_publication",
+      "verified_source_artifact",
+      "derived_conservative_bound",
+      "date_level_approximation",
+      "unknown"
+    ],
+    "ARTIFACT_CONTRACT_VERSION": "part2-task1-artifact-2",
+    "LEGACY_ARTIFACT_CONTRACT_VERSIONS": [
+      "part2-task1-artifact-1"
+    ],
+    "NOON_UTC_RULE": "at origins >=12:00 UTC games dated strictly before the UTC date are known; earlier origins only know games dated strictly before UTC date minus one day"
+  },
+  "schemas": {
+    "originVersion": "origin-evidence-1",
+    "canonicalIdentityFields": [
+      "origin",
+      "informationCutoff",
+      "targetDate",
+      "gameId",
+      "playerId",
+      "caseId",
+      "outcomeId"
+    ],
+    "normalizedInputProvenanceFields": [
+      "source",
+      "revisionId",
+      "availableAt",
+      "knownFrom",
+      "dateOnly",
+      "evidenceQuality",
+      "authoritative",
+      "diagnosticOnly",
+      "approximationLabels"
+    ],
+    "normalizedInputProvenanceOptionalFields": [
+      "subject",
+      "role",
+      "gameId",
+      "playerId",
+      "sourceUrl",
+      "note",
+      "cohortTag"
+    ],
+    "fitManifestRequiredFields": [
+      "fitManifestVersion",
+      "cutoffContractVersion",
+      "fitInformationCutoff",
+      "fitInformationCutoffBoundary",
+      "fitInformationCutoffSemantics",
+      "fitInformationCutoffDateOnly",
+      "fitInformationCutoffLatestIncludedDate",
+      "maxInputAvailability",
+      "maxInputAvailabilitySource",
+      "maxInputAvailabilityEvidenceQuality",
+      "trainingOutcomeIds",
+      "trainingOutcomeDateRange",
+      "modelVersion",
+      "calibrationVersion",
+      "preprocessingVersion",
+      "fitType",
+      "retrospective",
+      "executionTimestamp",
+      "inputs",
+      "authoritative"
+    ],
+    "fitManifestOptionalFields": [
+      "featureVersion",
+      "calibrationInformationCutoff",
+      "calibrationInformationCutoffBoundary",
+      "calibrationInformationCutoffSemantics",
+      "artifactCutoffs"
+    ],
+    "placeholderFitManifestFields": [
+      "fitManifestVersion",
+      "cutoffContractVersion",
+      "fitManifestStatus",
+      "fitManifestPlaceholderReason",
+      "fitInformationCutoff",
+      "fitInformationCutoffBoundary",
+      "fitInformationCutoffSemantics",
+      "fitInformationCutoffDateOnly",
+      "fitInformationCutoffLatestIncludedDate",
+      "maxInputAvailability",
+      "maxInputAvailabilitySource",
+      "maxInputAvailabilityEvidenceQuality",
+      "trainingOutcomeIds",
+      "trainingOutcomeDateRange",
+      "modelVersion",
+      "calibrationVersion",
+      "preprocessingVersion",
+      "fitType",
+      "retrospective",
+      "executionTimestamp",
+      "inputs",
+      "authoritative"
+    ],
+    "artifactEnvelopeFields": [
+      "artifactSchema",
+      "kind",
+      "version",
+      "modelVersion",
+      "scoringVersion",
+      "fitCutoff",
+      "fitCutoffSemantics",
+      "fitCutoffBoundary",
+      "fitManifest",
+      "availableAt",
+      "source",
+      "strictProspective",
+      "payload"
+    ],
+    "artifactManifestV2Fields": [
+      "artifactContractVersion",
+      "cutoffContractVersion",
+      "fitManifestVersion",
+      "candidateId",
+      "candidateVersion",
+      "featureVersion",
+      "trainingCutoff",
+      "trainingCutoffDateOnly",
+      "trainingCutoffBoundary",
+      "trainingCutoffSemantics",
+      "maxInputAvailability",
+      "maxInputAvailabilitySource",
+      "maxInputAvailabilityEvidenceQuality",
+      "trainingOutcomeIds",
+      "trainingOutcomeDateRange",
+      "modelVersion",
+      "calibrationVersion",
+      "preprocessingVersion",
+      "fitType",
+      "retrospective",
+      "executionTimestamp",
+      "fitManifest",
+      "availableAt",
+      "scoringVersion",
+      "sourceVersions",
+      "payloadFile",
+      "arrayFile",
+      "files",
+      "manifestSha256"
+    ]
+  },
+  "semantics": {
+    "origin": "origin is the UTC pregame information cutoff; canonicalized to an ISO-8601 UTC instant. informationCutoff is the same instant.",
+    "cutoffResolution": {
+      "dateOnly": {
+        "input": "YYYY-MM-DD inclusive date",
+        "value": "same date string",
+        "boundary": "next day 00:00:00+00:00 (exclusive upper bound)",
+        "semantics": "date_only_inclusive_end_of_utc_day",
+        "latestIncludedDate": "cutoff date",
+        "latestAllowedInputAvailability": "boundary minus 1 microsecond"
+      },
+      "timestamp": {
+        "input": "ISO-8601 timestamp with or without UTC offset/Z",
+        "value": "canonical UTC ISO-8601 instant",
+        "boundary": "same canonical UTC instant",
+        "semantics": "exact_timestamp_strictly_before_origin",
+        "latestIncludedDate": "UTC date of the instant",
+        "latestAllowedInputAvailability": "same canonical UTC instant"
+      },
+      "eligibility": "resolved boundary must be strictly earlier than origin; boundary == origin is ineligible; date-only same-day cutoff cannot qualify for a noon origin on that date."
+    },
+    "additionalConstraints": "targetDate requires latestIncludedDate < targetDate; evaluation_start/evaluationStart requires latestIncludedDate < block start; fold requires latestIncludedDate <= fold trainEnd and < fold validationStart and targetDate inside fold validationStart..validationEnd.",
+    "calibration": "both estimator/training cutoff and calibration artifact cutoff (calibrationCutoff / calibrationInformationCutoff / artifactCutoffs.calibration_transform) must pass all shared cutoff checks.",
+    "artifactRoles": "every fitted component, calibration transform, threshold grid, feature imputer, dispersion/donor/reference artifact, ensemble weight vector and preprocessing artifact carries a role cutoff strictly before origin.",
+    "fitManifest": "records fit information cutoff, max input availability, training outcome IDs and date range, model/calibration/preprocessing versions, fit type (retrospective_reconstruction vs contemporaneous_saved_artifact) and actual executionTimestamp; executionTimestamp is distinct from the simulated fit information cutoff and does not by itself block a retrospective reconstruction whose inputs are available before cutoff.",
+    "inputAvailability": "authoritative evidence needs recorded observation or independently verified publication/source artifact with explicit timestamp; date-only availability (input availableAt/knownFrom, artifact availableAt or fit manifest maxInputAvailability) resolves conservatively to the last representable instant of that UTC day, is labelled date_level_approximation/diagnostic/non-authoritative, and cannot qualify for an authoritative gate; unknown evidence is labelled and non-authoritative.",
+    "placeholder": "unspecified/unfitted/fixture_mock_no_training_split artifacts are explicit non-point-in-time placeholders: hash-verifiable load only, never valid point-in-time fit evidence and rejected by any origin-aware validation. They must not claim input availability, outcomes, inputs, calibration/artifact cutoffs, fit type or authoritative status.",
+    "legacyArtifacts": "artifact manifest contract part2-task1-artifact-1 is rejected on load and by validate_artifact_origin with a refit-and-re-export message; v2 is part2-task1-artifact-2.",
+    "repeatedLeadOrigins": "same outcomeId (targetDate|gameId|playerId) may have multiple lead origins; caseId includes origin so cases are distinct, and each origin must independently pass all cutoff/origin checks."
+  },
+  "ruleIds": {
+    "R1": "origin is UTC pregame information cutoff",
+    "R2": "date-only cutoff is inclusive through end of UTC day (next midnight exclusive boundary)",
+    "R3": "cutoff boundary must be strictly before origin; equality ineligible",
+    "R4": "UTC offsets are normalized before comparison",
+    "R5": "target-date, evaluation-start and fold constraints remain additional checks",
+    "R6": "both estimator and calibration cutoffs must strictly precede origin",
+    "R7": "fit manifest records cutoff, max input availability, outcome IDs/range, versions, fit type and separate execution timestamp",
+    "R8": "date-only input availability is conservative end-of-day approximation, non-authoritative",
+    "R9": "authoritative evidence requires recorded/verified timestamp",
+    "R10": "placeholder non-PIT manifests rejected by origin-aware validation",
+    "R11": "all artifact role cutoffs strictly precede origin",
+    "R12": "legacy artifact contract v1 rejected on load",
+    "R13": "repeated lead origins share outcome identity but have distinct case identity and are checked per origin",
+    "R14": "same outcome must not appear in both fit trainingOutcomeIds and evaluated outcome IDs"
+  }
+}

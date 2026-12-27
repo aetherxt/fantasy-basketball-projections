@@ -1,0 +1,115 @@
+{
+  "activationAllowed": false,
+  "assignment": "C19b",
+  "bindingSchema": {
+    "fitManifestHashKey": "countHeadTrainingBindingSha256",
+    "fitManifestKey": "countHeadTrainingBinding",
+    "fitManifestTopLevelFields": [
+      "evidenceDisposition",
+      "evidenceKind",
+      "syntheticOnly",
+      "notRealEvidence",
+      "diagnosticOnly",
+      "fixtureOnly",
+      "contractFixtureOnly",
+      "structuralValidationOnly",
+      "markerNames",
+      "blockerCodes",
+      "activationAllowed",
+      "defaultModelUnchanged",
+      "countHeadTrainingBinding",
+      "countHeadTrainingBindingSha256"
+    ],
+    "requiredCaseFields": [
+      "caseId",
+      "outcomeId",
+      "origin",
+      "targetDate",
+      "gameId",
+      "playerId",
+      "caseWeight",
+      "featureRowDigest",
+      "inputProvenanceDigest",
+      "caseUniverseDigest",
+      "outcomeDataDigest"
+    ]
+  },
+  "consumedContracts": {
+    "c01": {
+      "classifier": "ml_replay._classify_case_input",
+      "featureRowDigest": "ml_features.canonical_case_feature_row_digest (compat fallback only when C01 absent)",
+      "requiredSourcesDerivation": "C01 versioned feature source contract; submitted requiredInputSources never weakens requirements",
+      "validator": "ml_features.validate_case_input_provenance(case=case)"
+    },
+    "c02": {
+      "diagnosticModes": [
+        "production requested synthetic_fixture/diagnostic_fixture (explicit synthetic_only/CLI --synthetic-fixture)",
+        "internal validation_mode=contract_fixture structural validation only (never CLI)"
+      ],
+      "inspect": "inspect_evidence(document, requested_evidence_kind, validation_mode, source_verifier)",
+      "module": "ml_evidence_kind",
+      "productionRealMode": "fixture/diagnostic markers reject with synthetic_real_evidence_conflict; no markers without verified frozen source identity rejects with independently_verified_source_identity_required"
+    },
+    "c20": {
+      "rule": "C19b does not claim opportunity denominator authenticity; binding records opportunity fallback summary hash and hashes C20 consumed-input ledger fields when present alongside C01 case binding"
+    },
+    "c24": {
+      "rule": "explicit override/fallback scoring scope is non-authoritative; league/season/scoring version/hash mismatches reject",
+      "scopeFields": [
+        "leagueId",
+        "season",
+        "scoringVersion",
+        "scoringWeightsSha256",
+        "strictPointInTime",
+        "scoringMode"
+      ]
+    },
+    "c25": {
+      "rule": "selector checks snapshot cutoff equality and authoritative snapshot flag; C25 source-bound label snapshot producer remains authoritative owner; non-authoritative snapshots cannot enter strict selection"
+    }
+  },
+  "contractVersion": "c19b-count-training-case-eligibility-1",
+  "eligibilityRules": {
+    "diagnosticFixtureSelection": [
+      "explicit synthetic_only / validation_mode=contract_fixture / require_authoritative=False",
+      "hard invalid cases (identity/feature/universe/leakage/missing required source) still rejected",
+      "fixture-marked rows allowed but row.authoritative=false diagnosticOnly=true and fit manifest non-authoritative with non-authoritative evidence input"
+    ],
+    "predictionEvidence": [
+      "FoldCountHeadModel._validate_prediction_evidence validates canonical IDs, feature row hash, C01 provenance (case=case), fold/window, fit cutoff/outcome overlap, training binding, C24 scope, canonical classifier, C02 markers",
+      "authoritative artifact requires authoritative case classification, frozen featureRowDigest, no fixture markers, non-training case membership, non-fixture exposure",
+      "diagnostic fixture artifacts remain non-authoritative and require_authoritative load/bundle/predict claims reject"
+    ],
+    "strictAuthoritativeSelection": [
+      "canonical caseId/outcomeId and exact outcome record identity",
+      "featureVersion/vector/hash/featureRowDigest and optional frozen featureRow check",
+      "C01 source completeness/required source/identity checks with case context",
+      "independent origin-universe classification (missing/contradictory/retrospective universe -> case_universe_invalid)",
+      "C24 league/season/scoringVersion/scoringWeightsSha256 scope checks",
+      "snapshot fitInformationCutoff equals actual fold fit cutoff and snapshot not explicitly non-authoritative",
+      "outcome revision known at cutoff and authoritative count label evidence",
+      "C02 real evidence disposition with verified source_verifier required; fixture markers reject",
+      "duplicate caseId rejected; recomputed equal 1/eligible_origins per-outcome weights",
+      "no real row without origin opportunity authority even if source timestamps score label valid"
+    ]
+  },
+  "fixturePaths": {
+    "contract": "contract/c19b-count-training-case-eligibility-contract.json",
+    "fixture": "fixtures/c19b/c19b-count-eligibility-fixture.json",
+    "markdown": "contract/c19b-count-training-case-eligibility-contract.md",
+    "readme": "fixtures/c19b/README.md"
+  },
+  "notRealEvidence": true,
+  "publishedAtUtc": "2026-12-24T08:14:10Z",
+  "syntheticOnly": true,
+  "title": "Canonical count-head training and prediction case eligibility/evidence binding",
+  "versions": {
+    "bindingVersion": "goal-corrective-c19b-count-head-case-binding-1",
+    "evidenceKindValidatorVersion": "ml-evidence-kind-1 (delegated when C02 merged; standalone compatibility fallback in track)",
+    "evidenceValidationModes": [
+      "production",
+      "contract_fixture"
+    ],
+    "selectionContractVersion": "goal-corrective-c19b-count-case-eligibility-1"
+  }
+}

@@ -1,0 +1,85 @@
+{
+  "assignment": "B06",
+  "changedFiles": {
+    "fantasy_projections/__main__.py": {
+      "baselineSha256": "0cb00ff4be3d93f91e7d23bcf62597c23b3448835a8b2895b0d77de3215b5ffa",
+      "trackSha256": "bed7d1d220c908920862c9ae2253946b0aed1aafe00929433f638adca2aef12d"
+    },
+    "fantasy_projections/form_replay.py": {
+      "baselineSha256": "6306b696a8d1319443f94c9fb9954b553c5774f7032473cb90ec946bd9d55f33",
+      "trackSha256": "12448330ce58351593373fd202a92041fd4e43b2999fc943fde5ef4ac9f4d267"
+    },
+    "fantasy_projections/lock_in.py": {
+      "baselineSha256": "2073daf3f732250ded93113ee720e4aacaa1a6d02dc06b26827b435ca0c303a9",
+      "trackSha256": "e2e78369b69419386e877978785b72b1c74af65cd883cdd515998c3760875e7d"
+    },
+    "fantasy_projections/lock_in_migrations.py": {
+      "baselineSha256": "1467063f2e8e8a72d3f333583e7b92f31b682f136f7368f68ef0299fd62aac2c",
+      "trackSha256": "c7e549e8a9d9c192bcd51f647a6f2ec173932af470fd5f112d74b585a1765133"
+    },
+    "fantasy_projections/openapi.json": {
+      "baselineSha256": "3d26ce9526b6b532c3e832ddcbc9407365d68f9e8a1171afbdbe4bafa1608653",
+      "trackSha256": "c0318581773a3615fa3995ea3b6161f019ca63b9dab29f8520eb48799b452fac"
+    },
+    "fantasy_projections/prospective_sample.py": {
+      "baselineSha256": "c7fcf262644b507eb8185a1a4362d47d0cb2d74021f5c06f39747ec4bb071f8e",
+      "trackSha256": "1eafb5f76b694b44fec55ffa539a71e070ea58e7dc3abdb82dcd9f64931bc045"
+    },
+    "fantasy_projections/readiness.py": {
+      "baselineSha256": "17aea61c55e0e0937f71e32ee6269429d33351735d2e05f42497d67437e957df",
+      "trackSha256": "2264774daf2664977104d711f81fde455327a374b076890a85bd9a7af7f96e38"
+    },
+    "fantasy_projections/test_finalization_asof.py": {
+      "baselineSha256": "e281b002a08757733e2df206fed10363eabdf4d9ba7b1ac19b6be5f8a5635e1b",
+      "trackSha256": "633ce617433a1160478d0ef25192313677978dfef84467d49980c7dc35c449ff"
+    },
+    "fantasy_projections/test_lock_in_evidence.py": {
+      "baselineSha256": "c681145d9536d45791716a137964faebf22bfdc7bf81f30cc45ed73e5f042ef7",
+      "trackSha256": "a4304de5cb2577eed146f24f6d84c1840212f05f7ca2988597343fa6f83424c9"
+    },
+    "fantasy_projections/test_prospective_sample.py": {
+      "baselineSha256": "2f57b3b88424be81aae3310bf76703ccc0bc570c51e85d90209b57feb7a4fbd4",
+      "trackSha256": "1cbb7fb5175f613a495f6f41c84c460c969b1e4f0b9853095465fb0fabf729c2"
+    }
+  },
+  "createdUtc": "2026-12-23T06:52:14Z",
+  "fixtureManifest": {
+    "path": "manifest/b06-evidence-verification-manifest-20261223-063135.json",
+    "sha256": "23ec1cb07199130dbd803f340cb02ebe92f04e2ff4a4eb75aede3c9a90bc27a2"
+  },
+  "fixturesDir": "fixtures/b06/",
+  "handoff": {
+    "B05": "Require saved decision prospectiveSample.prospectiveCategory=independently_verified_contemporaneous, authoritativePreOutcomeEligible=true, evidenceRecordVerification.verifiedRecordIds non-empty, evidenceVerificationBlockers empty; use lock_in.decision_evidence_verification_disposition.",
+    "B07": "Consume lock_in.decision_evidence_verification_disposition/evidence fields; preserve claim/record times, append-only history and historical as-of payloads; later verified corrections append latest authoritative revision."
+  },
+  "manifestId": "b06-handoff",
+  "notRealEvidence": true,
+  "patch": {
+    "lines": 4491,
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/goal-corrective-b06-patch-20261223-065214.diff",
+    "sha256": "651d6581e42b5d9610f7516239074272e05e00615d07fac2b3dde472a9de8b25"
+  },
+  "report": {
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/goal-corrective-b06-decision-evidence-20261223-065214.md",
+    "sha256": "357c1736ae3487fd2e82b5477d60602d84ba472cc89d888573276d7257e23ba4"
+  },
+  "runStamp": "20261223-041941",
+  "sharedContract": {
+    "json": {
+      "path": "contract/b06-evidence-verification-contract.json",
+      "sha256": "6feab63bc4cda184e3dff9ee31d8ae2bc2a9059dbe686e92267345a2e65747e1"
+    },
+    "markdown": {
+      "path": "contract/b06-evidence-verification-contract.md",
+      "sha256": "3685a7fc9bd3fb3a825a2997c559224cf5505c6891ddb433cfd75504675d97a5"
+    }
+  },
+  "syntheticFixtureOnly": true,
+  "verification": {
+    "baselineDbSha256": "f98529d907c76bb13e90ce779d888662f7f18790eb7927477d831fdbcaeefff7",
+    "fullTrackSuite": "1076 run, 1070 pass, 7 skipped, 6 environmental test_ml_replay_runner PermissionError failures reproduced on baseline read-only fixture copy",
+    "mainDbSha256": "cf735fab082458ae36fab7c4fb4e422d3219eb929bae6722f10d113312b62d31",
+    "otherTargetTests": "131/131 test_projections; 29/29 test_readiness+test_grading_consumers",
+    "targetTests": "51/51 pass (test_lock_in_evidence, test_prospective_sample, test_finalization_asof)"
+  }
+}

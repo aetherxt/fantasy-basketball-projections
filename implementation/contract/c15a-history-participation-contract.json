@@ -1,0 +1,346 @@
+{
+  "assignment": "C15a",
+  "baseline": {
+    "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+    "mainDbRawSha256": "a5f342656247c9b13bef61624edf07a6d06453a551af69b5c4ab7b5f8128418e",
+    "planSha256": "4be4d68565b7d3b95990f45347c1b4dd916f9d2cb600454d2fe325997d0c9ac8",
+    "runStamp": "20261223-180348"
+  },
+  "compatibilityOutcomeMapping": {
+    "ambiguous_or_final_blocked": {
+      "outcome": "missing_outcome",
+      "participationStatus": "pending_missing_unknown",
+      "scoreStatus": "pending_missing_unknown"
+    },
+    "documented_dnp": {
+      "outcome": "verified_dnp",
+      "participationStatus": "verified_dnp",
+      "scoreStatus": "not_applicable"
+    },
+    "no_player_row": {
+      "outcome": "missing_final",
+      "participationStatus": "pending_missing_unknown",
+      "scoreStatus": "pending_missing_unknown"
+    },
+    "played_authoritative": {
+      "outcome": "played",
+      "participationStatus": "verified_played",
+      "scoreStatus": "authoritative"
+    },
+    "played_provisional": {
+      "outcome": "played",
+      "participationStatus": "verified_played",
+      "scoreStatus": "provisional"
+    },
+    "played_score_unavailable": {
+      "outcome": "played",
+      "participationStatus": "verified_played",
+      "scoreStatus": "unavailable"
+    },
+    "unknown_team_membership": {
+      "outcome": "unknown_team_membership",
+      "participationStatus": "pending_missing_unknown",
+      "scoreStatus": "pending_missing_unknown"
+    }
+  },
+  "consumerHandoff": {
+    "C09": "history_window._completion_state_for_history prefers final_resolution.completion_check_at and falls back to B02 final_coverage resolver; blocked/pending/unavailable/mismatched rows stay missing_outcome/pending_missing_unknown with null minutes/FPTS and exact completion provenance; future-only coverage state ignored for earlier snapshots.",
+    "C15b": "Consume history_window.classify_history_row on wider eligible cutoff rows (not just last N), entry_participation_status/entry_score_status/entry_sample_counts for attendance/minutes/per-stat samples and separate authoritative/provisional/combined cohorts, resolved _entries for shared selected IDs and verified schedule coverage; replace temporary scoreEvidenceGaps raw-path guard with evidence-aware weekly/role summaries, weeklyHighComplete/reason, provisional high diagnostics, single-game tentative separation, C17 restrictions and true rate denominators; partial box (missing fgm) must not raise or zero-fill.",
+    "C17": "Provide as-of verified role/restriction event revisions to service.player_history/history_window; later role/restriction corrections must not alter earlier participation/minutes/stat samples; C15b consumes same C17 events for weekly/role restrictions.",
+    "C18": "Use C15a evidence fields so unscoreable/provisional/DNP/pending/missing history rows are never complete forecast donor inputs or zero-filled; validate reconciled quarter/period donors independently."
+  },
+  "contractVersion": "c15a-history-participation-1",
+  "denominatorRules": [
+    "Inclusive FPTS threshold hits use only valid scored rows of that cohort; excluded unscorable/provisional/DNP counts are reported per threshold entry.",
+    "Verified DNPs and missing scores are excluded from FPTS and minutes metric denominators (never zero misses); they remain in team outcome counts and sample/evidence counters.",
+    "Minutes thresholds use all verified played minutes even where score is unavailable; minutesByScoreCohort exposes matching exposure.",
+    "FPTS per 36 uses only that score cohort's minutes: fptsPer36/authoritativeFptsPer36=authoritative FPTS/authoritative scored minutes*36; provisionalFptsPer36=provisional FPTS/provisional minutes*36; combinedFptsPer36=combined scored FPTS/scored minutes*36. Attendance totalMinutes includes unscorable minutes and is never the score denominator.",
+    "Valid zero-score played rows remain 0.0 observations; no observations report null quantiles/rate/fptsPer36, sampleSize=0, available=false with explicit reason."
+  ],
+  "entryFieldsAdditive": [
+    "participationStatus",
+    "scoreStatus",
+    "scoreAvailable",
+    "authoritativeFpts",
+    "provisionalFpts",
+    "scoringEvidenceStatus",
+    "scoringEvidenceReason",
+    "scoringVersion",
+    "boxScoreStatus",
+    "verifiedBoxFields",
+    "boxMissingFields",
+    "boxInvalidFields",
+    "missingScoringInputs",
+    "missingScoringInputsRequired",
+    "invalidScoringInputs",
+    "requiredScoringInputs",
+    "statusSourceCanonical",
+    "teamMembershipStatus",
+    "completionState",
+    "completionBlockKind",
+    "completionEligible",
+    "completionReason",
+    "completionMismatch",
+    "finalCoverage",
+    "playerFinalCoverage",
+    "coverageGaps",
+    "appearanceSource",
+    "participationEvidence",
+    "scoreEvidence"
+  ],
+  "entryPoints": {
+    "classify": "history_window.classify_history_row(row, weights)",
+    "history": "model.history(rows, weights, n, window, today, week_by_date, ...)",
+    "select": "history_window.resolve_history_window(rows, n=..., window=..., ...)",
+    "serviceApi": "service.player_history / GET /api/v1/leagues/{leagueId}/players/{nbaPlayerId}/history / CLI player-history --as-of",
+    "thresholds": "thresholds.history_statistics(rows, weights, n, window, ...)"
+  },
+  "finalCompletion": {
+    "baselineFallback": "final_coverage.FinalCoverageResolver.resolve normalized to C09 state taxonomy",
+    "behavior": "Blocked/pending/unavailable/mismatched rows stay missing_outcome/pending_missing_unknown with null minutes/FPTS and exact completionState/completionReason/completionMismatch/finalCoverage; never DNP or zero.",
+    "mismatchReasons": [
+      "coverage_appearance_revision_mismatch",
+      "coverage_appearance_status_mismatch",
+      "coverage_appearance_missing"
+    ],
+    "preferredHook": "final_resolution.completion_check_at(db, game, player, asOf) when C09 is present",
+    "states": [
+      "absent_legacy",
+      "complete",
+      "complete_legacy",
+      "complete_failed_refetch_fallback",
+      "pending_completion",
+      "pending_player_coverage",
+      "pending_other",
+      "stale",
+      "incomplete",
+      "failed",
+      "not_final",
+      "unverified",
+      "legacy_unverified"
+    ]
+  },
+  "fixtureFiles": [
+    "fixtures/c15a/README.md",
+    "fixtures/c15a/c15a_contract_fixture.json",
+    "fixtures/c15a/c15a_audit_repro_fixture.json",
+    "fixtures/c15a/c15a_fixture_probe.py"
+  ],
+  "limitations": [
+    "Main DB has no genuine final-coverage evidence for this fix; synthetic fixtures only, not real evidence/gates.",
+    "Legacy main candidate rows may lack discipline verification/partial box fields; C15a labels provisional/unavailable and does not substitute zero-discipline scores.",
+    "C15b wider weekly/role evidence-aware aggregation and C18 forecast input validation remain separate assignments; C15a only guards raw path crashes and publishes shared contract/fixtures."
+  ],
+  "metricDenominators": {
+    "attendance": {
+      "denominator": "played_appearances",
+      "rows": "verified played appearances"
+    },
+    "authoritativeFpts": {
+      "denominator": "authoritative_scored_appearances",
+      "rows": "verified played with authoritative score only; primary fpts"
+    },
+    "combinedFpts": {
+      "denominator": "scored_appearances_combined",
+      "rows": "authoritative+provisional scored rows; explicitly non-authoritative"
+    },
+    "minutes": {
+      "denominator": "verified_minutes_appearances",
+      "rows": "all verified played with known minutes including score-unavailable/provisional"
+    },
+    "provisionalFpts": {
+      "denominator": "provisional_scored_appearances",
+      "rows": "verified played with provisional score only; diagnostic provisionalFpts"
+    },
+    "teamGameOutcomes": {
+      "denominator": "verified_team_games_with_known_outcome",
+      "rows": "verified played + verified DNP in exact team window"
+    }
+  },
+  "modelHistoryFields": {
+    "compatibility": "Existing summary.denominators keys preserved; summary.fpts/fptsPer36 now authoritative cohort with matching minutes; provisional/combined are explicit.",
+    "gameAdditive": [
+      "participationStatus",
+      "scoreStatus",
+      "scoreAvailable",
+      "authoritativeFpts",
+      "provisionalFpts",
+      "boxScoreStatus",
+      "verifiedBoxFields",
+      "boxMissingFields",
+      "boxInvalidFields",
+      "missingScoringInputs",
+      "invalidScoringInputs",
+      "requiredScoringInputs",
+      "scoringVersion",
+      "scoringEvidenceStatus",
+      "scoringEvidenceReason",
+      "statusSourceCanonical",
+      "appearanceSource",
+      "teamMembershipStatus",
+      "completionState",
+      "completionBlockKind",
+      "completionEligible",
+      "completionReason",
+      "completionMismatch"
+    ],
+    "summaryAdditive": [
+      "minutesSampleSize",
+      "provisionalFpts",
+      "combinedFpts",
+      "boxScoreSampleCounts",
+      "fptsPer36",
+      "authoritativeFptsPer36",
+      "provisionalFptsPer36",
+      "combinedFptsPer36",
+      "fptsPer36Basis",
+      "authoritativeScoreSampleSize",
+      "provisionalScoreSampleSize",
+      "unscorableAppearanceCount",
+      "scoredSampleSize",
+      "authoritativeMinutes",
+      "provisionalMinutes",
+      "unscorableMinutes",
+      "scoredMinutes",
+      "authoritativeZeroAppearances",
+      "provisionalZeroAppearances",
+      "scoreCoverage",
+      "scoreCoverageReason",
+      "scoreEvidenceCoverage",
+      "scoreEvidenceCoverageReason",
+      "scoringVersion",
+      "sampleCounts",
+      "scoreDenominators"
+    ],
+    "widerGuard": "C15a classifies rows before wider raw weekly/role scoring and excludes unscoreable/non-participation rows with weeklyHighs.scoreEvidenceGaps/roleComparison.scoreEvidenceGaps/widerHistoryFeatures.scoreEvidenceGaps annotations; C15b replaces with evidence-aware wider aggregation."
+  },
+  "participationStatus": {
+    "enum": [
+      "verified_played",
+      "verified_dnp",
+      "pending_missing_unknown"
+    ],
+    "pending_missing_unknown": "Missing/blank/unrecognized status, missing/invalid/zero minutes with played status, contradictory provenance, missing final row, or blocked/pending/mismatched C09 final completion; never certified presence or DNP.",
+    "verified_dnp": "Documented nonappearance + no positive minutes + applicable C09 final coverage.",
+    "verified_played": "Documented played status + valid positive finite minutes + noncontradictory status/provenance + applicable C09 completion eligibility; missing/invalid score fields alone do not remove membership."
+  },
+  "realEvidence": {
+    "available": false,
+    "classification": "synthetic_contract_fixture_only_not_real_evidence",
+    "note": "All C15a tests/fixtures are synthetic temp-SQLite contract checks; no real final coverage, refresh, model activation or scoring/default change."
+  },
+  "sampleCounts": {
+    "fields": [
+      "selectedGames",
+      "playedAppearances",
+      "attendanceAppearances",
+      "minutesSampleSize",
+      "totalMinutes",
+      "authoritativeSampleSize",
+      "authoritativeScoredAppearances",
+      "provisionalSampleSize",
+      "provisionalScoredAppearances",
+      "scoredAppearances",
+      "scoredSampleSize",
+      "unscorablePlayedAppearances",
+      "unscorableSampleSize",
+      "authoritativeMinutes",
+      "provisionalMinutes",
+      "scoredMinutes",
+      "unscorableMinutes",
+      "authoritativeMinutesSampleSize",
+      "provisionalMinutesSampleSize",
+      "unscorableMinutesSampleSize",
+      "playedZeroAppearances",
+      "authoritativeZeroAppearances",
+      "provisionalZeroAppearances",
+      "verifiedDnp",
+      "missingFinal",
+      "missingOutcome",
+      "unknownTeamMembership"
+    ],
+    "helper": "history_window.entry_sample_counts(entries); entry_participation_status(entry); entry_score_status(entry); fpts_per36(fpts_total,minutes_total)"
+  },
+  "schemaMigration": {
+    "note": "Additive JSON response/entry fields only; no database table/column changes.",
+    "required": false
+  },
+  "scoreStatus": {
+    "authoritative": "Verified played with complete valid required scoring inputs for exact league weights and verified required discipline (or zero discipline weights); finite authoritativeFpts/fpts.",
+    "enum": [
+      "authoritative",
+      "provisional",
+      "unavailable",
+      "not_applicable",
+      "pending_missing_unknown"
+    ],
+    "not_applicable": "Verified DNP; fpts=null.",
+    "pending_missing_unknown": "Participation/final unknown; all metric fields null.",
+    "provisional": "Verified played with complete box line but unverified required discipline under exact league weights; finite provisionalFpts/fpts, provisionalScore=true, gradeAvailability=provisional_summary_only.",
+    "unavailable": "Verified played participation but required scoring inputs missing/invalid, canonical scoring line invalid, unsupported/invalid config or scorer failure; fpts=null, no zero fill; minutes/starter/usable box retained."
+  },
+  "selection": {
+    "appearances": "Last N rows selected by participationStatus==verified_played in chronological (date,gameId) order; authoritative score availability is not a membership filter; latest unscoreable played row is never replaced by an older scorable game.",
+    "historicalCutoff": "asOf/snapshot issuedAt binds appearance revision (knownFrom annotated in service._known_player_rows), team-game rows, schedule context and final completion; future-only coverage state (first available after cutoff) is treated as explicit legacy absence so later corrections/rows never leak.",
+    "sharedSelection": "history_window.resolve_history_window publishes selectedGameIds/selectedGameIdsChronological/selectedOutcomes/_entries/sampleCounts used by model.history, thresholds.history_statistics, service.player_history, HTTP and CLI.",
+    "teamGames": "Exact last N verified team-game set; DNP, missing final/outcome and unknown membership rows stay and are never replaced by older played games."
+  },
+  "thresholdStatsFields": {
+    "cohorts": {
+      "combinedFpts": "explicitly non-authoritative combined scored",
+      "fpts": "authoritative primary",
+      "minutes": "all verified played minutes",
+      "minutesByScoreCohort": "authoritative/provisional/unscorable exposure",
+      "provisionalFpts": "diagnostic provisional"
+    },
+    "thresholdEntryAdditive": [
+      "attendanceSampleSize",
+      "authoritativeSampleSize",
+      "provisionalSampleSize",
+      "unscorableSampleSize",
+      "excludedProvisional",
+      "excludedUnscorable",
+      "verifiedDnpSampleSize",
+      "excludedVerifiedDnp",
+      "missingFinalSampleSize",
+      "missingOutcomeSampleSize",
+      "unknownMembershipSampleSize",
+      "teamGameSampleSize",
+      "teamGameDenominator",
+      "appearanceDenominator",
+      "authoritative",
+      "diagnosticOnly",
+      "reason"
+    ],
+    "topLevelAdditive": [
+      "sampleCounts",
+      "scoreCohorts",
+      "authoritativeWindow",
+      "evidenceCounts additions",
+      "provisionalWindow sampleSize/minutes additions"
+    ],
+    "windowAdditive": [
+      "authoritativeSampleSize",
+      "provisionalSampleSize",
+      "unscorablePlayedAppearances",
+      "scoredAppearances",
+      "minutesSampleSize",
+      "totalMinutes",
+      "authoritativeMinutes",
+      "provisionalMinutes",
+      "unscorableMinutes",
+      "scoredMinutes",
+      "sampleCounts",
+      "scoreCoverage",
+      "scoreCoverageReason",
+      "scoreEvidenceCoverage",
+      "scoreEvidenceCoverageReason",
+      "scoringVersion"
+    ],
+    "windows": [
+      "appearanceWindow",
+      "teamGameWindow"
+    ]
+  },
+  "title": "Separate actual appearance membership, scorable outcomes and metric denominators"
+}

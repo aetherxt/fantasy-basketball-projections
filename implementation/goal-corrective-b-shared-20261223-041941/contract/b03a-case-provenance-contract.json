@@ -1,0 +1,231 @@
+{
+  "assignment": "B03a",
+  "baselineRunStamp": "20261223-041941",
+  "canonicalCaseManifest": {
+    "caseRowOptional": [
+      "inputProvenanceAuthoritative",
+      "inputProvenanceDigest",
+      "inputProvenanceSha256",
+      "inputProvenanceStatus",
+      "originUniverse"
+    ],
+    "caseRowRequired": [
+      "caseId",
+      "outcomeId",
+      "origin",
+      "targetDate",
+      "gameId",
+      "playerId",
+      "team",
+      "opponent",
+      "leagueId",
+      "scoringVersion",
+      "featureVersion",
+      "originVersion",
+      "split",
+      "evaluationSplit",
+      "correctedSplit",
+      "fold",
+      "foldInfo",
+      "weekBlock",
+      "caseWeight",
+      "caseUniverse",
+      "inputProvenance",
+      "sourceObservations",
+      "sourceObservationDigest",
+      "outcome",
+      "primarySplitMembership",
+      "caseSha256"
+    ],
+    "countsRequired": [
+      "caseCount",
+      "outcomeCount",
+      "primaryMembershipCaseCount",
+      "nonPrimaryCaseCount",
+      "bySplit",
+      "byCorrectedSplit",
+      "byFold",
+      "byScoringVersion",
+      "byLeague"
+    ],
+    "hashRule": "Set caseManifestSha256 and immutability.generatedManifestSha256 to null, compute sha256 of canonical JSON of the complete manifest, then set both fields to the digest. splitManifestSha256 must equal the bound corrected split manifest's immutability.generatedManifestSha256.",
+    "membershipRules": [
+      "Exact caseId membership equality with exported canonical package cases; no duplicate/omitted/substituted rows and exact counts.",
+      "Every case row caseId/outcomeId recomputed from origin/targetDate/gameId/playerId; row caseSha256, caseIdsSha256, membershipSha256, casesSha256 and generated manifest hashes recomputed.",
+      "Each case inputProvenance must independently pass canonical authoritative validation with expected identity; caseUniverse must independently pass authoritative origin-universe eligibility; sourceObservations must equal canonical provenance inputs.",
+      "Exact cross-check against corrected splitManifest membership entries per correctedSplit (eligible primary rows), split outcomeIds, rolling fold validation membership and per-fold canonical fold windows.",
+      "Case fold/foldInfo, evaluationSplit, correctedSplit, caseWeight, team/opponent, origin/game/player/scoring/outcome revision/status and full canonical input provenance must equal the frozen case manifest."
+    ],
+    "outcomeNullNonPrimaryAllowed": "Scheduled origin-universe opportunities with no observed outcome may be frozen as non-primary rows with outcome=null and primarySplitMembership=false; primary rows still require outcome revisionId/status/playedVerified.",
+    "outcomeSnapshotRequired": [
+      "outcomeId",
+      "targetDate",
+      "gameId",
+      "playerId",
+      "status",
+      "playedVerified",
+      "revisionId",
+      "revisionKnownFrom",
+      "revisionAvailableAt",
+      "outcomeRevisionVersion",
+      "revisionContractVersion",
+      "authoritative",
+      "diagnosticOnly"
+    ],
+    "pregameOpportunityMembershipValidation": "When pregameOpportunityMembership is present its entries caseIds, counts.caseCount and caseIdsSha256 must equal the frozen case membership; pregameInputProvenanceSha256 must agree with pregameOpportunityMembership.inputProvenanceSha256.",
+    "requiredTopLevel": [
+      "caseManifestVersion",
+      "datasetVersion",
+      "featureVersion",
+      "featureColumnsSha256",
+      "revisionContractVersion",
+      "inputProvenanceVersion",
+      "caseUniverseVersion",
+      "originUniverseVersion",
+      "splitManifestVersion",
+      "splitManifestSha256",
+      "scoringVersion",
+      "leagueId",
+      "counts",
+      "caseIds",
+      "caseIdsSha256",
+      "membershipSha256",
+      "casesSha256",
+      "cases",
+      "immutability"
+    ]
+  },
+  "caseClassification": {
+    "authoritativeRule": "category=authoritative only when canonical input provenance is authoritative AND the origin-universe record independently qualifies: targetIdentificationSource=origin_known_player_game_universe, originIdentityCertified/originMatchupCertified true, forecastOpportunity=true, retrospectiveMatchedCohort=false, diagnosticRetrospective=false, authoritativeTeamClaimEligible/authoritativeMatchupClaimEligible/authoritativeActivationEligible=true, cohort=origin_known_authoritative_matchup, version matches CASE_UNIVERSE_VERSION, no contradictory caseUniverse/coverage/teamResolution flags.",
+    "ineligibleUniverse": "forecastOpportunity=false or authoritativeActivationEligible=false fails authoritative gate even with valid authoritative input timestamps.",
+    "outputs": [
+      "category",
+      "eligibleAuthoritative",
+      "eligibleDiagnostic",
+      "inputEligibleAuthoritative",
+      "universeEligibleAuthoritative",
+      "inputReasons",
+      "universeReasons",
+      "rejectionReasons",
+      "inputCategory",
+      "universeCategory",
+      "validation",
+      "universeValidation"
+    ],
+    "retrospectiveDiagnostics": "Outcome-derived/retrospective target cases and missing-universe cases are diagnostic_non_authoritative at most (eligibleAuthoritative=false) and never enter release/authoritative membership; independent input/universe rejection reasons are reported."
+  },
+  "contractVersion": "b03a-case-provenance-binding-1",
+  "fixtures": {
+    "canonicalCaseManifestExample": "manifest/b03a-canonical-case-manifest-example.json",
+    "correctedSplitManifestExample": "manifest/b03a-corrected-split-manifest-example.json",
+    "provenanceExamples": "fixtures/b03a/provenance_contract_examples.json",
+    "realPackageBindingFixture": "fixtures/b03a/real_package_binding_contract_fixture.json"
+  },
+  "legacySyntheticPath": {
+    "behavior": "Retains legacy/synthetic lightweight validation and explicit diagnostic/fixture path; summary sets diagnosticFixturePath=true, realEvidenceBound=false, authoritativeEligible=false; synthetic markers in a real-evidence package fail synthetic_real_evidence_conflict.",
+    "when": "evidenceKind not in realEvidenceKinds and no real evidence markers"
+  },
+  "realEnsemblePackageBinding": {
+    "componentCaseBindingRequired": [
+      "inputProvenance",
+      "caseUniverse",
+      "sourceObservations",
+      "outcome(revisionId,status,playedVerified,...)",
+      "origin/targetDate/gameId/playerId/caseId/outcomeId",
+      "split/evaluationSplit/fold/caseWeight"
+    ],
+    "evidenceKinds": [
+      "real",
+      "observed_real",
+      "genuine_real"
+    ],
+    "exportedObservedSubsetRule": "Exported component cases must equal exactly the frozen caseManifest rows with an observed outcome mapping; non-primary outcome=null scheduled opportunities remain frozen in the manifest/pregameOpportunityMembership/outcome attachment manifest and are neither required nor allowed as unbound package membership.",
+    "optionalComponentCaseBinding": [
+      "originUniverse",
+      "team",
+      "opponent",
+      "outcomeRevisionVersion",
+      "revisionContractVersion",
+      "correctedSplit"
+    ],
+    "preFitBlockers": "Real packages missing or tampering with any required binding raise EnsembleEvidenceError before component fit/evaluation; ml_ensemble_a10b.run_package_pipeline propagates the typed error and populated preFitReport for validated packages.",
+    "rejectionCodes": [
+      "missing_corrected_dataset_manifest",
+      "missing_case_manifest",
+      "stale_split_manifest",
+      "split_manifest_mismatch",
+      "split_manifest_hash_mismatch",
+      "missing_split_membership",
+      "stale_case_manifest",
+      "legacy_case_manifest",
+      "case_manifest_hash_mismatch",
+      "case_manifest_duplicate_case",
+      "case_manifest_count_mismatch",
+      "case_manifest_membership_mismatch",
+      "case_manifest_identity_mismatch",
+      "case_manifest_fold_mismatch",
+      "case_manifest_split_mismatch",
+      "case_manifest_weight_mismatch",
+      "case_manifest_outcome_mismatch",
+      "case_manifest_universe_mismatch",
+      "case_manifest_provenance_mismatch",
+      "case_manifest_source_observation_mismatch",
+      "case_universe_ineligible",
+      "case_provenance_invalid",
+      "case_input_leakage",
+      "case_provenance_mismatch",
+      "missing_case_input_provenance",
+      "missing_case_universe",
+      "synthetic_real_evidence_conflict"
+    ],
+    "requiredFields": [
+      "splitManifest",
+      "caseManifest"
+    ],
+    "validationOutputs": [
+      "realEvidenceBound",
+      "realEvidenceBindingRequired",
+      "diagnosticFixturePath",
+      "authoritativeEligible",
+      "caseManifest",
+      "splitManifest",
+      "caseEvidence[caseId].inputProvenanceDigest/caseUniverseDigest/sourceObservationDigest/outcomeRevisionId/outcomeStatus/caseManifestCaseSha256",
+      "cohort.cases[].inputProvenance/caseUniverse/sourceObservations"
+    ]
+  },
+  "recomputedProvenance": {
+    "requiredEntryContract": "InputProvenance.requiredInputSources lists sources that must have recorded entries; omission yields missing_required_input_source. Missing optional sources are represented explicitly in sources map statuses and case missingnessFlags.",
+    "rules": [
+      "Normalize every recorded input from its raw source/revisionId/availableAt/knownFrom/evidenceQuality/dateOnly facts via replay_origin.normalize_input_provenance; never trust caller aggregate or per-entry authoritative/diagnosticOnly flags.",
+      "Date-only availability resolves conservatively to end-of-day UTC, evidenceQuality=date_level_approximation, authoritative=false, diagnosticOnly=true; aggregate authoritative/diagnostic flags are recomputed from actual entries.",
+      "Nested aggregate component counts, componentRevisionIdsSha256, min/max availability, missing component counts, worst quality and aggregate authority are recomputed and compared with supplied values.",
+      "Strictly validate availableAt and fit artifact cutoffs (fitInformationCutoff/fitCutoff) with replay_origin.validate_information_cutoff (< origin) on every input and component; equal/future timestamps are leakage.",
+      "Reject empty/malformed inputs, missing source or revision identity, duplicate/conflicting sources or revisions, duplicate/conflicting component revisions, source-map conflicts, missing requiredInputSources, identity/origin mismatches, and caller aggregates/maxima/digests that disagree with canonical recomputation.",
+      "Supplied maxInputAvailability, maxInputAvailabilitySource, maxInputAvailabilityEvidenceQuality, worstInputEvidenceQuality, missingTimestampSources, nonAuthoritativeSources, approximationLabels, revisionDigest, authoritative, diagnosticOnly and cohortTag are compared with canonical recomputation.",
+      "Optional advancedStats/opportunityFeatures missing with explicit disabled/unavailable status and documented feature missingness fallback are valid; claiming an optional feature observed without a recorded input or recording an input while claiming it missing is rejected.",
+      "Legacy/unsupported inputProvenanceVersion is reported with explicit legacy status and is never authoritative; diagnostics remain available where well-formed and non-leaky."
+    ]
+  },
+  "schemaConstants": {
+    "canonicalCaseManifestVersion": "pit-ml-case-manifest-1",
+    "caseUniverseVersion": "origin-only-case-universe-1",
+    "correctedDatasetVersion": "pit-ml-feature-dataset-2",
+    "correctedSplitManifestVersion": "pit-ml-split-manifest-2",
+    "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+    "featureVersion": "pit-ml-features-2",
+    "gradingFinalVersion": "pit-ml-grading-final-1",
+    "inputProvenanceVersion": "pit-ml-input-provenance-1",
+    "outcomeRevisionVersion": "pit-ml-outcome-revision-1",
+    "revisionContractVersion": "pit-ml-revision-contract-1"
+  },
+  "validatorApi": {
+    "buildCanonicalCaseManifest": "ml_replay.build_canonical_case_manifest(cases, outcomes, *, split_manifest=None, scoring_weights=None, scoring_version=None, league_id=None, evaluation_splits=None, generated_at_utc=None, source_metadata=None, require_authoritative_cases=False)",
+    "canonicalSourceObservations": "ml_features.canonical_source_observations(prov)",
+    "classifyCaseInput": "ml_replay._classify_case_input(case, *, origin=None, required_sources=None, allow_diagnostic=True)",
+    "loader": "ml_ensemble_evidence.load_ensemble_package(path, ...)",
+    "recomputeCaseInputProvenance": "ml_features.recompute_case_input_provenance(prov, *, origin=None, expected_identity=None, player_id=None, game_id=None, target_date=None, require_identity=False, required_sources=None, case=None, allow_legacy=True)",
+    "validateCaseInputProvenance": "ml_features.validate_case_input_provenance(prov, *, origin, require_authoritative=False, allow_diagnostic=True, raise_on_leakage=True, raise_on_non_authoritative=False, raise_on_inconsistency=False, expected_identity=None, player_id=None, game_id=None, target_date=None, require_identity=False, required_sources=None, case=None, allow_legacy=True)",
+    "validateCaseUniverse": "ml_features.validate_case_universe(case_or_universe, *, origin=None, player_id=None, game_id=None, target_date=None, require_authoritative=False, allow_diagnostic=True)",
+    "validateEnsemblePackage": "ml_ensemble_evidence.validate_ensemble_package(package, ...)"
+  }
+}

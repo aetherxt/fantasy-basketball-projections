@@ -1,0 +1,186 @@
+{
+  "currentRowsAfterMigration": [
+    [
+      "g_known",
+      "complete",
+      "2026-12-02T12:00:00+00:00"
+    ],
+    [
+      "g_unknown",
+      "complete",
+      null
+    ]
+  ],
+  "fixtureVersion": "b02-legacy-migration-1",
+  "gameRevisions": {
+    "g_known": [
+      {
+        "availability_basis": "legacy_declared_final_known_from",
+        "availability_known": 1,
+        "available_from": "2026-12-02T12:00:00+00:00",
+        "available_players": [
+          "p1"
+        ],
+        "available_until": null,
+        "change_details": {
+          "basis": "legacy_declared_final_known_from",
+          "legacy": true
+        },
+        "change_reason": "legacy_coverage_backfill",
+        "coverage_status": "complete",
+        "final_known_from": "2026-12-02T12:00:00+00:00",
+        "final_observed_at": "2026-12-04T12:00:00+00:00",
+        "final_revision": "rev1",
+        "final_source": "nba_final_box",
+        "legacy": 1,
+        "missing_players": [],
+        "payload_hash": "hash",
+        "required_players": [
+          "p1"
+        ],
+        "source": "nba_final_box",
+        "source_revision": "rev1",
+        "stale": 0,
+        "state_digest": "744c185e755bdfee622879962bfbe9c84a9f51e78ab4e7eed99df3d8bcba32e0",
+        "state_revision": "final_game_state:c7b2161f3f8d93ea",
+        "verified_final": 1
+      }
+    ],
+    "g_unknown": [
+      {
+        "availability_basis": "legacy_unknown",
+        "availability_known": 0,
+        "available_from": "2026-12-02T12:00:00+00:00",
+        "available_players": [],
+        "available_until": null,
+        "change_details": {
+          "basis": "legacy_unknown",
+          "legacy": true
+        },
+        "change_reason": "legacy_coverage_backfill",
+        "coverage_status": "complete",
+        "final_known_from": null,
+        "final_observed_at": null,
+        "final_revision": null,
+        "final_source": null,
+        "legacy": 1,
+        "missing_players": [],
+        "payload_hash": null,
+        "required_players": [],
+        "source": "legacy_coverage",
+        "source_revision": null,
+        "stale": 0,
+        "state_digest": "91a878de52c0799824640d76dd92032030173b943da61b26151a34779411487d",
+        "state_revision": "final_game_state:4e56f937017c6ad5",
+        "verified_final": 1
+      }
+    ]
+  },
+  "legacyCurrentRows": {
+    "g_known": {
+      "available_players": [
+        "p1"
+      ],
+      "coverage_status": "complete",
+      "final_known_from": "2026-12-02T12:00:00+00:00",
+      "final_observed_at": "2026-12-04T12:00:00+00:00",
+      "final_payload_hash": "hash",
+      "final_revision": "rev1",
+      "final_source": "nba_final_box",
+      "player": "p1 available=1 status_canonical=played result_state=verified_played box_complete=1 observed_at=2026-12-02T12:00:00+00:00",
+      "required_players": [
+        "p1"
+      ],
+      "updated_at": "2026-12-04T12:00:00+00:00",
+      "verified_final": 1
+    },
+    "g_unknown": {
+      "coverage_status": "complete",
+      "updated_at": "2026-12-02T12:00:00+00:00",
+      "verified_final": 1
+    }
+  },
+  "migration": {
+    "backfilled": {
+      "games": 2,
+      "players": 1,
+      "skippedGames": 0
+    },
+    "first": {
+      "applied": true,
+      "appliedAt": "2026-12-05T00:00:00+00:00",
+      "name": "b02_final_coverage_history",
+      "version": 2
+    },
+    "second": {
+      "applied": false,
+      "name": "b02_final_coverage_history",
+      "version": 2
+    }
+  },
+  "playerRevisions": {
+    "g_known:p1": [
+      {
+        "availability_basis": "legacy_declared_final_known_from",
+        "availability_known": 1,
+        "available": 1,
+        "available_from": "2026-12-02T12:00:00+00:00",
+        "available_until": null,
+        "box_complete": 1,
+        "change_details": {
+          "basis": "legacy_declared_final_known_from",
+          "legacy": true
+        },
+        "change_reason": "legacy_coverage_backfill",
+        "legacy": 1,
+        "payload_hash": "hash",
+        "player": "p1",
+        "result_state": "verified_played",
+        "source": "nba_final_box",
+        "source_revision": "rev1",
+        "state_digest": "8b86a3cb8549510fae59f9634c96d8bf97e9e5af8bd0888c0fa1b2aea09e2118",
+        "state_revision": "final_player_state:75f13fe832b96d9b",
+        "status_canonical": "played",
+        "unresolved_reason": null,
+        "verified_final": 1
+      }
+    ]
+  },
+  "repeatCounts": {
+    "game": 2,
+    "player": 1
+  },
+  "resolverExpectations": {
+    "g_known_dec1": {
+      "availabilityBasis": "legacy_declared_final_known_from",
+      "availabilityKnown": true,
+      "blocksScoring": true,
+      "finalKnownFrom": "2026-12-02T12:00:00+00:00",
+      "knownAtCutoff": false,
+      "legacy": true,
+      "reason": null,
+      "verifiedFinal": true
+    },
+    "g_known_dec3": {
+      "availabilityBasis": "legacy_declared_final_known_from",
+      "availabilityKnown": true,
+      "blocksScoring": false,
+      "finalKnownFrom": "2026-12-02T12:00:00+00:00",
+      "knownAtCutoff": true,
+      "legacy": true,
+      "reason": null,
+      "verifiedFinal": true
+    },
+    "g_unknown_dec3": {
+      "availabilityBasis": "legacy_unknown",
+      "availabilityKnown": false,
+      "blocksScoring": true,
+      "finalKnownFrom": null,
+      "knownAtCutoff": false,
+      "legacy": true,
+      "reason": null,
+      "verifiedFinal": true
+    }
+  },
+  "synthetic": true
+}

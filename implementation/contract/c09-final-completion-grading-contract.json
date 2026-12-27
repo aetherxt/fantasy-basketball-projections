@@ -1,0 +1,198 @@
+{
+  "assignment": "C09",
+  "baseline": {
+    "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+    "mainDbRawSha256": "a5f342656247c9b13bef61624edf07a6d06453a551af69b5c4ab7b5f8128418e",
+    "planSha256": "4be4d68565b7d3b95990f45347c1b4dd916f9d2cb600454d2fe325997d0c9ac8",
+    "runStamp": "20261223-180348"
+  },
+  "completionStates": {
+    "absent_legacy": {
+      "blockKind": "none",
+      "eligibleForGrading": true,
+      "legacyAbsent": true,
+      "legacyCoverage": true,
+      "reason": null,
+      "scorecardStatus": "gradable_legacy_appearance_only"
+    },
+    "complete": {
+      "blockKind": "none",
+      "eligibleForGrading": true,
+      "gradeAvailability": "from_classifier",
+      "reason": null,
+      "resultState": "from_classifier",
+      "scorecardStatus": "gradable"
+    },
+    "complete_failed_refetch_fallback": {
+      "blockKind": "none",
+      "eligibleForGrading": true,
+      "failedRefetchFallback": {
+        "applied": true,
+        "effectiveStateRevision": "earlier still-valid verified state revision",
+        "failedAttemptStateRevision": "selected failed state revision"
+      },
+      "reason": null,
+      "scorecardStatus": "gradable"
+    },
+    "complete_legacy": {
+      "blockKind": "none",
+      "eligibleForGrading": true,
+      "legacy": true,
+      "reason": null,
+      "scorecardStatus": "gradable"
+    },
+    "failed": {
+      "blockKind": "unavailable",
+      "eligibleForGrading": false,
+      "note": "only when no earlier verified state exists",
+      "reason": "verified_final_failed",
+      "scorecardStatus": "unavailable"
+    },
+    "incomplete": {
+      "blockKind": "unavailable",
+      "eligibleForGrading": false,
+      "reason": "verified_final_incomplete",
+      "scorecardStatus": "unavailable"
+    },
+    "legacy_unverified": {
+      "blockKind": "unavailable",
+      "eligibleForGrading": false,
+      "reason": "verified_final_legacy_unverified",
+      "scorecardStatus": "unavailable"
+    },
+    "not_final": {
+      "blockKind": "unavailable",
+      "eligibleForGrading": false,
+      "reason": "verified_final_not_complete",
+      "scorecardStatus": "unavailable"
+    },
+    "pending_completion": {
+      "blockKind": "pending",
+      "eligibleForGrading": false,
+      "gradeAvailability": "pending_missing_final",
+      "reason": "verified_completion_not_yet_observed",
+      "resultState": "missing_final",
+      "scorecardStatus": "pending"
+    },
+    "pending_other": {
+      "blockKind": "pending",
+      "eligibleForGrading": false,
+      "reason": "resolver completion reason",
+      "scorecardStatus": "pending"
+    },
+    "pending_player_coverage": {
+      "blockKind": "pending",
+      "eligibleForGrading": false,
+      "gradeAvailability": "pending_missing_final",
+      "reason": "verified_final_missing_player_status",
+      "resultState": "missing_final",
+      "scorecardStatus": "pending"
+    },
+    "stale": {
+      "auditStatus": "invalidated_completion_evidence",
+      "blockKind": "unavailable",
+      "eligibleForGrading": false,
+      "gradeAvailability": "unavailable_final_coverage",
+      "reason": "verified_final_stale",
+      "scorecardStatus": "unavailable"
+    },
+    "unverified": {
+      "blockKind": "unavailable",
+      "eligibleForGrading": false,
+      "reason": "verified_final_unverified",
+      "scorecardStatus": "unavailable"
+    }
+  },
+  "consumerHandoff": {
+    "C04": "Consume final_resolution.resolve_grading_evidence_at/completion_check_at for weekly event final/grade eligibility; exclude blocked/stale/mismatch/pending as non-authoritative; preserve exact grade revisions in event provenance.",
+    "C05": "Reuse the two-time contract (asOf evidence cutoff vs true execution recorded_at/evaluationExecutedAt), read-only historical view default, and completion_check_at for historical decision grading; do not rewrite lock_in result ordering or evidence attachments from C09.",
+    "C10a": "Use completion_check_at/completion_check hook + resolve_grading_evidence_at for label pending/completion eligibility; authoritative labels require eligibleForGrading and verified played/scoring evidence; completion-blocked labels stay pending, never backdated.",
+    "C13": "Bind lead-fit case final/completion eligibility through completion_check_at at exact fit cutoff; stale/incomplete/mismatch cases excluded with exact reason/revision; outcomeKnownAt and finalKnownFrom preserved.",
+    "C15a/C15b": "Use shared completion eligibility/appearance resolution for participation vs score availability; blocked/mismatched rows stay missing_outcome/pending with null minutes/FPTS and explicit completion provenance, never DNP/zero.",
+    "C16a/C16b/C16c": "Use resolve_grading_evidence_at / completion_check_at for replay label eligibility and score evidence; preserve pending/unavailable vs DNP vs provisional cohorts and exact cutoff state."
+  },
+  "contractVersion": "c09-final-completion-grading-1",
+  "entryPoints": {
+    "cliApi": "CLI evaluate/scorecard --as-of; HTTP GET evaluation/scorecard ?asOf= (timezone-qualified ISO)",
+    "completion_check_at": "final_resolution.completion_check_at(db, game_id, player_id, as_of, *, allow_failed_refetch_fallback=True) -> compact consumer hook (blocksScoring, eligibleForGrading, blockKind, completionState, reason, legacy, checked, verifiedFinal, finalKnownFrom/finalRevision/stateRevision, coverageStatus, playerCoverage, failedRefetchFallback)",
+    "resolve_completion_for_grading": "final_resolution.resolve_completion_for_grading(db, game_id, player_id, as_of, *, allow_failed_refetch_fallback=True) -> canonical completion state/reason/surfaceRevision/legacy/fallback labels",
+    "resolve_grading_evidence_at": "final_resolution.resolve_grading_evidence_at(db, *, game_ids=None, requested_game_id=None, resolved_game_id=None, player_id, as_of, scoring_weights=None, allow_failed_refetch_fallback=True, schedule_resolution=None) -> canonical requested/rescheduled game, as-of appearance revision, completion selection, coverage/appearance mismatch check, A17a classification and grade labels",
+    "scorecard": "scorecard.update_scorecard(..., now=None, as_of=None) persists completion-gated grades; scorecard.scorecard(..., as_of=None) and evaluation.evaluate(..., as_of=None) are read-only historical views by default"
+  },
+  "gradeLabelFields": [
+    "selectionVersion",
+    "requestedGameId",
+    "resolvedGameId",
+    "gameIds",
+    "matchedGameId",
+    "playerId",
+    "asOf",
+    "gradingAllowed",
+    "blockKind",
+    "reason",
+    "resultState",
+    "gradeAvailability",
+    "gradeStatus",
+    "scoringEvidenceStatus",
+    "scoringEvidenceReason",
+    "authoritativeFpts",
+    "provisionalFpts",
+    "computedFpts",
+    "completionState",
+    "completionReason",
+    "legacy",
+    "legacyAbsent",
+    "legacyCoverage",
+    "failedRefetchFallback",
+    "mismatch",
+    "verifiedCompletion",
+    "surfaceRevision",
+    "appearance"
+  ],
+  "invariants": [
+    "Never grade before completion when resolver blocksScoring=True; surface exact reason and state/final revision.",
+    "Explicit stale/incomplete/failed/disputed/unverified final coverage never grades; prior current grade moves to append-only audit history (invalidated_completion_evidence/unavailable_completion_evidence).",
+    "Failed later re-fetch keeps an earlier still-valid verified result via complete_failed_refetch_fallback.",
+    "Legacy absence of coverage table/row (or unobserved future non-final placeholder) uses valid existing appearance evidence with explicit legacy state.",
+    "No fabricated DNP or zero for pending/unknown/missing finals; DNP is excluded nonappearance only when verified.",
+    "Identical final re-fetch preserves grade history, result_known_from, result_hash and audit counts; identical retry is idempotent.",
+    "Coverage/appearance revision or status mismatch is pending with exact evidence, retried when reconciled.",
+    "Historical cutoff binds appearance revision, completion state and actual schedule identity; later corrections do not leak; reads are read-only.",
+    "Keep scoring weights, strict Lock-In FPTS > scoreToBeat, Sleeper bonuses, official Doubtful/Out zero, refresh-on-request, pruning off by default, raw PBP temp-only and inactive candidates unchanged."
+  ],
+  "limitations": [
+    "Main DB has 0 final coverage rows; real completion history behavior remains synthetic/fixture-proven until genuine official final/archive coverage is obtained through normal refresh.",
+    "Lock-In module is owned by C05; C09 publishes the shared contract and notes C05/C04 integration to apply the same explicit stale/disputed/mismatch eligibility distinction.",
+    "ML label ingestion modules (calibration/ml_replay/ml_features) are owned by C10a/C16/C25; C09 publishes completion_check_at/resolve_grading_evidence_at rather than duplicating source selection."
+  ],
+  "mismatchReasons": {
+    "coverage_appearance_missing": "verified player coverage says available but no appearance revision is observable at cutoff; pending with exact evidence",
+    "coverage_appearance_revision_mismatch": "appearance revision knownFrom is later than verified completion finalKnownFrom at the cutoff; pending/unavailable with exact appearance/final/state revisions; retry after reconciled completion",
+    "coverage_appearance_status_mismatch": "player coverage canonical status disagrees with appearance classification; pending with exact evidence"
+  },
+  "realEvidence": {
+    "available": false,
+    "classification": "synthetic_fixture_only_not_real_evidence",
+    "note": "All C09 tests/fixtures are synthetic temp-DB contract checks; no real final coverage rows exist on main (0 final coverage rows) and no candidate/default/scoring change was made."
+  },
+  "scorecardReportFields": [
+    "completionBlocked",
+    "completionBlockedByReason",
+    "completionBlockedRevisions",
+    "pendingCompletion",
+    "pendingCompletionByReason",
+    "pendingCompletionRevisions",
+    "evaluationCutoff",
+    "asOf",
+    "evaluationClock",
+    "evaluationExecutedAt",
+    "historicalView",
+    "readOnly"
+  ],
+  "times": {
+    "asOf": "Evaluation/evidence cutoff binding appearance revisions, B02 completion state and actual schedule revisions (inclusive availability). Defaults to actual evaluation clock.",
+    "executionTime": "True wall-clock recording time stored in record/audit recorded_at and returned evaluationExecutedAt/recordedAt; never backdated to asOf.",
+    "readOnlyHistoricalView": "scorecard/evaluate reads never write; historicalView=true and readOnly=true are reported with evaluationCutoff/asOf/evaluationClock."
+  },
+  "title": "Share verified final completion across scorecard, evaluation and Lock-In"
+}

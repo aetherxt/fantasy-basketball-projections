@@ -1,0 +1,32 @@
+# Player lookup for role changes, skill trends, and outlier games
+
+Add a **Role and form** section to player lookup. Its job is to answer two questions. What drove the recent fantasy scores? How much of that change is likely to carry into future games if the player appears? A player can gain a genuine role and have a hot shooting night in the same game, so show evidence for each explanation independently.
+
+## Model
+
+| Component | Evidence | First model to test |
+| --- | --- | --- |
+| Playing time | Starts, normal minutes, closing rotation, and dated lineup changes or minutes caps | A small hidden-state model for reduced, typical, and expanded minutes. Anchor state changes to verified role changes when available. Preserve the player's prior skill estimates after a trade or coach change and let the minutes estimate adapt separately. |
+| Opportunities while on court | Shot and free-throw attempt rates, playmaking opportunities, and share of available rebounds | Fast, shrunk rate estimates per on-court possession where verified, with per-minute rates as a fallback. Use separate role signals for scoring, playmaking, and rebounding. If plays are reconstructed from box scores alone, mark assists and rebounds as production rates rather than direct opportunity measures. |
+| Persistent efficiency | Makes given attempts and, where available, similar shot types or shot quality. Rebounds or assists given verified chances | Exposure-weighted Bayesian updates that move more slowly than minutes and opportunity. Start with a Beta–Binomial shooting model by shot type and the existing Gamma–Poisson count model where chances are unavailable. Pool thin samples toward the player's longer-run rate and a comparable role prior. |
+| Game-level variation | Unexpected shooting conversion, an unusual number of rare events, overtime, or a matchup with unusually many opportunities | Use the previous model's predictive distribution to measure how unusual the outcome was. Condition on realized opportunities when available. For example, assess the probability of seven or more makes given nine threes attempted and a baseline estimated before the game. |
+
+Start with fast and slow Bayesian updates. Estimate the update speeds on rolling historical forecasts and give each stat its own speed. For rebounds, assists, and other counts, update the rate with actual exposure. A DNP adds no court time or attempts, and an injury-shortened game contributes only its observed exposure. For blocks and steals, use separate sparse count estimates and the chance of seeing at least the observed count, especially when a few events are a large share of recent fantasy points. Compare online changepoint detection for abrupt role changes once there's a baseline to beat. [DARKO methodology](https://www.darko.app/about) · [Dynamic count forecasting](https://arxiv.org/abs/1805.05232) · [Bayesian online changepoint detection](https://arxiv.org/abs/0710.3742)
+
+## What the lookup would show
+
+- **Recent change.** Show recent versus prior minutes, opportunities per possession or minute, efficiency, and their uncertainty. Compare plausible roles at the same opponent and pace to distinguish changes in the player from changes in the schedule. Show evidence counts in minutes, possessions, and attempts as applicable, plus a date for the suspected change when the evidence supports one.
+- **Unusual games.** Explain the latest spike using the baseline known before the game, first comparing actual minutes and attempts to expectation, then comparing makes or counts given the actual opportunities. Describe the second number as a game-level surprise. Use the postgame evidence to update future estimates separately. Flag missing shot-quality or opportunity data where it limits the explanation.
+- **If the role holds.** Simulate upcoming full-game box scores under a prior-role scenario and a current-role scenario using baseline conversion. Add a current-role scenario with the updated efficiency estimate only when the estimate has enough evidence to show. Hold opponent, schedule context, and other assumptions fixed across scenarios. Apply the selected Sleeper league's scoring to every draw and return median and P25–P75 FPTS. Use the same official status rule as the main forecast.
+
+For example, suppose a player's minutes rise from 25 to 33 over several appearances, their attempts per minute stay steady, and they go 7-for-9 from three in their latest game. Lookup would show evidence of **more court time**, a **hot shooting game**, and the future fantasy range at 33 minutes with baseline shooting. A steady rise in attempts per minute alongside ordinary conversion would instead support an **on-court usage** increase. These examples are illustrative.
+
+Use an optional `form` section in the existing player lookup JSON. Include the as-of timestamp, baseline and evidence periods, exposure counts, estimated changes with intervals, and the scenario forecasts. Use the same JSON in the dashboard and Codex. Store compact summaries and versioned state, updated on manual refresh. Treat overlapping signals as separate estimates with a coverage field for thin or inconclusive evidence.
+
+## How to tell whether it works
+
+1. **Define persistence before replaying.** For an initial benchmark, test whether a meaningful role or opportunity increase persists over the next five played games. Pick the workload and usage thresholds on earlier data and record how many follow-up games were available. Use a longer, attempt-based follow-up for shooting efficiency. Assess role alerts around known lineup changes and false positives after isolated hot games, overtime, or a brief teammate absence.
+2. **Compare on the same dates.** Test against last-five versus prior-20 averages and the current recency model. Check the precision and lead time of change alerts after trades and role changes, plus how well the stated probabilities predict persistence. Keep a later date block for confirmation.
+3. **Validate the fantasy impact separately.** Grade the next-game and rest-of-week scenarios against the current model using the existing CRPS, interval coverage, and beat-odds tests. Start by publishing the explanation and conditional scenarios in lookup. Require held-out improvement before any new form signal changes the default fantasy or Lock-In forecasts.
+
+[Current tasks](../plan/tasks.md) · [Online learning research](algorithm-research.md#online-learning-on-a-requested-refresh)

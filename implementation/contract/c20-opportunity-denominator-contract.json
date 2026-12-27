@@ -1,0 +1,382 @@
+{
+  "activationAllowed": false,
+  "api": {
+    "functions": {
+      "build_opportunity_consumed_ledger": "build_opportunity_consumed_ledger(entries, *, fit_cutoff, rejection_reasons=None, contract_version=\"c20-opportunity-denominator-1\")",
+      "build_opportunity_record": "build_opportunity_record(values, *, source_id, source_revision_id, observed_at, game_id, player_id, target_date, team_id=None, opponent_team_id=None, units=\"game_count\", source_fields=None, evidence_kind=\"real\", synthetic_only=False, not_real_evidence=False, fixture_only=False, diagnostic_only=False, contract_fixture_only=False, source_record_sha256=None, key_semantics=None, stat_definitions=None, verified_possession_context=None, extra=None)",
+      "compute_content_sha256": "compute_content_sha256(record, *, canonical_values=None, observed_at_iso=None)",
+      "denominator_contracts_summary": "denominator_contracts_summary()",
+      "extract_opportunity_exposure": "extract_opportunity_exposure(outcome, stat, *, cutoff=None, strict_availability=True, expected_identity=None, realized_event_count=None, source_verifier=None, allow_fixture=True, require_independent_source=False) -> (exposure|None, reason|None)",
+      "inspect_opportunity_evidence": "inspect_opportunity_evidence(outcome, stat, *, cutoff=None, strict_availability=True, expected_identity=None, realized_event_count=None, source_verifier=None, allow_fixture=True, require_independent_source=False) -> detailed eligibility dict",
+      "ledger_binding_summary": "ledger_binding_summary(ledger, *, include_entries=False)",
+      "ledger_entry": "ledger_entry(evidence, *, outcome_id, outcome, cutoff=None)",
+      "resolve_opportunity_stat_evidence": "resolve_opportunity_stat_evidence(outcome, stat, *, claims=(), cutoff=None, strict_availability=True, source_verifier=None, expected_identity=None, realized_event_count=None, allow_fixture=True, require_independent_source=False) -> selected evidence dict / rejection",
+      "validate_ledger_binding": "validate_ledger_binding(ledger, *, fit_cutoff=None) -> (valid, reason)"
+    },
+    "ml_counts_oofCompatibility": {
+      "_opportunity_value_from_outcome": "returns genuine source-bound exposure or None; never target-stat field/alias/Per100 rate",
+      "extract_verified_opportunity_exposure": "returns (float exposure, None) incl (0.0, None) for genuine zero/zero informative zero; otherwise (None, reason)",
+      "outcome_has_opportunity_evidence": "detects opportunity evidence claims without certifying validity"
+    },
+    "module": "fantasy_projections.opportunity_denominator"
+  },
+  "assignment": "C20",
+  "authoritativeOpportunitySourceAvailableInRepository": false,
+  "canonicalModule": "fantasy_projections/opportunity_denominator.py",
+  "consumedLedger": {
+    "entryFields": [
+      "ledgerVersion",
+      "stat",
+      "denominator",
+      "sourceNativeField",
+      "consumedField",
+      "value",
+      "unit",
+      "scope",
+      "informativeZero",
+      "outcomeId",
+      "identity",
+      "labelRevisionKnownFrom",
+      "labelRevisionSha256",
+      "fitCutoff",
+      "observedAt",
+      "effectiveAvailability",
+      "sourceId",
+      "sourceRevisionId",
+      "sourceRecordSha256",
+      "contentSha256",
+      "recordContractVersion",
+      "denominatorContractVersion",
+      "evidenceKind",
+      "fixtureMarked",
+      "sourceVerified",
+      "opportunityAuthority",
+      "verification",
+      "lateClaimsIgnored",
+      "entrySha256"
+    ],
+    "ledgerFields": [
+      "ledgerVersion",
+      "contractVersion",
+      "definitionVersion",
+      "fitCutoff",
+      "authoritativeOpportunitySourceAvailableInRepository",
+      "entryCount",
+      "entries",
+      "entriesSha256",
+      "byStat",
+      "rejectionReasonsByStat",
+      "labelRevisionField",
+      "bindingRule",
+      "ledgerSha256"
+    ],
+    "predictionMetadataBinding": "model.fit_manifest.opportunityConsumedLedger holds the full ledger; prediction metadata opportunityLedger holds the ledger binding plus exact entries, and perStat carries denominator contract, unit, source/hash/label-revision bindings and origin-known-only forecast flags",
+    "version": "c20-opportunity-consumed-ledger-1"
+  },
+  "consumerHandoff": {
+    "C01/C02/C24": "Opportunity record source verification should bind to C02 independent source identity verifier seam and C01 source/fixture classification; league/season/team identity scope follows C24. Fixture markers override verification and never confer real authority.",
+    "C07": "Register fixtures/c20 and contract/c20 in final live manifest checksums after merge; fixture is synthetic contract-only.",
+    "C16c": "Use extract_verified_opportunity_exposure / od.resolve_opportunity_stat_evidence and the fixture cases to validate opportunity event targets and units; never treat bare ast/oreb/dreb/stl/blk or Per100 rate fields as genuine game-count opportunity denominators; retain labelled per-minute/explanatory fallback when real source unavailable.",
+    "C19b": "C20 owns denominator authenticity/units/consumed ledger only; C19b owns shared case/universe provenance classification. C19b track changes were in progress and not yet published in shared at C20 completion; they modify ml_counts_oof.py (_select_training_rows signature/body, fit manifest countHeadTrainingBinding, _validate_prediction_evidence, artifact/load, test_ml_counts_oof.py). Merge C19b canonical case classification first, then insert the C20 per-stat od.resolve_opportunity_stat_evidence block inside C19b _select_training_rows, pass opportunity_source_verifier and preserve/extend countHeadTrainingBinding to bind the C20 opportunityConsumedLedgerSha256, ledgerBinding and per-stat rejected reasons in fit manifest/training/prediction metadata. Keep synthetic opportunity fixtures diagnostic-only (never authoritative)."
+  },
+  "contractId": "c20-opportunity-denominator-units-ledger",
+  "contractVersion": "c20-opportunity-denominator-1",
+  "defaultModelUnchanged": true,
+  "definitionVersion": "c20-source-native-denominators-1",
+  "denominatorContracts": {
+    "ast": {
+      "allowedRootKeys": [
+        "potentialAssists"
+      ],
+      "allowedShorthandKeys": [
+        "ast"
+      ],
+      "canonicalDenominatorKey": "potentialAssists",
+      "conversion": "identity (verified game-count denominator; no conversion)",
+      "definitionVersion": "c20-source-native-denominators-1",
+      "denominatorContractVersion": "c20-opportunity-denominator-1",
+      "eventSubsetOfOpportunity": true,
+      "eventSubsetRule": "realized assists <= potential assists",
+      "per100Policy": null,
+      "providerDefinition": "Player-game passes that directly create a teammate field-goal attempt (made or missed); full-game provider tracking count.",
+      "scope": "player_game",
+      "separatePredictorFields": [],
+      "sharedDefinition": null,
+      "sharedDenominatorWith": [],
+      "sourceNativeField": "potentialAssists",
+      "supported": true,
+      "unit": "game_count",
+      "unitSemantics": "nonnegative_integer_count_per_player_game"
+    },
+    "blk": {
+      "allowedRootKeys": [
+        "opponentNearRimFga"
+      ],
+      "allowedShorthandKeys": [
+        "blk"
+      ],
+      "canonicalDenominatorKey": "opponentNearRimFga",
+      "conversion": "identity (verified opponent-team-game count)",
+      "definitionVersion": "c20-source-native-denominators-1",
+      "denominatorContractVersion": "c20-opportunity-denominator-1",
+      "eventSubsetOfOpportunity": true,
+      "eventSubsetRule": "realized blocks <= opponent near-rim attempts",
+      "per100Policy": "opponentNearRimFgaPer100 is a per-100-possession rate and is retained only as an origin-known predictor/per-minute fallback; it is never treated as a game-count denominator and no conversion is performed without independently verified possession exposure and a documented formula matching training and inference.",
+      "providerDefinition": "Opponent team-game field-goal attempts within the provider near-rim distance (made and missed); full opponent team-game count, not a per-100 rate.",
+      "scope": "opponent_team_game",
+      "separatePredictorFields": [
+        "opp_near_rim_fga_per100",
+        "opponentNearRimFgaPer100"
+      ],
+      "sharedDefinition": null,
+      "sharedDenominatorWith": [],
+      "sourceNativeField": "opponentNearRimFga",
+      "supported": true,
+      "unit": "game_count",
+      "unitSemantics": "nonnegative_integer_count_per_opponent_team_game"
+    },
+    "dreb": {
+      "allowedRootKeys": [
+        "reboundChances"
+      ],
+      "allowedShorthandKeys": [
+        "dreb"
+      ],
+      "canonicalDenominatorKey": "reboundChances",
+      "conversion": "identity (shared total game-count denominator)",
+      "definitionVersion": "c20-source-native-denominators-1",
+      "denominatorContractVersion": "c20-opportunity-denominator-1",
+      "eventSubsetOfOpportunity": true,
+      "eventSubsetRule": "realized defensive rebounds <= rebound chances",
+      "per100Policy": null,
+      "providerDefinition": "Player-game total rebound chances recorded by the provider (offensive plus defensive opportunities).",
+      "scope": "player_game",
+      "separatePredictorFields": [],
+      "sharedDefinition": "reboundChances is the provider's shared total player-game rebound chance count; oreb and dreb are separate realizations and both are subsets of the shared total. No separate offensive/defensive chance counts are asserted; conversion context is events per shared total rebound chance separately per head.",
+      "sharedDenominatorWith": [
+        "oreb"
+      ],
+      "sourceNativeField": "reboundChances",
+      "supported": true,
+      "unit": "game_count",
+      "unitSemantics": "nonnegative_integer_count_per_player_game"
+    },
+    "oreb": {
+      "allowedRootKeys": [
+        "reboundChances"
+      ],
+      "allowedShorthandKeys": [
+        "oreb"
+      ],
+      "canonicalDenominatorKey": "reboundChances",
+      "conversion": "identity (shared total game-count denominator)",
+      "definitionVersion": "c20-source-native-denominators-1",
+      "denominatorContractVersion": "c20-opportunity-denominator-1",
+      "eventSubsetOfOpportunity": true,
+      "eventSubsetRule": "realized offensive rebounds <= rebound chances",
+      "per100Policy": null,
+      "providerDefinition": "Player-game total rebound chances recorded by the provider (offensive plus defensive opportunities).",
+      "scope": "player_game",
+      "separatePredictorFields": [],
+      "sharedDefinition": "reboundChances is the provider's shared total player-game rebound chance count; oreb and dreb are separate realizations and both are subsets of the shared total. No separate offensive/defensive chance counts are asserted; conversion context is events per shared total rebound chance separately per head.",
+      "sharedDenominatorWith": [
+        "dreb"
+      ],
+      "sourceNativeField": "reboundChances",
+      "supported": true,
+      "unit": "game_count",
+      "unitSemantics": "nonnegative_integer_count_per_player_game"
+    },
+    "stl": {
+      "allowedRootKeys": [
+        "opponentLiveBallTurnovers"
+      ],
+      "allowedShorthandKeys": [
+        "stl"
+      ],
+      "canonicalDenominatorKey": "opponentLiveBallTurnovers",
+      "conversion": "identity (verified opponent-team-game count)",
+      "definitionVersion": "c20-source-native-denominators-1",
+      "denominatorContractVersion": "c20-opportunity-denominator-1",
+      "eventSubsetOfOpportunity": true,
+      "eventSubsetRule": "realized steals <= opponent live-ball turnovers",
+      "per100Policy": "opponentLiveBallTurnoversPer100 is a per-100-possession rate and is retained only as an origin-known predictor/per-minute fallback; it is never treated as a game-count denominator and no conversion is performed without independently verified possession exposure and a documented formula matching training and inference.",
+      "providerDefinition": "Opponent team-game live-ball turnovers committed in the target game (provider live-ball turnover definition, e.g. bad pass / lost ball); full opponent team-game count, not a per-100 rate.",
+      "scope": "opponent_team_game",
+      "separatePredictorFields": [
+        "opp_live_ball_turnovers_committed_per100",
+        "opponentLiveBallTurnoversPer100"
+      ],
+      "sharedDefinition": null,
+      "sharedDenominatorWith": [],
+      "sourceNativeField": "opponentLiveBallTurnovers",
+      "supported": true,
+      "unit": "game_count",
+      "unitSemantics": "nonnegative_integer_count_per_opponent_team_game"
+    },
+    "tov": {
+      "allowedRootKeys": [],
+      "allowedShorthandKeys": [],
+      "canonicalDenominatorKey": null,
+      "conversion": "retained per-minute only; no verified denominator",
+      "definitionVersion": "c20-source-native-denominators-1",
+      "denominatorContractVersion": "c20-opportunity-denominator-1",
+      "eventSubsetOfOpportunity": null,
+      "eventSubsetRule": null,
+      "per100Policy": null,
+      "providerDefinition": null,
+      "scope": null,
+      "separatePredictorFields": [],
+      "sharedDefinition": null,
+      "sharedDenominatorWith": [],
+      "sourceNativeField": null,
+      "supported": false,
+      "unit": null,
+      "unitSemantics": null
+    }
+  },
+  "fixturePaths": {
+    "contract": "contract/c20-opportunity-denominator-contract.json",
+    "contractMarkdown": "contract/c20-opportunity-denominator-contract.md",
+    "fixture": "fixtures/c20/c20-opportunity-denominator-fixture.json",
+    "manifest": "manifest/c20-opportunity-denominator-manifest-20261224-063039.json",
+    "probe": "fixtures/c20/c20_repro_probe.py"
+  },
+  "inferenceAndFallback": {
+    "artifactLoadValidation": "loaded artifacts require valid ledger digest/binding whenever opportunity heads available; legacy/fixture opportunity heads without valid C20 ledger rejected",
+    "denominatorDistribution": {
+      "opponent_team_game": "gamma_25_opponent_team_game_exposure_model (origin-known features, direct team-game count unit; no player-minute scaling)",
+      "player_game": "gamma_25_player_minute_exposure_times_sampled_minutes (origin-known features + sampled shared exposure minutes, game_count unit)"
+    },
+    "fitManifestBinding": "fit_manifest.opportunityConsumedLedger (full ledger) + opportunityConsumedLedgerSha256 + opportunityEvidenceKind + opportunityAuthority",
+    "fitSample": "only verified eligible opportunity rows enter opportunity-head count sample; rejection reasons reported by stat in opportunitySummary.rejectedReasonsByStat / opportunityMetadata[stat].rejectedReasonsByStat",
+    "per100Features": "predictor only; direct per100*minutes/48 denominator fallback removed; per-minute fallback retained with explicit reason",
+    "perMinuteFallback": "retained whenever real opportunity source unavailable/sparse/invalid or denominator forecast unavailable; explicit reason per stat",
+    "predictionMetadataBinding": "metadata.opportunityLedger (binding+exact entries) + opportunityEvidenceKind + opportunityAuthority + opportunityLedgerSha256 + perStat denominator contract/unit/scope/source hashes/label revision/observed cutoff",
+    "targetLeakageRule": "prediction consumes no actual target stats/later opportunities; target opportunity fields on case ignored; metadata records predictedOpportunitiesGeneratedBeforeTargetOutcomes=True, targetGameOpportunitiesUsedAsPredictors=False, originKnownCaseFeatures/sampledSharedExposureMinutes flags"
+  },
+  "ledgerVersion": "c20-opportunity-consumed-ledger-1",
+  "notRealEvidence": true,
+  "ownerEntryPoints": [
+    "ml_counts_oof._opportunity_value_from_outcome",
+    "ml_counts_oof.extract_verified_opportunity_exposure",
+    "ml_counts_oof.outcome_has_opportunity_evidence",
+    "ml_counts_oof._select_training_rows opportunity evidence block",
+    "ml_counts_oof._fit_strict_opportunity_head",
+    "ml_counts_oof.fit_fold_count_head / fit_fold_count_oof_bundle",
+    "ml_counts_oof.FoldCountHeadModel fit/predict/artifact ledger metadata",
+    "ml_counts.outcome_opportunity_exposure / CountHeadModel fit/predict",
+    "ml_counts.OPPORTUNITY_SPECS"
+  ],
+  "recordContractVersion": "c20-opportunity-evidence-1",
+  "recordSchema": {
+    "identityRule": "gameId, playerId, targetDate and player teamId (or opponentTeamId for stl/blk team-game scope) must match the canonical outcome record; mismatch rejected",
+    "locations": [
+      "outcome[\"opportunityEvidence\"]",
+      "outcome[\"opportunityExposure\"] when typed with contractVersion/sourceId/sourceRevisionId/sourceRecordSha256",
+      "outcome[\"opportunityProvenance\"] metadata record with canonical root key values",
+      "canonical outcome root key paired with a source record (values optional but digest must bind root value)"
+    ],
+    "optionalFields": [
+      "definitionVersion",
+      "evidenceKind",
+      "syntheticOnly",
+      "notRealEvidence",
+      "fixtureOnly",
+      "diagnosticOnly",
+      "contractFixtureOnly",
+      "sourceFields",
+      "keySemantics",
+      "statDefinitions",
+      "verifiedPossessions / possessionExposure / possessionContext",
+      "outer outcome opportunityAvailableFrom/opportunityAvailableAt/opportunityExposureAvailableAt/opportunityKnownFrom (if present must be >= observedAt and <= cutoff; date-only rejected)"
+    ],
+    "recordContractVersion": "c20-opportunity-evidence-1",
+    "requiredRecordFields": [
+      "contractVersion",
+      "sourceId",
+      "sourceRevisionId",
+      "sourceRecordSha256 (64 lowercase/casefold hex)",
+      "observedAt (full non-date-only ISO timestamp)",
+      "gameId",
+      "playerId",
+      "targetDate",
+      "teamId",
+      "opponentTeamId (required for opponent_team_game scope)",
+      "units (explicit game_count/count or statUnits mapping)",
+      "contentSha256 (computed over canonical contractVersion/definitionVersion/sourceId/sourceRevisionId/sourceRecordSha256/observedAt/identity/units/values)",
+      "values (canonical denominator keys, or typed per-stat shorthand with keySemantics=\"per_stat_canonical_denominator\" + statDefinitions mapping + explicit units)"
+    ],
+    "rootKeyRule": "Only canonical explicit denominator keys allowed at outcome root (potentialAssists, reboundChances, opponentLiveBallTurnovers, opponentNearRimFga). Actual target stat fields (ast/oreb/dreb/stl/blk), underscore aliases and Per100 keys are never denominators.",
+    "sharedReboundDefinition": "oreb and dreb share provider total player-game reboundChances; both are separate realized subsets; conversion context is events per shared total separately per head.",
+    "tovRule": "tov has no verified denominator; remains per-minute only.",
+    "unitsRule": "Only game-count opportunity denominators accepted (unit \"game_count\" or \"count\"). Per100/rate units are never interchanged; opponentLiveBallTurnoversPer100/opponentNearRimFgaPer100 are retained as origin-known predictors or per-minute fallback only. Conversion only with independently verified possession exposure and documented formula matching training+inference; no conversion is implemented.",
+    "valueRules": [
+      "nonfinite/negative/nonnumeric/noninteger rejected",
+      "denominator smaller than verified realized event count rejected when subset relation holds",
+      "zero opportunities with positive events rejected",
+      "zero opportunities and verified zero events accepted as informative zero (0.0, None) with documented likelihood handling: retained in ledger, zero Poisson exposure weight in event-rate fit, per-minute head retained if no positive-exposure rows",
+      "unknown realized event count with zero opportunities rejected (cannot call genuine zero)"
+    ]
+  },
+  "rejectionReasons": [
+    "no_verified_opportunity_denominator_defined",
+    "opportunity_ambiguous_stat_shorthand_alias",
+    "opportunity_availability_conflict",
+    "opportunity_conflicting_denominator_fields",
+    "opportunity_contract_version_unsupported",
+    "opportunity_denominator_content_digest_mismatch",
+    "opportunity_denominator_content_digest_missing",
+    "opportunity_denominator_field_missing",
+    "opportunity_denominator_invalid_type",
+    "opportunity_denominator_negative",
+    "opportunity_denominator_nonfinite",
+    "opportunity_denominator_noninteger_count",
+    "opportunity_denominator_per100_rate_not_game_count",
+    "opportunity_denominator_per100_verified_possessions_conversion_unsupported",
+    "opportunity_denominator_smaller_than_realized_events",
+    "opportunity_denominator_source_record_missing",
+    "opportunity_denominator_unit_not_game_count",
+    "opportunity_denominator_zero_with_positive_events",
+    "opportunity_evidence_conflict_unverifiable",
+    "opportunity_evidence_missing_for_row",
+    "opportunity_fixture_marker_in_authoritative_fit",
+    "opportunity_fixture_real_claim_conflict",
+    "opportunity_identity_mismatch",
+    "opportunity_invalid_source_record_sha256",
+    "opportunity_legacy_container_rejected",
+    "opportunity_missing_identity",
+    "opportunity_missing_source_id",
+    "opportunity_missing_source_record_sha256",
+    "opportunity_missing_source_revision_id",
+    "opportunity_missing_units",
+    "opportunity_noncanonical_denominator_alias",
+    "opportunity_source_revision_conflict",
+    "opportunity_source_unverified",
+    "opportunity_source_verifier_binding_mismatch",
+    "opportunity_source_verifier_error",
+    "opportunity_table_empty",
+    "opportunity_zero_exposure_requires_verified_zero_events",
+    "verified_opportunity_after_fit_cutoff",
+    "verified_opportunity_date_only_availability_non_authoritative",
+    "verified_opportunity_invalid_availability_timestamp",
+    "verified_opportunity_missing_availability_timestamp",
+    "verified_opportunity_not_marked_true",
+    "verified_opportunity_not_marked_true_for_stat"
+  ],
+  "sharedFixtures": [
+    "fixtures/c20/c20-opportunity-denominator-fixture.json",
+    "fixtures/c20/c20_repro_probe.py"
+  ],
+  "sourceVerification": {
+    "conflictRule": "snapshot/attached/supplied/passed claims each inspected; arriving valid editions available at cutoff must agree; late correction ignored only when earlier matching revision available; available disagreeing revisions rejected opportunity_source_revision_conflict; invalid claim mixed with valid claim rejected opportunity_evidence_conflict_unverifiable",
+    "currentMainAuthoritativeSourceAvailable": false,
+    "failClosedDefault": true,
+    "fixtureRule": "positive fixture/synthetic/diagnostic markers override verifier; fixture records never authoritative; authoritative fit rejects fixture markers unless artifact is explicitly synthetic_only diagnostic",
+    "realClaimRequirement": "fit/evaluation paths call resolve_opportunity_stat_evidence(..., require_independent_source=True); real/unmarked records without source_verifier are rejected opportunity_source_unverified",
+    "verifierInterface": "callable(binding_dict) -> {\"verified\": True, \"sourceId\": ..., \"sourceRevisionId\": ..., \"sourceRecordSha256\": ..., \"contentSha256\": ..., \"verificationId\": ...}; any provided identity field must match binding; errors fail closed"
+  },
+  "status": "engineering_contract_fixture_only",
+  "syntheticOnly": true,
+  "warning": "Synthetic contract fixtures only; no real opportunity source, fitted model approval, gate pass or activation is claimed. Current main has no authoritative opportunity source; strict opportunity heads remain unavailable."
+}

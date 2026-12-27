@@ -1,0 +1,1350 @@
+{
+  "candidateId": "boosted_shooting_heads",
+  "datasetVersion": "part2-task1-feature-dataset-1",
+  "defaultHgbParams": {
+    "early_stopping": false,
+    "l2_regularization": 1.0,
+    "learning_rate": 0.05,
+    "max_iter": 200,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 40,
+    "random_state": 20261220
+  },
+  "dispersionTuning": {
+    "basis": "held-out shared development rolling folds 5 and 6 predictions only",
+    "beta": {
+      "betaConcentrationByRole": {
+        "fg2": {
+          "starter": "inf",
+          "unknown_zero_history": "inf"
+        },
+        "fg3": {
+          "starter": "inf",
+          "unknown_zero_history": "inf"
+        },
+        "ft": {
+          "starter": 50.0,
+          "unknown_zero_history": 50.0
+        }
+      },
+      "betaConcentrations": {
+        "fg2": "inf",
+        "fg3": "inf",
+        "ft": 50.0
+      },
+      "diagnostics": {
+        "fg2": {
+          "byRole": {
+            "starter": {
+              "effectiveSampleSize": 6623.931709630432,
+              "finalValue": "inf",
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": "inf",
+              "underdispersed": false
+            },
+            "unknown_zero_history": {
+              "effectiveSampleSize": 177.4669509594883,
+              "finalValue": "inf",
+              "gainOverPooled": 0.0010314792708774334,
+              "reason": "shrunk_to_pooled_small_gain",
+              "selectedValue": 100.0,
+              "underdispersed": false
+            }
+          },
+          "effectiveSampleSize": 5817.0,
+          "pooled": {
+            "concentration": "inf",
+            "effectiveSampleSize": 5817.0,
+            "pearsonDispersion": 1.0163473297603174,
+            "reason": "heldout_conversion_log_score_binomial_tie_or_best",
+            "scores": {
+              "100.0": -1.380209207609818,
+              "20.0": -1.3925766724113677,
+              "50.0": -1.3821417183133553,
+              "inf": -1.379604845691597
+            },
+            "underdispersed": false
+          },
+          "roleShrinkageRule": {
+            "belowThreshold": "retain pooled concentration",
+            "minGroupEss": 100.0,
+            "minGroupLogScoreGain": 0.005
+          },
+          "sparseStat": false
+        },
+        "fg3": {
+          "byRole": {
+            "starter": {
+              "effectiveSampleSize": 6623.931709630432,
+              "finalValue": "inf",
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": "inf",
+              "underdispersed": true
+            },
+            "unknown_zero_history": {
+              "effectiveSampleSize": 177.4669509594883,
+              "finalValue": "inf",
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": "inf",
+              "underdispersed": true
+            }
+          },
+          "effectiveSampleSize": 5362.0,
+          "pooled": {
+            "concentration": "inf",
+            "effectiveSampleSize": 5362.0,
+            "pearsonDispersion": 0.9874082544804808,
+            "reason": "underdispersed_prefer_binomial",
+            "scores": {
+              "100.0": -1.252908815783752,
+              "20.0": -1.2619449988939377,
+              "50.0": -1.254358550537457,
+              "inf": -1.25228465136269
+            },
+            "underdispersed": true
+          },
+          "roleShrinkageRule": {
+            "belowThreshold": "retain pooled concentration",
+            "minGroupEss": 100.0,
+            "minGroupLogScoreGain": 0.005
+          },
+          "sparseStat": false
+        },
+        "ft": {
+          "byRole": {
+            "starter": {
+              "effectiveSampleSize": 6623.931709630432,
+              "finalValue": 50.0,
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": 50.0,
+              "underdispersed": false
+            },
+            "unknown_zero_history": {
+              "effectiveSampleSize": 177.4669509594883,
+              "finalValue": 50.0,
+              "gainOverPooled": 0.0013779107265605717,
+              "reason": "shrunk_to_pooled_small_gain",
+              "selectedValue": 20.0,
+              "underdispersed": false
+            }
+          },
+          "effectiveSampleSize": 3770.0,
+          "pooled": {
+            "concentration": 50.0,
+            "effectiveSampleSize": 3770.0,
+            "pearsonDispersion": 1.0846790404777287,
+            "reason": "heldout_conversion_log_score",
+            "scores": {
+              "100.0": -1.074776476920484,
+              "20.0": -1.0767375732939652,
+              "50.0": -1.0743671888254065,
+              "inf": -1.0761182742191266
+            },
+            "underdispersed": false
+          },
+          "roleShrinkageRule": {
+            "belowThreshold": "retain pooled concentration",
+            "minGroupEss": 100.0,
+            "minGroupLogScoreGain": 0.005
+          },
+          "sparseStat": false
+        }
+      },
+      "globalPooledConcentration": 100.0,
+      "globalPooledReason": "heldout_log_score",
+      "globalPooledScores": {
+        "100.0": -1.235964833438018,
+        "20.0": -1.2437530815330902,
+        "50.0": -1.2369558192254064,
+        "inf": -1.2360025904244711
+      },
+      "rolesObserved": [
+        "starter",
+        "unknown_zero_history"
+      ]
+    },
+    "betaConcentrationByRole": {
+      "fg2": {
+        "starter": "inf",
+        "unknown_zero_history": "inf"
+      },
+      "fg3": {
+        "starter": "inf",
+        "unknown_zero_history": "inf"
+      },
+      "ft": {
+        "starter": 50.0,
+        "unknown_zero_history": 50.0
+      }
+    },
+    "betaConcentrations": {
+      "fg2": "inf",
+      "fg3": "inf",
+      "ft": 50.0
+    },
+    "folds": [
+      5,
+      6
+    ],
+    "gamma": {
+      "diagnostics": {
+        "fg2": {
+          "byRole": {
+            "starter": {
+              "effectiveSampleSize": 6623.931709630432,
+              "finalValue": 25.0,
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": 25.0,
+              "underdispersed": false
+            },
+            "unknown_zero_history": {
+              "effectiveSampleSize": 177.4669509594883,
+              "finalValue": 10.0,
+              "gainOverPooled": 0.014844161414700574,
+              "reason": "role_group_selection",
+              "selectedValue": 10.0,
+              "underdispersed": false
+            }
+          },
+          "effectiveSampleSize": 6728.0,
+          "pooled": {
+            "effectiveSampleSize": 6728.0,
+            "pearsonDispersion": 1.0921047240956063,
+            "reason": "heldout_count_log_score",
+            "scores": {
+              "10.0": -2.01623958576983,
+              "100.0": -2.004174149273819,
+              "2.0": -2.176279188015175,
+              "25.0": -2.002432021876867,
+              "5.0": -2.0545276414820735,
+              "inf": -2.0075918479432495
+            },
+            "shape": 25.0,
+            "underdispersed": false
+          },
+          "roleShrinkageRule": {
+            "belowThreshold": "retain pooled shape",
+            "minGroupEss": 100.0,
+            "minGroupLogScoreGain": 0.005
+          },
+          "sparseStat": false
+        },
+        "fg3": {
+          "byRole": {
+            "starter": {
+              "effectiveSampleSize": 6623.931709630432,
+              "finalValue": "inf",
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": "inf",
+              "underdispersed": false
+            },
+            "unknown_zero_history": {
+              "effectiveSampleSize": 177.4669509594883,
+              "finalValue": 10.0,
+              "gainOverPooled": 0.0184389215082692,
+              "reason": "role_group_selection",
+              "selectedValue": 10.0,
+              "underdispersed": false
+            }
+          },
+          "effectiveSampleSize": 6728.0,
+          "pooled": {
+            "effectiveSampleSize": 6728.0,
+            "pearsonDispersion": 1.052548132001691,
+            "reason": "heldout_count_log_score_poisson_tie_or_best",
+            "scores": {
+              "10.0": -1.7486488565516163,
+              "100.0": -1.717292009598507,
+              "2.0": -1.9125051898306449,
+              "25.0": -1.7257027256149844,
+              "5.0": -1.7917494744085867,
+              "inf": -1.715411961397752
+            },
+            "shape": "inf",
+            "underdispersed": false
+          },
+          "roleShrinkageRule": {
+            "belowThreshold": "retain pooled shape",
+            "minGroupEss": 100.0,
+            "minGroupLogScoreGain": 0.005
+          },
+          "sparseStat": false
+        },
+        "ft": {
+          "byRole": {
+            "starter": {
+              "effectiveSampleSize": 6623.931709630432,
+              "finalValue": 2.0,
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": 2.0,
+              "underdispersed": false
+            },
+            "unknown_zero_history": {
+              "effectiveSampleSize": 177.4669509594883,
+              "finalValue": 2.0,
+              "gainOverPooled": 0.0,
+              "reason": "role_group_retained_pooled",
+              "selectedValue": 2.0,
+              "underdispersed": false
+            }
+          },
+          "effectiveSampleSize": 6728.0,
+          "pooled": {
+            "effectiveSampleSize": 6728.0,
+            "pearsonDispersion": 2.079181614792763,
+            "reason": "heldout_count_log_score",
+            "scores": {
+              "10.0": -1.789469207463643,
+              "100.0": -1.853080598756173,
+              "2.0": -1.7259810339314652,
+              "25.0": -1.8258709627717153,
+              "5.0": -1.7557495803480785,
+              "inf": -1.8643008368496419
+            },
+            "shape": 2.0,
+            "underdispersed": false
+          },
+          "roleShrinkageRule": {
+            "belowThreshold": "retain pooled shape",
+            "minGroupEss": 100.0,
+            "minGroupLogScoreGain": 0.005
+          },
+          "sparseStat": false
+        }
+      },
+      "gammaShapeByRole": {
+        "fg2": {
+          "starter": 25.0,
+          "unknown_zero_history": 10.0
+        },
+        "fg3": {
+          "starter": "inf",
+          "unknown_zero_history": 10.0
+        },
+        "ft": {
+          "starter": 2.0,
+          "unknown_zero_history": 2.0
+        }
+      },
+      "gammaShapes": {
+        "fg2": 25.0,
+        "fg3": "inf",
+        "ft": 2.0
+      },
+      "globalPooledReason": "heldout_log_score",
+      "globalPooledScores": {
+        "10.0": -1.8514525499283632,
+        "100.0": -1.8581822525428329,
+        "2.0": -1.9382551372590953,
+        "25.0": -1.8513352367545224,
+        "5.0": -1.8673422320795796,
+        "inf": -1.862434882063548
+      },
+      "globalPooledShape": 25.0,
+      "rolesObserved": [
+        "starter",
+        "unknown_zero_history"
+      ]
+    },
+    "gammaShapeByRole": {
+      "fg2": {
+        "starter": 25.0,
+        "unknown_zero_history": 10.0
+      },
+      "fg3": {
+        "starter": "inf",
+        "unknown_zero_history": 10.0
+      },
+      "ft": {
+        "starter": 2.0,
+        "unknown_zero_history": 2.0
+      }
+    },
+    "gammaShapes": {
+      "fg2": 25.0,
+      "fg3": "inf",
+      "ft": 2.0
+    },
+    "globalPooledConcentration": 100.0,
+    "globalPooledShape": 25.0,
+    "roleShrinkage": {
+      "minGroupEss": 100.0,
+      "minGroupLogScoreGain": 0.005,
+      "underdispersionRule": "Poisson/Binomial preferred when weighted Pearson dispersion <= 1.0 or tie"
+    },
+    "validationCases": 20184
+  },
+  "featureColumnsSha256": "f611dd0990e71aca77ea0bc86e6b3c210278b19075e5d95e17d3ab60972113ef",
+  "featureVersion": "pit-ml-features-1",
+  "foldDiagnostics": [
+    {
+      "fold": 5,
+      "trainDiagnostics": {
+        "eligibleObservations": 79947,
+        "inputCases": 96501,
+        "invalidBoxScore": 0,
+        "invalidBoxScoreExamples": [],
+        "invalidMinutes": 0,
+        "missingOutcome": 0,
+        "outcomeNotPlayedVerified": 16554,
+        "playedPositiveExposureValidBox": 79947,
+        "statusOverrideExcluded": 0,
+        "weightedAttemptsByShot": {
+          "fg2": 128189.99999999988,
+          "fg3": 90969.99999999997,
+          "ft": 57767.99999999992
+        },
+        "weightedExposureMinutes": 593499.5333333331,
+        "weightedMakesByShot": {
+          "fg2": 70510.00000000003,
+          "fg3": 32716.999999999938,
+          "ft": 45223.99999999999
+        },
+        "weightedObservations": 26649.0,
+        "weightedZeroAttemptsByShot": {
+          "fg2": 3286.0,
+          "fg3": 5238.999999999999,
+          "ft": 11715.0
+        },
+        "zeroAttemptsByShot": {
+          "fg2": 9858,
+          "fg3": 15717,
+          "ft": 35145
+        },
+        "zeroCaseWeight": 0,
+        "zeroExposure": 0
+      },
+      "trainEnd": "2026-09-30",
+      "trainInputCases": 96501,
+      "trainStart": "2025-10-21",
+      "validationDiagnostics": {
+        "eligibleObservations": 4593,
+        "inputCases": 6660,
+        "invalidBoxScore": 0,
+        "invalidBoxScoreExamples": [],
+        "invalidMinutes": 0,
+        "missingOutcome": 0,
+        "outcomeNotPlayedVerified": 2067,
+        "playedPositiveExposureValidBox": 4593,
+        "statusOverrideExcluded": 0,
+        "weightedAttemptsByShot": {
+          "fg2": 7007.000000000001,
+          "fg3": 5097.0,
+          "ft": 3483.0000000000005
+        },
+        "weightedExposureMinutes": 32839.99999999999,
+        "weightedMakesByShot": {
+          "fg2": 3801.9999999999986,
+          "fg3": 1748.0000000000005,
+          "ft": 2692.9999999999995
+        },
+        "weightedObservations": 1531.0,
+        "weightedZeroAttemptsByShot": {
+          "fg2": 214.0,
+          "fg3": 312.99999999999994,
+          "ft": 665.9999999999999
+        },
+        "zeroAttemptsByShot": {
+          "fg2": 642,
+          "fg3": 939,
+          "ft": 1998
+        },
+        "zeroCaseWeight": 0,
+        "zeroExposure": 0
+      },
+      "validationEnd": "2026-10-28",
+      "validationInputCases": 6660,
+      "validationStart": "2026-10-01"
+    },
+    {
+      "fold": 6,
+      "trainDiagnostics": {
+        "eligibleObservations": 84540,
+        "inputCases": 103161,
+        "invalidBoxScore": 0,
+        "invalidBoxScoreExamples": [],
+        "invalidMinutes": 0,
+        "missingOutcome": 0,
+        "outcomeNotPlayedVerified": 18621,
+        "playedPositiveExposureValidBox": 84540,
+        "statusOverrideExcluded": 0,
+        "weightedAttemptsByShot": {
+          "fg2": 135196.99999999988,
+          "fg3": 96066.99999999994,
+          "ft": 61250.99999999991
+        },
+        "weightedExposureMinutes": 626339.5333333332,
+        "weightedMakesByShot": {
+          "fg2": 74312.00000000003,
+          "fg3": 34464.999999999956,
+          "ft": 47917.0
+        },
+        "weightedObservations": 28180.0,
+        "weightedZeroAttemptsByShot": {
+          "fg2": 3500.0,
+          "fg3": 5551.999999999999,
+          "ft": 12381.0
+        },
+        "zeroAttemptsByShot": {
+          "fg2": 10500,
+          "fg3": 16656,
+          "ft": 37143
+        },
+        "zeroCaseWeight": 0,
+        "zeroExposure": 0
+      },
+      "trainEnd": "2026-10-28",
+      "trainInputCases": 103161,
+      "trainStart": "2025-10-21",
+      "validationDiagnostics": {
+        "eligibleObservations": 15591,
+        "inputCases": 18387,
+        "invalidBoxScore": 0,
+        "invalidBoxScoreExamples": [],
+        "invalidMinutes": 0,
+        "missingOutcome": 0,
+        "outcomeNotPlayedVerified": 2796,
+        "playedPositiveExposureValidBox": 15591,
+        "statusOverrideExcluded": 0,
+        "weightedAttemptsByShot": {
+          "fg2": 23230.0,
+          "fg3": 17849.0,
+          "ft": 11066.999999999996
+        },
+        "weightedExposureMinutes": 113350.0,
+        "weightedMakesByShot": {
+          "fg2": 12568.0,
+          "fg3": 6350.999999999998,
+          "ft": 8622.0
+        },
+        "weightedObservations": 5196.999999999999,
+        "weightedZeroAttemptsByShot": {
+          "fg2": 696.9999999999999,
+          "fg3": 1053.0,
+          "ft": 2292.0
+        },
+        "zeroAttemptsByShot": {
+          "fg2": 2091,
+          "fg3": 3159,
+          "ft": 6876
+        },
+        "zeroCaseWeight": 0,
+        "zeroExposure": 0
+      },
+      "validationEnd": "2026-11-30",
+      "validationInputCases": 18387,
+      "validationStart": "2026-10-29"
+    }
+  ],
+  "foldRules": [
+    {
+      "fold": 5,
+      "trainEnd": "2026-09-30",
+      "validationEnd": "2026-10-28",
+      "validationStart": "2026-10-01"
+    },
+    {
+      "fold": 6,
+      "trainEnd": "2026-10-28",
+      "validationEnd": "2026-11-30",
+      "validationStart": "2026-10-29"
+    }
+  ],
+  "folds": [
+    5,
+    6
+  ],
+  "grid": [
+    {
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 40
+    },
+    {
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 40
+    },
+    {
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 80
+    },
+    {
+      "max_leaf_nodes": 31,
+      "min_samples_leaf": 80
+    }
+  ],
+  "gridResults": [
+    {
+      "attemptFitSeconds": 19.789,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": 0.9348943144224053,
+            "mae": 1.9658344904403766,
+            "poissonLogScore": -2.115519966164416,
+            "weightSum": 1531.0
+          },
+          "fg3": {
+            "biasPredictedMinusActual": 0.12256557396495969,
+            "mae": 1.3640106911655316,
+            "poissonLogScore": -1.7647128400297871,
+            "weightSum": 1531.0
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.07984006781773972,
+            "mae": 1.6099384062244462,
+            "poissonLogScore": -1.9327397776789705,
+            "weightSum": 1531.0
+          }
+        },
+        "poissonLogScorePooled": -1.9376575279577246
+      },
+      "comboIndex": 0,
+      "conversionFitSeconds": 23.543,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.2603087789285998,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 7007.0,
+            "binomialLogScore": -1.390925408965187,
+            "probabilityBiasAttemptWeighted": 0.019243488833439813,
+            "weightSum": 1316.9999999999998,
+            "weightedActualConversion": 0.5426002568859711,
+            "weightedPredictedProbability": 0.5609855400031587
+          },
+          "fg3": {
+            "attemptWeightSum": 5097.000000000001,
+            "binomialLogScore": -1.2294762839804163,
+            "probabilityBiasAttemptWeighted": 0.01715391540691373,
+            "weightSum": 1218.0,
+            "weightedActualConversion": 0.3429468314694919,
+            "weightedPredictedProbability": 0.35471547342812265
+          },
+          "ft": {
+            "attemptWeightSum": 3483.0000000000005,
+            "binomialLogScore": -1.1048543015744985,
+            "probabilityBiasAttemptWeighted": 0.021807363357896983,
+            "weightSum": 865.0,
+            "weightedActualConversion": 0.7731840367499283,
+            "weightedPredictedProbability": 0.7838181441562727
+          }
+        }
+      },
+      "fold": 5,
+      "overrides": {
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "random_state": 20261220
+      }
+    },
+    {
+      "attemptFitSeconds": 28.936,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": 0.8739877883633778,
+            "mae": 1.9459737980405214,
+            "poissonLogScore": -2.1138262975514484,
+            "weightSum": 1531.0
+          },
+          "fg3": {
+            "biasPredictedMinusActual": 0.18323916207455848,
+            "mae": 1.3907123489854298,
+            "poissonLogScore": -1.778114807174193,
+            "weightSum": 1531.0
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.09348109618571461,
+            "mae": 1.606758865538115,
+            "poissonLogScore": -1.9323932416556544,
+            "weightSum": 1531.0
+          }
+        },
+        "poissonLogScorePooled": -1.9414447821270986
+      },
+      "comboIndex": 1,
+      "conversionFitSeconds": 30.041,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.2627522245274863,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 7007.0,
+            "binomialLogScore": -1.3888335913560057,
+            "probabilityBiasAttemptWeighted": 0.01571123143550814,
+            "weightSum": 1316.9999999999998,
+            "weightedActualConversion": 0.5426002568859711,
+            "weightedPredictedProbability": 0.5578986920069802
+          },
+          "fg3": {
+            "attemptWeightSum": 5097.000000000001,
+            "binomialLogScore": -1.2317459990086532,
+            "probabilityBiasAttemptWeighted": 0.01056438961862268,
+            "weightSum": 1218.0,
+            "weightedActualConversion": 0.3429468314694919,
+            "weightedPredictedProbability": 0.3491715579089453
+          },
+          "ft": {
+            "attemptWeightSum": 3483.0000000000005,
+            "binomialLogScore": -1.1144475107341671,
+            "probabilityBiasAttemptWeighted": 0.026199705750597775,
+            "weightSum": 865.0,
+            "weightedActualConversion": 0.7731840367499283,
+            "weightedPredictedProbability": 0.7887915900464099
+          }
+        }
+      },
+      "fold": 5,
+      "overrides": {
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 40
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 40,
+        "random_state": 20261220
+      }
+    },
+    {
+      "attemptFitSeconds": 25.018,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": 0.8742199272367189,
+            "mae": 1.9452163733002814,
+            "poissonLogScore": -2.10980494670268,
+            "weightSum": 1531.0
+          },
+          "fg3": {
+            "biasPredictedMinusActual": 0.12218178739950566,
+            "mae": 1.3668723388682522,
+            "poissonLogScore": -1.7651358894891633,
+            "weightSum": 1531.0
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.08544498070060537,
+            "mae": 1.609757446692265,
+            "poissonLogScore": -1.9339875250580871,
+            "weightSum": 1531.0
+          }
+        },
+        "poissonLogScorePooled": -1.9363094537499765
+      },
+      "comboIndex": 2,
+      "conversionFitSeconds": 27.477,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.260333538342909,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 7007.0,
+            "binomialLogScore": -1.3898869984944489,
+            "probabilityBiasAttemptWeighted": 0.01781246500341162,
+            "weightSum": 1316.9999999999998,
+            "weightedActualConversion": 0.5426002568859711,
+            "weightedPredictedProbability": 0.5596051452005437
+          },
+          "fg3": {
+            "attemptWeightSum": 5097.000000000001,
+            "binomialLogScore": -1.2301467256693783,
+            "probabilityBiasAttemptWeighted": 0.016479729225031416,
+            "weightSum": 1218.0,
+            "weightedActualConversion": 0.3429468314694919,
+            "weightedPredictedProbability": 0.3542211681925344
+          },
+          "ft": {
+            "attemptWeightSum": 3483.0000000000005,
+            "binomialLogScore": -1.1055886028709823,
+            "probabilityBiasAttemptWeighted": 0.02256511104584665,
+            "weightSum": 865.0,
+            "weightedActualConversion": 0.7731840367499283,
+            "weightedPredictedProbability": 0.7853837865363843
+          }
+        }
+      },
+      "fold": 5,
+      "overrides": {
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      }
+    },
+    {
+      "attemptFitSeconds": 33.056,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": 0.809240631150856,
+            "mae": 1.9263371194115095,
+            "poissonLogScore": -2.0990705856252694,
+            "weightSum": 1531.0
+          },
+          "fg3": {
+            "biasPredictedMinusActual": 0.16806322891061445,
+            "mae": 1.385022359339533,
+            "poissonLogScore": -1.7742724649098116,
+            "weightSum": 1531.0
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.10321471929856116,
+            "mae": 1.6102755765569077,
+            "poissonLogScore": -1.934620930078077,
+            "weightSum": 1531.0
+          }
+        },
+        "poissonLogScorePooled": -1.9359879935377193
+      },
+      "comboIndex": 3,
+      "conversionFitSeconds": 31.178,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.2650191027841857,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 7007.0,
+            "binomialLogScore": -1.3916749528316703,
+            "probabilityBiasAttemptWeighted": 0.014985838968425539,
+            "weightSum": 1316.9999999999998,
+            "weightedActualConversion": 0.5426002568859711,
+            "weightedPredictedProbability": 0.5568206368542562
+          },
+          "fg3": {
+            "attemptWeightSum": 5097.000000000001,
+            "binomialLogScore": -1.2330160576043274,
+            "probabilityBiasAttemptWeighted": 0.01056619910030155,
+            "weightSum": 1218.0,
+            "weightedActualConversion": 0.3429468314694919,
+            "weightedPredictedProbability": 0.3487949655831569
+          },
+          "ft": {
+            "attemptWeightSum": 3483.0000000000005,
+            "binomialLogScore": -1.1172433276587868,
+            "probabilityBiasAttemptWeighted": 0.0265368957090076,
+            "weightSum": 865.0,
+            "weightedActualConversion": 0.7731840367499283,
+            "weightedPredictedProbability": 0.7892117287165449
+          }
+        }
+      },
+      "fold": 5,
+      "overrides": {
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 80
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      }
+    },
+    {
+      "attemptFitSeconds": 23.027,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": -0.00761417026934367,
+            "mae": 1.6182712180607053,
+            "poissonLogScore": -1.9757969760947598,
+            "weightSum": 5196.999999999999
+          },
+          "fg3": {
+            "biasPredictedMinusActual": -0.08216972410512055,
+            "mae": 1.242345934590942,
+            "poissonLogScore": -1.7008882659608373,
+            "weightSum": 5196.999999999999
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.029030712744535784,
+            "mae": 1.5106715901081318,
+            "poissonLogScore": -1.8441392015966689,
+            "weightSum": 5196.999999999999
+          }
+        },
+        "poissonLogScorePooled": -1.8402748145507553
+      },
+      "comboIndex": 0,
+      "conversionFitSeconds": 24.428,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.2565440932932401,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 23230.0,
+            "binomialLogScore": -1.3762916941735264,
+            "probabilityBiasAttemptWeighted": 0.0011305500522045655,
+            "weightSum": 4500.0,
+            "weightedActualConversion": 0.5410245372363321,
+            "weightedPredictedProbability": 0.5417619368629525
+          },
+          "fg3": {
+            "attemptWeightSum": 17849.000000000004,
+            "binomialLogScore": -1.2589884620459932,
+            "probabilityBiasAttemptWeighted": -0.008623369142436443,
+            "weightSum": 4144.0,
+            "weightedActualConversion": 0.35581825312342413,
+            "weightedPredictedProbability": 0.34327085561015275
+          },
+          "ft": {
+            "attemptWeightSum": 11067.000000000005,
+            "binomialLogScore": -1.0675617634919676,
+            "probabilityBiasAttemptWeighted": -0.0009656517445964186,
+            "weightSum": 2905.0,
+            "weightedActualConversion": 0.7790729194903766,
+            "weightedPredictedProbability": 0.7684965430631296
+          }
+        }
+      },
+      "fold": 6,
+      "overrides": {
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "random_state": 20261220
+      }
+    },
+    {
+      "attemptFitSeconds": 30.278,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": -0.029390819608605043,
+            "mae": 1.620007579974948,
+            "poissonLogScore": -1.9777830503375766,
+            "weightSum": 5196.999999999999
+          },
+          "fg3": {
+            "biasPredictedMinusActual": -0.18103599127657832,
+            "mae": 1.2505517456345558,
+            "poissonLogScore": -1.7082880584593152,
+            "weightSum": 5196.999999999999
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.011171088576541787,
+            "mae": 1.5136603939468913,
+            "poissonLogScore": -1.850572552030374,
+            "weightSum": 5196.999999999999
+          }
+        },
+        "poissonLogScorePooled": -1.845547886942422
+      },
+      "comboIndex": 1,
+      "conversionFitSeconds": 31.875,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.260822296691924,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 23230.0,
+            "binomialLogScore": -1.3809259183926306,
+            "probabilityBiasAttemptWeighted": -0.0013450894272419827,
+            "weightSum": 4500.0,
+            "weightedActualConversion": 0.5410245372363321,
+            "weightedPredictedProbability": 0.5391815222940142
+          },
+          "fg3": {
+            "attemptWeightSum": 17849.000000000004,
+            "binomialLogScore": -1.2630785411165724,
+            "probabilityBiasAttemptWeighted": -0.01498063503977655,
+            "weightSum": 4144.0,
+            "weightedActualConversion": 0.35581825312342413,
+            "weightedPredictedProbability": 0.33714021923975374
+          },
+          "ft": {
+            "attemptWeightSum": 11067.000000000005,
+            "binomialLogScore": -1.0715568321311935,
+            "probabilityBiasAttemptWeighted": -0.0033003565081325187,
+            "weightSum": 2905.0,
+            "weightedActualConversion": 0.7790729194903766,
+            "weightedPredictedProbability": 0.7662954971516109
+          }
+        }
+      },
+      "fold": 6,
+      "overrides": {
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 40
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 40,
+        "random_state": 20261220
+      }
+    },
+    {
+      "attemptFitSeconds": 23.533,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": -0.025345758367759538,
+            "mae": 1.6183975747616257,
+            "poissonLogScore": -1.9758502153362987,
+            "weightSum": 5196.999999999999
+          },
+          "fg3": {
+            "biasPredictedMinusActual": -0.07534537071674259,
+            "mae": 1.2444415191005012,
+            "poissonLogScore": -1.7009403599965338,
+            "weightSum": 5196.999999999999
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.030185105741791618,
+            "mae": 1.5125516137852626,
+            "poissonLogScore": -1.845404367244886,
+            "weightSum": 5196.999999999999
+          }
+        },
+        "poissonLogScorePooled": -1.8407316475259063
+      },
+      "comboIndex": 2,
+      "conversionFitSeconds": 24.883,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.2566438065135492,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 23230.0,
+            "binomialLogScore": -1.377229294418975,
+            "probabilityBiasAttemptWeighted": -0.00022438598426175303,
+            "weightSum": 4500.0,
+            "weightedActualConversion": 0.5410245372363321,
+            "weightedPredictedProbability": 0.5395280042603916
+          },
+          "fg3": {
+            "attemptWeightSum": 17849.000000000004,
+            "binomialLogScore": -1.2584629483940981,
+            "probabilityBiasAttemptWeighted": -0.002770708469724968,
+            "weightSum": 4144.0,
+            "weightedActualConversion": 0.35581825312342413,
+            "weightedPredictedProbability": 0.34895945363945213
+          },
+          "ft": {
+            "attemptWeightSum": 11067.000000000005,
+            "binomialLogScore": -1.0672554349034251,
+            "probabilityBiasAttemptWeighted": -0.0009932681897592813,
+            "weightSum": 2905.0,
+            "weightedActualConversion": 0.7790729194903766,
+            "weightedPredictedProbability": 0.7683838224443057
+          }
+        }
+      },
+      "fold": 6,
+      "overrides": {
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      }
+    },
+    {
+      "attemptFitSeconds": 32.99,
+      "attemptHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "attemptValidation": {
+        "byShot": {
+          "fg2": {
+            "biasPredictedMinusActual": -0.038799908476261025,
+            "mae": 1.6183202934754015,
+            "poissonLogScore": -1.9782151877423029,
+            "weightSum": 5196.999999999999
+          },
+          "fg3": {
+            "biasPredictedMinusActual": -0.08309379967978404,
+            "mae": 1.2510124068072466,
+            "poissonLogScore": -1.704739485467507,
+            "weightSum": 5196.999999999999
+          },
+          "ft": {
+            "biasPredictedMinusActual": 0.017209943359811707,
+            "mae": 1.5136845564226011,
+            "poissonLogScore": -1.848417983752551,
+            "weightSum": 5196.999999999999
+          }
+        },
+        "poissonLogScorePooled": -1.8437908856541205
+      },
+      "comboIndex": 3,
+      "conversionFitSeconds": 31.719,
+      "conversionHeadFallbacks": {
+        "fg2": false,
+        "fg3": false,
+        "ft": false
+      },
+      "conversionValidation": {
+        "binomialLogScorePooled": -1.260152236790175,
+        "byShot": {
+          "fg2": {
+            "attemptWeightSum": 23230.0,
+            "binomialLogScore": -1.3806596878131803,
+            "probabilityBiasAttemptWeighted": -0.0008966177811491843,
+            "weightSum": 4500.0,
+            "weightedActualConversion": 0.5410245372363321,
+            "weightedPredictedProbability": 0.5401102652923739
+          },
+          "fg3": {
+            "attemptWeightSum": 17849.000000000004,
+            "binomialLogScore": -1.2618834712737657,
+            "probabilityBiasAttemptWeighted": -0.004724830723655495,
+            "weightSum": 4144.0,
+            "weightedActualConversion": 0.35581825312342413,
+            "weightedPredictedProbability": 0.3473062680196811
+          },
+          "ft": {
+            "attemptWeightSum": 11067.000000000005,
+            "binomialLogScore": -1.0710101489060013,
+            "probabilityBiasAttemptWeighted": -0.0016346526751961539,
+            "weightSum": 2905.0,
+            "weightedActualConversion": 0.7790729194903766,
+            "weightedPredictedProbability": 0.767656127408455
+          }
+        }
+      },
+      "fold": 6,
+      "overrides": {
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 80
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      }
+    }
+  ],
+  "gridSummary": [
+    {
+      "comboIndex": 0,
+      "overrides": {
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 40,
+        "random_state": 20261220
+      },
+      "pooledAttemptPoissonLogScore": -1.862434882063548,
+      "pooledConversionBinomialLogScore": -1.2574003332531185
+    },
+    {
+      "comboIndex": 1,
+      "overrides": {
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 40
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 40,
+        "random_state": 20261220
+      },
+      "pooledAttemptPoissonLogScore": -1.8673698468900646,
+      "pooledConversionBinomialLogScore": -1.2612612394065477
+    },
+    {
+      "comboIndex": 2,
+      "overrides": {
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      },
+      "pooledAttemptPoissonLogScore": -1.8624809967127451,
+      "pooledConversionBinomialLogScore": -1.2574829989825989
+    },
+    {
+      "comboIndex": 3,
+      "overrides": {
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 80
+      },
+      "params": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "max_iter": 200,
+        "max_leaf_nodes": 31,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      },
+      "pooledAttemptPoissonLogScore": -1.8647709350253736,
+      "pooledConversionBinomialLogScore": -1.2612591566095366
+    }
+  ],
+  "initialHgbSettings": {
+    "early_stopping": false,
+    "l2_regularization": 1.0,
+    "learning_rate": 0.05,
+    "max_iter": 200,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 40,
+    "random_state": 20261220
+  },
+  "reservedDiagnosticUsedForTuning": false,
+  "scoringVersion": "37f110a6426b573b",
+  "selectedAttemptCombo": 0,
+  "selectedAttemptOverrides": {
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 40
+  },
+  "selectedAttemptParams": {
+    "early_stopping": false,
+    "l2_regularization": 1.0,
+    "learning_rate": 0.05,
+    "max_iter": 200,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 40,
+    "random_state": 20261220
+  },
+  "selectedAttemptPooledPoissonLogScore": -1.862434882063548,
+  "selectedConversionCombo": 0,
+  "selectedConversionOverrides": {
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 40
+  },
+  "selectedConversionParams": {
+    "early_stopping": false,
+    "l2_regularization": 1.0,
+    "learning_rate": 0.05,
+    "max_iter": 200,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 40,
+    "random_state": 20261220
+  },
+  "selectedConversionPooledBinomialLogScore": -1.2574003332531185,
+  "selectionRule": "attempt heads maximize pooled case-weight-weighted held-out Poisson count log score across folds 5-6 and three shot types; conversion heads maximize pooled case-weight-weighted held-out Binomial log score across folds 5-6 and three shot types; dispersion tuned on selected held-out predictions; reserved diagnostic never used",
+  "shootingVersion": "part2-task5-shooting-1",
+  "tuningVersion": "part2-task5-shooting-tuning-1"
+}

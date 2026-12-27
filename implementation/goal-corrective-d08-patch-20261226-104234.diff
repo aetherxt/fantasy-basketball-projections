@@ -1,0 +1,2190 @@
+--- a/fantasy_projections/ml_components.py
++++ b/fantasy_projections/ml_components.py
+@@ -210,6 +210,15 @@
+         info["source"] = fallback_meta.get("source")
+         info["version"] = fallback_meta.get("version")
+     provenance = result.get("provenance") if isinstance(result.get("provenance"), dict) else {}
++    if isinstance(provenance.get("documentedCap"), dict):
++        info["documentedCap"] = copy.deepcopy(provenance["documentedCap"])
++    if isinstance(provenance.get("capEvidence"), dict):
++        info["capEvidence"] = copy.deepcopy(provenance["capEvidence"])
++    if provenance.get("capAuthorityStatus") not in (None, ""):
++        info["capAuthorityStatus"] = provenance.get("capAuthorityStatus")
++    if provenance.get("capEvidenceContractVersion") not in (None, ""):
++        info["capEvidenceContractVersion"] = provenance.get(
++            "capEvidenceContractVersion")
+     info["source"] = (info["source"] or result.get("source")
+                       or provenance.get("source") or result.get("candidateId"))
+     info["version"] = (info["version"] or result.get("version")
+@@ -2654,6 +2663,15 @@
+                 "drawCount": int(exposure["drawCount"]),
+                 "hasPeriodProfiles": bool(report.get("hasPeriodProfiles")),
+             }
++            exposure_provenance = (exposure.get("provenance")
++                                   if isinstance(exposure.get("provenance"), dict)
++                                   else {})
++            if isinstance(exposure_provenance.get("documentedCap"), dict):
++                exposure_info["documentedCap"] = copy.deepcopy(
++                    exposure_provenance["documentedCap"])
++            if exposure_provenance.get("capAuthorityStatus") not in (None, ""):
++                exposure_info["capAuthorityStatus"] = exposure_provenance.get(
++                    "capAuthorityStatus")
+         else:
+             try:
+                 minutes = _validate_minutes(
+@@ -2789,7 +2807,7 @@
+                 head_info["fallbackFlags"] = list(
+                     report.get("fallbackFlags") or head_info.get("fallbackFlags") or [])
+                 note_head(head_info)
+-            return exposure, {
++            exposure_info = {
+                 "source": ("minutes_head" if label == "minutes"
+                            else "explicit_baseline_exposure_provider"),
+                 "sha256": mr.canonical_sha256(exposure),
+@@ -2803,6 +2821,16 @@
+                 "headStatus": head_info.get("status"),
+                 "headFallbackReason": head_info.get("reason"),
+             }
++            exposure_provenance = (exposure.get("provenance")
++                                   if isinstance(exposure.get("provenance"), dict)
++                                   else {})
++            if isinstance(exposure_provenance.get("documentedCap"), dict):
++                exposure_info["documentedCap"] = copy.deepcopy(
++                    exposure_provenance["documentedCap"])
++            if exposure_provenance.get("capAuthorityStatus") not in (None, ""):
++                exposure_info["capAuthorityStatus"] = exposure_provenance.get(
++                    "capAuthorityStatus")
++            return exposure, exposure_info
+ 
+         def obtain_fragment(head, exposure, kind):
+             fields, info = self._obtain_fragment(
+--- a/fantasy_projections/ml_components_a09d.py
++++ b/fantasy_projections/ml_components_a09d.py
+@@ -7905,6 +7905,12 @@
+         "headFallbackReason": exposure_prov.get("headFallbackReason"),
+         "hasPeriodProfiles": exposure_prov.get("hasPeriodProfiles"),
+     }
++    if isinstance(exposure_prov.get("documentedCap"), dict):
++        exposure_summary["documentedCap"] = copy.deepcopy(
++            exposure_prov["documentedCap"])
++    if exposure_prov.get("capAuthorityStatus") not in (None, ""):
++        exposure_summary["capAuthorityStatus"] = exposure_prov.get(
++            "capAuthorityStatus")
+     compact_outcome = {
+         "contractVersion": outcome_obj.get("contractVersion"),
+         "status": outcome_obj.get("status"),
+--- a/fantasy_projections/ml_minutes.py
++++ b/fantasy_projections/ml_minutes.py
+@@ -519,12 +519,175 @@
+ 
+ # ---------------------------------------------------------------------------
+ # Origin-validated documented caps and appearance audit context
++CAP_EVIDENCE_CONTRACT_VERSION = "d08-minutes-cap-evidence-1"
++CAP_AUTHORITY_AUTHORITATIVE = "authoritative_verified_origin"
++CAP_AUTHORITY_DIAGNOSTIC = "diagnostic_caller_supplied"
++CAP_AUTHORITY_NOT_APPLIED = "not_applied"
++CAP_AUTHORITY_MODES = ("auto", "authoritative", "diagnostic")
++
++
++def _normalize_cap_authority_mode(value):
++    text = str(value or "auto").strip().lower()
++    if text not in CAP_AUTHORITY_MODES:
++        raise ValueError(
++            "cap_authority_mode must be one of: "
++            + ", ".join(CAP_AUTHORITY_MODES))
++    return text
++
++
++def _is_date_only_text(value):
++    text = str(value or "").strip()
++    return len(text) == 10 and text[4] == "-" and text[7] == "-"
++
++
++def _cap_evidence_quality(record):
++    provenance = str(record.get("provenanceStatus")
++                     or record.get("provenance") or "")
++    try:
++        from . import role_events as role_event_store
++        mapping = role_event_store.EVIDENCE_QUALITY_BY_PROVENANCE
++    except Exception:
++        mapping = {
++            "verified_publication": "verified_publication",
++            "recorded_observation": "recorded_observation",
++            "documented_claim_unverified": "documented_claim_unverified",
++            "legacy_unverified_claim": "documented_claim_unverified",
++            "legacy_unknown_time": "unknown",
++            "derived_conservative_bound": "derived_conservative_bound",
++            "legacy_unverified_date_only_claim": "date_level_approximation",
++        }
++    return mapping.get(provenance, "unknown")
++
++
++def _retained_cap_evidence_eligible(event):
++    """Whether a retained cap event is origin-verified C17 evidence.
++
++    Authoritative application requires a retained revision identity, explicit
++    verified-publication provenance, an actual observed timestamp, and an exact
++    (non-date-only) availability start.  A claimed timestamp or a recorded but
++    unverified observation is never promoted to verified context here.
++    """
++    if not isinstance(event, dict):
++        return False
++    if event.get("retainedRevision") is not True:
++        return False
++    if not bool(event.get("verified")):
++        return False
++    provenance = str(event.get("provenanceStatus")
++                     or event.get("provenance") or "")
++    quality = str(event.get("evidenceQuality") or "")
++    if provenance != "verified_publication" and quality != "verified_publication":
++        return False
++    if not str(event.get("revisionId") or "").strip():
++        return False
++    if not str(event.get("bodySha256") or "").strip():
++        return False
++    if not str(event.get("observedAtRaw") or event.get("observedAt") or "").strip():
++        return False
++    available_raw = str(event.get("availableFromRaw")
++                        or event.get("availableFrom") or "").strip()
++    if not available_raw or _is_date_only_text(available_raw):
++        return False
++    return True
++
++
++def _cap_identity_record(record):
++    identity = {
++        "contractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++        "playerId": (str(record.get("playerId"))
++                     if record.get("playerId") is not None else None),
++        "gameId": (str(record.get("gameId"))
++                   if record.get("gameId") is not None else None),
++        "capMinutes": (float(record.get("capMinutes"))
++                       if _finite_number(record.get("capMinutes")) is not None
++                       else None),
++        "effectiveDate": record.get("effectiveDate"),
++        "endDate": record.get("endDate"),
++        "targetDate": record.get("targetDate"),
++        "revisionId": record.get("revisionId"),
++        "bodySha256": record.get("bodySha256"),
++        "availableFrom": record.get("availableFrom"),
++        "availableUntil": record.get("availableUntil"),
++        "observedAt": (record.get("observedAt")
++                       or record.get("observedAtRaw") or None),
++        "provenanceStatus": record.get("provenanceStatus"),
++        "evidenceQuality": record.get("evidenceQuality"),
++        "evidenceOrigin": record.get("evidenceOrigin"),
++        "retainedRevision": bool(record.get("retainedRevision")),
++        "authoritative": bool(record.get("authoritative")),
++        "diagnosticOnly": bool(record.get("diagnosticOnly")),
++        "authorityStatus": record.get("authorityStatus"),
++    }
++    identity = {key: value for key, value in identity.items()
++                if value not in (None, "")}
++    identity["capIdentitySha256"] = mr.canonical_sha256(_json_safe(identity))
++    return identity
++
++
++def _with_cap_consumed_identity(record):
++    record = dict(record)
++    identity = _cap_identity_record(record)
++    record["capIdentitySha256"] = identity["capIdentitySha256"]
++    record["consumedCapIdentity"] = identity
++    return record
++
++
++def _cap_event_to_role_record(event):
++    """Build a C17 resolver record from one retained ml_minutes cap event."""
++    player = str(event.get("playerId") or event.get("player") or "")
++    effective = str(event.get("effectiveDate") or "")[:10]
++    event_type = str(event.get("eventType") or "minutes_cap")
++    claimed = str(event.get("claimedKnownFromRaw")
++                  or event.get("knownFromRaw") or "")
++    available = str(event.get("availableFromRaw") or "")
++    until = event.get("availableUntilRaw") or None
++    observed = str(event.get("observedAtRaw") or "")
++    recorded = str(event.get("recordedAtRaw") or "")
++    body = {
++        "player": player,
++        "type": event_type,
++        "effectiveDate": effective,
++        "knownFrom": claimed,
++        "endDate": event.get("endDate") or None,
++        "gameId": event.get("gameId"),
++        "game": event.get("gameId"),
++        "capMinutes": event.get("capMinutes"),
++        "minutesCap": event.get("capMinutes"),
++        "note": event.get("note"),
++        "source": event.get("source"),
++    }
++    return {
++        "player": player,
++        "effective_date": effective,
++        "event_type": event_type,
++        "claimed_known_from": claimed,
++        "known_from": available,
++        "known_until": until,
++        "observed_at": observed,
++        "recorded_at": recorded,
++        "source": event.get("source"),
++        "verified": 1 if event.get("verified") else 0,
++        "legacy": 1 if event.get("legacy") else 0,
++        "legacy_blank": 1 if event.get("legacyBlank") else 0,
++        "provenance": (event.get("provenanceStatus")
++                       or ("verified_publication" if event.get("verified")
++                           else "legacy_unverified_claim")),
++        "availability_basis": event.get("availabilityBasis") or "",
++        "body_sha256": event.get("bodySha256"),
++        "revision_id": event.get("revisionId"),
++        "body": body,
++    }
++
++
+ def load_role_event_cap_events(db_path):
+-    """Load optional documented cap event versions without modifying the DB.
+-
+-    Real saved databases have an empty role_events table.  Sidecar revisions
+-    are loaded read-only so corrected caps keep both their earlier and later
+-    availability intervals; per-case origin validation is performed later by
++    """Load retained documented cap revisions read-only with C17 metadata.
++
++    Real saved databases have an empty legacy ``role_events`` table and/or an
++    append-only ``role_event_versions`` store.  Sidecar revisions are loaded
++    read-only so corrected caps keep both their earlier and later availability
++    intervals.  Full C17 revision validity, availability intervals, effective
++    dates, observation times and provenance are preserved; per-case origin
++    selection and authority checks are performed by
+     :func:`find_applicable_cap`.
+     """
+     path = Path(db_path)
+@@ -534,6 +697,7 @@
+     uri = "file:" + quote(str(path.resolve())) + "?mode=ro"
+     conn = sqlite3.connect(uri, uri=True)
+     try:
++        role_event_store = None
+         try:
+             from . import role_events as role_event_store
+             records = role_event_store.load_version_rows(conn)
+@@ -549,31 +713,63 @@
+                 rows = []
+             records = []
+             for player, effective_date, event_type, known_from, body in rows:
+-                try:
+-                    payload = _unpack_body(body)
+-                except Exception:
+-                    payload = {}
+-                if not isinstance(payload, dict):
+-                    payload = {}
+-                records.append({
+-                    "player": str(player),
+-                    "effective_date": str(effective_date),
+-                    "event_type": str(event_type),
+-                    "claimed_known_from": str(known_from or ""),
+-                    "known_from": str(known_from or ""),
+-                    "known_until": None,
+-                    "observed_at": "",
+-                    "recorded_at": "",
+-                    "source": payload.get("source"),
+-                    "verified": 0,
+-                    "legacy": 1,
+-                    "legacy_blank": 0,
+-                    "provenance": "legacy_unverified_claim",
+-                    "availability_basis": "legacy_claimed_publication_unverified",
+-                    "revision_id": None,
+-                    "body_sha256": None,
+-                    "body": payload,
+-                })
++                if role_event_store is not None and hasattr(
++                        role_event_store, "_legacy_row_fields"):
++                    try:
++                        record = role_event_store._hydrate_legacy_record(
++                            role_event_store._legacy_row_fields(
++                                player, effective_date, event_type, known_from,
++                                body))
++                    except Exception:
++                        record = None
++                else:
++                    record = None
++                if record is None:
++                    try:
++                        payload = _unpack_body(body)
++                    except Exception:
++                        payload = {}
++                    if not isinstance(payload, dict):
++                        payload = {}
++                    known_text = str(known_from or payload.get("knownFrom") or "").strip()
++                    try:
++                        known_dt = (_parse_context_timestamp(
++                            known_text, date_only_position="knownFrom")[0]
++                            if known_text else None)
++                    except Exception:
++                        known_dt = None
++                    if known_text and known_dt is not None and not _is_date_only_text(known_text):
++                        provenance = "legacy_unverified_claim"
++                        basis = "legacy_claimed_publication_unverified"
++                        available = known_dt.isoformat()
++                    elif _is_date_only_text(known_text):
++                        provenance = "legacy_unverified_date_only_claim"
++                        basis = "legacy_date_only_publication_approximation"
++                        available = known_dt.isoformat() if known_dt else ""
++                    else:
++                        provenance = "legacy_unknown_time"
++                        basis = "legacy_missing_or_unparseable_time"
++                        available = ""
++                    record = {
++                        "player": str(player),
++                        "effective_date": str(effective_date),
++                        "event_type": str(event_type),
++                        "claimed_known_from": known_text,
++                        "known_from": available,
++                        "known_until": None,
++                        "observed_at": "",
++                        "recorded_at": "",
++                        "source": payload.get("source") or "documented_role_event",
++                        "verified": 0,
++                        "legacy": 1,
++                        "legacy_blank": 1 if not available else 0,
++                        "provenance": provenance,
++                        "availability_basis": basis,
++                        "revision_id": None,
++                        "body_sha256": None,
++                        "body": payload,
++                    }
++                records.append(record)
+     finally:
+         conn.close()
+     for record in records:
+@@ -590,117 +786,454 @@
+                    or payload.get("value"))
+         if cap is None:
+             continue
+-        game = payload.get("game") or payload.get("gameId")
++        game = payload.get("game") or payload.get("gameId") or payload.get("game_id")
+         player_id = payload.get("player") or player
+-        events.append({
++        provenance = str(record.get("provenance")
++                         or "legacy_unverified_claim")
++        event = {
+             "gameId": str(game) if game is not None else None,
+             "playerId": str(player_id) if player_id is not None else None,
+             "eventType": str(payload.get("type") or event_type or ""),
+             "capMinutes": _finite_number(cap),
+             "knownFromRaw": str(payload.get("knownFrom") or claimed_known or ""),
++            "claimedKnownFromRaw": str(claimed_known or ""),
+             "availableFromRaw": str(record.get("known_from") or ""),
+             "availableUntilRaw": (str(record.get("known_until"))
+                                   if record.get("known_until") else ""),
+             "observedAtRaw": str(record.get("observed_at") or ""),
++            "recordedAtRaw": str(record.get("recorded_at") or ""),
+             "revisionId": record.get("revision_id"),
+-            "provenanceStatus": record.get("provenance"),
++            "bodySha256": record.get("body_sha256"),
++            "provenanceStatus": provenance,
++            "evidenceQuality": _cap_evidence_quality(record),
++            "availabilityBasis": record.get("availability_basis"),
++            "source": record.get("source"),
++            "legacy": bool(record.get("legacy")),
++            "legacyBlank": bool(record.get("legacy_blank")),
+             "verified": bool(record.get("verified")),
++            "retainedRevision": True,
++            "evidenceOrigin": "retained_role_event_revision",
++            "retainedStore": "retained_role_event_store",
+             "effectiveDate": str(payload.get("effectiveDate") or effective_date or ""),
+             "endDate": str(payload.get("endDate") or payload.get("end_date") or ""),
+             "note": payload.get("note"),
++        }
++        event["authorityEligible"] = bool(
++            _retained_cap_evidence_eligible(event))
++        events.append(event)
++    return events
++
++
++def summarize_role_event_cap_events(events):
++    """Compact read-only provenance summary for retained cap events."""
++    items = list(events or ())
++    provenance_counts = Counter(
++        str(event.get("provenanceStatus") or "unknown")
++        for event in items if isinstance(event, dict))
++    event_summaries = []
++    for event in items:
++        if not isinstance(event, dict):
++            continue
++        event_summaries.append({
++            "revisionId": event.get("revisionId"),
++            "bodySha256": event.get("bodySha256"),
++            "gameId": event.get("gameId"),
++            "playerId": event.get("playerId"),
++            "eventType": event.get("eventType"),
++            "capMinutes": event.get("capMinutes"),
++            "effectiveDate": event.get("effectiveDate"),
++            "endDate": event.get("endDate"),
++            "availableFrom": event.get("availableFromRaw") or None,
++            "availableUntil": event.get("availableUntilRaw") or None,
++            "observedAt": event.get("observedAtRaw") or None,
++            "recordedAt": event.get("recordedAtRaw") or None,
++            "provenanceStatus": event.get("provenanceStatus"),
++            "evidenceQuality": event.get("evidenceQuality"),
++            "verified": bool(event.get("verified")),
++            "legacy": bool(event.get("legacy")),
++            "availabilityBasis": event.get("availabilityBasis"),
++            "retainedRevision": bool(event.get("retainedRevision")),
++            "authorityEligible": bool(
++                _retained_cap_evidence_eligible(event)),
+         })
+-    return events
+-
+-
+-def find_applicable_cap(events, case):
+-    """Resolve the earliest origin-valid documented cap for ``case``.
+-
+-    Eligibility requires an exact game/player match and a known_from value
+-    no later than the origin.  Date-only known_from values are conservatively
+-    interpreted as the end of that UTC day; date-only origins as start of day.
+-    Returns a compact provenance dict (possibly without a cap).
++    return {
++        "contractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++        "eventCount": len(items),
++        "retainedRevisionCount": sum(
++            1 for event in items
++            if isinstance(event, dict) and event.get("retainedRevision")),
++        "verifiedCount": sum(
++            1 for event in items
++            if isinstance(event, dict) and event.get("verified")),
++        "authoritativeEligibleCount": sum(
++            1 for event in items
++            if isinstance(event, dict)
++            and _retained_cap_evidence_eligible(event)),
++        "provenanceCounts": {str(key): int(value)
++                             for key, value in sorted(provenance_counts.items())},
++        "revisionIds": sorted(
++            str(event.get("revisionId")) for event in items
++            if isinstance(event, dict) and event.get("revisionId")),
++        "events": event_summaries,
++    }
++
++
++def cap_evidence_policy():
++    """Machine-readable cap evidence policy recorded in fit/replay provenance."""
++    return {
++        "contractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++        "authoritativeRequirement": (
++            "retained role_event_versions revision selected at the case origin "
++            "under the C17 half-open resolver with explicit verified_publication "
++            "provenance, verified=true, a non-date-only availability start and "
++            "an actual observed timestamp"),
++        "unverifiedRetainedPolicy": (
++            "not_applied_with_explicit_ignored_reason_and_revision_identity"),
++        "callerSuppliedPolicy": (
++            "diagnostic_only_clearly_marked_with_distinct_output_status"),
++        "originBoundary": (
++            "half_open_[availableFrom,availableUntil)_inclusive_start_"
++            "exclusive_end_at_exact_UTC_instants"),
++        "effectiveDates": (
++            "effectiveDate <= targetDate and (endDate absent or "
++            "endDate >= targetDate)"),
++        "consumedIdentityFields": [
++            "revisionId", "bodySha256", "availableFrom", "availableUntil",
++            "observedAt", "capMinutes", "effectiveDate", "endDate",
++            "provenanceStatus", "evidenceQuality", "authorityStatus",
++            "authoritative", "diagnosticOnly", "capIdentitySha256"],
++    }
++
++
++def find_applicable_cap(events, case, *, cap_authority_mode="auto"):
++    """Resolve the earliest origin-eligible documented cap for ``case``.
++
++    Retained C17 role-event revisions are selected at the exact case origin
++    (half-open ``[availableFrom, availableUntil)``) through the shared role
++    event resolver.  Only verified observed retained revisions may be applied
++    authoritatively.  Unverified retained claims (legacy/documented claims,
++    date-only rows, missing observations) are ignored with explicit reasons and
++    never receive a verified-context flag.  Explicit caller-supplied cap events
++    remain available for diagnostic scenarios and are marked with a distinct
++    diagnostic authority status; ``cap_authority_mode='authoritative'`` rejects
++    them.
+     """
++    mode = _normalize_cap_authority_mode(cap_authority_mode)
+     origin_value = case.get("origin") or case.get("knownDateBound")
+     origin_dt, origin_date_only = _parse_context_timestamp(
+         origin_value, date_only_position="origin")
+     target_day = str(case.get("targetDate") or "")[:10]
++    case_game = str(case.get("gameId"))
++    case_player = str(case.get("playerId"))
++    all_events = [event for event in (events or ()) if isinstance(event, dict)]
++    retained_events = []
++    caller_events = []
++    for event in all_events:
++        if (event.get("retainedRevision") is True
++                or str(event.get("evidenceOrigin") or "")
++                == "retained_role_event_revision"):
++            retained_events.append(event)
++        else:
++            caller_events.append(event)
+     valid = []
+     ignored = Counter()
+-    for event in events or ():
+-        if event.get("gameId") != str(case.get("gameId")):
+-            continue
+-        if event.get("playerId") != str(case.get("playerId")):
++    ignored_details = []
++    unverified_provenance = Counter()
++
++    def _ignore(event, reason):
++        ignored[reason] += 1
++        if len(ignored_details) < 100:
++            detail = {"reason": reason}
++            for key in (
++                    "revisionId", "bodySha256", "provenanceStatus",
++                    "evidenceQuality", "verified", "retainedRevision",
++                    "evidenceOrigin", "gameId", "playerId", "eventType",
++                    "availableFromRaw", "availableUntilRaw", "observedAtRaw"):
++                value = event.get(key)
++                if value not in (None, ""):
++                    detail[key] = value
++            ignored_details.append(_json_safe(detail))
++
++    def _matches_case(event):
++        if str(event.get("gameId")) != case_game:
++            return False, "wrong_game"
++        if str(event.get("playerId")) != case_player:
++            return False, "wrong_player"
++        return True, None
++
++    def _check_target_dates(event):
++        effective = str(event.get("effectiveDate") or "")[:10]
++        if effective and target_day and effective > target_day:
++            _ignore(event, "effective_after_target")
++            return False
++        end = str(event.get("endDate") or "")[:10]
++        if end and target_day and end < target_day:
++            _ignore(event, "cap_expired_before_target")
++            return False
++        return True
++
++    # 1. Retained C17 revision store events: reuse shared as-of selection.
++    if retained_events:
++        selected_ids = set()
++        selected_keys = set()
++        if origin_dt is not None:
++            role_event_store = None
++            try:
++                from . import role_events as role_event_store
++            except Exception:
++                role_event_store = None
++            if role_event_store is not None:
++                role_records = [_cap_event_to_role_record(event)
++                                for event in retained_events]
++                try:
++                    resolved = role_event_store.resolve_records(
++                        role_records, origin_dt)
++                except Exception:
++                    resolved = {"events": []}
++                for selected_event in resolved.get("events") or []:
++                    revision_id = selected_event.get("revisionId")
++                    if revision_id:
++                        selected_ids.add(str(revision_id))
++                    selected_keys.add((
++                        str(selected_event.get("player") or ""),
++                        str(selected_event.get("effectiveDate") or "")[:10],
++                        str(selected_event.get("type") or ""),
++                        str(selected_event.get("claimedKnownFrom") or ""),
++                        str(selected_event.get("availableFrom") or "")))
++        for event in retained_events:
++            matched, mismatch = _matches_case(event)
++            if not matched:
++                _ignore(event, mismatch)
++                continue
++            cap = _finite_number(event.get("capMinutes"))
++            if cap is None or cap <= 0:
++                _ignore(event, "invalid_or_nonpositive_cap")
++                continue
++            available_raw = str(event.get("availableFromRaw") or "").strip()
++            start_dt, known_date_only = _parse_context_timestamp(
++                available_raw or event.get("knownFromRaw"),
++                date_only_position="knownFrom")
++            if origin_dt is None or start_dt is None:
++                _ignore(event, "missing_or_unparseable_context")
++                continue
++            until_raw = (event.get("availableUntilRaw")
++                         or event.get("knownUntilRaw") or "")
++            until_dt = None
++            if str(until_raw).strip():
++                until_dt, _ = _parse_context_timestamp(
++                    str(until_raw), date_only_position="knownFrom")
++            key = (
++                str(event.get("playerId") or ""),
++                str(event.get("effectiveDate") or "")[:10],
++                str(event.get("eventType") or ""),
++                str(event.get("claimedKnownFromRaw")
++                    or event.get("knownFromRaw") or ""),
++                available_raw)
++            revision_id = str(event.get("revisionId") or "")
++            is_selected = bool(
++                (revision_id and revision_id in selected_ids)
++                or key in selected_keys)
++            if not selected_ids and not selected_keys:
++                # Defensive fallback if the shared resolver is unavailable:
++                # enforce the same half-open origin rule locally.
++                if start_dt > origin_dt:
++                    _ignore(event, "known_after_origin")
++                    continue
++                if until_dt is not None and origin_dt >= until_dt:
++                    _ignore(event, "superseded_version")
++                    continue
++                is_selected = True
++            if not is_selected:
++                if start_dt > origin_dt:
++                    _ignore(event, "known_after_origin")
++                elif until_dt is not None and origin_dt >= until_dt:
++                    _ignore(event, "superseded_version")
++                else:
++                    _ignore(event, "not_selected_by_role_event_resolver")
++                continue
++            if not _check_target_dates(event):
++                continue
++            if not _retained_cap_evidence_eligible(event) or origin_date_only \
++                    or known_date_only:
++                provenance = str(event.get("provenanceStatus")
++                                 or "unknown")
++                unverified_provenance[provenance] += 1
++                _ignore(event, "unverified_evidence")
++                if (provenance == "legacy_unverified_date_only_claim"
++                        or known_date_only or _is_date_only_text(available_raw)):
++                    _ignore(event, "date_only_evidence_not_authoritative")
++                if origin_date_only:
++                    _ignore(event, "origin_context_not_exact")
++                continue
++            effective = str(event.get("effectiveDate") or "")[:10]
++            end = str(event.get("endDate") or "")[:10]
++            record = {
++                "capMinutes": float(cap),
++                "source": "role_events_verified_retained_cap",
++                "eventType": event.get("eventType"),
++                "gameId": event.get("gameId"),
++                "playerId": event.get("playerId"),
++                "knownFrom": event.get("knownFromRaw"),
++                "claimedKnownFrom": (event.get("claimedKnownFromRaw")
++                                     or event.get("knownFromRaw")),
++                "availableFrom": available_raw,
++                "availableUntil": str(until_raw) if str(until_raw).strip() else None,
++                "observedAt": event.get("observedAtRaw") or None,
++                "recordedAt": event.get("recordedAtRaw") or None,
++                "revisionId": event.get("revisionId"),
++                "bodySha256": event.get("bodySha256"),
++                "provenanceStatus": event.get("provenanceStatus"),
++                "evidenceQuality": (event.get("evidenceQuality")
++                                    or "verified_publication"),
++                "sourceLabel": event.get("source"),
++                "availabilityBasis": event.get("availabilityBasis"),
++                "legacy": bool(event.get("legacy")),
++                "verified": True,
++                "retainedRevision": True,
++                "evidenceOrigin": "retained_role_event_revision",
++                "retainedStore": event.get("retainedStore")
++                or "retained_role_event_store",
++                "knownFromDateOnly": bool(known_date_only),
++                "effectiveDate": effective or None,
++                "endDate": end or None,
++                "targetDate": target_day or None,
++                "origin": str(origin_value),
++                "originDateOnly": bool(origin_date_only),
++                "originKnownFromVerifiedContext": True,
++                "authoritative": True,
++                "authoritativeApplied": True,
++                "diagnosticOnly": False,
++                "authorityStatus": CAP_AUTHORITY_AUTHORITATIVE,
++                "assumption": "verified_retained_minutes_cap_origin_verified",
++            }
++            record = _with_cap_consumed_identity(record)
++            valid.append((start_dt, record))
++
++    # 2. Explicit caller-supplied cap events: diagnostic unless rejected by
++    # an explicit authoritative mode.
++    for event in caller_events:
++        matched, mismatch = _matches_case(event)
++        if not matched:
++            _ignore(event, mismatch)
+             continue
+         cap = _finite_number(event.get("capMinutes"))
+         if cap is None or cap <= 0:
+-            ignored["invalid_or_nonpositive_cap"] += 1
++            _ignore(event, "invalid_or_nonpositive_cap")
+             continue
+         availability_raw = (event.get("availableFromRaw")
+                             or event.get("knownFromRaw"))
+         known_dt, known_date_only = _parse_context_timestamp(
+             availability_raw, date_only_position="knownFrom")
+         if origin_dt is None or known_dt is None:
+-            ignored["missing_or_unparseable_context"] += 1
++            _ignore(event, "missing_or_unparseable_context")
+             continue
+         if known_dt > origin_dt:
+-            ignored["known_after_origin"] += 1
++            _ignore(event, "known_after_origin")
+             continue
+         until_raw = event.get("availableUntilRaw") or event.get("knownUntilRaw")
+         if until_raw:
+             until_dt, _ = _parse_context_timestamp(
+                 until_raw, date_only_position="knownFrom")
+             if until_dt is not None and origin_dt >= until_dt:
+-                ignored["superseded_version"] += 1
++                _ignore(event, "superseded_version")
+                 continue
++        if not _check_target_dates(event):
++            continue
++        if mode == "authoritative":
++            _ignore(event, "diagnostic_caller_supplied_rejected")
++            continue
+         effective = str(event.get("effectiveDate") or "")[:10]
+-        if effective and target_day and effective > target_day:
+-            ignored["effective_after_target"] += 1
+-            continue
+         end = str(event.get("endDate") or "")[:10]
+-        if end and target_day and end < target_day:
+-            ignored["cap_expired_before_target"] += 1
+-            continue
+-        valid.append((known_dt, {
++        record = {
+             "capMinutes": float(cap),
+-            "source": "role_events_documented_minutes_cap",
+-            "eventType": event.get("eventType"),
++            "source": "caller_supplied_cap_event",
++            "eventType": event.get("eventType") or "caller_supplied",
++            "gameId": event.get("gameId"),
++            "playerId": event.get("playerId"),
+             "knownFrom": event.get("knownFromRaw"),
+-            "availableFrom": event.get("availableFromRaw") or event.get("knownFromRaw"),
++            "claimedKnownFrom": (event.get("claimedKnownFromRaw")
++                                 or event.get("knownFromRaw")),
++            "availableFrom": (event.get("availableFromRaw")
++                              or event.get("knownFromRaw")),
+             "availableUntil": event.get("availableUntilRaw") or None,
++            "observedAt": event.get("observedAtRaw") or None,
++            "recordedAt": event.get("recordedAtRaw") or None,
+             "revisionId": event.get("revisionId"),
+-            "provenanceStatus": event.get("provenanceStatus"),
++            "bodySha256": event.get("bodySha256"),
++            "provenanceStatus": (event.get("provenanceStatus")
++                                 or "caller_supplied"),
++            "evidenceQuality": (event.get("evidenceQuality")
++                                or "caller_supplied"),
++            "sourceLabel": event.get("source"),
++            "availabilityBasis": (event.get("availabilityBasis")
++                                  or "caller_supplied_cap_event"),
++            "legacy": bool(event.get("legacy", False)),
++            "verified": bool(event.get("verified", False)),
++            "retainedRevision": False,
++            "evidenceOrigin": "caller_supplied_cap_event",
+             "knownFromDateOnly": bool(known_date_only),
+             "effectiveDate": effective or None,
+             "endDate": end or None,
+             "targetDate": target_day or None,
+             "origin": str(origin_value),
+             "originDateOnly": bool(origin_date_only),
+-            "originKnownFromVerifiedContext": bool(not known_date_only
+-                                                    and not origin_date_only),
+-            "assumption": ("documented_minutes_cap_known_at_origin_assumption"
+-                           if not known_date_only and not origin_date_only
+-                           else "documented_minutes_cap_date_only_conservative_assumption"),
+-        }))
++            "originKnownFromVerifiedContext": False,
++            "authoritative": False,
++            "authoritativeApplied": False,
++            "diagnosticOnly": True,
++            "authorityStatus": CAP_AUTHORITY_DIAGNOSTIC,
++            "assumption": (
++                "caller_supplied_documented_cap_diagnostic_assumption"),
++        }
++        record = _with_cap_consumed_identity(record)
++        valid.append((known_dt, record))
++
++    ignored_json = {str(k): int(v) for k, v in sorted(ignored.items())}
++    common = {
++        "ignoredEvents": ignored_json,
++        "ignoredEvidence": ignored_details,
++        "unverifiedProvenanceCounts": {
++            str(k): int(v) for k, v in sorted(unverified_provenance.items())},
++        "eventsConsidered": len(all_events),
++        "retainedEventsConsidered": len(retained_events),
++        "callerEventsConsidered": len(caller_events),
++        "capAuthorityMode": mode,
++    }
+     if not valid:
+         return {
+             "capMinutes": None,
+             "applied": False,
+             "source": "role_events_documented_minutes_cap",
+             "assumption": None,
+-            "ignoredEvents": {str(k): int(v) for k, v in sorted(ignored.items())},
+-            "eventsConsidered": len(events or ()),
++            "originKnownFromVerifiedContext": False,
++            "authoritative": False,
++            "authoritativeApplied": False,
++            "diagnosticOnly": False,
++            "authorityStatus": CAP_AUTHORITY_NOT_APPLIED,
++            "capIdentitySha256": None,
++            "consumedCapIdentity": None,
++            **common,
+         }
+-    valid.sort(key=lambda item: item[0])
++    valid.sort(key=lambda item: (
++        item[0], str(item[1].get("revisionId") or ""),
++        str(item[1].get("evidenceOrigin") or "")))
+     record = dict(valid[0][1])
+     record["applied"] = True
+-    record["ignoredEvents"] = {str(k): int(v) for k, v in sorted(ignored.items())}
+-    record["eventsConsidered"] = len(events or ())
++    record.update(common)
+     return record
+ 
+ 
+-def resolve_cap_for_case(case, *, cap_events=None, known_caps=None):
+-    """Resolve a documented cap from role events or caller-supplied mapping."""
+-    provenance = find_applicable_cap(cap_events or (), case)
++def resolve_cap_for_case(case, *, cap_events=None, known_caps=None,
++                         cap_authority_mode="auto"):
++    """Resolve a documented cap from retained role events or explicit input.
++
++    Retained verified revisions are authoritative only when C17 origin-valid.
++    Explicit caller-supplied caps remain available as clearly marked diagnostic
++    adjustments; ``cap_authority_mode='authoritative'`` rejects them.
++    """
++    mode = _normalize_cap_authority_mode(cap_authority_mode)
++    provenance = find_applicable_cap(
++        cap_events or (), case, cap_authority_mode=mode)
+     if provenance.get("applied"):
+         return provenance
+     if known_caps:
+@@ -715,23 +1248,59 @@
+             cap = _finite_number(value.get("capMinutes") if isinstance(value, dict)
+                                  else value)
+             if cap is not None and cap > 0:
++                if mode == "authoritative":
++                    provenance = dict(provenance)
++                    provenance["ignoredEvents"] = dict(
++                        provenance.get("ignoredEvents") or {})
++                    provenance["ignoredEvents"][
++                        "caller_cap_rejected_in_authoritative_mode"] = 1
++                    provenance["capAuthorityMode"] = mode
++                    provenance["originKnownFromVerifiedContext"] = False
++                    return provenance
+                 record = {
+                     "capMinutes": float(cap),
+                     "source": "caller_supplied_documented_cap",
+                     "eventType": "caller_supplied",
++                    "gameId": game,
++                    "playerId": player,
+                     "knownFrom": None,
++                    "claimedKnownFrom": None,
++                    "availableFrom": None,
++                    "availableUntil": None,
++                    "observedAt": None,
++                    "recordedAt": None,
++                    "revisionId": None,
++                    "bodySha256": None,
++                    "provenanceStatus": "caller_supplied",
++                    "evidenceQuality": "caller_supplied",
++                    "evidenceOrigin": "caller_supplied_cap_mapping",
++                    "retainedRevision": False,
++                    "verified": False,
++                    "legacy": False,
+                     "knownFromDateOnly": False,
+                     "effectiveDate": None,
+                     "endDate": None,
+-                    "targetDate": str(case.get("targetDate") or "")[:10] or None,
++                    "targetDate": (str(case.get("targetDate") or "")[:10]
++                                   or None),
+                     "origin": str(case.get("origin")),
+                     "originDateOnly": False,
+                     "originKnownFromVerifiedContext": False,
+-                    "assumption": "caller_supplied_documented_cap_assumed_valid_at_origin",
++                    "authoritative": False,
++                    "authoritativeApplied": False,
++                    "diagnosticOnly": True,
++                    "authorityStatus": CAP_AUTHORITY_DIAGNOSTIC,
++                    "assumption": (
++                        "caller_supplied_documented_cap_diagnostic_assumption"),
+                     "applied": True,
+                     "ignoredEvents": {},
++                    "ignoredEvidence": [],
++                    "unverifiedProvenanceCounts": {},
+                     "eventsConsidered": len(cap_events or ()),
++                    "retainedEventsConsidered": 0,
++                    "callerEventsConsidered": 0,
++                    "capAuthorityMode": mode,
+                 }
++                record = _with_cap_consumed_identity(record)
+                 return record
+             provenance = dict(provenance)
+             provenance["ignoredEvents"] = dict(provenance.get("ignoredEvents") or {})
+@@ -2665,6 +3234,7 @@
+     # Public exposure / minute draw contracts
+     def predict_exposure(self, case, draw_count=320, seed=None, *,
+                          cap_events=None, known_caps=None,
++                         cap_authority_mode="auto",
+                          include_period_profiles=True, metadata=None,
+                          allow_unfitted_fixture=False):
+         """Return a shared-exposure-1 fixture for one play-conditioned case.
+@@ -2926,9 +3496,11 @@
+                     "or_credible_overtime_support_truncated_to_48_regulation_"
+                     "limited_fallback"),
+             }
+-        # Origin-valid documented cap (assumed known at origin per provenance)
+-        cap_info = resolve_cap_for_case(case, cap_events=cap_events,
+-                                        known_caps=known_caps)
++        # Origin-eligible documented cap: retained verified revisions may be
++        # authoritative; explicit caller caps are diagnostic and clearly marked.
++        cap_info = resolve_cap_for_case(
++            case, cap_events=cap_events, known_caps=known_caps,
++            cap_authority_mode=cap_authority_mode)
+         capped_mask = np.zeros(n, dtype=bool)
+         cap_applied = bool(cap_info.get("applied"))
+         if cap_applied:
+@@ -2954,16 +3526,37 @@
+                                        or "whole_game_minutes_fallback")
+         cap_record = dict(cap_info) if isinstance(cap_info, dict) else {}
+         cap_record["applied"] = cap_applied
++        cap_record["capEvidenceContractVersion"] = CAP_EVIDENCE_CONTRACT_VERSION
++        cap_authoritative = bool(
++            cap_applied and cap_record.get("authoritative")
++            and cap_record.get("retainedRevision") is True)
+         if cap_applied:
+             cap_record["capAppliedToDraws"] = int(np.sum(capped_mask))
+             cap_record["capDrawCount"] = int(n)
+             cap_record.setdefault(
+-                "assumption", "documented_minutes_cap_known_at_origin_assumption")
++                "assumption", (
++                    "verified_retained_minutes_cap_origin_verified"
++                    if cap_authoritative
++                    else "caller_supplied_documented_cap_diagnostic_assumption"))
+             cap_record["capAssumption"] = cap_record.get("assumption")
++            if cap_record.get("authorityStatus") not in (
++                    CAP_AUTHORITY_AUTHORITATIVE, CAP_AUTHORITY_DIAGNOSTIC):
++                cap_record["authorityStatus"] = (
++                    CAP_AUTHORITY_AUTHORITATIVE if cap_authoritative
++                    else CAP_AUTHORITY_DIAGNOSTIC)
++            cap_record = _with_cap_consumed_identity(cap_record)
+         else:
+             cap_record["capAssumption"] = None
+             cap_record["capAppliedToDraws"] = 0
+             cap_record["capDrawCount"] = 0
++            cap_record["capIdentitySha256"] = None
++            cap_record["consumedCapIdentity"] = None
++            cap_record["authorityStatus"] = CAP_AUTHORITY_NOT_APPLIED
++        cap_record["authoritativeApplied"] = bool(cap_authoritative)
++        cap_record["authoritative"] = bool(cap_authoritative)
++        cap_record["diagnosticOnly"] = bool(cap_applied and not cap_authoritative)
++        cap_record["originKnownFromVerifiedContext"] = bool(cap_authoritative)
++        cap_record["capAdjustmentStatus"] = cap_record["authorityStatus"]
+         profiles = None
+         shape_info = None
+         if include_period_profiles:
+@@ -3064,6 +3657,14 @@
+             "otDonor": ot_info.get("provenance"),
+             "otRate": float(ot_rate),
+             "wholeGameFallback": whole_game_info,
++            "capEvidenceContractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++            "capAdjustmentStatus": cap_record["authorityStatus"],
++            "capAuthorityStatus": cap_record["authorityStatus"],
++            "authoritativeCapApplied": bool(cap_authoritative),
++            "diagnosticOnlyCapAdjustment": bool(
++                cap_applied and not cap_authoritative),
++            "consumedCapIdentity": copy.deepcopy(
++                cap_record.get("consumedCapIdentity")),
+             "documentedCap": _json_safe(cap_record),
+             "periodShape": period_summary,
+             "rngSequence": [
+@@ -3117,7 +3718,8 @@
+         return f"play_conditioned_{self.sourceName}_regulation"
+ 
+     def predict(self, case, draw_count=320, seed=None, scoring_weights=None,
+-                metadata=None):
++                metadata=None, *, cap_events=None, known_caps=None,
++                cap_authority_mode="auto"):
+         """Return the common named output with shared minute draws/exposure."""
+         include_profiles = True
+         if isinstance(metadata, dict) and "include_period_profiles" in metadata:
+@@ -3125,6 +3727,8 @@
+         try:
+             fixture = self.predict_exposure(
+                 case, draw_count=draw_count, seed=seed,
++                cap_events=cap_events, known_caps=known_caps,
++                cap_authority_mode=cap_authority_mode,
+                 include_period_profiles=include_profiles, metadata=metadata)
+         except mr.ConsumerEvidenceError as error:
+             seed_value = seed if seed is not None else (
+@@ -3838,6 +4442,8 @@
+     head_payload, head_arrays = serialize_quantile_head(candidate.head)
+     payload = {
+         "moduleVersion": MODULE_VERSION,
++        "capEvidenceContractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++        "capEvidencePolicy": cap_evidence_policy(),
+         "candidateId": candidate.candidateId,
+         "candidateVersion": candidate.candidateVersion,
+         "outputContractVersion": "part2-task4-minutes-output-1",
+@@ -4400,6 +5006,7 @@
+ def run_minutes_replay(candidate, cases, outcomes, *,
+                        evaluation_split="development", draw_count=320,
+                        scoring_weights=None, cap_events=None, known_caps=None,
++                       cap_authority_mode="auto",
+                        include_period_profiles=False, appearance_context=None,
+                        paired_candidates=None, bootstrap_replicates=1000,
+                        bootstrap_seed=mr.BOOTSTRAP_SEED,
+@@ -4423,6 +5030,9 @@
+     played_outcome_ids = set()
+     counts = Counter()
+     excluded_reasons = Counter()
++    cap_status_counts = Counter()
++    cap_consumed = {}
++    cap_ignored = {}
+     records = [] if return_case_records else None
+     evaluated = 0
+     all_candidates = {"__main__": candidate, **paired_candidates}
+@@ -4504,11 +5114,42 @@
+             exposure = candidate.predict_exposure(
+                 case, draw_count=draw_count, seed=seed,
+                 cap_events=cap_events, known_caps=known_caps,
++                cap_authority_mode=cap_authority_mode,
+                 include_period_profiles=include_period_profiles)
+         except mr.ConsumerEvidenceError as error:
+             counts["excludedEvidenceCases"] += 1
+             excluded_reasons[str(error.reason)] += 1
+             continue
++        exposure_prov = (exposure.get("provenance")
++                         if isinstance(exposure.get("provenance"), dict) else {})
++        cap_doc = (exposure_prov.get("documentedCap")
++                   if isinstance(exposure_prov.get("documentedCap"), dict)
++                   else {})
++        cap_status = str(
++            cap_doc.get("authorityStatus")
++            or exposure_prov.get("capAuthorityStatus")
++            or CAP_AUTHORITY_NOT_APPLIED)
++        cap_status_counts[cap_status] += 1
++        if cap_doc.get("applied"):
++            identity = cap_doc.get("consumedCapIdentity")
++            if isinstance(identity, dict):
++                identity_key = str(
++                    identity.get("capIdentitySha256")
++                    or identity.get("revisionId") or "")
++                if identity_key and identity_key not in cap_consumed:
++                    cap_consumed[identity_key] = copy.deepcopy(identity)
++        for ignored_event in cap_doc.get("ignoredEvidence") or []:
++            if not isinstance(ignored_event, dict):
++                continue
++            ignored_key = (
++                str(ignored_event.get("revisionId") or ""),
++                str(ignored_event.get("provenanceStatus") or ""),
++                str(ignored_event.get("reason") or ""),
++                str(ignored_event.get("gameId") or ""),
++                str(ignored_event.get("playerId") or ""),
++            )
++            if ignored_key not in cap_ignored:
++                cap_ignored[ignored_key] = copy.deepcopy(ignored_event)
+         if validate_exposures:
+             mr.validate_exposure_fixture(exposure, expected_draw_count=draw_count)
+         main_metrics = evaluate_exposure_metrics(exposure, actual_game,
+@@ -4533,6 +5174,7 @@
+             pair_exposure = paired.predict_exposure(
+                 case, draw_count=draw_count, seed=seed,
+                 cap_events=cap_events, known_caps=known_caps,
++                cap_authority_mode=cap_authority_mode,
+                 include_period_profiles=include_period_profiles)
+             if validate_exposures:
+                 mr.validate_exposure_fixture(pair_exposure,
+@@ -4579,6 +5221,15 @@
+                                      if actual_regulation is not None else None),
+                 "groups": group_labels,
+                 "sourceFlag": exposure["sourceFlags"][0],
++                "documentedCap": _json_safe({
++                    key: cap_doc.get(key) for key in (
++                        "applied", "authorityStatus", "capMinutes",
++                        "revisionId", "bodySha256", "capIdentitySha256",
++                        "evidenceQuality", "provenanceStatus",
++                        "originKnownFromVerifiedContext", "authoritative",
++                        "diagnosticOnly", "capAppliedToDraws",
++                        "consumedCapIdentity")
++                    if key in cap_doc}),
+             }
+             if pair_metrics_by_label:
+                 record["pairedMetrics"] = pair_metrics_by_label
+@@ -4613,6 +5264,29 @@
+         "pairedComparators": {},
+         "bootstrapSeed": int(bootstrap_seed),
+         "bootstrapReplicates": int(bootstrap_replicates),
++        "capEvidence": {
++            "contractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++            "capAuthorityMode": _normalize_cap_authority_mode(cap_authority_mode),
++            "statusCounts": {
++                str(key): int(value)
++                for key, value in sorted(cap_status_counts.items())},
++            "authoritativeAppliedCases": int(
++                cap_status_counts.get(CAP_AUTHORITY_AUTHORITATIVE, 0)),
++            "diagnosticAppliedCases": int(
++                cap_status_counts.get(CAP_AUTHORITY_DIAGNOSTIC, 0)),
++            "consumedCapIdentities": [
++                cap_consumed[key] for key in sorted(cap_consumed)],
++            "consumedCapIdentityCount": len(cap_consumed),
++            "ignoredCapEvidence": sorted(
++                cap_ignored.values(),
++                key=lambda item: (
++                    str(item.get("revisionId") or ""),
++                    str(item.get("reason") or ""),
++                    str(item.get("provenanceStatus") or ""))),
++            "ignoredEventReasons": sorted({
++                str(item.get("reason"))
++                for item in cap_ignored.values() if item.get("reason")}),
++        },
+     }
+     for label in sorted(paired_candidates):
+         paired = paired_candidates[label]
+@@ -5323,32 +5997,70 @@
+             "quarterRows": [[float(v) for v in row] for row in quarters48],
+         },
+     })
+-    # 4. Documented cap valid at origin, future cap ignored, date-only conservative
++    # 4. Verified retained cap valid at origin, unverified legacy claim ignored,
++    # future cap ignored, date-only conservative.
+     origin = str(base_case.get("origin") or "")
+     target_date = str(base_case.get("targetDate") or origin[:10])
+     game_id = str(base_case.get("gameId"))
+     player_id = str(base_case.get("playerId"))
+     verified_known = origin  # exactly at origin is allowed
++    audit_cap_sha = mr.canonical_sha256({
++        "audit": "verified_retained_minutes_cap", "gameId": game_id,
++        "playerId": player_id, "capMinutes": 18.0})
+     valid_event = {
+         "gameId": game_id, "playerId": player_id,
+         "capMinutes": 18.0, "knownFromRaw": verified_known,
++        "claimedKnownFromRaw": verified_known,
++        "availableFromRaw": verified_known, "availableUntilRaw": "",
++        "observedAtRaw": verified_known, "recordedAtRaw": verified_known,
+         "effectiveDate": target_date, "endDate": None,
+-        "eventType": "minutes_cap", "note": "audit valid-at-origin cap",
++        "eventType": "minutes_cap", "note": "audit verified retained cap",
++        "revisionId": "role-rev-audit-valid-cap-0001",
++        "bodySha256": audit_cap_sha,
++        "provenanceStatus": "verified_publication",
++        "evidenceQuality": "verified_publication",
++        "availabilityBasis": "verified_claimed_publication",
++        "source": "verified_source_vintage",
++        "verified": True, "legacy": False, "legacyBlank": False,
++        "retainedRevision": True,
++        "evidenceOrigin": "retained_role_event_revision",
+     }
+     future_event = dict(valid_event)
+     future_event["knownFromRaw"] = "2999-01-01T00:00:00+00:00"
++    future_event["claimedKnownFromRaw"] = "2999-01-01T00:00:00+00:00"
++    future_event["availableFromRaw"] = "2999-01-01T00:00:00+00:00"
++    future_event["observedAtRaw"] = "2999-01-01T00:00:00+00:00"
++    unverified_event = dict(valid_event)
++    unverified_event.update({
++        "verified": False,
++        "provenanceStatus": "legacy_unverified_claim",
++        "evidenceQuality": "documented_claim_unverified",
++        "availabilityBasis": "legacy_claimed_publication_unverified",
++        "observedAtRaw": "", "source": "documented_role_event",
++        "revisionId": "role-rev-audit-unverified-cap-0001",
++    })
+     capped = candidate.predict_exposure(
+         base_case, draw_count=32, seed=seed,
+         cap_events=[valid_event], include_period_profiles=True)
+     future = candidate.predict_exposure(
+         base_case, draw_count=32, seed=seed,
+         cap_events=[future_event], include_period_profiles=True)
++    unverified = candidate.predict_exposure(
++        base_case, draw_count=32, seed=seed,
++        cap_events=[unverified_event], include_period_profiles=True)
++    uncapped = candidate.predict_exposure(
++        base_case, draw_count=32, seed=seed, include_period_profiles=True)
+     capped_prov = capped["provenance"]["documentedCap"]
+     future_prov = future["provenance"]["documentedCap"]
++    unverified_prov = unverified["provenance"]["documentedCap"]
+     scenarios.append({
+         "name": "documented_cap_origin_validated",
+         "passed": bool(
+             capped_prov.get("applied") is True
++            and capped_prov.get("authoritative") is True
++            and capped_prov.get("originKnownFromVerifiedContext") is True
++            and (capped_prov.get("consumedCapIdentity") or {}).get("revisionId")
++            == "role-rev-audit-valid-cap-0001"
+             and float(capped_prov.get("capMinutes")) == 18.0
+             and max(capped["gameMinutes"]) <= 18.0 + 1e-9
+             and float(capped_prov.get("capAppliedToDraws", 0)) >= 0
+@@ -5357,6 +6069,9 @@
+             and max(future["gameMinutes"]) > 18.0 - 1e-9),
+         "evidence": {
+             "validCapApplied": capped_prov.get("applied"),
++            "validCapAuthoritative": capped_prov.get("authoritative"),
++            "validCapAuthorityStatus": capped_prov.get("authorityStatus"),
++            "validCapIdentity": capped_prov.get("consumedCapIdentity"),
+             "validCapAssumption": capped_prov.get("capAssumption"),
+             "capAppliedToDraws": capped_prov.get("capAppliedToDraws"),
+             "capMaxGameAfterCap": max(capped["gameMinutes"]),
+@@ -5364,14 +6079,39 @@
+             "futureCapIgnoredReasons": future_prov.get("ignoredEvents"),
+         },
+     })
++    scenarios.append({
++        "name": "unverified_legacy_cap_not_authoritative",
++        "passed": bool(
++            unverified_prov.get("applied") is False
++            and unverified_prov.get("authoritative") is False
++            and unverified_prov.get("originKnownFromVerifiedContext") is False
++            and not any(str(flag).endswith("|documented_cap_applied")
++                        for flag in unverified.get("sourceFlags") or [])
++            and _exposure_digest(unverified) == _exposure_digest(uncapped)),
++        "evidence": {
++            "unverifiedApplied": unverified_prov.get("applied"),
++            "unverifiedAuthoritative": unverified_prov.get("authoritative"),
++            "verifiedContextFlag": unverified_prov.get(
++                "originKnownFromVerifiedContext"),
++            "ignoredEvidence": unverified_prov.get("ignoredEvidence"),
++            "drawsMatchUncapped": (
++                _exposure_digest(unverified) == _exposure_digest(uncapped)),
++            "rule": ("a legacy claimed timestamp without an observation never "
++                     "becomes an authoritative cap or verified context"),
++        },
++    })
+     date_only_event = dict(valid_event)
+-    date_only_event["knownFromRaw"] = origin[:10]  # date-only, conservative end-of-day
++    date_only_event["knownFromRaw"] = origin[:10]
++    date_only_event["claimedKnownFromRaw"] = origin[:10]
++    date_only_event["availableFromRaw"] = origin[:10]  # date-only, conservative end-of-day
+     date_only_result = find_applicable_cap([date_only_event], base_case)
+     verified_result = find_applicable_cap([valid_event], base_case)
+     scenarios.append({
+         "name": "date_only_vs_verified_context",
+         "passed": bool(verified_result.get("applied") is True
+-                       and date_only_result.get("applied") is False),
++                       and verified_result.get("originKnownFromVerifiedContext") is True
++                       and date_only_result.get("applied") is False
++                       and date_only_result.get("originKnownFromVerifiedContext") is False),
+         "evidence": {
+             "verifiedKnownFromApplied": verified_result.get("applied"),
+             "verifiedContextFlag": verified_result.get("originKnownFromVerifiedContext"),
+@@ -5821,6 +6561,9 @@
+         "counts": result.get("counts"),
+         "overall": overall,
+         "pairedComparatorsSummary": paired,
++        "capEvidence": result.get("capEvidence"),
++        "roleEventCapEvents": result.get("roleEventCapEvents"),
++        "roleEventCapEvidence": result.get("roleEventCapEvidence"),
+         "output": output_path,
+         "fullResultWritten": bool(output_path),
+     }
+@@ -5971,10 +6714,14 @@
+             "featureGapNotes": {
+                 "shortGameAndTeammates": SHORT_GAME_FEATURE_NOTE,
+                 "capsAndRestrictions": (
+-                    "documented origin-valid caps are applied post-head to "
+-                    "exposure draws with provenance; frozen schema has only "
+-                    "aggregate role_event_* columns, not cap/restriction inputs"),
++                    "only origin-verified retained role-event revisions may be "
++                    "applied authoritatively post-head to exposure draws with "
++                    "consumed cap identity; explicit caller caps are diagnostic; "
++                    "frozen schema has only aggregate role_event_* columns, not "
++                    "cap/restriction inputs"),
+             },
++            "capEvidenceContractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++            "capEvidencePolicy": cap_evidence_policy(),
+             "inputsNeverUsed": [
+                 "target_game_actual_minutes", "target_game_actual_starter",
+                 "target_game_margin", "future_injury_or_availability",
+@@ -6025,6 +6772,8 @@
+         result = {
+             "command": action,
+             "moduleVersion": MODULE_VERSION,
++            "capEvidenceContractVersion": CAP_EVIDENCE_CONTRACT_VERSION,
++            "capEvidencePolicy": cap_evidence_policy(),
+             "candidateId": candidate.candidateId,
+             "candidateVersion": candidate.candidateVersion,
+             "input": str(options.input),
+@@ -6085,11 +6834,13 @@
+         if not bool(getattr(options, "skip_appearance_audit", False)):
+             appearance_context = extract_appearance_audit_context(db_path)
+         cap_events = load_role_event_cap_events(db_path)
++        cap_summary = summarize_role_event_cap_events(cap_events)
+         result = run_minutes_replay(
+             candidate, cases, augmented, evaluation_split=split,
+             draw_count=int(getattr(options, "draw_count", 320) or 320),
+             paired_candidates=paired,
+             cap_events=cap_events,
++            cap_authority_mode="authoritative",
+             appearance_context=appearance_context,
+             include_period_profiles=bool(
+                 getattr(options, "include_period_profiles", False)),
+@@ -6106,7 +6857,10 @@
+             candidate.artifact_manifest or {}).get("manifestSha256")
+         result["appearanceAuditContextOutcomes"] = (
+             len(appearance_context) if appearance_context is not None else None)
++        result["capEvidenceContractVersion"] = CAP_EVIDENCE_CONTRACT_VERSION
++        result["capEvidencePolicy"] = cap_evidence_policy()
+         result["roleEventCapEvents"] = len(cap_events)
++        result["roleEventCapEvidence"] = cap_summary
+         result["periodProfilesInReplay"] = bool(
+             getattr(options, "include_period_profiles", False))
+         output_path = _write_json_output(getattr(options, "output", None), result)
+@@ -6213,15 +6967,20 @@
+         db_available = db_path.exists()
+         appearance_context = (extract_appearance_audit_context(db_path)
+                               if db_available else None)
++        audit_cap_events = (load_role_event_cap_events(db_path)
++                           if db_available else [])
+         result = run_audit_cases(
+             candidate, base_case,
+             db_path=db_path if db_available else None,
+             targets=targets, target_summary=target_summary,
+-            cap_events=(load_role_event_cap_events(db_path)
+-                        if db_available else []),
++            cap_events=audit_cap_events,
+             appearance_context=appearance_context)
+         result["command"] = action
+         result["moduleVersion"] = MODULE_VERSION
++        result["capEvidenceContractVersion"] = CAP_EVIDENCE_CONTRACT_VERSION
++        result["capEvidencePolicy"] = cap_evidence_policy()
++        result["roleEventCapEvidence"] = summarize_role_event_cap_events(
++            audit_cap_events)
+         result["candidateId"] = candidate.candidateId
+         result["candidateVersion"] = candidate.candidateVersion
+         result["artifact"] = str(options.artifact)
+--- /dev/null
++++ b/fantasy_projections/test_d08_minutes_cap_evidence.py
+@@ -0,0 +1,823 @@
++"""Focused D08 regressions: origin-verified evidence for minutes caps."""
++from __future__ import annotations
++
++import copy
++import datetime
++import hashlib
++import json
++import sqlite3
++import tempfile
++import unittest
++from pathlib import Path
++from types import SimpleNamespace
++
++import numpy as np
++
++from . import ml_components as mc
++from . import ml_features as mf
++from . import ml_minutes as mm
++from . import ml_replay as mr
++from . import role_events
++from . import service
++
++FIXTURE_PATH = (Path(__file__).resolve().parent / "fixtures" /
++                "part2_task1" / "feature_fixture.json")
++
++
++def make_target(day, game, pid, regulation, overtime=0.0):
++    q = float(regulation) / 4.0
++    quarters = [q, q, q, float(regulation) - 3.0 * q]
++    return {
++        "targetSchemaVersion": mm.TARGET_CONTRACT_VERSION,
++        "targetType": "verified_regulation_minutes",
++        "verificationStatus": "verified_regulation",
++        "fallbackReason": None,
++        "regulationMinutes": float(regulation),
++        "overtimeMinutes": float(overtime),
++        "gameMinutes": float(regulation + overtime),
++        "wholeGameMinutes": float(regulation + overtime),
++        "quarterMinutes": quarters + [float(overtime)],
++        "quarterSeconds": [x * 60.0 for x in quarters] + [float(overtime) * 60.0],
++        "reconciliationDiff": 0.0,
++        "starter": True,
++        "reason": None,
++        "knownFrom": day,
++        "playedVerified": True,
++        "outcomeId": mf.outcome_id(day, game, pid),
++        "gameId": game,
++        "playerId": pid,
++        "targetDate": day,
++        "status": "played",
++    }
++
++
++def make_outcome(day, game, pid, regulation=28.0, overtime=0.0):
++    oid = mf.outcome_id(day, game, pid)
++    return {
++        "recordType": "outcome", "outcomeVersion": mf.OUTCOME_VERSION,
++        "outcomeId": oid, "gameId": game, "playerId": pid,
++        "targetDate": day, "league": "fixture-league-primary",
++        "season": "2027", "status": "played", "playedVerified": True,
++        "positiveMinutes": True, "minutes": float(regulation + overtime),
++        "starter": True, "disciplineVerified": True, "boxScore": None,
++        "minutesTarget": make_target(day, game, pid, regulation, overtime),
++    }
++
++
++def build_case(template, day, game, pid, *, split="development", seed=777,
++               origin_offset=1):
++    case = copy.deepcopy(template)
++    origin = ((datetime.date.fromisoformat(day) -
++               datetime.timedelta(days=origin_offset)).isoformat()
++              + "T12:00:00+00:00")
++    case.update({
++        "origin": origin, "informationCutoff": origin, "knownDateBound": origin,
++        "targetDate": day, "gameId": game, "playerId": pid,
++        "outcomeId": mf.outcome_id(day, game, pid),
++        "caseId": f"{origin}|{day}|{pid}|{game}", "caseWeight": 1.0,
++        "seed": int(seed), "split": split,
++        "caseKey": {"gameId": game, "playerId": pid, "origin": origin,
++                    "targetDate": day,
++                    "scoringVersion": case.get("scoringVersion")},
++    })
++    return case
++
++
++def _create_legacy_db(path, rows):
++    conn = sqlite3.connect(path)
++    conn.execute(
++        "CREATE TABLE role_events (player TEXT, effective_date TEXT, "
++        "event_type TEXT, known_from TEXT, body BLOB)")
++    for player, day, kind, known, body in rows:
++        conn.execute("INSERT INTO role_events VALUES (?,?,?,?,?)",
++                     (player, day, kind, known, role_events.pack(body)))
++    conn.commit()
++    conn.close()
++    return path
++
++
++def _create_sidecar_db(path):
++    db = service.connect(path)
++    db.close()
++    return path
++
++
++def _insert_cap_version(conn, *, game, player, cap, effective_date,
++                        end_date="", claimed_known_from, known_from,
++                        observed_at, recorded_at="", event_type="minutes_cap",
++                        verified=True, provenance="verified_publication",
++                        availability_basis="verified_claimed_publication",
++                        source="verified_source_vintage", legacy=0,
++                        legacy_blank=0, body_overrides=None):
++    body = {
++        "player": str(player), "type": event_type,
++        "effectiveDate": effective_date,
++        "knownFrom": claimed_known_from,
++        "endDate": end_date or None,
++        "gameId": game, "game": game,
++        "capMinutes": float(cap), "source": source,
++    }
++    if body_overrides:
++        body.update(body_overrides)
++    blob = role_events.pack(body)
++    digest = role_events._body_digest(blob)
++    revision_id = role_events._revision_identity(
++        str(player), effective_date, event_type, claimed_known_from,
++        known_from, observed_at or "", digest)
++    conn.execute(
++        "INSERT INTO role_event_versions "
++        "(player,effective_date,event_type,claimed_known_from,known_from,"
++        "known_until,observed_at,recorded_at,source,verified,legacy,"
++        "legacy_blank,provenance,availability_basis,body_sha256,revision_id,"
++        "body) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
++        (str(player), effective_date, event_type, claimed_known_from,
++         known_from, None, observed_at or "", recorded_at or "", source,
++         1 if verified else 0, int(legacy), int(legacy_blank), provenance,
++         availability_basis, digest, revision_id, blob))
++    # Maintain C17 half-open revision intervals for this documented key.
++    starts = sorted(
++        str(row[0]) for row in conn.execute(
++            "SELECT known_from FROM role_event_versions "
++            "WHERE player=? AND effective_date=? AND event_type=? "
++            "AND claimed_known_from=? AND known_from!=''",
++            (str(player), effective_date, event_type,
++             claimed_known_from)).fetchall())
++    for index, start in enumerate(starts):
++        until = starts[index + 1] if index + 1 < len(starts) else None
++        conn.execute(
++            "UPDATE role_event_versions SET known_until=? "
++            "WHERE player=? AND effective_date=? AND event_type=? "
++            "AND claimed_known_from=? AND known_from=?",
++            (until, str(player), effective_date, event_type,
++             claimed_known_from, start))
++    conn.commit()
++    return revision_id, digest
++
++
++class _MinutesCaseBase(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        package = mf.load_fixture_package(FIXTURE_PATH)
++        dataset = mf.build_fixture_dataset(package, "fixture_primary")
++        cases = [case for case in dataset["cases"]
++                 if not mm.is_status_override_case(case)]
++        by_player = {}
++        for case in cases:
++            by_player.setdefault(str(case["playerId"]), case)
++        templates = [by_player[p] for p in
++                     ("900001", "900002", "900003", "900005")]
++        high = by_player["900002"]
++        training_cases = []
++        training_outcomes = {}
++        player_regs = {
++            "900001": (14.0, 24.0, 34.0, 2.0),
++            "900002": (26.0, 34.0, 30.0, 3.0),
++            "900003": (12.0, 16.0, 20.0, 0.0),
++            "900005": (30.0, 36.0, 32.0, 4.0),
++        }
++        for index, day in enumerate(("2025-11-01", "2025-11-05", "2025-11-09")):
++            for template in templates:
++                pid = str(template["playerId"])
++                regs = player_regs[pid]
++                regulation = regs[index]
++                overtime = (regs[3] if index == 1
++                            else (2.0 if index == 2 else 0.0))
++                game = f"002250{index:03d}{pid[-1]}"
++                case = build_case(template, day, game, pid, split="training",
++                                  seed=1000 + index * 10 + int(pid[-1]))
++                outcome = make_outcome(day, game, pid, regulation, overtime)
++                training_cases.append(case)
++                training_outcomes[outcome["outcomeId"]] = outcome
++        cls.dev_case = build_case(
++            high, "2026-01-15", "0022600999", "900002", seed=777)
++        cls.dev_outcome = make_outcome(
++            "2026-01-15", "0022600999", "900002", 28.0, 3.0)
++        cls.fitted = mm.MinutesBoostedCandidate(
++            quantiles=mm.DEFAULT_QUANTILES, minimum_rows=1,
++            hgb_settings={"max_iter": 20, "max_leaf_nodes": 7,
++                          "min_samples_leaf": 3})
++        cls.fitted.fit(training_cases, training_outcomes,
++                       training_cutoff="2025-11-09")
++
++    def _uncapped(self, case=None, draw_count=64, seed=777):
++        return self.fitted.predict_exposure(
++            case or self.dev_case, draw_count=draw_count, seed=seed,
++            include_period_profiles=False)
++
++    def _cap_body(self, *, game=None, player=None, cap=18.0,
++                  effective="2026-01-15", end="2026-01-15",
++                  known="2026-01-14T08:00:00+00:00", **extra):
++        body = {
++            "player": player or self.dev_case["playerId"],
++            "type": "minutes_cap",
++            "effectiveDate": effective,
++            "endDate": end,
++            "gameId": game or self.dev_case["gameId"],
++            "capMinutes": float(cap),
++            "knownFrom": known,
++            "note": "synthetic test cap",
++        }
++        body.update(extra)
++        return body
++
++
++class LegacyCapReproductionTest(_MinutesCaseBase):
++    def test_legacy_18_minute_cap_is_not_authoritative_and_draws_unchanged(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            db = Path(tmp) / "legacy.sqlite3"
++            body = self._cap_body(known="2026-01-14T08:00:00+00:00")
++            _create_legacy_db(db, [
++                ("900002", "2026-01-15", "minutes_cap",
++                 "2026-01-14T08:00:00+00:00", body)])
++            before = hashlib.sha256(db.read_bytes()).hexdigest()
++            events = mm.load_role_event_cap_events(db)
++            self.assertEqual(len(events), 1)
++            event = events[0]
++            self.assertFalse(event["verified"])
++            self.assertEqual(event["observedAtRaw"], "")
++            self.assertEqual(event["provenanceStatus"],
++                             "legacy_unverified_claim")
++            self.assertTrue(event["retainedRevision"])
++            self.assertFalse(event["authorityEligible"])
++            resolved = mm.resolve_cap_for_case(
++                self.dev_case, cap_events=events)
++            self.assertFalse(resolved["applied"])
++            self.assertIsNone(resolved["capMinutes"])
++            self.assertFalse(resolved["originKnownFromVerifiedContext"])
++            self.assertFalse(resolved["authoritative"])
++            self.assertEqual(resolved["authorityStatus"],
++                             mm.CAP_AUTHORITY_NOT_APPLIED)
++            self.assertEqual(resolved["ignoredEvents"]["unverified_evidence"], 1)
++            self.assertTrue(resolved["ignoredEvidence"])
++            self.assertEqual(
++                resolved["ignoredEvidence"][0]["provenanceStatus"],
++                "legacy_unverified_claim")
++            self.assertEqual(
++                resolved["ignoredEvidence"][0]["revisionId"],
++                event["revisionId"])
++            uncapped = self._uncapped()
++            capped = self.fitted.predict_exposure(
++                self.dev_case, draw_count=64, seed=777,
++                cap_events=events, include_period_profiles=False)
++            prov = capped["provenance"]["documentedCap"]
++            self.assertFalse(prov["applied"])
++            self.assertFalse(prov["authoritative"])
++            self.assertFalse(prov["originKnownFromVerifiedContext"])
++            self.assertEqual(prov["authorityStatus"], mm.CAP_AUTHORITY_NOT_APPLIED)
++            self.assertIsNone(prov["consumedCapIdentity"])
++            self.assertEqual(prov["capAppliedToDraws"], 0)
++            self.assertNotIn("documented_cap_applied",
++                             "|".join(capped["sourceFlags"]))
++            self.assertEqual(mm._exposure_digest(capped),
++                             mm._exposure_digest(uncapped))
++            self.assertEqual(capped["provenance"]["capAdjustmentStatus"],
++                             mm.CAP_AUTHORITY_NOT_APPLIED)
++            common = self.fitted.predict(
++                self.dev_case, draw_count=64, seed=777,
++                cap_events=events)
++            self.assertEqual(
++                common["minutesDraws"]["provenance"]["documentedCap"]["applied"],
++                False)
++            self.assertEqual(
++                mm.validate_minutes_output(common, self.dev_case,
++                                           expected_draw_count=64)["valid"],
++                True)
++            self.assertEqual(
++                hashlib.sha256(db.read_bytes()).hexdigest(), before)
++
++
++class RetainedVerifiedCapTest(_MinutesCaseBase):
++    def test_verified_observed_cap_applies_with_consumed_identity(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            db = _create_sidecar_db(Path(tmp) / "verified.sqlite3")
++            conn = sqlite3.connect(db)
++            try:
++                origin = self.dev_case["origin"]
++                revision_id, body_sha = _insert_cap_version(
++                    conn, game=self.dev_case["gameId"],
++                    player=self.dev_case["playerId"], cap=18.0,
++                    effective_date="2026-01-15", end_date="2026-01-15",
++                    claimed_known_from=origin, known_from=origin,
++                    observed_at=origin, recorded_at=origin)
++            finally:
++                conn.close()
++            events = mm.load_role_event_cap_events(db)
++            self.assertEqual(len(events), 1)
++            self.assertTrue(events[0]["verified"])
++            self.assertTrue(events[0]["authorityEligible"])
++            self.assertEqual(events[0]["revisionId"], revision_id)
++            # Exactly at availableFrom is included.
++            exact = mm.resolve_cap_for_case(self.dev_case, cap_events=events)
++            self.assertTrue(exact["applied"])
++            self.assertTrue(exact["authoritative"])
++            self.assertTrue(exact["authoritativeApplied"])
++            self.assertTrue(exact["originKnownFromVerifiedContext"])
++            self.assertFalse(exact["diagnosticOnly"])
++            self.assertEqual(exact["authorityStatus"],
++                             mm.CAP_AUTHORITY_AUTHORITATIVE)
++            self.assertEqual(exact["revisionId"], revision_id)
++            self.assertEqual(exact["bodySha256"], body_sha)
++            self.assertEqual(exact["availableFrom"], origin)
++            self.assertEqual(exact["observedAt"], origin)
++            self.assertEqual(exact["consumedCapIdentity"]["revisionId"],
++                             revision_id)
++            self.assertEqual(
++                exact["consumedCapIdentity"]["capIdentitySha256"],
++                exact["capIdentitySha256"])
++            # One second before availability is excluded by half-open interval.
++            earlier_case = dict(self.dev_case,
++                                origin="2026-01-14T11:59:59+00:00",
++                                knownDateBound="2026-01-14T11:59:59+00:00")
++            before = mm.resolve_cap_for_case(earlier_case, cap_events=events)
++            self.assertFalse(before["applied"])
++            self.assertFalse(before["originKnownFromVerifiedContext"])
++            self.assertEqual(before["ignoredEvents"]["known_after_origin"], 1)
++            # Real sampler consumes the cap and logs the same identity.
++            capped = self.fitted.predict_exposure(
++                self.dev_case, draw_count=64, seed=777,
++                cap_events=events, include_period_profiles=False)
++            prov = capped["provenance"]["documentedCap"]
++            self.assertTrue(prov["applied"])
++            self.assertTrue(prov["authoritative"])
++            self.assertTrue(prov["originKnownFromVerifiedContext"])
++            self.assertEqual(prov["authorityStatus"],
++                             mm.CAP_AUTHORITY_AUTHORITATIVE)
++            self.assertEqual(prov["capMinutes"], 18.0)
++            self.assertLessEqual(max(capped["gameMinutes"]), 18.0 + 1e-9)
++            self.assertGreater(max(self._uncapped()["gameMinutes"]), 18.0)
++            self.assertEqual(
++                prov["consumedCapIdentity"]["revisionId"], revision_id)
++            self.assertEqual(
++                prov["consumedCapIdentity"]["bodySha256"], body_sha)
++            self.assertEqual(capped["provenance"]["capAdjustmentStatus"],
++                             mm.CAP_AUTHORITY_AUTHORITATIVE)
++            self.assertTrue(capped["provenance"]["authoritativeCapApplied"])
++            self.assertEqual(
++                sum(1 for flag in capped["sourceFlags"]
++                    if flag.endswith("|documented_cap_applied")),
++                prov["capAppliedToDraws"])
++            common = self.fitted.predict(
++                self.dev_case, draw_count=64, seed=777, cap_events=events)
++            common_prov = common["minutesDraws"]["provenance"]["documentedCap"]
++            self.assertEqual(common_prov["authorityStatus"],
++                             mm.CAP_AUTHORITY_AUTHORITATIVE)
++            self.assertEqual(
++                common_prov["consumedCapIdentity"]["revisionId"], revision_id)
++            self.assertEqual(
++                mm.validate_minutes_output(common, self.dev_case,
++                                           expected_draw_count=64)["valid"],
++                True)
++
++    def test_unverified_observation_is_diagnostic_only_not_authoritative(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            db = _create_sidecar_db(Path(tmp) / "observed.sqlite3")
++            conn = sqlite3.connect(db)
++            try:
++                origin = self.dev_case["origin"]
++                _insert_cap_version(
++                    conn, game=self.dev_case["gameId"],
++                    player=self.dev_case["playerId"], cap=18.0,
++                    effective_date="2026-01-15", end_date="2026-01-15",
++                    claimed_known_from="2026-01-14T08:00:00+00:00",
++                    known_from="2026-01-14T08:00:00+00:00",
++                    observed_at="2026-01-14T08:00:00+00:00",
++                    verified=False, provenance="recorded_observation",
++                    availability_basis="max_claimed_publication_and_observed_at")
++            finally:
++                conn.close()
++            events = mm.load_role_event_cap_events(db)
++            resolved = mm.resolve_cap_for_case(
++                self.dev_case, cap_events=events)
++            self.assertFalse(resolved["applied"])
++            self.assertFalse(resolved["originKnownFromVerifiedContext"])
++            self.assertEqual(resolved["ignoredEvents"]["unverified_evidence"], 1)
++            self.assertEqual(
++                resolved["unverifiedProvenanceCounts"]["recorded_observation"], 1)
++            capped = self.fitted.predict_exposure(
++                self.dev_case, draw_count=64, seed=777,
++                cap_events=events, include_period_profiles=False)
++            self.assertFalse(
++                capped["provenance"]["documentedCap"]["applied"])
++            self.assertEqual(mm._exposure_digest(capped),
++                             mm._exposure_digest(self._uncapped()))
++
++    def test_future_publication_ignored_and_expired_wrong_identity(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            db = _create_sidecar_db(Path(tmp) / "variants.sqlite3")
++            conn = sqlite3.connect(db)
++            try:
++                # Valid verified cap for wrong game and wrong player.
++                _insert_cap_version(
++                    conn, game="other-game", player="900002", cap=15.0,
++                    effective_date="2026-01-15", end_date="2026-01-15",
++                    claimed_known_from="2026-01-13T08:00:00+00:00",
++                    known_from="2026-01-13T08:00:00+00:00",
++                    observed_at="2026-01-13T08:00:00+00:00")
++                _insert_cap_version(
++                    conn, game="0022600999", player="other-player", cap=16.0,
++                    effective_date="2026-01-15", end_date="2026-01-15",
++                    claimed_known_from="2026-01-13T08:00:00+00:00",
++                    known_from="2026-01-13T08:00:00+00:00",
++                    observed_at="2026-01-13T08:00:00+00:00")
++                # Expired cap and effective-after-target cap for the case.
++                _insert_cap_version(
++                    conn, game="0022600999", player="900002", cap=17.0,
++                    effective_date="2026-01-10", end_date="2026-01-14",
++                    claimed_known_from="2026-01-09T08:00:00+00:00",
++                    known_from="2026-01-09T08:00:00+00:00",
++                    observed_at="2026-01-09T08:00:00+00:00")
++                _insert_cap_version(
++                    conn, game="0022600999", player="900002", cap=16.0,
++                    effective_date="2026-01-16", end_date="2026-01-17",
++                    claimed_known_from="2026-01-13T08:00:00+00:00",
++                    known_from="2026-01-13T08:00:00+00:00",
++                    observed_at="2026-01-13T08:00:00+00:00")
++                # Future verified publication hidden at this origin.
++                _insert_cap_version(
++                    conn, game="0022600999", player="900002", cap=14.0,
++                    effective_date="2026-01-15", end_date="2026-01-15",
++                    claimed_known_from="2026-01-15T08:00:00+00:00",
++                    known_from="2026-01-15T08:00:00+00:00",
++                    observed_at="2026-01-15T08:00:00+00:00")
++            finally:
++                conn.close()
++            events = mm.load_role_event_cap_events(db)
++            resolved = mm.resolve_cap_for_case(
++                self.dev_case, cap_events=events)
++            self.assertFalse(resolved["applied"])
++            ignored = resolved["ignoredEvents"]
++            self.assertEqual(ignored["wrong_game"], 1)
++            self.assertEqual(ignored["wrong_player"], 1)
++            self.assertEqual(ignored["cap_expired_before_target"], 1)
++            self.assertEqual(ignored["effective_after_target"], 1)
++            self.assertEqual(ignored["known_after_origin"], 1)
++            self.assertFalse(resolved["originKnownFromVerifiedContext"])
++            capped = self.fitted.predict_exposure(
++                self.dev_case, draw_count=64, seed=777,
++                cap_events=events, include_period_profiles=False)
++            self.assertFalse(capped["provenance"]["documentedCap"]["applied"])
++            self.assertEqual(mm._exposure_digest(capped),
++                             mm._exposure_digest(self._uncapped()))
++
++    def test_later_correction_is_origin_selected_with_revision_identity(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            db = _create_sidecar_db(Path(tmp) / "correction.sqlite3")
++            conn = sqlite3.connect(db)
++            try:
++                first_rev, first_sha = _insert_cap_version(
++                    conn, game="0022600999", player="900002", cap=18.0,
++                    effective_date="2026-01-20", end_date="2026-01-20",
++                    claimed_known_from="2026-01-13T08:00:00+00:00",
++                    known_from="2026-01-13T08:00:00+00:00",
++                    observed_at="2026-01-13T08:00:00+00:00")
++                corrected_rev, corrected_sha = _insert_cap_version(
++                    conn, game="0022600999", player="900002", cap=22.0,
++                    effective_date="2026-01-20", end_date="2026-01-25",
++                    claimed_known_from="2026-01-13T08:00:00+00:00",
++                    known_from="2026-01-20T12:00:00+00:00",
++                    observed_at="2026-01-20T12:00:00+00:00")
++            finally:
++                conn.close()
++            events = mm.load_role_event_cap_events(db)
++            self.assertEqual(len(events), 2)
++            template = copy.deepcopy(self.dev_case)
++            template.update(gameId="0022600999", playerId="900002")
++
++            def case_at(origin, target):
++                case = copy.deepcopy(template)
++                case.update({"origin": origin, "knownDateBound": origin,
++                             "targetDate": target,
++                             "caseId": f"{origin}|{target}|{case['gameId']}"})
++                return case
++
++            before = mm.resolve_cap_for_case(
++                case_at("2026-01-19T12:00:00+00:00", "2026-01-20"),
++                cap_events=events)
++            self.assertTrue(before["applied"])
++            self.assertEqual(before["capMinutes"], 18.0)
++            self.assertEqual(before["revisionId"], first_rev)
++            self.assertEqual(before["bodySha256"], first_sha)
++            self.assertTrue(before["originKnownFromVerifiedContext"])
++            # One second before correction still selects the earlier version.
++            just_before = mm.resolve_cap_for_case(
++                case_at("2026-01-20T12:00:00+00:00".replace(
++                    "12:00:00", "11:59:59"), "2026-01-20"),
++                cap_events=events)
++            self.assertEqual(just_before["capMinutes"], 18.0)
++            self.assertEqual(just_before["revisionId"], first_rev)
++            # At the exact correction boundary the later version is selected.
++            at_boundary = mm.resolve_cap_for_case(
++                case_at("2026-01-20T12:00:00+00:00", "2026-01-20"),
++                cap_events=events)
++            self.assertTrue(at_boundary["applied"])
++            self.assertEqual(at_boundary["capMinutes"], 22.0)
++            self.assertEqual(at_boundary["revisionId"], corrected_rev)
++            self.assertEqual(at_boundary["bodySha256"], corrected_sha)
++            self.assertEqual(at_boundary["consumedCapIdentity"]["revisionId"],
++                             corrected_rev)
++            # The earlier correction stays visible at earlier origins.
++            self.assertNotEqual(first_rev, corrected_rev)
++
++    def test_blank_and_date_only_legacy_caps_are_ignored(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            db = Path(tmp) / "legacy_dates.sqlite3"
++            blank = self._cap_body(cap=17.0, known="")
++            date_only = self._cap_body(cap=16.0, known="2026-01-14")
++            _create_legacy_db(db, [
++                ("900002", "2026-01-15", "minutes_cap", "", blank),
++                ("900002", "2026-01-15", "minutes_cap", "2026-01-14",
++                 date_only)])
++            before = hashlib.sha256(db.read_bytes()).hexdigest()
++            events = mm.load_role_event_cap_events(db)
++            by_cap = {event["capMinutes"]: event for event in events}
++            self.assertEqual(by_cap[17.0]["provenanceStatus"],
++                             "legacy_unknown_time")
++            self.assertEqual(by_cap[17.0]["availableFromRaw"], "")
++            self.assertEqual(by_cap[16.0]["provenanceStatus"],
++                             "legacy_unverified_date_only_claim")
++            self.assertEqual(by_cap[16.0]["observedAtRaw"], "")
++            self.assertFalse(by_cap[16.0]["authorityEligible"])
++            resolved = mm.resolve_cap_for_case(
++                self.dev_case, cap_events=events)
++            self.assertFalse(resolved["applied"])
++            self.assertFalse(resolved["originKnownFromVerifiedContext"])
++            ignored = resolved["ignoredEvents"]
++            self.assertEqual(ignored["missing_or_unparseable_context"], 1)
++            self.assertEqual(ignored["unverified_evidence"], 1)
++            self.assertEqual(ignored["date_only_evidence_not_authoritative"], 1)
++            capped = self.fitted.predict_exposure(
++                self.dev_case, draw_count=64, seed=777,
++                cap_events=events, include_period_profiles=False)
++            self.assertFalse(capped["provenance"]["documentedCap"]["applied"])
++            self.assertEqual(mm._exposure_digest(capped),
++                             mm._exposure_digest(self._uncapped()))
++            self.assertEqual(hashlib.sha256(db.read_bytes()).hexdigest(), before)
++
++
++class CallerCapAndProvenanceTest(_MinutesCaseBase):
++    def test_bare_caller_cap_is_diagnostic_and_authoritative_mode_rejects(self):
++        case = self.dev_case
++        key = f"{case['gameId']}:{case['playerId']}"
++        resolved = mm.resolve_cap_for_case(case, known_caps={key: 18.0})
++        self.assertTrue(resolved["applied"])
++        self.assertFalse(resolved["authoritative"])
++        self.assertFalse(resolved["authoritativeApplied"])
++        self.assertFalse(resolved["originKnownFromVerifiedContext"])
++        self.assertTrue(resolved["diagnosticOnly"])
++        self.assertEqual(resolved["authorityStatus"],
++                         mm.CAP_AUTHORITY_DIAGNOSTIC)
++        self.assertEqual(resolved["source"], "caller_supplied_documented_cap")
++        self.assertTrue(resolved["consumedCapIdentity"]["capIdentitySha256"])
++        diagnostic = self.fitted.predict_exposure(
++            case, draw_count=64, seed=777,
++            known_caps={key: 18.0}, include_period_profiles=False)
++        prov = diagnostic["provenance"]["documentedCap"]
++        self.assertTrue(prov["applied"])
++        self.assertFalse(prov["authoritative"])
++        self.assertTrue(prov["diagnosticOnly"])
++        self.assertFalse(prov["originKnownFromVerifiedContext"])
++        self.assertEqual(prov["authorityStatus"],
++                         mm.CAP_AUTHORITY_DIAGNOSTIC)
++        self.assertLessEqual(max(diagnostic["gameMinutes"]), 18.0 + 1e-9)
++        self.assertEqual(diagnostic["provenance"]["capAdjustmentStatus"],
++                         mm.CAP_AUTHORITY_DIAGNOSTIC)
++        self.assertTrue(
++            diagnostic["provenance"]["diagnosticOnlyCapAdjustment"])
++        # Explicit authoritative mode rejects caller-supplied caps.
++        rejected = mm.resolve_cap_for_case(
++            case, known_caps={key: 18.0},
++            cap_authority_mode="authoritative")
++        self.assertFalse(rejected["applied"])
++        self.assertEqual(
++            rejected["ignoredEvents"]["caller_cap_rejected_in_authoritative_mode"],
++            1)
++        authoritative = self.fitted.predict_exposure(
++            case, draw_count=64, seed=777, known_caps={key: 18.0},
++            cap_authority_mode="authoritative",
++            include_period_profiles=False)
++        self.assertFalse(
++            authoritative["provenance"]["documentedCap"]["applied"])
++        self.assertEqual(mm._exposure_digest(authoritative),
++                         mm._exposure_digest(self._uncapped()))
++        # Bare raw cap events are diagnostic in auto mode and rejected in
++        # authoritative mode; never verified context.
++        raw_event = {
++            "gameId": case["gameId"], "playerId": case["playerId"],
++            "capMinutes": 18.0, "knownFromRaw": case["origin"],
++            "effectiveDate": case["targetDate"], "endDate": case["targetDate"],
++            "eventType": "minutes_cap",
++        }
++        raw_resolved = mm.resolve_cap_for_case(
++            case, cap_events=[raw_event])
++        self.assertTrue(raw_resolved["applied"])
++        self.assertFalse(raw_resolved["originKnownFromVerifiedContext"])
++        self.assertEqual(raw_resolved["authorityStatus"],
++                         mm.CAP_AUTHORITY_DIAGNOSTIC)
++        raw_rejected = mm.resolve_cap_for_case(
++            case, cap_events=[raw_event], cap_authority_mode="authoritative")
++        self.assertFalse(raw_rejected["applied"])
++        self.assertEqual(
++            raw_rejected["ignoredEvents"][
++                "diagnostic_caller_supplied_rejected"], 1)
++
++    def test_replay_and_serialized_fit_provenance(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            legacy_db = Path(tmp) / "legacy.sqlite3"
++            body = self._cap_body(known="2026-01-14T08:00:00+00:00")
++            _create_legacy_db(legacy_db, [
++                ("900002", "2026-01-15", "minutes_cap",
++                 "2026-01-14T08:00:00+00:00", body)])
++            legacy_events = mm.load_role_event_cap_events(legacy_db)
++            verified_db = _create_sidecar_db(Path(tmp) / "verified.sqlite3")
++            conn = sqlite3.connect(verified_db)
++            try:
++                origin = self.dev_case["origin"]
++                revision_id, _ = _insert_cap_version(
++                    conn, game=self.dev_case["gameId"],
++                    player=self.dev_case["playerId"], cap=18.0,
++                    effective_date="2026-01-15", end_date="2026-01-15",
++                    claimed_known_from=origin, known_from=origin,
++                    observed_at=origin, recorded_at=origin)
++            finally:
++                conn.close()
++            verified_events = mm.load_role_event_cap_events(verified_db)
++            outcomes = {self.dev_outcome["outcomeId"]: self.dev_outcome}
++            legacy_replay = mm.run_minutes_replay(
++                self.fitted, [self.dev_case], outcomes,
++                evaluation_split="development", draw_count=64,
++                cap_events=legacy_events, bootstrap_replicates=5,
++                return_case_records=True)
++            cap_summary = legacy_replay["capEvidence"]
++            self.assertEqual(cap_summary["contractVersion"],
++                             mm.CAP_EVIDENCE_CONTRACT_VERSION)
++            self.assertEqual(cap_summary["authoritativeAppliedCases"], 0)
++            self.assertEqual(cap_summary["diagnosticAppliedCases"], 0)
++            self.assertEqual(cap_summary["consumedCapIdentityCount"], 0)
++            self.assertIn("legacy_unverified_claim",
++                          {item.get("provenanceStatus")
++                           for item in cap_summary["ignoredCapEvidence"]})
++            self.assertFalse(
++                legacy_replay["caseRecords"][0]["documentedCap"]["applied"])
++            verified_replay = mm.run_minutes_replay(
++                self.fitted, [self.dev_case], outcomes,
++                evaluation_split="development", draw_count=64,
++                cap_events=verified_events,
++                cap_authority_mode="authoritative",
++                bootstrap_replicates=5, return_case_records=True)
++            verified_summary = verified_replay["capEvidence"]
++            self.assertEqual(verified_summary["authoritativeAppliedCases"], 1)
++            self.assertEqual(verified_summary["diagnosticAppliedCases"], 0)
++            self.assertEqual(verified_summary["consumedCapIdentityCount"], 1)
++            identity = verified_summary["consumedCapIdentities"][0]
++            self.assertEqual(identity["revisionId"], revision_id)
++            self.assertTrue(identity["authoritative"])
++            self.assertEqual(
++                verified_replay["caseRecords"][0]["documentedCap"][
++                    "consumedCapIdentity"]["revisionId"], revision_id)
++            # Fit artifact payload records the cap evidence policy.
++            payload, arrays = mm.serialize_minutes_head(self.fitted)
++            self.assertEqual(payload["capEvidenceContractVersion"],
++                             mm.CAP_EVIDENCE_CONTRACT_VERSION)
++            self.assertEqual(
++                payload["capEvidencePolicy"]["authoritativeRequirement"],
++                mm.cap_evidence_policy()["authoritativeRequirement"])
++            self.assertTrue(arrays)
++
++    def test_public_cli_replay_uses_authoritative_policy_and_logs_provenance(self):
++        with tempfile.TemporaryDirectory(dir="/tmp/opencode") as tmp:
++            root = Path(tmp)
++            dataset_dir = root / "dataset"
++            cases = [self.dev_case]
++            outcomes = {self.dev_outcome["outcomeId"]: self.dev_outcome}
++            mf.write_feature_dataset(
++                dataset_dir, cases, outcomes,
++                manifest={"fixture": "d08-cap-cli"})
++            targets_path = root / "targets.json"
++            targets_path.write_text(json.dumps({
++                "targets": {self.dev_outcome["outcomeId"]:
++                            self.dev_outcome["minutesTarget"]}}),
++                encoding="utf-8")
++            artifact = root / "artifact"
++            mm.save_minutes_artifact(artifact, self.fitted)
++            legacy_db = Path(tmp) / "legacy.sqlite3"
++            body = self._cap_body(known="2026-01-14T08:00:00+00:00")
++            _create_legacy_db(legacy_db, [
++                ("900002", "2026-01-15", "minutes_cap",
++                 "2026-01-14T08:00:00+00:00", body)])
++            output_path = root / "replay.json"
++            options = SimpleNamespace(
++                ml_action="minutes-replay", input=dataset_dir,
++                artifact=artifact, minutes_db=legacy_db, db=None,
++                targets=targets_path, split="development", draw_count=16,
++                bootstrap_replicates=2, scoring="primary",
++                skip_comparators=True, skip_appearance_audit=True,
++                include_period_profiles=False, include_case_records=True,
++                max_cases=None, output=output_path)
++            result = mm.cli_command(options)
++            self.assertEqual(result["roleEventCapEvents"], 1)
++            self.assertEqual(
++                result["roleEventCapEvidence"]["authoritativeEligibleCount"],
++                0)
++            self.assertEqual(
++                result["roleEventCapEvidence"]["provenanceCounts"][
++                    "legacy_unverified_claim"], 1)
++            self.assertEqual(result["capEvidence"]["authoritativeAppliedCases"],
++                             0)
++            self.assertEqual(result["capEvidence"]["diagnosticAppliedCases"], 0)
++            self.assertIn("legacy_unverified_claim",
++                          {item.get("provenanceStatus")
++                           for item in result["capEvidence"][
++                               "ignoredCapEvidence"]})
++            self.assertTrue(output_path.exists())
++            full_result = json.loads(output_path.read_text(encoding="utf-8"))
++            self.assertEqual(
++                full_result["caseRecords"][0]["documentedCap"]["applied"],
++                False)
++            self.assertEqual(
++                full_result["capEvidencePolicy"]["contractVersion"],
++                mm.CAP_EVIDENCE_CONTRACT_VERSION)
++
++    def test_composed_draw_output_propagates_cap_provenance(self):
++        package = mf.load_fixture_package(FIXTURE_PATH)
++        dataset = mf.build_fixture_dataset(package, "fixture_primary")
++        case = next(item for item in dataset["cases"]
++                    if not mm.is_status_override_case(item))
++        case = build_case(case, "2026-01-15", case["gameId"],
++                          case["playerId"], seed=777)
++        origin = case["origin"]
++        event = {
++            "gameId": case["gameId"], "playerId": case["playerId"],
++            "capMinutes": 18.0, "knownFromRaw": origin,
++            "claimedKnownFromRaw": origin, "availableFromRaw": origin,
++            "availableUntilRaw": "", "observedAtRaw": origin,
++            "recordedAtRaw": origin, "effectiveDate": case["targetDate"],
++            "endDate": case["targetDate"], "eventType": "minutes_cap",
++            "revisionId": "role-rev-d08-composed-cap-0001",
++            "bodySha256": "a" * 64,
++            "provenanceStatus": "verified_publication",
++            "evidenceQuality": "verified_publication",
++            "availabilityBasis": "verified_claimed_publication",
++            "source": "verified_source_vintage",
++            "verified": True, "legacy": False, "legacyBlank": False,
++            "retainedRevision": True,
++            "evidenceOrigin": "retained_role_event_revision",
++        }
++
++        class _CappedFixtureMinutesHead:
++            source_version = "d08-composed-fixture-minutes-1"
++
++            def expose(self, case, *, draw_count=320, seed=None,
++                       feature_context=None, metadata=None, **kwargs):
++                return self.candidate.predict_exposure(
++                    case, draw_count=int(draw_count), seed=seed,
++                    cap_events=[event], cap_authority_mode="authoritative",
++                    include_period_profiles=True)
++
++        wrapper = _CappedFixtureMinutesHead()
++        wrapper.candidate = self.fitted
++        donor_line = {
++            "pts": 11, "fgm": 4, "fga": 9, "fg3m": 1, "fg3a": 3,
++            "ftm": 2, "fta": 2, "oreb": 1, "dreb": 4, "ast": 3,
++            "stl": 1, "blk": 0, "tov": 1, "pf": 2, "tf": 0, "ff": 0,
++        }
++        donors = mc.donor_pool_from_outcomes([
++            {
++                "outcomeId": f"{day}|g-donor-{index}|p-donor",
++                "targetDate": day, "gameId": f"g-donor-{index}",
++                "playerId": "p-donor", "minutes": 28.0,
++                "playedVerified": True, "positiveMinutes": True,
++                "status": "played", "boxScore": copy.deepcopy(donor_line),
++                "starter": True, "disciplineVerified": True,
++                "league": "fixture-league-primary",
++                "revisionKnownFrom": "2025-12-02T12:00:00+00:00",
++            }
++            for index, day in enumerate(("2025-11-20", "2025-11-25",
++                                         "2025-12-01"))
++        ])
++        candidate = mc.ComponentsCandidate(
++            minutes_head=wrapper,
++            shooting_head=mc.FixtureShootingHead(),
++            counts_head=mc.FixtureCountsHead(),
++            current_simulator_head=mc.FixtureCurrentSimulatorHead(),
++            baseline_exposure_provider=mc.FixtureBaselineMinutesHead(),
++            donors=donors,
++            evidence_kind="fixture_mock",
++            training_cutoff="2025-11-09")
++        output = candidate.predict(case, draw_count=8, seed=777)
++        exposure_prov = output["provenance"]["exposure"]
++        cap_prov = exposure_prov.get("documentedCap")
++        self.assertIsInstance(cap_prov, dict)
++        self.assertTrue(cap_prov["applied"])
++        self.assertTrue(cap_prov["authoritative"])
++        self.assertEqual(cap_prov["authorityStatus"],
++                         mm.CAP_AUTHORITY_AUTHORITATIVE)
++        self.assertEqual(
++            cap_prov["consumedCapIdentity"]["revisionId"],
++            "role-rev-d08-composed-cap-0001")
++        self.assertEqual(exposure_prov.get("capAuthorityStatus"),
++                         mm.CAP_AUTHORITY_AUTHORITATIVE)
++        self.assertLessEqual(max(output["minutesDraws"]), 18.0 + 1e-9)
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_ml_minutes.py
++++ b/fantasy_projections/test_ml_minutes.py
+@@ -304,7 +304,12 @@
+         valid = mm.find_applicable_cap([self._event()], case)
+         self.assertTrue(valid["applied"])
+         self.assertEqual(valid["capMinutes"], 18.0)
+-        self.assertTrue(valid["originKnownFromVerifiedContext"])
++        # Explicit caller-supplied cap events without retained verified
++        # provenance remain diagnostic and never claim verified context.
++        self.assertFalse(valid["originKnownFromVerifiedContext"])
++        self.assertFalse(valid["authoritative"])
++        self.assertEqual(valid["authorityStatus"],
++                         mm.CAP_AUTHORITY_DIAGNOSTIC)
+         # Exactly at origin is allowed.
+         exact = mm.find_applicable_cap(
+             [self._event(knownFromRaw="2026-01-14T12:00:00+00:00")], case)

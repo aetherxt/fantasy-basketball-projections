@@ -1,0 +1,1 @@
+../tests/test_c25_training_label_source_binding.py

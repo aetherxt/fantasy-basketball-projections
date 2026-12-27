@@ -1,0 +1,2559 @@
+--- a/fantasy_projections/form_replay.py
++++ b/fantasy_projections/form_replay.py
+@@ -1359,6 +1359,15 @@
+         "rosterMatch": provenance.get("rosterMatch"),
+         "scoringSource": ("origin_snapshot" if origin is not None
+                           else "latest_snapshot_display_only"),
++        "scoringSourceClass": provenance.get("scoringSourceClass"),
++        "scoringSourceIdentity": provenance.get("scoringSourceIdentity"),
++        "scoringAvailability": provenance.get("scoringAvailability"),
++        "scoringObservedAt": provenance.get("scoringObservedAt"),
++        "scoringSourceVerified": bool(
++            provenance.get("scoringSourceVerified")),
++        "scoringProvenanceStatus": provenance.get("scoringProvenanceStatus"),
++        "configurationClass": (provenance.get("configurationClass")
++                               or "historical_origin_snapshot"),
+         "strictPointInTime": bool(origin is not None
+                                   and provenance.get("strictPointInTime")),
+         "configurationSource": "saved_snapshot_scoped",
+--- a/fantasy_projections/lead_calibration_replay.py
++++ b/fantasy_projections/lead_calibration_replay.py
+@@ -425,6 +425,11 @@
+             "strictPointInTime": False,
+             "scoringVersion": scoring.get("computedVersion"),
+             "scoringWeightsSha256": scoring.get("weightsHash"),
++            "scoringSourceClass": provenance.get("scoringSourceClass"),
++            "scoringSourceIdentity": provenance.get("scoringSourceIdentity"),
++            "scoringAvailability": provenance.get("scoringAvailability"),
++            "scoringObservedAt": provenance.get("scoringObservedAt"),
++            "scoringSourceVerified": False,
+             "configurationClass": "explicit_display_scoring_snapshot",
+         },
+     }
+--- a/fantasy_projections/ml_features.py
++++ b/fantasy_projections/ml_features.py
+@@ -8374,6 +8374,8 @@
+     scoring_version_value = (evidence.get("scoringVersion")
+                              or prov.get("scoringVersion")
+                              or prov.get("snapshotScoringVersion"))
++    d26_provenance = bool(prov.get("provenanceAvailable")
++                          and prov.get("scoringSourceClass"))
+     revision_payload = {
+         "source": source_kind,
+         "snapshotIssuedAt": raw_known,
+@@ -8389,6 +8391,14 @@
+         "configurationClass": prov.get("configurationClass"),
+         "strictClaimRejected": bool(prov.get("strictClaimRejected")),
+     }
++    if d26_provenance:
++        revision_payload.update({
++            "scoringSourceClass": prov.get("scoringSourceClass"),
++            "observedAt": prov.get("observedAt"),
++            "availability": prov.get("scoringAvailability"),
++            "scoringSourceVerified": bool(prov.get("scoringSourceVerified")),
++            "scoringProvenanceStatus": prov.get("scoringProvenanceStatus"),
++        })
+     revision_id = "scoring:" + replay.canonical_sha256(revision_payload)
+     extra = {
+         "scoringSource": source_kind,
+@@ -8416,12 +8426,22 @@
+         "scoringStrictClaimRejected": bool(prov.get("strictClaimRejected")),
+         "scoringSelectionReason": prov.get("selectionReason"),
+     }
++    if d26_provenance:
++        extra.update({
++            "scoringSourceClass": prov.get("scoringSourceClass"),
++            "scoringSourceIdentity": prov.get("scoringSourceIdentity"),
++            "scoringObservedAt": prov.get("observedAt"),
++            "scoringAvailability": prov.get("scoringAvailability"),
++            "scoringSourceVerified": bool(prov.get("scoringSourceVerified")),
++            "scoringProvenanceStatus": prov.get("scoringProvenanceStatus"),
++            "scoringObservedAtSource": prov.get("observedAtSource"),
++        })
+     entry = _make_input_entry(
+         "scoring", revision_id, available_raw, quality=quality,
+         date_only=date_only, role="league_scoring_configuration",
+         extra_labels=list(dict.fromkeys(labels)),
+         extra=extra)
+-    return entry, {
++    meta = {
+         "status": "used" if strict else ("used_non_authoritative"
+                                          if weights else "unavailable"),
+         "source": source_kind, "strictPointInTime": strict,
+@@ -8441,6 +8461,16 @@
+         "configurationClass": prov.get("configurationClass"),
+         "strictClaimRejected": bool(prov.get("strictClaimRejected")),
+     }
++    if d26_provenance:
++        meta.update({
++            "scoringSourceClass": prov.get("scoringSourceClass"),
++            "scoringSourceIdentity": prov.get("scoringSourceIdentity"),
++            "scoringObservedAt": prov.get("observedAt"),
++            "scoringAvailability": prov.get("scoringAvailability"),
++            "scoringSourceVerified": bool(prov.get("scoringSourceVerified")),
++            "scoringProvenanceStatus": prov.get("scoringProvenanceStatus"),
++        })
++    return entry, meta
+ 
+ 
+ def _hmm_input_entry(hmm_fit, hmm_params, hmm_info):
+@@ -10182,6 +10212,11 @@
+         "scoringMode", "scoringConfigurationClass",
+         "scoringStrictEvidenceBasis", "scoringStrictClaimRejected",
+         "scoringSelectionReason",
++        # D26 scoring source provenance (preserved across canonicalization).
++        "scoringSourceClass", "scoringSourceIdentity",
++        "scoringObservedAt", "scoringObservedAtSource",
++        "scoringAvailability", "scoringSourceVerified",
++        "scoringProvenanceStatus",
+         "identitySource", "identityLeagueId", "identitySeason",
+         "identitySnapshotSeason", "identitySeasonBasis",
+         "identitySeasonInferred", "identitySeasonProvisional",
+--- a/fantasy_projections/replay_origin.py
++++ b/fantasy_projections/replay_origin.py
+@@ -194,6 +194,451 @@
+         text = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                           separators=(",", ":"), default=str)
+     return hashlib.sha256(text.encode("utf-8")).hexdigest()
++
++
++# ---------------------------------------------------------------------------
++# D26: scoring configuration source provenance (refresh -> snapshot -> origin)
++
++SCORING_SOURCE_PROVENANCE_VERSION = "d26-scoring-source-provenance-1"
++SCORING_REFRESH_SOURCE_CLASSES = (
++    "fresh_official_league_api",
++    "saved_offline_settings",
++    "dated_cached_fallback_settings",
++)
++SCORING_SOURCE_CLASSES = (
++    *SCORING_REFRESH_SOURCE_CLASSES,
++    "fixed_alternate_scoring",
++    "legacy_snapshot_unverified",
++    "predeclared_fallback_weights",
++    "unavailable",
++)
++# Internal in-memory sentinel used by the refresh builder to declare that a
++# structured scoring provenance record was produced from its own input
++# resolution rather than supplied by an arbitrary caller.  Explicit caller
++# weights/provenance remain non-strict (C24).
++_SCORING_PROVENANCE_TRUST = object()
++SCORING_SOURCE_APPROXIMATION_LABELS = {
++    "saved_offline_settings":
++        "SCORING_FROM_SAVED_OFFLINE_LEAGUE_SETTINGS_UNVERIFIED_AT_REFRESH",
++    "dated_cached_fallback_settings":
++        "SCORING_FROM_STALE_CACHED_LEAGUE_SETTINGS_FALLBACK",
++    "fixed_alternate_scoring": "EXPLICIT_ALTERNATE_SCORING_CONFIGURATION",
++    "predeclared_fallback_weights":
++        "NO_ORIGIN_SNAPSHOT_FALLBACK_LEAGUE_WEIGHTS",
++}
++SAVED_SCORING_LABEL = SCORING_SOURCE_APPROXIMATION_LABELS[
++    "saved_offline_settings"]
++CACHED_SCORING_LABEL = SCORING_SOURCE_APPROXIMATION_LABELS[
++    "dated_cached_fallback_settings"]
++
++
++def scoring_weights_sha256(weights):
++    """Canonical SHA-256 of normalized scoring weights (sorted keys)."""
++    normalized = {}
++    for key, value in (weights or {}).items():
++        normalized[str(key)] = float(value)
++    return _scope_digest({key: normalized[key] for key in sorted(normalized)})
++
++
++def _canonical_optional_timestamp(value):
++    parsed = _optional_timestamp(value)
++    return parsed.isoformat() if parsed is not None else None
++
++
++def _scoring_source_class_defaults(source_class):
++    if source_class == "fresh_official_league_api":
++        return {
++            "source": "sleeper_league_api_league_settings",
++            "mode": "live_league_api_scoring_observed_at_refresh",
++            "configurationClass": "live_league_api_fixed_scoring_at_refresh",
++            "availability": "fresh_official_observation",
++            "strictEvidenceBasis": "fresh_official_league_api_observation",
++        }
++    if source_class == "saved_offline_settings":
++        return {
++            "source": "saved_offline_league_settings",
++            "mode": "saved_offline_league_scoring",
++            "configurationClass": "saved_offline_league_scoring_at_refresh",
++            "availability": "saved_offline",
++            "strictEvidenceBasis": "saved_offline_settings_not_observed_at_refresh",
++        }
++    if source_class == "dated_cached_fallback_settings":
++        return {
++            "source": "cached_previous_league_api_settings",
++            "mode": "cached_previous_online_league_scoring_fallback",
++            "configurationClass": "cached_previous_online_scoring_fallback",
++            "availability": "stale_cached_fallback",
++            "strictEvidenceBasis": "stale_cached_previous_observation_not_fresh",
++        }
++    if source_class == "fixed_alternate_scoring":
++        return {
++            "source": "fixed_alternate_scoring",
++            "mode": "fixed_alternate_scoring",
++            "configurationClass": "explicit_alternate_scoring",
++            "availability": "fixed_alternate_scoring",
++            "strictEvidenceBasis": "explicit_fixed_scoring_not_origin_snapshot",
++        }
++    if source_class == "predeclared_fallback_weights":
++        return {
++            "source": "predeclared_default_fallback",
++            "mode": "predeclared_fallback",
++            "configurationClass": "predeclared_fallback_weights",
++            "availability": "predeclared_fallback",
++            "strictEvidenceBasis": "predeclared_fallback_weights",
++        }
++    if source_class == "unavailable":
++        return {
++            "source": "unavailable",
++            "mode": "unavailable",
++            "configurationClass": "unavailable",
++            "availability": "unavailable",
++            "strictEvidenceBasis": "unavailable",
++        }
++    return {
++        "source": None,
++        "mode": None,
++        "configurationClass": "historical_origin_snapshot",
++        "availability": "legacy_snapshot_unverified",
++        "strictEvidenceBasis": "legacy_snapshot_missing_scoring_provenance",
++    }
++
++
++def build_scoring_source_provenance(
++        *, weights, source=None, source_class, mode=None,
++        configuration_class=None, availability=None, observed_at=None,
++        observed_at_source=None, available_at=None, fresh_at_refresh=False,
++        official_league_api_observed=False, verified_at_observation=False,
++        verified_at_refresh=False, strict_point_in_time=False,
++        league_id=None, season=None, roster_id=None, requested_league=None,
++        requested_season=None, requested_roster=None, source_identity=None,
++        approximation_labels=(), fallback=False, extra=None):
++    """Build a canonical D26 scoring source provenance record.
++
++    The record carries the actual source category, original observation
++    timestamp (when one exists), exact scoring weights hash/version, scope,
++    source identity and availability.  It never promotes an offline/saved or
++    stale record to a verified official league API observation.
++    """
++    defaults = _scoring_source_class_defaults(source_class)
++    normalized_weights = {}
++    for key, value in (weights or {}).items():
++        normalized_weights[str(key)] = float(value)
++    computed_version = (scoring_version(normalized_weights)
++                        if normalized_weights else None)
++    selected_season, season_error = _scope_season(season)
++    if season_error:
++        selected_season = None
++    requested_season_value, _requested_error = _scope_season(requested_season)
++    labels = []
++    for label in list(approximation_labels or ()) + [
++            SCORING_SOURCE_APPROXIMATION_LABELS.get(source_class)]:
++        if label and str(label) not in labels:
++            labels.append(str(label))
++    if strict_point_in_time and not source_class == "fresh_official_league_api":
++        strict_point_in_time = False
++    record = {
++        "contractVersion": SCORING_SOURCE_PROVENANCE_VERSION,
++        "source": source if source is not None else defaults["source"],
++        "sourceClass": source_class,
++        "mode": mode if mode is not None else defaults["mode"],
++        "configurationClass": (
++            configuration_class if configuration_class is not None
++            else defaults["configurationClass"]),
++        "availability": (availability if availability is not None
++                         else defaults["availability"]),
++        "observedAt": _canonical_optional_timestamp(observed_at),
++        "observedAtSource": observed_at_source,
++        "availableAt": _canonical_optional_timestamp(available_at),
++        "freshAtRefresh": bool(fresh_at_refresh),
++        "officialLeagueApiObserved": bool(official_league_api_observed),
++        "verifiedAtObservation": bool(verified_at_observation),
++        "verifiedAtRefresh": bool(verified_at_refresh),
++        "strictPointInTime": bool(strict_point_in_time),
++        "strictEvidenceBasis": defaults["strictEvidenceBasis"],
++        "scoringVersion": computed_version,
++        "scoringWeightsSha256": scoring_weights_sha256(normalized_weights),
++        "leagueId": _scope_text(league_id),
++        "season": selected_season,
++        "rosterId": _scope_text(roster_id),
++        "requestedLeague": _scope_text(requested_league),
++        "requestedSeason": requested_season_value,
++        "requestedRoster": _scope_text(requested_roster),
++        "sourceIdentity": (copy.deepcopy(source_identity)
++                           if isinstance(source_identity, dict) else None),
++        "approximationLabels": labels,
++        "fallback": bool(fallback),
++        "scoringSourceVerified": bool(
++            strict_point_in_time
++            and source_class == "fresh_official_league_api"
++            and verified_at_observation and fresh_at_refresh),
++    }
++    if isinstance(extra, dict):
++        for key, value in extra.items():
++            if value is not None and key not in record:
++                record[key] = copy.deepcopy(value)
++    return record
++
++
++def _embedded_scoring_raw(body):
++    if not isinstance(body, dict):
++        return None
++    raw = body.get("scoringProvenance")
++    if isinstance(raw, dict):
++        return raw
++    sources = body.get("sources")
++    if isinstance(sources, dict):
++        candidate = sources.get("scoring")
++        if isinstance(candidate, dict):
++            return candidate
++    return None
++
++
++def _normalize_embedded_scoring_provenance(
++        body, *, weights, weights_hash, computed_version, league_id, season,
++        roster_id, issued=None):
++    """Validate and classify scoring provenance stored in a snapshot body."""
++    raw = _embedded_scoring_raw(body)
++    base = {
++        "provenanceContractVersion": SCORING_SOURCE_PROVENANCE_VERSION,
++        "provenanceAvailable": bool(raw),
++        "provenanceInferred": False,
++        "source": None,
++        "sourceClass": "legacy_snapshot_unverified",
++        "mode": None,
++        "configurationClass": "historical_origin_snapshot",
++        "availability": "legacy_snapshot_unverified",
++        "observedAt": None,
++        "observedAtSource": None,
++        "availableAt": None,
++        "freshAtRefresh": False,
++        "officialLeagueApiObserved": False,
++        "verifiedAtObservation": False,
++        "verifiedAtRefresh": False,
++        "scoringSourceVerified": False,
++        "strictPointInTime": raw is None,
++        "strictEvidenceBasis": "legacy_snapshot_missing_scoring_provenance",
++        "scoringProvenanceStatus": (
++            "legacy_snapshot_missing_scoring_provenance"
++            if raw is None else "unknown"),
++        "provenanceConflicts": [],
++        "sourceIdentity": None,
++        "approximationLabels": [],
++        "embeddedScoringProvenance": (
++            copy.deepcopy(raw) if raw is not None else None),
++    }
++    if raw is None:
++        # Older snapshots have no scoring provenance record, but the same
++        # snapshot already recorded its Sleeper input freshness in
++        # sources.sleeper.  Use that stored evidence conservatively for old
++        # artifacts (a saved/offline body is never certified as a live
++        # official observation merely because the snapshot was published).
++        sources = body.get("sources") if isinstance(body, dict) else None
++        sleeper = sources.get("sleeper") if isinstance(sources, dict) else None
++        if isinstance(sleeper, dict) and sleeper.get("status") is not None:
++            status_text = str(sleeper.get("status") or "").strip().casefold()
++            fetched_at = _canonical_optional_timestamp(
++                sleeper.get("fetchedAt"))
++            issued_at = _canonical_optional_timestamp(issued)
++            if status_text == "saved":
++                labels = [SAVED_SCORING_LABEL]
++                return {
++                    **base,
++                    "provenanceInferred": True,
++                    "source": "saved_offline_league_settings",
++                    "sourceClass": "saved_offline_settings",
++                    "mode": "saved_offline_league_scoring",
++                    "configurationClass":
++                        "saved_offline_league_scoring_inferred",
++                    "availability": "saved_offline",
++                    "observedAt": None,
++                    "observedAtSource": "unavailable_saved_offline_file",
++                    "availableAt": issued_at,
++                    "strictPointInTime": False,
++                    "strictEvidenceBasis":
++                        "saved_offline_settings_not_observed_at_refresh",
++                    "scoringProvenanceStatus": (
++                        "saved_offline_inferred_from_snapshot_sleeper_source_status"),
++                    "approximationLabels": labels,
++                }
++            if status_text == "stale":
++                labels = [CACHED_SCORING_LABEL]
++                return {
++                    **base,
++                    "provenanceInferred": True,
++                    "source": "cached_previous_league_api_settings",
++                    "sourceClass": "dated_cached_fallback_settings",
++                    "mode": "cached_previous_online_league_scoring_fallback",
++                    "configurationClass":
++                        "cached_previous_online_scoring_fallback",
++                    "availability": "stale_cached_fallback",
++                    "observedAt": fetched_at,
++                    "observedAtSource":
++                        "snapshot_sleeper_source_fetchedAt",
++                    "availableAt": issued_at,
++                    "officialLeagueApiObserved": fetched_at is not None,
++                    "verifiedAtObservation": fetched_at is not None,
++                    "strictPointInTime": False,
++                    "strictEvidenceBasis":
++                        "stale_cached_previous_observation_not_fresh",
++                    "scoringProvenanceStatus": (
++                        "stale_cached_fallback_inferred_from_snapshot_sleeper_source_status"),
++                    "approximationLabels": labels,
++                }
++            if status_text == "ok":
++                if fetched_at is not None:
++                    return {
++                        **base,
++                        "provenanceInferred": True,
++                        "source": "sleeper_league_api_league_settings",
++                        "sourceClass": "fresh_official_league_api",
++                        "mode": "live_league_api_scoring_observed_at_refresh",
++                        "configurationClass":
++                            "live_league_api_fixed_scoring_at_refresh",
++                        "availability": "fresh_official_observation",
++                        "observedAt": fetched_at,
++                        "observedAtSource":
++                            "snapshot_sleeper_source_fetchedAt",
++                        "availableAt": issued_at or fetched_at,
++                        "freshAtRefresh": True,
++                        "officialLeagueApiObserved": True,
++                        "verifiedAtObservation": True,
++                        "verifiedAtRefresh": True,
++                        "strictPointInTime": True,
++                        "scoringSourceVerified": True,
++                        "strictEvidenceBasis":
++                            "fresh_official_league_api_observation",
++                        "scoringProvenanceStatus": (
++                            "fresh_observation_inferred_from_snapshot_sleeper_source_status"),
++                        "approximationLabels": [],
++                    }
++                return {
++                    **base,
++                    "provenanceInferred": True,
++                    "sourceClass": "legacy_snapshot_unverified",
++                    "strictPointInTime": False,
++                    "scoringProvenanceStatus": (
++                        "inferred_fresh_source_without_observation_timestamp_unverified"),
++                    "provenanceConflicts": [
++                        "LEGACY_SLEEPER_STATUS_OK_WITHOUT_FETCHED_AT"],
++                }
++        return base
++    conflicts = base["provenanceConflicts"]
++
++    def conflict(code):
++        if code not in conflicts:
++            conflicts.append(code)
++
++    source_class = raw.get("sourceClass")
++    if source_class not in SCORING_SOURCE_CLASSES:
++        conflict("UNRECOGNIZED_SCORING_SOURCE_CLASS")
++        source_class = "fixed_alternate_scoring" if (
++            str(raw.get("configurationClass") or "")
++            in {"explicit_alternate_scoring"}
++            or str(raw.get("mode") or "") == "fixed_alternate_scoring") \
++            else "legacy_snapshot_unverified"
++    defaults = _scoring_source_class_defaults(source_class)
++    raw_hash = raw.get("scoringWeightsSha256") or raw.get("weightsHash")
++    if raw_hash not in (None, "") and str(raw_hash) != str(weights_hash):
++        conflict("SCORING_WEIGHTS_SHA256_MISMATCH")
++    raw_version = raw.get("scoringVersion")
++    if (raw_version not in (None, "") and computed_version
++            and str(raw_version) != str(computed_version)):
++        conflict("SCORING_VERSION_MISMATCH")
++    raw_league = _scope_text(raw.get("leagueId"))
++    if (raw_league is not None and league_id is not None
++            and raw_league != str(league_id)):
++        conflict("SCORING_LEAGUE_SCOPE_MISMATCH")
++    raw_season, _raw_season_error = _scope_season(raw.get("season"))
++    if (raw_season is not None and season is not None
++            and str(raw_season) != str(season)):
++        conflict("SCORING_SEASON_SCOPE_MISMATCH")
++    raw_roster = _scope_text(raw.get("rosterId"))
++    if (raw_roster is not None and roster_id is not None
++            and raw_roster != str(roster_id)):
++        conflict("SCORING_ROSTER_SCOPE_MISMATCH")
++    observed_raw = raw.get("observedAt")
++    observed_at = _canonical_optional_timestamp(observed_raw)
++    if observed_raw not in (None, "") and observed_at is None:
++        conflict("SCORING_OBSERVED_AT_INVALID")
++    observed_source = raw.get("observedAtSource")
++    available_at = _canonical_optional_timestamp(raw.get("availableAt"))
++    labels = []
++    for label in raw.get("approximationLabels") or ():
++        if label and str(label) not in labels:
++            labels.append(str(label))
++    class_label = SCORING_SOURCE_APPROXIMATION_LABELS.get(source_class)
++    if class_label and class_label not in labels:
++        labels.append(class_label)
++    official = bool(raw.get("officialLeagueApiObserved"))
++    verified_obs = bool(raw.get("verifiedAtObservation"))
++    fresh_at_refresh = bool(raw.get("freshAtRefresh"))
++    strict_derived = False
++    status = "unverified"
++    if source_class == "fresh_official_league_api":
++        if (observed_at is not None and official and verified_obs
++                and fresh_at_refresh):
++            strict_derived = True
++            status = "verified_official_league_api_observation"
++        else:
++            conflict("FRESH_SCORING_PROVENANCE_INCOMPLETE")
++            status = "fresh_provenance_incomplete_unverified"
++    elif source_class == "saved_offline_settings":
++        strict_derived = False
++        status = "saved_offline_unverified"
++    elif source_class == "dated_cached_fallback_settings":
++        strict_derived = False
++        status = ("stale_cached_fallback_unverified"
++                  if observed_at is not None
++                  else "stale_cached_fallback_no_observation_time_unverified")
++    elif source_class == "fixed_alternate_scoring":
++        strict_derived = False
++        status = "fixed_alternate_unverified"
++    elif source_class == "legacy_snapshot_unverified":
++        strict_derived = False
++        status = "legacy_snapshot_unverified_provenance"
++    else:
++        strict_derived = False
++        status = "unverified"
++    declared_strict = bool(raw.get("strictPointInTime"))
++    if declared_strict and not strict_derived:
++        conflict("SCORING_PROVENANCE_STRICT_CLAIM_UNVERIFIED")
++        if "SCORING_PROVENANCE_STRICT_CLAIM_UNVERIFIED" not in labels:
++            labels.append("SCORING_PROVENANCE_STRICT_CLAIM_UNVERIFIED")
++    if conflicts:
++        strict_derived = False
++        status = "provenance_conflict_unverified"
++        if "SNAPSHOT_SCORING_PROVENANCE_CONFLICT" not in labels:
++            labels.append("SNAPSHOT_SCORING_PROVENANCE_CONFLICT")
++    source = raw.get("source")
++    identity = raw.get("sourceIdentity")
++    if not isinstance(identity, dict):
++        identity = None
++    return {
++        **base,
++        "source": str(source) if source not in (None, "") else None,
++        "sourceClass": source_class,
++        "mode": raw.get("mode") or raw.get("sourceMode") or defaults["mode"],
++        "sourceMode": raw.get("sourceMode") or raw.get("mode") or defaults["mode"],
++        "configurationClass": (
++            raw.get("configurationClass") or defaults["configurationClass"]),
++        "availability": raw.get("availability") or defaults["availability"],
++        "observedAt": observed_at,
++        "observedAtSource": (str(observed_source)
++                             if observed_source not in (None, "") else None),
++        "availableAt": available_at,
++        "freshAtRefresh": fresh_at_refresh,
++        "officialLeagueApiObserved": official,
++        "verifiedAtObservation": verified_obs,
++        "verifiedAtRefresh": bool(raw.get("verifiedAtRefresh")),
++        "scoringSourceVerified": bool(strict_derived and not conflicts),
++        "strictPointInTime": bool(strict_derived and not conflicts),
++        "strictEvidenceBasis": defaults["strictEvidenceBasis"],
++        "scoringProvenanceStatus": status,
++        "provenanceConflicts": conflicts,
++        "sourceIdentity": copy.deepcopy(identity) if identity else None,
++        "approximationLabels": labels,
++        "embeddedScoringProvenance": copy.deepcopy(raw),
++    }
+ 
+ 
+ def _adjacent_season(left, right):
+@@ -402,6 +847,15 @@
+         "season": record.get("season"),
+         "seasonBasis": record.get("seasonBasis"),
+     }
++    raw_scoring = _embedded_scoring_raw(body)
++    if raw_scoring is not None:
++        # D26: new refresh snapshots bind their embedded scoring source into
++        # the observation identity.  Legacy snapshots without embedded
++        # provenance keep the original observation digest unchanged.
++        observation["scoringSourceClass"] = raw_scoring.get("sourceClass")
++        observation["scoringObservedAt"] = raw_scoring.get("observedAt")
++        observation["scoringWeightsSha256"] = raw_scoring.get(
++            "scoringWeightsSha256")
+     labels = []
+     if record.get("seasonProvisional"):
+         labels.append("LEGACY_SNAPSHOT_SEASON_PROVISIONAL_SAME_LEAGUE")
+@@ -3447,13 +3901,21 @@
+         declared = body.get("scoringVersion")
+         version_matches = (True if declared in (None, "")
+                            else str(declared) == str(computed_version))
++        weights_hash = _scope_digest(
++            {key: weights[key] for key in sorted(weights)})
++        provenance = _normalize_embedded_scoring_provenance(
++            body, weights=weights, weights_hash=weights_hash,
++            computed_version=computed_version,
++            league_id=record.get("leagueId"), season=record.get("season"),
++            roster_id=record.get("rosterId"),
++            issued=record.get("issued"))
+         return {
+             "weights": weights,
+-            "weightsHash": _scope_digest(
+-                {key: weights[key] for key in sorted(weights)}),
++            "weightsHash": weights_hash,
+             "computedVersion": computed_version,
+             "declaredVersion": declared,
+             "versionMatchesWeights": version_matches,
++            "provenance": provenance,
+         }, None
+ 
+     def select_snapshot_at(self, origin, *, league=None, season=None, roster=None,
+@@ -3618,14 +4080,35 @@
+         provenance["candidateRejections"] = dict(sorted(rejection_counts.items()))
+         provenance["consideredLeagues"] = sorted(str(item) for item in leagues)
+         if chosen.get("scoring"):
+-            provenance["scoringVersion"] = chosen["scoring"]["computedVersion"]
+-            provenance["scoringWeightsSha256"] = chosen["scoring"]["weightsHash"]
++            scoring_info = chosen["scoring"]
++            scoring_prov = scoring_info.get("provenance") or {}
++            provenance["scoringVersion"] = scoring_info["computedVersion"]
++            provenance["scoringWeightsSha256"] = scoring_info["weightsHash"]
+             provenance["snapshotScoringVersionMatchesWeights"] = bool(
+-                chosen["scoring"].get("versionMatchesWeights"))
+-            if not chosen["scoring"].get("versionMatchesWeights"):
+-                provenance["approximationLabels"] = list(dict.fromkeys(
+-                    list(provenance.get("approximationLabels") or [])
+-                    + ["SNAPSHOT_SCORING_VERSION_MISMATCH_USING_COMPUTED_VERSION"]))
++                scoring_info.get("versionMatchesWeights"))
++            provenance["scoringSource"] = scoring_prov.get("source")
++            provenance["scoringSourceClass"] = scoring_prov.get("sourceClass")
++            provenance["scoringProvenanceInferred"] = bool(
++                scoring_prov.get("provenanceInferred"))
++            provenance["scoringAvailability"] = scoring_prov.get("availability")
++            provenance["scoringObservedAt"] = scoring_prov.get("observedAt")
++            provenance["scoringSourceVerified"] = bool(
++                scoring_prov.get("scoringSourceVerified"))
++            provenance["scoringProvenanceStatus"] = scoring_prov.get(
++                "scoringProvenanceStatus")
++            provenance["configurationClass"] = scoring_prov.get(
++                "configurationClass") or "historical_origin_snapshot"
++            provenance["strictPointInTime"] = bool(
++                scoring_prov.get("strictPointInTime", True))
++            labels = list(provenance.get("approximationLabels") or [])
++            for label in scoring_prov.get("approximationLabels") or ():
++                if label not in labels:
++                    labels.append(label)
++            if not scoring_info.get("versionMatchesWeights"):
++                label = "SNAPSHOT_SCORING_VERSION_MISMATCH_USING_COMPUTED_VERSION"
++                if label not in labels:
++                    labels.append(label)
++            provenance["approximationLabels"] = labels
+         result = {
+             "available": True, "snapshot": chosen["snapshot"],
+             "record": chosen, "reason": None, "scope": scope,
+@@ -3644,6 +4127,12 @@
+         if selection.get("available"):
+             record = selection["record"]
+             scoring = record["scoring"]
++            scoring_prov = scoring.get("provenance") or {}
++            labels = list((selection.get("provenance") or {}).get(
++                "approximationLabels") or [])
++            for label in scoring_prov.get("approximationLabels") or ():
++                if label not in labels:
++                    labels.append(label)
+             meta = {
+                 **selection["provenance"],
+                 "source": "origin_snapshot",
+@@ -3652,8 +4141,46 @@
+                                            or scoring["computedVersion"]),
+                 "scoringWeightsSha256": scoring["weightsHash"],
+                 "scoringMode": "origin_snapshot",
+-                "configurationClass": "historical_origin_snapshot",
+-                "strictPointInTime": True,
++                "configurationClass": (scoring_prov.get("configurationClass")
++                                       or "historical_origin_snapshot"),
++                "resolutionClass": "historical_origin_snapshot",
++                "strictPointInTime": bool(
++                    scoring_prov.get("strictPointInTime", True)),
++                "provenanceContractVersion":
++                    SCORING_SOURCE_PROVENANCE_VERSION,
++                "provenanceAvailable": bool(
++                    scoring_prov.get("provenanceAvailable")),
++                "provenanceInferred": bool(
++                    scoring_prov.get("provenanceInferred")),
++                "scoringSource": scoring_prov.get("source"),
++                "scoringSourceClass": scoring_prov.get("sourceClass"),
++                "scoringSourceIdentity": copy.deepcopy(
++                    scoring_prov.get("sourceIdentity")),
++                "scoringAvailability": scoring_prov.get("availability"),
++                "availability": scoring_prov.get("availability"),
++                "observedAt": scoring_prov.get("observedAt"),
++                "observedAtSource": scoring_prov.get("observedAtSource"),
++                "availableAt": (scoring_prov.get("availableAt")
++                                or record.get("issued")),
++                "freshAtRefresh": bool(scoring_prov.get("freshAtRefresh")),
++                "officialLeagueApiObserved": bool(
++                    scoring_prov.get("officialLeagueApiObserved")),
++                "verifiedAtObservation": bool(
++                    scoring_prov.get("verifiedAtObservation")),
++                "verifiedAtRefresh": bool(
++                    scoring_prov.get("verifiedAtRefresh")),
++                "scoringSourceVerified": bool(
++                    scoring_prov.get("scoringSourceVerified")),
++                "scoringProvenanceStatus": scoring_prov.get(
++                    "scoringProvenanceStatus"),
++                "provenanceConflicts": list(
++                    scoring_prov.get("provenanceConflicts") or []),
++                "sourceMode": scoring_prov.get("mode"),
++                "sourceConfigurationClass": scoring_prov.get(
++                    "configurationClass"),
++                "approximationLabels": labels,
++                "snapshotScoringProvenance": copy.deepcopy(
++                    scoring_prov.get("embeddedScoringProvenance")),
+             }
+             return dict(scoring["weights"]), meta
+         requested_league = _scope_text(league)
+@@ -3674,17 +4201,38 @@
+                 computed_version = scoring_version(weights)
+             except Exception:
+                 computed_version = None
++            weights_hash = scoring_weights_sha256(weights)
++            fallback_source = (provenance
++                               or "predeclared_default_fallback_no_origin_snapshot")
+             meta = {
+-                "source": (provenance
+-                           or "predeclared_default_fallback_no_origin_snapshot"),
++                "source": fallback_source,
+                 "snapshotIssuedAt": None, "strictPointInTime": False,
+                 "approximation": "NO_ORIGIN_SNAPSHOT_FALLBACK_LEAGUE_WEIGHTS",
+                 "scoringVersion": computed_version,
+-                "scoringWeightsSha256": _scope_digest(
+-                    {key: weights[key] for key in sorted(weights)}),
++                "scoringWeightsSha256": weights_hash,
+                 "scoringMode": "predeclared_fallback",
+                 "configurationClass": "predeclared_fallback_weights",
+                 "fallback": True,
++                "provenanceContractVersion":
++                    SCORING_SOURCE_PROVENANCE_VERSION,
++                "provenanceAvailable": False,
++                "scoringSource": fallback_source,
++                "scoringSourceClass": "predeclared_fallback_weights",
++                "scoringSourceIdentity": None,
++                "scoringAvailability": "predeclared_fallback",
++                "availability": "predeclared_fallback",
++                "observedAt": None,
++                "observedAtSource": None,
++                "availableAt": None,
++                "freshAtRefresh": False,
++                "officialLeagueApiObserved": False,
++                "verifiedAtObservation": False,
++                "verifiedAtRefresh": False,
++                "scoringSourceVerified": False,
++                "scoringProvenanceStatus": "predeclared_fallback_unverified",
++                "provenanceConflicts": [],
++                "sourceMode": "predeclared_fallback",
++                "sourceConfigurationClass": "predeclared_fallback_weights",
+                 **scope_fields,
+             }
+             return weights, meta
+@@ -3695,6 +4243,25 @@
+             or "NO_SNAPSHOT_SCORING_OR_FALLBACK",
+             "scoringMode": "unavailable",
+             "configurationClass": "unavailable",
++            "provenanceContractVersion": SCORING_SOURCE_PROVENANCE_VERSION,
++            "provenanceAvailable": False,
++            "scoringSource": "unavailable",
++            "scoringSourceClass": "unavailable",
++            "scoringSourceIdentity": None,
++            "scoringAvailability": "unavailable",
++            "availability": "unavailable",
++            "observedAt": None,
++            "observedAtSource": None,
++            "availableAt": None,
++            "freshAtRefresh": False,
++            "officialLeagueApiObserved": False,
++            "verifiedAtObservation": False,
++            "verifiedAtRefresh": False,
++            "scoringSourceVerified": False,
++            "scoringProvenanceStatus": "unavailable",
++            "provenanceConflicts": [],
++            "sourceMode": "unavailable",
++            "sourceConfigurationClass": "unavailable",
+             **scope_fields,
+         }
+ 
+@@ -4524,7 +5091,7 @@
+                  allowed_same_day_games=(), include_same_day_finals=False,
+                  fallback_weights=None, fallback_scoring_provenance=None,
+                  ablations=(), schedule_info=None, injury_mode=None,
+-                 manifest_identity=None):
++                 manifest_identity=None, _trusted_scoring_source=None):
+         origin_iso = iso_timestamp(origin)
+         origin_dt = parse_timestamp(origin_iso)
+         requested_league = _scope_text(league)
+@@ -4593,68 +5160,292 @@
+                 computed_explicit_version = scoring_version(scoring)
+             except Exception:
+                 computed_explicit_version = None
+-            scoring_meta = {
+-                "contractVersion": SNAPSHOT_SCOPE_CONTRACT_VERSION,
+-                "source": source_text,
+-                "strictPointInTime": False,
+-                "snapshotIssuedAt": None,
+-                "requestedLeague": requested_league,
+-                "requestedSeason": requested_season,
+-                "requestedRoster": requested_roster,
+-                "leagueId": None,
+-                "season": requested_season,
+-                "rosterId": None,
+-                "seasonProvisional": False,
+-                "scoringVersion": computed_explicit_version,
+-                "scoringWeightsSha256": _scope_digest(
+-                    {key: scoring[key] for key in sorted(scoring)}),
+-                "scoringMode": "explicit_override",
+-                "configurationClass": "explicit_alternate_scoring",
+-                "strictEvidenceBasis": (
+-                    "explicit_fixed_scoring_not_origin_snapshot"),
+-                "strictClaimRejected": claimed_strict,
+-            }
+-            live_refresh = bool(
+-                isinstance(scoring_provenance, dict)
+-                and str(scoring_provenance.get("mode") or "")
+-                == "live_league_api_scoring_observed_at_refresh")
+-            if live_refresh:
+-                scoring_meta["configurationClass"] = (
+-                    "live_league_api_fixed_scoring_at_refresh")
+-                scoring_meta["liveLeagueApiObservation"] = {
+-                    "observedAt": scoring_provenance.get("observedAt"),
+-                    "observedLeagueId": scoring_provenance.get(
+-                        "observedLeagueId"),
+-                    "observedSeason": scoring_provenance.get("observedSeason"),
+-                    "observedRosterId": scoring_provenance.get(
+-                        "observedRosterId"),
+-                    "persistedByRefreshSnapshot": True,
++            computed_explicit_hash = scoring_weights_sha256(scoring)
++            prior_conflicts = []
++            trusted_built = False
++            if (isinstance(scoring_provenance, dict)
++                    and _trusted_scoring_source is _SCORING_PROVENANCE_TRUST
++                    and scoring_provenance.get("contractVersion")
++                    == SCORING_SOURCE_PROVENANCE_VERSION):
++                record = scoring_provenance
++                record_hash = record.get("scoringWeightsSha256")
++                if (record_hash not in (None, "")
++                        and str(record_hash) != computed_explicit_hash):
++                    prior_conflicts.append("SCORING_WEIGHTS_SHA256_MISMATCH")
++                record_version = record.get("scoringVersion")
++                if (record_version not in (None, "") and computed_explicit_version
++                        and str(record_version) != str(
++                            computed_explicit_version)):
++                    prior_conflicts.append("SCORING_VERSION_MISMATCH")
++                record_league = _scope_text(record.get("leagueId"))
++                if (record_league is not None and requested_league is not None
++                        and record_league != requested_league):
++                    prior_conflicts.append("SCORING_LEAGUE_SCOPE_MISMATCH")
++                record_season, _ = _scope_season(record.get("season"))
++                if (record_season is not None and requested_season is not None
++                        and str(record_season) != str(requested_season)):
++                    prior_conflicts.append("SCORING_SEASON_SCOPE_MISMATCH")
++                record_roster = _scope_text(record.get("rosterId"))
++                if (record_roster is not None and requested_roster is not None
++                        and record_roster != requested_roster):
++                    prior_conflicts.append("SCORING_ROSTER_SCOPE_MISMATCH")
++                record_class = record.get("sourceClass")
++                if record_class not in SCORING_REFRESH_SOURCE_CLASSES:
++                    prior_conflicts.append("UNRECOGNIZED_SCORING_SOURCE_CLASS")
++                observed_raw = record.get("observedAt")
++                observed_at = _canonical_optional_timestamp(observed_raw)
++                if (observed_raw not in (None, "") and observed_at is None):
++                    prior_conflicts.append("SCORING_OBSERVED_AT_INVALID")
++                if not prior_conflicts:
++                    defaults = _scoring_source_class_defaults(record_class)
++                    official = bool(record.get("officialLeagueApiObserved"))
++                    verified_obs = bool(record.get("verifiedAtObservation"))
++                    fresh_at_refresh = bool(record.get("freshAtRefresh"))
++                    verified_refresh = bool(record.get("verifiedAtRefresh"))
++                    strict = False
++                    status = "unverified"
++                    if record_class == "fresh_official_league_api":
++                        if (observed_at is not None and official
++                                and verified_obs and fresh_at_refresh):
++                            strict = True
++                            status = "verified_official_league_api_observation"
++                        else:
++                            prior_conflicts.append(
++                                "FRESH_SCORING_PROVENANCE_INCOMPLETE")
++                            status = "fresh_provenance_incomplete_unverified"
++                    elif record_class == "saved_offline_settings":
++                        status = "saved_offline_unverified"
++                    elif record_class == "dated_cached_fallback_settings":
++                        status = ("stale_cached_fallback_unverified"
++                                  if observed_at is not None else
++                                  "stale_cached_fallback_no_observation_time_unverified")
++                    if prior_conflicts:
++                        strict = False
++                        status = "provenance_conflict_unverified"
++                    labels = []
++                    for label in record.get("approximationLabels") or ():
++                        if label and str(label) not in labels:
++                            labels.append(str(label))
++                    class_label = SCORING_SOURCE_APPROXIMATION_LABELS.get(
++                        record_class)
++                    if class_label and class_label not in labels:
++                        labels.append(class_label)
++                    if prior_conflicts:
++                        for code in prior_conflicts:
++                            if code not in labels:
++                                labels.append(code)
++                        if "SNAPSHOT_SCORING_PROVENANCE_CONFLICT" not in labels:
++                            labels.append(
++                                "SNAPSHOT_SCORING_PROVENANCE_CONFLICT")
++                    source_mode = record.get("mode") or defaults["mode"]
++                    config_class = (record.get("configurationClass")
++                                    or defaults["configurationClass"])
++                    availability = (record.get("availability")
++                                    or defaults["availability"])
++                    identity = record.get("sourceIdentity")
++                    scoring_meta = {
++                        "contractVersion": SNAPSHOT_SCOPE_CONTRACT_VERSION,
++                        "provenanceContractVersion":
++                            SCORING_SOURCE_PROVENANCE_VERSION,
++                        "provenanceAvailable": True,
++                        "source": str(record.get("source")
++                                      or defaults["source"]),
++                        "sourceClass": record_class,
++                        "scoringSourceClass": record_class,
++                        "mode": source_mode,
++                        "sourceMode": source_mode,
++                        "configurationClass": config_class,
++                        "sourceConfigurationClass": config_class,
++                        "availability": availability,
++                        "scoringAvailability": availability,
++                        "observedAt": observed_at,
++                        "observedAtSource": record.get("observedAtSource"),
++                        "availableAt": _canonical_optional_timestamp(
++                            record.get("availableAt")),
++                        "freshAtRefresh": fresh_at_refresh,
++                        "officialLeagueApiObserved": official,
++                        "verifiedAtObservation": verified_obs,
++                        "verifiedAtRefresh": verified_refresh,
++                        "strictPointInTime": strict,
++                        "scoringSourceVerified": bool(strict),
++                        "strictEvidenceBasis": defaults["strictEvidenceBasis"],
++                        "strictClaimRejected": bool(
++                            record.get("strictPointInTime")) and not strict,
++                        "scoringProvenanceStatus": status,
++                        "provenanceConflicts": list(prior_conflicts),
++                        "scoringSourceIdentity": (
++                            copy.deepcopy(identity)
++                            if isinstance(identity, dict) else None),
++                        "approximationLabels": labels,
++                        "scoringMode": "explicit_override",
++                        "snapshotIssuedAt": None,
++                        "requestedLeague": requested_league,
++                        "requestedSeason": requested_season,
++                        "requestedRoster": requested_roster,
++                        "leagueId": (record_league or requested_league),
++                        "season": (record_season or requested_season),
++                        "rosterId": (record_roster or requested_roster),
++                        "seasonProvisional": False,
++                        "scoringVersion": computed_explicit_version,
++                        "scoringWeightsSha256": computed_explicit_hash,
++                        "suppliedProvenance": supplied_provenance,
++                    }
++                    if record_class in (
++                            "fresh_official_league_api",
++                            "dated_cached_fallback_settings"):
++                        scoring_meta["liveLeagueApiObservation"] = {
++                            "observedAt": observed_at,
++                            "observedLeagueId": scoring_meta["leagueId"],
++                            "observedSeason": scoring_meta["season"],
++                            "observedRosterId": scoring_meta["rosterId"],
++                            "persistedByRefreshSnapshot": True,
++                            "freshAtRefresh": fresh_at_refresh,
++                            "staleFallback": record_class ==
++                                "dated_cached_fallback_settings",
++                            "strictPointInTime": strict,
++                        }
++                        if (requested_league is not None
++                                and scoring_meta["leagueId"] is not None
++                                and scoring_meta["leagueId"] != requested_league):
++                            scoring_meta["liveLeagueApiObservation"][
++                                "scopeMismatch"] = True
++                    if labels:
++                        scoring_meta["approximation"] = labels[0]
++                    trusted_built = True
++            if not trusted_built:
++                # Only the refresh builder's trusted structured observation
++                # may claim a live official league API source.  A caller
++                # supplied D26-format record claiming live/offline API source
++                # is treated as an unverified fixed alternate input.
++                live_refresh = bool(
++                    isinstance(scoring_provenance, dict)
++                    and str(scoring_provenance.get("mode") or "")
++                    == "live_league_api_scoring_observed_at_refresh"
++                    and scoring_provenance.get("contractVersion")
++                    != SCORING_SOURCE_PROVENANCE_VERSION)
++                untrusted_refresh_claim = bool(
++                    isinstance(scoring_provenance, dict)
++                    and scoring_provenance.get("contractVersion")
++                    == SCORING_SOURCE_PROVENANCE_VERSION)
++                fixed_alternate = bool(
++                    isinstance(scoring_provenance, dict)
++                    and (str(scoring_provenance.get("sourceClass") or "")
++                         == "fixed_alternate_scoring"
++                         or str(scoring_provenance.get("mode") or "") in {
++                             "fixed_alternate_scoring", "fixed_alternate"}
++                         or str(scoring_provenance.get("source") or "") in {
++                             "fixed_alternate_scoring",
++                             "user_authorized_fixed_alternate_scoring"}
++                         or scoring_provenance.get("userAuthorized") is True))
++                scoring_meta = {
++                    "contractVersion": SNAPSHOT_SCOPE_CONTRACT_VERSION,
++                    "provenanceContractVersion":
++                        SCORING_SOURCE_PROVENANCE_VERSION,
++                    "provenanceAvailable": False,
++                    "source": source_text,
++                    "sourceClass": "fixed_alternate_scoring",
++                    "scoringSourceClass": "fixed_alternate_scoring",
++                    "sourceMode": (
++                        str(scoring_provenance.get("mode"))
++                        if isinstance(scoring_provenance, dict)
++                        and scoring_provenance.get("mode") not in (None, "")
++                        else "explicit_scoring_weights"),
+                     "strictPointInTime": False,
++                    "snapshotIssuedAt": None,
++                    "requestedLeague": requested_league,
++                    "requestedSeason": requested_season,
++                    "requestedRoster": requested_roster,
++                    "leagueId": None,
++                    "season": requested_season,
++                    "rosterId": None,
++                    "seasonProvisional": False,
++                    "scoringVersion": computed_explicit_version,
++                    "scoringWeightsSha256": computed_explicit_hash,
++                    "scoringMode": "explicit_override",
++                    "configurationClass": "explicit_alternate_scoring",
++                    "sourceConfigurationClass": (
++                        "live_league_api_fixed_scoring_at_refresh"
++                        if live_refresh else "explicit_alternate_scoring"),
++                    "strictEvidenceBasis": (
++                        "explicit_fixed_scoring_not_origin_snapshot"),
++                    "strictClaimRejected": claimed_strict,
++                    "availability": "fixed_alternate_scoring",
++                    "scoringAvailability": "fixed_alternate_scoring",
++                    "observedAt": None,
++                    "observedAtSource": (
++                        "unverified_caller_supplied"
++                        if isinstance(scoring_provenance, dict)
++                        and scoring_provenance.get("observedAt") not in (None, "")
++                        else None),
++                    "availableAt": None,
++                    "freshAtRefresh": False,
++                    "officialLeagueApiObserved": False,
++                    "verifiedAtObservation": False,
++                    "verifiedAtRefresh": False,
++                    "scoringSourceVerified": False,
++                    "scoringProvenanceStatus": (
++                        "untrusted_caller_refresh_claim_rejected"
++                        if untrusted_refresh_claim
++                        else ("explicit_strict_claim_rejected"
++                              if claimed_strict
++                              else "fixed_alternate_unverified")),
++                    "provenanceConflicts": list(prior_conflicts),
++                    "scoringSourceIdentity": {
++                        "source": source_text,
++                        "weightsSha256": computed_explicit_hash,
++                        "fixedAlternate": True,
++                        "userAuthorized": bool(fixed_alternate),
++                        "untrustedRefreshClaimRejected": bool(
++                            untrusted_refresh_claim),
++                    },
++                    "approximationLabels": list(dict.fromkeys(
++                        list(prior_conflicts)
++                        + (["SNAPSHOT_SCORING_PROVENANCE_CONFLICT"]
++                           if prior_conflicts else [])
++                        + (["UNTRUSTED_CALLER_SCORING_PROVENANCE_CLAIM"]
++                           if untrusted_refresh_claim else []))),
+                 }
+-                if (requested_league is not None
+-                        and scoring_provenance.get("observedLeagueId")
+-                        not in (None, "")
+-                        and str(scoring_provenance.get(
+-                            "observedLeagueId")) != requested_league):
+-                    scoring_meta["liveLeagueApiObservation"][
+-                        "scopeMismatch"] = True
+-            if supplied_provenance is not None:
+-                try:
+-                    json.dumps(supplied_provenance, allow_nan=False)
+-                    scoring_meta["suppliedProvenance"] = supplied_provenance
+-                except (TypeError, ValueError):
+-                    scoring_meta["suppliedProvenance"] = str(supplied_provenance)
+-            if live_refresh:
+-                scoring_meta["approximation"] = (
+-                    "EXPLICIT_LIVE_LEAGUE_API_SCORING_INPUT")
+-            elif scoring_provenance is None or "fallback" in source_lower:
+-                scoring_meta["approximation"] = "EXPLICIT_OR_FALLBACK_SCORING_WEIGHTS"
+-            elif claimed_strict:
+-                scoring_meta["approximation"] = (
+-                    "EXPLICIT_SCORING_STRICT_CLAIM_UNVERIFIED")
+-            else:
+-                scoring_meta["approximation"] = (
+-                    "EXPLICIT_ALTERNATE_SCORING_CONFIGURATION")
++                if untrusted_refresh_claim and not claimed_strict:
++                    claimed_strict = True
++                    scoring_meta["strictClaimRejected"] = True
++                if live_refresh:
++                    scoring_meta["configurationClass"] = (
++                        "live_league_api_fixed_scoring_at_refresh")
++                    scoring_meta["liveLeagueApiObservation"] = {
++                        "observedAt": scoring_provenance.get("observedAt"),
++                        "observedLeagueId": scoring_provenance.get(
++                            "observedLeagueId"),
++                        "observedSeason": scoring_provenance.get("observedSeason"),
++                        "observedRosterId": scoring_provenance.get(
++                            "observedRosterId"),
++                        "persistedByRefreshSnapshot": True,
++                        "strictPointInTime": False,
++                    }
++                    if (requested_league is not None
++                            and scoring_provenance.get("observedLeagueId")
++                            not in (None, "")
++                            and str(scoring_provenance.get(
++                                "observedLeagueId")) != requested_league):
++                        scoring_meta["liveLeagueApiObservation"][
++                            "scopeMismatch"] = True
++                if supplied_provenance is not None:
++                    try:
++                        json.dumps(supplied_provenance, allow_nan=False)
++                        scoring_meta["suppliedProvenance"] = supplied_provenance
++                    except (TypeError, ValueError):
++                        scoring_meta["suppliedProvenance"] = str(supplied_provenance)
++                if live_refresh:
++                    scoring_meta["approximation"] = (
++                        "EXPLICIT_LIVE_LEAGUE_API_SCORING_INPUT")
++                elif scoring_provenance is None or "fallback" in source_lower:
++                    scoring_meta["approximation"] = (
++                        "EXPLICIT_OR_FALLBACK_SCORING_WEIGHTS")
++                elif claimed_strict:
++                    scoring_meta["approximation"] = (
++                        "EXPLICIT_SCORING_STRICT_CLAIM_UNVERIFIED")
++                else:
++                    scoring_meta["approximation"] = (
++                        "EXPLICIT_ALTERNATE_SCORING_CONFIGURATION")
+         score_version = scoring_version_value
+         if score_version is None and scoring:
+             score_version = (scoring_meta.get("scoringVersion")
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -1,6 +1,7 @@
+ """Local compact store, requested refresh and shared API/CLI queries."""
+ from __future__ import annotations
+ 
++import copy
+ import gzip
+ import hashlib
+ import json
+@@ -1799,22 +1800,153 @@
+ 
+ 
+ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, now):
++    from . import replay_origin
+     now = revision_store.parse_timestamp(now)
+     issued = now.isoformat()
+     source_status = {}
++    scoring_input_source = {
++        "source": "saved_offline_league_settings",
++        "sourceClass": "saved_offline_settings",
++        "mode": "saved_offline_league_scoring",
++        "configurationClass": "saved_offline_league_scoring_at_refresh",
++        "availability": "saved_offline",
++        "observedAt": None,
++        "observedAtSource": "unavailable_saved_offline_file",
++        "status": "saved",
++        "fetchedAt": None,
++        "officialLeagueApiObserved": False,
++        "freshAtRefresh": False,
++        "verifiedAtObservation": False,
++        "verifiedAtRefresh": False,
++        "strictPointInTime": False,
++        "fallback": False,
++        "error": None,
++        "sourceIdentity": {},
++        "approximationLabels": [],
++    }
+     try:
+         settings, all_rosters, directory, owner = sources.league_inputs(league, username, offline)
+-        source_status["sleeper"] = _source("saved" if offline else "ok", fetchedAt=None if offline else issued)
+-        if not offline:
+-            _put(db, f"sleeper:{league}:{username.casefold()}", [settings, all_rosters, directory, owner, issued])
++        if offline:
++            source_status["sleeper"] = _source("saved", fetchedAt=None)
++            scoring_input_source.update({
++                "source": "saved_offline_league_settings",
++                "sourceClass": "saved_offline_settings",
++                "mode": "saved_offline_league_scoring",
++                "configurationClass": "saved_offline_league_scoring_at_refresh",
++                "availability": "saved_offline",
++                "observedAt": None,
++                "observedAtSource": "unavailable_saved_offline_file",
++                "status": "saved",
++                "fetchedAt": None,
++                "officialLeagueApiObserved": False,
++                "freshAtRefresh": False,
++                "verifiedAtObservation": False,
++                "verifiedAtRefresh": False,
++                "strictPointInTime": False,
++                "fallback": False,
++                "sourceIdentity": {
++                    "provider": "sleeper",
++                    "savedSettings": (
++                        f"data/sleeper/{league}/league-*.json"),
++                },
++            })
++        else:
++            source_status["sleeper"] = _source("ok", fetchedAt=issued)
++            _put(db, f"sleeper:{league}:{username.casefold()}",
++                 [settings, all_rosters, directory, owner, issued])
++            scoring_input_source.update({
++                "source": "sleeper_league_api_league_settings",
++                "sourceClass": "fresh_official_league_api",
++                "mode": "live_league_api_scoring_observed_at_refresh",
++                "configurationClass": "live_league_api_fixed_scoring_at_refresh",
++                "availability": "fresh_official_observation",
++                "observedAt": issued,
++                "observedAtSource": "refresh_issue_timestamp",
++                "status": "ok",
++                "fetchedAt": issued,
++                "officialLeagueApiObserved": True,
++                "freshAtRefresh": True,
++                "verifiedAtObservation": True,
++                "verifiedAtRefresh": True,
++                "strictPointInTime": True,
++                "fallback": False,
++                "error": None,
++                "sourceIdentity": {
++                    "provider": "sleeper",
++                    "endpoint": f"{sources.SLEEPER}/league/{league}",
++                    "cacheKey": f"sleeper:{league}:{username.casefold()}",
++                },
++            })
+     except OSError as error:
+         cached = _get(db, f"sleeper:{league}:{username.casefold()}")
++        cached_settings = None
++        last = None
+         if cached:
+-            settings, all_rosters, directory, owner, last = cached
++            try:
++                cached_settings, all_rosters, directory, owner, last = cached
++                settings = cached_settings
++            except (TypeError, ValueError):
++                settings = None
++        if cached_settings is not None:
++            observed_at = replay_origin._canonical_optional_timestamp(last)
++            source_status["sleeper"] = _source(
++                "stale", fetchedAt=last, error=str(error))
++            scoring_input_source.update({
++                "source": "cached_previous_league_api_settings",
++                "sourceClass": "dated_cached_fallback_settings",
++                "mode": "cached_previous_online_league_scoring_fallback",
++                "configurationClass": "cached_previous_online_scoring_fallback",
++                "availability": "stale_cached_fallback",
++                "observedAt": observed_at,
++                "observedAtSource": (
++                    "cached_previous_refresh_issue_timestamp"
++                    if observed_at is not None else
++                    "unavailable_cached_observation_timestamp"),
++                "status": "stale",
++                "fetchedAt": last,
++                "officialLeagueApiObserved": observed_at is not None,
++                "freshAtRefresh": False,
++                "verifiedAtObservation": observed_at is not None,
++                "verifiedAtRefresh": False,
++                "strictPointInTime": False,
++                "fallback": True,
++                "error": str(error),
++                "sourceIdentity": {
++                    "provider": "sleeper",
++                    "cacheKey": f"sleeper:{league}:{username.casefold()}",
++                    "cachedObservedAt": observed_at,
++                    "cachedSource": "sleeper_league_inputs_at_refresh",
++                },
++            })
+         else:
+-            settings, all_rosters, directory, owner = sources.saved_inputs(league, username)
+-            last = None
+-        source_status["sleeper"] = _source("stale", fetchedAt=last, error=str(error))
++            settings, all_rosters, directory, owner = sources.saved_inputs(
++                league, username)
++            source_status["sleeper"] = _source(
++                "saved", fetchedAt=None, error=str(error))
++            scoring_input_source.update({
++                "source": "saved_offline_league_settings_fallback",
++                "sourceClass": "saved_offline_settings",
++                "mode": "saved_offline_league_scoring_fallback",
++                "configurationClass": "saved_offline_league_scoring_fallback",
++                "availability": "saved_offline_fallback",
++                "observedAt": None,
++                "observedAtSource": "unavailable_saved_offline_file",
++                "status": "saved",
++                "fetchedAt": None,
++                "officialLeagueApiObserved": False,
++                "freshAtRefresh": False,
++                "verifiedAtObservation": False,
++                "verifiedAtRefresh": False,
++                "strictPointInTime": False,
++                "fallback": True,
++                "error": str(error),
++                "sourceIdentity": {
++                    "provider": "sleeper",
++                    "savedSettings": (
++                        f"data/sleeper/{league}/league-*.json"),
++                    "fallbackReason": str(error),
++                },
++            })
+ 
+     chosen = [row for row in all_rosters if str(row.get("owner_id")) == str(owner)
+               or str(owner) in (row.get("co_owners") or [])]
+@@ -1827,6 +1959,69 @@
+     unsupported = sorted(key for key, value in weights.items() if value and key not in SUPPORTED)
+     if unsupported:
+         raise ValueError("Unsupported nonzero Sleeper scoring rules: " + ", ".join(unsupported))
++    scoring_source_identity = dict(scoring_input_source.get("sourceIdentity") or {})
++    scoring_source_identity.update({
++        "leagueId": str(league),
++        "settingsLeagueId": (str(settings.get("league_id"))
++                             if settings.get("league_id") not in (None, "")
++                             else None),
++        "settingsSeason": (str(settings.get("season"))
++                           if settings.get("season") not in (None, "")
++                           else None),
++        "settingsName": settings.get("name"),
++    })
++    scoring_source_labels = []
++    if scoring_input_source.get("fallback"):
++        if scoring_input_source.get("sourceClass") == "saved_offline_settings":
++            scoring_source_labels.append(
++                "SCORING_FROM_SAVED_OFFLINE_LEAGUE_SETTINGS_FALLBACK")
++    scoring_source_provenance = (
++        replay_origin.build_scoring_source_provenance(
++            weights=weights,
++            source=scoring_input_source["source"],
++            source_class=scoring_input_source["sourceClass"],
++            mode=scoring_input_source["mode"],
++            configuration_class=scoring_input_source["configurationClass"],
++            availability=scoring_input_source["availability"],
++            observed_at=scoring_input_source["observedAt"],
++            observed_at_source=scoring_input_source["observedAtSource"],
++            available_at=issued,
++            fresh_at_refresh=scoring_input_source["freshAtRefresh"],
++            official_league_api_observed=scoring_input_source[
++                "officialLeagueApiObserved"],
++            verified_at_observation=scoring_input_source[
++                "verifiedAtObservation"],
++            verified_at_refresh=scoring_input_source["verifiedAtRefresh"],
++            strict_point_in_time=scoring_input_source["strictPointInTime"],
++            league_id=str(league),
++            season=str(settings["season"]),
++            roster_id=str(roster),
++            requested_league=str(league),
++            requested_season=str(settings["season"]),
++            requested_roster=str(roster),
++            source_identity=scoring_source_identity,
++            approximation_labels=scoring_source_labels,
++            fallback=bool(scoring_input_source.get("fallback")),
++            extra={"error": scoring_input_source.get("error")}))
++    source_status["scoring"] = {
++        key: copy.deepcopy(scoring_source_provenance.get(key))
++        for key in (
++            "contractVersion", "source", "sourceClass", "mode",
++            "configurationClass", "availability", "observedAt",
++            "observedAtSource", "availableAt", "freshAtRefresh",
++            "officialLeagueApiObserved", "verifiedAtObservation",
++            "verifiedAtRefresh", "strictPointInTime",
++            "scoringSourceVerified", "scoringVersion",
++            "scoringWeightsSha256", "leagueId", "season", "rosterId",
++            "requestedLeague", "requestedSeason", "requestedRoster",
++            "sourceIdentity", "approximationLabels", "fallback")
++    }
++    source_status["scoring"].update({
++        "status": scoring_input_source["status"],
++        "fetchedAt": scoring_input_source["fetchedAt"],
++    })
++    if scoring_input_source.get("error"):
++        source_status["scoring"]["error"] = scoring_input_source["error"]
+ 
+     try:
+         if offline:
+@@ -2145,7 +2340,6 @@
+     # Shared point-in-time origin builder.  Live refresh and every replay path
+     # consume the same resolved appearance/team revisions, role/closing state,
+     # schedule, identity, scoring and calibration configuration.
+-    from . import replay_origin
+     forecasts = {}
+     results = {}
+     week_by_game = {g["id"]: g["week"] for g in window}
+@@ -2188,21 +2382,51 @@
+         include_same_day_finals=True, same_day_date=et_day.isoformat(),
+         allowed_same_day_games=same_day_finals,
+         scoring_weights=weights,
+-        scoring_provenance={
+-            "source": "sleeper_league_inputs_at_refresh",
+-            "mode": "live_league_api_scoring_observed_at_refresh",
+-            "observedAt": issued,
+-            "observedLeagueId": str(league),
+-            "observedSeason": str(settings["season"]),
+-            "observedRosterId": str(roster),
+-            "configurationClass": "live_league_api_fixed_scoring_at_refresh",
+-        },
++        scoring_provenance=scoring_source_provenance,
++        _trusted_scoring_source=replay_origin._SCORING_PROVENANCE_TRUST,
+         model_version=VERSION, scoring_version_value=score_version,
+         calibration_mode="artifact_then_uncalibrated",
+         include_team=True, include_role_events=True, include_injuries=True,
+         include_opportunity=False, include_schedule=True,
+         league=league, season=str(settings["season"]), roster=roster,
+         schedule_info=refresh_schedule)
++    resolved_scoring_provenance = evidence.get("scoringProvenance") or {}
++    snapshot_scoring_provenance = {
++        key: copy.deepcopy(resolved_scoring_provenance.get(key))
++        for key in (
++            "provenanceContractVersion", "provenanceAvailable", "source",
++            "sourceClass", "scoringSourceClass", "mode", "sourceMode",
++            "configurationClass", "sourceConfigurationClass", "availability",
++            "scoringAvailability", "observedAt", "observedAtSource",
++            "availableAt", "freshAtRefresh", "officialLeagueApiObserved",
++            "verifiedAtObservation", "verifiedAtRefresh", "strictPointInTime",
++            "scoringSourceVerified", "strictEvidenceBasis",
++            "strictClaimRejected", "scoringProvenanceStatus",
++            "provenanceConflicts", "scoringVersion", "scoringWeightsSha256",
++            "leagueId", "season", "rosterId", "requestedLeague",
++            "requestedSeason", "requestedRoster", "sourceIdentity",
++            "scoringSourceIdentity", "approximationLabels", "fallback",
++            "liveLeagueApiObservation", "error")
++        if key in resolved_scoring_provenance}
++    snapshot_scoring_provenance["contractVersion"] = (
++        replay_origin.SCORING_SOURCE_PROVENANCE_VERSION)
++    snapshot_scoring_provenance["snapshotIssuedAt"] = issued
++    snapshot_scoring_provenance["fallback"] = bool(
++        scoring_source_provenance.get("fallback"))
++    snapshot_scoring_provenance["sourceIdentity"] = copy.deepcopy(
++        resolved_scoring_provenance.get("scoringSourceIdentity")
++        or resolved_scoring_provenance.get("sourceIdentity")
++        or scoring_source_provenance.get("sourceIdentity"))
++    if scoring_source_provenance.get("error"):
++        snapshot_scoring_provenance["error"] = scoring_source_provenance[
++            "error"]
++    else:
++        snapshot_scoring_provenance.pop("error", None)
++    source_status["scoring"] = {
++        **copy.deepcopy(snapshot_scoring_provenance),
++        "status": scoring_input_source["status"],
++        "fetchedAt": scoring_input_source["fetchedAt"],
++    }
+     histories = evidence["histories"]
+     team_history = evidence["teamHistory"]
+     team_game_rows = evidence["teamRows"]
+@@ -2625,6 +2849,7 @@
+     week_schedule = player_schedule.build_snapshot_week_schedule(
+         schedule_context, snapshot=snapshot_meta, memberships=memberships)
+     payload = {"schemaVersion": 1, "modelVersion": VERSION, "scoringVersion": score_version,
++               "scoringProvenance": snapshot_scoring_provenance,
+                "scheduleVersion": schedule_revision["revisionId"],
+                "season": str(settings["season"]),
+                "scheduleKnownFrom": schedule_known,
+@@ -3365,7 +3590,7 @@
+                                             "currentWeekVerified", "weekOrder", "scheduleCalendar",
+                                             "issuedAt", "dataThrough",
+                                              "leagueId", "leagueName", "rosterId", "currentWeek", "sources", "state",
+-                                             "validation", "leadCalibration")}
++                                             "validation", "leadCalibration", "scoringProvenance")}
+ 
+ 
+ def _qualifying_floor(snapshot_data, pid, results):
+--- /dev/null
++++ b/fantasy_projections/test_d26_scoring_source_provenance.py
+@@ -0,0 +1,1064 @@
++"""Focused D26 regression tests: scoring configuration source provenance.
++
++All fixtures here are synthetic/contract-only temporary SQLite databases and
++local saved/mocked Sleeper inputs.  They verify engineering behaviour, not
++real predictive or authoritative historical evidence.
++"""
++from __future__ import annotations
++
++import contextlib
++import copy
++import unittest
++from datetime import timedelta
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++from . import calibration, replay_origin, service, sources, thresholds
++from .model import VERSION, scoring_version
++from .service import _save_appearances, connect, pack
++from .test_replay_origin import STANDARD_WEIGHTS, build_refresh_fixture
++from .test_thresholds import (appearance_row, insert_snapshot, saved_forecast,
++                              test_snapshot)
++from .scorecard import scorecard, update_scorecard
++
++SAVED_LABEL = (
++    "SCORING_FROM_SAVED_OFFLINE_LEAGUE_SETTINGS_UNVERIFIED_AT_REFRESH")
++SAVED_FALLBACK_LABEL = (
++    "SCORING_FROM_SAVED_OFFLINE_LEAGUE_SETTINGS_FALLBACK")
++CACHED_LABEL = "SCORING_FROM_STALE_CACHED_LEAGUE_SETTINGS_FALLBACK"
++
++
++def _normalized(weights):
++    return {str(key): float(value) for key, value in weights.items()}
++
++
++def _settings(weights=None, *, name="Synthetic League", season="2026"):
++    return {
++        "season": season,
++        "name": name,
++        "scoring_settings": dict(weights or STANDARD_WEIGHTS),
++    }
++
++
++@contextlib.contextmanager
++def _capture_refresh_evidence():
++    captured = []
++    original = replay_origin.EvidenceIndex.evidence
++
++    def spy(index, *args, **kwargs):
++        result = original(index, *args, **kwargs)
++        supplied = kwargs.get("scoring_provenance")
++        if (kwargs.get("policy") == "refresh"
++                and isinstance(supplied, dict)
++                and supplied.get("contractVersion")
++                == replay_origin.SCORING_SOURCE_PROVENANCE_VERSION):
++            captured.append(copy.deepcopy(
++                result.get("scoringProvenance")))
++        return result
++
++    with mock.patch.object(replay_origin.EvidenceIndex, "evidence", spy):
++        yield captured
++
++
++def _run_refresh(db, fixture, now, *, offline, league_inputs, archive_dir,
++                 http_json=None, latest_injuries=None):
++    patch_list = [
++        mock.patch.object(sources, "league_inputs", league_inputs),
++        mock.patch.object(sources, "player_directory",
++                          return_value={"12345": "Test Player"}),
++        mock.patch.object(
++            sources, "build_identity",
++            return_value=(fixture["people"], fixture["bySleeper"])),
++        mock.patch.object(calibration, "fit_release", return_value=None),
++    ]
++    if http_json is not None:
++        patch_list.append(mock.patch.object(sources, "http_json", http_json))
++    if latest_injuries is not None:
++        patch_list.append(
++            mock.patch.object(sources, "latest_injuries", latest_injuries))
++    with contextlib.ExitStack() as stack:
++        for patcher in patch_list:
++            stack.enter_context(patcher)
++        return service.refresh(
++            db, "L", "tester", offline=offline, archive_dir=archive_dir,
++            pdf=None, roster="7",
++            now=replay_origin.parse_timestamp(now), retention_days=None)
++
++
++def _online_seams(db):
++    raw_schedule = service._get(db, "schedule")[0]
++
++    def http_json(url):
++        if url.endswith("scheduleLeagueV2_1.json"):
++            return raw_schedule
++        raise OSError("unexpected synthetic URL: " + url)
++
++    def latest_injuries(*args, **kwargs):
++        raise OSError("synthetic injury report unavailable")
++
++    return http_json, latest_injuries
++
++
++def _provenance_record(league, roster, season, weights, issued, *,
++                       source_class="saved_offline_settings", **overrides):
++    params = dict(
++        weights=_normalized(weights),
++        source_class=source_class,
++        observed_at=None,
++        observed_at_source="unavailable_saved_offline_file",
++        available_at=issued,
++        fresh_at_refresh=False,
++        official_league_api_observed=False,
++        verified_at_observation=False,
++        verified_at_refresh=False,
++        strict_point_in_time=False,
++        league_id=league,
++        season=season,
++        roster_id=roster,
++        requested_league=league,
++        requested_season=season,
++        requested_roster=roster,
++        source_identity={
++            "provider": "sleeper",
++            "leagueId": league,
++            "settingsSeason": season,
++        },
++        fallback=False,
++    )
++    params.update(overrides)
++    return replay_origin.build_scoring_source_provenance(**params)
++
++
++def _insert_scoring_snapshot(db, league, roster, issued, weights, season, *,
++                             record=None, include_provenance=True,
++                             body_overrides=None):
++    weights = _normalized(weights)
++    body = {
++        "schemaVersion": 1,
++        "modelVersion": VERSION,
++        "scoringVersion": scoring_version(weights),
++        "issuedAt": issued,
++        "leagueId": league,
++        "rosterId": roster,
++        "season": season,
++        "scoringWeights": weights,
++        "people": {},
++        "forecasts": {},
++        "results": {},
++        "forms": {},
++        "roster": [],
++        "sources": {},
++        "state": "partial",
++        "dataThrough": issued[:10],
++        "validation": None,
++        "scheduleWeeksByDate": {},
++    }
++    if include_provenance:
++        record = record or _provenance_record(
++            league, roster, season, weights, issued)
++        body["scoringProvenance"] = copy.deepcopy(record)
++        body["sources"]["scoring"] = copy.deepcopy(record)
++    if body_overrides:
++        body.update(body_overrides)
++    db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?,?)",
++               (league, roster, issued, pack(body)))
++    db.commit()
++    return body
++
++
++def _scorecard_snapshot(db, league, season, weights, issued, *, legacy=False):
++    weights = _normalized(weights)
++    score_version = scoring_version(weights)
++    game = f"g-{league}"
++    player = f"p-{league}"
++    day = "2026-12-03"
++    draws = [20.0, 22.0, 22.0, 25.0]
++    minutes_draws = [10.0, 25.0, 30.0, 25.0]
++    stats = thresholds.forecast_statistics(
++        draws, minutes_draws, scoring_version=score_version,
++        model_version="m1", issued_at=issued)
++    snapshot = test_snapshot(
++        league=league, roster="7", issued=issued, weights=weights,
++        scoring=score_version, model="m1",
++        people={player: {"id": player, "name": f"Player {player}",
++                         "team": "DEN"}},
++        forecasts={player: [saved_forecast(
++            game, day, draws=draws, minutes_draws=minutes_draws,
++            issued_at=issued, scoring_version_value=score_version,
++            model_version="m1", threshold_stats=stats,
++            projected={"p10": 20.0, "p25": 21.0, "p50": 22.0,
++                       "p75": 23.5, "p90": 25.0},
++            tipoff=f"{day}T12:00:00+00:00")]},
++        roster_rows=[{"playerId": player, "sleeperId": f"s-{player}",
++                      "name": f"Player {player}"}])
++    snapshot["season"] = season
++    if not legacy:
++        record = _provenance_record(
++            league, "7", season, weights, issued)
++        snapshot["scoringProvenance"] = copy.deepcopy(record)
++        snapshot["sources"] = {"scoring": copy.deepcopy(record)}
++    insert_snapshot(db, snapshot, league=league, roster="7")
++    return game, player, score_version
++
++
++class OfflineAndOnlineRefreshProvenanceTest(unittest.TestCase):
++    def test_offline_refresh_labels_saved_in_forecast_and_origin_scoring(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "offline.db")
++            try:
++                fixture = build_refresh_fixture(db)
++                weights = _normalized(fixture["settings"]["scoring_settings"])
++                weights_hash = replay_origin.scoring_weights_sha256(weights)
++                with _capture_refresh_evidence() as captured:
++                    response = _run_refresh(
++                        db, fixture, fixture["issued"], offline=True,
++                        league_inputs=mock.Mock(return_value=(
++                            fixture["settings"], fixture["rosters"],
++                            fixture["directory"], "owner1")),
++                        archive_dir=None)
++                snapshot = service.snapshot(db, "L", "7")
++                self.assertEqual(
++                    snapshot["sources"]["sleeper"],
++                    {"status": "saved", "fetchedAt": None})
++                self.assertEqual(snapshot["sources"]["scoring"]["status"],
++                                 "saved")
++                self.assertEqual(snapshot["sources"]["scoring"]["fetchedAt"],
++                                 None)
++                provenance = snapshot["scoringProvenance"]
++                self.assertEqual(
++                    provenance["contractVersion"],
++                    replay_origin.SCORING_SOURCE_PROVENANCE_VERSION)
++                self.assertEqual(provenance["sourceClass"],
++                                 "saved_offline_settings")
++                self.assertEqual(
++                    provenance["source"],
++                    "saved_offline_league_settings")
++                self.assertEqual(provenance["availability"], "saved_offline")
++                self.assertEqual(provenance["observedAt"], None)
++                self.assertEqual(provenance["observedAtSource"],
++                                 "unavailable_saved_offline_file")
++                self.assertEqual(provenance["availableAt"], fixture["issued"])
++                self.assertFalse(provenance["officialLeagueApiObserved"])
++                self.assertFalse(provenance["freshAtRefresh"])
++                self.assertFalse(provenance["verifiedAtObservation"])
++                self.assertFalse(provenance["verifiedAtRefresh"])
++                self.assertFalse(provenance["strictPointInTime"])
++                self.assertFalse(provenance["scoringSourceVerified"])
++                self.assertEqual(provenance["scoringWeightsSha256"],
++                                 weights_hash)
++                self.assertEqual(provenance["scoringVersion"],
++                                 scoring_version(weights))
++                self.assertEqual(provenance["leagueId"], "L")
++                self.assertEqual(provenance["season"], "2026")
++                self.assertEqual(provenance["rosterId"], "7")
++                self.assertEqual(
++                    provenance["sourceIdentity"]["savedSettings"],
++                    "data/sleeper/L/league-*.json")
++                self.assertEqual(
++                    provenance["sourceIdentity"]["settingsSeason"], "2026")
++                self.assertIn(SAVED_LABEL,
++                              provenance["approximationLabels"])
++                # Forecast evidence emitted by refresh carries the same saved
++                # classification instead of inventing a live observation.
++                self.assertEqual(len(captured), 1)
++                forecast_prov = captured[0]
++                self.assertEqual(forecast_prov["sourceClass"],
++                                 "saved_offline_settings")
++                self.assertFalse(forecast_prov["strictPointInTime"])
++                self.assertFalse(forecast_prov["scoringSourceVerified"])
++                self.assertIsNone(forecast_prov["observedAt"])
++                self.assertNotIn("liveLeagueApiObservation", forecast_prov)
++                self.assertEqual(
++                    forecast_prov["configurationClass"],
++                    "saved_offline_league_scoring_at_refresh")
++                self.assertEqual(forecast_prov["approximation"], SAVED_LABEL)
++                self.assertEqual(
++                    response["sources"]["scoring"]["status"], "saved")
++                self.assertEqual(
++                    service.public_meta(snapshot)["scoringProvenance"]
++                    ["sourceClass"], "saved_offline_settings")
++                # Later origin scoring metadata keeps the saved source and
++                # original lack of observation time while weights stay usable.
++                index = replay_origin.EvidenceIndex(db)
++                resolved, meta = index.scoring_at(
++                    "2026-12-11T12:00:00+00:00", league="L",
++                    season="2026", roster="7")
++                self.assertEqual(resolved, weights)
++                self.assertEqual(meta["source"], "origin_snapshot")
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "saved_offline_settings")
++                self.assertEqual(meta["configurationClass"],
++                                 "saved_offline_league_scoring_at_refresh")
++                self.assertEqual(meta["resolutionClass"],
++                                 "historical_origin_snapshot")
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertIsNone(meta["observedAt"])
++                self.assertEqual(meta["observedAtSource"],
++                                 "unavailable_saved_offline_file")
++                self.assertEqual(meta["availability"], "saved_offline")
++                self.assertEqual(meta["availableAt"], fixture["issued"])
++                self.assertEqual(meta["scoringWeightsSha256"], weights_hash)
++                self.assertEqual(meta["scoringVersion"],
++                                 scoring_version(weights))
++                self.assertTrue(meta["provenanceAvailable"])
++                self.assertEqual(meta["provenanceConflicts"], [])
++                self.assertIn(SAVED_LABEL, meta["approximationLabels"])
++                self.assertEqual(
++                    meta["snapshotScoringProvenance"]["sourceClass"],
++                    "saved_offline_settings")
++            finally:
++                db.close()
++
++    def test_fresh_online_refresh_records_true_observation_and_verification(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            db = connect(tmp / "online.db")
++            try:
++                fixture = build_refresh_fixture(db)
++                archive_dir = tmp / "empty-archive"
++                archive_dir.mkdir()
++                http_json, latest_injuries = _online_seams(db)
++                weights = _normalized(fixture["settings"]["scoring_settings"])
++                weights_hash = replay_origin.scoring_weights_sha256(weights)
++                with _capture_refresh_evidence() as captured:
++                    _run_refresh(
++                        db, fixture, fixture["issued"], offline=False,
++                        league_inputs=mock.Mock(return_value=(
++                            fixture["settings"], fixture["rosters"],
++                            fixture["directory"], "owner1")),
++                        archive_dir=archive_dir, http_json=http_json,
++                        latest_injuries=latest_injuries)
++                snapshot = service.snapshot(db, "L", "7")
++                self.assertEqual(snapshot["sources"]["sleeper"],
++                                 {"status": "ok",
++                                  "fetchedAt": fixture["issued"]})
++                self.assertEqual(snapshot["sources"]["scoring"]["status"],
++                                 "ok")
++                self.assertEqual(
++                    snapshot["sources"]["scoring"]["fetchedAt"],
++                    fixture["issued"])
++                provenance = snapshot["scoringProvenance"]
++                self.assertEqual(provenance["sourceClass"],
++                                 "fresh_official_league_api")
++                self.assertEqual(provenance["source"],
++                                 "sleeper_league_api_league_settings")
++                self.assertEqual(provenance["availability"],
++                                 "fresh_official_observation")
++                self.assertEqual(provenance["observedAt"],
++                                 fixture["issued"])
++                self.assertEqual(provenance["observedAtSource"],
++                                 "refresh_issue_timestamp")
++                self.assertEqual(provenance["availableAt"],
++                                 fixture["issued"])
++                self.assertTrue(provenance["freshAtRefresh"])
++                self.assertTrue(provenance["officialLeagueApiObserved"])
++                self.assertTrue(provenance["verifiedAtObservation"])
++                self.assertTrue(provenance["verifiedAtRefresh"])
++                self.assertTrue(provenance["strictPointInTime"])
++                self.assertTrue(provenance["scoringSourceVerified"])
++                self.assertEqual(provenance["scoringWeightsSha256"],
++                                 weights_hash)
++                self.assertEqual(provenance["scoringVersion"],
++                                 scoring_version(weights))
++                self.assertEqual(provenance["leagueId"], "L")
++                self.assertEqual(provenance["season"], "2026")
++                self.assertEqual(provenance["rosterId"], "7")
++                self.assertIn("/league/L",
++                              provenance["sourceIdentity"]["endpoint"])
++                self.assertEqual(provenance["sourceIdentity"]["provider"],
++                                 "sleeper")
++                self.assertEqual(provenance["approximationLabels"], [])
++                self.assertEqual(len(captured), 1)
++                forecast_prov = captured[0]
++                self.assertEqual(forecast_prov["sourceClass"],
++                                 "fresh_official_league_api")
++                self.assertTrue(forecast_prov["strictPointInTime"])
++                self.assertTrue(forecast_prov["scoringSourceVerified"])
++                self.assertEqual(forecast_prov["observedAt"],
++                                 fixture["issued"])
++                self.assertEqual(
++                    forecast_prov["liveLeagueApiObservation"]["observedAt"],
++                    fixture["issued"])
++                self.assertTrue(
++                    forecast_prov["liveLeagueApiObservation"]["freshAtRefresh"])
++                self.assertFalse(
++                    forecast_prov["liveLeagueApiObservation"]["staleFallback"])
++                self.assertTrue(
++                    forecast_prov["liveLeagueApiObservation"]
++                    ["strictPointInTime"])
++                self.assertNotIn("approximation", forecast_prov)
++                # Later origin metadata keeps the fresh observed timestamp,
++                # exact hash and strict verification status.
++                resolved, meta = replay_origin.EvidenceIndex(db).scoring_at(
++                    "2026-12-11T12:00:00+00:00", league="L",
++                    season="2026", roster="7")
++                self.assertEqual(resolved, weights)
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "fresh_official_league_api")
++                self.assertEqual(meta["configurationClass"],
++                                 "live_league_api_fixed_scoring_at_refresh")
++                self.assertTrue(meta["strictPointInTime"])
++                self.assertTrue(meta["scoringSourceVerified"])
++                self.assertEqual(meta["observedAt"], fixture["issued"])
++                self.assertEqual(meta["availability"],
++                                 "fresh_official_observation")
++                self.assertEqual(meta["scoringWeightsSha256"], weights_hash)
++                self.assertEqual(meta["provenanceConflicts"], [])
++            finally:
++                db.close()
++
++    def test_stale_cached_settings_preserve_original_observation_and_are_not_fresh(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            db = connect(tmp / "cached.db")
++            try:
++                fixture = build_refresh_fixture(db)
++                archive_dir = tmp / "empty-archive"
++                archive_dir.mkdir()
++                http_json, latest_injuries = _online_seams(db)
++                weights = _normalized(fixture["settings"]["scoring_settings"])
++                weights_hash = replay_origin.scoring_weights_sha256(weights)
++                first_issued = fixture["issued"]
++                with _capture_refresh_evidence():
++                    _run_refresh(
++                        db, fixture, first_issued, offline=False,
++                        league_inputs=mock.Mock(return_value=(
++                            fixture["settings"], fixture["rosters"],
++                            fixture["directory"], "owner1")),
++                        archive_dir=archive_dir, http_json=http_json,
++                        latest_injuries=latest_injuries)
++                later_issued = (
++                    replay_origin.parse_timestamp(first_issued)
++                    + timedelta(hours=6)).isoformat()
++                with _capture_refresh_evidence() as captured:
++                    _run_refresh(
++                        db, fixture, later_issued, offline=False,
++                        league_inputs=mock.Mock(
++                            side_effect=OSError("network down")),
++                        archive_dir=archive_dir,
++                        http_json=mock.Mock(
++                            side_effect=OSError("network down")),
++                        latest_injuries=latest_injuries)
++                snapshot = service.snapshot(db, "L", "7")
++                self.assertEqual(snapshot["issuedAt"], later_issued)
++                self.assertEqual(
++                    snapshot["sources"]["sleeper"],
++                    {"status": "stale", "fetchedAt": first_issued,
++                     "error": "network down"})
++                self.assertEqual(snapshot["sources"]["scoring"]["status"],
++                                 "stale")
++                self.assertEqual(
++                    snapshot["sources"]["scoring"]["fetchedAt"],
++                    first_issued)
++                provenance = snapshot["scoringProvenance"]
++                self.assertEqual(provenance["sourceClass"],
++                                 "dated_cached_fallback_settings")
++                self.assertEqual(provenance["source"],
++                                 "cached_previous_league_api_settings")
++                self.assertEqual(provenance["availability"],
++                                 "stale_cached_fallback")
++                self.assertEqual(provenance["observedAt"], first_issued)
++                self.assertNotEqual(provenance["observedAt"], later_issued)
++                self.assertEqual(
++                    provenance["observedAtSource"],
++                    "cached_previous_refresh_issue_timestamp")
++                self.assertEqual(provenance["availableAt"], later_issued)
++                self.assertFalse(provenance["freshAtRefresh"])
++                self.assertTrue(provenance["officialLeagueApiObserved"])
++                self.assertTrue(provenance["verifiedAtObservation"])
++                self.assertFalse(provenance["verifiedAtRefresh"])
++                self.assertFalse(provenance["strictPointInTime"])
++                self.assertFalse(provenance["scoringSourceVerified"])
++                self.assertTrue(provenance["fallback"])
++                self.assertEqual(provenance["scoringWeightsSha256"],
++                                 weights_hash)
++                self.assertEqual(provenance["scoringVersion"],
++                                 scoring_version(weights))
++                self.assertEqual(provenance["leagueId"], "L")
++                self.assertEqual(provenance["season"], "2026")
++                self.assertEqual(provenance["rosterId"], "7")
++                self.assertEqual(
++                    provenance["sourceIdentity"]["cachedObservedAt"],
++                    first_issued)
++                self.assertIn(CACHED_LABEL,
++                              provenance["approximationLabels"])
++                self.assertEqual(len(captured), 1)
++                forecast_prov = captured[0]
++                self.assertEqual(forecast_prov["sourceClass"],
++                                 "dated_cached_fallback_settings")
++                self.assertFalse(forecast_prov["strictPointInTime"])
++                self.assertFalse(forecast_prov["freshAtRefresh"])
++                self.assertEqual(forecast_prov["observedAt"], first_issued)
++                self.assertEqual(
++                    forecast_prov["liveLeagueApiObservation"]["observedAt"],
++                    first_issued)
++                self.assertTrue(
++                    forecast_prov["liveLeagueApiObservation"]["staleFallback"])
++                self.assertEqual(forecast_prov["approximation"], CACHED_LABEL)
++                resolved, meta = replay_origin.EvidenceIndex(db).scoring_at(
++                    "2026-12-12T12:00:00+00:00", league="L",
++                    season="2026", roster="7")
++                self.assertEqual(resolved, weights)
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "dated_cached_fallback_settings")
++                self.assertEqual(
++                    meta["configurationClass"],
++                    "cached_previous_online_scoring_fallback")
++                self.assertEqual(meta["observedAt"], first_issued)
++                self.assertEqual(meta["availability"],
++                                 "stale_cached_fallback")
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertTrue(meta["officialLeagueApiObserved"])
++                self.assertTrue(meta["verifiedAtObservation"])
++                self.assertFalse(meta["verifiedAtRefresh"])
++                self.assertEqual(meta["scoringWeightsSha256"], weights_hash)
++                self.assertEqual(meta["provenanceConflicts"], [])
++            finally:
++                db.close()
++
++    def test_saved_fallback_after_online_failure_is_labeled_saved(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            db = connect(tmp / "saved-fallback.db")
++            try:
++                fixture = build_refresh_fixture(db)
++                archive_dir = tmp / "empty-archive"
++                archive_dir.mkdir()
++                http_json, latest_injuries = _online_seams(db)
++                saved = (fixture["settings"], fixture["rosters"],
++                         fixture["directory"], "owner1")
++                with _capture_refresh_evidence() as captured, \
++                        mock.patch.object(sources, "saved_inputs",
++                                          return_value=saved):
++                    _run_refresh(
++                        db, fixture, fixture["issued"], offline=False,
++                        league_inputs=mock.Mock(
++                            side_effect=OSError("network down")),
++                        archive_dir=archive_dir,
++                        http_json=mock.Mock(
++                            side_effect=OSError("network down")),
++                        latest_injuries=latest_injuries)
++                snapshot = service.snapshot(db, "L", "7")
++                self.assertEqual(snapshot["sources"]["sleeper"]["status"],
++                                 "saved")
++                self.assertIsNone(snapshot["sources"]["sleeper"]["fetchedAt"])
++                provenance = snapshot["scoringProvenance"]
++                self.assertEqual(provenance["sourceClass"],
++                                 "saved_offline_settings")
++                self.assertEqual(
++                    provenance["source"],
++                    "saved_offline_league_settings_fallback")
++                self.assertEqual(provenance["availability"],
++                                 "saved_offline_fallback")
++                self.assertIsNone(provenance["observedAt"])
++                self.assertFalse(provenance["freshAtRefresh"])
++                self.assertFalse(provenance["officialLeagueApiObserved"])
++                self.assertFalse(provenance["strictPointInTime"])
++                self.assertTrue(provenance["fallback"])
++                self.assertIn(SAVED_LABEL,
++                              provenance["approximationLabels"])
++                self.assertIn(SAVED_FALLBACK_LABEL,
++                              provenance["approximationLabels"])
++                self.assertEqual(len(captured), 1)
++                self.assertEqual(captured[0]["sourceClass"],
++                                 "saved_offline_settings")
++                self.assertFalse(captured[0]["strictPointInTime"])
++                resolved, meta = replay_origin.EvidenceIndex(db).scoring_at(
++                    "2026-12-11T12:00:00+00:00", league="L",
++                    season="2026", roster="7")
++                self.assertEqual(
++                    resolved, _normalized(fixture["settings"]["scoring_settings"]))
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "saved_offline_settings")
++                self.assertEqual(meta["availability"],
++                                 "saved_offline_fallback")
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++            finally:
++                db.close()
++
++
++class OriginScoringResolutionTest(unittest.TestCase):
++    def test_future_known_scoring_change_and_scoped_league_season_configs(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "scope.db")
++            try:
++                weights_a = {"pts": 1.0, "ast": 1.0}
++                weights_b = {"pts": 2.5, "ast": 0.5}
++                weights_c = {"pts": 1.5, "ast": 2.0}
++                t1 = "2026-12-02T12:00:00+00:00"
++                t2 = "2026-12-06T12:00:00+00:00"
++                _insert_scoring_snapshot(
++                    db, "league-1", "R1", t1, weights_a, "2026")
++                _insert_scoring_snapshot(
++                    db, "league-1", "R1", t2, weights_b, "2026")
++                _insert_scoring_snapshot(
++                    db, "league-2", "R2", t2, weights_c, "2027")
++                index = replay_origin.EvidenceIndex(db)
++                before_weights, before = index.scoring_at(
++                    "2026-12-04T12:00:00+00:00", league="league-1",
++                    season="2026", roster="R1")
++                self.assertEqual(before_weights, weights_a)
++                self.assertEqual(before["snapshotIssuedAt"], t1)
++                self.assertEqual(before["scoringWeightsSha256"],
++                                 replay_origin.scoring_weights_sha256(
++                                     weights_a))
++                self.assertEqual(before["scoringSourceClass"],
++                                 "saved_offline_settings")
++                self.assertFalse(before["strictPointInTime"])
++                self.assertIsNone(before["observedAt"])
++                after_weights, after = index.scoring_at(
++                    "2026-12-08T12:00:00+00:00", league="league-1",
++                    season="2026", roster="R1")
++                self.assertEqual(after_weights, weights_b)
++                self.assertEqual(after["snapshotIssuedAt"], t2)
++                self.assertEqual(after["scoringWeightsSha256"],
++                                 replay_origin.scoring_weights_sha256(
++                                     weights_b))
++                self.assertNotEqual(
++                    before["scoringWeightsSha256"],
++                    after["scoringWeightsSha256"])
++                self.assertFalse(after["strictPointInTime"])
++                self.assertIsNone(after["observedAt"])
++                other_weights, other = index.scoring_at(
++                    "2026-12-08T12:00:00+00:00", league="league-2",
++                    season="2027", roster="R2")
++                self.assertEqual(other_weights, weights_c)
++                self.assertEqual(other["leagueId"], "league-2")
++                self.assertEqual(other["season"], "2027")
++                self.assertEqual(other["rosterId"], "R2")
++                self.assertEqual(other["scoringSourceClass"],
++                                 "saved_offline_settings")
++                self.assertEqual(other["scoringWeightsSha256"],
++                                 replay_origin.scoring_weights_sha256(
++                                     weights_c))
++                self.assertFalse(other["strictPointInTime"])
++                fallback, fallback_meta = index.scoring_at(
++                    "2026-12-08T12:00:00+00:00", league="league-1",
++                    season="2027", roster="R1",
++                    fallback_weights={"pts": 9.0})
++                self.assertEqual(fallback, {"pts": 9.0})
++                self.assertEqual(fallback_meta["scoringSourceClass"],
++                                 "predeclared_fallback_weights")
++                self.assertFalse(fallback_meta["strictPointInTime"])
++                self.assertFalse(fallback_meta["scoringSourceVerified"])
++                self.assertEqual(
++                    fallback_meta["selectionReason"],
++                    "NO_SNAPSHOT_FOR_REQUESTED_SEASON")
++            finally:
++                db.close()
++
++    def test_fixed_alternate_scoring_and_untrusted_refresh_claim_rejected(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "alternate.db")
++            try:
++                index = replay_origin.EvidenceIndex(db)
++                alternate = {"pts": 4.0, "ast": 2.0, "stl": 1.5}
++                weights_hash = replay_origin.scoring_weights_sha256(alternate)
++                evidence = index.evidence(
++                    "2026-12-02T12:00:00+00:00",
++                    target_date="2026-12-02",
++                    scoring_weights=alternate,
++                    scoring_provenance={
++                        "source": "fixed_alternate_scoring",
++                        "mode": "fixed_alternate_scoring",
++                        "userAuthorized": True,
++                        "authorizedBy": "user",
++                        "authorization": "explicit_fixed_alternate",
++                    },
++                    league="L", season="2026", roster="7",
++                    calibration_mode="none", include_team=False,
++                    include_role_events=False, include_injuries=False,
++                    include_schedule=False)
++                self.assertEqual(evidence["scoring"], alternate)
++                meta = evidence["scoringProvenance"]
++                self.assertEqual(meta["sourceClass"],
++                                 "fixed_alternate_scoring")
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "fixed_alternate_scoring")
++                self.assertEqual(meta["source"], "fixed_alternate_scoring")
++                self.assertEqual(meta["configurationClass"],
++                                 "explicit_alternate_scoring")
++                self.assertEqual(meta["availability"],
++                                 "fixed_alternate_scoring")
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertFalse(meta["officialLeagueApiObserved"])
++                self.assertFalse(meta["freshAtRefresh"])
++                self.assertFalse(meta["verifiedAtObservation"])
++                self.assertFalse(meta["verifiedAtRefresh"])
++                self.assertIsNone(meta["observedAt"])
++                self.assertIsNone(meta["availableAt"])
++                self.assertFalse(meta["provenanceAvailable"])
++                self.assertEqual(meta["requestedLeague"], "L")
++                self.assertEqual(meta["requestedSeason"], "2026")
++                self.assertEqual(meta["requestedRoster"], "7")
++                self.assertEqual(meta["scoringWeightsSha256"], weights_hash)
++                self.assertEqual(meta["scoringVersion"],
++                                 scoring_version(alternate))
++                self.assertTrue(
++                    meta["scoringSourceIdentity"]["userAuthorized"])
++                self.assertTrue(meta["scoringSourceIdentity"]["fixedAlternate"])
++                self.assertEqual(
++                    meta["suppliedProvenance"]["authorizedBy"], "user")
++                self.assertEqual(meta["approximation"],
++                                 "EXPLICIT_ALTERNATE_SCORING_CONFIGURATION")
++                self.assertFalse(meta["strictClaimRejected"])
++                # A caller-supplied record claiming fresh official observation
++                # is not trusted outside the refresh builder.
++                forged = _provenance_record(
++                    "L", "7", "2026", alternate,
++                    "2026-12-02T12:00:00+00:00",
++                    source_class="fresh_official_league_api",
++                    observed_at="2026-12-02T12:00:00+00:00",
++                    observed_at_source="refresh_issue_timestamp",
++                    fresh_at_refresh=True,
++                    official_league_api_observed=True,
++                    verified_at_observation=True,
++                    verified_at_refresh=True,
++                    strict_point_in_time=True)
++                forged_evidence = index.evidence(
++                    "2026-12-02T12:00:00+00:00",
++                    target_date="2026-12-02",
++                    scoring_weights=alternate,
++                    scoring_provenance=forged,
++                    league="L", season="2026", roster="7",
++                    calibration_mode="none", include_team=False,
++                    include_role_events=False, include_injuries=False,
++                    include_schedule=False)
++                forged_meta = forged_evidence["scoringProvenance"]
++                self.assertEqual(forged_evidence["scoring"], alternate)
++                self.assertEqual(forged_meta["sourceClass"],
++                                 "fixed_alternate_scoring")
++                self.assertFalse(forged_meta["strictPointInTime"])
++                self.assertFalse(forged_meta["scoringSourceVerified"])
++                self.assertFalse(forged_meta["provenanceAvailable"])
++                self.assertFalse(forged_meta["officialLeagueApiObserved"])
++                self.assertTrue(forged_meta["strictClaimRejected"])
++                self.assertEqual(
++                    forged_meta["approximation"],
++                    "EXPLICIT_SCORING_STRICT_CLAIM_UNVERIFIED")
++                self.assertFalse(forged_evidence["strictProspective"])
++            finally:
++                db.close()
++
++    def test_legacy_snapshot_weights_reproducible_but_provenance_unverified(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "legacy.db")
++            try:
++                weights = {"pts": 1.0, "reb": 1.2}
++                issued = "2026-12-02T12:00:00+00:00"
++                _insert_scoring_snapshot(
++                    db, "L", "7", issued, weights, "2026",
++                    include_provenance=False)
++                index = replay_origin.EvidenceIndex(db)
++                resolved, meta = index.scoring_at(
++                    "2026-12-04T12:00:00+00:00", league="L",
++                    season="2026", roster="7")
++                self.assertEqual(resolved, weights)
++                self.assertEqual(meta["scoringWeightsSha256"],
++                                 replay_origin.scoring_weights_sha256(weights))
++                self.assertEqual(meta["scoringVersion"],
++                                 scoring_version(weights))
++                self.assertEqual(meta["source"], "origin_snapshot")
++                self.assertEqual(meta["scoringMode"], "origin_snapshot")
++                self.assertEqual(meta["configurationClass"],
++                                 "historical_origin_snapshot")
++                # Legacy C24 compatibility: snapshot selection strictness is
++                # unchanged, while D26 verification metadata makes clear that
++                # the scoring source itself was not preserved/verified.
++                self.assertTrue(meta["strictPointInTime"])
++                self.assertFalse(meta["provenanceAvailable"])
++                self.assertIsNone(meta["scoringSource"])
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "legacy_snapshot_unverified")
++                self.assertEqual(meta["availability"],
++                                 "legacy_snapshot_unverified")
++                self.assertEqual(meta["scoringProvenanceStatus"],
++                                 "legacy_snapshot_missing_scoring_provenance")
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertIsNone(meta["observedAt"])
++                self.assertEqual(meta["provenanceConflicts"], [])
++                evidence = index.evidence(
++                    "2026-12-04T12:00:00+00:00",
++                    target_date="2026-12-04", league="L",
++                    season="2026", roster="7", calibration_mode="none",
++                    include_team=False, include_role_events=False,
++                    include_injuries=False, include_schedule=False)
++                self.assertEqual(evidence["scoring"], weights)
++                self.assertEqual(
++                    evidence["scoringProvenance"]["scoringSourceClass"],
++                    "legacy_snapshot_unverified")
++                self.assertFalse(
++                    evidence["scoringProvenance"]["scoringSourceVerified"])
++                # Weights remain usable for threshold/grade replay regardless
++                # of the missing source verification.
++                result = thresholds.forecast_statistics(
++                    [10.0, 12.0, 14.0], [20.0, 25.0, 30.0],
++                    scoring_version=scoring_version(weights),
++                    model_version="m1", issued_at=issued)
++                self.assertEqual(result["coverage"], "available")
++                self.assertEqual(result["scoringVersion"],
++                                 scoring_version(weights))
++            finally:
++                db.close()
++
++    def test_legacy_snapshot_sleeper_status_inferred_conservatively(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "legacy-inferred.db")
++            try:
++                issued = "2026-12-02T12:00:00+00:00"
++                earlier = "2026-12-01T12:00:00+00:00"
++                weights = {"pts": 1.0}
++                _insert_scoring_snapshot(
++                    db, "L-saved", "R", issued, weights, "2026",
++                    include_provenance=False,
++                    body_overrides={"sources": {
++                        "sleeper": {"status": "saved", "fetchedAt": None}},
++                        "issuedAt": issued})
++                _insert_scoring_snapshot(
++                    db, "L-online", "R", issued, weights, "2026",
++                    include_provenance=False,
++                    body_overrides={"sources": {
++                        "sleeper": {"status": "ok",
++                                    "fetchedAt": issued}},
++                        "issuedAt": issued})
++                _insert_scoring_snapshot(
++                    db, "L-stale", "R", issued, weights, "2026",
++                    include_provenance=False,
++                    body_overrides={"sources": {
++                        "sleeper": {"status": "stale",
++                                    "fetchedAt": earlier}},
++                        "issuedAt": issued})
++                _insert_scoring_snapshot(
++                    db, "L-ok-no-time", "R", issued, weights, "2026",
++                    include_provenance=False,
++                    body_overrides={"sources": {
++                        "sleeper": {"status": "ok", "fetchedAt": None}},
++                        "issuedAt": issued})
++                index = replay_origin.EvidenceIndex(db)
++                origin = "2026-12-03T12:00:00+00:00"
++                resolved, meta = index.scoring_at(
++                    origin, league="L-saved", season="2026", roster="R")
++                self.assertEqual(resolved, weights)
++                self.assertFalse(meta["provenanceAvailable"])
++                self.assertTrue(meta["provenanceInferred"])
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "saved_offline_settings")
++                self.assertEqual(meta["availability"], "saved_offline")
++                self.assertIsNone(meta["observedAt"])
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertIn(SAVED_LABEL, meta["approximationLabels"])
++                resolved, meta = index.scoring_at(
++                    origin, league="L-online", season="2026", roster="R")
++                self.assertEqual(resolved, weights)
++                self.assertFalse(meta["provenanceAvailable"])
++                self.assertTrue(meta["provenanceInferred"])
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "fresh_official_league_api")
++                self.assertEqual(meta["observedAt"], issued)
++                self.assertEqual(meta["availability"],
++                                 "fresh_official_observation")
++                self.assertTrue(meta["strictPointInTime"])
++                self.assertTrue(meta["scoringSourceVerified"])
++                self.assertEqual(meta["provenanceConflicts"], [])
++                resolved, meta = index.scoring_at(
++                    origin, league="L-stale", season="2026", roster="R")
++                self.assertEqual(resolved, weights)
++                self.assertTrue(meta["provenanceInferred"])
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "dated_cached_fallback_settings")
++                self.assertEqual(meta["observedAt"], earlier)
++                self.assertEqual(meta["availability"],
++                                 "stale_cached_fallback")
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertTrue(meta["officialLeagueApiObserved"])
++                self.assertTrue(meta["verifiedAtObservation"])
++                self.assertIn(CACHED_LABEL, meta["approximationLabels"])
++                resolved, meta = index.scoring_at(
++                    origin, league="L-ok-no-time", season="2026",
++                    roster="R")
++                self.assertEqual(resolved, weights)
++                self.assertTrue(meta["provenanceInferred"])
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertIn("LEGACY_SLEEPER_STATUS_OK_WITHOUT_FETCHED_AT",
++                              meta["provenanceConflicts"])
++            finally:
++                db.close()
++
++    def test_conflicting_or_tampered_snapshot_scoring_provenance_stays_reproducible(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "conflicts.db")
++            try:
++                issued = "2026-12-02T12:00:00+00:00"
++                weights = {"pts": 1.0}
++                weights_hash = replay_origin.scoring_weights_sha256(weights)
++                record = _provenance_record(
++                    "L-hash", "R-hash", "2026", weights, issued)
++                record["scoringWeightsSha256"] = "0" * 64
++                _insert_scoring_snapshot(
++                    db, "L-hash", "R-hash", issued, weights, "2026",
++                    record=record)
++                index = replay_origin.EvidenceIndex(db)
++                resolved, meta = index.scoring_at(
++                    "2026-12-03T12:00:00+00:00", league="L-hash",
++                    season="2026", roster="R-hash")
++                self.assertEqual(resolved, weights)
++                self.assertEqual(meta["scoringWeightsSha256"], weights_hash)
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertIn("SCORING_WEIGHTS_SHA256_MISMATCH",
++                              meta["provenanceConflicts"])
++                self.assertEqual(meta["scoringProvenanceStatus"],
++                                 "provenance_conflict_unverified")
++                self.assertIn("SNAPSHOT_SCORING_PROVENANCE_CONFLICT",
++                              meta["approximationLabels"])
++
++                strict_claim = _provenance_record(
++                    "L-strict", "R-strict", "2026", weights, issued)
++                strict_claim["strictPointInTime"] = True
++                _insert_scoring_snapshot(
++                    db, "L-strict", "R-strict", issued, weights, "2026",
++                    record=strict_claim)
++                resolved, meta = replay_origin.EvidenceIndex(db).scoring_at(
++                    "2026-12-03T12:00:00+00:00", league="L-strict",
++                    season="2026", roster="R-strict")
++                self.assertEqual(resolved, weights)
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertIn("SCORING_PROVENANCE_STRICT_CLAIM_UNVERIFIED",
++                              meta["provenanceConflicts"])
++                self.assertIn("SCORING_PROVENANCE_STRICT_CLAIM_UNVERIFIED",
++                              meta["approximationLabels"])
++
++                incomplete = _provenance_record(
++                    "L-fresh", "R-fresh", "2026", weights, issued,
++                    source_class="fresh_official_league_api",
++                    observed_at=issued,
++                    observed_at_source="refresh_issue_timestamp",
++                    fresh_at_refresh=True,
++                    official_league_api_observed=True,
++                    verified_at_observation=True,
++                    verified_at_refresh=True,
++                    strict_point_in_time=True)
++                incomplete["observedAt"] = None
++                _insert_scoring_snapshot(
++                    db, "L-fresh", "R-fresh", issued, weights, "2026",
++                    record=incomplete)
++                resolved, meta = replay_origin.EvidenceIndex(db).scoring_at(
++                    "2026-12-03T12:00:00+00:00", league="L-fresh",
++                    season="2026", roster="R-fresh")
++                self.assertEqual(resolved, weights)
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertIn("FRESH_SCORING_PROVENANCE_INCOMPLETE",
++                              meta["provenanceConflicts"])
++
++                scope_conflict = _provenance_record(
++                    "L-scope", "R-scope", "2026", weights, issued)
++                scope_conflict["leagueId"] = "OTHER"
++                scope_conflict["season"] = "2025"
++                scope_conflict["rosterId"] = "OTHER-ROSTER"
++                _insert_scoring_snapshot(
++                    db, "L-scope", "R-scope", issued, weights, "2026",
++                    record=scope_conflict)
++                resolved, meta = replay_origin.EvidenceIndex(db).scoring_at(
++                    "2026-12-03T12:00:00+00:00", league="L-scope",
++                    season="2026", roster="R-scope")
++                self.assertEqual(resolved, weights)
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                for code in ("SCORING_LEAGUE_SCOPE_MISMATCH",
++                             "SCORING_SEASON_SCOPE_MISMATCH",
++                             "SCORING_ROSTER_SCOPE_MISMATCH"):
++                    self.assertIn(code, meta["provenanceConflicts"])
++            finally:
++                db.close()
++
++    def test_saved_snapshots_are_scorable_with_stable_scorecard_grouping(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "scorecard.db")
++            try:
++                issued = "2026-12-02T12:00:00+00:00"
++                game_a, player_a, version_a = _scorecard_snapshot(
++                    db, "score-a", "2026", {"pts": 1.0}, issued)
++                game_b, player_b, version_b = _scorecard_snapshot(
++                    db, "score-b", "2027", {"pts": 2.0}, issued)
++                game_c, player_c, version_c = _scorecard_snapshot(
++                    db, "score-legacy", "2026", {"pts": 3.0}, issued,
++                    legacy=True)
++                self.assertNotEqual(version_a, version_b)
++                self.assertNotEqual(version_a, version_c)
++                self.assertNotEqual(version_b, version_c)
++                _save_appearances(
++                    db, [
++                        appearance_row(game_a, "2026-12-03",
++                                       player=player_a, pts=22),
++                        appearance_row(game_b, "2026-12-03",
++                                       player=player_b, pts=22),
++                        appearance_row(game_c, "2026-12-03",
++                                       player=player_c, pts=22),
++                    ],
++                    "2026-12-04T12:00:00+00:00")
++                db.commit()
++                stamp = "2026-12-06T00:00:00+00:00"
++                for league in ("score-a", "score-b", "score-legacy"):
++                    written = update_scorecard(db, league, now=stamp)
++                    self.assertEqual(written["written"], 1)
++                card_a = scorecard(db, "score-a", as_of=stamp)
++                card_b = scorecard(db, "score-b", as_of=stamp)
++                card_c = scorecard(db, "score-legacy", as_of=stamp)
++                for card, version, league in (
++                        (card_a, version_a, "score-a"),
++                        (card_b, version_b, "score-b"),
++                        (card_c, version_c, "score-legacy")):
++                    self.assertEqual(card["recordCount"], 1)
++                    self.assertEqual(len(card["models"]), 1)
++                    model = card["models"][0]
++                    self.assertEqual(model["scoringVersion"], version)
++                    self.assertEqual(model["modelVersion"], "m1")
++                # Repeated reads are stable and group by the distinct scoring
++                # configuration identity of each saved snapshot.
++                self.assertEqual(
++                    scorecard(db, "score-a", as_of=stamp)["models"],
++                    card_a["models"])
++                self.assertEqual(
++                    scorecard(db, "score-b", as_of=stamp)["models"],
++                    card_b["models"])
++                self.assertNotEqual(
++                    card_a["models"][0]["scoringVersion"],
++                    card_b["models"][0]["scoringVersion"])
++                # The saved offline snapshot still resolves its exact weights
++                # for later threshold replay, labelled saved and unverified.
++                resolved, meta = replay_origin.EvidenceIndex(db).scoring_at(
++                    "2026-12-06T00:00:00+00:00", league="score-a",
++                    season="2026", roster="7")
++                self.assertEqual(resolved, {"pts": 1.0})
++                self.assertEqual(meta["scoringSourceClass"],
++                                 "saved_offline_settings")
++                self.assertFalse(meta["strictPointInTime"])
++                self.assertFalse(meta["scoringSourceVerified"])
++                self.assertEqual(meta["scoringWeightsSha256"],
++                                 replay_origin.scoring_weights_sha256(
++                                     {"pts": 1.0}))
++                # Legacy snapshot weights remain scorable as well.
++                legacy_weights, legacy_meta = (
++                    replay_origin.EvidenceIndex(db).scoring_at(
++                        "2026-12-06T00:00:00+00:00", league="score-legacy",
++                        season="2026", roster="7"))
++                self.assertEqual(legacy_weights, {"pts": 3.0})
++                self.assertEqual(legacy_meta["scoringSourceClass"],
++                                 "legacy_snapshot_unverified")
++                self.assertFalse(legacy_meta["scoringSourceVerified"])
++            finally:
++                db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/weekly_validation.py
++++ b/fantasy_projections/weekly_validation.py
+@@ -687,9 +687,20 @@
+                 "modelVersion": chosen_payload.get("modelVersion"),
+                 "scoringVersion": chosen_payload.get("scoringVersion"),
+                 "scoringSource": scoring_source,
++                "scoringSourceClass": provenance.get("scoringSourceClass"),
++                "scoringSourceIdentity": provenance.get(
++                    "scoringSourceIdentity"),
++                "scoringAvailability": provenance.get("scoringAvailability"),
++                "scoringObservedAt": provenance.get("scoringObservedAt"),
++                "scoringSourceVerified": bool(
++                    provenance.get("scoringSourceVerified")),
++                "scoringProvenanceStatus": provenance.get(
++                    "scoringProvenanceStatus"),
+                 "scoringStrictPointInTime": scoring_strict,
+                 "scoringMode": provenance.get("source"),
+-                "configurationClass": "historical_origin_snapshot",
++                "configurationClass": (
++                    provenance.get("configurationClass")
++                    or "historical_origin_snapshot"),
+                 "scopeContractVersion": provenance.get(
+                     "contractVersion", getattr(
+                         replay_origin, "SNAPSHOT_SCOPE_CONTRACT_VERSION",

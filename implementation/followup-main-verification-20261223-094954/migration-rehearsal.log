@@ -1,0 +1,152 @@
+{
+  "integration_source": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261223-041941",
+  "table_count_before": 69,
+  "table_count_after": 73,
+  "added_tables": [
+    "final_coverage_conflicts",
+    "final_game_coverage_revisions",
+    "final_player_coverage_revisions",
+    "lock_in_decision_result_audit"
+  ],
+  "added_columns": {
+    "lock_in_decision_results": {
+      "added": [
+        "finalization_cutoff",
+        "result_identity",
+        "result_mode",
+        "cutoff_source",
+        "result_revision"
+      ],
+      "removed": []
+    },
+    "lock_in_evidence_records": {
+      "added": [
+        "evidence_version",
+        "verification_contract_version",
+        "verification_status",
+        "verification_method",
+        "source_identity",
+        "artifact_digest",
+        "verification_blockers",
+        "claimed_source_published_at",
+        "verified_source_published_at",
+        "verified_at",
+        "synthetic",
+        "retention_expires_at"
+      ],
+      "removed": []
+    }
+  },
+  "added_indexes": [
+    "final_game_coverage_revisions_until",
+    "final_player_coverage_revisions_player",
+    "lock_in_decision_result_audit_decision",
+    "lock_in_decision_results_identity"
+  ],
+  "removed_tables": [],
+  "removed_indexes": [],
+  "changed_rows": {
+    "final_coverage_migrations": {
+      "before": {
+        "count": 1,
+        "hash": "265a3cc9764129867df3288acc47e7625d9500f43cc3c7017bc530d1809f736b",
+        "columns": [
+          "version",
+          "name",
+          "applied_at",
+          "details"
+        ]
+      },
+      "after": {
+        "count": 2,
+        "hash": "00f1e7a01b1b97a4539d407b09fd3e940eb2bc48d8c1c892105af6315f45a807",
+        "columns": [
+          "version",
+          "name",
+          "applied_at",
+          "details"
+        ]
+      }
+    }
+  },
+  "new_table_counts": {
+    "final_coverage_conflicts": 0,
+    "final_game_coverage_revisions": 0,
+    "final_player_coverage_revisions": 0,
+    "lock_in_decision_result_audit": 0
+  },
+  "migration_ledger_changes": {
+    "final_coverage_migrations": [
+      1,
+      2
+    ]
+  },
+  "integrity_after_first": {
+    "integrity_check": [
+      "ok"
+    ],
+    "foreign_key_violations": 0
+  },
+  "snapshots_preserved": true,
+  "second_connect_noop": {
+    "schema_identical_to_first": true,
+    "rows_identical_to_first": true,
+    "ledgers_identical_to_first": true,
+    "integrity": {
+      "integrity_check": [
+        "ok"
+      ],
+      "foreign_key_violations": 0
+    }
+  },
+  "direct_repeat": {
+    "final_coverage_migrate": {
+      "applied": false,
+      "version": 2,
+      "name": "b02_final_coverage_history"
+    },
+    "lock_in_migrations_migrate": {
+      "schemaVersion": 3,
+      "tables": [
+        "lock_in_decisions",
+        "lock_in_decision_results",
+        "lock_in_decision_evidence",
+        "lock_in_evidence_records",
+        "lock_in_decision_result_audit"
+      ],
+      "decisionTables": [
+        "lock_in_decisions",
+        "lock_in_decision_results"
+      ],
+      "evidenceTables": [
+        "lock_in_decision_evidence",
+        "lock_in_evidence_records"
+      ],
+      "resultSchemaVersion": 1,
+      "resultColumns": [
+        "finalization_cutoff",
+        "result_identity",
+        "result_mode",
+        "cutoff_source",
+        "result_revision"
+      ],
+      "resultAuditTables": [
+        "lock_in_decision_result_audit"
+      ]
+    },
+    "revision_store_migrate": {
+      "applied": false,
+      "version": 1,
+      "name": "a13a_revision_store_v1"
+    },
+    "schema_identical_to_first": true,
+    "rows_identical_to_first": true,
+    "ledgers_identical_to_first": true,
+    "integrity": {
+      "integrity_check": [
+        "ok"
+      ],
+      "foreign_key_violations": 0
+    }
+  }
+}

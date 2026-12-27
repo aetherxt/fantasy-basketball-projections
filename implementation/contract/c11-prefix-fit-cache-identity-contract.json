@@ -1,0 +1,491 @@
+{
+  "assignment": "C11",
+  "baseline": {
+    "baselinePath": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-baseline-goal-corrective-c-20261223-180348",
+    "frozenAtUtc": "2026-12-23T18:03:49.695305+00:00",
+    "hashes": {
+      "BASELINE.json": "879c156bfafc122edc8ee0c9784ab0034d8c2c4bebced3009f99bb2388193522",
+      "baselineDb": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+      "calibration.py": "6a8fd9f3b4636e7414e40b8afa020de5f20ddda9673ddb80ecbaaca12b664b83",
+      "mainDbRaw": "a5f342656247c9b13bef61624edf07a6d06453a551af69b5c4ab7b5f8128418e",
+      "replay_origin.py": "3f95a5ceb6685658e5cd5a304b937b313ed322c3919d1236755666cc60120d50"
+    },
+    "runStamp": "20261223-180348"
+  },
+  "cacheIdentity": {
+    "authoredEvidenceDistinction": "Every prefix/block fit remains retrospective_prefix_fit with strictProspective=false, availableAt=null, retrospective=true; fitIdentity adds fitExecution=computed_during_call_not_an_archived_artifact and artifactAvailability=null and never turns a retrospective fit into an as-issued artifact",
+    "determinism": {
+      "identicalContent": "reused across fresh containers and equivalent origins only when every consumed digest and config/cutoff matches",
+      "mutatedInput": "in-place or copied container mutation changes at least one content digest and misses",
+      "objectIdReuse": "released/reused Python object ids cannot alias because no id() is keyed",
+      "ordering": "sorted players rows team rows pace entries role events injury keys opportunities; canonical JSON sort_keys",
+      "reverseShuffledEvaluation": "per-origin result and identity are independent of evaluation order"
+    },
+    "forbiddenKeyInputs": [
+      "latest/target date alone",
+      "Python object ids",
+      "revision-less date buckets",
+      "mutable container identity without content digest"
+    ],
+    "keyRule": "cacheKey = sha256(canonical JSON {identityVersion, contractVersion, fitKind, config, content}); deterministic sorted/canonical content digests of consumed state only",
+    "lifecycle": "cache lives on the EvidenceIndex instance or caller-supplied shared model_cache; a new index is a new snapshot and source_revision_token() binds the loaded revision bodies/availability; no raw training rows are copied into cache keys or identity diagnostics",
+    "negativeAndFailedFits": "None/empty/error results are stored under the same identity; identical failed content reuses the cached failure, changed valid content gets a new identity and fits",
+    "requiredDependencySet": {
+      "canonicalCutoffs": [
+        "canonical UTC prediction/fit cutoff (origin/fitInformationCutoff)",
+        "through date",
+        "knownDateBound/boundBasis",
+        "exclusiveCutoff",
+        "blockOrigin and blockDay for calibration block-prefix models"
+      ],
+      "configuration": [
+        "scoring values and scoring version, scoring source/snapshot/provenance digest",
+        "model version and model/feature version constants (form/HMM/cohort/closing/closing-feature/calibration algorithm)",
+        "fit kind/mode and retrospective/live execution labels (never claims as-issued artifact availability)",
+        "policy and sorted ablations",
+        "include/consumed capability flags",
+        "C10a case-label/target-label/fit-metadata contract versions and label source when available",
+        "C24 league/season/roster scope and index source-revision token",
+        "prefix calibration fit config (draws/blockDays/maxCases/minima/candidates) and release fit config"
+      ],
+      "consumedContent": [
+        "normalized sorted histories (row body plus known_from/known_until/revision/body hashes)",
+        "closing/quarter/period-count evidence inside consumed history rows",
+        "normalized sorted team rows with availability",
+        "normalized pace map entries",
+        "role event content plus C17 selectedEventVersionDigest/provenance",
+        "injury content plus C08 revisionDigest/provenance (policy/mode/availability/strict)",
+        "C10b pregame opportunities content and provenance when consumed",
+        "schedule revision/boundary identity when applicable"
+      ]
+    },
+    "version": "c11-prefix-fit-cache-1"
+  },
+  "classification": "synthetic_contract_only_not_real_evidence",
+  "consumers": {
+    "EvidenceIndex.evidence(calibration_mode='prefix')": {
+      "c10aBridge": "calls fit_release with fit_information_cutoff=origin_iso, fit_cutoff_source=replay_origin, label_source=db and diagnostics when C10a signature/constants are present",
+      "cacheKeyTuple": [
+        "prefix_calibration",
+        "c11-prefix-fit-cache-1",
+        "scoringVersion",
+        "modelVersion",
+        "through",
+        "computedScoringVersion",
+        "identity.cacheKey"
+      ],
+      "diagnostics": [
+        "calibration.fitIdentity",
+        "calibration.fitAttempt",
+        "calibration._artifact.fitIdentity/fitIdentityVersion/cacheHit/cacheStatus",
+        "calibrationSelection.fitIdentity/fitAttempt/cacheHit/cacheStatus/fitCutoff/source/retrospective/strictProspective",
+        "unavailable[].fitIdentity/fitAttempt/cacheHit/cacheStatus/fitInformationCutoffValue/fitInformationCutoffSource"
+      ]
+    },
+    "EvidenceIndex.fit_prefix_models": {
+      "cacheKeyTuple": [
+        "prefix_fit",
+        "c11-prefix-fit-cache-1",
+        "kind",
+        "cutoffDay",
+        "identity.cacheKey"
+      ],
+      "dependencySets": {
+        "closing_model": [
+          "base fit config",
+          "closingVersion",
+          "closingFeatureVersion",
+          "histories digest",
+          "teamRows digest"
+        ],
+        "form_hmm": [
+          "base fit config",
+          "formVersion",
+          "hmmVersion",
+          "histories digest",
+          "pace digest"
+        ],
+        "role_priors": [
+          "base fit config",
+          "formVersion",
+          "cohortVersion",
+          "histories digest",
+          "pace digest"
+        ]
+      },
+      "diagnostics": [
+        "result.fitIdentity",
+        "result.cacheStatus",
+        "result.provenance[kind].fitIdentity/fitIdentityVersion/fitStatus/cacheStatus/availability",
+        "result.unavailable[].fitIdentity/fitStatus/availability/cacheStatus"
+      ]
+    },
+    "calibration._calibration_prefix_models": {
+      "cacheKeyTuple": [
+        "calibration_prefix",
+        "c11-prefix-fit-cache-1",
+        "blockDay",
+        "blockOrigin",
+        "identity.cacheKey"
+      ],
+      "compat": "cache_scope parameter accepted but ignored; caller id tuples never enter keys",
+      "consumed": [
+        "filtered origin-known prefix histories before blockDay",
+        "filtered origin-known prefix team rows before blockDay",
+        "filtered prefix pace map",
+        "role events plus C17 provenance",
+        "blockOrigin/blockDay recursion cutoff and model versions/config"
+      ],
+      "diagnostics": [
+        "result.fitIdentity/fitIdentityVersion/cacheStatus/fitAvailability",
+        "result.provenance.fitIdentity/fitAvailability",
+        "case.provenance.blockModels.fitIdentity/fitIdentityVersion/cacheStatus/fitAvailability/hmmAvailable/closingAvailable/rolePriorsAvailable",
+        "unavailable[].fitIdentity/availability"
+      ]
+    },
+    "calibration.fit_release": {
+      "c10aIntegration": "also attach fitIdentity to fitMetadata and diagnostics; identity binds fitInformationCutoff/source/labelSource/window config",
+      "result": [
+        "fitIdentity",
+        "replayProvenance.fitIdentity"
+      ]
+    }
+  },
+  "contractVersion": "c11-prefix-fit-cache-1",
+  "coordination": {
+    "C08": {
+      "c11Consumption": "evidence passes injuries and injury_meta to prefix_calibration_cache_identity; consumed_injury_identity includes canonical row content plus provided C08 revisionDigest/provenance",
+      "fixtureClassification": "synthetic; durable strict replay only; no real editions in main DB",
+      "producerFields": [
+        "injuryProvenance.policyVersion",
+        "policy/mode",
+        "availability",
+        "strictPointInTime",
+        "rowsKnown",
+        "revisionDigest"
+      ]
+    },
+    "C10a": {
+      "c11Consumption": "prefix evidence detects C10a fit_release signature/constants and passes cutoff/source/label_source/diagnostics; identity includes C10a contract versions, canonical origin cutoff and label source; integrated test overlay ran C10a test_calibration_target_labels + C11 tests",
+      "producerFields": [
+        "CASE_LABEL_CONTRACT_VERSION=c10a-case-label-1",
+        "TARGET_LABEL_CONTRACT_VERSION=c10a-target-label-1",
+        "FIT_METADATA_VERSION=c10a-fit-metadata-1",
+        "canonical fitInformationCutoff/source",
+        "fitMetadata/fitAttempt diagnostics",
+        "replay_cases_report interface"
+      ]
+    },
+    "C10b": {
+      "c11Consumption": "prefix/released identity helpers accept opportunities + provenance and scope; calibration_origin._block_models_at should use replay_origin.build_fit_cache_identity('calibration_block_prefix_models', ...) or include model versions (form/HMM/cohort/closing/closing-feature), fit mode/retrospective/config and all consumed evidence/opportunity/scope fields; fit_release_origin should attach released_fit_identity with opportunities/provenance and fitMetadata.fitIdentity",
+      "producerFields": [
+        "pregame opportunities list with fixed origin identity/team/opponent/home/away/tipoff",
+        "opportunitySetDigest/provenance",
+        "origin-known team/role/injury rows and league/season/roster scope",
+        "block-prefix model cache consumed evidence digest"
+      ],
+      "status": "C10b shared contract was not yet published when C11 published; behavioral handoff verified against C10b brief and in-progress calibration_origin fields; coordinator must reconcile at merge"
+    },
+    "C12": {
+      "c11Fields": [
+        "manifest_identity",
+        "manifestIdentity"
+      ],
+      "handoff": "consume fitted results with stable fitIdentity/fitCutoff/availability diagnostics; C11 accepts compact manifest_identity binding (manifestSha256/fitManifestDigest/predeclarationSha256/selected configuration/case identity digest) without copying large frozen payloads into cache; no selection/gate/tolerance change by C11"
+    },
+    "C17": {
+      "c11Consumption": "evidence passes roleMeta/role provenance; consumed_role_events_identity binds event content, availability metadata and C17 digest",
+      "producerFields": [
+        "sources.roleEvents.selectedEventVersionDigest",
+        "selectedEventRevisionIds",
+        "event revisionId/bodySha256/availableFrom/observedAt"
+      ]
+    },
+    "C18": {
+      "c11Consumption": "C10b supplies origin-known validated rows; histories/team content digests bind row bodies and availability including closing/quarter features; production_forecast profile_cache identity remains C18-owned and is not duplicated by C11",
+      "producerFields": [
+        "profileIdentity.sourceDigest",
+        "profile_donors.source_rows_digest(rows, target_day).digest",
+        "validated donor rows with availability"
+      ]
+    },
+    "C24": {
+      "c11Consumption": "prefix identity includes scope {league, season}, scoringProvenance (including snapshot/observation digests when present), schedule revision/boundary identity and index source-revision token; C10b may pass additional roster scope keys through the scope mapping",
+      "producerFields": [
+        "league/season/roster scope",
+        "snapshotDigest",
+        "scoringWeightsSha256",
+        "observationDigest",
+        "calendar revision/boundary identity"
+      ]
+    }
+  },
+  "digestVectors": {
+    "classification": "synthetic_contract_only_not_real_evidence",
+    "components": {
+      "histories": {
+        "closingDigest": "6349a75175dd528653477508847be62544f66f7380180a469d684bf2e95b3b1a",
+        "closingRowCount": 1,
+        "contractVersion": "c11-consumed-histories-1",
+        "digest": "72709f10ca0481d04a6b86b1110884c14de33c03061f0de8f2ee9e70c17d53c6",
+        "playerCount": 2,
+        "rowCount": 2
+      },
+      "injuries": {
+        "contractVersion": "c11-consumed-injuries-1",
+        "digest": "9b70c4f2f959e24d2c1f1737984e04236cf11432845a500729aed60ac6a50179",
+        "entryCount": 1,
+        "provenanceDigest": "e38760d5b0dca6fb899526059f7d4b5c5b90e4f9011d5a5d30d631b972370fbb",
+        "revisionDigest": "sample-c08-digest"
+      },
+      "opportunities": {
+        "contractVersion": "c11-consumed-opportunities-1",
+        "digest": "5a8ac26f01a1920518288c3064fc1fb1d238fbf69df030c1f77cb00f95350e07",
+        "entryCount": 0,
+        "provenanceDigest": null
+      },
+      "pace": {
+        "contractVersion": "c11-consumed-pace-1",
+        "digest": "c08f224081343e9f5a5da56b3e91095fba8318b9ccee5160178056cfc01f4ac6",
+        "entryCount": 2
+      },
+      "roleEvents": {
+        "contractVersion": "c11-consumed-role-events-1",
+        "digest": "ee0acb738589a4822622bcc3de77a91e2e6e138c0e92a4445ff9a561e8fcdaec",
+        "eventCount": 1,
+        "playerCount": 1,
+        "provenanceDigest": "dece9cebf4f1e1b1692b773c8436202d8c1d1aa1b69b022396bed8a2f0620358",
+        "selectedEventVersionDigest": "sample-c17-digest"
+      },
+      "schedule": {
+        "available": true,
+        "boundaryRevisionId": "boundary-rev-sample",
+        "contractVersion": "c11-consumed-schedule-1",
+        "digest": "962576b0127cfcb6ff724d1d828142e1b87cfd5bc422716ea72ea0c12f940426",
+        "knownFrom": "2026-12-10T17:00:00+00:00",
+        "revisionId": "schedule-rev-sample",
+        "source": "task5_schedule_revisions"
+      },
+      "teamRows": {
+        "contractVersion": "c11-consumed-team-rows-1",
+        "digest": "c87c48a9dc4866ced4e219063006ef571bd1c996f60911352aab48db1f90c74b",
+        "rowCount": 1
+      }
+    },
+    "sampleBuildIdentity": {
+      "cacheKey": "4ab830ef93e900961f699b9b3f10b1b168c20e49ca49d7e1de162aac267255ee",
+      "config": {
+        "ablations": [],
+        "fitCutoff": "2026-12-12T12:00:00+00:00",
+        "fitMode": "retrospective_prefix_fit",
+        "modelVersion": "quarter-role-closing-6",
+        "scope": {
+          "league": "L",
+          "season": "2026"
+        },
+        "scoringVersion": "sample-scoring",
+        "scoringWeights": {
+          "pts": 1.0
+        },
+        "through": "2026-12-11"
+      },
+      "configDigest": "1e00f68ef10e55044a04ed070cf668f069c0e6ff9e8af8cf95432248980637ec",
+      "content": {
+        "histories": {
+          "closingDigest": "6349a75175dd528653477508847be62544f66f7380180a469d684bf2e95b3b1a",
+          "closingRowCount": 1,
+          "contractVersion": "c11-consumed-histories-1",
+          "digest": "72709f10ca0481d04a6b86b1110884c14de33c03061f0de8f2ee9e70c17d53c6",
+          "playerCount": 2,
+          "rowCount": 2
+        },
+        "injuries": {
+          "contractVersion": "c11-consumed-injuries-1",
+          "digest": "9b70c4f2f959e24d2c1f1737984e04236cf11432845a500729aed60ac6a50179",
+          "entryCount": 1,
+          "provenanceDigest": "e38760d5b0dca6fb899526059f7d4b5c5b90e4f9011d5a5d30d631b972370fbb",
+          "revisionDigest": "sample-c08-digest"
+        },
+        "opportunities": {
+          "contractVersion": "c11-consumed-opportunities-1",
+          "digest": "5a8ac26f01a1920518288c3064fc1fb1d238fbf69df030c1f77cb00f95350e07",
+          "entryCount": 0,
+          "provenanceDigest": null
+        },
+        "pace": {
+          "contractVersion": "c11-consumed-pace-1",
+          "digest": "c08f224081343e9f5a5da56b3e91095fba8318b9ccee5160178056cfc01f4ac6",
+          "entryCount": 2
+        },
+        "roleEvents": {
+          "contractVersion": "c11-consumed-role-events-1",
+          "digest": "ee0acb738589a4822622bcc3de77a91e2e6e138c0e92a4445ff9a561e8fcdaec",
+          "eventCount": 1,
+          "playerCount": 1,
+          "provenanceDigest": "dece9cebf4f1e1b1692b773c8436202d8c1d1aa1b69b022396bed8a2f0620358",
+          "selectedEventVersionDigest": "sample-c17-digest"
+        },
+        "schedule": {
+          "available": true,
+          "boundaryRevisionId": "boundary-rev-sample",
+          "contractVersion": "c11-consumed-schedule-1",
+          "digest": "962576b0127cfcb6ff724d1d828142e1b87cfd5bc422716ea72ea0c12f940426",
+          "knownFrom": "2026-12-10T17:00:00+00:00",
+          "revisionId": "schedule-rev-sample",
+          "source": "task5_schedule_revisions"
+        },
+        "teamRows": {
+          "contractVersion": "c11-consumed-team-rows-1",
+          "digest": "c87c48a9dc4866ced4e219063006ef571bd1c996f60911352aab48db1f90c74b",
+          "rowCount": 1
+        }
+      },
+      "contentDigest": "89bc9a68ef9b3b7660bb03350e1de2da07140200305810789972f3372b445e7b",
+      "contractVersion": "c11-prefix-fit-cache-1",
+      "fitCutoff": "2026-12-12T12:00:00+00:00",
+      "fitKind": "sample_prefix_calibration",
+      "identityVersion": "c11-prefix-fit-cache-1",
+      "through": "2026-12-11"
+    },
+    "sampleInputsDescription": "Two-player synthetic history row with availability+closing, one team row, pace map, one role event with C17 provenance, one injury with C08 provenance, one schedule revision sample"
+  },
+  "fixture": {
+    "auditReproduction": {
+      "expectedFitCalls": 4,
+      "expectedOneFitPerDistinctOriginOnOneIndex": 2,
+      "fitCallInputs": [
+        {
+          "fit_information_cutoff": null,
+          "probe": 17,
+          "through": "2026-12-11"
+        },
+        {
+          "fit_information_cutoff": null,
+          "probe": 19,
+          "through": "2026-12-11"
+        },
+        {
+          "fit_information_cutoff": null,
+          "probe": 19,
+          "through": "2026-12-11"
+        },
+        {
+          "fit_information_cutoff": null,
+          "probe": 17,
+          "through": "2026-12-11"
+        }
+      ],
+      "fitCalls": 4,
+      "forwardOrder": {
+        "earlyOrigin1300": {
+          "actualHistoryPts": 19,
+          "cacheKey": "20628d7d6e194222acbb9d1961bc68e243aee1f13c49732b54d251f822513f83",
+          "cacheStatus": "miss",
+          "historiesDigest": "2f567ddd2e1a3dea9ebf7de2e79e2f7132388083ea1e01186ce38ccefad4084b",
+          "probe": 19
+        },
+        "lateOrigin1600": {
+          "actualHistoryPts": 17,
+          "cacheKey": "4df6547a55ff96483c94ce1b0c5fae4c6355bb5d5f73161a4a879210e1bb356a",
+          "cacheStatus": "miss",
+          "historiesDigest": "389f6060fb33e96372c5c720e74007426b45f454bf9bc22b1b08b37c9a4df1ca",
+          "probe": 17
+        },
+        "lateOriginRepeat1600": {
+          "actualHistoryPts": 17,
+          "cacheKey": "4df6547a55ff96483c94ce1b0c5fae4c6355bb5d5f73161a4a879210e1bb356a",
+          "cacheStatus": "hit",
+          "historiesDigest": "389f6060fb33e96372c5c720e74007426b45f454bf9bc22b1b08b37c9a4df1ca",
+          "probe": 17
+        }
+      },
+      "reverseOrder": {
+        "earlyOrigin1300": {
+          "actualHistoryPts": 19,
+          "cacheKey": "20628d7d6e194222acbb9d1961bc68e243aee1f13c49732b54d251f822513f83",
+          "cacheStatus": "miss",
+          "historiesDigest": "2f567ddd2e1a3dea9ebf7de2e79e2f7132388083ea1e01186ce38ccefad4084b",
+          "probe": 19
+        },
+        "lateOrigin1600": {
+          "actualHistoryPts": 17,
+          "cacheKey": "4df6547a55ff96483c94ce1b0c5fae4c6355bb5d5f73161a4a879210e1bb356a",
+          "cacheStatus": "miss",
+          "historiesDigest": "389f6060fb33e96372c5c720e74007426b45f454bf9bc22b1b08b37c9a4df1ca",
+          "probe": 17
+        }
+      }
+    },
+    "path": "fixtures/c11/c11_prefix_fit_cache_identity_fixture.json",
+    "readme": "fixtures/c11/README.md"
+  },
+  "fixtureVersion": "c11-prefix-fit-cache-identity-fixture-1",
+  "missingRealEvidence": {
+    "blockers": [
+      "No genuine authoritative historical origin roster/schedule revisions in main (schedule_revisions=0, matchup_week_boundaries=0, team_game_revisions=0)",
+      "No genuine verified outcome/discipline historical label evidence for real calibration fits/selection",
+      "No untouched future confirmation/holdout outcomes; no candidate may be activated"
+    ],
+    "realEvidenceAvailable": false
+  },
+  "preservedDefaultsAndConstraints": {
+    "activationAllowed": false,
+    "candidateSelected": null,
+    "defaultModelVersion": "quarter-role-closing-6",
+    "lockInStrictGreater": true,
+    "mainOrPlanEdited": false,
+    "noAutoFit": true,
+    "officialDoubtfulOutZero": true,
+    "pruningOffByDefault": true,
+    "rawPlayByPlayTemporaryOnly": true,
+    "refreshOnRequest": true,
+    "retrospectiveFitsNeverAsIssued": true,
+    "sleeperBonuses": true
+  },
+  "publicApis": {
+    "calibrationHelpers": [
+      "calibration.released_fit_identity(...)",
+      "calibration.CALIBRATION_FIT_CONFIG",
+      "calibration._calibration_prefix_models(... cache_scope ignored...)",
+      "calibration.replay_cases(... model_cache=...)"
+    ],
+    "replay_origin.PREFIX_FIT_CACHE_IDENTITY_VERSION": "c11-prefix-fit-cache-1",
+    "replay_origin.contentHelpers": [
+      "consumed_histories_identity(histories)",
+      "consumed_team_rows_identity(team_history_or_rows)",
+      "consumed_pace_identity(pace_by_game)",
+      "consumed_role_events_identity(role_events, provenance=None)",
+      "consumed_injury_identity(injuries, provenance=None)",
+      "consumed_schedule_identity(schedule)",
+      "consumed_opportunities_identity(opportunities, provenance=None)",
+      "build_fit_cache_identity(fit_kind, config=..., components=... | consumed inputs...)",
+      "calibration_fit_cache_identity(...)",
+      "prefix_calibration_cache_identity(...)",
+      "released_calibration_cache_identity(...)",
+      "EvidenceIndex.source_revision_token()",
+      "manifest_identity compact binding for C12 manifestSha256/fitManifest/predeclarationSha256/configuration/case identity"
+    ],
+    "returnedIdentityFields": [
+      "cacheKey",
+      "identityVersion",
+      "contractVersion",
+      "fitKind",
+      "configDigest",
+      "contentDigest",
+      "fitCutoff",
+      "through",
+      "content",
+      "config"
+    ]
+  },
+  "realEvidence": {
+    "available": false,
+    "missingRealEvidence": [
+      "Genuine authoritative historical roster/schedule/calendar revisions and origin-known appearances/team rows in the frozen main database",
+      "Genuine verified outcome/label revision history and historical calibration vintages for real prefix-fit evaluation",
+      "Untouched future confirmation/holdout outcomes after 2026-12-15; no candidate activated"
+    ],
+    "note": "No real prefix-calibration or release-gate evidence is created or claimed by this contract; fixtures/tests are synthetic and never count toward real coverage, OOF folds, comparator pairing, gates or candidate activation."
+  },
+  "title": "Content-state cache identity for origin-dependent prefix fits"
+}

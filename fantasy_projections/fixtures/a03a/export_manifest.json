@@ -1,0 +1,203 @@
+{
+  "assignment": "A03a",
+  "boundedValidation": {
+    "realComparatorPackageBlockers": [
+      "A01b final dataset/case freeze is not published; the real canonical case set/caseSetSha256 and split manifest are unavailable for a real comparator export.",
+      "A02a-A02b evidence/fit outputs are not published; the real released comparator provenance cannot be frozen.",
+      "The frozen baseline DB contains only legacy model-version-mismatched calibration artifacts (quarter-role-closing-5 vs model VERSION quarter-role-closing-6) and no usable closing evidence, so any baseline-DB probe is a historically_reconstructable_reference with approximation/fallback labels, not a verified production reference.",
+      "No model winner selection, activation, promotion or release-gate pass is claimed by A03a."
+    ],
+    "realComparatorPackageStatus": "blocked",
+    "recordedEvidence": [
+      "Synthetic A03a model export fixture (this directory) validated by A16a scoring_line exactly under primary/alternate/minute configurations.",
+      "Synthetic production-provider temp-DB tests cover export/views/alternate rescore, discipline fallback, missing count unavailable, official Out zero, date correction and normal JSON entry points without leaky research arrays.",
+      "Track report records bounded restored-baseline-DB probe results and hashes; no real comparator package fabricated."
+    ],
+    "status": "bounded_synthetic_fixture_and_temp_db_validation_only"
+  },
+  "consumerRequirements": {
+    "alternateScoring": "rescore the same complete lines+minutes under alternate weights; reproduce paired primary scores under original weights",
+    "configurationPolicy": "verified_production_reference / historically_reconstructable_reference / non_authoritative_uncalibrated_diagnostic must be reported with applied/available context; never relabel uncalibrated diagnostic as production",
+    "coveragePolicy": "missing required counts -> unavailable; missing/unverified required discipline -> fallback; official Out/Doubtful -> external zero only; no fabricated lines",
+    "prohibited": [
+      "selecting a model winner or activating an experimental candidate",
+      "inferring lines from marginal quantiles",
+      "substituting standalone box_lines when they differ from the scored draw arm",
+      "fabricating discipline evidence or zero-filling missing required counts",
+      "using fixture_stub or empirical_recent_scores_baseline as a production comparator"
+    ],
+    "requireCanonicalValidation": true,
+    "requireCanonicalValidatorContractVersion": "canonical-scoring-line-1",
+    "requireComparatorExportVersion": "released-comparator-export-1",
+    "requireCompleteLineValidation": true,
+    "requireExportSchemaVersion": "a03a-released-score-export-2",
+    "requireProviderContractVersion": "released-comparator-provider-1",
+    "sameCaseSetAcrossViews": true,
+    "views": {
+      "rescoreable": "boxScoreDraws (16 counts) + minutesDraws aligned to the same draws; exact rescore under original/alternate/minute weights",
+      "score_only": "scoreDraws + metadata only; no boxScoreDraws/minutesDraws; cannot be rescored under other weights"
+    }
+  },
+  "contract": {
+    "canonicalScoringLineContractVersion": "canonical-scoring-line-1",
+    "canonicalValidation": {
+      "required": true,
+      "rescoreExactField": "lineValidation.wholeLineRescoreExact",
+      "statusField": "lineValidation.status",
+      "validField": "lineValidation.valid",
+      "validatorContractVersion": "canonical-scoring-line-1"
+    },
+    "comparatorExportVersion": "released-comparator-export-1",
+    "comparatorViews": {
+      "rescoreable": "released-comparator-rescoreable-1",
+      "scoreOnly": "released-comparator-score-only-1"
+    },
+    "countColumns": [
+      "pts",
+      "fgm",
+      "fga",
+      "fg3m",
+      "fg3a",
+      "ftm",
+      "fta",
+      "oreb",
+      "dreb",
+      "ast",
+      "stl",
+      "blk",
+      "tov",
+      "pf",
+      "tf",
+      "ff"
+    ],
+    "exportSchemaRevision": 2,
+    "exportSchemaVersion": "a03a-released-score-export-2",
+    "lineFields": [
+      "pts",
+      "fgm",
+      "fga",
+      "fg3m",
+      "fg3a",
+      "ftm",
+      "fta",
+      "oreb",
+      "dreb",
+      "ast",
+      "stl",
+      "blk",
+      "tov",
+      "pf",
+      "tf",
+      "ff",
+      "min"
+    ],
+    "minutesSeparate": true,
+    "notes": [
+      "contractVersion remains released-score-lines-1 for A03b provider compatibility; exportSchemaVersion is the A03a schema revision and must be required by consumers.",
+      "lines are the final calibrated draws in exact model draw order; minutes are aligned by index; standalone box_lines are never substituted.",
+      "lines include min for wire compatibility; A16a canonical validation is applied to the 16 integer counts separately from aligned fractional minutes.",
+      "Missing required counts/discipline are explicit in missingCountsPerDraw, lineValidation, lineEvidenceStatus and discipline fields; official Out/Doubtful is the only external zero override.",
+      "Discipline evidence is preserved from source line metadata and never fabricated."
+    ],
+    "providerContractVersion": "released-comparator-provider-1",
+    "requiredContextSections": [
+      "calibration",
+      "closing",
+      "forecastBasis",
+      "historicalWeight",
+      "joint",
+      "matchup",
+      "role",
+      "statsArm"
+    ],
+    "requiredFlags": [
+      "calibrationApplied",
+      "canonicalValidationApplied",
+      "canonicalValidationValid",
+      "canonicalValidatorVersion",
+      "closingApplied",
+      "disciplineEvidenceStatus",
+      "disciplineRequiredByScoring",
+      "exportSchemaVersion",
+      "historicalWeight",
+      "jointApplied",
+      "lineEvidenceComplete",
+      "lineEvidenceStatus",
+      "matchupApplied",
+      "roleApplied",
+      "statsArm",
+      "statsArmDiffersFromScoreArm"
+    ],
+    "requiredResearchFields": [
+      "calibration",
+      "canonicalScoringLineContractVersion",
+      "columns",
+      "context",
+      "contractVersion",
+      "discipline",
+      "drawCount",
+      "exportSchemaRevision",
+      "exportSchemaVersion",
+      "externalZeroOverride",
+      "flags",
+      "forecastBasis",
+      "lineEvidenceComplete",
+      "lineEvidenceStatus",
+      "lineValidation",
+      "lines",
+      "minutes",
+      "missingCountsPerDraw",
+      "modelVersion",
+      "reasonCodes",
+      "scenarioIds",
+      "scoreDraws",
+      "scoreLineContractVersion",
+      "scoringVersion",
+      "scoringWeights",
+      "scoringWeightsSha256",
+      "seed",
+      "statusOverride",
+      "unavailableReason"
+    ],
+    "validator": "fantasy_projections.scoring_line",
+    "wireContractVersion": "released-score-lines-1"
+  },
+  "generatedAtUtc": "2026-12-22T03:37:34Z",
+  "handoffFor": [
+    "A07",
+    "A08",
+    "A09",
+    "A10",
+    "A16b"
+  ],
+  "manifestVersion": "a03a-comparator-export-manifest-1",
+  "modelExportFixture": {
+    "bytes": 67943,
+    "fixtureVersion": "a03a-released-score-export-fixture-1",
+    "path": "fantasy_projections/fixtures/a03a/released_score_export_fixture.json",
+    "sha256": "72dad64ccde20de577bd044f2606fa16939d071970f3f2031159d919767e788f"
+  },
+  "notRealEvidence": true,
+  "reproduce": {
+    "applyOrder": "A01a, A16a, A03a model.py export (supersedes A03b's provisional model.py seam), A03b excluding its fantasy_projections/model.py hunk",
+    "fixtureGenerator": "implementation/goal-corrective-a03a-fixture-generator-20261222-033734.py",
+    "tests": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python -m unittest fantasy_projections.test_released_score_export_a03a -v",
+    "verifyChecksums": "(cd fantasy_projections/fixtures/a03a && sha256sum -c SHA256SUMS)"
+  },
+  "sharedDependencies": {
+    "a03bProviderFixture": {
+      "path": "../../../../fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a03b/provider_fixture.json",
+      "sha256": "ada4f0aa7be521baaaa257d47ca963e3c24f6b1e21accb808015b76a32c56b80"
+    },
+    "a03bProviderSignature": {
+      "path": "../../../../fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a03b/provider_signature.json",
+      "sha256": "2cdc37a0101098cd9542fb04204aded3b37d24e8271a3214a622a1de15227a66"
+    },
+    "a16aCanonicalScoringLineFixture": {
+      "path": "../../../../fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a16a/canonical_scoring_line_fixture.json",
+      "sha256": "4a8d93806a9e5cdf6e14ec7012858e946f8363afaa0ac308dbcf7361a73c2ad8"
+    }
+  },
+  "syntheticOnly": true,
+  "title": "Versioned released score-line export manifest for A07-A10"
+}

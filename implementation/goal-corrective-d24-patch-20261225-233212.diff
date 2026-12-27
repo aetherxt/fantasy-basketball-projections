@@ -1,0 +1,1358 @@
+--- /dev/null
++++ b/fantasy_projections/test_d24_weekly_grade_revision.py
+@@ -0,0 +1,823 @@
++"""D24 acceptance tests: resolve and verify exact persisted weekly grade revisions.
++
++All databases, manifests and exports created here are synthetic temporary
++contract fixtures.  They exercise structural resolution only and never count as
++real predictive evidence or model activation.
++"""
++from __future__ import annotations
++
++import copy
++import hashlib
++import json
++import os
++import sqlite3
++import subprocess
++import sys
++import tempfile
++import types
++import unittest
++from pathlib import Path
++
++from . import lock_in, service, weekly_gate as wg
++from .service import connect
++from .test_c04_weekly_gate_binding import (
++    EVAL_CUTOFF, GRADE_CUTOFF, _played_row, _refresh_fixture, make_fixture,
++)
++
++REV1_RECORDED_AT = "2026-12-14T11:00:00+00:00"
++CORRECTION_KNOWN_AT = "2026-12-14T11:30:00+00:00"
++LATE_CORRECTION_KNOWN_AT = "2026-12-14T18:00:00+00:00"
++
++
++def _decision_id(fixture):
++    return fixture["primaryDecision"]["decisionId"]
++
++
++def _persist_result(fixture, *, now=GRADE_CUTOFF, execution=GRADE_CUTOFF,
++                    decision_id=None):
++    decision_id = decision_id or _decision_id(fixture)
++    db = connect(fixture["dbPath"])
++    original_now = lock_in._utc_now_iso
++    lock_in._utc_now_iso = lambda: execution
++    try:
++        output = lock_in.finalize(db, decision_id, now=now)
++    finally:
++        lock_in._utc_now_iso = original_now
++    db.commit()
++    rows = db.execute(
++        "SELECT result_revision, recorded_at, finalization_cutoff, "
++        "result_identity, payload FROM lock_in_decision_results "
++        "WHERE decision_id=? ORDER BY recorded_at", (decision_id,)).fetchall()
++    db.close()
++    _refresh_fixture(fixture)
++    summaries = []
++    for row in rows:
++        payload = json.loads(row[4]) if row[4] else {}
++        summaries.append({
++            "resultRevision": row[0],
++            "recordedAt": row[1],
++            "finalizationCutoff": row[2],
++            "resultIdentity": row[3],
++            "payload": payload,
++        })
++    return output, summaries
++
++
++def _add_appearance(fixture, *, game_id, pts, known):
++    decision = fixture["primaryDecision"]
++    game = next(item for item in fixture["games"]
++                if item["gameId"] == game_id)
++    row = _played_row(game, {"player": decision["playerId"], "pts": pts})
++    row["pts"] = pts
++    db = connect(fixture["dbPath"])
++    service._save_appearances(db, [row], known)
++    db.commit()
++    db.close()
++
++
++def _mutate_result_payload(fixture, mutate, *, result_revision=None,
++                           decision_id=None):
++    decision_id = decision_id or _decision_id(fixture)
++    conn = sqlite3.connect(fixture["dbPath"])
++    rows = conn.execute(
++        "SELECT recorded_at, result_revision, payload "
++        "FROM lock_in_decision_results WHERE decision_id=? "
++        "ORDER BY recorded_at", (decision_id,)).fetchall()
++    chosen = None
++    for recorded_at, revision, payload_text in rows:
++        if result_revision is not None and str(revision) != str(result_revision):
++            continue
++        chosen = (recorded_at, json.loads(payload_text or "{}"))
++        break
++    if chosen is None:
++        conn.close()
++        raise AssertionError("no stored result row to mutate")
++    payload = chosen[1]
++    mutate(payload)
++    conn.execute(
++        "UPDATE lock_in_decision_results SET payload=? "
++        "WHERE decision_id=? AND recorded_at=?",
++        (json.dumps(payload), decision_id, chosen[0]))
++    conn.commit()
++    conn.close()
++    _refresh_fixture(fixture)
++
++
++def _resolve(fixture, manifest=None):
++    return wg.resolve_reference_manifest(
++        manifest if manifest is not None else fixture["manifest"],
++        evidence_kind="synthetic_fixture", base_dir=fixture["tmp"])
++
++
++def _reasons(resolution):
++    return [reason for item in (resolution.get("rejected") or [])
++            for reason in (item.get("reasons") or [])]
++
++
++def _all_event_reasons(resolution):
++    """Reasons from both event-level rejections and manifest-level entries."""
++    return _reasons(resolution)
++
++
++def _canonical_event_reasons(evaluation):
++    return _reasons(evaluation)
++
++
++class D24WeeklyGradeRevisionTests(unittest.TestCase):
++    def setUp(self):
++        self._tmp = tempfile.TemporaryDirectory(dir="/tmp/opencode")
++        self.tmp = Path(self._tmp.name)
++
++    def tearDown(self):
++        self._tmp.cleanup()
++
++    def test_saved_revision_one_resolves_with_and_without_reference(self):
++        fixture = make_fixture(self.tmp / "saved1")
++        output, rows = _persist_result(fixture)
++        self.assertEqual(output["resultRevision"], 1)
++        self.assertEqual(len(rows), 1)
++        row = rows[0]
++        self.assertEqual(row["resultRevision"], 1)
++        decision_id = _decision_id(fixture)
++        db_path = Path(fixture["dbPath"])
++        before_sha = hashlib.sha256(db_path.read_bytes()).hexdigest()
++        db = connect(db_path)
++        try:
++            before_count = len(wg._result_rows(db, decision_id))
++        finally:
++            db.close()
++
++        res_no_ref = _resolve(fixture)
++        self.assertEqual(res_no_ref["usableEvents"], 1)
++        self.assertEqual(res_no_ref["rejected"], [])
++        event = res_no_ref["canonicalEvents"][0]
++        binding = event["canonicalBinding"]
++        grade = binding["grade"]
++        self.assertEqual(grade["resultRevision"], 1)
++        self.assertEqual(grade["resultRevisionContractVersion"],
++                         wg.GRADE_RESULT_REVISION_CONTRACT_VERSION)
++        self.assertEqual(grade["resultIdentity"], row["resultIdentity"])
++        self.assertEqual(grade["resultPersistence"], "persisted_result_row")
++        self.assertEqual(grade["resultRevisionStatus"],
++                         "visible_authoritative_at_cutoff")
++        self.assertEqual(grade["resultRevisionBasis"],
++                         "authoritative_visible_result_at_cutoff")
++        self.assertTrue(wg._is_hex64(grade["resultRowSha256"]))
++        self.assertTrue(wg._is_hex64(grade["resultPayloadSha256"]))
++        self.assertEqual(grade["resultRecordedAt"], row["recordedAt"])
++        self.assertEqual(grade["resultFinalizationCutoff"],
++                         row["finalizationCutoff"])
++        hash_key = f"gradeResultRevision:{decision_id}:1"
++        self.assertEqual(res_no_ref["sourceRowHashes"][hash_key],
++                         grade["resultRowSha256"])
++        self.assertEqual(
++            res_no_ref["sourceRowHashes"][f"latestResult:{decision_id}"],
++            grade["resultRowSha256"])
++        grading = event["gradingEvidence"]
++        self.assertEqual(grading["resultRevisionId"], row["resultIdentity"])
++        self.assertEqual(grading["resultRevision"], 1)
++        self.assertEqual(grading["resultRowSha256"], grade["resultRowSha256"])
++        self.assertEqual(grading["resultRecordedAt"], row["recordedAt"])
++        self.assertEqual(grading["resultFinalizationCutoff"],
++                         row["finalizationCutoff"])
++        self.assertEqual(event["resultRevision"], 1)
++        self.assertEqual(event["resultRevisionId"], row["resultIdentity"])
++        self.assertEqual(event["resultRevisionContractVersion"],
++                         wg.GRADE_RESULT_REVISION_CONTRACT_VERSION)
++        self.assertEqual(event["resultPersistence"], "persisted_result_row")
++
++        # Exact visible reference passes the structural fixture.
++        explicit = copy.deepcopy(fixture["manifest"])
++        explicit["events"][0]["gradeRevision"] = 1
++        res_explicit = _resolve(fixture, explicit)
++        self.assertEqual(res_explicit["usableEvents"], 1)
++        self.assertEqual(res_explicit["rejected"], [])
++        grade_explicit = (
++            res_explicit["canonicalEvents"][0]["canonicalBinding"]["grade"])
++        self.assertEqual(grade_explicit["resultRevision"], 1)
++        self.assertEqual(grade_explicit["resultRevisionBasis"],
++                         "revision_number")
++        self.assertEqual(grade_explicit["resultRowSha256"],
++                         grade["resultRowSha256"])
++
++        # Exact identity (full, digest suffix, resultRevisionId, both) also passes.
++        identity_formats = [
++            ({"gradeRevisionId": row["resultIdentity"]}, "result_identity"),
++            ({"gradeRevisionId": row["resultIdentity"].split(":")[-1]},
++             "result_identity"),
++            ({"resultRevisionId": row["resultIdentity"]}, "result_identity"),
++            ({"gradeRevisionId": row["resultIdentity"], "gradeRevision": 1},
++             "revision_number_and_identity"),
++        ]
++        for overrides, expected_basis in identity_formats:
++            manifest = copy.deepcopy(fixture["manifest"])
++            manifest["events"][0].update(overrides)
++            resolution = _resolve(fixture, manifest)
++            self.assertEqual(resolution["usableEvents"], 1, overrides)
++            self.assertEqual(resolution["rejected"], [], overrides)
++            resolved_grade = (
++                resolution["canonicalEvents"][0]["canonicalBinding"]["grade"])
++            self.assertEqual(resolved_grade["resultRevision"], 1)
++            self.assertEqual(resolved_grade["resultRevisionBasis"],
++                             expected_basis)
++            self.assertEqual(resolved_grade["resultRowSha256"],
++                             grade["resultRowSha256"])
++
++        # Evaluation remains structural/diagnostic-only and non-mutating.
++        evaluation = wg.evaluate_reference_manifest(
++            explicit, evidence_kind="synthetic_fixture", base_dir=fixture["tmp"])
++        self.assertTrue(evaluation["evaluated"])
++        self.assertTrue(evaluation["passed"])
++        self.assertEqual(evaluation["usableSavedEvents"], 1)
++        self.assertFalse(evaluation["fullEvidencePass"])
++        self.assertFalse(evaluation["realEvidenceBound"])
++        self.assertFalse(evaluation["authoritativeEligible"])
++        self.assertFalse(evaluation["activationAllowed"])
++        self.assertTrue(evaluation["diagnosticOnly"])
++        self.assertIn(row["resultIdentity"],
++                      evaluation["binding"]["gradeResultIdentities"])
++        self.assertEqual(
++            evaluation["binding"]["sourceRowHashes"][hash_key],
++            grade["resultRowSha256"])
++        validation = wg.validate_weekly_gate_summary(evaluation)
++        self.assertFalse(validation["realFullPass"])
++
++        after_sha = hashlib.sha256(db_path.read_bytes()).hexdigest()
++        self.assertEqual(before_sha, after_sha)
++        db = connect(db_path)
++        try:
++            self.assertEqual(len(wg._result_rows(db, decision_id)),
++                             before_count)
++        finally:
++            db.close()
++
++    def test_unpersisted_reconstruction_and_unknown_references(self):
++        fixture = make_fixture(self.tmp / "unpersisted")
++        decision_id = _decision_id(fixture)
++        # No persisted result exists: fresh recomputation is a diagnostic
++        # reconstruction path with no invented revision number.
++        res_no_ref = _resolve(fixture)
++        self.assertEqual(res_no_ref["usableEvents"], 1)
++        grade = res_no_ref["canonicalEvents"][0]["canonicalBinding"]["grade"]
++        self.assertIsNone(grade["resultRevision"])
++        self.assertEqual(grade["resultPersistence"],
++                         "unpersisted_recomputation")
++        self.assertEqual(grade["resultRevisionStatus"],
++                         "reconstruction_no_visible_persisted_result")
++        self.assertIsNone(grade["resultRowSha256"])
++        self.assertIsNone(grade["resultRecordedAt"])
++        fresh_identity = grade["resultIdentity"]
++        self.assertTrue(fresh_identity.startswith("b07-result-idempotency-1:"))
++        self.assertFalse(any(key.startswith(wg.GRADE_RESULT_ROW_HASH_PREFIX)
++                             for key in res_no_ref["sourceRowHashes"]))
++
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        res_number = _resolve(fixture, manifest)
++        self.assertEqual(res_number["usableEvents"], 0)
++        reasons = _all_event_reasons(res_number)
++        self.assertIn("grade_result_revision_unknown", reasons)
++        self.assertIn("grade_revision_number_mismatch", reasons)
++
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevisionId"] = fresh_identity
++        res_identity = _resolve(fixture, manifest)
++        self.assertEqual(res_identity["usableEvents"], 1)
++        identity_grade = (
++            res_identity["canonicalEvents"][0]["canonicalBinding"]["grade"])
++        self.assertIsNone(identity_grade["resultRevision"])
++        self.assertEqual(identity_grade["resultRevisionBasis"],
++                         "fresh_recomputation_identity")
++        self.assertEqual(identity_grade["resultRevisionStatus"],
++                         "reconstruction_declared_identity_matched_fresh")
++        self.assertIsNone(identity_grade["resultRowSha256"])
++
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevisionId"] = (
++            "b07-result-idempotency-1:" + "0" * 64)
++        res_unknown_identity = _resolve(fixture, manifest)
++        self.assertEqual(res_unknown_identity["usableEvents"], 0)
++        reasons = _all_event_reasons(res_unknown_identity)
++        self.assertIn("grade_result_revision_unknown", reasons)
++        self.assertIn("grade_revision_mismatch", reasons)
++
++        # Once a persisted row exists, wrong references are classified precisely.
++        _persist_result(fixture)
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 2
++        res_wrong_number = _resolve(fixture, manifest)
++        self.assertEqual(res_wrong_number["usableEvents"], 0)
++        reasons = _all_event_reasons(res_wrong_number)
++        self.assertIn("grade_result_revision_unknown", reasons)
++        self.assertIn("grade_revision_number_mismatch", reasons)
++
++        for bad_number in ("not-a-number", True):
++            manifest = copy.deepcopy(fixture["manifest"])
++            manifest["events"][0]["gradeRevision"] = bad_number
++            res_bad = _resolve(fixture, manifest)
++            self.assertEqual(res_bad["usableEvents"], 0)
++            self.assertIn("invalid_declared_grade_revision_number",
++                          _all_event_reasons(res_bad))
++
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevisionId"] = "f" * 64
++        res_wrong_identity = _resolve(fixture, manifest)
++        self.assertEqual(res_wrong_identity["usableEvents"], 0)
++        reasons = _all_event_reasons(res_wrong_identity)
++        self.assertIn("grade_result_revision_unknown", reasons)
++        self.assertIn("grade_revision_mismatch", reasons)
++
++        # Backward-compatible numeric resultRevision as identity reference.
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevisionId"] = "1"
++        res_identity_numeric = _resolve(fixture, manifest)
++        self.assertEqual(res_identity_numeric["usableEvents"], 1)
++        self.assertEqual(
++            res_identity_numeric["canonicalEvents"][0]["canonicalBinding"][
++                "grade"]["resultRevision"], 1)
++
++        # Non-mutation on rejected and accepted resolutions.
++        db_path = Path(fixture["dbPath"])
++        db = connect(db_path)
++        try:
++            self.assertEqual(
++                len(wg._result_rows(db, decision_id)), 1)
++            audit_rows = db.execute(
++                "SELECT COUNT(*) FROM lock_in_decision_result_audit"
++            ).fetchone()[0]
++            self.assertEqual(audit_rows, 0)
++        finally:
++            db.close()
++
++    def test_legacy_row_without_revision_number_never_invents_number(self):
++        fixture = make_fixture(self.tmp / "legacy")
++        decision_id = _decision_id(fixture)
++        _persist_result(fixture)
++        conn = sqlite3.connect(fixture["dbPath"])
++        recorded_at, payload_text = conn.execute(
++            "SELECT recorded_at, payload FROM lock_in_decision_results "
++            "WHERE decision_id=?", (decision_id,)).fetchone()
++        payload = json.loads(payload_text)
++        payload.pop("resultRevision", None)
++        conn.execute(
++            "UPDATE lock_in_decision_results SET payload=?, result_revision=NULL "
++            "WHERE decision_id=? AND recorded_at=?",
++            (json.dumps(payload), decision_id, recorded_at))
++        conn.commit()
++        conn.close()
++        _refresh_fixture(fixture)
++        res_no_ref = _resolve(fixture)
++        self.assertEqual(res_no_ref["usableEvents"], 1)
++        grade = res_no_ref["canonicalEvents"][0]["canonicalBinding"]["grade"]
++        self.assertIsNone(grade["resultRevision"])
++        self.assertEqual(grade["resultPersistence"], "persisted_result_row")
++        self.assertEqual(grade["resultRevisionStatus"],
++                         "visible_authoritative_at_cutoff")
++        self.assertTrue(wg._is_hex64(grade["resultRowSha256"]))
++        self.assertIn(f"gradeResult:{decision_id}:{recorded_at}",
++                      res_no_ref["sourceRowHashes"])
++        self.assertFalse(any(":None" in key
++                             for key in res_no_ref["sourceRowHashes"]))
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        res_number = _resolve(fixture, manifest)
++        self.assertEqual(res_number["usableEvents"], 0)
++        reasons = _all_event_reasons(res_number)
++        self.assertIn("grade_result_revision_unknown", reasons)
++        self.assertIn("grade_revision_number_mismatch", reasons)
++
++    def test_future_recorded_and_out_of_time_results_classified(self):
++        # Future-recorded: cutoff-visible evidence cutoff but executed after the
++        # declared grade cutoff.
++        fixture = make_fixture(self.tmp / "future-recorded")
++        decision_id = _decision_id(fixture)
++        _persist_result(fixture, now=GRADE_CUTOFF,
++                        execution="2026-12-14T12:00:01+00:00")
++        res_auto = _resolve(fixture)
++        self.assertEqual(res_auto["usableEvents"], 0)
++        reasons = _all_event_reasons(res_auto)
++        self.assertIn("grade_result_recorded_after_cutoff", reasons)
++        self.assertNotIn("grade_result_revision_out_of_time", reasons)
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        res_explicit = _resolve(fixture, manifest)
++        self.assertEqual(res_explicit["usableEvents"], 0)
++        self.assertIn("grade_result_recorded_after_cutoff",
++                      _all_event_reasons(res_explicit))
++
++        # Out-of-time: result evidence cutoff after the declared grade cutoff.
++        fixture = make_fixture(self.tmp / "out-of-time")
++        decision_id = _decision_id(fixture)
++        _persist_result(fixture, now=EVAL_CUTOFF, execution=GRADE_CUTOFF)
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        res_explicit = _resolve(fixture, manifest)
++        self.assertEqual(res_explicit["usableEvents"], 0)
++        reasons = _all_event_reasons(res_explicit)
++        self.assertIn("grade_result_revision_out_of_time", reasons)
++        self.assertNotIn("grade_result_recorded_after_cutoff", reasons)
++        res_auto = _resolve(fixture)
++        self.assertEqual(res_auto["usableEvents"], 1)
++        grade = res_auto["canonicalEvents"][0]["canonicalBinding"]["grade"]
++        self.assertIsNone(grade["resultRevision"])
++        self.assertEqual(grade["resultPersistence"],
++                         "unpersisted_recomputation")
++        self.assertEqual(grade["resultRevisionStatus"],
++                         "reconstruction_no_cutoff_visible_result")
++        self.assertIsNone(grade["resultRowSha256"])
++
++        # Visibility at the declared cutoff vs current global authority: an
++        # older revision superseded by a later-cutoff correction is still the
++        # authoritative visible result at the earlier cutoff.
++        fixture = make_fixture(self.tmp / "authority-vs-visibility")
++        decision_id = _decision_id(fixture)
++        _persist_result(fixture, now=GRADE_CUTOFF,
++                        execution=REV1_RECORDED_AT)
++        _add_appearance(fixture, game_id="g1", pts=15,
++                        known=LATE_CORRECTION_KNOWN_AT)
++        _persist_result(fixture, now=EVAL_CUTOFF, execution=EVAL_CUTOFF)
++        manifest_early = copy.deepcopy(fixture["manifest"])
++        manifest_early["events"][0]["gradeRevision"] = 1
++        res_early = _resolve(fixture, manifest_early)
++        self.assertEqual(res_early["usableEvents"], 1)
++        grade_early = (
++            res_early["canonicalEvents"][0]["canonicalBinding"]["grade"])
++        self.assertEqual(grade_early["resultRevision"], 1)
++        self.assertAlmostEqual(grade_early["realizedBestFpts"], 25.0)
++        event = res_early["canonicalEvents"][0]
++        history = event["canonicalBinding"]["grade"]
++        # Resolve canonical history metadata through a fresh resolve of the
++        # auto path and inspect the storedResultHistory details on the event
++        # via the internal resolver contract.
++        res_early_auto = _resolve(fixture)
++        self.assertEqual(res_early_auto["usableEvents"], 1)
++        self.assertEqual(
++            res_early_auto["canonicalEvents"][0]["canonicalBinding"]["grade"][
++                "resultRevision"], 1)
++        # Inspect the canonical stored history directly.
++        db = connect(fixture["dbPath"])
++        try:
++            entries, _raw = wg._canonical_result_history_rows(
++                db, decision_id)
++        finally:
++            db.close()
++        self.assertEqual([entry["resultRevision"] for entry in entries],
++                         [1, 2])
++        self.assertFalse(entries[0]["authoritativeCurrent"])
++        self.assertTrue(entries[0]["supersededByLaterResult"])
++        self.assertTrue(entries[1]["authoritativeCurrent"])
++        self.assertFalse(entries[1]["supersededByLaterResult"])
++        # Later grade cutoff sees the correction: revision 2 is authoritative.
++        manifest_late = copy.deepcopy(fixture["manifest"])
++        manifest_late["gradeCutoff"] = EVAL_CUTOFF
++        manifest_late["events"][0]["gradeRevision"] = 2
++        res_late = _resolve(fixture, manifest_late)
++        self.assertEqual(res_late["usableEvents"], 1)
++        grade_late = (
++            res_late["canonicalEvents"][0]["canonicalBinding"]["grade"])
++        self.assertEqual(grade_late["resultRevision"], 2)
++        self.assertAlmostEqual(grade_late["realizedBestFpts"], 15.0)
++        manifest_late_old = copy.deepcopy(manifest_late)
++        manifest_late_old["events"][0]["gradeRevision"] = 1
++        res_late_old = _resolve(fixture, manifest_late_old)
++        self.assertEqual(res_late_old["usableEvents"], 0)
++        self.assertIn("grade_result_revision_superseded_at_cutoff",
++                      _all_event_reasons(res_late_old))
++        manifest_early_later = copy.deepcopy(fixture["manifest"])
++        manifest_early_later["events"][0]["gradeRevision"] = 2
++        res_early_later = _resolve(fixture, manifest_early_later)
++        self.assertEqual(res_early_later["usableEvents"], 0)
++        self.assertIn("grade_result_revision_out_of_time",
++                      _all_event_reasons(res_early_later))
++        self.assertEqual(
++            history["resultPersistence"], "persisted_result_row")
++
++    def test_same_cutoff_correction_supersedes_earlier_revision(self):
++        fixture = make_fixture(self.tmp / "same-cutoff")
++        decision_id = _decision_id(fixture)
++        _persist_result(fixture, now=GRADE_CUTOFF,
++                        execution=REV1_RECORDED_AT)
++        _add_appearance(fixture, game_id="g1", pts=15,
++                        known=CORRECTION_KNOWN_AT)
++        output2, rows = _persist_result(fixture, now=GRADE_CUTOFF,
++                                        execution=GRADE_CUTOFF)
++        self.assertEqual(output2["resultRevision"], 2)
++        self.assertEqual([row["resultRevision"] for row in rows], [1, 2])
++        self.assertEqual(rows[0]["finalizationCutoff"],
++                         rows[1]["finalizationCutoff"])
++        self.assertNotEqual(rows[0]["resultIdentity"],
++                            rows[1]["resultIdentity"])
++
++        manifest_rev1 = copy.deepcopy(fixture["manifest"])
++        manifest_rev1["events"][0]["gradeRevision"] = 1
++        res_rev1 = _resolve(fixture, manifest_rev1)
++        self.assertEqual(res_rev1["usableEvents"], 0)
++        self.assertEqual(
++            _all_event_reasons(res_rev1),
++            ["grade_result_revision_superseded_at_cutoff"])
++        manifest_rev1["events"][0]["gradeRevisionId"] = rows[0]["resultIdentity"]
++        res_rev1_identity = _resolve(fixture, manifest_rev1)
++        self.assertEqual(res_rev1_identity["usableEvents"], 0)
++        self.assertIn("grade_result_revision_superseded_at_cutoff",
++                      _all_event_reasons(res_rev1_identity))
++
++        manifest_rev2 = copy.deepcopy(fixture["manifest"])
++        manifest_rev2["events"][0]["gradeRevision"] = 2
++        res_rev2 = _resolve(fixture, manifest_rev2)
++        self.assertEqual(res_rev2["usableEvents"], 1)
++        grade2 = (
++            res_rev2["canonicalEvents"][0]["canonicalBinding"]["grade"])
++        self.assertEqual(grade2["resultRevision"], 2)
++        self.assertEqual(grade2["resultIdentity"], rows[1]["resultIdentity"])
++        self.assertAlmostEqual(grade2["realizedBestFpts"], 15.0)
++        self.assertEqual(
++            res_rev2["sourceRowHashes"][
++                f"gradeResultRevision:{decision_id}:2"],
++            grade2["resultRowSha256"])
++        self.assertEqual(
++            res_rev2["sourceRowHashes"][
++                f"gradeResultRevision:{decision_id}:2"],
++            res_rev2["sourceRowHashes"][
++                f"latestResult:{decision_id}"])
++        # Auto resolution selects the authoritative visible revision at cutoff.
++        res_auto = _resolve(fixture)
++        self.assertEqual(res_auto["usableEvents"], 1)
++        self.assertEqual(
++            res_auto["canonicalEvents"][0]["canonicalBinding"]["grade"][
++                "resultRevision"], 2)
++        self.assertAlmostEqual(
++            res_auto["canonicalEvents"][0]["canonicalBinding"]["grade"][
++                "realizedBestFpts"], 15.0)
++
++    def test_stored_game_set_mismatch_and_contradictory_payload(self):
++        fixture = make_fixture(self.tmp / "game-set")
++        _persist_result(fixture)
++
++        def _shrink_games(payload):
++            payload["selectedGameIds"] = ["g1"]
++            payload["eligibleGameIds"] = ["g1"]
++            payload["weekly"]["selectedGameIds"] = ["g1"]
++            payload["weekly"]["eligibleGameIds"] = ["g1"]
++            payload["games"] = [game for game in payload["games"]
++                                if str(game.get("gameId")) == "g1"]
++
++        _mutate_result_payload(fixture, _shrink_games, result_revision=1)
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        res_game_set = _resolve(fixture, manifest)
++        self.assertEqual(res_game_set["usableEvents"], 0)
++        self.assertEqual(_all_event_reasons(res_game_set),
++                         ["grade_result_game_set_mismatch"])
++
++        fixture2 = make_fixture(self.tmp / "contradictory")
++        _persist_result(fixture2)
++
++        def _alter_outcome(payload):
++            payload["weekly"]["realizedBestFpts"] = 999.0
++            payload["weekly"]["beat"] = False
++
++        _mutate_result_payload(fixture2, _alter_outcome, result_revision=1)
++        manifest2 = copy.deepcopy(fixture2["manifest"])
++        manifest2["events"][0]["gradeRevision"] = 1
++        res_contradictory = _resolve(fixture2, manifest2)
++        self.assertEqual(res_contradictory["usableEvents"], 0)
++        self.assertEqual(_all_event_reasons(res_contradictory),
++                         ["grade_result_contradictory"])
++
++    def test_forged_stored_labels_and_valid_replay_labels(self):
++        fixture = make_fixture(self.tmp / "forged")
++        _persist_result(fixture)
++
++        def _all_three(payload):
++            payload["historicalReplay"] = True
++            payload["authoritativeCurrent"] = True
++            payload["supersededByLaterResult"] = True
++
++        _mutate_result_payload(fixture, _all_three, result_revision=1)
++        res_auto = _resolve(fixture)
++        self.assertEqual(res_auto["usableEvents"], 0)
++        self.assertEqual(_all_event_reasons(res_auto),
++                         ["inconsistent_historical_replay_response_labels"])
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        res_explicit = _resolve(fixture, manifest)
++        self.assertEqual(res_explicit["usableEvents"], 0)
++        self.assertEqual(
++            _all_event_reasons(res_explicit),
++            ["inconsistent_historical_replay_response_labels"])
++
++        for pair in (
++                {"historicalReplay": True, "authoritativeCurrent": True},
++                {"authoritativeCurrent": True,
++                 "supersededByLaterResult": True}):
++            fixture2 = make_fixture(
++                self.tmp / ("forged-" + "-".join(sorted(pair))))
++            _persist_result(fixture2)
++
++            def _mutate(payload, values=pair):
++                payload.update(values)
++
++            _mutate_result_payload(fixture2, _mutate, result_revision=1)
++            res_pair = _resolve(fixture2)
++            self.assertEqual(res_pair["usableEvents"], 0)
++            self.assertEqual(
++                _all_event_reasons(res_pair),
++                ["inconsistent_historical_replay_response_labels"])
++
++        # Caller-supplied event storedResultView remains rejected.
++        clean = make_fixture(self.tmp / "clean")
++        _persist_result(clean)
++        manifest = copy.deepcopy(clean["manifest"])
++        manifest["events"][0]["storedResultView"] = {
++            "historicalReplay": True,
++            "authoritativeCurrent": True,
++            "supersededByLaterResult": True,
++        }
++        res_view = _resolve(clean, manifest)
++        self.assertEqual(res_view["usableEvents"], 0)
++        self.assertIn("inconsistent_historical_replay_response_labels",
++                      _all_event_reasons(res_view))
++
++        # Distinguish visibility from current authority on a superseded row.
++        two = make_fixture(self.tmp / "label-authority")
++        _persist_result(two, now=GRADE_CUTOFF, execution=REV1_RECORDED_AT)
++        _add_appearance(two, game_id="g1", pts=15,
++                        known=LATE_CORRECTION_KNOWN_AT)
++        _persist_result(two, now=EVAL_CUTOFF, execution=EVAL_CUTOFF)
++
++        def _forged_current(payload):
++            payload["historicalReplay"] = False
++            payload["authoritativeCurrent"] = True
++            payload["supersededByLaterResult"] = False
++
++        _mutate_result_payload(two, _forged_current, result_revision=1)
++        manifest_two = copy.deepcopy(two["manifest"])
++        manifest_two["events"][0]["gradeRevision"] = 1
++        res_forged_current = _resolve(two, manifest_two)
++        self.assertEqual(res_forged_current["usableEvents"], 0)
++        self.assertEqual(
++            _all_event_reasons(res_forged_current),
++            ["inconsistent_historical_replay_response_labels"])
++
++        def _valid_superseded_labels(payload):
++            payload["historicalReplay"] = True
++            payload["authoritativeCurrent"] = False
++            payload["supersededByLaterResult"] = True
++
++        _mutate_result_payload(two, _valid_superseded_labels,
++                               result_revision=1)
++        manifest_two = copy.deepcopy(two["manifest"])
++        manifest_two["events"][0]["gradeRevision"] = 1
++        res_valid_labels = _resolve(two, manifest_two)
++        self.assertEqual(res_valid_labels["usableEvents"], 1)
++        self.assertEqual(
++            res_valid_labels["canonicalEvents"][0]["canonicalBinding"]["grade"][
++                "resultRevision"], 1)
++
++    def test_reference_conflict_and_declared_row_hash_binding(self):
++        fixture = make_fixture(self.tmp / "conflict")
++        decision_id = _decision_id(fixture)
++        _persist_result(fixture)
++        manifest_rev1 = copy.deepcopy(fixture["manifest"])
++        manifest_rev1["events"][0]["gradeRevision"] = 1
++        resolution = _resolve(fixture, manifest_rev1)
++        self.assertEqual(resolution["usableEvents"], 1)
++        row_sha = resolution["sourceRowHashes"][
++            f"gradeResultRevision:{decision_id}:1"]
++        payload_sha = resolution["sourceRowHashes"][
++            f"gradePayload:{decision_id}"]
++        self.assertTrue(wg._is_hex64(row_sha))
++
++        manifest_bound = copy.deepcopy(manifest_rev1)
++        manifest_bound["sourceStore"]["rowHashes"] = {
++            f"gradeResultRevision:{decision_id}:1": row_sha,
++            f"gradePayload:{decision_id}": payload_sha,
++        }
++        res_bound = _resolve(fixture, manifest_bound)
++        self.assertEqual(res_bound["usableEvents"], 1)
++        self.assertEqual(
++            res_bound["sourceRowHashVerification"]["verifiedCount"], 2)
++        self.assertEqual(
++            res_bound["sourceRowHashVerification"]["blockers"], [])
++        manifest_bad = copy.deepcopy(manifest_bound)
++        manifest_bad["sourceStore"]["rowHashes"][
++            f"gradeResultRevision:{decision_id}:1"] = "0" * 64
++        res_bad = _resolve(fixture, manifest_bad)
++        self.assertEqual(res_bad["usableEvents"], 0)
++        self.assertIn(
++            f"source_row_hash_mismatch:gradeResultRevision:{decision_id}:1",
++            _all_event_reasons(res_bad))
++
++        # Two stored revisions: contradictory number/identity references.
++        two = make_fixture(self.tmp / "two-rows")
++        _persist_result(two, now=GRADE_CUTOFF, execution=REV1_RECORDED_AT)
++        _add_appearance(two, game_id="g1", pts=15,
++                        known=CORRECTION_KNOWN_AT)
++        _, rows = _persist_result(two, now=GRADE_CUTOFF,
++                                  execution=GRADE_CUTOFF)
++        manifest = copy.deepcopy(two["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        manifest["events"][0]["gradeRevisionId"] = rows[1]["resultIdentity"]
++        res_conflict = _resolve(two, manifest)
++        self.assertEqual(res_conflict["usableEvents"], 0)
++        self.assertEqual(
++            _all_event_reasons(res_conflict),
++            ["grade_result_revision_reference_conflict"])
++
++        manifest = copy.deepcopy(two["manifest"])
++        manifest["events"][0]["gradeRevision"] = 2
++        manifest["events"][0]["gradeRevisionId"] = rows[0]["resultIdentity"]
++        res_conflict_rev = _resolve(two, manifest)
++        self.assertEqual(res_conflict_rev["usableEvents"], 0)
++        self.assertEqual(
++            _all_event_reasons(res_conflict_rev),
++            ["grade_result_revision_reference_conflict"])
++
++        manifest = copy.deepcopy(two["manifest"])
++        manifest["events"][0]["gradeRevision"] = 3
++        manifest["events"][0]["gradeRevisionId"] = rows[1]["resultIdentity"]
++        res_conflict_unknown = _resolve(two, manifest)
++        self.assertEqual(res_conflict_unknown["usableEvents"], 0)
++        reasons = _all_event_reasons(res_conflict_unknown)
++        self.assertIn("grade_result_revision_reference_conflict", reasons)
++        self.assertIn("grade_revision_number_mismatch", reasons)
++
++    def test_cli_entry_point_and_non_mutating_resolution(self):
++        fixture = make_fixture(self.tmp / "cli")
++        decision_id = _decision_id(fixture)
++        output, rows = _persist_result(fixture)
++        self.assertEqual(output["resultRevision"], 1)
++        db_path = Path(fixture["dbPath"])
++        manifest = copy.deepcopy(fixture["manifest"])
++        manifest["events"][0]["gradeRevision"] = 1
++        manifest_path = self.tmp / "d24-manifest.json"
++        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
++        before_sha = hashlib.sha256(db_path.read_bytes()).hexdigest()
++        db = connect(db_path)
++        try:
++            before_results = len(wg._result_rows(db, decision_id))
++            before_audit = db.execute(
++                "SELECT COUNT(*) FROM lock_in_decision_result_audit"
++            ).fetchone()[0]
++        finally:
++            db.close()
++
++        out_path = self.tmp / "d24-cli-command.json"
++        result = wg.cli_command(types.SimpleNamespace(
++            input=manifest_path, evidence_kind="synthetic_fixture",
++            output=out_path))
++        self.assertTrue(result["evaluated"])
++        self.assertTrue(result["passed"])
++        self.assertEqual(result["usableSavedEvents"], 1)
++        self.assertFalse(result["fullEvidencePass"])
++        self.assertTrue(out_path.is_file())
++        saved = json.loads(out_path.read_text(encoding="utf-8"))
++        self.assertEqual(saved["binding"]["resolvedBy"],
++                         "weekly_gate.resolve_reference_manifest")
++        saved_row_hash = saved["binding"]["sourceRowHashes"][
++            f"gradeResultRevision:{decision_id}:1"]
++        self.assertTrue(wg._is_hex64(saved_row_hash))
++        self.assertEqual(
++            saved_row_hash,
++            result["binding"]["sourceRowHashes"][
++                f"gradeResultRevision:{decision_id}:1"])
++        self.assertEqual(rows[0]["resultRevision"], 1)
++
++        cli_out = self.tmp / "d24-cli-subprocess.json"
++        proc = subprocess.run(
++            [sys.executable, "-m", "fantasy_projections", "ml",
++             "weekly-lockin-evaluate", "--input", str(manifest_path),
++             "--evidence-kind", "synthetic_fixture",
++             "--output", str(cli_out)],
++            capture_output=True, text=True,
++            cwd=str(Path(__file__).resolve().parent.parent),
++            env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
++        self.assertEqual(proc.returncode, 0, proc.stderr)
++        cli = json.loads(proc.stdout)
++        self.assertEqual(cli["usableSavedEvents"], 1)
++        self.assertTrue(cli["binding"]["sourceRowHashes"][
++            f"gradeResultRevision:{decision_id}:1"])
++        self.assertTrue(cli_out.is_file())
++
++        # Rejected resolution is also non-mutating.
++        manifest_bad = copy.deepcopy(fixture["manifest"])
++        manifest_bad["events"][0]["gradeRevision"] = 2
++        res_bad = _resolve(fixture, manifest_bad)
++        self.assertEqual(res_bad["usableEvents"], 0)
++
++        after_sha = hashlib.sha256(db_path.read_bytes()).hexdigest()
++        self.assertEqual(before_sha, after_sha)
++        db = connect(db_path)
++        try:
++            self.assertEqual(len(wg._result_rows(db, decision_id)),
++                             before_results)
++            after_audit = db.execute(
++                "SELECT COUNT(*) FROM lock_in_decision_result_audit"
++            ).fetchone()[0]
++            self.assertEqual(after_audit, before_audit)
++        finally:
++            db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/weekly_gate.py
++++ b/fantasy_projections/weekly_gate.py
+@@ -46,6 +46,13 @@
+ WEEKLY_EVALUATION_VERSION = "weekly-lockin-canonical-evaluation-1"
+ WEEKLY_SUMMARY_BINDING_VERSION = "weekly-lockin-summary-binding-1"
+ WEEKLY_RESOLVER_VERSION = "weekly-lockin-source-resolver-1"
++# Corrective assignment D24: canonical weekly grade result revision resolution
++# against Lock-In persisted result history (B07/C06 ordering and cutoff).
++GRADE_RESULT_REVISION_CONTRACT_VERSION = "weekly-grade-result-revision-1"
++GRADE_RESULT_LABEL_KEYS = (
++    "historicalReplay", "authoritativeCurrent", "supersededByLaterResult",
++)
++GRADE_RESULT_ROW_HASH_PREFIX = "gradeResultRevision"
+ 
+ WEEKLY_INDEPENDENT_PATH_VERSIONS = (
+     "weekly-lockin-independent-2",
+@@ -2436,6 +2443,176 @@
+     }
+ 
+ 
++def _normalize_result_revision_number(value):
++    if value in (None, ""):
++        return None
++    if isinstance(value, bool):
++        return None
++    try:
++        return int(str(value).strip())
++    except (TypeError, ValueError):
++        return None
++
++
++def _result_identity_match_candidates(identity, revision=None):
++    candidates = set()
++    if identity not in (None, ""):
++        text = str(identity)
++        candidates.add(text)
++        candidates.add(text.split(":")[-1])
++    if revision not in (None, ""):
++        candidates.add(str(revision))
++    return candidates
++
++
++def _results_equivalent(stored_view, fresh_payload):
++    equivalent = getattr(lock_in, "_results_equivalent", None)
++    if callable(equivalent):
++        return bool(equivalent(stored_view, fresh_payload))
++    canonical = getattr(lock_in, "_canonical_result", None)
++    if callable(canonical):
++        return canonical(stored_view) == canonical(fresh_payload)
++    return stored_view == fresh_payload
++
++
++def _intrinsic_result_label_blockers(view):
++    if not isinstance(view, dict):
++        return []
++    historical = view.get("historicalReplay") is True
++    current = view.get("authoritativeCurrent") is True
++    superseded = view.get("supersededByLaterResult") is True
++    if (historical and current) or (current and superseded):
++        return ["inconsistent_historical_replay_response_labels"]
++    return []
++
++
++def _stored_result_label_blockers(entry):
++    payload = entry.get("decodedPayload")
++    if not isinstance(payload, dict):
++        return []
++    if not any(key in payload for key in GRADE_RESULT_LABEL_KEYS):
++        return []
++    blockers = list(_intrinsic_result_label_blockers(payload))
++    if "authoritativeCurrent" in payload and bool(
++            payload.get("authoritativeCurrent")) != bool(
++                entry.get("authoritativeCurrent")):
++        blockers.append("inconsistent_historical_replay_response_labels")
++    if "supersededByLaterResult" in payload and bool(
++            payload.get("supersededByLaterResult")) != bool(
++                entry.get("supersededByLaterResult")):
++        blockers.append("inconsistent_historical_replay_response_labels")
++    if payload.get("historicalReplay") is True and bool(
++            entry.get("authoritativeCurrent")):
++        blockers.append("inconsistent_historical_replay_response_labels")
++    return list(dict.fromkeys(blockers))
++
++
++def _fallback_result_view(raw_row):
++    values = raw_row.get("values") or {}
++    payload = values.get("payload")
++    if not isinstance(payload, dict):
++        payload = {}
++    recorded = values.get("recorded_at")
++    cutoff = (values.get("finalization_cutoff")
++              or payload.get("finalizationCutoff") or recorded)
++    identity = values.get("result_identity") or payload.get("resultIdentity")
++    revision = values.get("result_revision")
++    if revision is None:
++        revision = payload.get("resultRevision")
++    view = dict(payload)
++    view.update({
++        "recordedAt": recorded,
++        "finalizationCutoff": cutoff,
++        "evidenceCutoff": cutoff,
++        "resultIdentity": identity,
++        "resultRevision": revision,
++        "resultMode": (values.get("result_mode")
++                       or payload.get("resultMode")
++                       or lock_in.RESULT_MODE_LEGACY),
++    })
++    return view
++
++
++def _canonical_result_history_rows(db, decision_id):
++    """Return canonical Lock-In result history entries with exact row hashes.
++
++    Consumes ``lock_in._result_history`` (B07/C06 canonical revision ordering
++    and current authority) and matches each view to its decoded retained row
++    from ``_result_rows`` by ``recordedAt`` (the result table primary key).
++    Read-only: never writes result/evidence/audit rows.
++    """
++    raw_rows = _result_rows(db, decision_id)
++    raw_by_recorded = {}
++    for raw in raw_rows:
++        values = raw.get("values") or {}
++        raw_by_recorded[str(values.get("recorded_at"))] = raw
++    history_fn = getattr(lock_in, "_result_history", None)
++    views = []
++    if callable(history_fn):
++        try:
++            views = list(history_fn(db, decision_id) or [])
++        except Exception:
++            views = []
++    seen_recorded = {str(view.get("recordedAt")) for view in views}
++    missing_raw = [
++        raw for raw in raw_rows
++        if str((raw.get("values") or {}).get("recorded_at"))
++        not in seen_recorded]
++    if missing_raw:
++        views.extend(_fallback_result_view(raw) for raw in missing_raw)
++        sort_key = getattr(lock_in, "_result_sort_key", None)
++        if callable(sort_key):
++            try:
++                views.sort(key=sort_key)
++            except Exception:
++                pass
++        total = len(views)
++        for index, view in enumerate(views):
++            view["resultOrder"] = index
++            view["supersededByLaterResult"] = index < total - 1
++            view["authoritativeCurrent"] = index == total - 1
++    entries = []
++    for index, view in enumerate(views):
++        recorded = (str(view.get("recordedAt"))
++                    if view.get("recordedAt") is not None else "")
++        raw = raw_by_recorded.get(recorded)
++        if raw is None:
++            for candidate in raw_rows:
++                cvals = candidate.get("values") or {}
++                if (str(cvals.get("result_identity"))
++                        == str(view.get("resultIdentity"))
++                        and _normalize_result_revision_number(
++                            cvals.get("result_revision"))
++                        == _normalize_result_revision_number(
++                            view.get("resultRevision"))):
++                    raw = candidate
++                    break
++        raw_values = (raw or {}).get("values") or {}
++        decoded = raw_values.get("payload")
++        if not isinstance(decoded, dict):
++            decoded = {}
++        revision = _normalize_result_revision_number(
++            view.get("resultRevision")
++            if view.get("resultRevision") is not None
++            else raw_values.get("result_revision"))
++        entries.append({
++            "view": view,
++            "decodedPayload": decoded,
++            "rowSha256": (raw or {}).get("rowSha256"),
++            "resultRevision": revision,
++            "resultIdentity": view.get("resultIdentity"),
++            "finalizationCutoff": view.get("finalizationCutoff"),
++            "recordedAt": view.get("recordedAt"),
++            "finalizationCutoffDt": _parse_ts(view.get("finalizationCutoff")),
++            "recordedAtDt": _parse_ts(view.get("recordedAt")),
++            "canonicalOrder": view.get("resultOrder", index),
++            "authoritativeCurrent": bool(view.get("authoritativeCurrent")),
++            "supersededByLaterResult": bool(
++                view.get("supersededByLaterResult")),
++        })
++    return entries, raw_rows
++
++
+ def _resolve_grade(db, decision, event_ref, *, grade_cutoff_iso):
+     blockers = []
+     payload = None
+@@ -2500,38 +2677,191 @@
+         blockers.append("grade_payload_game_set_mismatch")
+     if eligible_ids and sorted(eligible_ids) != sorted(requested_ids):
+         blockers.append("grade_payload_eligible_game_set_mismatch")
++    fresh_identity = str(payload.get("resultIdentity"))
++    fresh_revision = _normalize_result_revision_number(
++        payload.get("resultRevision"))
+     expected_revision = event_ref.get("gradeRevisionId")
+     if expected_revision in (None, ""):
+         expected_revision = event_ref.get("resultRevisionId")
+-    if expected_revision not in (None, ""):
+-        candidates = {
+-            str(payload.get("resultIdentity")),
+-            str(payload.get("resultIdentity") or "").split(":")[-1],
+-            str(payload.get("resultRevision")),
+-        }
+-        if str(expected_revision) not in candidates:
+-            blockers.append("grade_revision_mismatch")
+-    expected_revision_no = event_ref.get("gradeRevision")
+-    if expected_revision_no not in (None, "") and \
+-            str(payload.get("resultRevision")) != str(expected_revision_no):
+-        blockers.append("grade_revision_number_mismatch")
+-    # Check any supplied historical replay response labels; a stored/returned
+-    # view that claims current authority while superseded is not trusted.
++    has_expected_revision = expected_revision not in (None, "")
++    number_supplied = event_ref.get("gradeRevision") not in (None, "")
++    expected_revision_no = None
++    if number_supplied:
++        raw_revision_no = event_ref.get("gradeRevision")
++        if isinstance(raw_revision_no, bool):
++            blockers.append("invalid_declared_grade_revision_number")
++        else:
++            expected_revision_no = _normalize_result_revision_number(
++                raw_revision_no)
++            if expected_revision_no is None:
++                blockers.append("invalid_declared_grade_revision_number")
++    history_entries, stored_rows = _canonical_result_history_rows(
++        db, decision.get("decisionId"))
++    grade_cutoff_dt = _parse_ts(grade_cutoff_iso)
++    cutoff_visible = [
++        entry for entry in history_entries
++        if grade_cutoff_dt is not None
++        and entry["finalizationCutoffDt"] is not None
++        and entry["finalizationCutoffDt"] <= grade_cutoff_dt
++    ]
++    authoritative_at_cutoff = cutoff_visible[-1] if cutoff_visible else None
++    target_entry = None
++    target_basis = None
++    number_matches = []
++    identity_matches = []
++    if expected_revision_no is not None:
++        number_matches = [
++            entry for entry in history_entries
++            if entry["resultRevision"] == expected_revision_no]
++    if has_expected_revision:
++        for entry in history_entries:
++            if str(expected_revision) in _result_identity_match_candidates(
++                    entry["resultIdentity"], entry["resultRevision"]):
++                identity_matches.append(entry)
++    if expected_revision_no is not None and has_expected_revision:
++        common = [
++            entry for entry in number_matches
++            if any(entry is other for other in identity_matches)]
++        if common:
++            target_entry = common[-1]
++            target_basis = "revision_number_and_identity"
++            if len(common) > 1 or len(number_matches) > 1:
++                blockers.append("grade_result_revision_reference_conflict")
++        elif number_matches and identity_matches:
++            blockers.append("grade_result_revision_reference_conflict")
++        elif number_matches:
++            blockers.append("grade_result_revision_reference_conflict")
++            if str(expected_revision) not in _result_identity_match_candidates(
++                    fresh_identity, fresh_revision):
++                blockers.append("grade_revision_mismatch")
++        elif identity_matches:
++            blockers.append("grade_result_revision_reference_conflict")
++            if str(expected_revision_no) != str(fresh_revision):
++                blockers.append("grade_revision_number_mismatch")
++        else:
++            blockers.append("grade_result_revision_unknown")
++            if str(expected_revision_no) != str(fresh_revision):
++                blockers.append("grade_revision_number_mismatch")
++            if str(expected_revision) not in _result_identity_match_candidates(
++                    fresh_identity, fresh_revision):
++                blockers.append("grade_revision_mismatch")
++    elif expected_revision_no is not None:
++        if number_matches:
++            target_entry = number_matches[-1]
++            target_basis = "revision_number"
++            if len(number_matches) > 1:
++                blockers.append("grade_result_revision_reference_conflict")
++        else:
++            blockers.append("grade_result_revision_unknown")
++            if str(expected_revision_no) != str(fresh_revision):
++                blockers.append("grade_revision_number_mismatch")
++    elif has_expected_revision:
++        if identity_matches:
++            target_entry = identity_matches[-1]
++            target_basis = "result_identity"
++            if len(identity_matches) > 1:
++                blockers.append("grade_result_revision_reference_conflict")
++        elif (not history_entries
++              and str(expected_revision) in _result_identity_match_candidates(
++                  fresh_identity, fresh_revision)):
++            target_basis = "fresh_recomputation_identity"
++        else:
++            blockers.append("grade_result_revision_unknown")
++            if str(expected_revision) not in _result_identity_match_candidates(
++                    fresh_identity, fresh_revision):
++                blockers.append("grade_revision_mismatch")
++    elif not number_supplied:
++        target_entry = authoritative_at_cutoff
++        if target_entry is not None:
++            target_basis = "authoritative_visible_result_at_cutoff"
++    # Check any supplied historical replay response labels; a view that claims
++    # current authority while superseded is not trusted.
+     for view in (payload, event_ref.get("storedResultView")):
+-        if isinstance(view, dict) and view.get("historicalReplay") is True and \
+-                view.get("authoritativeCurrent") is True and \
+-                view.get("supersededByLaterResult") is True:
+-            blockers.append("inconsistent_historical_replay_response_labels")
+-    if blockers:
+-        return None, list(dict.fromkeys(blockers)), payload
+-    stored_rows = _result_rows(db, decision.get("decisionId"))
+-    for stored in stored_rows:
+-        stored_payload = stored.get("payload")
+-        if isinstance(stored_payload, dict):
+-            if stored_payload.get("historicalReplay") is True and \
+-                    stored_payload.get("authoritativeCurrent") is True and \
+-                    stored_payload.get("supersededByLaterResult") is True:
+-                blockers.append("inconsistent_historical_replay_response_labels")
++        blockers.extend(_intrinsic_result_label_blockers(view))
++    resolved_revision = None
++    resolved_identity = fresh_identity
++    resolved_row_sha = None
++    resolved_recorded_at = None
++    resolved_finalization_cutoff = None
++    resolved_payload_sha = None
++    resolved_persistence = "unpersisted_recomputation"
++    resolved_status = "reconstruction_no_visible_persisted_result"
++    if target_entry is not None:
++        target_status_blockers = []
++        if (grade_cutoff_dt is None
++                or target_entry["finalizationCutoffDt"] is None
++                or target_entry["finalizationCutoffDt"] > grade_cutoff_dt):
++            target_status_blockers.append("grade_result_revision_out_of_time")
++        if (grade_cutoff_dt is None
++                or target_entry["recordedAtDt"] is None
++                or target_entry["recordedAtDt"] > grade_cutoff_dt):
++            target_status_blockers.append("grade_result_recorded_after_cutoff")
++        if (any(target_entry is entry for entry in cutoff_visible)
++                and authoritative_at_cutoff is not None
++                and target_entry is not authoritative_at_cutoff):
++            target_status_blockers.append(
++                "grade_result_revision_superseded_at_cutoff")
++        target_status_blockers.extend(_stored_result_label_blockers(target_entry))
++        blockers.extend(target_status_blockers)
++        stored_payload = target_entry["decodedPayload"]
++        if not isinstance(stored_payload, dict):
++            stored_payload = {}
++        if not target_status_blockers:
++            stored_games = sorted({
++                str(item.get("gameId")) for item in (
++                    stored_payload.get("games") or [])
++                if isinstance(item, dict) and item.get("gameId") is not None})
++            fresh_games = sorted({
++                str(item.get("gameId")) for item in (
++                    payload.get("games") or [])
++                if isinstance(item, dict) and item.get("gameId") is not None})
++            stored_selected = sorted(str(item) for item in (
++                stored_payload.get("selectedGameIds")
++                or (stored_payload.get("weekly") or {}).get("selectedGameIds")
++                or []))
++            fresh_selected = sorted(str(item) for item in (
++                payload.get("selectedGameIds")
++                or (payload.get("weekly") or {}).get("selectedGameIds") or []))
++            stored_eligible = sorted(str(item) for item in (
++                stored_payload.get("eligibleGameIds")
++                or (stored_payload.get("weekly") or {}).get("eligibleGameIds")
++                or []))
++            fresh_eligible = sorted(str(item) for item in (
++                payload.get("eligibleGameIds")
++                or (payload.get("weekly") or {}).get("eligibleGameIds") or []))
++            requested_sorted = sorted(requested_ids)
++            game_set_mismatch = bool(
++                (stored_games and fresh_games
++                 and stored_games != fresh_games)
++                or (stored_games and stored_games != requested_sorted)
++                or (stored_selected and fresh_selected
++                    and stored_selected != fresh_selected)
++                or (stored_selected and stored_selected != requested_sorted)
++                or (stored_eligible and fresh_eligible
++                    and stored_eligible != fresh_eligible)
++                or (stored_eligible and stored_eligible != requested_sorted))
++            if game_set_mismatch:
++                blockers.append("grade_result_game_set_mismatch")
++            elif not _results_equivalent(target_entry["view"], payload):
++                blockers.append("grade_result_contradictory")
++        resolved_revision = target_entry["resultRevision"]
++        resolved_identity = (target_entry["resultIdentity"]
++                             or fresh_identity)
++        resolved_row_sha = target_entry["rowSha256"]
++        resolved_recorded_at = target_entry["recordedAt"]
++        resolved_finalization_cutoff = target_entry["finalizationCutoff"]
++        resolved_payload_sha = sha256_canonical(stored_payload)
++        resolved_persistence = "persisted_result_row"
++        resolved_status = (
++            "visible_authoritative_at_cutoff"
++            if not blockers else "rejected_result_revision")
++    elif (has_expected_revision and not history_entries
++          and not blockers):
++        resolved_status = "reconstruction_declared_identity_matched_fresh"
++    elif history_entries and not cutoff_visible:
++        resolved_status = "reconstruction_no_cutoff_visible_result"
++    elif history_entries:
++        resolved_status = "reconstruction_no_visible_persisted_result"
+     if blockers:
+         return None, list(dict.fromkeys(blockers)), payload
+     weekly_block = payload.get("weekly") if isinstance(
+@@ -2653,8 +2983,16 @@
+     return {
+         "payload": payload,
+         "payloadSha256": sha256_canonical(payload),
+-        "resultIdentity": payload.get("resultIdentity"),
+-        "resultRevision": payload.get("resultRevision"),
++        "resultIdentity": resolved_identity,
++        "resultRevision": resolved_revision,
++        "resultRevisionContractVersion": GRADE_RESULT_REVISION_CONTRACT_VERSION,
++        "resultRevisionBasis": target_basis,
++        "resultPersistence": resolved_persistence,
++        "resultRevisionStatus": resolved_status,
++        "resultRowSha256": resolved_row_sha,
++        "resultRecordedAt": resolved_recorded_at,
++        "resultFinalizationCutoff": resolved_finalization_cutoff,
++        "resultPayloadSha256": resolved_payload_sha,
+         "finalizationCutoff": payload.get("finalizationCutoff")
+         or payload.get("evidenceCutoff") or grade_cutoff_iso,
+         "gradeStatus": "graded",
+@@ -2666,7 +3004,28 @@
+         "gameRealizedFpts": {
+             gid: float(authoritative_fpts[gid]) for gid in sorted(played_ids)},
+         "completionChecks": completion_checks,
+-        "storedResultRows": _result_rows(db, decision.get("decisionId")),
++        "storedResultRows": stored_rows,
++        "storedResultHistory": [
++            {
++                "resultRevision": entry["resultRevision"],
++                "resultIdentity": entry["resultIdentity"],
++                "recordedAt": entry["recordedAt"],
++                "finalizationCutoff": entry["finalizationCutoff"],
++                "rowSha256": entry["rowSha256"],
++                "resultOrder": entry["canonicalOrder"],
++                "authoritativeCurrent": entry["authoritativeCurrent"],
++                "supersededByLaterResult": entry["supersededByLaterResult"],
++                "cutoffVisibleAtGradeCutoff": any(
++                    entry is visible for visible in cutoff_visible),
++                "recordedByGradeCutoff": bool(
++                    entry["recordedAtDt"] is not None
++                    and grade_cutoff_dt is not None
++                    and entry["recordedAtDt"] <= grade_cutoff_dt),
++                "authoritativeAtGradeCutoff": (
++                    entry is authoritative_at_cutoff),
++            }
++            for entry in history_entries
++        ],
+     }, [], payload
+ 
+ 
+@@ -2996,9 +3355,22 @@
+                 "detectedOutcome": "missing_or_unresolved_outcome"}
+     else:
+         source_row_hashes[f"gradePayload:{decision_id}"] = grade["payloadSha256"]
+-        stored_rows = grade.get("storedResultRows") or []
+-        if stored_rows:
+-            source_row_hashes[f"latestResult:{decision_id}"] = stored_rows[-1]["rowSha256"]
++        history_entries = grade.get("storedResultHistory") or []
++        if history_entries:
++            latest_row_sha = history_entries[-1].get("rowSha256")
++            if latest_row_sha:
++                source_row_hashes[f"latestResult:{decision_id}"] = latest_row_sha
++        else:
++            stored_rows = grade.get("storedResultRows") or []
++            if stored_rows:
++                source_row_hashes[f"latestResult:{decision_id}"] = stored_rows[-1]["rowSha256"]
++        if grade.get("resultRowSha256"):
++            resolved_rev = grade.get("resultRevision")
++            result_hash_key = (
++                f"{GRADE_RESULT_ROW_HASH_PREFIX}:{decision_id}:{resolved_rev}"
++                if resolved_rev is not None else
++                f"gradeResult:{decision_id}:{grade.get('resultRecordedAt')}")
++            source_row_hashes[result_hash_key] = grade["resultRowSha256"]
+     if baseline_forecast is not None and grade is not None:
+         if sorted(grade["playedGameIds"]) != sorted(
+                 baseline_forecast["selectedGameIds"]):
+@@ -3190,6 +3562,15 @@
+             "gradeStatus": "graded",
+             "resultRevisionId": grade.get("resultIdentity"),
+             "resultRevision": grade.get("resultRevision"),
++            "resultRevisionContractVersion": grade.get(
++                "resultRevisionContractVersion"),
++            "resultPersistence": grade.get("resultPersistence"),
++            "resultRevisionStatus": grade.get("resultRevisionStatus"),
++            "resultRevisionBasis": grade.get("resultRevisionBasis"),
++            "resultRowSha256": grade.get("resultRowSha256"),
++            "resultRecordedAt": grade.get("resultRecordedAt"),
++            "resultFinalizationCutoff": grade.get("resultFinalizationCutoff"),
++            "resultPayloadSha256": grade.get("resultPayloadSha256"),
+             "finalizationCutoff": grade.get("finalizationCutoff"),
+             "playedGameIds": list(grade["playedGameIds"]),
+             "dnpGameIds": list(grade["dnpGameIds"]),
+@@ -3198,6 +3579,10 @@
+         },
+         "resultRevisionId": grade.get("resultIdentity"),
+         "resultRevision": grade.get("resultRevision"),
++        "resultRevisionContractVersion": grade.get(
++            "resultRevisionContractVersion"),
++        "resultPersistence": grade.get("resultPersistence"),
++        "resultRevisionStatus": grade.get("resultRevisionStatus"),
+         # Candidate probability is the gate prediction; released baseline is
+         # the paired comparator.  Both derive from exact pre-tip draws.
+         "pBeatsScoreIfPlaysSelectedGames": candidate_forecast["probability"],
+@@ -3259,6 +3644,16 @@
+                 "gradeCutoff": grade_cutoff_dt.isoformat(),
+                 "resultIdentity": grade.get("resultIdentity"),
+                 "resultRevision": grade.get("resultRevision"),
++                "resultRevisionContractVersion": grade.get(
++                    "resultRevisionContractVersion"),
++                "resultRevisionBasis": grade.get("resultRevisionBasis"),
++                "resultPersistence": grade.get("resultPersistence"),
++                "resultRevisionStatus": grade.get("resultRevisionStatus"),
++                "resultRowSha256": grade.get("resultRowSha256"),
++                "resultRecordedAt": grade.get("resultRecordedAt"),
++                "resultFinalizationCutoff": grade.get(
++                    "resultFinalizationCutoff"),
++                "resultPayloadSha256": grade.get("resultPayloadSha256"),
+                 "payloadSha256": grade["payloadSha256"],
+                 "playedGameIds": list(grade["playedGameIds"]),
+                 "dnpGameIds": list(grade["dnpGameIds"]),

@@ -1,0 +1,373 @@
+{
+  "contractVersion": "b08-injury-history-disposition-1",
+  "generatedAt": "2026-12-23T06:36:55Z",
+  "assignment": "B08",
+  "sourceModules": [
+    "fantasy_projections/injury_report_history.py",
+    "fantasy_projections/service.py",
+    "fantasy_projections/import_integrity.py"
+  ],
+  "ingestResultContract": {
+    "description": "ingest_edition returns the existing status/accepted/conflict fields plus the normalized B08 fields below. summarize_ingest_result(result) returns the same normalized subset; summarize_ingest_exception(error) maps exceptions into the same shape.",
+    "fields": {
+      "disposition": "accepted | duplicate | conflict | future_rejected | unavailable | transient_failure | explicit_error",
+      "persistenceStatus": "stored | duplicate | duplicate_compatible_archive | conflict_kept_existing | conflict_appended_ambiguous | conflict_rejected | rejected_future | failed | unavailable",
+      "failureClass": "null for accepted/duplicate; same_publication_conflict, future_report_edition, invalid_report_edition, persistence_failure, storage_error, storage_io_error, history_schema_unavailable, archive_injury_stage_failed, no_archive_report_editions, no_durable_report_edition, source_fetch_or_parse_failed or unexpected_persistence_error otherwise",
+      "retryable": "boolean; true for transient_failure and future_rejected (after refresh cutoff), false for accepted/duplicate/conflict/explicit_error/unavailable",
+      "retryableWhen": "null or after_refresh_cutoff (future_rejected)",
+      "requiresNewerVerifiedCorrection": "boolean; true for same-publication conflict outcomes",
+      "accepted": "boolean; true only when this call inserted a new edition row",
+      "durableEditionStored": "boolean; canonical accepted edition exists in durable history",
+      "canonicalEditionId": "string or null; stored edition id accepted/kept (null for future rejection/failure)",
+      "incomingEditionId": "string or null; canonical id computed from the incoming payload",
+      "publishedAt": "canonical UTC publication timestamp or null",
+      "observedAt": "canonical UTC observation timestamp or null",
+      "conflict": "boolean",
+      "conflictRecorded": "boolean; true when a new conflict audit row was inserted",
+      "conflictId": "integer or null",
+      "rejectionId": "integer or null",
+      "future": "boolean",
+      "duplicate": "boolean",
+      "observationAdded": "boolean",
+      "clearingRowsAdded": "integer",
+      "contentSha256": "string or null",
+      "incomingContentSha256": "string or null",
+      "error": "string or null",
+      "errorType": "exception class name or null",
+      "source": "string or null",
+      "sourceEditionId": "string or null"
+    }
+  },
+  "dispositions": {
+    "accepted": {
+      "meaning": "New canonical edition stored; canonical clear/status rules cover live status.",
+      "persistenceStatus": "stored",
+      "failureClass": null,
+      "retryable": false,
+      "durableEditionStored": true,
+      "verifiedHistoricalEvidence": true,
+      "liveStatusRule": "Use accepted canonical edition content/statuses and submitted slots for live status and clearing."
+    },
+    "duplicate": {
+      "meaning": "Identical semantic edition already stored; only an observation may be appended.",
+      "persistenceStatus": "duplicate or duplicate_compatible_archive",
+      "failureClass": null,
+      "retryable": false,
+      "durableEditionStored": true,
+      "verifiedHistoricalEvidence": true,
+      "liveStatusRule": "Use canonical stored edition content/statuses and slots; duplicates agree with live status."
+    },
+    "conflict": {
+      "meaning": "Differing incoming content claims the same canonical publication instant; record_and_keep preserves the existing accepted edition and records/reuses a conflict audit row.",
+      "persistenceStatus": "conflict_kept_existing (service record_and_keep); conflict_rejected/conflict_appended_ambiguous possible for other policies",
+      "failureClass": "same_publication_conflict",
+      "retryable": false,
+      "requiresNewerVerifiedCorrection": true,
+      "durableEditionStored": true,
+      "verifiedHistoricalEvidence": true,
+      "liveStatusRule": "Preserve accepted existing edition statuses and submission/clearing semantics unless a genuine later verified publication is accepted."
+    },
+    "future_rejected": {
+      "meaning": "Publication time exceeds refresh cutoff; rejection is audited and no edition is stored.",
+      "persistenceStatus": "rejected_future",
+      "failureClass": "future_report_edition",
+      "retryable": true,
+      "retryableWhen": "after_refresh_cutoff",
+      "durableEditionStored": false,
+      "verifiedHistoricalEvidence": false,
+      "liveStatusRule": "Do not apply the future report to live gating; retain fallback accepted edition identity if any."
+    },
+    "unavailable": {
+      "meaning": "No durable edition is available/attempted on this path (for example offline/archive fallback with no durable edition, history schema unavailable, or source fetch failure).",
+      "persistenceStatus": "unavailable",
+      "failureClass": "no_durable_report_edition or source_fetch_or_parse_failed or history_schema_unavailable",
+      "retryable": false,
+      "durableEditionStored": false,
+      "verifiedHistoricalEvidence": false,
+      "liveStatusRule": "Fallback saved/archived/live-only status may still gate forecasts but must be labelled unverified historical evidence (liveOnly=true when live status exists)."
+    },
+    "transient_failure": {
+      "meaning": "Durable ingestion raised a retryable persistence exception (RuntimeError fixture persistence failure, sqlite storage error, OSError). Partial writes are rolled back by service and ingest savepoints.",
+      "persistenceStatus": "failed",
+      "failureClass": "persistence_failure or storage_error or storage_io_error",
+      "retryable": true,
+      "durableEditionStored": false,
+      "verifiedHistoricalEvidence": false,
+      "liveStatusRule": "A valid newly fetched official report may still gate the live forecast (Doubtful/Out zero etc.) as live-only with explicit diagnostics; no historical edition claim, no fabricated past edition, retry allowed."
+    },
+    "explicit_error": {
+      "meaning": "Deterministic ingestion/validation error (invalid payload, explicit error).",
+      "persistenceStatus": "failed",
+      "failureClass": "invalid_report_edition or unexpected_persistence_error or archive_injury_stage_failed",
+      "retryable": false,
+      "durableEditionStored": false,
+      "verifiedHistoricalEvidence": false,
+      "liveStatusRule": "Live resolved report may still gate if valid, but is labelled live-only and not verified historical evidence; no silent swallow."
+    }
+  },
+  "exceptionMapping": {
+    "ReportEditionConflictError": {
+      "disposition": "conflict",
+      "persistenceStatus": "conflict_rejected",
+      "failureClass": "same_publication_conflict",
+      "retryable": false,
+      "requiresNewerVerifiedCorrection": true,
+      "durableEditionStored": "true when existing_edition_id is present"
+    },
+    "FutureReportError": {
+      "disposition": "future_rejected",
+      "persistenceStatus": "rejected_future",
+      "failureClass": "future_report_edition",
+      "retryable": true,
+      "retryableWhen": "after_refresh_cutoff",
+      "durableEditionStored": false
+    },
+    "sqlite3.OperationalError(no such table/column)": {
+      "disposition": "unavailable",
+      "persistenceStatus": "unavailable",
+      "failureClass": "history_schema_unavailable",
+      "retryable": false
+    },
+    "sqlite3.Error": {
+      "disposition": "transient_failure",
+      "persistenceStatus": "failed",
+      "failureClass": "storage_error",
+      "retryable": true
+    },
+    "OSError": {
+      "disposition": "transient_failure",
+      "persistenceStatus": "failed",
+      "failureClass": "storage_io_error",
+      "retryable": true
+    },
+    "RuntimeError": {
+      "disposition": "transient_failure",
+      "persistenceStatus": "failed",
+      "failureClass": "persistence_failure",
+      "retryable": true
+    },
+    "ValueError/TypeError/KeyError/InjuryReportHistoryError": {
+      "disposition": "explicit_error",
+      "persistenceStatus": "failed",
+      "failureClass": "invalid_report_edition",
+      "retryable": false
+    }
+  },
+  "refreshSourceDiagnostics": {
+    "storedAt": "snapshot payload sources.injuries and returned by refresh/roster views",
+    "topLevel": {
+      "status": "source fetch/parse status: ok | archived | saved | unavailable | stale",
+      "publishedAt": "live report publication time (canonical stored publication when accepted/duplicate/conflict; fetched report publication for live-only failure)",
+      "rows": "live report status rows after canonical/clearing merge",
+      "historyStatus": "alias of history.disposition",
+      "historyDisposition": "history.disposition",
+      "historyPersistenceStatus": "history.persistenceStatus",
+      "historyFailureClass": "history.failureClass",
+      "historyRetryable": "history.retryable",
+      "historicalEvidenceVerified": "history.verifiedHistoricalEvidence",
+      "history": "full normalized diagnostics object",
+      "coverage": "history.coverage summary (source fetch vs history verification)"
+    },
+    "historyFields": {
+      "disposition": "accepted | duplicate | conflict | future_rejected | unavailable | transient_failure | explicit_error",
+      "status": "same as disposition",
+      "persistenceStatus": "stored | duplicate | conflict_kept_existing | rejected_future | failed | unavailable",
+      "failureClass": "string or null",
+      "retryable": "boolean",
+      "retryableWhen": "string or null",
+      "requiresNewerVerifiedCorrection": "boolean",
+      "accepted": "boolean",
+      "durableEditionStored": "boolean",
+      "canonicalEditionId": "string or null",
+      "incomingEditionId": "string or null",
+      "publishedAt": "string or null",
+      "observedAt": "string or null",
+      "conflict": "boolean",
+      "conflictRecorded": "boolean",
+      "conflictId": "integer or null",
+      "rejectionId": "integer or null",
+      "future": "boolean",
+      "duplicate": "boolean",
+      "observationAdded": "boolean",
+      "clearingRowsAdded": "integer",
+      "contentSha256": "string or null",
+      "incomingContentSha256": "string or null",
+      "error": "string or null",
+      "errorType": "exception class name or null",
+      "source": "NBA_INJURY_REPORT or NBA_INJURY_REPORT_ARCHIVE",
+      "attempted": "boolean",
+      "recordedAt": "UTC refresh timestamp",
+      "liveStatusAvailable": "boolean",
+      "liveGatingApplied": "boolean",
+      "liveReportApplied": "boolean",
+      "verifiedHistoricalEvidence": "boolean; true only when canonical durable edition backs live/used evidence",
+      "liveOnly": "boolean; live status available but not independently verified durable history",
+      "durableEditions": "integer total durable edition rows known to store at refresh",
+      "durableEditionsAvailableAtOrigin": "integer durable editions visible at refresh origin (published and observed <= origin)",
+      "durableEditionId": "canonical accepted edition id or latest fallback edition id",
+      "durablePublishedAt": "canonical/fallback publication timestamp",
+      "fallback": {
+        "available": "boolean",
+        "editionId": "string or null",
+        "publishedAt": "string or null",
+        "observedAt": "string or null",
+        "source": "string or null",
+        "contentSha256": "string or null",
+        "durableEditions": "integer",
+        "durableEditionsAvailableAtOrigin": "integer"
+      },
+      "coverage": {
+        "sourceFetch": "ok | archived | saved | unavailable",
+        "sourceFetchSuccess": "boolean (sourceFetch == ok)",
+        "historyDisposition": "same as disposition",
+        "failureClass": "string or null",
+        "retryable": "boolean",
+        "liveStatusAvailable": "boolean",
+        "liveGatingApplied": "boolean",
+        "liveReportApplied": "boolean",
+        "historicalEvidenceVerified": "boolean",
+        "liveOnly": "boolean",
+        "durableEditions": "integer",
+        "durableEditionsAvailableAtOrigin": "integer",
+        "durableEditionId": "string or null",
+        "durablePublishedAt": "string or null",
+        "fallbackAvailable": "boolean",
+        "fallbackEditionId": "string or null",
+        "fallbackPublishedAt": "string or null",
+        "note": "explicit human-readable source/coverage disposition"
+      }
+    }
+  },
+  "invariants": [
+    "Source fetch/parse success (sources.injuries.status ok, publishedAt, rows) is reported separately from durable history disposition.",
+    "Persistence failure never deletes or mutates previous accepted editions; partial edition/observation/status/game/slot/clear writes are rolled back.",
+    "A live-only valid fetched report can still gate Doubtful/Out zero and assume-play semantics for other statuses, but verifiedHistoricalEvidence is false and liveOnly is true.",
+    "Zero durable editions after a persistence failure; retry accepted edition restores durable editions, live agreement and strict historical reads at/after retry observation time.",
+    "Strict status_as_of never fabricates a past edition: an edition accepted at retry observed_at is excluded from earlier strict origins.",
+    "Same-publication conflict with record_and_keep preserves accepted existing edition content, statuses and submission/clearing semantics for live status until a genuine later verified report is accepted; conflict row recorded/reused.",
+    "Duplicate editions append at most an observation and agree with canonical live status.",
+    "Official Doubtful/Out zero and assume-play for other statuses are preserved; a missing/not-yet-submitted/conflict/unknown team slot never clears a previous listing; only an accepted newer submitted team omission clears to not_listed.",
+    "Future report editions are rejected/audited with no edition stored or live application; previous accepted edition and fallback identity are retained.",
+    "Offline/archive fallback reports its own history disposition and never treats a live-only status as independently verified historical evidence.",
+    "All source diagnostics are stored on the snapshot payload and returned by refresh."
+  ],
+  "refreshCases": {
+    "persistenceFailureRuntimeError": {
+      "fixture": "history.ingest_edition raises RuntimeError('fixture persistence failure')",
+      "expected": {
+        "sources.injuries.status": "ok",
+        "history.disposition": "transient_failure",
+        "history.failureClass": "persistence_failure",
+        "history.retryable": true,
+        "history.durableEditionStored": false,
+        "history.durableEditions": 0,
+        "history.verifiedHistoricalEvidence": false,
+        "history.liveOnly": true,
+        "history.liveReportApplied": true,
+        "coverage.historicalEvidenceVerified": false,
+        "durableEditionRows": 0,
+        "liveOutRow": "Out with statusPublishedAt; forecastBasis official_status_zero",
+        "strictStatusAsOfAtFailure": "unavailable_no_report_editions with zero statuses"
+      }
+    },
+    "retryAfterFailure": {
+      "expected": {
+        "history.disposition": "accepted",
+        "history.retryable": false,
+        "history.durableEditionStored": true,
+        "history.durableEditions": 1,
+        "history.verifiedHistoricalEvidence": true,
+        "history.liveOnly": false,
+        "liveOutStillZero": true,
+        "strictStatusAsOfAtRetry": "available with status out and canonical editionId",
+        "strictStatusAsOfBeforeRetry": "unavailable_no_report_editions (no fabricated past edition)"
+      }
+    },
+    "samePublicationConflict": {
+      "expected": {
+        "history.disposition": "conflict",
+        "history.persistenceStatus": "conflict_kept_existing",
+        "history.failureClass": "same_publication_conflict",
+        "history.retryable": false,
+        "history.requiresNewerVerifiedCorrection": true,
+        "history.canonicalEditionId": "existing accepted edition id",
+        "history.incomingEditionId": "different incoming edition id",
+        "history.durableEditions": 1,
+        "liveStatus": "accepted existing status preserved (e.g. Out zero), not incoming conflicting content",
+        "conflictAuditRows": 1,
+        "laterGenuineCorrection": "new publishedAt edition accepted, live and strict history update"
+      }
+    },
+    "duplicate": {
+      "expected": {
+        "history.disposition": "duplicate",
+        "history.retryable": false,
+        "history.durableEditionStored": true,
+        "history.canonicalEditionId": "existing edition id",
+        "durableEditionsUnchanged": true,
+        "observationAdded": true
+      }
+    },
+    "newerSubmittedClearing": {
+      "expected": {
+        "history.disposition": "accepted",
+        "liveStatus": "not_listed",
+        "historyClearRows": 1,
+        "forecastBasis": "assumes_playing",
+        "strictStatusAsOf": "cleared=true status not_listed"
+      }
+    },
+    "missingSubmissionNoClearing": {
+      "expected": {
+        "history.disposition": "accepted",
+        "liveStatus": "previous Out retained",
+        "historyClearRows": 0,
+        "forecastBasis": "official_status_zero",
+        "strictStatusAsOf": "previous out retained, cleared=false"
+      }
+    },
+    "futureReport": {
+      "expected": {
+        "sources.injuries.status": "unavailable (or archived fallback)",
+        "history.disposition": "future_rejected",
+        "history.failureClass": "future_report_edition",
+        "history.retryable": true,
+        "history.retryableWhen": "after_refresh_cutoff",
+        "history.durableEditionStored": false,
+        "rejectionAuditRows": 1,
+        "previousAcceptedEditionPreserved": true,
+        "fallback": "previous durable edition identity if present"
+      }
+    },
+    "offlineArchiveFallback": {
+      "expected": {
+        "sources.injuries.status": "saved or archived",
+        "history.attempted": "false for saved fallback; true when archive stage ingested",
+        "liveReportApplied": false,
+        "liveOnly": "true when live status exists without verified durable backing",
+        "historicalEvidenceVerified": "false for live-only status with failed persistence"
+      }
+    },
+    "partialWriteRollback": {
+      "expected": {
+        "history.disposition": "transient_failure",
+        "history.retryable": true,
+        "partialEditionRows": 0,
+        "previousAcceptedEditionCount": 1,
+        "fallback": "previous accepted edition id and publishedAt",
+        "strictHistory": "previous accepted status only; retry edition excluded from earlier origin"
+      }
+    },
+    "explicitError": {
+      "expected": {
+        "history.disposition": "explicit_error",
+        "history.failureClass": "invalid_report_edition",
+        "history.retryable": false,
+        "history.durableEditionStored": false,
+        "history.errorType": "ValueError (for fixture)",
+        "liveOnly": true,
+        "liveOutStillZeroWhereReportValid": true
+      }
+    }
+  }
+}

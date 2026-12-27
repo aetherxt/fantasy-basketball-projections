@@ -1,0 +1,68 @@
+{
+  "command": "minutes-extract-targets",
+  "db": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-p2-t4-20261220-073300/data/player-projections.sqlite3",
+  "moduleVersion": "part2-task4-minutes-1",
+  "targetSummary": {
+    "coverageThreshold": 0.8,
+    "datasetFallback": false,
+    "datasetFallbackReason": null,
+    "fallbackReasons": {
+      "missing_quarter": 158,
+      "nonpositive_regulation_minutes": 12
+    },
+    "fallbackRows": 170,
+    "hardCases": {
+      "earlyExitUnconfirmedRows": 6443,
+      "multiOvertimeRowsGt5Min": 90,
+      "overtimeRows": 876,
+      "quarterRowsWithRegulationZero": 12,
+      "regulationExactly48Rows": 7
+    },
+    "minimumRows": 200,
+    "nonPlayedAppearances": 7462,
+    "overtime": {
+      "maxOvertimeMinutes": 10.0,
+      "multiOvertimeRowsGt5Min": 90,
+      "positiveQuantiles": [
+        0.13,
+        3.7416666666666667,
+        5.0,
+        5.0,
+        9.99625
+      ],
+      "rate": 0.025090221687575184,
+      "rowsWithOvertime": 876
+    },
+    "playedAppearances": 35084,
+    "reconciliation": {
+      "maxAbsDiff": 0.028333333333335986,
+      "maxDiff": 0.028333333333335986,
+      "minDiff": -0.01666666666666572,
+      "nonIdenticalRows": 34,
+      "toleranceMinutes": 0.05
+    },
+    "targetMode": "verified_regulation_minutes",
+    "targetSchemaVersion": "part2-task4-minutes-target-1",
+    "totalAppearanceRows": 42546,
+    "verifiedRegulationCoverage": 0.9951544863755558,
+    "verifiedRegulationQuantiles": {
+      "max": 48.0,
+      "mean": 22.062815107597718,
+      "median": 23.166666666666668,
+      "min": 0.0016666666666666668,
+      "p05": 3.4275000000000015,
+      "p25": 14.95875,
+      "p75": 30.20958333333333,
+      "p95": 36.87399999999999
+    },
+    "verifiedRegulationRows": 34914,
+    "wholeGame": {
+      "max": 52.3,
+      "mean": 22.167071409569413,
+      "median": 23.211666666666666,
+      "min": 0.0016666666666666668
+    }
+  },
+  "targetsOutput": "/tmp/opencode/p2-t4-work/targets.json.gz",
+  "targetsOutputSha256": "0d88e03163ace7de19a72100b870f59a2beb69675572a3e91c36dbc3daef5152"
+}

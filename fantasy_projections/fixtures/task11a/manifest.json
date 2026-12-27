@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "fixtureSet": "task11a",
+  "generatedAt": "2026-12-21T05:17:22.178836+00:00",
+  "note": "Task 11a compact real-evidence extracts and labelled synthetic cases. No authoritative Sleeper matchup calendar and no official actual-start timestamps are present; BKA week spans are provisional third-party timing evidence only.",
+  "fixtures": [
+    {
+      "file": "bka_league_week_week4_2026-11-11.json",
+      "kind": "real_evidence",
+      "sha256": "0028768eee111277b81192b2bf872a016191d557297a9b63204ffae5ab751e46",
+      "bytes": 629,
+      "derivedFrom": "/home/aether/Documents/fantasy/data/source-notes/bka-league-week-2026-11-11-evening.json",
+      "derivedFromSha256": "87a476260943ff53c06228d8ef678c2baf53a670ac803be391bd7ef26fe78b1f",
+      "description": "Real BKA /api/league-week week 4 observation (saved source note), week_span [1794200400,1794805200] = 2026-11-09T05:00:00Z..2026-11-16T05:00:00Z, as_of 2026-11-11T09:53:09.267127Z; provisional third-party timing evidence, not a Sleeper calendar.",
+      "provisionalOnly": true,
+      "verifiedSource": false
+    },
+    {
+      "file": "bka_league_week_week5_2026-11-16.json",
+      "kind": "real_evidence",
+      "sha256": "ad66f862634d458f5c8c60b894749929e74543306c440ba698f8b571351ef87c",
+      "bytes": 713,
+      "derivedFrom": "/home/aether/Documents/fantasy/research/subscription-audit-2026-11-16/player-fv-jamal-murray/public-selectors/league-week-control.body",
+      "derivedFromSha256": "ba4b5cc1b3bec34846bc15f5d50d5983d691a8ce357eb653061994d4acbfcfbf",
+      "description": "Real BKA /api/league-week week 5 observation (saved public selectors response), week_span [1794805200,1795410000] = 2026-11-16T05:00:00Z..2026-11-23T05:00:00Z, as_of 2026-11-16T12:38:18.078645Z; contiguous with week 4; provisional third-party timing evidence.",
+      "provisionalOnly": true,
+      "verifiedSource": false
+    },
+    {
+      "file": "bka_league_week_week9_missing_span_2026-12-16.json",
+      "kind": "real_evidence",
+      "sha256": "74903e2436319cc215fcdf3285647c0464d08d099742562da9a9a1c5d9a6f727",
+      "bytes": 1052,
+      "derivedFrom": "/home/aether/Documents/fantasy/fantasy-web/.pipeline-cache/1411448359499075584.json",
+      "derivedFromSha256": "2e984f93209d57619eea08db89ab452a152894116cc1d9388d05b50bf07e3053",
+      "description": "Real fantasy-web BKA pipeline cache extract for week 9 with empty normalized weekSpan and no raw.leagueWeek.week_span key; missing-provider negative evidence.",
+      "provisionalOnly": true,
+      "verifiedSource": false
+    },
+    {
+      "file": "nba_schedule_excerpt_weeks4_5.json",
+      "kind": "real_evidence",
+      "sha256": "0e57e18ee598217d6d8b40074de34d323c278800fa62237af85206d6199d3564",
+      "bytes": 5745,
+      "derivedFrom": "/home/aether/Documents/fantasy/data/schedule.json",
+      "derivedFromSha256": "4ad6ec0027327671b4a406e64e43a55582d8d2ded4168da688452b0dec45738d",
+      "description": "Compact extract of real NBA 2026-27 schedule weeks 4-5 (6 selected games; official week entries; full weeks have 51 games each); scheduled tipoffs only, no actual-start field.",
+      "provisionalOnly": false,
+      "verifiedSource": false
+    },
+    {
+      "file": "nba_schedule_excerpt_onegame_break.json",
+      "kind": "real_evidence",
+      "sha256": "28c2ec3a2c8fde1267bbee8119a20ff4b3182d5ffc1579c93aa7ed08492197f7",
+      "bytes": 10186,
+      "derivedFrom": "/home/aether/Documents/fantasy/data/schedule.json",
+      "derivedFromSha256": "4ad6ec0027327671b4a406e64e43a55582d8d2ded4168da688452b0dec45738d",
+      "description": "Compact extract of real NBA 2026-27 schedule: all 7 regular-season one-game team-week games in weeks 7,8,18,19 plus week entries (duplicate source week-8 entry preserved); scheduled times only; week 18 is 30 games over 4 days and week 19 resumes 2027-02-25 ET.",
+      "provisionalOnly": false,
+      "verifiedSource": false
+    },
+    {
+      "file": "synthetic_calendar_cases.json",
+      "kind": "synthetic_local_fixture",
+      "sha256": "81a2724599e5d72dc50b1b2796764b4184ee2255f192091a41da695619d18738",
+      "bytes": 3629,
+      "derivedFrom": null,
+      "derivedFromSha256": null,
+      "description": "Explicitly synthetic calendar/timing shapes for shortened/extended, irregular-gap, short-week-before-break, and postponed/rescheduled cases; not source evidence.",
+      "provisionalOnly": true,
+      "verifiedSource": false
+    }
+  ]
+}

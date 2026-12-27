@@ -1,0 +1,148 @@
+{
+  "fixtureVersion": "a19b-exact-weekly-probability-fixture-1",
+  "assignment": "A19b - Exact independent weekly probability",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "syntheticRecordsOnly": true,
+  "note": "Synthetic-only contract fixture for exact independent weekly probability, maximum distribution support/CDF, quantile conventions, path version and legacy saved-decision distinction. Never import into a real evidence database or count toward a release gate.",
+  "contract": {
+    "pathModelVersion": "weekly-lockin-independent-2",
+    "legacyPathModelVersion": "weekly-lockin-independent-1",
+    "probabilityMethod": "exact_empirical_cdf",
+    "sharedRolePathModelVersion": "weekly-lockin-shared-role-1",
+    "strictProbabilityRule": "P(max draw > s) = 1 - product_i F_i(s), F_i(s)=count(draw_i <= s)/N_i; stable log product and exact 0/1 endpoints; O(n log n); no Monte Carlo sampling",
+    "singleGameQuantileConvention": "linear_type7_marginal",
+    "multiGameQuantileConvention": "max_empirical_cdf_left_inverse",
+    "multiGameQuantileRule": "smallest support value x in sorted union support with F_max(x) >= p, rounded to 2 decimals",
+    "savedDecisionRule": "Saved issued odds/path version/probability/distributions are immutable; legacy weekly-lockin-independent-1 decisions are graded against their saved probability; new comparisons use weekly-lockin-independent-2."
+  },
+  "cases": [
+    {
+      "name": "audit_example_exact_625",
+      "games": [
+        {"gameId": "g1", "draws": [10, 20, 20, 30]},
+        {"gameId": "g2", "draws": [20, 40]}
+      ],
+      "scoreToBeat": 20,
+      "expected": {
+        "pBeats": 0.625,
+        "formula": "1 - (0.75 * 0.5)",
+        "weeklyBest": {"p10": 20.0, "p25": 20.0, "p50": 30.0, "p75": 40.0, "p90": 40.0},
+        "support": [10.0, 20.0, 30.0, 40.0],
+        "cdf": [0.0, 0.375, 0.5, 1.0],
+        "pmf": [0.0, 0.375, 0.125, 0.5],
+        "singleGame": false,
+        "quantileConvention": "max_empirical_cdf_left_inverse",
+        "pathModelVersion": "weekly-lockin-independent-2",
+        "probabilityMethod": "exact_empirical_cdf",
+        "pathDraws": 0
+      }
+    },
+    {
+      "name": "ties_strict_not_at_least",
+      "games": [
+        {"gameId": "a", "draws": [20, 20, 40]},
+        {"gameId": "b", "draws": [20, 20, 40]}
+      ],
+      "scoreToBeat": 20,
+      "expected": {
+        "pBeats": 0.5555555555555556,
+        "formula": "1 - (2/3 * 2/3) = 5/9",
+        "weeklyBest": {"p10": 20.0, "p25": 20.0, "p50": 40.0, "p75": 40.0, "p90": 40.0},
+        "support": [20.0, 40.0],
+        "cdf": [0.4444444444444444, 1.0],
+        "pmf": [0.4444444444444444, 0.5555555555555556],
+        "singleGame": false,
+        "quantileConvention": "max_empirical_cdf_left_inverse"
+      }
+    },
+    {
+      "name": "negative_score_single_game_inherits_marginal",
+      "games": [
+        {"gameId": "neg", "draws": [-10, -5, 0]}
+      ],
+      "scoreToBeat": -5,
+      "expected": {
+        "pBeats": 0.3333333333333333,
+        "formula": "1 - 2/3",
+        "weeklyBest": {"p10": -9.0, "p25": -7.5, "p50": -5.0, "p75": -2.5, "p90": -1.0},
+        "support": [-10.0, -5.0, 0.0],
+        "cdf": [0.3333333333333333, 0.6666666666666666, 1.0],
+        "pmf": [0.3333333333333333, 0.3333333333333333, 0.33333333333333337],
+        "singleGame": true,
+        "quantileConvention": "linear_type7_marginal",
+        "pathDraws": 3
+      }
+    },
+    {
+      "name": "zero_valued_and_duplicate_draws",
+      "games": [
+        {"gameId": "zero", "draws": [0, 0, 10]}
+      ],
+      "scoreToBeat": 0,
+      "expected": {
+        "pBeats": 0.3333333333333333,
+        "weeklyBest": {"p10": 0.0, "p25": 0.0, "p50": 0.0, "p75": 5.0, "p90": 8.0},
+        "support": [0.0, 10.0],
+        "cdf": [0.6666666666666666, 1.0],
+        "singleGame": true,
+        "quantileConvention": "linear_type7_marginal"
+      }
+    },
+    {
+      "name": "single_game_single_week_inherits_marginal",
+      "games": [
+        {"gameId": "single", "draws": [10, 20, 20, 30]}
+      ],
+      "scoreToBeat": 20,
+      "expected": {
+        "pBeats": 0.25,
+        "weeklyBest": {"p10": 13.0, "p25": 17.5, "p50": 20.0, "p75": 22.5, "p90": 27.0},
+        "support": [10.0, 20.0, 30.0],
+        "cdf": [0.25, 0.75, 1.0],
+        "pmf": [0.25, 0.5, 0.25],
+        "singleGame": true,
+        "quantileConvention": "linear_type7_marginal",
+        "pathDraws": 4
+      }
+    },
+    {
+      "name": "no_usable_games_null",
+      "games": [],
+      "scoreToBeat": 20,
+      "expected": {
+        "pBeats": null,
+        "weeklyBest": null,
+        "pathModelVersion": "weekly-lockin-independent-2",
+        "pathDraws": 0,
+        "singleGame": false
+      }
+    },
+    {
+      "name": "many_games_log_product_stability",
+      "games": [
+        {"gameId": "g0000", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
+        {"gameId": "g0001", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
+        {"gameId": "g0002", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
+        {"gameId": "g0003", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
+        {"gameId": "g0004", "draws": [0, 0, 0, 0, 0, 0, 0, 0, 0, 1]}
+      ],
+      "scoreToBeat": 0,
+      "expected": {
+        "pBeats": 0.40951,
+        "formula": "1 - 0.9^5 = 0.40951",
+        "pathModelVersion": "weekly-lockin-independent-2",
+        "pathDraws": 0
+      },
+      "note": "Scaling to 50 or more games uses the same stable log-product path."
+    }
+  ],
+  "legacySavedDecisionDistinction": {
+    "savedPathModelVersion": "weekly-lockin-independent-1",
+    "savedProbability": 0.5,
+    "newExactComparisonProbability": 0.625,
+    "gradedProbabilityMustEqualSaved": 0.5,
+    "gradedProbabilitySource": "saved_decision_odds",
+    "note": "A legacy Monte Carlo decision is graded with its immutable saved probability/path version; new comparisons and decisions use the exact probability and weekly-lockin-independent-2."
+  }
+}

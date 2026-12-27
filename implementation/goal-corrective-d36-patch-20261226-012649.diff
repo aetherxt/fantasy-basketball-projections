@@ -1,0 +1,2332 @@
+--- a/fantasy_projections/model.py
++++ b/fantasy_projections/model.py
+@@ -938,9 +938,34 @@
+                 availability["ambiguous"] = True
+             if raw_status in (None, "") or not str(raw_status).strip():
+                 availability["statusRaw"] = raw_status
++        # Additive source/authority provenance for every selected live
++        # availability record (Sleeper primary or official PDF secondary).
++        status_source = (
++            availability.get("statusSource")
++            or availability.get("source")
++            or "UNKNOWN")
++        availability.setdefault("statusSource", status_source)
++        availability.setdefault("source", status_source)
++        availability.setdefault(
++            "statusRaw",
++            injury.get("rawStatus", raw_status))
++        availability.setdefault(
++            "observedAt",
++            injury.get("observedAt")
++            or injury.get("statusPublishedAt")
++            or injury.get("publishedAt"))
++        availability.setdefault(
++            "conflict", bool(injury.get("conflict")))
+     else:
+         status = "unknown"
+-        availability = {"status": "unknown"}
++        availability = {
++            "status": "unknown",
++            "statusSource": "UNKNOWN",
++            "source": "UNKNOWN",
++            "statusRaw": None,
++            "observedAt": None,
++            "conflict": False,
++        }
+     score_version = scoring_version(weights)
+     base = {"playerId": player["id"], "gameId": game["id"], "week": game["week"], "date": game["date"],
+             "opponent": game["away"] if player["team"] == game["home"] else game["home"],
+--- a/fantasy_projections/replay_origin.py
++++ b/fantasy_projections/replay_origin.py
+@@ -6581,6 +6581,30 @@
+             provenance["injuryCleared"] = bool(injury.get("cleared"))
+         else:
+             provenance["injury"] = "unknown"
++    if isinstance(injury, dict):
++        provenance["injurySource"] = (
++            injury.get("statusSource") or injury.get("source") or "UNKNOWN")
++        provenance["injuryAuthority"] = (
++            injury.get("sourceAuthority") or provenance["injurySource"])
++        provenance["injuryRawStatus"] = (
++            injury.get("statusRaw", injury.get("rawStatus",
++                                               injury.get("status"))))
++        provenance["injuryObservedAt"] = (
++            injury.get("observedAt") or injury.get("statusPublishedAt")
++            or injury.get("publishedAt"))
++        provenance["injuryConflict"] = bool(injury.get("conflict"))
++        if "pdfComparison" in injury:
++            provenance["injuryPdfComparison"] = injury.get("pdfComparison")
++        if injury.get("ambiguous"):
++            provenance["injuryAmbiguous"] = True
++        if injury.get("cleared"):
++            provenance["injuryCleared"] = True
++    else:
++        provenance["injurySource"] = "UNKNOWN"
++        provenance["injuryAuthority"] = None
++        provenance["injuryRawStatus"] = None
++        provenance["injuryObservedAt"] = None
++        provenance["injuryConflict"] = False
+     if trace is not None:
+         trace.update(provenance)
+     if internal is not None:
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -245,6 +245,7 @@
+     migrate_lock_in(db)
+     from .injury_report_history import migrate as _migrate_injury_report_history
+     _migrate_injury_report_history(db)
++    migrate_sleeper_injury_snapshots(db)
+     from .retention import ensure_schema as _ensure_retention_schema
+     _ensure_retention_schema(db)
+     from .advanced_stats import ensure_schema as _ensure_advanced_schema
+@@ -379,6 +380,453 @@
+     for key, value in second.items():
+         if key not in merged or ts(value["statusPublishedAt"]) >= ts(merged[key]["statusPublishedAt"]):
+             merged[key] = value
++    return merged
++
++
++SLEEPER_INJURY_SOURCE = sources.SLEEPER_INJURY_SOURCE
++SLEEPER_INJURY_SNAPSHOT_TABLE = "sleeper_injury_snapshots"
++SLEEPER_AUTHORITY = "SLEEPER_LIVE_PLAYER_DIRECTORY"
++NBA_INJURY_AUTHORITY = "NBA_OFFICIAL_INJURY_REPORT"
++
++
++def migrate_sleeper_injury_snapshots(db):
++    """Idempotently create the source-tagged Sleeper snapshot store."""
++    db.executescript(f"""
++      CREATE TABLE IF NOT EXISTS {SLEEPER_INJURY_SNAPSHOT_TABLE} (
++        league TEXT NOT NULL,
++        roster TEXT NOT NULL,
++        observed_at TEXT NOT NULL,
++        source TEXT NOT NULL,
++        payload_sha256 TEXT NOT NULL,
++        snapshot_id TEXT NOT NULL,
++        body BLOB NOT NULL,
++        recorded_at TEXT NOT NULL,
++        PRIMARY KEY(league, roster, observed_at, payload_sha256)
++      ) WITHOUT ROWID;
++      CREATE INDEX IF NOT EXISTS sleeper_injury_snapshots_observed
++        ON {SLEEPER_INJURY_SNAPSHOT_TABLE}(league, roster, observed_at);
++    """)
++
++
++def _sleeper_snapshot_identity(league, roster, observed_at, payload_sha256):
++    raw = "|".join([
++        str(league), str(roster), str(observed_at), str(payload_sha256),
++    ])
++    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
++
++
++def _persist_sleeper_injury_snapshot(db, *, league, roster, observed_at,
++                                     adapter, rows, recorded_at):
++    """Append one compact source-tagged Sleeper observation idempotently.
++
++    The observation identity is (league, roster, observedAt, payload hash).
++    An identical repeat is a no-op; a changed payload at the same instant or a
++    later observation appends a new row without rewriting earlier rows.
++    """
++    payload_sha = adapter.get("payloadSha256")
++    snapshot_id = _sleeper_snapshot_identity(
++        league, roster, observed_at, payload_sha)
++    compact_rows = []
++    for row in sorted(rows or (), key=lambda item: (
++            str(item.get("gameId")), str(item.get("playerId")))):
++        compact_rows.append({
++            "gameId": row.get("gameId"),
++            "playerId": row.get("playerId"),
++            "sleeperId": row.get("sleeperId"),
++            "team": row.get("team"),
++            "status": row.get("status"),
++            "statusRaw": row.get("statusRaw"),
++            "gating": bool(row.get("gating")),
++            "injury_body_part": row.get("injuryBodyPart"),
++            "injury_notes": row.get("injuryNotes"),
++            "injury_start_date": row.get("injuryStartDate"),
++            "practice_participation": row.get("practiceParticipation"),
++            "practice_description": row.get("practiceDescription"),
++            "newsUpdated": row.get("newsUpdated"),
++            "depthChartOrder": row.get("depthChartOrder"),
++            "depthChartPosition": row.get("depthChartPosition"),
++            "observedAt": row.get("observedAt"),
++            "source": SLEEPER_INJURY_SOURCE,
++        })
++    body = {
++        "schemaVersion": sources.SLEEPER_INJURY_SNAPSHOT_SCHEMA_VERSION,
++        "source": SLEEPER_INJURY_SOURCE,
++        "leagueId": str(league),
++        "rosterId": str(roster),
++        "observedAt": str(observed_at),
++        "payloadSha256": payload_sha,
++        "playersSha256": adapter.get("playersSha256"),
++        "snapshotId": snapshot_id,
++        "rows": compact_rows,
++        "diagnostics": adapter.get("diagnostics") or {},
++    }
++    packed = pack(body)
++    with _savepoint(db, "d36_sleeper_injury_snapshot"):
++        existing = db.execute(
++            f"""SELECT snapshot_id FROM {SLEEPER_INJURY_SNAPSHOT_TABLE}
++                WHERE league=? AND roster=? AND observed_at=?
++                  AND payload_sha256=?""",
++            (str(league), str(roster), str(observed_at), str(payload_sha))
++        ).fetchone()
++        inserted = existing is None
++        if inserted:
++            db.execute(
++                f"""INSERT INTO {SLEEPER_INJURY_SNAPSHOT_TABLE}
++                    (league, roster, observed_at, source, payload_sha256,
++                     snapshot_id, body, recorded_at)
++                    VALUES (?,?,?,?,?,?,?,?)""",
++                (str(league), str(roster), str(observed_at),
++                 SLEEPER_INJURY_SOURCE, str(payload_sha), snapshot_id,
++                 packed, str(recorded_at)))
++    return {
++        "source": SLEEPER_INJURY_SOURCE,
++        "persisted": True,
++        "inserted": bool(inserted),
++        "idempotentRepeat": not inserted,
++        "snapshotId": snapshot_id,
++        "payloadSha256": payload_sha,
++        "playersSha256": adapter.get("playersSha256"),
++        "observedAt": str(observed_at),
++        "rowsStored": len(compact_rows),
++        "liveOnly": False,
++        "liveOnlyReason": None,
++    }
++
++
++def sleeper_injury_snapshots(db, *, league=None, roster=None, as_of=None,
++                             snapshot_id=None):
++    """Read-only inspection of source-tagged Sleeper injury snapshots.
++
++    Never migrates, fetches or writes; older databases without the table
++    return an empty list.
++    """
++    clauses = []
++    args = []
++    if league is not None:
++        clauses.append("league=?")
++        args.append(str(league))
++    if roster is not None:
++        clauses.append("roster=?")
++        args.append(str(roster))
++    if snapshot_id is not None:
++        clauses.append("snapshot_id=?")
++        args.append(str(snapshot_id))
++    where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
++    try:
++        rows = db.execute(
++            f"""SELECT league, roster, observed_at, source, payload_sha256,
++                       snapshot_id, body, recorded_at
++                FROM {SLEEPER_INJURY_SNAPSHOT_TABLE} {where}
++                ORDER BY observed_at, snapshot_id""", args).fetchall()
++    except sqlite3.Error:
++        return []
++    result = []
++    limit = None
++    if as_of is not None:
++        try:
++            limit = ts(as_of)
++        except (TypeError, ValueError):
++            limit = None
++    parsed_rows = []
++    for row in rows:
++        try:
++            observed = ts(row[2])
++        except (TypeError, ValueError):
++            observed = None
++        if limit is not None:
++            if observed is None or observed > limit:
++                continue
++        parsed_rows.append((observed, row))
++    parsed_rows.sort(key=lambda item: (
++        item[0] or datetime.min.replace(tzinfo=timezone.utc),
++        str(item[1][2]), str(item[1][5])))
++    for _, row in parsed_rows:
++        result.append({
++            "league": row[0], "roster": row[1], "observedAt": row[2],
++            "source": row[3], "payloadSha256": row[4],
++            "snapshotId": row[5], "body": unpack(row[6]),
++            "recordedAt": row[7],
++        })
++    return result
++
++
++def _sleeper_primary_unavailable(status, reason, *, observed_at=None,
++                                 refresh_cutoff=None):
++    return {
++        "schemaVersion": sources.SLEEPER_INJURY_SCHEMA_VERSION,
++        "source": SLEEPER_INJURY_SOURCE,
++        "fresh": False,
++        "status": status,
++        "usable": False,
++        "available": False,
++        "reason": reason,
++        "observedAt": observed_at,
++        "refreshCutoff": refresh_cutoff,
++        "payloadSha256": None,
++        "playersSha256": None,
++        "playerCount": 0,
++        "matchedPlayerCount": 0,
++        "players": {},
++        "entries": [],
++        "diagnostics": {"fresh": False, "reason": reason},
++    }
++
++
++def _game_team_side(game, team, team_id=None):
++    """Return the verified home/away side for a team, or a conflict reason."""
++    home = game.get("home")
++    away = game.get("away")
++    team = str(team) if team is not None else ""
++    matches_home = False
++    matches_away = False
++    if home is not None:
++        home_text = str(home)
++        matches_home = (
++            home_text == team
++            or (team_id is not None and home_text == str(team_id)))
++    if away is not None:
++        away_text = str(away)
++        matches_away = (
++            away_text == team
++            or (team_id is not None and away_text == str(team_id)))
++    if matches_home and matches_away:
++        return None, "ambiguous_game_team_side"
++    if matches_home:
++        return "home", None
++    if matches_away:
++        return "away", None
++    return None, "team_not_in_game"
++
++
++def _sleeper_primary_selection(adapter, *, people, team_ids, future_games, now,
++                               known_teams=None):
++    """Associate fresh Sleeper player statuses with each player's next game.
++
++    A team-level Sleeper designation applies only to the player's first
++    unplayed game for its verified current team inside the forecast window.
++    Later games receive no primary entry and remain eligible for PDF secondary
++    or unknown/assumes-playing behavior.
++    """
++    selected = {}
++    excluded = []
++    counts = {"eligiblePlayers": 0, "selected": 0, "excluded": 0}
++    usable = bool(adapter.get("usable"))
++    if usable:
++        for entry in adapter.get("entries") or ():
++            if not isinstance(entry, dict) or entry.get("primaryUsable"):
++                continue
++            reason = entry.get("reason") or "primary_unusable"
++            if (reason == "payload_missing_injury_status_field"
++                    or (reason == "missing_injury_status_field"
++                        and entry.get("injury_status") in (None, ""))):
++                continue
++            counts["excluded"] += 1
++            excluded.append({
++                "playerId": entry.get("playerId"),
++                "sleeperId": entry.get("sleeperId"),
++                "team": entry.get("team"),
++                "rawStatus": entry.get("injury_status"),
++                "reason": reason,
++                "diagnostics": list(entry.get("diagnostics") or []),
++            })
++        known = set(known_teams) if known_teams is not None else set(
++            team_ids or {})
++        ordered_games = sorted(
++            future_games or (),
++            key=lambda game: (
++                str(game.get("tipoff") or ""),
++                str(game.get("id") or game.get("gameId") or "")))
++        now_dt = ts(now) if not isinstance(now, datetime) else now
++        for pid, row in sorted((adapter.get("players") or {}).items()):
++            if not row.get("primaryUsable"):
++                counts["excluded"] += 1
++                excluded.append({
++                    "playerId": pid, "sleeperId": row.get("sleeperId"),
++                    "team": row.get("team"),
++                    "rawStatus": row.get("injury_status"),
++                    "reason": row.get("reason") or "primary_unusable",
++                })
++                continue
++            person = (people or {}).get(pid) or {}
++            team = row.get("team") or person.get("team")
++            person_team = person.get("team")
++            if (not person or not team or not person_team
++                    or str(team) != str(person_team)):
++                counts["excluded"] += 1
++                excluded.append({
++                    "playerId": pid, "sleeperId": row.get("sleeperId"),
++                    "team": team, "rawStatus": row.get("injury_status"),
++                    "reason": "team_mapping_mismatch",
++                })
++                continue
++            team_id = (team_ids or {}).get(team)
++            if team_id is None or (known and team not in known):
++                counts["excluded"] += 1
++                excluded.append({
++                    "playerId": pid, "sleeperId": row.get("sleeperId"),
++                    "team": team, "rawStatus": row.get("injury_status"),
++                    "reason": "unverified_team_identity",
++                })
++                continue
++            counts["eligiblePlayers"] += 1
++            next_game = None
++            conflict_reason = None
++            saw_team_game = False
++            for game in ordered_games:
++                if int(game.get("status") or 0) != 1:
++                    continue
++                side, issue = _game_team_side(game, team, team_id)
++                if issue == "ambiguous_game_team_side":
++                    conflict_reason = issue
++                    continue
++                if side is None:
++                    continue
++                saw_team_game = True
++                tipoff_raw = game.get("tipoff") or game.get("verifiedTipoff")
++                if not tipoff_raw:
++                    continue
++                try:
++                    tipoff = ts(tipoff_raw)
++                except (TypeError, ValueError):
++                    continue
++                if tipoff <= now_dt:
++                    continue
++                next_game = (game, side)
++                break
++            if next_game is None:
++                counts["excluded"] += 1
++                excluded.append({
++                    "playerId": pid, "sleeperId": row.get("sleeperId"),
++                    "team": team, "rawStatus": row.get("injury_status"),
++                    "reason": (conflict_reason or
++                               ("no_upcoming_game_for_team" if not saw_team_game
++                                else "no_unplayed_game_after_observation")),
++                })
++                continue
++            game, side = next_game
++            opponent = (game.get("away") if side == "home"
++                        else game.get("home"))
++            record = {
++                "status": row.get("normalizedStatus"),
++                "statusRaw": row.get("injury_status"),
++                "statusSource": SLEEPER_INJURY_SOURCE,
++                "source": SLEEPER_INJURY_SOURCE,
++                "sourceAuthority": SLEEPER_AUTHORITY,
++                "officialEditionAuthority": False,
++                "primary": True,
++                "gating": bool(row.get("gating")),
++                "gatingBucket": ("gating" if row.get("gating")
++                                 else "non_gating"),
++                "observedAt": adapter.get("observedAt"),
++                "newsUpdated": row.get("newsUpdated"),
++                "newsUpdatedStatus": row.get("newsUpdatedStatus"),
++                "injuryBodyPart": row.get("injury_body_part"),
++                "injuryNotes": row.get("injury_notes"),
++                "injuryStartDate": row.get("injury_start_date"),
++                "practiceParticipation": row.get("practice_participation"),
++                "practiceDescription": row.get("practice_description"),
++                "depthChartOrder": row.get("depth_chart_order"),
++                "depthChartPosition": row.get("depth_chart_position"),
++                "sleeperId": row.get("sleeperId"),
++                "playerId": pid,
++                "gameId": str(game.get("id") or game.get("gameId")),
++                "team": team,
++                "teamId": str(team_id),
++                "opponent": opponent,
++                "date": game.get("date"),
++                "tipoff": game.get("tipoff") or game.get("verifiedTipoff"),
++                "diagnostics": list(row.get("diagnostics") or []),
++            }
++            selected[(record["gameId"], str(pid))] = record
++            counts["selected"] += 1
++    diagnostics = {
++        "source": SLEEPER_INJURY_SOURCE,
++        "available": usable,
++        "usable": usable,
++        "status": adapter.get("status"),
++        "reason": adapter.get("reason"),
++        "observedAt": adapter.get("observedAt"),
++        "payloadSha256": adapter.get("payloadSha256"),
++        "playersSha256": adapter.get("playersSha256"),
++        "counts": counts,
++        "adapter": adapter.get("diagnostics") or {},
++        "excluded": sorted(
++            excluded,
++            key=lambda item: (str(item.get("playerId")),
++                              str(item.get("sleeperId")),
++                              str(item.get("reason")))),
++    }
++    return {"selected": selected, "diagnostics": diagnostics}
++
++
++def _injury_gating_bucket(status, ambiguous=False):
++    if ambiguous:
++        return "ambiguous"
++    if status in (None, ""):
++        return "non_gating"
++    token = str(status).strip().casefold()
++    if token in {"out", "doubtful"}:
++        return "gating"
++    if token in {"gtd", "dtd", "questionable", "probable", "available",
++                 "not_listed", "no_designation", "unknown"}:
++        return "non_gating"
++    return "ambiguous"
++
++
++def _sleeper_pdf_comparison(sleeper_row, pdf_row, *, pdf_available):
++    """Compare Sleeper primary with the secondary official PDF selection."""
++    sleeper_bucket = sleeper_row.get("gatingBucket") or (
++        "gating" if sleeper_row.get("gating") else "non_gating")
++    sleeper_raw = sleeper_row.get("statusRaw")
++    if pdf_row is None:
++        if not pdf_available:
++            return {
++                "comparison": "secondary_unavailable",
++                "conflict": False,
++                "sleeperBucket": sleeper_bucket,
++                "pdfBucket": None,
++                "sleeperRawStatus": sleeper_raw,
++                "pdfRawStatus": None,
++                "pdfStatusSource": None,
++            }
++        pdf_bucket = "non_gating"
++        pdf_raw = None
++        pdf_source = None
++    else:
++        pdf_raw = pdf_row.get("status")
++        pdf_source = pdf_row.get("statusSource") or "NBA_INJURY_REPORT"
++        pdf_bucket = _injury_gating_bucket(
++            pdf_row.get("status"), bool(pdf_row.get("ambiguous")))
++        if pdf_row.get("ambiguous") or pdf_row.get("status") in (None, ""):
++            pdf_bucket = "ambiguous"
++    conflict = bool(pdf_bucket != sleeper_bucket)
++    return {
++        "comparison": "conflict" if conflict else "agrees",
++        "conflict": conflict,
++        "sleeperBucket": sleeper_bucket,
++        "pdfBucket": pdf_bucket,
++        "sleeperRawStatus": sleeper_raw,
++        "pdfRawStatus": pdf_raw,
++        "pdfStatusSource": pdf_source,
++    }
++
++
++def _sleeper_selected_row_with_comparison(row, comparison, persistence):
++    merged = dict(row)
++    merged.update({
++        "pdfComparison": comparison["comparison"],
++        "conflict": bool(comparison["conflict"]),
++        "pdfStatusRaw": comparison["pdfRawStatus"],
++        "pdfStatusSource": comparison["pdfStatusSource"],
++        "pdfGatingBucket": comparison["pdfBucket"],
++        "sleeperGatingBucket": comparison["sleeperBucket"],
++        "snapshotId": persistence.get("snapshotId"),
++        "liveOnly": bool(persistence.get("liveOnly")) if persistence else False,
++        "snapshotPersistence": (
++            "live_only" if persistence and persistence.get("liveOnly")
++            else ("persisted" if persistence and persistence.get("persisted")
++                  else "unavailable")),
++    })
+     return merged
+ 
+ 
+@@ -1918,8 +2366,28 @@
+         person["nbaTeamId"] = team_ids.get(person.get("team"))
+     lookup = {player: people[nba] for player, nba in by_sleeper.items() if nba in people}
+ 
+-    saved = _get(db, "future_injuries") or []
++    window = [g for g in games if g["week"] in set(forecast_weeks)]
++    future_games = [g for g in window if g["status"] == 1 and ts(g["tipoff"]) > now]
++    future = defaultdict(list)
++    for g in future_games:
++        future[g["home"]].append(g)
++        future[g["away"]].append(g)
++    future_ids = {g["id"] for g in future_games}
++
++    saved_raw = _get(db, "future_injuries") or []
++    saved = []
++    for entry in saved_raw:
++        # Source-tagged Sleeper live rows from an earlier refresh are never
++        # merged into the official PDF/durable injury path.  Legacy untagged
++        # rows remain official PDF cache rows.
++        if (isinstance(entry, (list, tuple)) and len(entry) >= 3
++                and isinstance(entry[2], dict)
++                and str(entry[2].get("statusSource") or "")
++                == SLEEPER_INJURY_SOURCE):
++            continue
++        saved.append(entry)
+     injuries = _latest_reports({(g, p): i for g, p, i in saved}, reports)
++    pdf_secondary_available = False
+     if pdf is not None or not offline:
+         try:
+             (report_time, official, submitted,
+@@ -1952,6 +2420,7 @@
+                 diagnostics,
+                 status=("archived" if reports else "unavailable"),
+                 error=str(error))
++            pdf_secondary_available = bool(injuries)
+         else:
+             if report_time > now:
+                 outcome = _injury_ingest_outcome(db, report_edition, now)
+@@ -1976,6 +2445,7 @@
+                     diagnostics,
+                     status=("archived" if reports else "unavailable"),
+                     error="Injury report is newer than the refresh cutoff")
++                pdf_secondary_available = bool(injuries)
+             else:
+                 outcome = _injury_ingest_outcome(db, report_edition, now)
+                 outcome = _injury_outcome_identity(outcome, report_edition, now)
+@@ -2022,6 +2492,8 @@
+                             "statusSource": "NBA_INJURY_REPORT",
+                             "statusPublishedAt": published_text}
+                 injuries = _latest_reports(injuries, official)
++                pdf_secondary_available = bool(
++                    canonical is not None or injuries)
+                 conflict_note = None
+                 if canonical is None and disposition == "conflict":
+                     conflict_note = (
+@@ -2122,19 +2594,188 @@
+             live_map=injuries, match_live=True)
+         source_status["injuries"] = _injury_source_entry(
+             diagnostics, status=offline_status, rows=len(injuries))
+-
+-    window = [g for g in games if g["week"] in set(forecast_weeks)]
+-    future_games = [g for g in window if g["status"] == 1 and ts(g["tipoff"]) > now]
+-    future = defaultdict(list)
+-    for g in future_games:
+-        future[g["home"]].append(g)
+-        future[g["away"]].append(g)
+-    future_ids = {g["id"] for g in future_games}
+-    injuries = {key: injury for key, injury in injuries.items()
+-                if key[0] in future_ids
+-                and injury.get("statusPublishedAt") is not None
+-                and ts(injury["statusPublishedAt"]) <= now}
+-    _put(db, "future_injuries", [(g, p, i) for (g, p), i in injuries.items()])
++        pdf_secondary_available = bool(
++            injuries
++            or outcome.get("disposition") in ("accepted", "duplicate", "conflict")
++            or outcome.get("durableEditionStored"))
++
++    # D36 primary/secondary live availability selection.  A fresh verified
++    # Sleeper directory decides the online live gate; the official PDF path
++    # remains fetched, parsed, durably ingested and used as secondary
++    # verification/fallback.  Offline refresh and strict historical replay
++    # never read a Sleeper observation as an official/historical fact.
++    sleeper_fresh = (
++        not offline
++        and source_status.get("sleeper", {}).get("status") == "ok")
++    if sleeper_fresh:
++        try:
++            sleeper_adapter = sources.sleeper_injuries(
++                directory, people, by_sleeper, observed_at=now,
++                refresh_cutoff=now, fresh=True)
++        except Exception as error:
++            sleeper_adapter = _sleeper_primary_unavailable(
++                "unavailable_adapter_error",
++                f"{type(error).__name__}: {error}",
++                observed_at=issued, refresh_cutoff=issued)
++    elif offline:
++        sleeper_adapter = _sleeper_primary_unavailable(
++            "unavailable_offline",
++            "offline_refresh_has_no_fresh_sleeper_observation",
++            refresh_cutoff=issued)
++    elif source_status.get("sleeper", {}).get("status") == "stale":
++        sleeper_adapter = _sleeper_primary_unavailable(
++            "unavailable_stale_cached_directory",
++            "cached_sleeper_directory_is_not_a_fresh_observation",
++            refresh_cutoff=issued)
++    else:
++        sleeper_adapter = _sleeper_primary_unavailable(
++            f"unavailable_{source_status.get('sleeper', {}).get('status') or 'unknown'}",
++            "no_fresh_sleeper_observation", refresh_cutoff=issued)
++    sleeper_selection = _sleeper_primary_selection(
++        sleeper_adapter, people=people, team_ids=team_ids,
++        future_games=future_games, now=now, known_teams=set(team_ids))
++    sleeper_selected = sleeper_selection["selected"]
++    primary_diag = dict(sleeper_selection["diagnostics"])
++    base_persistence = {
++        "source": SLEEPER_INJURY_SOURCE,
++        "persisted": False,
++        "inserted": False,
++        "idempotentRepeat": False,
++        "snapshotId": _sleeper_snapshot_identity(
++            league, roster, issued, sleeper_adapter.get("payloadSha256")),
++        "payloadSha256": sleeper_adapter.get("payloadSha256"),
++        "playersSha256": sleeper_adapter.get("playersSha256"),
++        "observedAt": sleeper_adapter.get("observedAt"),
++        "rowsStored": 0,
++        "liveOnly": False,
++        "liveOnlyReason": None,
++        "skipped": True,
++    }
++    persistence = base_persistence
++    if sleeper_fresh and sleeper_adapter.get("usable"):
++        try:
++            persistence = _persist_sleeper_injury_snapshot(
++                db, league=league, roster=roster,
++                observed_at=sleeper_adapter.get("observedAt"),
++                adapter=sleeper_adapter,
++                rows=sleeper_selected.values(),
++                recorded_at=issued)
++        except Exception as error:
++            persistence = {
++                **base_persistence,
++                "persisted": False,
++                "skipped": False,
++                "liveOnly": True,
++                "liveOnlyReason": "snapshot_persistence_failed",
++                "rowsStored": 0,
++                "error": str(error),
++                "errorType": type(error).__name__,
++            }
++    else:
++        persistence = {
++            **base_persistence,
++            "skipped": True,
++            "liveOnlyReason": (sleeper_adapter.get("reason")
++                               or sleeper_adapter.get("status")),
++        }
++    primary_diag["persistence"] = {
++        key: persistence.get(key) for key in (
++            "source", "persisted",
++            "snapshotId", "payloadSha256", "playersSha256", "observedAt",
++            "rowsStored", "liveOnly", "liveOnlyReason", "skipped",
++            "error", "errorType")
++        if key in persistence and (
++            persistence.get(key) is not None
++            or key in ("persisted", "liveOnly", "skipped"))
++    }
++    primary_diag["selectedCount"] = len(sleeper_selected)
++    primary_diag["selectedGatingCount"] = sum(
++        1 for row in sleeper_selected.values() if row.get("gating"))
++
++    pdf_filtered = {
++        key: injury for key, injury in injuries.items()
++        if key[0] in future_ids
++        and injury.get("statusPublishedAt") is not None
++        and ts(injury["statusPublishedAt"]) <= now}
++    selected_injuries = {
++        key: dict(value) for key, value in pdf_filtered.items()}
++    comparisons = []
++    for key, row in sorted(sleeper_selected.items()):
++        pdf_row = pdf_filtered.get(key)
++        comparison = _sleeper_pdf_comparison(
++            row, pdf_row, pdf_available=pdf_secondary_available)
++        merged = _sleeper_selected_row_with_comparison(
++            row, comparison, persistence)
++        selected_injuries[key] = merged
++        comparisons.append({
++            "gameId": key[0], "playerId": key[1],
++            "sleeperId": row.get("sleeperId"),
++            "comparison": comparison["comparison"],
++            "conflict": bool(comparison["conflict"]),
++            "sleeperStatus": row.get("status"),
++            "sleeperRawStatus": comparison["sleeperRawStatus"],
++            "sleeperGatingBucket": comparison["sleeperBucket"],
++            "pdfStatus": (pdf_row.get("status") if pdf_row else None),
++            "pdfRawStatus": comparison["pdfRawStatus"],
++            "pdfStatusSource": comparison["pdfStatusSource"],
++            "pdfGatingBucket": comparison["pdfBucket"],
++            "selectedSource": SLEEPER_INJURY_SOURCE,
++        })
++    for key, value in list(selected_injuries.items()):
++        if value.get("statusSource") == SLEEPER_INJURY_SOURCE:
++            continue
++        value.setdefault("statusRaw", value.get("status"))
++        value.setdefault("source",
++                         value.get("statusSource") or "NBA_INJURY_REPORT")
++        value.setdefault("observedAt",
++                         value.get("statusPublishedAt")
++                         or value.get("publishedAt"))
++        value.setdefault("conflict", False)
++    entry = source_status.get("injuries")
++    if not isinstance(entry, dict):
++        entry = _source("unavailable")
++        source_status["injuries"] = entry
++    entry["primary"] = primary_diag
++    entry["primarySource"] = SLEEPER_INJURY_SOURCE
++    entry["primaryAvailable"] = bool(sleeper_adapter.get("usable"))
++    entry["primaryStatus"] = sleeper_adapter.get("status")
++    entry["primaryObservedAt"] = sleeper_adapter.get("observedAt")
++    entry["secondary"] = {
++        "source": "NBA_INJURY_REPORT",
++        "available": bool(pdf_secondary_available),
++        "fetchStatus": entry.get("status"),
++        "selectedRows": len(pdf_filtered),
++        "historyDisposition": entry.get("historyDisposition"),
++        "historicalEvidenceVerified": entry.get("historicalEvidenceVerified"),
++        "liveOnly": bool((entry.get("history") or {}).get("liveOnly")),
++    }
++    entry["comparisons"] = comparisons
++    entry["comparisonCounts"] = {
++        "agrees": sum(1 for item in comparisons
++                      if item["comparison"] == "agrees"),
++        "conflict": sum(1 for item in comparisons
++                        if item["comparison"] == "conflict"),
++        "secondaryUnavailable": sum(
++            1 for item in comparisons
++            if item["comparison"] == "secondary_unavailable"),
++    }
++    entry["sleeper"] = {
++        "source": SLEEPER_INJURY_SOURCE,
++        "available": bool(sleeper_adapter.get("usable")),
++        "status": sleeper_adapter.get("status"),
++        "observedAt": sleeper_adapter.get("observedAt"),
++        "payloadSha256": sleeper_adapter.get("payloadSha256"),
++        "selectedCount": len(sleeper_selected),
++        "persisted": bool(persistence.get("persisted")),
++        "liveOnly": bool(persistence.get("liveOnly")),
++        "snapshotId": persistence.get("snapshotId"),
++    }
++    injuries = selected_injuries
++    _put(db, "future_injuries", (
++        [(g, p, i) for (g, p), i in pdf_filtered.items()]
++        + [(g, p, selected_injuries[(g, p)]) for (g, p) in sorted(
++            sleeper_selected, key=lambda key: (key[0], key[1]))]
++    ))
+     try:
+         old = snapshot(db, league, roster)
+     except LookupError:
+@@ -2583,9 +3224,12 @@
+             forms[str(pid)] = summary
+             form_rows.append((str(pid), issued, summary["formVersion"],
+                               summary["stateVersion"], pack(summary)))
++    directory_map = directory if isinstance(directory, dict) else {}
+     roster_rows = [{"playerId": lookup[key]["id"] if key in lookup else None,
+                     "sleeperId": key,
+-                    "name": directory.get(key, {}).get("full_name"),
++                    "name": ((directory_map.get(key) or {}).get("full_name")
++                             if isinstance(directory_map.get(key), dict)
++                             else None),
+                     "snapshotStarter": key in starters}
+                    for key in roster_players]
+     # Persist a compact copy of the full-week schedule and the team-membership
+--- a/fantasy_projections/sources.py
++++ b/fantasy_projections/sources.py
+@@ -196,7 +196,10 @@
+         with prior.open(newline="") as handle:
+             for row in csv.DictReader(handle):
+                 by_old_id[row["sleeper_player_id"]].add(row["nba_player_id"])
+-    for key, data in sleeper.items():
++    sleeper_items = sleeper.items() if isinstance(sleeper, dict) else ()
++    for key, data in sleeper_items:
++        if not isinstance(data, dict):
++            continue
+         name = data.get("full_name") or " ".join(filter(None, [data.get("first_name"), data.get("last_name")]))
+         matches = by_old_id.get(key) or lookup[norm(name)]
+         if len(matches) != 1:
+@@ -212,6 +215,383 @@
+             person.update(team=None, teamSource=None)
+         person["sleeperId"] = key
+     return people, by_sleeper
++
++
++SLEEPER_INJURY_SOURCE = "SLEEPER"
++SLEEPER_INJURY_SCHEMA_VERSION = "sleeper-injuries-1"
++SLEEPER_INJURY_SNAPSHOT_SCHEMA_VERSION = "sleeper-injury-snapshot-1"
++SLEEPER_GATING_STATUSES = frozenset({"out", "doubtful"})
++SLEEPER_NON_GATING_STATUSES = frozenset(
++    {"gtd", "dtd", "questionable", "probable", "available"})
++SLEEPER_NO_DESIGNATION_STATUS = "no_designation"
++SLEEPER_UNKNOWN_STATUS = "unknown"
++SLEEPER_MISSING_FIELD_STATUS = "missing_field"
++SLEEPER_STATUS_ALIASES = {
++    "out": "out",
++    "doubtful": "doubtful",
++    "gtd": "gtd",
++    "game-time decision": "gtd",
++    "game time decision": "gtd",
++    "dtd": "dtd",
++    "day-to-day": "dtd",
++    "day to day": "dtd",
++    "questionable": "questionable",
++    "probable": "probable",
++    "available": "available",
++}
++
++
++def normalize_sleeper_injury_status(value):
++    """Normalize the raw Sleeper ``injury_status`` value.
++
++    Returns ``(normalized, gating, recognized)``.  Case and whitespace are
++    collapsed explicitly; ``GTD``/``DTD`` never become ``doubtful``/``out`` and
++    injury notes are never consulted.  Non-string or unrecognized nonempty
++    values are ``unknown`` and not primary-usable for gating.
++    """
++    if isinstance(value, str):
++        if not value.strip():
++            return SLEEPER_NO_DESIGNATION_STATUS, False, True
++        token = " ".join(value.strip().casefold().split())
++        normalized = SLEEPER_STATUS_ALIASES.get(token)
++        if normalized is None:
++            return SLEEPER_UNKNOWN_STATUS, False, False
++        return normalized, normalized in SLEEPER_GATING_STATUSES, True
++    if value is None:
++        return SLEEPER_NO_DESIGNATION_STATUS, False, True
++    return SLEEPER_UNKNOWN_STATUS, False, False
++
++
++def _sleeper_news_updated(value):
++    """Convert epoch milliseconds to an aware UTC ISO timestamp when valid."""
++    import math
++    if value is None:
++        return None, "missing"
++    if isinstance(value, bool) or not isinstance(value, (int, float)):
++        return None, "malformed"
++    if not math.isfinite(float(value)):
++        return None, "malformed"
++    try:
++        stamp = datetime.fromtimestamp(float(value) / 1000.0, tz=timezone.utc)
++    except (OSError, OverflowError, ValueError):
++        return None, "malformed"
++    return stamp.isoformat(), None
++
++
++def sleeper_injuries(players, people, by_sleeper, *, observed_at,
++                     refresh_cutoff=None, fresh=True):
++    """Build the source-tagged Sleeper live injury read model.
++
++    The adapter consumes the fresh Sleeper players mapping plus the verified
++    Sleeper-to-NBA player identity produced by :func:`build_identity`.  It never
++    guesses identities by name and never mutates the official PDF/durable
++    injury-report edition history.  Every matched player carries its raw
++    Sleeper fields, normalized gating designation, observation time and an
++    explicit primary-usability reason so callers can fall through to the
++    official PDF secondary path.
++    """
++    raw_observed = observed_at
++    observed_iso = None
++    observed_dt = None
++    if raw_observed is not None:
++        try:
++            observed_dt = _report_published_at(raw_observed)
++            observed_iso = observed_dt.isoformat()
++        except (TypeError, ValueError):
++            observed_dt = None
++    cutoff_iso = None
++    cutoff_dt = None
++    if refresh_cutoff is not None:
++        try:
++            cutoff_dt = _report_published_at(refresh_cutoff)
++            cutoff_iso = cutoff_dt.isoformat()
++        except (TypeError, ValueError):
++            cutoff_dt = None
++            cutoff_iso = str(refresh_cutoff)
++    payload_sha = None
++    try:
++        canonical = json.dumps(
++            players if isinstance(players, dict) else players,
++            sort_keys=True, separators=(",", ":"), ensure_ascii=False,
++            default=str)
++        payload_sha = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
++    except (TypeError, ValueError):
++        payload_sha = None
++    result = {
++        "schemaVersion": SLEEPER_INJURY_SCHEMA_VERSION,
++        "source": SLEEPER_INJURY_SOURCE,
++        "fresh": bool(fresh),
++        "status": "available",
++        "usable": False,
++        "available": False,
++        "reason": None,
++        "observedAt": observed_iso,
++        "refreshCutoff": cutoff_iso,
++        "payloadSha256": payload_sha,
++        "playersSha256": None,
++        "playerCount": 0,
++        "matchedPlayerCount": 0,
++        "players": {},
++        "entries": [],
++        "diagnostics": {},
++    }
++    if not fresh:
++        result.update(status="unavailable_not_fresh", reason="not_fresh_observation")
++        result["diagnostics"] = {"fresh": False, "reason": "not_fresh_observation"}
++        return result
++    if observed_dt is None:
++        result.update(status="unavailable_invalid_observation_time",
++                      reason="invalid_or_missing_observed_at")
++        result["diagnostics"] = {
++            "fresh": True, "reason": "invalid_or_missing_observed_at"}
++        return result
++    if refresh_cutoff is not None and cutoff_dt is None:
++        result.update(status="unavailable_invalid_cutoff",
++                      reason="invalid_refresh_cutoff")
++        result["diagnostics"] = {
++            "fresh": True, "reason": "invalid_refresh_cutoff"}
++        return result
++    if cutoff_dt is not None and observed_dt > cutoff_dt:
++        result.update(status="unavailable_observed_after_cutoff",
++                      reason="observation_after_refresh_cutoff")
++        result["diagnostics"] = {
++            "fresh": True,
++            "reason": "observation_after_refresh_cutoff",
++            "observedAt": observed_iso,
++            "refreshCutoff": cutoff_iso,
++        }
++        return result
++    if not isinstance(players, dict):
++        result.update(status="unavailable_invalid_payload",
++                      reason="players_payload_not_a_mapping")
++        result["diagnostics"] = {
++            "fresh": True, "reason": "players_payload_not_a_mapping",
++            "payloadType": type(players).__name__,
++        }
++        return result
++    people = people if isinstance(people, dict) else {}
++    by_sleeper = by_sleeper if isinstance(by_sleeper, dict) else {}
++    result["playerCount"] = len(players)
++    has_injury_field = any(
++        isinstance(entry, dict) and "injury_status" in entry
++        for entry in players.values())
++    if players and not has_injury_field:
++        result.update(status="unavailable_missing_injury_status_field",
++                      reason="payload_missing_injury_status_field")
++    counts = defaultdict(int)
++    status_counts = defaultdict(int)
++    reason_counts = defaultdict(int)
++    rows_by_nba = defaultdict(list)
++    entries = []
++    matched_count = 0
++    for sleeper_id, entry in players.items():
++        sleeper_key = str(sleeper_id)
++        if not isinstance(entry, dict):
++            counts["malformedEntries"] += 1
++            entries.append({
++                "sleeperId": sleeper_key,
++                "playerId": None,
++                "primaryUsable": False,
++                "reason": "malformed_player_entry",
++                "observedAt": observed_iso,
++                "source": SLEEPER_INJURY_SOURCE,
++            })
++            continue
++        nba_id = by_sleeper.get(sleeper_key)
++        if nba_id not in (None, ""):
++            nba_id = str(nba_id)
++            if nba_id not in people:
++                nba_id = None
++        else:
++            nba_id = None
++        if nba_id is None:
++            # Defensively accept a verified person record carrying the Sleeper
++            # id when callers did not supply the reverse map.
++            for candidate_id, person in people.items():
++                if (isinstance(person, dict)
++                        and str(person.get("sleeperId") or "") == sleeper_key):
++                    nba_id = str(candidate_id)
++                    break
++        if nba_id is None:
++            counts["unmappedPlayers"] += 1
++            reason_counts["unmapped_player"] += 1
++            entries.append({
++                "sleeperId": sleeper_key,
++                "playerId": None,
++                "team": entry.get("team") or entry.get("team_abbr"),
++                "injury_status": entry.get("injury_status"),
++                "status": entry.get("status"),
++                "primaryUsable": False,
++                "reason": "unmapped_player",
++                "observedAt": observed_iso,
++                "source": SLEEPER_INJURY_SOURCE,
++            })
++            continue
++        matched_count += 1
++        person = people.get(nba_id) if isinstance(people.get(nba_id), dict) else {}
++        raw_injury_present = "injury_status" in entry
++        raw_injury = entry.get("injury_status")
++        raw_roster_status = entry.get("status")
++        if raw_injury_present:
++            normalized, gating, recognized = normalize_sleeper_injury_status(
++                raw_injury)
++        else:
++            normalized, gating, recognized = (
++                SLEEPER_MISSING_FIELD_STATUS, False, False)
++        raw_team = entry.get("team")
++        if raw_team in (None, ""):
++            raw_team = entry.get("team_abbr")
++        person_team = person.get("team")
++        team = person_team or raw_team
++        reasons = []
++        if not has_injury_field and players:
++            usable = False
++            reasons.append("payload_missing_injury_status_field")
++        elif not raw_injury_present:
++            usable = False
++            reasons.append("missing_injury_status_field")
++        elif not recognized:
++            usable = False
++            reasons.append(
++                "unknown_injury_status"
++                if raw_injury not in (None, "") else "invalid_injury_status")
++        else:
++            usable = True
++        if not raw_injury_present:
++            primary_status = SLEEPER_MISSING_FIELD_STATUS
++        elif not recognized:
++            primary_status = SLEEPER_UNKNOWN_STATUS
++        else:
++            primary_status = normalized
++        if person_team not in (None, "") and raw_team not in (None, ""):
++            if str(person_team).strip().upper() != str(raw_team).strip().upper():
++                usable = False
++                reasons.append("team_mapping_conflict")
++        if team in (None, ""):
++            usable = False
++            reasons.append("no_team")
++        if entry.get("active") is False:
++            usable = False
++            reasons.append("inactive_or_off_roster")
++        news_iso, news_problem = _sleeper_news_updated(
++            entry.get("news_updated"))
++        if news_problem == "malformed":
++            reasons.append("news_updated_malformed")
++            counts["news_updated_malformed"] += 1
++        elif news_problem == "missing":
++            reasons.append("news_updated_missing")
++            counts["news_updated_missing"] += 1
++        if news_iso is not None and cutoff_dt is not None:
++            try:
++                news_dt = _report_published_at(news_iso)
++            except (TypeError, ValueError):
++                news_dt = None
++            if (news_dt is not None and news_dt > cutoff_dt):
++                usable = False
++                reasons.append("news_updated_after_cutoff")
++        row = {
++            "schemaVersion": SLEEPER_INJURY_SCHEMA_VERSION,
++            "source": SLEEPER_INJURY_SOURCE,
++            "sleeperId": sleeper_key,
++            "playerId": nba_id,
++            "team": team,
++            "teamAbbreviation": team,
++            "teamSource": person.get("teamSource"),
++            "injury_status": raw_injury if raw_injury_present else None,
++            "injuryStatusRaw": raw_injury if raw_injury_present else None,
++            "injuryStatusFieldPresent": raw_injury_present,
++            "status": raw_roster_status,
++            "rosterStatus": raw_roster_status,
++            "normalizedStatus": primary_status,
++            "injuryStatusNormalized": primary_status,
++            "gating": bool(recognized and gating),
++            "primaryUsable": bool(usable),
++            "reason": None if usable else (reasons[0] if reasons else "ineligible"),
++            "diagnostics": list(dict.fromkeys(reasons)),
++            "injury_body_part": entry.get("injury_body_part"),
++            "injury_notes": entry.get("injury_notes"),
++            "injury_start_date": entry.get("injury_start_date"),
++            "practice_participation": entry.get("practice_participation"),
++            "practice_description": entry.get("practice_description"),
++            "news_updated": news_iso,
++            "newsUpdated": news_iso,
++            "newsUpdatedRaw": entry.get("news_updated"),
++            "newsUpdatedStatus": news_problem or "valid",
++            "depth_chart_order": entry.get("depth_chart_order"),
++            "depth_chart_position": entry.get("depth_chart_position"),
++            "depthChartOrder": entry.get("depth_chart_order"),
++            "depthChartPosition": entry.get("depth_chart_position"),
++            "observedAt": observed_iso,
++        }
++        entries.append(row)
++        if primary_status in SLEEPER_GATING_STATUSES:
++            status_counts["gating"] += 1
++        elif primary_status in SLEEPER_NON_GATING_STATUSES:
++            status_counts["nonGating"] += 1
++        elif primary_status == SLEEPER_NO_DESIGNATION_STATUS:
++            status_counts["noDesignation"] += 1
++        elif primary_status == SLEEPER_MISSING_FIELD_STATUS:
++            status_counts["missingField"] += 1
++        else:
++            status_counts["unknown"] += 1
++        if row["reason"]:
++            reason_counts[row["reason"]] += 1
++        if usable:
++            rows_by_nba[nba_id].append(row)
++    mapped_players = {}
++    duplicate_ids = []
++    for nba_id, rows in sorted(rows_by_nba.items()):
++        if len(rows) == 1:
++            mapped_players[nba_id] = rows[0]
++        else:
++            duplicate_ids.append(nba_id)
++            for row in rows:
++                row["primaryUsable"] = False
++                row["reason"] = "ambiguous_sleeper_mapping"
++                row["diagnostics"] = sorted(set(
++                    row.get("diagnostics") or []) | {"ambiguous_sleeper_mapping"})
++                reason_counts["ambiguous_sleeper_mapping"] += 1
++    players_sha = None
++    try:
++        players_canonical = json.dumps(
++            mapped_players, sort_keys=True, separators=(",", ":"),
++            ensure_ascii=False, default=str)
++        players_sha = hashlib.sha256(
++            players_canonical.encode("utf-8")).hexdigest()
++    except (TypeError, ValueError):
++        players_sha = None
++    diagnostics = {
++        "fresh": True,
++        "playerCount": len(players),
++        "matchedPlayerCount": matched_count,
++        "usablePlayerCount": len(mapped_players),
++        "unmappedPlayers": counts.get("unmappedPlayers", 0),
++        "malformedEntries": counts.get("malformedEntries", 0),
++        "ambiguousMappings": sorted(duplicate_ids),
++        "hasInjuryStatusField": bool(has_injury_field),
++        "statusCounts": dict(sorted(status_counts.items())),
++        "reasonCounts": dict(sorted(reason_counts.items())),
++        "newsUpdatedMalformed": counts.get("news_updated_malformed", 0),
++        "newsUpdatedMissing": counts.get("news_updated_missing", 0),
++        "emptyPayload": len(players) == 0,
++    }
++    result.update({
++        "usable": bool(
++            not (players and not has_injury_field)
++            and result["status"] == "available"),
++        "available": bool(
++            not (players and not has_injury_field)
++            and result["status"] == "available"),
++        "matchedPlayerCount": matched_count,
++        "players": mapped_players,
++        "entries": entries,
++        "playersSha256": players_sha,
++        "diagnostics": diagnostics,
++    })
++    if players and not has_injury_field:
++        result["usable"] = False
++        result["available"] = False
++    return result
+ 
+ 
+ @contextmanager
+--- /dev/null
++++ b/fantasy_projections/test_d36_sleeper_injuries.py
+@@ -0,0 +1,1125 @@
++"""D36 Sleeper primary live injury source regression tests.
++
++Synthetic contract-only fixtures: a controlled fresh Sleeper player directory
++and controlled official PDF layouts are injected at the source seams; no
++network access is used.  No real-data coverage is claimed.
++"""
++from __future__ import annotations
++
++import datetime as dt
++import types
++import unittest
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++from . import calibration, replay_origin, service, sources
++
++GAME_ID = "0022600902"
++SECOND_GAME_ID = "0022600903"
++TARGET = "2026-12-11"
++SECOND_TARGET = "2026-12-13"
++NOW = "2026-12-10T18:00:00+00:00"
++TEAM_DEN = "1610612743"
++TEAM_LAL = "1610612747"
++TEAM_BOS = "1610612738"
++VALID_NEWS = 1796920000000  # 2026-12-10T16:26:40+00:00
++
++
++def _row(day, game, player="12345", team=TEAM_DEN, opp=TEAM_LAL):
++    return {
++        "game": game, "date": day, "player": player, "team": team,
++        "opponent": opp, "min": 30.0, "starter": True, "status": "played",
++        "fga": 16, "fgm": 7, "fg3a": 5, "fg3m": 2, "fta": 4, "ftm": 3,
++        "oreb": 1, "dreb": 5, "ast": 4, "stl": 1, "blk": 0, "tov": 2,
++        "pf": 2, "tf": 0, "ff": 0, "pts": 19,
++    }
++
++
++def _schedule(*, include_second=False, second_week=9, first_home="DEN",
++              first_away="LAL"):
++    def game(game_id, date, tipoff, week, status, home, away,
++             home_id, away_id, home_name, away_name):
++        return {
++            "gameId": game_id, "gameDateEst": f"{date}T00:00:00",
++            "gameDateTimeUTC": tipoff, "gameStatus": status,
++            "weekNumber": week,
++            "homeTeam": {"teamId": int(home_id), "teamTricode": home,
++                         "teamCity": home_name.split()[0],
++                         "teamName": " ".join(home_name.split()[1:])},
++            "awayTeam": {"teamId": int(away_id), "teamTricode": away,
++                         "teamCity": away_name.split()[0],
++                         "teamName": " ".join(away_name.split()[1:])},
++        }
++
++    dates = [
++        {"gameDate": "2026-12-05", "games": [game(
++            "0022600901", "2026-12-05", "2026-12-05T00:30:00Z", 8, 3,
++            "DEN", "LAL", TEAM_DEN, TEAM_LAL,
++            "Denver Nuggets", "Los Angeles Lakers")]},
++        {"gameDate": TARGET, "games": [game(
++            GAME_ID, TARGET, "2026-12-11T00:30:00Z", 8, 1,
++            first_home, first_away,
++            TEAM_DEN if first_home == "DEN" else TEAM_LAL,
++            TEAM_DEN if first_away == "DEN" else TEAM_LAL,
++            "Denver Nuggets" if first_home == "DEN" else "Los Angeles Lakers",
++            "Denver Nuggets" if first_away == "DEN" else "Los Angeles Lakers")]},
++    ]
++    if include_second:
++        dates.append({"gameDate": SECOND_TARGET, "games": [game(
++            SECOND_GAME_ID, SECOND_TARGET, "2026-12-13T00:30:00Z",
++            second_week, 1, "DEN", "LAL", TEAM_DEN, TEAM_LAL,
++            "Denver Nuggets", "Los Angeles Lakers")]})
++    return {"leagueSchedule": {
++        "seasonYear": "2026-27", "gameDates": dates}}
++
++
++def _layout(*, status="Out", title="12/10/26 01:00 PM", denver="row"):
++    lines = [
++        "                                         Injury Report: " + title,
++        "Game Date    Game Time    Matchup   Team                        "
++        "Player Name         Current Status   Reason",
++        "12/11/2026   07:00 (ET)   LAL@DEN   Los Angeles Lakers         "
++        "No injuries to report.",
++    ]
++    if denver == "row":
++        lines.append(
++            "                                    Denver Nuggets             "
++            f"Player, Test        {status:<12}     Ankle")
++    elif denver == "no_injuries":
++        lines.append(
++            "                                    Denver Nuggets             "
++            "No injuries to report.")
++    elif denver == "missing":
++        pass
++    else:
++        raise AssertionError(f"unknown denver layout mode {denver!r}")
++    return "\n".join(lines) + "\n"
++
++
++def _directory(injury_status="Out", *, team="DEN", active=True,
++               news_updated=VALID_NEWS, sleeper_id="sleeper1",
++               extra=None, include_field=True):
++    entry = {
++        "full_name": "Test Player", "team": team, "active": active,
++        "status": "ACT", "injury_body_part": "Ankle",
++        "injury_notes": "synthetic note", "injury_start_date": "2026-12-09",
++        "practice_participation": "LP", "practice_description": "limited",
++        "news_updated": news_updated, "depth_chart_order": 1,
++        "depth_chart_position": "PG",
++    }
++    if include_field:
++        entry["injury_status"] = injury_status
++    payload = {sleeper_id: entry}
++    if extra:
++        payload.update(extra)
++    return payload
++
++
++class SleeperInjuryAdapterTest(unittest.TestCase):
++    def _adapter(self, directory, *, names=None, observed_at=NOW,
++                 refresh_cutoff=NOW, fresh=True, people=None,
++                 by_sleeper=None):
++        names = names or {"12345": "Test Player"}
++        if people is None or by_sleeper is None:
++            people, by_sleeper = sources.build_identity(
++                directory if isinstance(directory, dict) else {},
++                names, {}, {TEAM_DEN: "DEN", TEAM_LAL: "LAL",
++                            TEAM_BOS: "BOS"})
++        return sources.sleeper_injuries(
++            directory, people, by_sleeper, observed_at=observed_at,
++            refresh_cutoff=refresh_cutoff, fresh=fresh)
++
++    def test_adapter_returns_full_source_tagged_fields_and_converts_news(self):
++        directory = _directory("  Out  ")
++        people, by_sleeper = sources.build_identity(
++            directory, {"12345": "Test Player"}, {}, {TEAM_DEN: "DEN"})
++        result = sources.sleeper_injuries(
++            directory, people, by_sleeper, observed_at=NOW,
++            refresh_cutoff=NOW)
++        self.assertTrue(result["usable"])
++        self.assertEqual(result["source"], "SLEEPER")
++        self.assertEqual(result["observedAt"],
++                         "2026-12-10T18:00:00+00:00")
++        row = result["players"]["12345"]
++        self.assertEqual(row["sleeperId"], "sleeper1")
++        self.assertEqual(row["playerId"], "12345")
++        self.assertEqual(row["team"], "DEN")
++        self.assertEqual(row["injury_status"], "  Out  ")
++        self.assertEqual(row["injuryStatusRaw"], "  Out  ")
++        self.assertEqual(row["status"], "ACT")
++        self.assertEqual(row["normalizedStatus"], "out")
++        self.assertTrue(row["gating"])
++        self.assertTrue(row["primaryUsable"])
++        self.assertEqual(row["injury_body_part"], "Ankle")
++        self.assertEqual(row["injury_notes"], "synthetic note")
++        self.assertEqual(row["injury_start_date"], "2026-12-09")
++        self.assertEqual(row["practice_participation"], "LP")
++        self.assertEqual(row["practice_description"], "limited")
++        self.assertEqual(row["news_updated"],
++                         "2026-12-10T16:26:40+00:00")
++        self.assertEqual(row["newsUpdated"], row["news_updated"])
++        self.assertEqual(row["depth_chart_order"], 1)
++        self.assertEqual(row["depth_chart_position"], "PG")
++        self.assertEqual(row["observedAt"], NOW)
++        self.assertEqual(result["playerCount"], 1)
++        self.assertEqual(result["matchedPlayerCount"], 1)
++        self.assertIsNotNone(result["payloadSha256"])
++
++    def test_status_normalization_matrix(self):
++        cases = {
++            "Out": ("out", True, True),
++            "Doubtful": ("doubtful", True, True),
++            "  oUt  ": ("out", True, True),
++            "DOUBTFUL": ("doubtful", True, True),
++            "GTD": ("gtd", False, True),
++            "game-time decision": ("gtd", False, True),
++            "DTD": ("dtd", False, True),
++            "day-to-day": ("dtd", False, True),
++            "Questionable": ("questionable", False, True),
++            "Probable": ("probable", False, True),
++            "Available": ("available", False, True),
++            None: ("no_designation", False, True),
++            "   ": ("no_designation", False, True),
++            "Suspended": ("unknown", False, False),
++            "IR": ("unknown", False, False),
++            7: ("unknown", False, False),
++        }
++        for raw, expected in cases.items():
++            with self.subTest(raw=raw):
++                normalized, gating, recognized = (
++                    sources.normalize_sleeper_injury_status(raw))
++                self.assertEqual((normalized, gating, recognized), expected)
++                self.assertNotEqual(normalized, "not_listed")
++
++    def test_present_blank_no_designation_and_missing_field_payload(self):
++        blank = _directory(None)
++        result = self._adapter(blank)
++        row = result["players"]["12345"]
++        self.assertEqual(row["normalizedStatus"], "no_designation")
++        self.assertTrue(row["primaryUsable"])
++        self.assertFalse(row["gating"])
++        self.assertNotEqual(row["status"], "not_listed")
++        missing_entry = _directory(include_field=False)
++        result = self._adapter(missing_entry)
++        self.assertFalse(result["usable"])
++        self.assertEqual(result["status"],
++                         "unavailable_missing_injury_status_field")
++        row = result["entries"][0]
++        self.assertEqual(row["normalizedStatus"], "missing_field")
++        self.assertFalse(row["primaryUsable"])
++        self.assertEqual(row["reason"], "payload_missing_injury_status_field")
++
++    def test_unknown_unmapped_inactive_and_invalid_payloads(self):
++        unmapped = self._adapter(
++            {"other": {"full_name": "Other Player", "team": "DEN",
++                       "active": True, "injury_status": "Out"}},
++            names={"12345": "Test Player"})
++        self.assertEqual(unmapped["entries"][0]["reason"], "unmapped_player")
++        self.assertFalse(unmapped["entries"][0]["primaryUsable"])
++        self.assertEqual(unmapped["diagnostics"]["unmappedPlayers"], 1)
++        inactive = self._adapter(_directory("Out", team=None, active=False))
++        row = inactive["entries"][0]
++        self.assertFalse(row["primaryUsable"])
++        self.assertIn("no_team", row["diagnostics"])
++        self.assertIn("inactive_or_off_roster", row["diagnostics"])
++        unknown = self._adapter(_directory("Suspended"))
++        row = unknown["entries"][0]
++        self.assertEqual(row["normalizedStatus"], "unknown")
++        self.assertFalse(row["primaryUsable"])
++        self.assertEqual(row["reason"], "unknown_injury_status")
++        not_mapping = self._adapter(["not", "a", "mapping"])
++        self.assertFalse(not_mapping["usable"])
++        self.assertEqual(not_mapping["status"], "unavailable_invalid_payload")
++        empty = self._adapter({})
++        self.assertTrue(empty["usable"])
++        self.assertEqual(empty["players"], {})
++        self.assertTrue(empty["diagnostics"]["emptyPayload"])
++
++    def test_news_updated_and_observation_freshness_rules(self):
++        missing_news = _directory("Out", news_updated=None)
++        result = self._adapter(missing_news)
++        self.assertTrue(result["players"]["12345"]["primaryUsable"])
++        self.assertEqual(result["players"]["12345"]["newsUpdatedStatus"],
++                         "missing")
++        self.assertEqual(result["diagnostics"]["newsUpdatedMissing"], 1)
++        malformed_news = _directory("Out", news_updated="not-a-timestamp")
++        result = self._adapter(malformed_news)
++        row = result["players"]["12345"]
++        self.assertTrue(row["primaryUsable"])
++        self.assertEqual(row["newsUpdatedStatus"], "malformed")
++        self.assertIsNone(row["news_updated"])
++        self.assertEqual(result["diagnostics"]["newsUpdatedMalformed"], 1)
++        future_news = _directory(
++            "Out", news_updated=1797000000000)  # 2026-12-11T14:40:00Z
++        result = self._adapter(future_news)
++        row = result["entries"][0]
++        self.assertFalse(row["primaryUsable"])
++        self.assertEqual(row["reason"], "news_updated_after_cutoff")
++        # Observation exactly at cutoff is accepted; after cutoff is not.
++        at_cutoff = self._adapter(_directory("Out"), observed_at=NOW)
++        self.assertTrue(at_cutoff["usable"])
++        after_cutoff = self._adapter(
++            _directory("Out"), observed_at="2026-12-10T18:00:01+00:00")
++        self.assertFalse(after_cutoff["usable"])
++        self.assertEqual(after_cutoff["status"],
++                         "unavailable_observed_after_cutoff")
++        invalid_observed = self._adapter(_directory("Out"),
++                                         observed_at="garbled")
++        self.assertFalse(invalid_observed["usable"])
++        self.assertEqual(invalid_observed["status"],
++                         "unavailable_invalid_observation_time")
++        not_fresh = self._adapter(_directory("Out"), fresh=False)
++        self.assertFalse(not_fresh["usable"])
++        self.assertEqual(not_fresh["status"], "unavailable_not_fresh")
++
++
++class D36RefreshTest(unittest.TestCase):
++    def _seed(self, db, *, schedule=None, players=None):
++        schedule = schedule or _schedule()
++        save_time = "2026-12-01T00:00:00+00:00"
++        players = players or [("12345", TEAM_DEN)]
++        for index in range(16):
++            day = (dt.date(2026, 11, 8)
++                   + dt.timedelta(days=index * 2)).isoformat()
++            game = f"h{index}"
++            for pid, team in players:
++                opponent = TEAM_LAL if team == TEAM_DEN else TEAM_DEN
++                if team not in {TEAM_DEN, TEAM_LAL}:
++                    opponent = TEAM_DEN
++                service._save_appearances(
++                    db, [_row(day, game, pid, team, opponent)], save_time)
++            team_rows = []
++            for team, opponent, off in ((TEAM_DEN, TEAM_LAL, 114.0),
++                                        (TEAM_LAL, TEAM_DEN, 112.0)):
++                team_rows.append({
++                    "game": game, "date": day, "team": team,
++                    "opponent": opponent, "pace": 100.0, "off_rating": off,
++                    "def_rating": 108.0, "opp_tov_per100": 14.0,
++                    "opp_misses_per100": 45.0, "opp_fta_per100": 20.0,
++                })
++            service._save_team_games(db, team_rows, save_time)
++        service._put(db, "schedule", [
++            schedule, "2026-12-10T17:00:00+00:00"])
++        db.commit()
++        return schedule
++
++    def _refresh(self, db, tmp, *, directory, names=None, schedule=None,
++                 now=NOW, layout=None, pdf_fail=False, league_inputs_error=False,
++                 extra_patches=(), offline=False):
++        """Run the public refresh entry point with controlled source seams."""
++        tmp = Path(tmp)
++        empty_archive = tmp / "empty_archive"
++        empty_archive.mkdir(exist_ok=True)
++        schedule = schedule if schedule is not None else _schedule()
++        names = names or {"12345": "Test Player"}
++        settings = {
++            "season": "2026", "name": "Frozen League",
++            "scoring_settings": {
++                "pts": 1.0, "reb": 1.0, "ast": 1.0, "stl": 2.0,
++                "blk": 2.0, "to": -1.0, "fg3m": 0.5, "oreb": 0.2,
++                "dreb": 0.8,
++            },
++        }
++        rosters = [{
++            "roster_id": "7", "owner_id": "owner1",
++            "players": ["sleeper1"], "starters": ["sleeper1"],
++        }]
++        fitted = {
++            "through": "2026-12-01", "modelVersion": service.VERSION,
++            "matchupEnabled": False, "historicalWeight": 0.0, "cdf": None,
++            "countStats": [], "boxScoreCountStats": [],
++        }
++        pdf_path = None
++        if not pdf_fail:
++            pdf_path = tmp / "fake-report.pdf"
++            pdf_path.write_bytes(b"%PDF-1.4 synthetic report bytes")
++
++        def http_json(url):
++            if "scheduleLeagueV2_1" in str(url):
++                return schedule
++            raise OSError("synthetic network disabled")
++
++        patches = [
++            mock.patch.object(sources, "player_directory",
++                              return_value=names),
++            mock.patch.object(sources, "http_json", side_effect=http_json),
++            mock.patch.object(calibration, "fit_release",
++                              return_value=fitted),
++            mock.patch.object(
++                service, "_catch_up_finals",
++                return_value={"status": "not_needed", "pending": 0}),
++        ]
++        if league_inputs_error:
++            patches.extend([
++                mock.patch.object(
++                    sources, "league_inputs",
++                    side_effect=OSError("synthetic Sleeper fetch failed")),
++                mock.patch.object(
++                    sources, "saved_inputs",
++                    return_value=(settings, rosters, {}, "owner1")),
++            ])
++        else:
++            patches.append(mock.patch.object(
++                sources, "league_inputs",
++                return_value=(settings, rosters, directory, "owner1")))
++        if pdf_fail:
++            patches.append(mock.patch.object(
++                sources, "latest_injuries",
++                side_effect=OSError("synthetic PDF unavailable")))
++        else:
++            completed = mock.Mock(
++                stdout=(layout if layout is not None
++                        else _layout()).encode("utf-8"))
++            patches.append(mock.patch.object(
++                sources.subprocess, "run", return_value=completed))
++        patches.extend(extra_patches)
++        from contextlib import ExitStack
++        with ExitStack() as stack:
++            for patch in patches:
++                stack.enter_context(patch)
++            response = service.refresh(
++                db, "L", "tester", offline=offline,
++                archive_dir=(None if offline else empty_archive),
++                pdf=(str(pdf_path) if pdf_path is not None else None),
++                roster="7", now=service.ts(now), retention_days=None)
++        return response
++
++    def _snapshot(self, db, issued=NOW):
++        return service.snapshot(db, "L", "7", as_of=issued)
++
++    def _forecast(self, snapshot, pid="12345", game_id=GAME_ID):
++        for row in snapshot["forecasts"].get(pid) or []:
++            if row["gameId"] == game_id:
++                return row
++        self.fail(f"forecast for {pid}/{game_id} missing")
++
++    def test_a_fresh_sleeper_out_gates_with_pdf_agree_conflict_or_unavailable(self):
++        scenarios = [
++            ("agree", _layout(status="Out", denver="row"), "agrees", "Out",
++             "NBA_INJURY_REPORT", False),
++            ("pdf_available", _layout(status="Available", denver="row"),
++             "conflict", "Available", "NBA_INJURY_REPORT", True),
++            ("pdf_no_injuries", _layout(denver="no_injuries"),
++             "conflict", None, None, True),
++            ("pdf_missing_denver", _layout(denver="missing"),
++             "conflict", None, None, True),
++            ("pdf_unavailable", None, "secondary_unavailable", None, None,
++             False),
++        ]
++        for label, layout, comparison, pdf_raw, pdf_source, conflict in scenarios:
++            with self.subTest(label=label), TemporaryDirectory(
++                    prefix="d36-a-") as tmp:
++                tmp = Path(tmp)
++                db = service.connect(tmp / "refresh.sqlite3")
++                try:
++                    schedule = self._seed(db)
++                    response = self._refresh(
++                        db, tmp, directory=_directory("Out"),
++                        schedule=schedule, layout=layout,
++                        pdf_fail=layout is None)
++                    snapshot = self._snapshot(db)
++                    forecast = self._forecast(snapshot)
++                    availability = forecast["availability"]
++                    self.assertEqual(forecast["forecastBasis"],
++                                     "official_status_zero")
++                    self.assertEqual(availability["status"], "out")
++                    self.assertEqual(availability["statusRaw"], "Out")
++                    self.assertEqual(availability["statusSource"], "SLEEPER")
++                    self.assertEqual(availability["source"], "SLEEPER")
++                    self.assertEqual(availability["sourceAuthority"],
++                                     "SLEEPER_LIVE_PLAYER_DIRECTORY")
++                    self.assertFalse(
++                        availability["officialEditionAuthority"])
++                    self.assertEqual(availability["observedAt"], NOW)
++                    self.assertEqual(availability["pdfComparison"],
++                                     comparison)
++                    self.assertEqual(bool(availability["conflict"]),
++                                     conflict)
++                    self.assertEqual(availability["pdfStatusRaw"], pdf_raw)
++                    self.assertEqual(availability["pdfStatusSource"],
++                                     pdf_source)
++                    source = snapshot["sources"]["injuries"]
++                    self.assertTrue(source["primary"]["available"])
++                    self.assertEqual(source["primary"]["selectedCount"], 1)
++                    self.assertEqual(
++                        source["comparisons"][0]["comparison"], comparison)
++                    self.assertEqual(
++                        source["comparisons"][0]["pdfRawStatus"], pdf_raw)
++                    if conflict:
++                        self.assertEqual(
++                            source["comparisonCounts"]["conflict"], 1)
++                    else:
++                        self.assertEqual(
++                            source["comparisonCounts"]["conflict"], 0)
++                    # PDF secondary remains parsed, ingested and inspectable.
++                    if layout is not None:
++                        self.assertEqual(
++                            service.injury_report_history._count(
++                                db, "injury_report_editions"), 1)
++                    else:
++                        self.assertFalse(source["secondary"]["available"])
++                finally:
++                    db.close()
++
++    def test_a_non_gating_sleeper_conflicts_with_pdf_out_and_pdf_remains_durable(self):
++        cases = [
++            ("no_designation", None, "no_designation", "Out"),
++            ("GTD", "gtd", "gtd", "Doubtful"),
++            ("DTD", "dtd", "dtd", "Out"),
++            ("Available", "available", "available", "Out"),
++        ]
++        for label, raw, expected, pdf_status in cases:
++            with self.subTest(raw=label), TemporaryDirectory(
++                    prefix="d36-conflict-") as tmp:
++                tmp = Path(tmp)
++                db = service.connect(tmp / "refresh.sqlite3")
++                try:
++                    schedule = self._seed(db)
++                    self._refresh(
++                        db, tmp, directory=_directory(raw),
++                        schedule=schedule,
++                        layout=_layout(status=pdf_status))
++                    snapshot = self._snapshot(db)
++                    forecast = self._forecast(snapshot)
++                    self.assertNotEqual(forecast["forecastBasis"],
++                                        "official_status_zero")
++                    self.assertEqual(forecast["forecastBasis"],
++                                     "assumes_playing")
++                    availability = forecast["availability"]
++                    self.assertEqual(availability["status"], expected)
++                    self.assertEqual(availability["statusSource"], "SLEEPER")
++                    self.assertTrue(availability["conflict"])
++                    self.assertEqual(availability["pdfComparison"], "conflict")
++                    self.assertEqual(availability["pdfStatusRaw"], pdf_status)
++                    self.assertEqual(availability["pdfStatusSource"],
++                                     "NBA_INJURY_REPORT")
++                    source = snapshot["sources"]["injuries"]
++                    self.assertEqual(
++                        source["comparisonCounts"]["conflict"], 1)
++                    # Official PDF edition persisted and strict history sees
++                    # only the official PDF Out/Doubtful status.
++                    self.assertEqual(
++                        service.injury_report_history._count(
++                            db, "injury_report_editions"), 1)
++                    resolved = service.injury_report_history.status_as_of(
++                        db, NOW)
++                    self.assertEqual(
++                        resolved["statusIndex"][f"{GAME_ID}|12345"]["status"],
++                        pdf_status.casefold())
++                    index = replay_origin.EvidenceIndex(db)
++                    evidence = index.evidence(
++                        NOW, policy="strict", include_team=True,
++                        include_role_events=True, include_injuries=True,
++                        scoring_weights=snapshot["scoringWeights"],
++                        scoring_provenance="test_explicit",
++                        model_version=service.VERSION,
++                        calibration_mode="none", include_schedule=True,
++                        league="L", season="2026")
++                    strict_injury = evidence["injuries"][(GAME_ID, "12345")]
++                    self.assertEqual(
++                        strict_injury["source"], "NBA_INJURY_REPORT")
++                    self.assertEqual(
++                        strict_injury["status"], pdf_status.casefold())
++                    self.assertNotEqual(
++                        strict_injury.get("statusSource"), "SLEEPER")
++                finally:
++                    db.close()
++
++    def test_b_unknown_missing_field_and_stale_cache_fall_through_to_pdf(self):
++        with TemporaryDirectory(prefix="d36-fall-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                # Unrecognized status falls through to PDF Out.
++                self._refresh(
++                    db, tmp, directory=_directory("Suspended"),
++                    schedule=schedule, layout=_layout(status="Out"))
++                forecast = self._forecast(self._snapshot(db))
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "NBA_INJURY_REPORT")
++                self.assertEqual(forecast["availability"]["status"], "Out")
++                self.assertEqual(
++                    self._snapshot(db)["sources"]["injuries"]["primary"]
++                    ["counts"]["selected"], 0)
++                # Entire payload missing the injury_status field falls through.
++                now = "2026-12-10T19:00:00+00:00"
++                self._refresh(
++                    db, tmp,
++                    directory=_directory(include_field=False),
++                    schedule=schedule, layout=_layout(
++                        title="12/10/26 02:00 PM", status="Out"),
++                    now=now)
++                forecast = self._forecast(self._snapshot(db, now))
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "NBA_INJURY_REPORT")
++                primary = self._snapshot(db, now)["sources"]["injuries"][
++                    "primary"]
++                self.assertFalse(primary["available"])
++                self.assertEqual(primary["status"],
++                                 "unavailable_missing_injury_status_field")
++                # Stale cached Sleeper directory is never a fresh primary.
++                stale_now = "2026-12-10T20:00:00+00:00"
++                cache_entry = [
++                    {
++                        "season": "2026", "name": "Frozen League",
++                        "scoring_settings": {
++                            "pts": 1.0, "reb": 1.0, "ast": 1.0, "stl": 2.0,
++                            "blk": 2.0, "to": -1.0, "fg3m": 0.5,
++                            "oreb": 0.2, "dreb": 0.8},
++                    },
++                    [{"roster_id": "7", "owner_id": "owner1",
++                      "players": ["sleeper1"], "starters": ["sleeper1"]}],
++                    _directory("Out"), "owner1", NOW,
++                ]
++                service._put(db, "sleeper:L:tester", cache_entry)
++                db.commit()
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, layout=_layout(
++                        title="12/10/26 03:00 PM", status="Out"),
++                    now=stale_now, league_inputs_error=True)
++                snapshot = self._snapshot(db, stale_now)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "NBA_INJURY_REPORT")
++                self.assertNotEqual(forecast["availability"]["statusSource"],
++                                    "SLEEPER")
++                source = snapshot["sources"]["injuries"]
++                self.assertEqual(snapshot["sources"]["sleeper"]["status"],
++                                 "stale")
++                self.assertFalse(source["primary"]["available"])
++                self.assertEqual(source["primary"]["status"],
++                                 "unavailable_stale_cached_directory")
++            finally:
++                db.close()
++
++    def test_c_pdf_secondary_works_without_sleeper_and_both_missing_is_unknown(self):
++        with TemporaryDirectory(prefix="d36-nosleeper-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                # Fresh Sleeper unavailable payload -> PDF Out still gates.
++                self._refresh(
++                    db, tmp, directory=["not", "a", "mapping"],
++                    schedule=schedule, layout=_layout(status="Out"))
++                snapshot = self._snapshot(db)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "NBA_INJURY_REPORT")
++                source = snapshot["sources"]["injuries"]
++                self.assertFalse(source["primary"]["available"])
++                self.assertEqual(source["primary"]["status"],
++                                 "unavailable_invalid_payload")
++                self.assertTrue(source["secondary"]["available"])
++            finally:
++                db.close()
++        # Neither source usable on a fresh database -> assumes playing with
++        # explicit provenance rather than crashing.
++        with TemporaryDirectory(prefix="d36-bothmissing-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                self._refresh(
++                    db, tmp, directory=["not", "a", "mapping"],
++                    schedule=schedule, pdf_fail=True)
++                snapshot = self._snapshot(db)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "assumes_playing")
++                availability = forecast["availability"]
++                self.assertEqual(availability["status"], "unknown")
++                self.assertEqual(availability["statusSource"], "UNKNOWN")
++                self.assertIsNone(availability["statusRaw"])
++                self.assertFalse(availability["conflict"])
++                source = snapshot["sources"]["injuries"]
++                self.assertFalse(source["primary"]["available"])
++                self.assertFalse(source["secondary"]["available"])
++            finally:
++                db.close()
++
++    def test_d_two_upcoming_games_only_first_gets_sleeper_status(self):
++        with TemporaryDirectory(prefix="d36-horizon-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(
++                    db, schedule=_schedule(include_second=True))
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, layout=_layout(denver="no_injuries"))
++                snapshot = self._snapshot(db)
++                first = self._forecast(snapshot, game_id=GAME_ID)
++                second = self._forecast(snapshot,
++                                        game_id=SECOND_GAME_ID)
++                self.assertEqual(first["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(first["availability"]["statusSource"],
++                                 "SLEEPER")
++                self.assertEqual(second["forecastBasis"],
++                                 "assumes_playing")
++                self.assertEqual(second["availability"]["status"], "unknown")
++                self.assertEqual(second["availability"]["statusSource"],
++                                 "UNKNOWN")
++                source = snapshot["sources"]["injuries"]
++                self.assertEqual(source["primary"]["selectedCount"], 1)
++                self.assertEqual(source["comparisonCounts"]["conflict"], 1)
++                self.assertIsNone(source["comparisons"][0]["pdfRawStatus"])
++            finally:
++                db.close()
++
++    def test_d_team_identity_trade_and_ineligible_players_use_pdf_or_unknown(self):
++        with TemporaryDirectory(prefix="d36-team-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                # Trade: current verified Sleeper team LAL takes the LAL side
++                # of DEN vs LAL; history rows remain DEN but identity uses the
++                # current Sleeper team.
++                schedule = self._seed(db, schedule=_schedule())
++                self._refresh(
++                    db, tmp, directory=_directory("Out", team="LAL"),
++                    schedule=schedule, layout=_layout(denver="no_injuries"))
++                snapshot = self._snapshot(db)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "SLEEPER")
++                self.assertEqual(forecast["availability"]["team"], "LAL")
++                # Unmapped player is not primary-gated and falls to PDF.
++                now = "2026-12-10T19:00:00+00:00"
++                unmapped_directory = {
++                    "sleeper1": {
++                        "full_name": "Unknown Rookie", "team": "DEN",
++                        "active": True, "status": "ACT",
++                        "injury_status": "Out",
++                        "news_updated": VALID_NEWS,
++                    },
++                    "sleeper2": {
++                        "full_name": "Test Player", "team": "DEN",
++                        "active": True, "status": "ACT",
++                        "news_updated": VALID_NEWS,
++                    },
++                }
++                self._refresh(
++                    db, tmp, directory=unmapped_directory, schedule=schedule,
++                    layout=_layout(title="12/10/26 02:00 PM", status="Out"),
++                    now=now)
++                snapshot = self._snapshot(db, now)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "NBA_INJURY_REPORT")
++                source = snapshot["sources"]["injuries"]
++                self.assertEqual(source["primary"]["adapter"][
++                    "unmappedPlayers"], 1)
++                # Direct selection helper: wrong team / unverified identity.
++                adapter = sources.sleeper_injuries(
++                    _directory("Out"), {
++                        "12345": {"id": "12345", "name": "Test Player",
++                                  "team": "DEN",
++                                  "teamSource": "sleeper_player_directory"}},
++                    {"sleeper1": "12345"}, observed_at=NOW,
++                    refresh_cutoff=NOW)
++                selection = service._sleeper_primary_selection(
++                    adapter,
++                    people={"12345": {"id": "12345", "name": "Test Player",
++                                      "team": "BOS"}},
++                    team_ids={"DEN": TEAM_DEN, "LAL": TEAM_LAL,
++                              "BOS": TEAM_BOS},
++                    future_games=[{
++                        "id": GAME_ID, "home": "DEN", "away": "LAL",
++                        "status": 1,
++                        "tipoff": "2026-12-11T00:30:00+00:00"}],
++                    now=service.ts(NOW), known_teams={"DEN", "LAL", "BOS"})
++                self.assertEqual(selection["selected"], {})
++                self.assertEqual(
++                    selection["diagnostics"]["excluded"][0]["reason"],
++                    "team_mapping_mismatch")
++                no_identity = service._sleeper_primary_selection(
++                    adapter,
++                    people={"12345": {"id": "12345", "team": "DEN"}},
++                    team_ids={},
++                    future_games=[{
++                        "id": GAME_ID, "home": "DEN", "away": "LAL",
++                        "status": 1,
++                        "tipoff": "2026-12-11T00:30:00+00:00"}],
++                    now=service.ts(NOW), known_teams={"DEN"})
++                self.assertEqual(no_identity["selected"], {})
++                self.assertEqual(
++                    no_identity["diagnostics"]["excluded"][0]["reason"],
++                    "unverified_team_identity")
++            finally:
++                db.close()
++
++    def test_e_news_updated_after_cutoff_blocks_primary_and_malformed_is_diagnosed(self):
++        with TemporaryDirectory(prefix="d36-cutoff-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                self._refresh(
++                    db, tmp,
++                    directory=_directory(
++                        "Out", news_updated=1797000000000),
++                    schedule=schedule, layout=_layout(status="Out"))
++                snapshot = self._snapshot(db)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "NBA_INJURY_REPORT")
++                source = snapshot["sources"]["injuries"]
++                self.assertEqual(source["primary"]["selectedCount"], 0)
++                self.assertEqual(
++                    source["primary"]["excluded"][0]["reason"],
++                    "news_updated_after_cutoff")
++                # Malformed news_updated is diagnosed metadata only; the valid
++                # designation still gates (documented contract interpretation).
++                now = "2026-12-10T19:00:00+00:00"
++                self._refresh(
++                    db, tmp,
++                    directory=_directory(
++                        "Out", news_updated="garbled"),
++                    schedule=schedule,
++                    layout=_layout(title="12/10/26 02:00 PM",
++                                   denver="no_injuries"),
++                    now=now)
++                snapshot = self._snapshot(db, now)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "SLEEPER")
++                self.assertEqual(
++                    forecast["availability"]["newsUpdatedStatus"],
++                    "malformed")
++                self.assertEqual(
++                    snapshot["sources"]["injuries"]["primary"]["adapter"]
++                    ["newsUpdatedMalformed"], 1)
++            finally:
++                db.close()
++
++    def test_f_snapshot_persistence_append_only_idempotent_and_failure_live_only(self):
++        with TemporaryDirectory(prefix="d36-persist-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, layout=_layout(status="Out"))
++                first_rows = service.sleeper_injury_snapshots(
++                    db, league="L", roster="7")
++                self.assertEqual(len(first_rows), 1)
++                first_body = first_rows[0]["body"]
++                self.assertEqual(first_rows[0]["source"], "SLEEPER")
++                self.assertEqual(first_body["observedAt"], NOW)
++                self.assertEqual(len(first_body["rows"]), 1)
++                row = first_body["rows"][0]
++                self.assertEqual(row["playerId"], "12345")
++                self.assertEqual(row["gameId"], GAME_ID)
++                self.assertEqual(row["status"], "out")
++                self.assertEqual(row["statusRaw"], "Out")
++                self.assertEqual(row["observedAt"], NOW)
++                self.assertEqual(
++                    service.sleeper_injury_snapshots(
++                        db, league="L", roster="7",
++                        as_of="2026-12-10T17:00:00+00:00"), [])
++                # A repeat at the same issue timestamp preserves earlier rows
++                # and appends by observation identity when the existing PDF
++                # duplicate-diagnostic revision rule allocates a new issue
++                # timestamp (append-only, never rewriting earlier rows).
++                first_snapshots = db.execute(
++                    "SELECT issued, body FROM snapshots ORDER BY issued"
++                ).fetchall()
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, layout=_layout(status="Out"))
++                rows_after_repeat = service.sleeper_injury_snapshots(
++                    db, league="L", roster="7")
++                self.assertGreaterEqual(len(rows_after_repeat), 1)
++                self.assertEqual(rows_after_repeat[0]["body"], first_body)
++                self.assertTrue(all(
++                    row["payloadSha256"] == first_body["payloadSha256"]
++                    for row in rows_after_repeat))
++                snapshots_after = db.execute(
++                    "SELECT issued, body FROM snapshots ORDER BY issued"
++                ).fetchall()
++                self.assertEqual(snapshots_after[:len(first_snapshots)],
++                                 first_snapshots)
++                latest_forecast = self._forecast(self._snapshot(db))
++                self.assertEqual(latest_forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(
++                    latest_forecast["availability"]["statusSource"],
++                    "SLEEPER")
++                rows_before_later = len(rows_after_repeat)
++                # A later observation appends without rewriting earlier rows.
++                later = "2026-12-10T18:30:00+00:00"
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule,
++                    layout=_layout(title="12/10/26 01:30 PM", status="Out"),
++                    now=later)
++                rows = service.sleeper_injury_snapshots(
++                    db, league="L", roster="7")
++                self.assertEqual(len(rows), rows_before_later + 1)
++                self.assertEqual(rows[0]["body"], first_body)
++                self.assertEqual(rows[-1]["observedAt"], later)
++                self.assertEqual(
++                    service.sleeper_injury_snapshots(
++                        db, league="L", roster="7",
++                        as_of=NOW)[0]["body"], first_body)
++                # Persistence failure still publishes a live-only Sleeper zero.
++                later2 = "2026-12-10T19:00:00+00:00"
++                rows_before_failure = len(rows)
++                with mock.patch.object(
++                        service, "_persist_sleeper_injury_snapshot",
++                        side_effect=RuntimeError("synthetic snapshot write fail")):
++                    self._refresh(
++                        db, tmp, directory=_directory("Out"),
++                        schedule=schedule,
++                        layout=_layout(title="12/10/26 02:00 PM",
++                                       status="Out"),
++                        now=later2)
++                snapshot = self._snapshot(db, later2)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                availability = forecast["availability"]
++                self.assertEqual(availability["statusSource"], "SLEEPER")
++                self.assertTrue(availability["liveOnly"])
++                self.assertEqual(availability["snapshotPersistence"],
++                                 "live_only")
++                source = snapshot["sources"]["injuries"]
++                self.assertTrue(source["sleeper"]["liveOnly"])
++                self.assertFalse(source["sleeper"]["persisted"])
++                self.assertEqual(
++                    source["primary"]["persistence"]["liveOnlyReason"],
++                    "snapshot_persistence_failed")
++                self.assertIn("synthetic snapshot write fail",
++                              source["primary"]["persistence"]["error"])
++                self.assertEqual(len(service.sleeper_injury_snapshots(
++                    db, league="L", roster="7")), rows_before_failure)
++                # Strict replay never uses live-only or persisted Sleeper rows.
++                index = replay_origin.EvidenceIndex(db)
++                evidence = index.evidence(
++                    later2, policy="strict", include_team=True,
++                    include_role_events=True, include_injuries=True,
++                    scoring_weights=snapshot["scoringWeights"],
++                    scoring_provenance="test_explicit",
++                    model_version=service.VERSION, calibration_mode="none",
++                    include_schedule=True, league="L", season="2026")
++                strict_injury = evidence["injuries"].get((GAME_ID, "12345"))
++                self.assertIsNotNone(strict_injury)
++                self.assertEqual(strict_injury["source"],
++                                 "NBA_INJURY_REPORT")
++                self.assertNotEqual(strict_injury.get("statusSource"),
++                                    "SLEEPER")
++            finally:
++                db.close()
++
++    def test_f_identical_repeat_payload_is_idempotent_and_preserves_snapshot(self):
++        with TemporaryDirectory(prefix="d36-idem-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, pdf_fail=True)
++                first_snapshots = db.execute(
++                    "SELECT issued, body FROM snapshots ORDER BY issued"
++                ).fetchall()
++                first_sleeper = service.sleeper_injury_snapshots(
++                    db, league="L", roster="7")
++                self.assertEqual(len(first_snapshots), 1)
++                self.assertEqual(len(first_sleeper), 1)
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, pdf_fail=True)
++                second_snapshots = db.execute(
++                    "SELECT issued, body FROM snapshots ORDER BY issued"
++                ).fetchall()
++                second_sleeper = service.sleeper_injury_snapshots(
++                    db, league="L", roster="7")
++                self.assertEqual(second_snapshots, first_snapshots)
++                self.assertEqual(len(second_sleeper), 1)
++                self.assertEqual(second_sleeper[0]["body"],
++                                 first_sleeper[0]["body"])
++            finally:
++                db.close()
++
++    def test_f_lookup_is_read_only_and_sees_same_selected_source(self):
++        with TemporaryDirectory(prefix="d36-lookup-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, layout=_layout(status="Out"))
++                snapshot = self._snapshot(db)
++                forecast = self._forecast(snapshot)
++                expected_availability = forecast["availability"]
++                counts_before = {
++                    table: service.injury_report_history._count(db, table)
++                    for table in ("injury_report_editions",
++                                  "injury_report_edition_observations")
++                }
++                counts_before["snapshots"] = db.execute(
++                    "SELECT COUNT(*) FROM snapshots").fetchone()[0]
++                counts_before["sleeper_injury_snapshots"] = db.execute(
++                    "SELECT COUNT(*) FROM sleeper_injury_snapshots"
++                ).fetchone()[0]
++                counts_before["inputs"] = db.execute(
++                    "SELECT COUNT(*) FROM inputs").fetchone()[0]
++                with mock.patch.object(
++                        sources, "league_inputs",
++                        side_effect=AssertionError("no fetch")), \
++                        mock.patch.object(
++                            sources, "http_json",
++                            side_effect=AssertionError("no fetch")), \
++                        mock.patch.object(
++                            sources, "http_bytes",
++                            side_effect=AssertionError("no fetch")):
++                    player = service.player_view(snapshot, "12345")
++                    roster = service.roster_view(snapshot)
++                    searched = service.search(snapshot, "Test")
++                self.assertEqual(
++                    player["games"][0]["availability"]["statusSource"],
++                    "SLEEPER")
++                self.assertEqual(
++                    player["games"][0]["availability"]["status"],
++                    expected_availability["status"])
++                roster_player = next(
++                    row for row in roster["players"]
++                    if row.get("playerId") == "12345")
++                self.assertEqual(
++                    roster_player["games"][0]["availability"]["statusSource"],
++                    "SLEEPER")
++                self.assertEqual(searched[0]["id"], "12345")
++                self.assertEqual(
++                    db.execute("SELECT COUNT(*) FROM snapshots"
++                               ).fetchone()[0], counts_before["snapshots"])
++                self.assertEqual(
++                    db.execute(
++                        "SELECT COUNT(*) FROM sleeper_injury_snapshots"
++                    ).fetchone()[0],
++                    counts_before["sleeper_injury_snapshots"])
++                self.assertEqual(
++                    db.execute("SELECT COUNT(*) FROM inputs").fetchone()[0],
++                    counts_before["inputs"])
++                for table, count in counts_before.items():
++                    if table in ("injury_report_editions",
++                                 "injury_report_edition_observations"):
++                        self.assertEqual(
++                            service.injury_report_history._count(db, table),
++                            count)
++                # Scorecard refresh input consumption sees the same selected
++                # zero basis for the issued snapshot.
++                input_row = db.execute(
++                    """SELECT forecast_basis FROM scorecard_inputs
++                       WHERE league='L' AND roster='7' AND player='12345'
++                         AND game=? AND issued_at=?""",
++                    (GAME_ID, NOW)).fetchone()
++                self.assertIsNotNone(input_row)
++                self.assertEqual(input_row[0], "official_status_zero")
++            finally:
++                db.close()
++
++    def test_g_offline_refresh_reports_primary_unavailable_and_keeps_pdf_path(self):
++        with TemporaryDirectory(prefix="d36-offline-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                # Seed a previously cached live Sleeper row; offline must not
++                # treat it as a fresh primary observation or official row.
++                service._put(db, "future_injuries", [[
++                    GAME_ID, "12345", {
++                        "gameId": GAME_ID, "playerId": "12345",
++                        "status": "out", "statusRaw": "Out",
++                        "statusSource": "SLEEPER", "observedAt": NOW,
++                    }]])
++                db.commit()
++                # Offline PDF control continues to use official PDF Out.
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, layout=_layout(status="Out"),
++                    offline=True)
++                snapshot = self._snapshot(db)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "NBA_INJURY_REPORT")
++                source = snapshot["sources"]["injuries"]
++                self.assertFalse(source["primary"]["available"])
++                self.assertEqual(source["primary"]["status"],
++                                 "unavailable_offline")
++            finally:
++                db.close()
++        # Offline refresh with only a cached Sleeper row and no official PDF
++        # edition must not gate: no fresh primary observation exists offline.
++        with TemporaryDirectory(prefix="d36-offline-cache-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                schedule = self._seed(db)
++                service._put(db, "future_injuries", [[
++                    GAME_ID, "12345", {
++                        "gameId": GAME_ID, "playerId": "12345",
++                        "status": "out", "statusRaw": "Out",
++                        "statusSource": "SLEEPER", "observedAt": NOW,
++                    }]])
++                db.commit()
++                self._refresh(
++                    db, tmp, directory=_directory("Out"),
++                    schedule=schedule, layout=None, pdf_fail=True,
++                    offline=True)
++                snapshot = self._snapshot(db)
++                forecast = self._forecast(snapshot)
++                self.assertEqual(forecast["forecastBasis"],
++                                 "assumes_playing")
++                self.assertEqual(forecast["availability"]["statusSource"],
++                                 "UNKNOWN")
++                self.assertFalse(
++                    snapshot["sources"]["injuries"]["primary"]["available"])
++                self.assertEqual(
++                    snapshot["sources"]["injuries"]["primary"]["status"],
++                    "unavailable_offline")
++            finally:
++                db.close()
++
++    def test_g_read_only_snapshot_reader_without_table_does_not_migrate(self):
++        with TemporaryDirectory(prefix="d36-readonly-") as tmp:
++            tmp = Path(tmp)
++            db = service.connect(tmp / "refresh.sqlite3")
++            try:
++                db.execute("DROP TABLE sleeper_injury_snapshots")
++                db.commit()
++                self.assertEqual(
++                    service.sleeper_injury_snapshots(db), [])
++                exists = db.execute(
++                    """SELECT name FROM sqlite_master WHERE type='table'
++                       AND name='sleeper_injury_snapshots'""").fetchone()
++                self.assertIsNone(exists)
++                service.migrate_sleeper_injury_snapshots(db)
++                service.migrate_sleeper_injury_snapshots(db)
++                self.assertEqual(
++                    service.sleeper_injury_snapshots(db), [])
++            finally:
++                db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()

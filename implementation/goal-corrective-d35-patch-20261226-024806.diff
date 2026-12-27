@@ -1,0 +1,1115 @@
+--- a/fantasy_projections/closing.py
++++ b/fantasy_projections/closing.py
+@@ -12,6 +12,7 @@
+ from datetime import date, timedelta
+ from bisect import bisect_left
+ import math
++import re
+ 
+ import numpy as np
+ 
+@@ -40,12 +41,50 @@
+ # a closing-only failure (for example a wrong event score or an unreconciled
+ # rotation flag).
+ PERIOD_INTEGRITY_REASONS = frozenset({
+-    "invalid_period", "missing_event_time", "invalid_event_time",
+-    "event_time_out_of_bounds", "invalid_action_number", "duplicate_events",
+-    "out_of_order_events", "make_result_mismatch", "invalid_shot_value",
+-    "points_mismatch", "made_points_mismatch", "missing_player_on_shot",
+-    "missing_period_4", "event_team_mismatch",
++    "invalid_period", "unsupported_period", "missing_event_time",
++    "invalid_event_time", "event_time_out_of_bounds",
++    "invalid_action_number", "duplicate_events", "out_of_order_events",
++    "make_result_mismatch", "invalid_shot_value", "points_mismatch",
++    "made_points_mismatch", "missing_player_on_shot", "missing_period_4",
++    "event_team_mismatch",
+ })
++
++# Approved archive play-by-play period representations.  A period is a single
++# positive integer 1..MAX_SUPPORTED_PERIOD.  Plain integers, integral finite
++# floats and canonical base-10 integer strings are normalized to int; Boolean,
++# fractional, nonpositive, nonfinite, non-integer/unsupported values are
++# rejected with explicit diagnostic reasons.
++MAX_SUPPORTED_PERIOD = 20
++_PERIOD_INTEGER_TEXT = re.compile(r"^[0-9]+$")
++
++
++def normalize_period(value):
++    """Return ``(period_int, None)`` or ``(None, reason)`` for a raw period."""
++    if value is None or isinstance(value, bool):
++        return None, "invalid_period"
++    if isinstance(value, int):
++        number = value
++    elif isinstance(value, float):
++        if not math.isfinite(value) or not value.is_integer():
++            return None, "invalid_period"
++        if value > MAX_SUPPORTED_PERIOD:
++            return None, "unsupported_period"
++        number = int(value)
++    elif isinstance(value, str):
++        text = value.strip()
++        if not _PERIOD_INTEGER_TEXT.match(text):
++            return None, "invalid_period"
++        try:
++            number = int(text)
++        except (TypeError, ValueError, OverflowError):
++            return None, "invalid_period"
++    else:
++        return None, "invalid_period"
++    if number < 1:
++        return None, "invalid_period"
++    if number > MAX_SUPPORTED_PERIOD:
++        return None, "unsupported_period"
++    return number, None
+ 
+ 
+ def is_usable_closing(feature):
+@@ -224,19 +263,15 @@
+         elif event_away is not None and str(event_away) != info["awayTeamId"]:
+             self._reason(info, "event_team_mismatch")
+ 
+-        try:
+-            period = int(event.get("period") or 0)
+-            if isinstance(event.get("period"), bool):
+-                raise ValueError
+-        except (TypeError, ValueError):
+-            period = 0
+-            self._reason(info, "invalid_period")
+-        if period < 1:
+-            self._reason(info, "invalid_period")
+-        else:
+-            info["periodsSeen"].add(period)
+-            if period > 4:
+-                info["overtimePeriods"].add(period)
++        period, period_reason = normalize_period(event.get("period"))
++        if period is None:
++            self._reason(info, period_reason or "invalid_period")
++            # A malformed period event is never shared with closing,
++            # quarter or period-count extraction.
++            return
++        info["periodsSeen"].add(period)
++        if period > 4:
++            info["overtimePeriods"].add(period)
+ 
+         clock_raw = event.get("time")
+         clock = None
+@@ -490,6 +525,29 @@
+         if 4 not in periods_seen:
+             reasons.add("missing_period_4")
+         return sorted(reasons)
++
++    def completeness_reasons(self, game):
++        """Independent event-feed completeness reasons for discipline authority.
++
++        This intentionally requires more than event presence or quarter
++        shooting agreement: source reconciliation (``matches_box_score``),
++        chronological/structural validity, all four regulation periods,
++        complete score progression, reconciled final box score and reconciled
++        per-player shot/quarter totals must all pass.  Rotation/closing-window
++        failures are excluded because they do not prove the event feed itself
++        is incomplete.
++        """
++        info = self.games.get(str(game))
++        if info is None or not info.get("events"):
++            return ["missing_events"]
++        reasons = set(self._game_reasons(info))
++        if info.get("shotMismatchPlayers"):
++            reasons.add("quarter_shot_totals_mismatch")
++        if info.get("boxScore") is None:
++            reasons.add("missing_box_score")
++        if not {1, 2, 3, 4}.issubset(info.get("periodsSeen") or set()):
++            reasons.add("missing_period_coverage")
++        return sorted(str(reason) for reason in reasons)
+ 
+     def timeline(self, game):
+         info = self.games.get(str(game))
+--- a/fantasy_projections/sources.py
++++ b/fantasy_projections/sources.py
+@@ -3,6 +3,7 @@
+ 
+ import hashlib
+ import json
++import math
+ import re
+ import subprocess
+ import tempfile
+@@ -261,6 +262,67 @@
+         events[key][period][{"steal": "stl", "block": "blk"}[credit[1].lower()]] += 1
+ 
+ 
++DISCIPLINE_EVIDENCE_VERSION = "discipline-evidence-1"
++DISCIPLINE_REQUIRED_EVENT_COLUMNS = (
++    "game_id", "person_id", "period", "action_type", "sub_type",
++    "shot_value", "is_field_goal", "shot_result", "pts", "description",
++    "time", "home_score", "away_score", "matches_box_score",
++    "home_team_id", "away_team_id",
++)
++DISCIPLINE_ACTION_IDENTITY_COLUMNS = ("action_id", "action_number")
++DISCIPLINE_AMBIGUOUS_TECHNICAL_SUBTYPES = frozenset({
++    "double technical", "hanging technical", "non-unsportsmanlike technical",
++})
++
++
++def _clean_identifier(value):
++    if value is None or isinstance(value, bool):
++        return None
++    text = str(value).strip()
++    if not text or text.lower() in {"none", "nan"}:
++        return None
++    return text
++
++
++def _discipline_event_identity(row):
++    """Canonical source action identity, preferring ``action_id``."""
++    for field in DISCIPLINE_ACTION_IDENTITY_COLUMNS:
++        value = row.get(field)
++        if value is None or isinstance(value, bool):
++            continue
++        if isinstance(value, float):
++            if not math.isfinite(value):
++                continue
++            if value.is_integer():
++                return field, int(value)
++            return field, str(value)
++        if isinstance(value, int):
++            return field, value
++        text = str(value).strip()
++        if not text:
++            continue
++        try:
++            return field, int(text)
++        except (TypeError, ValueError, OverflowError):
++            return field, text
++    return None
++
++
++def _discipline_event_fingerprint(row, normalized_period):
++    payload = []
++    for key in sorted(row):
++        value = row.get(key)
++        if key == "period" and normalized_period is not None:
++            value = normalized_period
++        payload.append([key, value])
++    try:
++        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"),
++                             default=str)
++    except Exception:
++        encoded = repr(payload)
++    return hashlib.sha256(encoded.encode()).hexdigest()
++
++
+ def load_archive(paths, cutoff, same_day_finals=(), *, return_evidence=False):
+     """Normalize public Parquet tables and reconcile period stats to player totals.
+ 
+@@ -321,38 +383,113 @@
+             aliases.update(norm(" ".join(parts[i:])) for i in range(len(parts)))
+         for alias in aliases:
+             team_aliases[game, row["team"]][alias].append(pid)
++    event_path = paths.get("game_events")
++    event_schema_columns = set()
++    if event_path is not None:
++        try:
++            event_schema_columns = set(
++                pq.ParquetFile(event_path).schema_arrow.names)
++        except Exception:
++            event_schema_columns = set()
++    event_missing_columns = [
++        column for column in DISCIPLINE_REQUIRED_EVENT_COLUMNS
++        if column not in event_schema_columns]
++    if not any(column in event_schema_columns
++               for column in DISCIPLINE_ACTION_IDENTITY_COLUMNS):
++        event_missing_columns.append("action_id|action_number")
++
+     has_events = set()
+-    technical_uncertain = set()
++    event_counts = defaultdict(int)
++    duplicate_events_ignored = defaultdict(int)
++    game_identities = defaultdict(dict)
++    game_conflicts = defaultdict(set)
++    game_invalid_periods = defaultdict(set)
++    game_missing_event_teams = set()
++    game_foul_reasons = defaultdict(set)
++    game_foul_events = defaultdict(list)
+     closing_accumulator = closing_features.ClosingAccumulator()
+     for r in stream("game_events", ["game_id", "person_id", "period", "action_type", "sub_type",
+                                     "shot_value", "is_field_goal", "shot_result", "pts", "description",
+                                     "time", "home_score", "away_score", "action_number",
+-                                    "matches_box_score", "action_id", "home_team_id", "away_team_id"]):
++                                    "matches_box_score", "action_id", "home_team_id", "away_team_id",
++                                    "team_id", "event_team_id", "actor_team_id",
++                                    "player_team_id", "person_team_id"]):
+         game, pid = r["game_id"], r["person_id"]
+         key = (game, pid)
+         if game not in game_dates:
+             continue
+-        closing_accumulator.add(r)
++        period, period_reason = closing_features.normalize_period(r.get("period"))
++        identity = _discipline_event_identity(r)
++        fingerprint = _discipline_event_fingerprint(r, period)
++        if identity is not None:
++            seen = game_identities[game].get(identity)
++            if seen is None:
++                game_identities[game][identity] = fingerprint
++            elif seen == fingerprint:
++                # Exact repeated delivery of the same source action is
++                # idempotent: count it once and do not double-feed it into
++                # period or closing extraction.
++                duplicate_events_ignored[game] += 1
++                continue
++            else:
++                # Conflicting content under one source action identity is
++                # order-independent: withhold discipline authority.
++                game_conflicts[game].add(identity)
++                game_foul_reasons[game].add("conflicting_action_identity")
++        event_row = dict(r)
++        if period is not None:
++            event_row["period"] = period
++        closing_accumulator.add(event_row)
+         has_events.add(game)
+-        period = r["period"]
+-        if not period or period < 1:
++        event_counts[game] += 1
++        home_team = _clean_identifier(r.get("home_team_id"))
++        away_team = _clean_identifier(r.get("away_team_id"))
++        if not home_team or not away_team or home_team == away_team:
++            game_missing_event_teams.add(game)
++        if period is None:
++            game_invalid_periods[game].add(period_reason or "invalid_period")
+             continue
+         periods[game] = max(periods[game], period)
++        action = (r["action_type"] or "").strip().lower()
++        subtype = (r["sub_type"] or "").strip().lower()
++        description = r["description"] or ""
++        if action == "foul":
++            foul_reason = None
++            foul_kind = None
++            if subtype.startswith("flagrant"):
++                foul_kind = "flagrant"
++            elif subtype == "technical":
++                if "t.foul" in description.lower():
++                    foul_kind = "technical"
++                else:
++                    foul_reason = "ambiguous_technical_foul"
++            elif subtype in DISCIPLINE_AMBIGUOUS_TECHNICAL_SUBTYPES:
++                foul_reason = "ambiguous_technical_foul"
++            if foul_reason:
++                game_foul_reasons[game].add(foul_reason)
++            elif foul_kind:
++                event_team = r.get("team_id")
++                if event_team is None:
++                    event_team = r.get("event_team_id")
++                actor_team = None
++                for column in ("actor_team_id", "player_team_id",
++                               "person_team_id"):
++                    if r.get(column) is not None:
++                        actor_team = r.get(column)
++                        break
++                game_foul_events[game].append({
++                    "player": None if pid is None else str(pid),
++                    "kind": foul_kind,
++                    "identity": identity,
++                    "eventTeam": event_team,
++                    "actorTeam": actor_team,
++                    "homeTeam": r.get("home_team_id"),
++                    "awayTeam": r.get("away_team_id"),
++                })
+         if key not in rows:
+             continue
+-        action = (r["action_type"] or "").lower()
+-        subtype = (r["sub_type"] or "").lower()
+-        description = r["description"] or ""
+         period_count_credit(period_counts, key, period, action, description,
+                             team_aliases[game, rows[key]["team"]])
+-        if action == "foul" and subtype.startswith("flagrant"):
+-            rows[key]["ff"] += 1
+-        elif action == "foul" and subtype in {"technical", "double technical", "hanging technical",
+-                                             "non-unsportsmanlike technical"}:
+-            # The same log can include team technicals and only one of a double technical.
+-            technical_uncertain.add(game)
+-            if subtype == "technical" and "t.foul" in description.lower():
+-                rows[key]["tf"] += 1
+         shot = 2 if action == "free throw" else (
+             {2: 0, 3: 1}.get(r["shot_value"]) if r["is_field_goal"] else None)
+         if shot is None:
+@@ -370,7 +507,6 @@
+     valid_stints = {}
+     for key, row in rows.items():
+         game, player = key
+-        row["disciplineVerified"] = game in has_events and game not in technical_uncertain
+         intervals = stints.get(key, ())
+         integrity = closing_accumulator.period_integrity_reasons(game)
+         ordered, reason = closing_features.validate_stints(intervals, row.get("min"))
+@@ -510,6 +646,118 @@
+     # before attaching any closing feature, so a bad event stream cannot
+     # silently produce a reconciled feature.
+     closing_accumulator.reconcile_box(rows.values())
++
++    # Explicit source-backed discipline decision.  Event presence or quarter
++    # shooting agreement alone never certifies zero technical/flagrant fouls;
++    # positive completeness requires schema validity, structural/period
++    # integrity, source reconciliation, full box/score/shooting agreement and
++    # all per-player period-count groups verified, plus unambiguous action and
++    # team attribution for every discipline event.
++    rows_by_game = defaultdict(list)
++    for (game, _player), row in rows.items():
++        rows_by_game[game].append(row)
++    for game, game_rows in rows_by_game.items():
++        feed_reasons = set()
++        if event_path is None or game not in has_events:
++            feed_reasons.add("missing_events")
++        if event_path is not None and event_missing_columns:
++            feed_reasons.add("missing_event_schema")
++        if game in game_missing_event_teams:
++            feed_reasons.add("missing_event_teams")
++        feed_reasons.update(game_invalid_periods.get(game, ()))
++        feed_reasons.update(closing_accumulator.completeness_reasons(game))
++        # Event-credited non-shot period counts must reconcile to the box for
++        # every played row.  This is independent of rotation/exposure
++        # availability and is required before zero discipline can be verified.
++        count_reasons = set()
++        max_period = max(4, int(periods.get(game, 4)))
++        for row in game_rows:
++            key = (game, row.get("player"))
++            credits = period_counts.get(key, {})
++            if any(counts.get("invalidRebounds")
++                   for counts in credits.values()):
++                count_reasons.add("invalid_rebound_credit")
++            for stat in PERIOD_COUNTS:
++                box_value = row.get(stat)
++                if (not isinstance(box_value, (int, float))
++                        or isinstance(box_value, bool) or box_value < 0):
++                    count_reasons.add("invalid_box_stat")
++                    continue
++                values = [credits.get(index + 1, {}).get(stat, 0)
++                          for index in range(max_period)]
++                if int(box_value) != sum(values):
++                    count_reasons.add("period_count_total_mismatch")
++        feed_reasons.update(count_reasons)
++
++        foul_reasons = set(game_foul_reasons.get(game, ()))
++        resolved_fouls = []
++        for foul in game_foul_events.get(game, ()):
++            identity = foul.get("identity")
++            if identity is None:
++                foul_reasons.add("missing_action_identity")
++                continue
++            if identity in game_conflicts.get(game, set()):
++                foul_reasons.add("conflicting_action_identity")
++                continue
++            player = _clean_identifier(foul.get("player"))
++            if not player:
++                foul_reasons.add("missing_actor_attribution")
++                continue
++            row = rows.get((game, player))
++            if row is None:
++                foul_reasons.add("unknown_actor_attribution")
++                continue
++            box_team = _clean_identifier(row.get("team"))
++            home_team = _clean_identifier(foul.get("homeTeam"))
++            away_team = _clean_identifier(foul.get("awayTeam"))
++            if not box_team or box_team not in {home_team, away_team}:
++                foul_reasons.add("missing_team_attribution")
++                continue
++            # Event-side team (``team_id``) and explicit actor-team
++            # (``actor_team_id``) are distinct semantics when both exist.
++            event_team = _clean_identifier(foul.get("eventTeam"))
++            actor_team = _clean_identifier(foul.get("actorTeam"))
++            if ((event_team is not None and event_team != box_team)
++                    or (actor_team is not None and actor_team != box_team)
++                    or (event_team is not None and actor_team is not None
++                        and event_team != actor_team)):
++                foul_reasons.add("team_attribution_mismatch")
++                continue
++            resolved_fouls.append((row, foul.get("kind")))
++
++        reasons = sorted(feed_reasons | foul_reasons)
++        verified = not reasons and game in has_events
++        evidence = {
++            "version": DISCIPLINE_EVIDENCE_VERSION,
++            "status": "verified" if verified else "unverified",
++            "verified": verified,
++            "reasons": reasons,
++            "feedReasons": sorted(feed_reasons),
++            "attributionReasons": sorted(foul_reasons),
++            "eventCount": int(event_counts.get(game, 0)),
++            "duplicateEventsIgnored": int(duplicate_events_ignored.get(game, 0)),
++            "conflictingActionIdentities": len(game_conflicts.get(game, ())),
++            "schemaComplete": bool(
++                event_path is not None and not event_missing_columns),
++            "missingColumns": list(event_missing_columns),
++            "boxEvidenceRetained": True,
++        }
++        for row, kind in resolved_fouls:
++            if kind == "flagrant":
++                row["ff"] = int(row.get("ff") or 0) + 1
++            elif kind == "technical":
++                row["tf"] = int(row.get("tf") or 0) + 1
++        for row in game_rows:
++            row["disciplineVerified"] = verified
++            row["disciplineReason"] = reasons[0] if reasons else None
++            row["disciplineEvidence"] = {
++                **evidence,
++                "reasons": list(reasons),
++                "feedReasons": list(evidence["feedReasons"]),
++                "attributionReasons": list(evidence["attributionReasons"]),
++                "missingColumns": list(evidence["missingColumns"]),
++            }
++
+     for key in valid_stints:
+         row = rows[key]
+         if "quarter" not in row:
+--- /dev/null
++++ b/fantasy_projections/test_d35_discipline_evidence.py
+@@ -0,0 +1,639 @@
++"""D35 acceptance tests: complete discipline evidence and period validation."""
++from __future__ import annotations
++
++import copy
++import unittest
++from datetime import date, datetime, timedelta, timezone
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++import pyarrow as pa
++import pyarrow.parquet as pq
++
++from fantasy_projections import closing, service, sources
++
++
++GAME = "0022600001"
++DAY = "2026-12-01"
++NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
++LATER = datetime(2026, 12, 2, 13, 0, tzinfo=timezone.utc)
++NAMES = {"p1": "Player One", "p2": "Player Two"}
++
++EVENT_COMMON = {
++    "game_id": GAME, "home_team_id": "1", "away_team_id": "2",
++    "matches_box_score": True, "description": "", "sub_type": None,
++    "shot_value": None, "is_field_goal": False, "shot_result": None,
++    "pts": 0, "person_id": None, "team_id": None, "actor_team_id": None,
++}
++
++
++def _box_row(player, team, opponent, **stats):
++    base = {"tov": 0, "pts": 0, "fgm": 0, "fga": 0, "fg3m": 0, "fg3a": 0,
++            "ftm": 0, "fta": 0, "oreb": 0, "dreb": 0, "ast": 0, "stl": 0,
++            "blk": 0, "pf": 0}
++    base.update(stats)
++    return {"game_id": GAME, "player_id": player, "team_id": team,
++            "game_date": date.fromisoformat(DAY), "opp_team_id": opponent,
++            "min": 48.0 if player == "p1" else 43.0, **base}
++
++
++def _event(action_id, period, time, action_type, **overrides):
++    row = {**EVENT_COMMON, "action_id": action_id,
++           "action_number": action_id, "period": period, "time": time,
++           "home_score": 0, "away_score": 0, "action_type": action_type}
++    row.update(overrides)
++    return row
++
++
++def _complete_events(*extra_events):
++    base = [
++        _event(1, 1, 0.0, "period"),
++        _event(2, 2, 720.0, "period"),
++        _event(3, 3, 1440.0, "period"),
++        _event(4, 4, 2160.0, "period"),
++        _event(5, 4, 2600.0, "Made Shot", person_id="p1",
++               description="Player One Made Shot", shot_value=2,
++               is_field_goal=True, shot_result="Made", pts=2, home_score=2),
++        _event(6, 4, 2880.0, "period", home_score=2),
++    ]
++    rows = base + list(extra_events)
++    rows.sort(key=lambda row: (float(row["time"]),
++                               row.get("action_id") if isinstance(
++                                   row.get("action_id"), int) else 999))
++    for index, row in enumerate(rows, 1):
++        row["action_id"] = index
++        row["action_number"] = index
++    return rows
++
++
++def _foul(action_id, *, subtype="Flagrant 1", person="p1", team="1",
++           period=2, time=800.0, description="Flagrant Foul",
++           actor_team=None, **overrides):
++    return _event(
++        action_id, period, time, "Foul", sub_type=subtype,
++        description=description, person_id=person, team_id=team,
++        actor_team_id=actor_team, **overrides)
++
++
++def _write_fixture(directory, events, *, box=None, drop_columns=(),
++                   team_logs=True, rotations=True, period_values=None,
++                   period_arrow_type=None):
++    directory = Path(directory)
++    directory.mkdir(parents=True, exist_ok=True)
++    box_rows = box or [
++        _box_row("p1", "1", "2", pts=2, fgm=1, fga=1),
++        _box_row("p2", "2", "1"),
++    ]
++    pq.write_table(pa.Table.from_pylist(box_rows),
++                   directory / "fantasy-player_game_logs-2027.parquet")
++    table = pa.Table.from_pylist(events)
++    if period_values is not None:
++        index = table.column_names.index("period")
++        table = table.set_column(
++            index, "period",
++            pa.array(period_values,
++                     type=period_arrow_type or pa.int64()))
++    if drop_columns:
++        keep = [name for name in table.column_names
++                if name not in set(drop_columns)]
++        table = table.select(keep)
++    pq.write_table(table,
++                   directory / "fantasy-game_events-2027.parquet")
++    if rotations:
++        rotation_rows = [
++            {"game_id": GAME, "player_id": "p1", "in_time": 0.0,
++             "out_time": 2880.0, "matches_box_score": True},
++            {"game_id": GAME, "player_id": "p2", "in_time": 0.0,
++             "out_time": 2580.0, "matches_box_score": True},
++        ]
++        pq.write_table(pa.Table.from_pylist(rotation_rows),
++                       directory / "fantasy-game_rotations-2027.parquet")
++    if team_logs:
++        team_rows = []
++        for team, opponent, off, dfn in (("1", "2", 110.0, 108.0),
++                                          ("2", "1", 108.0, 110.0)):
++            team_rows.append({
++                "game_id": GAME, "team_id": team, "opp_team_id": opponent,
++                "game_date": date.fromisoformat(DAY), "pace": 100.0,
++                "off_rating": off, "def_rating": dfn, "poss": 100.0,
++                "fga": 45.0, "fgm": 20.0, "fta": 10.0, "tov": 12.0,
++            })
++        pq.write_table(pa.Table.from_pylist(team_rows),
++                       directory / "fantasy-team_game_logs-2027.parquet")
++    return directory
++
++
++def _paths(directory):
++    directory = Path(directory)
++    return {table: directory / f"fantasy-{table}-2027.parquet"
++            for table in sources.TABLES
++            if (directory / f"fantasy-{table}-2027.parquet").is_file()}
++
++
++def _load(directory, now=NOW):
++    with mock.patch.object(sources, "player_directory", return_value=NAMES):
++        return sources.load_archive(_paths(directory), now, set(),
++                                    return_evidence=True)
++
++
++def _by_player(rows):
++    return {row["player"]: row for row in rows}
++
++
++class DisciplineEvidenceTest(unittest.TestCase):
++    def test_incomplete_timeout_feed_cannot_certify_discipline_zeros(self):
++        timeout = [{
++            **_event(1, 1, 60.0, "Timeout", description="Timeout"),
++        }]
++        box = [_box_row("p1", "1", "2"), _box_row("p2", "2", "1")]
++        with TemporaryDirectory() as tmp:
++            directory = _write_fixture(Path(tmp) / "timeout", timeout,
++                                       box=box, rotations=False,
++                                       team_logs=False)
++            rows, _, _, evidence = _load(directory)
++        players = _by_player(rows)
++        self.assertEqual(set(players), {"p1", "p2"})
++        for player in ("p1", "p2"):
++            row = players[player]
++            self.assertIs(row["disciplineVerified"], False)
++            self.assertEqual((row["tf"], row["ff"]), (0, 0))
++            self.assertEqual(row["min"], 48.0 if player == "p1" else 43.0)
++            self.assertTrue(row["disciplineReason"])
++            self.assertIn("missing_period_4",
++                          row["disciplineEvidence"]["feedReasons"])
++            self.assertTrue(row["disciplineEvidence"]["boxEvidenceRetained"])
++        self.assertEqual(evidence[0]["game"], GAME)
++
++    def test_complete_feed_verifies_zero_and_player_foul_counts(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            empty_dir = _write_fixture(tmp / "zero", _complete_events())
++            rows, _, _, evidence = _load(empty_dir)
++            players = _by_player(rows)
++            for player in ("p1", "p2"):
++                self.assertIs(players[player]["disciplineVerified"], True)
++                self.assertEqual(
++                    (players[player]["tf"], players[player]["ff"]), (0, 0))
++                self.assertEqual(
++                    players[player]["disciplineEvidence"]["status"], "verified")
++            self.assertEqual(evidence[0]["status"], "reconciled")
++
++            flagrant_dir = _write_fixture(
++                tmp / "flagrant", _complete_events(_foul(99)))
++            rows, _, _, _ = _load(flagrant_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], True)
++            self.assertEqual((p1["tf"], p1["ff"]), (0, 1))
++
++            technical_dir = _write_fixture(
++                tmp / "technical",
++                _complete_events(_foul(
++                    99, subtype="Technical", description="T.FOUL")))
++            rows, _, _, _ = _load(technical_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], True)
++            self.assertEqual((p1["tf"], p1["ff"]), (1, 0))
++
++    def test_missing_event_schema_keeps_box_and_independent_features(self):
++        with TemporaryDirectory() as tmp:
++            directory = _write_fixture(
++                Path(tmp) / "missing_schema", _complete_events(),
++                drop_columns=("sub_type",))
++            rows, _, _, evidence = _load(directory)
++        for row in rows:
++            self.assertIs(row["disciplineVerified"], False)
++            self.assertEqual(row["disciplineReason"], "missing_event_schema")
++            self.assertIn("sub_type",
++                          row["disciplineEvidence"]["missingColumns"])
++            self.assertTrue(row["disciplineEvidence"]["boxEvidenceRetained"])
++            self.assertEqual(row["min"], 48.0 if row["player"] == "p1" else 43.0)
++            self.assertIn("quarter", row)
++            self.assertIn("periodCounts", row)
++            self.assertIn("closing", row)
++            self.assertEqual(row["periodEvidence"]["quarter"]["status"],
++                             "verified")
++            self.assertEqual(row["periodEvidence"]["periodCounts"]["status"],
++                             "verified")
++        self.assertEqual(evidence[0]["status"], "reconciled")
++
++    def test_ambiguous_double_and_team_technicals_are_unverified(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            double_dir = _write_fixture(
++                tmp / "double",
++                _complete_events(_foul(
++                    99, subtype="Double Technical", description="Double T")))
++            rows, _, _, _ = _load(double_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], False)
++            self.assertEqual((p1["tf"], p1["ff"]), (0, 0))
++            self.assertIn("ambiguous_technical_foul",
++                          p1["disciplineEvidence"]["attributionReasons"])
++
++            team_dir = _write_fixture(
++                tmp / "team_technical",
++                _complete_events(_foul(
++                    99, subtype="Technical", description="T.FOUL",
++                    person=None, team="1")))
++            rows, _, _, _ = _load(team_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], False)
++            self.assertEqual((p1["tf"], p1["ff"]), (0, 0))
++            self.assertIn("missing_actor_attribution",
++                          p1["disciplineEvidence"]["attributionReasons"])
++
++            plain_dir = _write_fixture(
++                tmp / "plain_technical",
++                _complete_events(_foul(
++                    99, subtype="Technical", description="Technical Foul")))
++            rows, _, _, _ = _load(plain_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], False)
++            self.assertEqual((p1["tf"], p1["ff"]), (0, 0))
++            self.assertIn("ambiguous_technical_foul",
++                          p1["disciplineEvidence"]["attributionReasons"])
++
++    def test_duplicate_action_delivery_counts_once_and_conflicts_withhold(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            base = _complete_events(_foul(99))
++            foul = next(row for row in base if row["action_type"] == "Foul")
++            duplicate = [dict(row) for row in base] + [copy.deepcopy(foul)]
++            duplicate_dir = _write_fixture(tmp / "duplicate", duplicate)
++            rows, _, _, _ = _load(duplicate_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], True)
++            self.assertEqual(p1["ff"], 1)
++            self.assertEqual(
++                p1["disciplineEvidence"]["duplicateEventsIgnored"], 1)
++
++            conflict_a = copy.deepcopy(foul)
++            conflict_a["description"] = "Other Flagrant Foul"
++            conflict_b = copy.deepcopy(foul)
++            conflict_b["sub_type"] = "Flagrant 2"
++            conflict_b["description"] = "Flagrant Foul Two"
++            outcomes = []
++            for label, first, second in (
++                    ("a_first", conflict_a, conflict_b),
++                    ("b_first", conflict_b, conflict_a)):
++                events = [dict(row) for row in base
++                          if row["action_type"] != "Foul"]
++                events.extend([first, second])
++                directory = _write_fixture(tmp / label, events)
++                rows, _, _, _ = _load(directory)
++                row = _by_player(rows)["p1"]
++                outcomes.append((
++                    row["disciplineVerified"], row["ff"],
++                    row["disciplineEvidence"]["reasons"],
++                    row["disciplineEvidence"]["conflictingActionIdentities"]))
++            self.assertEqual(outcomes[0], outcomes[1])
++            verified, count, reasons, conflicts = outcomes[0]
++            self.assertIs(verified, False)
++            self.assertEqual(count, 0)
++            self.assertEqual(conflicts, 1)
++            self.assertIn("conflicting_action_identity", reasons)
++
++    def test_distinct_action_ids_count_distinct_legitimate_fouls(self):
++        with TemporaryDirectory() as tmp:
++            events = _complete_events(
++                _foul(90, time=780.0, description="Flagrant Foul One"),
++                _foul(91, time=800.0, description="Flagrant Foul Two"))
++            directory = _write_fixture(Path(tmp) / "distinct", events)
++            rows, _, _, _ = _load(directory)
++        p1 = _by_player(rows)["p1"]
++        self.assertIs(p1["disciplineVerified"], True)
++        self.assertEqual(p1["ff"], 2)
++
++    def test_event_side_and_actor_team_attribution_semantics(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            # Matching event-side team and box cross-check.
++            matching_dir = _write_fixture(
++                tmp / "matching", _complete_events(_foul(99, team="1")))
++            rows, _, _, _ = _load(matching_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], True)
++            self.assertEqual(p1["ff"], 1)
++
++            # Explicit contradiction: Team 2 action naming Team 1 player.
++            mismatch_dir = _write_fixture(
++                tmp / "mismatch", _complete_events(_foul(99, team="2")))
++            rows, _, _, _ = _load(mismatch_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], False)
++            self.assertEqual(p1["ff"], 0)
++            self.assertEqual(p1["disciplineReason"],
++                             "team_attribution_mismatch")
++
++            # Both event-side and actor-team documented and matching.
++            both_dir = _write_fixture(
++                tmp / "both",
++                _complete_events(_foul(99, team="1", actor_team="1")))
++            rows, _, _, _ = _load(both_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], True)
++            self.assertEqual(p1["ff"], 1)
++
++            # Actor-team contradiction is distinct from event-side team.
++            actor_mismatch_dir = _write_fixture(
++                tmp / "actor_mismatch",
++                _complete_events(_foul(99, team="1", actor_team="2")))
++            rows, _, _, _ = _load(actor_mismatch_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], False)
++            self.assertEqual(p1["ff"], 0)
++            self.assertEqual(p1["disciplineReason"],
++                             "team_attribution_mismatch")
++
++            # Missing event-side team value but independent box-team
++            # cross-check is authoritative -> verified.
++            no_event_team_dir = _write_fixture(
++                tmp / "no_event_team",
++                _complete_events(_foul(99, team=None)))
++            rows, _, _, _ = _load(no_event_team_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], True)
++            self.assertEqual(p1["ff"], 1)
++
++            # Missing actor and no team evidence cross-check -> unverified.
++            missing_actor_dir = _write_fixture(
++                tmp / "missing_actor",
++                _complete_events(_foul(99, person=None, team=None)))
++            rows, _, _, _ = _load(missing_actor_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], False)
++            self.assertEqual(p1["ff"], 0)
++            self.assertIn("missing_actor_attribution",
++                          p1["disciplineEvidence"]["attributionReasons"])
++
++            # Box team evidence missing/contradictory -> no cross-check.
++            box_missing_team = [
++                _box_row("p1", None, "2", pts=2, fgm=1, fga=1),
++                _box_row("p2", "2", "1"),
++            ]
++            no_crosscheck_dir = _write_fixture(
++                tmp / "no_crosscheck",
++                _complete_events(_foul(99, team="1")),
++                box=box_missing_team)
++            rows, _, _, _ = _load(no_crosscheck_dir)
++            p1 = _by_player(rows)["p1"]
++            self.assertIs(p1["disciplineVerified"], False)
++            self.assertEqual(p1["ff"], 0)
++            self.assertIn("missing_team_attribution",
++                          p1["disciplineEvidence"]["attributionReasons"])
++
++    def test_archive_to_resolver_keeps_discipline_weighted_provisional(self):
++        timeout = [{
++            **_event(1, 1, 60.0, "Timeout", description="Timeout"),
++        }]
++        box = [_box_row("p1", "1", "2"), _box_row("p2", "2", "1")]
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            directory = _write_fixture(tmp / "resolver", timeout, box=box,
++                                       rotations=False)
++            db = service.connect(tmp / "resolver.sqlite3")
++            try:
++                with mock.patch.object(sources, "player_directory",
++                                       return_value=NAMES):
++                    _, states = service._import_archive(
++                        db, (2027,), NOW, directory, True, set())
++                self.assertEqual(states[0]["status"], "ok")
++                db.commit()
++                from fantasy_projections import replay_origin, result_evidence
++                index = replay_origin.EvidenceIndex(db)
++                evidence = index.evidence(
++                    (NOW.replace(hour=13)).isoformat(),
++                    target_date="2026-12-10", policy="strict",
++                    scoring_weights={"pts": 1.0},
++                    scoring_provenance="test_explicit",
++                    calibration_mode="none", include_team=False,
++                    include_role_events=False, include_injuries=False,
++                    include_schedule=False)
++                row = next(item for item in evidence["histories"]["p1"]
++                           if item.get("game") == GAME)
++                self.assertIs(row.get("disciplineVerified"), False)
++                discipline = result_evidence.classify_result(
++                    row, scoring_weights={"pts": 1.0, "tf": -0.5, "ff": -1.0})
++                self.assertEqual(discipline["scoring"]["status"],
++                                 "provisional_unverified_discipline")
++                self.assertIsNone(discipline["scoring"]["authoritativeFpts"])
++                self.assertEqual(discipline["scoring"]["provisionalFpts"], 0.0)
++                self.assertEqual(discipline["grade"]["availability"],
++                                 "provisional_summary_only")
++                no_discipline = result_evidence.classify_result(
++                    row, scoring_weights={"pts": 1.0})
++                self.assertEqual(no_discipline["scoring"]["status"],
++                                 "verified_complete")
++                self.assertEqual(no_discipline["scoring"]["authoritativeFpts"],
++                                 0.0)
++            finally:
++                db.close()
++
++    def test_period_validation_direct_accumulator_strings_overtime_and_rejects(self):
++        acc = closing.ClosingAccumulator()
++        for action_id, period, time in ((1, "1", 0.0), (2, 2.0, 720.0),
++                                        (3, "3", 1440.0), (4, 4, 2160.0),
++                                        (5, 5, 2880.0)):
++            acc.add(_event(action_id, period, time, "period"))
++        ev = acc.evidence(GAME, date=DAY)
++        self.assertEqual(ev["reconciliation"]["periodsSeen"], [1, 2, 3, 4, 5])
++        self.assertEqual(ev["overtimePeriods"], [5])
++        self.assertNotIn("invalid_period", ev["gameReasons"])
++
++        for value, expected_reason in (
++                (4.9, "invalid_period"), (True, "invalid_period"),
++                (False, "invalid_period"), (0, "invalid_period"),
++                (-1, "invalid_period"), (None, "invalid_period"),
++                ("4.9", "invalid_period"), ("abc", "invalid_period"),
++                (float("nan"), "invalid_period"),
++                (float("inf"), "invalid_period"),
++                (21, "unsupported_period")):
++            bad = closing.ClosingAccumulator()
++            for action_id, period, time in ((1, 1, 0.0), (2, 2, 720.0),
++                                            (3, 3, 1440.0)):
++                bad.add(_event(action_id, period, time, "period"))
++            bad.add(_event(4, value, 2160.0, "period"))
++            reasons = bad._game_reasons(bad.games[GAME])
++            self.assertIn(expected_reason, reasons, msg=repr(value))
++            self.assertIn("missing_period_4", reasons, msg=repr(value))
++            self.assertNotIn(4, bad.games[GAME]["periodsSeen"],
++                             msg=repr(value))
++            integrity = bad.period_integrity_reasons(GAME)
++            self.assertIn(expected_reason, integrity)
++            self.assertIn("missing_period_4", integrity)
++
++    def test_loader_string_period_does_not_throw_and_verifies_complete_feed(self):
++        events = _complete_events()
++        for row in events:
++            row["period"] = str(row["period"])
++        with TemporaryDirectory() as tmp:
++            directory = _write_fixture(Path(tmp) / "string", events)
++            rows, _, _, evidence = _load(directory)
++        self.assertEqual(len(rows), 2)
++        self.assertEqual(evidence[0]["status"], "reconciled")
++        for row in rows:
++            self.assertIs(row["disciplineVerified"], True)
++            self.assertIn("quarter", row)
++            self.assertEqual(row["periodEvidence"]["quarter"]["status"],
++                             "verified")
++            self.assertIn("closing", row)
++
++    def test_loader_malformed_periods_reject_features_and_preserve_box(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            # A 4.9 event cannot satisfy period 4; periods 1-3 are valid.
++            events = [
++                _event(1, 1, 0.0, "period"),
++                _event(2, 2, 720.0, "period"),
++                _event(3, 3, 1440.0, "period"),
++                _event(4, 4.9, 2160.0, "period"),
++            ]
++            box = [_box_row("p1", "1", "2"), _box_row("p2", "2", "1")]
++            directory = _write_fixture(tmp / "fractional", events, box=box)
++            rows, _, _, evidence = _load(directory)
++            players = _by_player(rows)
++            for row in rows:
++                self.assertEqual(row["min"], 48.0 if row["player"] == "p1" else 43.0)
++                self.assertIn("pts", row)
++                self.assertNotIn("quarter", row)
++                self.assertNotIn("closing", row)
++                self.assertIs(row["disciplineVerified"], False)
++                self.assertIn("invalid_period",
++                              row["disciplineEvidence"]["feedReasons"])
++                self.assertIn("missing_period_4",
++                              row["disciplineEvidence"]["feedReasons"])
++            self.assertIn("invalid_period", evidence[0]["gameReasons"])
++            self.assertIn("missing_period_4", evidence[0]["gameReasons"])
++            self.assertNotIn(4, evidence[0]["reconciliation"]["periodsSeen"])
++            self.assertNotIn("closing", players["p1"])
++
++            # Malformed period values in an otherwise intact game never raise
++            # and preserve the box row under the established import policy.
++            intact = _complete_events()
++            for value, arrow_type in (
++                    (True, pa.bool_()), (False, pa.bool_()),
++                    (0, pa.int64()), (-1, pa.int64()),
++                    (4.9, pa.float64()), (float("nan"), pa.float64()),
++                    (float("inf"), pa.float64()),
++                    ("4.9", pa.string()), ("abc", pa.string())):
++                if arrow_type == pa.bool_():
++                    period_values = [value] * len(intact)
++                elif arrow_type == pa.string():
++                    period_values = [str(value)] + [
++                        str(row["period"]) for row in intact[1:]]
++                elif arrow_type == pa.float64():
++                    period_values = [float(value)] + [
++                        float(row["period"]) for row in intact[1:]]
++                else:
++                    period_values = [value] + [
++                        row["period"] for row in intact[1:]]
++                bad_dir = _write_fixture(
++                    tmp / f"bad_{value}",
++                    [dict(row) for row in intact],
++                    period_values=period_values,
++                    period_arrow_type=arrow_type)
++                rows, _, _, evidence = _load(bad_dir)
++                self.assertEqual(len(rows), 2, msg=repr(value))
++                self.assertEqual(evidence[0]["status"], "rejected",
++                                 msg=repr(value))
++                for row in rows:
++                    self.assertEqual(row["min"],
++                                     48.0 if row["player"] == "p1" else 43.0)
++                    self.assertNotIn("quarter", row, msg=repr(value))
++                    self.assertNotIn("periodCounts", row, msg=repr(value))
++                    self.assertIs(row["disciplineVerified"], False,
++                                  msg=repr(value))
++
++    def test_refresh_and_historical_closing_callers_both_handle_periods(self):
++        string_events = _complete_events()
++        for row in string_events:
++            row["period"] = str(row["period"])
++        fractional_events = _complete_events()
++        fractional_events[-1]["period"] = 4.9
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            string_dir = _write_fixture(tmp / "string_caller", string_events)
++            bad_dir = _write_fixture(tmp / "bad_caller", fractional_events)
++            for label, directory in (("string", string_dir),
++                                     ("bad", bad_dir)):
++                db = service.connect(tmp / f"{label}.sqlite3")
++                try:
++                    with mock.patch.object(sources, "player_directory",
++                                           return_value=NAMES):
++                        _, states = service._import_archive(
++                            db, (2027,), NOW, directory, True, set())
++                    self.assertEqual(states[0]["status"], "ok")
++                    db.commit()
++                    body = service.unpack(db.execute(
++                        "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                        (GAME,)).fetchone()[0])
++                    if label == "string":
++                        self.assertEqual(states[0]["closingRows"], 2)
++                        self.assertIn("closing", body)
++                        self.assertIs(body["disciplineVerified"], True)
++                    else:
++                        self.assertEqual(states[0]["closingRows"], 0)
++                        self.assertNotIn("closing", body)
++                        self.assertNotIn("quarter", body)
++                        self.assertIs(body["disciplineVerified"], False)
++                        self.assertEqual(body["pts"], 2)
++                finally:
++                    db.close()
++
++            # Historical closing extraction caller on an existing box row.
++            db = service.connect(tmp / "historical.sqlite3")
++            try:
++                old_rows = []
++                for row in _load(string_dir)[0]:
++                    old = {key: row[key] for key in (
++                        "game", "player", "date", "team", "opponent", "min",
++                        "status", "statusSource", "statusRaw",
++                        "statusCanonical", "statusDocumented", "pts", "fgm",
++                        "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb",
++                        "ast", "stl", "blk", "tov", "pf", "tf", "ff")}
++                    old_rows.append(old)
++                service._save_appearances(db, old_rows, "2026-12-02T10:00:00+00:00")
++                service._put(db, "archive:2027", {"marker": "existing"})
++                db.commit()
++                with mock.patch.object(sources, "player_directory",
++                                       return_value=NAMES):
++                    good = service.backfill_closing_evidence(
++                        db, seasons=[2027], archive_dir=string_dir,
++                        now=LATER, offline=True)
++                    after_good = service.unpack(db.execute(
++                        "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                        (GAME,)).fetchone()[0])
++                    self.assertEqual(good["status"], "ok")
++                    self.assertEqual(good["seasons"][0]["status"], "ok")
++                    self.assertEqual(
++                        good["seasons"][0]["closingEvidenceRows"], 1)
++                    self.assertIn("closing", after_good)
++                    self.assertEqual(after_good["pts"], 2)
++
++                    bad = service.backfill_closing_evidence(
++                        db, seasons=[2027], archive_dir=bad_dir,
++                        now=LATER + timedelta(minutes=5), offline=True,
++                        replace_closing=True)
++                    after_bad = service.unpack(db.execute(
++                        "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                        (GAME,)).fetchone()[0])
++                    self.assertEqual(bad["status"], "ok")
++                    self.assertEqual(bad["seasons"][0]["status"], "ok")
++                    self.assertEqual(
++                        bad["seasons"][0]["closingEvidenceRows"], 1)
++                    self.assertNotIn("closing", after_bad)
++                    self.assertNotIn("quarter", after_bad)
++                    self.assertEqual(after_bad["pts"], 2)
++                    self.assertEqual(after_bad["min"], 48.0)
++                closing_row = service.unpack(db.execute(
++                    "SELECT body FROM closing_evidence WHERE game=?",
++                    (GAME,)).fetchone()[0])
++                self.assertEqual(closing_row["status"], "rejected")
++                self.assertIn("invalid_period", closing_row["gameReasons"])
++            finally:
++                db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_periods.py
++++ b/fantasy_projections/test_periods.py
+@@ -89,8 +89,8 @@
+               person_id="p3", shot_result="Made", shot_value=2, pts=2,
+               is_field_goal=True,
+               description="Player Three Made Shot (Player One 1 AST)"),
+-        event(game_id, 9, 3, 1440.0, "period"),
+-        event(game_id, 10, 4, 2160.0, "period"),
++        event(game_id, 9, 3, 1440.0, "period", home_score=2),
++        event(game_id, 10, 4, 2160.0, "period", home_score=2),
+         event(game_id, 11, 4, 2600.0, "Made Shot", home_score=4,
+               person_id="p1", shot_result="Made", shot_value=2, pts=2,
+               is_field_goal=True),

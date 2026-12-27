@@ -1,0 +1,498 @@
+{
+  "cases": {
+    "archiveRetry": {
+      "afterDec2": {
+        "final_known_from": "2026-12-02T12:00:00+00:00",
+        "final_revision": "archive:2027:854a5c754e966b4d",
+        "observation_attempts": 1,
+        "observation_known_from": "2026-12-02T12:00:00+00:00"
+      },
+      "afterIdenticalDec4": {
+        "final_known_from": "2026-12-02T12:00:00+00:00",
+        "final_observed_at": "2026-12-04T12:00:00+00:00",
+        "final_revision": "archive:2027:854a5c754e966b4d",
+        "last_success_at": "2026-12-04T12:00:00+00:00",
+        "observation_attempts": 2,
+        "observation_known_from": "2026-12-02T12:00:00+00:00",
+        "observation_observed_at": "2026-12-04T12:00:00+00:00"
+      },
+      "completionDec3": {
+        "availabilityBasis": "observed",
+        "availabilityFrom": "2026-12-02T12:00:00+00:00",
+        "availabilityKnown": true,
+        "availabilityUntil": null,
+        "blocksScoring": false,
+        "checked": true,
+        "coverageRevision": "final_game_state:86b8ae8aa603862d",
+        "coverageStatus": "complete",
+        "finalKnownFrom": "2026-12-02T12:00:00+00:00",
+        "finalObservedAt": "2026-12-02T12:00:00+00:00",
+        "finalRevision": "archive:2027:854a5c754e966b4d",
+        "finalSource": "archive",
+        "futureKnown": false,
+        "knownAtCutoff": true,
+        "legacy": false,
+        "playerCoverage": {
+          "availabilityBasis": "observed",
+          "available": true,
+          "availableFrom": "2026-12-02T12:00:00+00:00",
+          "boxComplete": true,
+          "legacy": false,
+          "resultState": "verified_played",
+          "stateRevision": "final_player_state:889a86ac4b2385a8",
+          "status": "played",
+          "statusComplete": true
+        },
+        "present": true,
+        "reason": null,
+        "stateDigest": "8825c5669048ffaed3f64ec9e541822752524f22aa17e268af1c64bb82b6a87d",
+        "stateRevision": "final_game_state:86b8ae8aa603862d",
+        "verifiedFinal": true
+      },
+      "gameRevisionCount": 1,
+      "playerRevisionCount": 2
+    },
+    "canceledPostponedRescheduledUnknownAndStale": {
+      "historyExclusion": {
+        "g_cancel": "excluded CANCELLED when no verified schedule context; g_post/g_unknown excluded POSTPONED/SCHEDULED/UNKNOWN as applicable"
+      },
+      "resolverStates": {
+        "g_cancel_dec2": "cancelled",
+        "g_final_dec3": "complete",
+        "g_final_dec45": "stale",
+        "g_final_dec6": "complete",
+        "g_final_dec6_knownFrom": "2026-12-02T12:00:00+00:00",
+        "g_post_dec2": "postponed",
+        "g_post_dec4": "scheduled",
+        "g_unknown_dec3": "unknown",
+        "g_unknown_dec5": "complete"
+      },
+      "revisions": {
+        "g_cancel": [
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-01T12:00:00+00:00",
+            "available_players": [],
+            "available_until": null,
+            "change_details": {
+              "changedFields": [],
+              "reason": "schedule_state_cancelled",
+              "scheduleReason": null,
+              "scheduleRevisionId": null,
+              "scheduleState": "cancelled"
+            },
+            "change_reason": "schedule_state_cancelled:first",
+            "coverage_status": "cancelled",
+            "final_known_from": null,
+            "final_observed_at": null,
+            "final_revision": null,
+            "final_source": null,
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": null,
+            "required_players": [],
+            "source": "schedule_sync",
+            "source_revision": null,
+            "stale": 0,
+            "state_digest": "8890930686e8b3d540b955929ca887a0c09aaab5b7db749c3042f156cbc18b36",
+            "state_revision": "final_game_state:01007bc8e0ba9999",
+            "verified_final": 0
+          }
+        ],
+        "g_final": [
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-02T12:00:00+00:00",
+            "available_players": [
+              "p1",
+              "p2"
+            ],
+            "available_until": "2026-12-04T12:00:00+00:00",
+            "change_details": {
+              "reason": "official_final",
+              "reconciliationChanged": {
+                "p1": true,
+                "p2": true
+              },
+              "replacedDigest": "afd799140f14748dbfe3d9f06d4b26d10c6cc3d333005e81b98640730a04483c",
+              "replacedReason": "schedule_sync_pending:first",
+              "replacedStateRevision": "final_game_state:e8d73c558a9dd2ad"
+            },
+            "change_reason": "official_final",
+            "coverage_status": "complete",
+            "final_known_from": "2026-12-02T12:00:00+00:00",
+            "final_observed_at": "2026-12-02T12:00:00+00:00",
+            "final_revision": "nba_final_box:543be882264807aa",
+            "final_source": "nba_final_box",
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": "543be882264807aab0191fc9e18bb5266b95660e1c7db7cefdbb2ba728749d71",
+            "required_players": [
+              "p1",
+              "p2"
+            ],
+            "source": "nba_final_box",
+            "source_revision": "nba_final_box:543be882264807aa",
+            "stale": 0,
+            "state_digest": "5a7532bd506760f4d383e0cbb4b251546656b15f5fc449c2875799cafb3e5194",
+            "state_revision": "final_game_state:65c15adc338e4be8",
+            "verified_final": 1
+          },
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-04T12:00:00+00:00",
+            "available_players": [
+              "p1",
+              "p2"
+            ],
+            "available_until": "2026-12-05T12:00:00+00:00",
+            "change_details": {
+              "changedFields": [
+                "verified_final",
+                "stale",
+                "stale_reason",
+                "coverage_status",
+                "unresolved_reasons"
+              ],
+              "previousDigest": "5a7532bd506760f4d383e0cbb4b251546656b15f5fc449c2875799cafb3e5194",
+              "previousStateRevision": "final_game_state:65c15adc338e4be8",
+              "reason": "manual_recheck"
+            },
+            "change_reason": "manual_stale:manual_recheck",
+            "coverage_status": "stale",
+            "final_known_from": "2026-12-02T12:00:00+00:00",
+            "final_observed_at": "2026-12-02T12:00:00+00:00",
+            "final_revision": "nba_final_box:543be882264807aa",
+            "final_source": "nba_final_box",
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": null,
+            "required_players": [
+              "p1",
+              "p2"
+            ],
+            "source": "nba_final_box",
+            "source_revision": "nba_final_box:543be882264807aa",
+            "stale": 1,
+            "state_digest": "1cb504c00da19e89f75e273ac64e384889994d45567c83bf2db9d57327c68b50",
+            "state_revision": "final_game_state:068292d22bd8c079",
+            "verified_final": 0
+          },
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-05T12:00:00+00:00",
+            "available_players": [
+              "p1",
+              "p2"
+            ],
+            "available_until": null,
+            "change_details": {
+              "reason": "official_final",
+              "reconciliationChanged": {
+                "p1": false,
+                "p2": false
+              },
+              "replacedDigest": "8f740adfa15afe5aa8cf186ee527b734c28a719971e7d2ee1b59c9e313fa5c0d",
+              "replacedReason": "manual_recheck:material_correction",
+              "replacedStateRevision": "final_game_state:71014bf6b2f29e42",
+              "restoredFinalKnownFrom": "2026-12-02T12:00:00+00:00",
+              "restoredFromStateRevision": "final_game_state:65c15adc338e4be8"
+            },
+            "change_reason": "official_final",
+            "coverage_status": "complete",
+            "final_known_from": "2026-12-02T12:00:00+00:00",
+            "final_observed_at": "2026-12-05T12:00:00+00:00",
+            "final_revision": "nba_final_box:543be882264807aa",
+            "final_source": "nba_final_box",
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": "543be882264807aab0191fc9e18bb5266b95660e1c7db7cefdbb2ba728749d71",
+            "required_players": [
+              "p1",
+              "p2"
+            ],
+            "source": "nba_final_box",
+            "source_revision": "nba_final_box:543be882264807aa",
+            "stale": 0,
+            "state_digest": "5a7532bd506760f4d383e0cbb4b251546656b15f5fc449c2875799cafb3e5194",
+            "state_revision": "final_game_state:aa589684c5804164",
+            "verified_final": 1
+          }
+        ],
+        "g_post": [
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-01T12:00:00+00:00",
+            "available_players": [],
+            "available_until": "2026-12-03T12:00:00+00:00",
+            "change_details": {
+              "changedFields": [],
+              "reason": "schedule_state_postponed",
+              "scheduleReason": null,
+              "scheduleRevisionId": null,
+              "scheduleState": "postponed"
+            },
+            "change_reason": "schedule_state_postponed:first",
+            "coverage_status": "postponed",
+            "final_known_from": null,
+            "final_observed_at": null,
+            "final_revision": null,
+            "final_source": null,
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": null,
+            "required_players": [],
+            "source": "schedule_sync",
+            "source_revision": null,
+            "stale": 0,
+            "state_digest": "02eb74edc45f6dc190dcf49313c8deb0ff1942acf694b98caf590e09aaf9c96b",
+            "state_revision": "final_game_state:9e27d48f52732aad",
+            "verified_final": 0
+          },
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-03T12:00:00+00:00",
+            "available_players": [],
+            "available_until": null,
+            "change_details": {
+              "changedFields": [
+                "date",
+                "tipoff",
+                "schedule_state",
+                "final_status",
+                "stale",
+                "stale_reason",
+                "coverage_status",
+                "unresolved_reasons",
+                "final_source"
+              ],
+              "previousDigest": "02eb74edc45f6dc190dcf49313c8deb0ff1942acf694b98caf590e09aaf9c96b",
+              "previousStateRevision": "final_game_state:9e27d48f52732aad",
+              "reason": "schedule_state_transition",
+              "scheduleRevisionId": null,
+              "scheduleState": "scheduled",
+              "scheduledStatus": 1,
+              "staleReason": "schedule_date_changed"
+            },
+            "change_reason": "schedule_state_transition:material_correction",
+            "coverage_status": "scheduled",
+            "final_known_from": null,
+            "final_observed_at": null,
+            "final_revision": null,
+            "final_source": "schedule_sync",
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": null,
+            "required_players": [],
+            "source": "schedule_sync",
+            "source_revision": null,
+            "stale": 1,
+            "state_digest": "fdbb4a1c7ccab2fca5f076d02d5791ad465e2d260f13fa9860ee892c3bc32e6d",
+            "state_revision": "final_game_state:e6ae4f56d123145d",
+            "verified_final": 0
+          }
+        ],
+        "g_unknown": [
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-01T12:00:00+00:00",
+            "available_players": [],
+            "available_until": "2026-12-04T12:00:00+00:00",
+            "change_details": {
+              "changedFields": [],
+              "reason": "schedule_state_transition",
+              "scheduleRevisionId": null,
+              "scheduleState": "unknown",
+              "scheduledStatus": 0,
+              "staleReason": null
+            },
+            "change_reason": "schedule_state_transition:first",
+            "coverage_status": "unknown",
+            "final_known_from": null,
+            "final_observed_at": null,
+            "final_revision": null,
+            "final_source": null,
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": null,
+            "required_players": [],
+            "source": "schedule_sync",
+            "source_revision": null,
+            "stale": 0,
+            "state_digest": "297e012ad38d9fca7b085e78e5d66f78bf88a394036e7dfc05f3913aa0cc7f4f",
+            "state_revision": "final_game_state:ba9052c8edff126b",
+            "verified_final": 0
+          },
+          {
+            "availability_basis": "observed",
+            "availability_known": 1,
+            "available_from": "2026-12-04T12:00:00+00:00",
+            "available_players": [
+              "p1",
+              "p2"
+            ],
+            "available_until": null,
+            "change_details": {
+              "reason": "official_final",
+              "reconciliationChanged": {
+                "p1": true,
+                "p2": true
+              },
+              "replacedDigest": "13026f29e2d2f9ba5adbada71989ec49945f61e6f2fca9d635690f2c287834df",
+              "replacedReason": "schedule_sync_pending:material_correction",
+              "replacedStateRevision": "final_game_state:a12d7587bdc7a0e6"
+            },
+            "change_reason": "official_final",
+            "coverage_status": "complete",
+            "final_known_from": "2026-12-04T12:00:00+00:00",
+            "final_observed_at": "2026-12-04T12:00:00+00:00",
+            "final_revision": "nba_final_box:8bc9e9be0541bb41",
+            "final_source": "nba_final_box",
+            "legacy": 0,
+            "missing_players": [],
+            "payload_hash": "8bc9e9be0541bb414b75c87aae3955f778544522d497b254a72240f6585299fe",
+            "required_players": [
+              "p1",
+              "p2"
+            ],
+            "source": "nba_final_box",
+            "source_revision": "nba_final_box:8bc9e9be0541bb41",
+            "stale": 0,
+            "state_digest": "8a910e6e321fd3d0fcf490c72e342be8e8180226eced587e29346d486aae93f8",
+            "state_revision": "final_game_state:b57cfef8ffc4b239",
+            "verified_final": 1
+          }
+        ]
+      }
+    },
+    "partialPlayerCoverage": {
+      "completionP1": {
+        "blocksScoring": false,
+        "playerCoverage": {
+          "availabilityBasis": "observed",
+          "available": true,
+          "availableFrom": "2026-12-02T12:00:00+00:00",
+          "boxComplete": true,
+          "legacy": false,
+          "resultState": "verified_played",
+          "stateRevision": "final_player_state:e69e9386d37d0382",
+          "status": "played",
+          "statusComplete": true
+        },
+        "reason": null,
+        "verifiedFinal": true
+      },
+      "completionP2": {
+        "blocksScoring": true,
+        "playerCoverage": {
+          "availabilityBasis": "observed",
+          "available": false,
+          "availableFrom": "2026-12-02T12:00:00+00:00",
+          "boxComplete": false,
+          "legacy": false,
+          "resultState": "unknown_incomplete",
+          "stateRevision": "final_player_state:acca10249dbba55b",
+          "status": "unknown",
+          "statusComplete": false
+        },
+        "reason": null,
+        "verifiedFinal": true
+      },
+      "coverage": {
+        "available": [
+          "p1"
+        ],
+        "missing": [
+          "p2"
+        ],
+        "required": [
+          "p1",
+          "p2"
+        ],
+        "status": "incomplete",
+        "unresolved": [
+          "missing_team_coverage:2",
+          "undocumented_player_status:p2"
+        ],
+        "verified_final": 1
+      },
+      "historyRule": "p1 played from its own revision; p2 outcome missing_outcome with null minutes/fpts and coverageGaps includes PLAYER_COVERAGE_UNAVAILABLE (never fabricated zero)",
+      "playerRevisions": [
+        {
+          "availability_basis": "observed",
+          "availability_known": 1,
+          "available_from": "2026-12-02T12:00:00+00:00",
+          "available_players": [
+            "p1"
+          ],
+          "available_until": null,
+          "change_details": {
+            "changedFields": [],
+            "incompleteReasons": [
+              "missing_team_coverage:2",
+              "undocumented_player_status:p2"
+            ],
+            "reason": "archive_import",
+            "season": "2027"
+          },
+          "change_reason": "archive_import:first",
+          "coverage_status": "incomplete",
+          "final_known_from": "2026-12-02T12:00:00+00:00",
+          "final_observed_at": "2026-12-02T12:00:00+00:00",
+          "final_revision": "archive:2027:188d8e791c0d0449",
+          "final_source": "archive",
+          "legacy": 0,
+          "missing_players": [
+            "p2"
+          ],
+          "payload_hash": "188d8e791c0d0449a37af13835f84002cac1c8d38acb944ed42787c270303f19",
+          "required_players": [
+            "p1",
+            "p2"
+          ],
+          "source": "archive",
+          "source_revision": "archive:2027:188d8e791c0d0449",
+          "stale": 0,
+          "state_digest": "46305196ed79347f7e4d2f52beac91cc596d984dbd281adfb148c5f84759ccdf",
+          "state_revision": "final_game_state:616a890a23a3b200",
+          "verified_final": 1
+        }
+      ]
+    },
+    "sameTimestampConflict": {
+      "conflictRows": [
+        [
+          "game",
+          "g1",
+          "2026-12-02T12:00:00+00:00",
+          "differing verified final coverage state at the same availability timestamp"
+        ]
+      ],
+      "coverage": {
+        "final_known_from": "2026-12-02T12:00:00+00:00",
+        "final_revision": "nba_final_box:578653bb6134eb41"
+      },
+      "error": {
+        "code": "final_coverage_same_timestamp_conflict",
+        "details": {
+          "availableFrom": "2026-12-02T12:00:00+00:00",
+          "existingDigest": "14c8ed3270febc9edba86baa897a39651b456a07d6c3ce31115ef2e010cb4b3e",
+          "existingStateRevision": "final_game_state:9c7bb27d627b0df0",
+          "game": "g1",
+          "incomingDigest": "35fc199f3f492335c8559df90b8408a335f984475f76fe3075d6c0560b2da4d2"
+        }
+      },
+      "gameRevisionCountAfterConflict": 1,
+      "previousRevision": "nba_final_box:578653bb6134eb41"
+    }
+  },
+  "fixtureVersion": "b02-edge-cases-1",
+  "synthetic": true
+}

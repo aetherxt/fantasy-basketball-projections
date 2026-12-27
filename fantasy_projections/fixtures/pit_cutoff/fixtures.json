@@ -1,0 +1,2618 @@
+{
+  "fixtureVersion": "pit-cutoff-fixture-1",
+  "contractVersion": "pit-cutoff-1",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "description": "Declarative producer/consumer cases for the shared UTC point-in-time cutoff, identity, availability and fit-artifact validation contract.",
+  "resolveCutoffCases": [
+    {
+      "id": "date_only_inclusive_end_of_utc_day",
+      "cutoff": "2026-10-28",
+      "expected": {
+        "value": "2026-10-28",
+        "boundary": "2026-10-29T00:00:00+00:00",
+        "dateOnly": true,
+        "semantics": "date_only_inclusive_end_of_utc_day",
+        "latestIncludedDate": "2026-10-28",
+        "latestAllowedInputAvailability": "2026-10-28T23:59:59.999999+00:00"
+      }
+    },
+    {
+      "id": "timestamp_utc_exact",
+      "cutoff": "2026-10-28T18:30:00+00:00",
+      "expected": {
+        "value": "2026-10-28T18:30:00+00:00",
+        "boundary": "2026-10-28T18:30:00+00:00",
+        "dateOnly": false,
+        "semantics": "exact_timestamp_strictly_before_origin",
+        "latestIncludedDate": "2026-10-28",
+        "latestAllowedInputAvailability": "2026-10-28T18:30:00+00:00"
+      }
+    },
+    {
+      "id": "timestamp_offset_normalized_to_utc",
+      "cutoff": "2026-10-28T14:30:00-04:00",
+      "expected": {
+        "value": "2026-10-28T18:30:00+00:00",
+        "boundary": "2026-10-28T18:30:00+00:00",
+        "dateOnly": false,
+        "semantics": "exact_timestamp_strictly_before_origin",
+        "latestIncludedDate": "2026-10-28",
+        "latestAllowedInputAvailability": "2026-10-28T18:30:00+00:00"
+      }
+    },
+    {
+      "id": "timestamp_z_normalized_to_utc",
+      "cutoff": "2026-10-28T18:30:00Z",
+      "expected": {
+        "value": "2026-10-28T18:30:00+00:00",
+        "boundary": "2026-10-28T18:30:00+00:00",
+        "dateOnly": false,
+        "semantics": "exact_timestamp_strictly_before_origin",
+        "latestIncludedDate": "2026-10-28",
+        "latestAllowedInputAvailability": "2026-10-28T18:30:00+00:00"
+      }
+    },
+    {
+      "id": "timestamp_offset_crosses_utc_date",
+      "cutoff": "2026-10-28T23:30:00-04:00",
+      "expected": {
+        "value": "2026-10-29T03:30:00+00:00",
+        "boundary": "2026-10-29T03:30:00+00:00",
+        "dateOnly": false,
+        "semantics": "exact_timestamp_strictly_before_origin",
+        "latestIncludedDate": "2026-10-29",
+        "latestAllowedInputAvailability": "2026-10-29T03:30:00+00:00"
+      }
+    }
+  ],
+  "informationCutoffCases": [
+    {
+      "id": "target_oct29_origin_oct24_rejects_oct28_fit",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-24T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "target_oct29_origin_oct29_accepts_oct28_fit",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "timestamp_equal_origin_rejected",
+      "cutoff": "2026-10-29T12:00:00+00:00",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "offset_timestamp_equal_origin_in_utc_rejected",
+      "cutoff": "2026-10-29T08:00:00-04:00",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "offset_origin_equality_rejected",
+      "cutoff": "2026-10-29T12:00:00+00:00",
+      "origin": "2026-10-29T08:00:00-04:00",
+      "targetDate": "2026-10-30",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "offset_timestamp_strictly_before_origin_accepted",
+      "cutoff": "2026-10-29T06:59:59-05:00",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "expectValid": true,
+      "expectedValue": "2026-10-29T11:59:59+00:00"
+    },
+    {
+      "id": "date_only_same_day_noon_origin_rejected",
+      "cutoff": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "date_only_boundary_equal_midnight_origin_rejected",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-29T00:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "date_only_boundary_before_midnight_plus_1s_origin_accepted",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-29T00:00:01+00:00",
+      "targetDate": "2026-10-29",
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "target_date_same_as_cutoff_rejected",
+      "cutoff": "2026-10-28T08:00:00+00:00",
+      "origin": "2026-10-28T12:00:00+00:00",
+      "targetDate": "2026-10-28",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage",
+        "targetDate"
+      ]
+    },
+    {
+      "id": "evaluation_start_same_as_cutoff_date_rejected",
+      "cutoff": "2026-10-01T06:00:00+00:00",
+      "origin": "2026-10-01T12:00:00+00:00",
+      "evaluationStart": "2026-10-01",
+      "targetDate": "2026-10-02",
+      "expectValid": false,
+      "errorContains": [
+        "evaluation block start"
+      ]
+    },
+    {
+      "id": "evaluation_start_after_cutoff_date_accepted",
+      "cutoff": "2026-09-30",
+      "origin": "2026-10-01T12:00:00+00:00",
+      "evaluationStart": "2026-10-01",
+      "targetDate": "2026-10-02",
+      "expectValid": true,
+      "expectedValue": "2026-09-30"
+    },
+    {
+      "id": "fold6_accepts_artifact_before_earliest_fold_origin",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "fold": 6,
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "fold6_rejects_same_outcome_earlier_lead_origin",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-24T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "fold": 6,
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "fold6_rejects_cutoff_after_train_end",
+      "cutoff": "2026-10-29T06:00:00+00:00",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "fold": 6,
+      "expectValid": false,
+      "errorContains": [
+        "exceeds fold 6 trainEnd"
+      ]
+    },
+    {
+      "id": "fold6_rejects_target_outside_validation_window",
+      "cutoff": "2026-10-28",
+      "origin": "2026-12-01T12:00:00+00:00",
+      "targetDate": "2026-12-01",
+      "fold": 6,
+      "expectValid": false,
+      "errorContains": [
+        "outside fold 6 validation window"
+      ]
+    },
+    {
+      "id": "fold6_accepts_end_of_validation_window",
+      "cutoff": "2026-10-28",
+      "origin": "2026-11-30T12:00:00+00:00",
+      "targetDate": "2026-11-30",
+      "fold": 6,
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "calibration_cutoff_equal_origin_timestamp_rejected",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "calibrationCutoff": "2026-10-29T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "calibrationCutoff",
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "calibration_cutoff_same_day_date_only_rejected",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "calibrationCutoff": "2026-10-29",
+      "expectValid": false,
+      "errorContains": [
+        "calibrationCutoff",
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "calibration_cutoff_before_origin_accepted",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "calibrationCutoff": "2026-10-28T18:00:00+00:00",
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "calibration_cutoff_after_fold_train_end_rejected",
+      "cutoff": "2026-10-28",
+      "origin": "2026-10-30T12:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "fold": 6,
+      "calibrationCutoff": "2026-10-29T06:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "calibrationCutoff",
+        "exceeds fold 6 trainEnd"
+      ]
+    },
+    {
+      "id": "missing_cutoff_rejected",
+      "cutoff": null,
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "expectValid": false,
+      "errorContains": [
+        "required"
+      ]
+    }
+  ],
+  "ensembleCutoffCases": [
+    {
+      "id": "valid_documented_example",
+      "trainingCutoff": "2026-10-28",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "missing_origin_rejected",
+      "trainingCutoff": "2026-10-28",
+      "targetDate": "2026-10-29",
+      "origin": null,
+      "expectValid": false,
+      "errorContains": [
+        "origin is required"
+      ]
+    },
+    {
+      "id": "origin_oct24_rejects_oct28_fit",
+      "trainingCutoff": "2026-10-28",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-24T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "timestamp_equality_rejected",
+      "trainingCutoff": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "target_date_constraint_preserved",
+      "trainingCutoff": "2026-10-28T08:00:00+00:00",
+      "targetDate": "2026-10-28",
+      "origin": "2026-10-28T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "fit cutoff leakage",
+        "targetDate"
+      ]
+    },
+    {
+      "id": "fold_membership_preserved",
+      "trainingCutoff": "2026-10-28",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fold": 6,
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "fold_outside_window_rejected",
+      "trainingCutoff": "2026-10-28",
+      "targetDate": "2026-12-01",
+      "origin": "2026-12-01T12:00:00+00:00",
+      "fold": 6,
+      "expectValid": false,
+      "errorContains": [
+        "outside fold 6 validation window"
+      ]
+    },
+    {
+      "id": "fold_cutoff_after_train_end_rejected",
+      "trainingCutoff": "2026-10-29T06:00:00+00:00",
+      "targetDate": "2026-10-30",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fold": 6,
+      "expectValid": false,
+      "errorContains": [
+        "exceeds fold 6 trainEnd"
+      ]
+    },
+    {
+      "id": "evaluation_start_constraint_preserved",
+      "trainingCutoff": "2026-10-01T06:00:00+00:00",
+      "targetDate": "2026-10-02",
+      "origin": "2026-10-01T12:00:00+00:00",
+      "evaluationStart": "2026-10-01",
+      "expectValid": false,
+      "errorContains": [
+        "evaluation block start"
+      ]
+    },
+    {
+      "id": "calibration_cutoff_rejected",
+      "trainingCutoff": "2026-10-28",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "calibrationCutoff": "2026-10-29",
+      "expectValid": false,
+      "errorContains": [
+        "calibrationCutoff",
+        "fit cutoff leakage"
+      ]
+    },
+    {
+      "id": "calibration_cutoff_accepted",
+      "trainingCutoff": "2026-10-28",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "calibrationCutoff": "2026-10-28T20:00:00+00:00",
+      "expectValid": true,
+      "expectedValue": "2026-10-28"
+    },
+    {
+      "id": "offset_origin_and_cutoff_accepted",
+      "trainingCutoff": "2026-10-28T19:59:59-04:00",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T08:00:00-04:00",
+      "expectValid": true,
+      "expectedValue": "2026-10-28T23:59:59+00:00"
+    }
+  ],
+  "inputProvenanceCases": [
+    {
+      "id": "authoritative_recorded_observation_offset",
+      "input": {
+        "source": "appearance_revisions",
+        "revisionId": "rev-1",
+        "availableAt": "2026-10-28T18:00:00-04:00",
+        "evidenceQuality": "recorded_observation",
+        "subject": "p1"
+      },
+      "expectValid": true,
+      "expected": {
+        "availableAt": "2026-10-28T22:00:00+00:00",
+        "knownFrom": "2026-10-28T22:00:00+00:00",
+        "dateOnly": false,
+        "evidenceQuality": "recorded_observation",
+        "authoritative": true,
+        "diagnosticOnly": false
+      },
+      "labelsContains": []
+    },
+    {
+      "id": "authoritative_verified_publication_z",
+      "input": {
+        "source": "official_box_publication",
+        "revisionId": "box-2",
+        "availableAt": "2026-10-28T18:00:00Z",
+        "evidenceQuality": "verified_publication"
+      },
+      "expectValid": true,
+      "expected": {
+        "availableAt": "2026-10-28T18:00:00+00:00",
+        "dateOnly": false,
+        "evidenceQuality": "verified_publication",
+        "authoritative": true,
+        "diagnosticOnly": false
+      },
+      "labelsContains": []
+    },
+    {
+      "id": "date_only_availability_conservative_non_authoritative",
+      "input": {
+        "source": "historical_box",
+        "revisionId": "box-3",
+        "availableAt": "2026-10-27"
+      },
+      "expectValid": true,
+      "expected": {
+        "availableAt": "2026-10-27T23:59:59.999999+00:00",
+        "dateOnly": true,
+        "evidenceQuality": "date_level_approximation",
+        "authoritative": false,
+        "diagnosticOnly": true,
+        "cohortTag": "diagnostic_date_level_approximation"
+      },
+      "labelsContains": [
+        "DATE_LEVEL_AVAILABILITY_APPROXIMATION",
+        "DIAGNOSTIC_COHORT_ONLY"
+      ]
+    },
+    {
+      "id": "date_only_cannot_claim_authoritative",
+      "input": {
+        "source": "historical_box",
+        "revisionId": "box-4",
+        "availableAt": "2026-10-27",
+        "evidenceQuality": "recorded_observation"
+      },
+      "expectValid": false,
+      "errorContains": [
+        "date-only availability cannot claim authoritative"
+      ]
+    },
+    {
+      "id": "unknown_availability_labelled_non_authoritative",
+      "input": {
+        "source": "legacy_history",
+        "revisionId": "legacy-1",
+        "evidenceQuality": "unknown"
+      },
+      "expectValid": true,
+      "expected": {
+        "availableAt": null,
+        "dateOnly": false,
+        "evidenceQuality": "unknown",
+        "authoritative": false,
+        "diagnosticOnly": true
+      },
+      "labelsContains": [
+        "AVAILABILITY_UNKNOWN"
+      ]
+    },
+    {
+      "id": "derived_conservative_bound_timestamp_non_authoritative",
+      "input": {
+        "source": "derived_history",
+        "revisionId": "derived-1",
+        "availableAt": "2026-10-27T12:00:00+00:00",
+        "evidenceQuality": "derived_conservative_bound"
+      },
+      "expectValid": true,
+      "expected": {
+        "availableAt": "2026-10-27T12:00:00+00:00",
+        "dateOnly": false,
+        "evidenceQuality": "derived_conservative_bound",
+        "authoritative": false,
+        "diagnosticOnly": true
+      },
+      "labelsContains": [
+        "NON_AUTHORITATIVE_INPUT_EVIDENCE"
+      ]
+    },
+    {
+      "id": "authoritative_quality_requires_timestamp",
+      "input": {
+        "source": "official_box_publication",
+        "revisionId": "box-5",
+        "evidenceQuality": "verified_publication"
+      },
+      "expectValid": false,
+      "errorContains": [
+        "authoritative evidence requires availableAt/knownFrom"
+      ]
+    },
+    {
+      "id": "invalid_evidence_quality_rejected",
+      "input": {
+        "source": "official_box_publication",
+        "revisionId": "box-6",
+        "availableAt": "2026-10-27T12:00:00+00:00",
+        "evidenceQuality": "rumor"
+      },
+      "expectValid": false,
+      "errorContains": [
+        "invalid evidenceQuality"
+      ]
+    },
+    {
+      "id": "missing_source_rejected",
+      "input": {
+        "revisionId": "box-7",
+        "availableAt": "2026-10-27T12:00:00+00:00"
+      },
+      "expectValid": false,
+      "errorContains": [
+        "requires source identity"
+      ]
+    },
+    {
+      "id": "missing_revision_rejected",
+      "input": {
+        "source": "official_box_publication",
+        "availableAt": "2026-10-27T12:00:00+00:00"
+      },
+      "expectValid": false,
+      "errorContains": [
+        "requires revisionId"
+      ]
+    },
+    {
+      "id": "non_mapping_rejected",
+      "input": "not-a-mapping",
+      "expectValid": false,
+      "errorContains": [
+        "must be a mapping"
+      ]
+    },
+    {
+      "id": "later_corrected_appearance_revision",
+      "input": {
+        "source": "appearance_revisions",
+        "revisionId": "rev-2-corrected",
+        "availableAt": "2026-10-29T15:00:00+00:00",
+        "evidenceQuality": "recorded_observation",
+        "note": "later correction for the same appearance"
+      },
+      "expectValid": true,
+      "expected": {
+        "availableAt": "2026-10-29T15:00:00+00:00",
+        "dateOnly": false,
+        "evidenceQuality": "recorded_observation",
+        "authoritative": true,
+        "diagnosticOnly": false
+      },
+      "labelsContains": [],
+      "consumerCheck": {
+        "fitCutoff": "2026-10-28",
+        "origin": "2026-10-29T12:00:00+00:00",
+        "expectErrorContains": [
+          "exceeds fitInformationCutoff"
+        ]
+      }
+    }
+  ],
+  "fitManifestProducerCases": [
+    {
+      "id": "valid_authoritative_retrospective",
+      "producer": {
+        "call": "make_fit_manifest",
+        "args": {
+          "fit_information_cutoff": "2026-10-28",
+          "training_outcome_ids": [
+            "2026-10-27|g1|p1",
+            "2026-10-26|g2|p2"
+          ],
+          "training_outcome_date_range": {
+            "from": "2026-10-01",
+            "to": "2026-10-27"
+          },
+          "model_version": "pit-model-1",
+          "calibration_version": "pit-cal-1",
+          "preprocessing_version": "pit-prep-1",
+          "feature_version": "shared-feature-1",
+          "fit_type": "retrospective_reconstruction",
+          "retrospective": true,
+          "execution_timestamp": "2026-12-20T18:30:00-05:00",
+          "inputs": [
+            {
+              "source": "appearance_revisions",
+              "revisionId": "rev-100",
+              "availableAt": "2026-10-27T22:00:00+00:00",
+              "evidenceQuality": "recorded_observation",
+              "subject": "p1"
+            },
+            {
+              "source": "official_box_publication",
+              "revisionId": "box-100",
+              "availableAt": "2026-10-28T01:30:00+00:00",
+              "evidenceQuality": "verified_publication"
+            }
+          ],
+          "artifact_cutoffs": {
+            "component": "2026-10-28T08:00:00+00:00",
+            "calibration_transform": "2026-10-28T03:00:00+00:00",
+            "threshold_grid": "2026-10-28T04:00:00+00:00",
+            "feature_imputer": "2026-10-28T05:00:00+00:00",
+            "dispersion_reference": "2026-10-28T06:00:00+00:00",
+            "donor_reference": "2026-10-28T07:00:00+00:00",
+            "ensemble_weights": "2026-10-28T09:00:00+00:00",
+            "preprocessing": "2026-10-28T02:00:00+00:00"
+          },
+          "calibration_information_cutoff": "2026-10-28T03:00:00+00:00"
+        }
+      },
+      "expect": {
+        "fitManifestVersion": "pit-fit-manifest-1",
+        "cutoffContractVersion": "pit-cutoff-1",
+        "fitInformationCutoff": "2026-10-28",
+        "fitInformationCutoffBoundary": "2026-10-29T00:00:00+00:00",
+        "fitInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+        "fitInformationCutoffDateOnly": true,
+        "fitInformationCutoffLatestIncludedDate": "2026-10-28",
+        "maxInputAvailability": "2026-10-28T01:30:00+00:00",
+        "maxInputAvailabilitySource": "computed_from_inputs",
+        "maxInputAvailabilityEvidenceQuality": "verified_publication",
+        "trainingOutcomeDateRange": {
+          "from": "2026-10-01",
+          "to": "2026-10-27"
+        },
+        "modelVersion": "pit-model-1",
+        "calibrationVersion": "pit-cal-1",
+        "preprocessingVersion": "pit-prep-1",
+        "featureVersion": "shared-feature-1",
+        "fitType": "retrospective_reconstruction",
+        "retrospective": true,
+        "executionTimestamp": "2026-12-20T23:30:00+00:00",
+        "authoritative": true,
+        "calibrationInformationCutoff": "2026-10-28T03:00:00+00:00"
+      },
+      "validations": [
+        {
+          "id": "schema_only",
+          "expectValid": true
+        },
+        {
+          "id": "origin_oct29_require_authoritative",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "requireAuthoritative": true,
+          "expectValid": true
+        },
+        {
+          "id": "origin_oct24_rejected",
+          "origin": "2026-10-24T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "expectValid": false,
+          "errorContains": [
+            "fit cutoff leakage"
+          ]
+        },
+        {
+          "id": "boundary_midnight_origin_rejected",
+          "origin": "2026-10-29T00:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "expectValid": false,
+          "errorContains": [
+            "fit cutoff leakage"
+          ]
+        },
+        {
+          "id": "fold6_origin_oct29_valid",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "fold": 6,
+          "expectValid": true
+        },
+        {
+          "id": "target_date_rejected",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-28",
+          "expectValid": false,
+          "errorContains": [
+            "fit cutoff leakage",
+            "targetDate"
+          ]
+        },
+        {
+          "id": "evaluated_outcome_overlap_rejected",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "evaluatedOutcomeIds": [
+            "2026-10-27|g1|p1"
+          ],
+          "expectValid": false,
+          "errorContains": [
+            "evaluated outcome"
+          ]
+        },
+        {
+          "id": "unrelated_evaluated_outcome_valid",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "evaluatedOutcomeIds": [
+            "2026-10-29|g9|p9"
+          ],
+          "expectValid": true
+        }
+      ]
+    },
+    {
+      "id": "non_authoritative_date_level",
+      "producer": {
+        "call": "make_fit_manifest",
+        "args": {
+          "fit_information_cutoff": "2026-10-28",
+          "training_outcome_ids": [
+            "2026-10-27|g1|p1"
+          ],
+          "training_outcome_date_range": {
+            "from": "2026-10-01",
+            "to": "2026-10-27"
+          },
+          "model_version": "pit-model-1",
+          "calibration_version": "pit-cal-1",
+          "preprocessing_version": "pit-prep-1",
+          "fit_type": "retrospective_reconstruction",
+          "execution_timestamp": "2026-12-20T12:00:00+00:00",
+          "inputs": [
+            {
+              "source": "historical_box",
+              "revisionId": "box-7",
+              "availableAt": "2026-10-27",
+              "evidenceQuality": "date_level_approximation"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "maxInputAvailability": "2026-10-27T23:59:59.999999+00:00",
+        "maxInputAvailabilitySource": "computed_from_inputs",
+        "maxInputAvailabilityEvidenceQuality": "date_level_approximation",
+        "authoritative": false
+      },
+      "validations": [
+        {
+          "id": "schema_only",
+          "expectValid": true
+        },
+        {
+          "id": "origin_valid_descriptive",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "expectValid": true
+        },
+        {
+          "id": "authoritative_gate_rejected",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "requireAuthoritative": true,
+          "expectValid": false,
+          "errorContains": [
+            "non-authoritative fit evidence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "date_only_max_input_supplied_conservative_non_authoritative",
+      "producer": {
+        "args": {
+          "fit_information_cutoff": "2026-10-28",
+          "training_outcome_ids": [
+            "2026-10-27|g1|p1"
+          ],
+          "training_outcome_date_range": {
+            "from": "2026-10-01",
+            "to": "2026-10-27"
+          },
+          "model_version": "pit-model-1",
+          "calibration_version": "pit-cal-1",
+          "preprocessing_version": "pit-prep-1",
+          "fit_type": "retrospective_reconstruction",
+          "execution_timestamp": "2026-12-20T12:00:00+00:00",
+          "max_input_availability": "2026-10-28"
+        }
+      },
+      "expect": {
+        "maxInputAvailability": "2026-10-28T23:59:59.999999+00:00",
+        "maxInputAvailabilitySource": "supplied_date_only_conservative_bound",
+        "maxInputAvailabilityEvidenceQuality": "date_level_approximation",
+        "authoritative": false
+      },
+      "validations": [
+        {
+          "id": "schema_only",
+          "expectValid": true
+        },
+        {
+          "id": "origin_valid_descriptive",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "expectValid": true
+        },
+        {
+          "id": "authoritative_gate_rejected",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "requireAuthoritative": true,
+          "expectValid": false,
+          "errorContains": [
+            "non-authoritative fit evidence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "retrospective_today_execution_separate_from_cutoff",
+      "producer": {
+        "call": "make_fit_manifest",
+        "args": {
+          "fit_information_cutoff": "2026-10-28",
+          "training_outcome_ids": [
+            "2026-10-27|g1|p1"
+          ],
+          "training_outcome_date_range": {
+            "from": "2026-10-01",
+            "to": "2026-10-27"
+          },
+          "model_version": "pit-model-1",
+          "calibration_version": "pit-cal-1",
+          "preprocessing_version": "pit-prep-1",
+          "fit_type": "retrospective_reconstruction",
+          "execution_timestamp": "2026-12-21T09:00:00+00:00",
+          "inputs": [
+            {
+              "source": "appearance_revisions",
+              "revisionId": "rev-100",
+              "availableAt": "2026-10-28T09:00:00+00:00",
+              "evidenceQuality": "recorded_observation"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "fitInformationCutoff": "2026-10-28",
+        "executionTimestamp": "2026-12-21T09:00:00+00:00",
+        "authoritative": true
+      },
+      "validations": [
+        {
+          "id": "later_actual_execution_does_not_block_simulated_earlier_cutoff",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "expectValid": true
+        }
+      ]
+    },
+    {
+      "id": "contemporaneous_saved_artifact",
+      "producer": {
+        "call": "make_fit_manifest",
+        "args": {
+          "fit_information_cutoff": "2026-10-28T17:00:00+00:00",
+          "training_outcome_ids": [
+            "2026-10-27|g1|p1"
+          ],
+          "training_outcome_date_range": {
+            "from": "2026-10-01",
+            "to": "2026-10-27"
+          },
+          "model_version": "pit-model-live-1",
+          "calibration_version": "pit-cal-live-1",
+          "preprocessing_version": "pit-prep-live-1",
+          "fit_type": "contemporaneous_saved_artifact",
+          "retrospective": false,
+          "execution_timestamp": "2026-10-28T17:05:00+00:00",
+          "inputs": [
+            {
+              "source": "appearance_revisions",
+              "revisionId": "rev-live",
+              "availableAt": "2026-10-28T16:30:00+00:00",
+              "evidenceQuality": "recorded_observation"
+            }
+          ],
+          "calibration_information_cutoff": "2026-10-28T16:45:00+00:00"
+        }
+      },
+      "expect": {
+        "fitInformationCutoff": "2026-10-28T17:00:00+00:00",
+        "fitInformationCutoffBoundary": "2026-10-28T17:00:00+00:00",
+        "fitInformationCutoffSemantics": "exact_timestamp_strictly_before_origin",
+        "maxInputAvailability": "2026-10-28T16:30:00+00:00",
+        "fitType": "contemporaneous_saved_artifact",
+        "retrospective": false,
+        "authoritative": true,
+        "executionTimestamp": "2026-10-28T17:05:00+00:00"
+      },
+      "validations": [
+        {
+          "id": "origin_after_cutoff_valid",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "expectValid": true
+        },
+        {
+          "id": "origin_equal_cutoff_rejected",
+          "origin": "2026-10-28T17:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "expectValid": false,
+          "errorContains": [
+            "fit cutoff leakage"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "no_inputs_derived_conservative_bound",
+      "producer": {
+        "call": "make_fit_manifest",
+        "args": {
+          "fit_information_cutoff": "2026-10-28",
+          "training_outcome_ids": [
+            "2026-10-27|g1|p1"
+          ],
+          "training_outcome_date_range": {
+            "from": "2026-10-01",
+            "to": "2026-10-27"
+          },
+          "model_version": "pit-model-1",
+          "calibration_version": null,
+          "preprocessing_version": "pit-prep-1",
+          "fit_type": "retrospective_reconstruction",
+          "execution_timestamp": "2026-12-20T12:00:00+00:00"
+        }
+      },
+      "expect": {
+        "maxInputAvailability": "2026-10-28T23:59:59.999999+00:00",
+        "maxInputAvailabilitySource": "derived_conservative_bound_from_fit_cutoff",
+        "maxInputAvailabilityEvidenceQuality": "derived_conservative_bound",
+        "calibrationVersion": null,
+        "authoritative": false
+      },
+      "validations": [
+        {
+          "id": "origin_after_bound_valid_descriptive",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "expectValid": true
+        },
+        {
+          "id": "authoritative_gate_rejected",
+          "origin": "2026-10-29T12:00:00+00:00",
+          "targetDate": "2026-10-29",
+          "requireAuthoritative": true,
+          "expectValid": false,
+          "errorContains": [
+            "non-authoritative fit evidence"
+          ]
+        }
+      ]
+    }
+  ],
+  "fitManifestMutationCases": [
+    {
+      "id": "mutation_max_input_after_cutoff",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "maxInputAvailability"
+          ],
+          "2026-10-29T00:00:00+00:00"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "exceeds fitInformationCutoff"
+        ]
+      }
+    },
+    {
+      "id": "mutation_missing_boundary",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "delete",
+          [
+            "fitInformationCutoffBoundary"
+          ]
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "missing required field"
+        ]
+      }
+    },
+    {
+      "id": "mutation_missing_date_only",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "delete",
+          [
+            "fitInformationCutoffDateOnly"
+          ]
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "missing required field"
+        ]
+      }
+    },
+    {
+      "id": "mutation_missing_outcome_date_range",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "delete",
+          [
+            "trainingOutcomeDateRange"
+          ]
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "missing required field"
+        ]
+      }
+    },
+    {
+      "id": "mutation_boundary_disagreement",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "fitInformationCutoffBoundary"
+          ],
+          "2026-10-29T00:00:01+00:00"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "fitInformationCutoffBoundary disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_semantics_disagreement",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "fitInformationCutoffSemantics"
+          ],
+          "exact_timestamp_strictly_before_origin"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "fitInformationCutoffSemantics disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_date_only_disagreement",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "fitInformationCutoffDateOnly"
+          ],
+          false
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "fitInformationCutoffDateOnly disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_latest_date_disagreement",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "fitInformationCutoffLatestIncludedDate"
+          ],
+          "2026-10-27"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "fitInformationCutoffLatestIncludedDate disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_outcome_range_to_after_cutoff",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "trainingOutcomeDateRange",
+            "to"
+          ],
+          "2026-10-29"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "exceeds fitInformationCutoff"
+        ]
+      }
+    },
+    {
+      "id": "mutation_outcome_range_from_after_cutoff",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "trainingOutcomeDateRange"
+          ],
+          {
+            "from": "2026-10-29",
+            "to": "2026-10-30"
+          }
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "exceeds fitInformationCutoff"
+        ]
+      }
+    },
+    {
+      "id": "mutation_outcome_range_from_after_to",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "trainingOutcomeDateRange"
+          ],
+          {
+            "from": "2026-10-28",
+            "to": "2026-10-27"
+          }
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "from exceeds to"
+        ]
+      }
+    },
+    {
+      "id": "mutation_duplicate_outcome_ids",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "trainingOutcomeIds"
+          ],
+          [
+            "2026-10-27|g1|p1",
+            "2026-10-27|g1|p1"
+          ]
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "contains duplicates"
+        ]
+      }
+    },
+    {
+      "id": "mutation_empty_outcome_id",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "trainingOutcomeIds"
+          ],
+          [
+            ""
+          ]
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "nonempty strings"
+        ]
+      }
+    },
+    {
+      "id": "mutation_model_version_empty",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "modelVersion"
+          ],
+          ""
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "modelVersion"
+        ]
+      }
+    },
+    {
+      "id": "mutation_preprocessing_version_null",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "preprocessingVersion"
+          ],
+          null
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "preprocessingVersion"
+        ]
+      }
+    },
+    {
+      "id": "mutation_invalid_fit_type",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "fitType"
+          ],
+          "backfilled"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "invalid fitType"
+        ]
+      }
+    },
+    {
+      "id": "mutation_retrospective_flag_disagrees",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "fitType"
+          ],
+          "contemporaneous_saved_artifact"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "retrospective flag disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_authoritative_flag_disagrees",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "authoritative"
+          ],
+          false
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "authoritative flag disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_invalid_max_input_quality",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "maxInputAvailabilityEvidenceQuality"
+          ],
+          "rumor"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "invalid maxInputAvailabilityEvidenceQuality"
+        ]
+      }
+    },
+    {
+      "id": "mutation_non_authoritative_quality_with_authoritative_flag",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "maxInputAvailabilityEvidenceQuality"
+          ],
+          "date_level_approximation"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "authoritative flag disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_empty_max_input_source",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "maxInputAvailabilitySource"
+          ],
+          ""
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "maxInputAvailabilitySource"
+        ]
+      }
+    },
+    {
+      "id": "mutation_calibration_cutoff_after_origin",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "calibrationInformationCutoff"
+          ],
+          "2026-10-29T12:00:00+00:00"
+        ],
+        [
+          "set",
+          [
+            "calibrationInformationCutoffBoundary"
+          ],
+          "2026-10-29T12:00:00+00:00"
+        ],
+        [
+          "set",
+          [
+            "calibrationInformationCutoffSemantics"
+          ],
+          "exact_timestamp_strictly_before_origin"
+        ]
+      ],
+      "validate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "expectValid": false,
+        "errorContains": [
+          "calibrationInformationCutoff",
+          "fit cutoff leakage"
+        ]
+      }
+    },
+    {
+      "id": "mutation_calibration_boundary_disagreement",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "calibrationInformationCutoffBoundary"
+          ],
+          "2026-10-28T03:00:01+00:00"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "calibrationInformationCutoffBoundary disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_artifact_role_after_origin",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "artifactCutoffs",
+            "threshold_grid"
+          ],
+          "2026-10-29T12:00:00+00:00"
+        ]
+      ],
+      "validate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "expectValid": false,
+        "errorContains": [
+          "threshold_grid",
+          "fit cutoff leakage"
+        ]
+      }
+    },
+    {
+      "id": "mutation_artifact_role_unknown",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "artifactCutoffs",
+            "mystery"
+          ],
+          "2026-10-28"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "unknown artifactCutoffs role"
+        ]
+      }
+    },
+    {
+      "id": "mutation_artifact_cutoffs_not_mapping",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "artifactCutoffs"
+          ],
+          [
+            "2026-10-28"
+          ]
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "must be a mapping"
+        ]
+      }
+    },
+    {
+      "id": "mutation_input_exceeds_max_input",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "maxInputAvailability"
+          ],
+          "2026-10-28T01:00:00+00:00"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "exceeds maxInputAvailability"
+        ]
+      }
+    },
+    {
+      "id": "mutation_input_availability_after_cutoff",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "maxInputAvailability"
+          ],
+          "2026-10-29T00:00:00+00:00"
+        ],
+        [
+          "set",
+          [
+            "inputs",
+            1,
+            "availableAt"
+          ],
+          "2026-10-29T00:00:00+00:00"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "exceeds fitInformationCutoff"
+        ]
+      }
+    },
+    {
+      "id": "mutation_input_quality_non_authoritative",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "set",
+          [
+            "inputs",
+            0,
+            "evidenceQuality"
+          ],
+          "unknown"
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "authoritative flag disagrees"
+        ]
+      }
+    },
+    {
+      "id": "mutation_input_missing_source",
+      "base": "valid_authoritative_retrospective",
+      "mutations": [
+        [
+          "delete",
+          [
+            "inputs",
+            0,
+            "source"
+          ]
+        ]
+      ],
+      "validate": {
+        "expectValid": false,
+        "errorContains": [
+          "requires source identity"
+        ]
+      }
+    },
+    {
+      "id": "mutation_date_only_max_input_authoritative",
+      "base": "date_only_max_input_supplied_conservative_non_authoritative",
+      "mutations": [
+        [
+          "set",
+          [
+            "maxInputAvailability"
+          ],
+          "2026-10-28"
+        ],
+        [
+          "set",
+          [
+            "maxInputAvailabilityEvidenceQuality"
+          ],
+          "recorded_observation"
+        ]
+      ],
+      "validate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "expectValid": false,
+        "errorContains": [
+          "date-only maxInputAvailability cannot claim authoritative"
+        ]
+      }
+    }
+  ],
+  "producerErrorCases": [
+    {
+      "id": "max_input_after_cutoff",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "max_input_availability": "2026-10-29T00:00:00+00:00",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00"
+      },
+      "errorContains": [
+        "exceeds fitInformationCutoff"
+      ]
+    },
+    {
+      "id": "date_only_input_claiming_authoritative",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00",
+        "inputs": [
+          {
+            "source": "historical_box",
+            "revisionId": "box-8",
+            "availableAt": "2026-10-27",
+            "evidenceQuality": "recorded_observation"
+          }
+        ]
+      },
+      "errorContains": [
+        "date-only availability cannot claim authoritative"
+      ]
+    },
+    {
+      "id": "later_corrected_appearance_exceeds_cutoff",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00",
+        "inputs": [
+          {
+            "source": "appearance_revisions",
+            "revisionId": "rev-2-corrected",
+            "availableAt": "2026-10-29T15:00:00+00:00",
+            "evidenceQuality": "recorded_observation"
+          }
+        ]
+      },
+      "errorContains": [
+        "exceeds fitInformationCutoff"
+      ]
+    },
+    {
+      "id": "unknown_artifact_role",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00",
+        "artifact_cutoffs": {
+          "mystery": "2026-10-28"
+        }
+      },
+      "errorContains": [
+        "unknown artifactCutoffs role"
+      ]
+    },
+    {
+      "id": "fit_type_mismatch_retrospective",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "fit_type": "contemporaneous_saved_artifact",
+        "retrospective": true,
+        "execution_timestamp": "2026-12-20T12:00:00+00:00"
+      },
+      "errorContains": [
+        "retrospective flag disagrees"
+      ]
+    },
+    {
+      "id": "invalid_fit_type",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "fit_type": "backfilled",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00"
+      },
+      "errorContains": [
+        "invalid fitType"
+      ]
+    },
+    {
+      "id": "missing_cutoff",
+      "call": "make_fit_manifest",
+      "args": {
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00"
+      },
+      "errorContains": [
+        "requires fitInformationCutoff"
+      ]
+    },
+    {
+      "id": "invalid_execution_timestamp",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "not-a-timestamp"
+      },
+      "errorContains": [
+        "executionTimestamp"
+      ]
+    },
+    {
+      "id": "max_input_quality_invalid",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "max_input_availability": "2026-10-28T12:00:00+00:00",
+        "max_input_availability_quality": "rumor",
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00"
+      },
+      "errorContains": [
+        "invalid maxInputAvailabilityEvidenceQuality"
+      ]
+    },
+    {
+      "id": "artifact_unknown_role",
+      "call": "make_artifact",
+      "envelope": {
+        "kind": "calibration",
+        "payload": {
+          "through": "2026-10-28"
+        },
+        "args": {
+          "fit_cutoff": "2026-10-28",
+          "version": "pit-model-1",
+          "model_version": "pit-model-1",
+          "scoring_version_value": "score-v1",
+          "preprocessing_version": "pit-prep-1",
+          "fit_type": "retrospective_reconstruction",
+          "execution_timestamp": "2026-12-20T12:00:00+00:00",
+          "artifact_cutoffs": {
+            "mystery": "2026-10-28"
+          }
+        }
+      },
+      "errorContains": [
+        "unknown artifactCutoffs role"
+      ]
+    },
+    {
+      "id": "date_only_max_input_claiming_authoritative",
+      "call": "make_fit_manifest",
+      "args": {
+        "fit_information_cutoff": "2026-10-28",
+        "training_outcome_ids": [
+          "2026-10-27|g1|p1"
+        ],
+        "training_outcome_date_range": {
+          "from": "2026-10-01",
+          "to": "2026-10-27"
+        },
+        "model_version": "pit-model-1",
+        "preprocessing_version": "pit-prep-1",
+        "execution_timestamp": "2026-12-20T12:00:00+00:00",
+        "max_input_availability": "2026-10-28",
+        "max_input_availability_quality": "recorded_observation"
+      },
+      "errorContains": [
+        "date-only maxInputAvailability cannot claim authoritative"
+      ]
+    }
+  ],
+  "placeholderManifestCases": [
+    {
+      "id": "placeholder_fixture_mock",
+      "producer": {
+        "raw_cutoff": "fixture_mock_no_training_split",
+        "model_version": "fixture-component-1",
+        "calibration_version": null,
+        "preprocessing_version": "fixture-component-1",
+        "feature_version": "shared-feature-1",
+        "execution_timestamp": "2026-12-21T09:00:00+00:00"
+      },
+      "expect": {
+        "fitManifestStatus": "placeholder_non_point_in_time",
+        "fitInformationCutoff": "fixture_mock_no_training_split",
+        "fitInformationCutoffSemantics": "unspecified_non_point_in_time_placeholder",
+        "maxInputAvailability": null,
+        "maxInputAvailabilitySource": "unavailable",
+        "maxInputAvailabilityEvidenceQuality": "unknown",
+        "trainingOutcomeIds": [],
+        "trainingOutcomeDateRange": {
+          "from": null,
+          "to": null
+        },
+        "fitType": null,
+        "retrospective": null,
+        "inputs": [],
+        "authoritative": false,
+        "modelVersion": "fixture-component-1",
+        "preprocessingVersion": "fixture-component-1",
+        "featureVersion": "shared-feature-1"
+      },
+      "validations": [
+        {
+          "id": "allow_placeholder_schema_only_valid",
+          "allowPlaceholder": true,
+          "expectValid": true
+        },
+        {
+          "id": "default_rejected_as_non_pit",
+          "allowPlaceholder": false,
+          "expectValid": false,
+          "errorContains": [
+            "not valid point-in-time fit evidence"
+          ]
+        },
+        {
+          "id": "origin_validation_rejected",
+          "allowPlaceholder": true,
+          "origin": "2026-10-29T12:00:00+00:00",
+          "expectValid": false,
+          "errorContains": [
+            "cannot be validated for point-in-time use"
+          ]
+        }
+      ],
+      "mutations": [
+        {
+          "id": "claims_inputs",
+          "mutations": [
+            [
+              "set",
+              [
+                "inputs"
+              ],
+              [
+                {
+                  "source": "appearance_revisions",
+                  "revisionId": "rev-1",
+                  "availableAt": "2026-10-27T12:00:00+00:00",
+                  "evidenceQuality": "recorded_observation"
+                }
+              ]
+            ]
+          ],
+          "errorContains": [
+            "must not include inputs"
+          ]
+        },
+        {
+          "id": "claims_outcomes",
+          "mutations": [
+            [
+              "set",
+              [
+                "trainingOutcomeIds"
+              ],
+              [
+                "2026-10-27|g1|p1"
+              ]
+            ]
+          ],
+          "errorContains": [
+            "must not list training outcomes"
+          ]
+        },
+        {
+          "id": "claims_artifact_cutoffs",
+          "mutations": [
+            [
+              "set",
+              [
+                "artifactCutoffs"
+              ],
+              {
+                "threshold_grid": "2026-10-28"
+              }
+            ]
+          ],
+          "errorContains": [
+            "must not claim artifact cutoffs"
+          ]
+        },
+        {
+          "id": "claims_authoritative",
+          "mutations": [
+            [
+              "set",
+              [
+                "authoritative"
+              ],
+              true
+            ]
+          ],
+          "errorContains": [
+            "cannot be authoritative"
+          ]
+        },
+        {
+          "id": "claims_availability",
+          "mutations": [
+            [
+              "set",
+              [
+                "maxInputAvailability"
+              ],
+              "2026-10-28T12:00:00+00:00"
+            ]
+          ],
+          "errorContains": [
+            "must not claim input availability"
+          ]
+        },
+        {
+          "id": "claims_input_evidence_quality",
+          "mutations": [
+            [
+              "set",
+              [
+                "maxInputAvailabilityEvidenceQuality"
+              ],
+              "recorded_observation"
+            ]
+          ],
+          "errorContains": [
+            "must not claim input evidence quality"
+          ]
+        },
+        {
+          "id": "claims_resolved_bounds",
+          "mutations": [
+            [
+              "set",
+              [
+                "fitInformationCutoffBoundary"
+              ],
+              "2026-10-29T00:00:00+00:00"
+            ]
+          ],
+          "errorContains": [
+            "must not claim resolved cutoff bounds"
+          ]
+        },
+        {
+          "id": "claims_fit_type",
+          "mutations": [
+            [
+              "set",
+              [
+                "fitType"
+              ],
+              "retrospective_reconstruction"
+            ]
+          ],
+          "errorContains": [
+            "must not claim a fit type"
+          ]
+        },
+        {
+          "id": "bad_semantics",
+          "mutations": [
+            [
+              "set",
+              [
+                "fitInformationCutoffSemantics"
+              ],
+              "date_only_inclusive_end_of_utc_day"
+            ]
+          ],
+          "errorContains": [
+            "invalid cutoff semantics"
+          ]
+        },
+        {
+          "id": "claims_outcome_dates",
+          "mutations": [
+            [
+              "set",
+              [
+                "trainingOutcomeDateRange"
+              ],
+              {
+                "from": "2026-10-01",
+                "to": "2026-10-27"
+              }
+            ]
+          ],
+          "errorContains": [
+            "must not claim outcome dates"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "placeholder_unspecified",
+      "producer": {
+        "raw_cutoff": "unspecified",
+        "model_version": "fallback-model-1",
+        "preprocessing_version": "fallback-model-1",
+        "execution_timestamp": "2026-12-21T09:00:00+00:00"
+      },
+      "expect": {
+        "fitManifestStatus": "placeholder_non_point_in_time",
+        "fitInformationCutoff": "unspecified",
+        "authoritative": false,
+        "fitType": null
+      },
+      "validations": [
+        {
+          "id": "allow_placeholder_schema_only_valid",
+          "allowPlaceholder": true,
+          "expectValid": true
+        },
+        {
+          "id": "default_rejected_as_non_pit",
+          "allowPlaceholder": false,
+          "expectValid": false,
+          "errorContains": [
+            "not valid point-in-time fit evidence"
+          ]
+        }
+      ],
+      "mutations": []
+    }
+  ],
+  "artifactEligibilityCases": [
+    {
+      "id": "accepted_origin_after_date_only_cutoff",
+      "envelope": {
+        "kind": "calibration",
+        "payload": {
+          "through": "2026-10-28"
+        },
+        "args": {
+          "fit_cutoff": "2026-10-28",
+          "available_at": "2026-10-28T18:00:00+00:00",
+          "model_version": "pit-model-1",
+          "scoring_version_value": "score-v1",
+          "version": "pit-model-1",
+          "calibration_version": "pit-cal-1",
+          "preprocessing_version": "pit-prep-1",
+          "feature_version": "shared-feature-1",
+          "fit_type": "retrospective_reconstruction",
+          "execution_timestamp": "2026-12-20T12:00:00+00:00",
+          "inputs": [
+            {
+              "source": "appearance_revisions",
+              "revisionId": "rev-1",
+              "availableAt": "2026-10-28T09:00:00+00:00",
+              "evidenceQuality": "recorded_observation"
+            }
+          ],
+          "artifact_cutoffs": {
+            "component": "2026-10-28T08:00:00+00:00",
+            "calibration_transform": "2026-10-28T03:00:00+00:00",
+            "threshold_grid": "2026-10-28T04:00:00+00:00",
+            "feature_imputer": "2026-10-28T05:00:00+00:00",
+            "dispersion_reference": "2026-10-28T06:00:00+00:00",
+            "donor_reference": "2026-10-28T07:00:00+00:00",
+            "ensemble_weights": "2026-10-28T09:00:00+00:00",
+            "preprocessing": "2026-10-28T02:00:00+00:00"
+          },
+          "calibration_information_cutoff": "2026-10-28T12:00:00+00:00"
+        }
+      },
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "modelVersion": "pit-model-1",
+        "scoringVersion": "score-v1",
+        "version": "pit-model-1"
+      },
+      "expect": {
+        "eligible": true,
+        "reason": "ELIGIBLE"
+      }
+    },
+    {
+      "id": "rejected_earlier_origin_oct24",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "evaluate": {
+        "origin": "2026-10-24T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_FIT_CUTOFF_NOT_BEFORE_ORIGIN"
+      }
+    },
+    {
+      "id": "rejected_boundary_midnight_origin",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "evaluate": {
+        "origin": "2026-10-29T00:00:00+00:00"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_FIT_CUTOFF_NOT_BEFORE_ORIGIN"
+      }
+    },
+    {
+      "id": "timestamp_equal_origin_via_offset_rejected",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsSet": [
+        [
+          "fit_cutoff",
+          "2026-10-29T08:00:00-04:00"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-30"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_FIT_CUTOFF_NOT_BEFORE_ORIGIN"
+      }
+    },
+    {
+      "id": "timestamp_offset_before_origin_accepted",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsSet": [
+        [
+          "fit_cutoff",
+          "2026-10-29T07:59:59-04:00"
+        ],
+        [
+          "available_at",
+          "2026-10-29T00:00:00+00:00"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-30"
+      },
+      "expect": {
+        "eligible": true,
+        "reason": "ELIGIBLE"
+      }
+    },
+    {
+      "id": "availability_after_origin_rejected",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsSet": [
+        [
+          "available_at",
+          "2026-10-29T12:00:01+00:00"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_AVAILABLE_AFTER_ORIGIN"
+      }
+    },
+    {
+      "id": "availability_unknown_labelled",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsDelete": [
+        [
+          "available_at"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": true,
+        "reason": "ELIGIBLE",
+        "labelsContains": [
+          "ARTIFACT_AVAILABILITY_UNKNOWN"
+        ]
+      }
+    },
+    {
+      "id": "calibration_cutoff_same_day_date_only_rejected",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsSet": [
+        [
+          "calibration_information_cutoff",
+          "2026-10-29"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_FIT_CUTOFF_NOT_BEFORE_ORIGIN"
+      }
+    },
+    {
+      "id": "calibration_cutoff_equal_origin_timestamp_rejected",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsSet": [
+        [
+          "calibration_information_cutoff",
+          "2026-10-29T12:00:00+00:00"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_FIT_CUTOFF_NOT_BEFORE_ORIGIN"
+      }
+    },
+    {
+      "id": "artifact_role_cutoff_after_origin_rejected",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsSet": [
+        [
+          "artifact_cutoffs",
+          "threshold_grid",
+          "2026-10-29T12:00:00+00:00"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_FIT_CUTOFF_NOT_BEFORE_ORIGIN"
+      }
+    },
+    {
+      "id": "max_input_after_origin_mutation_rejected",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "envelopeMutations": [
+        [
+          "set",
+          [
+            "fitManifest",
+            "maxInputAvailability"
+          ],
+          "2026-10-29T13:00:00+00:00"
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_INPUT_AVAILABILITY_NOT_BEFORE_ORIGIN"
+      }
+    },
+    {
+      "id": "date_level_input_non_authoritative_label",
+      "base": "accepted_origin_after_date_only_cutoff",
+      "argsSet": [
+        [
+          "inputs",
+          [
+            {
+              "source": "historical_box",
+              "revisionId": "box-7",
+              "availableAt": "2026-10-27",
+              "evidenceQuality": "date_level_approximation"
+            }
+          ]
+        ]
+      ],
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00"
+      },
+      "expect": {
+        "eligible": true,
+        "reason": "ELIGIBLE",
+        "labelsContains": [
+          "NON_AUTHORITATIVE_FIT_EVIDENCE"
+        ]
+      }
+    },
+    {
+      "id": "placeholder_sentinel_artifact_rejected",
+      "envelope": {
+        "kind": "calibration",
+        "payload": {
+          "through": "fixture"
+        },
+        "args": {
+          "fit_cutoff": "fixture_mock_no_training_split",
+          "version": "fixture-mock",
+          "model_version": "fixture-mock",
+          "scoring_version_value": "score-v1",
+          "execution_timestamp": "2026-12-21T09:00:00+00:00"
+        }
+      },
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "modelVersion": "fixture-mock",
+        "scoringVersion": "score-v1",
+        "version": "fixture-mock"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_INVALID_FIT_CUTOFF"
+      }
+    },
+    {
+      "id": "legacy_validation_artifact_eligible_labelled",
+      "legacy": {
+        "name": "validation:score-v1:pit-model-1",
+        "body": {
+          "through": "2026-10-28",
+          "modelVersion": "pit-model-1",
+          "availableAt": "2026-10-28T12:00:00+00:00"
+        }
+      },
+      "evaluate": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "modelVersion": "pit-model-1",
+        "scoringVersion": "score-v1",
+        "version": "pit-model-1"
+      },
+      "expect": {
+        "eligible": true,
+        "reason": "ELIGIBLE",
+        "labelsContains": [
+          "LEGACY_UNVERSIONED_ARTIFACT"
+        ]
+      }
+    },
+    {
+      "id": "legacy_validation_artifact_rejected_earlier_origin",
+      "legacy": {
+        "name": "validation:score-v1:pit-model-1",
+        "body": {
+          "through": "2026-10-28",
+          "modelVersion": "pit-model-1",
+          "availableAt": "2026-10-28T12:00:00+00:00"
+        }
+      },
+      "evaluate": {
+        "origin": "2026-10-24T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "modelVersion": "pit-model-1",
+        "scoringVersion": "score-v1",
+        "version": "pit-model-1"
+      },
+      "expect": {
+        "eligible": false,
+        "reason": "ARTIFACT_FIT_CUTOFF_NOT_BEFORE_ORIGIN"
+      }
+    }
+  ],
+  "availabilityCases": [
+    {
+      "id": "availability_equal_origin_allowed",
+      "availableAt": "2026-10-29T12:00:00+00:00",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "expectValid": true,
+      "expected": "2026-10-29T12:00:00+00:00"
+    },
+    {
+      "id": "availability_offset_before_origin_allowed",
+      "availableAt": "2026-10-29T07:00:00-04:00",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "expectValid": true,
+      "expected": "2026-10-29T11:00:00+00:00"
+    },
+    {
+      "id": "availability_after_origin_rejected",
+      "availableAt": "2026-10-29T12:00:01+00:00",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "is after origin"
+      ]
+    },
+    {
+      "id": "availability_unknown_allowed",
+      "availableAt": null,
+      "origin": "2026-10-29T12:00:00+00:00",
+      "allowUnknown": true,
+      "expectValid": true,
+      "expected": null
+    },
+    {
+      "id": "availability_unknown_disallowed",
+      "availableAt": null,
+      "origin": "2026-10-29T12:00:00+00:00",
+      "allowUnknown": false,
+      "expectValid": false,
+      "errorContains": [
+        "is required"
+      ]
+    },
+    {
+      "id": "date_only_availability_conservative_end_of_day_rejected_at_noon",
+      "availableAt": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "is after origin"
+      ]
+    },
+    {
+      "id": "date_only_availability_previous_day_allowed_conservative_bound",
+      "availableAt": "2026-10-28",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "expectValid": true,
+      "expected": "2026-10-28T23:59:59.999999+00:00"
+    }
+  ],
+  "knownDateBoundCases": [
+    {
+      "id": "noon_utc_prior_dates_known",
+      "origin": "2026-12-08T12:00:00+00:00",
+      "policy": "strict",
+      "expected": "2026-12-08"
+    },
+    {
+      "id": "just_before_noon_only_through_prior_day",
+      "origin": "2026-12-08T11:59:59+00:00",
+      "policy": "strict",
+      "expected": "2026-12-07"
+    },
+    {
+      "id": "utc_midnight_only_through_prior_day",
+      "origin": "2026-12-08T00:00:00+00:00",
+      "policy": "strict",
+      "expected": "2026-12-07"
+    },
+    {
+      "id": "target_date_caps_bound",
+      "origin": "2026-12-08T12:00:00+00:00",
+      "targetDate": "2026-12-07",
+      "policy": "strict",
+      "expected": "2026-12-07"
+    },
+    {
+      "id": "refresh_policy_admits_same_utc_date",
+      "origin": "2026-12-08T12:00:00+00:00",
+      "policy": "refresh",
+      "expected": "2026-12-09"
+    }
+  ],
+  "canonicalIdentityCases": [
+    {
+      "id": "utc_origin_identity",
+      "origin": "2026-10-24T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "gameId": "g-100",
+      "playerId": "p1",
+      "expected": {
+        "origin": "2026-10-24T12:00:00+00:00",
+        "informationCutoff": "2026-10-24T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "gameId": "g-100",
+        "playerId": "p1",
+        "caseId": "2026-10-24T12:00:00+00:00|2026-10-29|p1|g-100",
+        "outcomeId": "2026-10-29|g-100|p1"
+      }
+    },
+    {
+      "id": "offset_origin_identity_canonical_utc",
+      "origin": "2026-10-24T08:00:00-04:00",
+      "targetDate": "2026-10-29",
+      "gameId": "g-100",
+      "playerId": "p1",
+      "expected": {
+        "origin": "2026-10-24T12:00:00+00:00",
+        "informationCutoff": "2026-10-24T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "gameId": "g-100",
+        "playerId": "p1",
+        "caseId": "2026-10-24T12:00:00+00:00|2026-10-29|p1|g-100",
+        "outcomeId": "2026-10-29|g-100|p1"
+      }
+    },
+    {
+      "id": "second_lead_origin_distinct_case_same_outcome",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "targetDate": "2026-10-29",
+      "gameId": "g-100",
+      "playerId": "p1",
+      "expected": {
+        "origin": "2026-10-29T12:00:00+00:00",
+        "informationCutoff": "2026-10-29T12:00:00+00:00",
+        "targetDate": "2026-10-29",
+        "gameId": "g-100",
+        "playerId": "p1",
+        "caseId": "2026-10-29T12:00:00+00:00|2026-10-29|p1|g-100",
+        "outcomeId": "2026-10-29|g-100|p1"
+      }
+    }
+  ],
+  "repeatedLeadOriginCases": {
+    "targetDate": "2026-10-29",
+    "gameId": "g-100",
+    "playerId": "p1",
+    "cutoff": "2026-10-28",
+    "leads": [
+      {
+        "leadDays": 5,
+        "origin": "2026-10-24T12:00:00+00:00",
+        "expectValid": false,
+        "errorContains": [
+          "fit cutoff leakage"
+        ]
+      },
+      {
+        "leadDays": 1,
+        "origin": "2026-10-28T12:00:00+00:00",
+        "expectValid": false,
+        "errorContains": [
+          "fit cutoff leakage"
+        ]
+      },
+      {
+        "leadDays": 0,
+        "origin": "2026-10-29T12:00:00+00:00",
+        "expectValid": true,
+        "expectedValue": "2026-10-28"
+      }
+    ],
+    "foldLeads": {
+      "fold": 6,
+      "cutoff": "2026-10-27",
+      "entries": [
+        {
+          "leadDays": 7,
+          "origin": "2026-10-22T12:00:00+00:00",
+          "expectValid": false,
+          "errorContains": [
+            "fit cutoff leakage"
+          ]
+        },
+        {
+          "leadDays": 3,
+          "origin": "2026-10-26T12:00:00+00:00",
+          "expectValid": false,
+          "errorContains": [
+            "fit cutoff leakage"
+          ]
+        },
+        {
+          "leadDays": 1,
+          "origin": "2026-10-28T12:00:00+00:00",
+          "expectValid": true,
+          "expectedValue": "2026-10-27"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,3351 @@
+{
+  "assignment": "A03a",
+  "contract": {
+    "canonicalScoringLineContractVersion": "canonical-scoring-line-1",
+    "canonicalValidation": {
+      "required": true,
+      "rescoreExactField": "lineValidation.wholeLineRescoreExact",
+      "statusField": "lineValidation.status",
+      "validField": "lineValidation.valid",
+      "validatorContractVersion": "canonical-scoring-line-1"
+    },
+    "comparatorExportVersion": "released-comparator-export-1",
+    "comparatorViews": {
+      "rescoreable": "released-comparator-rescoreable-1",
+      "scoreOnly": "released-comparator-score-only-1"
+    },
+    "countColumns": [
+      "pts",
+      "fgm",
+      "fga",
+      "fg3m",
+      "fg3a",
+      "ftm",
+      "fta",
+      "oreb",
+      "dreb",
+      "ast",
+      "stl",
+      "blk",
+      "tov",
+      "pf",
+      "tf",
+      "ff"
+    ],
+    "exportSchemaRevision": 2,
+    "exportSchemaVersion": "a03a-released-score-export-2",
+    "lineFields": [
+      "pts",
+      "fgm",
+      "fga",
+      "fg3m",
+      "fg3a",
+      "ftm",
+      "fta",
+      "oreb",
+      "dreb",
+      "ast",
+      "stl",
+      "blk",
+      "tov",
+      "pf",
+      "tf",
+      "ff",
+      "min"
+    ],
+    "minutesSeparate": true,
+    "notes": [
+      "contractVersion remains released-score-lines-1 for A03b provider compatibility; exportSchemaVersion is the A03a schema revision and must be required by consumers.",
+      "lines are the final calibrated draws in exact model draw order; minutes are aligned by index; standalone box_lines are never substituted.",
+      "lines include min for wire compatibility; A16a canonical validation is applied to the 16 integer counts separately from aligned fractional minutes.",
+      "Missing required counts/discipline are explicit in missingCountsPerDraw, lineValidation, lineEvidenceStatus and discipline fields; official Out/Doubtful is the only external zero override.",
+      "Discipline evidence is preserved from source line metadata and never fabricated."
+    ],
+    "providerContractVersion": "released-comparator-provider-1",
+    "requiredContextSections": [
+      "calibration",
+      "closing",
+      "forecastBasis",
+      "historicalWeight",
+      "joint",
+      "matchup",
+      "role",
+      "statsArm"
+    ],
+    "requiredFlags": [
+      "calibrationApplied",
+      "canonicalValidationApplied",
+      "canonicalValidationValid",
+      "canonicalValidatorVersion",
+      "closingApplied",
+      "disciplineEvidenceStatus",
+      "disciplineRequiredByScoring",
+      "exportSchemaVersion",
+      "historicalWeight",
+      "jointApplied",
+      "lineEvidenceComplete",
+      "lineEvidenceStatus",
+      "matchupApplied",
+      "roleApplied",
+      "statsArm",
+      "statsArmDiffersFromScoreArm"
+    ],
+    "requiredResearchFields": [
+      "calibration",
+      "canonicalScoringLineContractVersion",
+      "columns",
+      "context",
+      "contractVersion",
+      "discipline",
+      "drawCount",
+      "exportSchemaRevision",
+      "exportSchemaVersion",
+      "externalZeroOverride",
+      "flags",
+      "forecastBasis",
+      "lineEvidenceComplete",
+      "lineEvidenceStatus",
+      "lineValidation",
+      "lines",
+      "minutes",
+      "missingCountsPerDraw",
+      "modelVersion",
+      "reasonCodes",
+      "scenarioIds",
+      "scoreDraws",
+      "scoreLineContractVersion",
+      "scoringVersion",
+      "scoringWeights",
+      "scoringWeightsSha256",
+      "seed",
+      "statusOverride",
+      "unavailableReason"
+    ],
+    "validator": "fantasy_projections.scoring_line",
+    "wireContractVersion": "released-score-lines-1"
+  },
+  "fixtureVersion": "a03a-released-score-export-fixture-1",
+  "forecastFixture": {
+    "calibration": {
+      "boxScoreCountStats": [],
+      "cdf": [
+        0.0,
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+        1.0
+      ],
+      "countStats": [],
+      "historicalWeight": 0.0,
+      "matchupEnabled": false,
+      "modelVersion": "quarter-role-closing-6"
+    },
+    "description": "Fixed pregame synthetic fixture for normal-vs-research parity and exact line rescore checks.",
+    "expected": {
+      "discipline": {
+        "allVerified": true,
+        "missingCount": 0,
+        "requiredByScoring": true,
+        "status": "verified",
+        "unverifiedCount": 0,
+        "verifiedCount": 16
+      },
+      "drawCount": 16,
+      "lineValidation": {
+        "available": true,
+        "errors": [],
+        "invalidDrawCount": 0,
+        "missingCountFields": [],
+        "perDrawErrors": [],
+        "requiresMinutes": false,
+        "scoringVersion": "37f110a6426b573b",
+        "status": "valid",
+        "valid": true,
+        "validDrawCount": 16,
+        "validator": "fantasy_projections.scoring_line",
+        "validatorContractVersion": "canonical-scoring-line-1",
+        "wholeLineRescoreExact": true,
+        "wholeLineRescoreMaxAbsDiff": 0.0
+      },
+      "modelVersion": "quarter-role-closing-6",
+      "normalForecastCanonicalSha256": "abce0596b254832061e80a7c676663355e9f9d700857190e9aff3513771b931c",
+      "primaryEqualsScoreDraws": true,
+      "rescore": {
+        "alternate": {
+          "exact": true,
+          "maxAbsDiff": 0.0,
+          "requiresMinutes": false,
+          "scores": [
+            44.1,
+            39.8,
+            49.3,
+            38.1,
+            38.7,
+            28.3,
+            31.1,
+            46.0,
+            46.2,
+            46.7,
+            26.9,
+            43.2,
+            33.9,
+            37.4,
+            31.2,
+            36.3
+          ]
+        },
+        "minute": {
+          "exact": true,
+          "maxAbsDiff": 0.0,
+          "requiresMinutes": true,
+          "scores": [
+            62.6,
+            58.9,
+            70.4,
+            57.6,
+            58.7,
+            47.4,
+            50.6,
+            64.35,
+            62.8,
+            66.3,
+            46.15,
+            62.8,
+            53.15,
+            56.65,
+            52.2,
+            56.4
+          ]
+        },
+        "primary": {
+          "exact": true,
+          "maxAbsDiff": 0.0,
+          "requiresMinutes": false,
+          "scores": [
+            19.35,
+            18.95,
+            24.4,
+            16.75,
+            17.9,
+            12.45,
+            12.6,
+            21.85,
+            21.75,
+            21.35,
+            11.6,
+            19.6,
+            14.7,
+            16.65,
+            14.1,
+            17.55
+          ]
+        }
+      },
+      "researchCanonicalSha256": "70a97dbbccdc71e5e5a13f2981ee9daf1afa0722a7cfe2135625080fccba3cc7",
+      "researchedWithoutResearchCanonicalSha256": "abce0596b254832061e80a7c676663355e9f9d700857190e9aff3513771b931c",
+      "scenarioIds": [
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0000",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0001",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0002",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0003",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0004",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0005",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0006",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0007",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0008",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0009",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0010",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0011",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0012",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0013",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0014",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0015"
+      ],
+      "scoringVersion": "37f110a6426b573b"
+    },
+    "game": {
+      "away": "LAL",
+      "date": "2026-12-10",
+      "gameId": "a03a-g1",
+      "home": "DEN",
+      "id": "a03a-g1",
+      "tipoff": "2026-12-10T19:00:00+00:00",
+      "week": 8
+    },
+    "injury": {
+      "status": "unknown"
+    },
+    "n": 16,
+    "player": {
+      "id": "a03a-p1",
+      "nbaTeamId": "1610612743",
+      "team": "DEN"
+    },
+    "researchExport": {
+      "calibration": {
+        "applied": true,
+        "indices": [
+          10,
+          13,
+          3,
+          9,
+          11,
+          8,
+          5,
+          0,
+          6,
+          14,
+          12,
+          1,
+          7,
+          2,
+          4,
+          15
+        ],
+        "status": "held_out_rank_adjustment",
+        "version": "pooled-rank-v1:4cb94e724a445e15"
+      },
+      "canonicalScoringLineContractVersion": "canonical-scoring-line-1",
+      "columns": [
+        "pts",
+        "fgm",
+        "fga",
+        "fg3m",
+        "fg3a",
+        "ftm",
+        "fta",
+        "oreb",
+        "dreb",
+        "ast",
+        "stl",
+        "blk",
+        "tov",
+        "pf",
+        "tf",
+        "ff"
+      ],
+      "context": {
+        "calibration": {
+          "applied": true,
+          "approximationLabels": [],
+          "artifactKey": null,
+          "available": true,
+          "availableAt": null,
+          "configured": true,
+          "fitCutoff": null,
+          "lead": {
+            "calibrationVersion": "pooled-rank-v1:4cb94e724a445e15",
+            "candidateApplied": false,
+            "fallbackReason": "INVALID_LEAD",
+            "fallbackStatus": "pooled_baseline",
+            "leadBucket": null,
+            "pooledCalibrationVersion": "pooled-rank-v1:4cb94e724a445e15"
+          },
+          "legacy": null,
+          "source": null,
+          "status": "held_out_rank_adjustment",
+          "strictProspective": null,
+          "version": "pooled-rank-v1:4cb94e724a445e15"
+        },
+        "closing": {
+          "applied": false,
+          "available": false,
+          "probabilityClose": null,
+          "reason": "CLOSING_HISTORY_UNAVAILABLE",
+          "version": null
+        },
+        "forecastBasis": "assumes_playing",
+        "historicalWeight": 0.0,
+        "joint": {
+          "applied": false,
+          "channels": [],
+          "countStats": [],
+          "enabled": false,
+          "mode": null,
+          "reason": "OPTIONAL_CANDIDATE_NOT_ACTIVE"
+        },
+        "matchup": {
+          "applied": false,
+          "available": false,
+          "estimatedPace": null,
+          "opponentDefensiveRating": null,
+          "sampleGames": null,
+          "through": null
+        },
+        "role": {
+          "applied": false,
+          "available": false,
+          "expectedMinutes": null,
+          "hmmVersion": null,
+          "predictiveMinutes": null,
+          "startModel": null,
+          "version": null
+        },
+        "statsArm": "shared_scored_draws"
+      },
+      "contractVersion": "released-score-lines-1",
+      "discipline": {
+        "allVerified": true,
+        "anyMissing": false,
+        "evidencePerDraw": [
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          },
+          {
+            "boxSource": "a03a_synthetic_box",
+            "disciplineComplete": true,
+            "disciplineMissingFields": [],
+            "disciplineVerified": true,
+            "status": "played"
+          }
+        ],
+        "missingCount": 0,
+        "missingFieldsPerDraw": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ],
+        "perDraw": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "requiredByScoring": true,
+        "status": "verified",
+        "unverifiedCount": 0,
+        "verifiedCount": 16
+      },
+      "drawCount": 16,
+      "exportSchemaRevision": 2,
+      "exportSchemaVersion": "a03a-released-score-export-2",
+      "externalZeroOverride": false,
+      "flags": {
+        "calibrationApplied": true,
+        "canonicalValidationApplied": true,
+        "canonicalValidationValid": true,
+        "canonicalValidatorVersion": "canonical-scoring-line-1",
+        "closingApplied": false,
+        "disciplineEvidenceStatus": "verified",
+        "disciplineRequiredByScoring": true,
+        "exportSchemaVersion": "a03a-released-score-export-2",
+        "historicalWeight": 0.0,
+        "jointApplied": false,
+        "lineEvidenceComplete": true,
+        "lineEvidenceStatus": "complete",
+        "matchupApplied": false,
+        "roleApplied": false,
+        "statsArm": "shared_scored_draws",
+        "statsArmDiffersFromScoreArm": false
+      },
+      "forecastBasis": "assumes_playing",
+      "lineEvidenceComplete": true,
+      "lineEvidenceStatus": "complete",
+      "lineValidation": {
+        "available": true,
+        "errors": [],
+        "invalidDrawCount": 0,
+        "missingCountFields": [],
+        "perDrawErrors": [],
+        "requiresMinutes": false,
+        "scoringVersion": "37f110a6426b573b",
+        "status": "valid",
+        "valid": true,
+        "validDrawCount": 16,
+        "validator": "fantasy_projections.scoring_line",
+        "validatorContractVersion": "canonical-scoring-line-1",
+        "wholeLineRescoreExact": true,
+        "wholeLineRescoreMaxAbsDiff": 0.0
+      },
+      "lines": [
+        {
+          "ast": 4,
+          "blk": 0,
+          "dreb": 7,
+          "ff": 0,
+          "fg3a": 4,
+          "fg3m": 1,
+          "fga": 17,
+          "fgm": 8,
+          "fta": 10,
+          "ftm": 7,
+          "min": 28.5,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 24,
+          "stl": 0,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 0,
+          "dreb": 5,
+          "ff": 0,
+          "fg3a": 4,
+          "fg3m": 2,
+          "fga": 14,
+          "fgm": 6,
+          "fta": 5,
+          "ftm": 5,
+          "min": 29.0,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 19,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 0,
+          "dreb": 5,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 3,
+          "fga": 23,
+          "fgm": 11,
+          "fta": 4,
+          "ftm": 3,
+          "min": 31.0,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 28,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 4,
+          "blk": 0,
+          "dreb": 7,
+          "ff": 0,
+          "fg3a": 6,
+          "fg3m": 3,
+          "fga": 13,
+          "fgm": 5,
+          "fta": 2,
+          "ftm": 2,
+          "min": 30.5,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 15,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 4,
+          "blk": 0,
+          "dreb": 5,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 3,
+          "fga": 18,
+          "fgm": 7,
+          "fta": 6,
+          "ftm": 5,
+          "min": 28.0,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 22,
+          "stl": 0,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 0,
+          "dreb": 5,
+          "ff": 0,
+          "fg3a": 3,
+          "fg3m": 1,
+          "fga": 10,
+          "fgm": 2,
+          "fta": 3,
+          "ftm": 3,
+          "min": 29.0,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 8,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 4,
+          "blk": 0,
+          "dreb": 7,
+          "ff": 0,
+          "fg3a": 4,
+          "fg3m": 1,
+          "fga": 16,
+          "fgm": 4,
+          "fta": 0,
+          "ftm": 0,
+          "min": 30.5,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 9,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 0,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 6,
+          "fg3m": 2,
+          "fga": 18,
+          "fgm": 9,
+          "fta": 3,
+          "ftm": 3,
+          "min": 29.25,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 23,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 1,
+          "dreb": 7,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 16,
+          "fgm": 8,
+          "fta": 1,
+          "ftm": 1,
+          "min": 29.5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 19,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 0,
+          "dreb": 7,
+          "ff": 0,
+          "fg3a": 3,
+          "fg3m": 1,
+          "fga": 20,
+          "fgm": 9,
+          "fta": 5,
+          "ftm": 3,
+          "min": 31.5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 22,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 4,
+          "blk": 1,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 2,
+          "fta": 1,
+          "ftm": 0,
+          "min": 30.25,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 5,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 0,
+          "dreb": 7,
+          "ff": 0,
+          "fg3a": 1,
+          "fg3m": 0,
+          "fga": 13,
+          "fgm": 8,
+          "fta": 5,
+          "ftm": 3,
+          "min": 31.5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 19,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 4,
+          "blk": 0,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 1,
+          "fg3m": 1,
+          "fga": 12,
+          "fgm": 6,
+          "fta": 3,
+          "ftm": 3,
+          "min": 28.25,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 16,
+          "stl": 0,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 4,
+          "blk": 0,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 19,
+          "fgm": 8,
+          "fta": 1,
+          "ftm": 1,
+          "min": 28.25,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 19,
+          "stl": 0,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 4,
+          "blk": 0,
+          "dreb": 5,
+          "ff": 0,
+          "fg3a": 3,
+          "fg3m": 0,
+          "fga": 12,
+          "fgm": 5,
+          "fta": 8,
+          "ftm": 4,
+          "min": 30.0,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 14,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        },
+        {
+          "ast": 5,
+          "blk": 1,
+          "dreb": 5,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 10,
+          "fgm": 5,
+          "fta": 3,
+          "ftm": 3,
+          "min": 31.0,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 14,
+          "stl": 1,
+          "tf": 0,
+          "tov": 2
+        }
+      ],
+      "minutes": [
+        28.5,
+        29.0,
+        31.0,
+        30.5,
+        28.0,
+        29.0,
+        30.5,
+        29.25,
+        29.5,
+        31.5,
+        30.25,
+        31.5,
+        28.25,
+        28.25,
+        30.0,
+        31.0
+      ],
+      "missingCountsPerDraw": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        []
+      ],
+      "modelVersion": "quarter-role-closing-6",
+      "reasonCodes": [
+        "QUARTER_FEATURES",
+        "MATCHUP_CONTEXT_NOT_APPLIED",
+        "FAST_ROLE_STATE_NOT_SUPPLIED",
+        "CLOSING_HISTORY_UNAVAILABLE"
+      ],
+      "scenarioIds": [
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0000",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0001",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0002",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0003",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0004",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0005",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0006",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0007",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0008",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0009",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0010",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0011",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0012",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0013",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0014",
+        "a03a-p1|a03a-g1|2026-12-10|4242::draw::0015"
+      ],
+      "scoreDraws": [
+        19.35,
+        18.95,
+        24.4,
+        16.75,
+        17.9,
+        12.45,
+        12.6,
+        21.85,
+        21.75,
+        21.35,
+        11.6,
+        19.6,
+        14.7,
+        16.65,
+        14.1,
+        17.55
+      ],
+      "scoreLineContractVersion": "released-score-lines-1",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "scoringWeightsSha256": "37f110a6426b573bd1e42b5d6234e085c25ab31bffbf1e705c93c9050830ec10",
+      "seed": 4242,
+      "statusOverride": null,
+      "unavailableReason": null
+    },
+    "rows": [
+      {
+        "ast": 4,
+        "blk": 1,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-01",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 5,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 14,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h0",
+        "min": 28.0,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              10,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 0,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-03",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 15,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h1",
+        "min": 29.25,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              10,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 4,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-05",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 7,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 16,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h2",
+        "min": 30.5,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            4,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              12,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-07",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 5,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 14,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h3",
+        "min": 31.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              9,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 4,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-09",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 15,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h4",
+        "min": 28.25,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 423.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 423.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 423.75
+          },
+          {
+            "attempts": [
+              11,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 423.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 0,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 1,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-11",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 7,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 16,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h5",
+        "min": 29.5,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            4,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 442.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 442.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 442.5
+          },
+          {
+            "attempts": [
+              11,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 442.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 4,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-13",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 5,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 14,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h6",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              10,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-15",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 15,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h7",
+        "min": 31.25,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 468.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 468.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 468.75
+          },
+          {
+            "attempts": [
+              10,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 468.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 4,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-17",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 7,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 16,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h8",
+        "min": 28.5,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            4,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 427.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 427.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 427.5
+          },
+          {
+            "attempts": [
+              12,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 427.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 0,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-19",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 5,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 14,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h9",
+        "min": 29.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 435.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 435.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 435.0
+          },
+          {
+            "attempts": [
+              9,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 435.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 4,
+        "blk": 1,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-21",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 15,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h10",
+        "min": 30.25,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 453.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 453.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 453.75
+          },
+          {
+            "attempts": [
+              11,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 453.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-23",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 7,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 16,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h11",
+        "min": 31.5,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            4,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 472.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 472.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 472.5
+          },
+          {
+            "attempts": [
+              11,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 472.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 4,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-25",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 5,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 14,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h12",
+        "min": 28.0,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              10,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 420.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 0,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-27",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 15,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h13",
+        "min": 29.25,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              10,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 438.75
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 4,
+        "blk": 0,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-11-29",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 7,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 1,
+        "fga": 16,
+        "fgm": 6,
+        "fta": 3,
+        "ftm": 2,
+        "game": "a03a-h14",
+        "min": 30.5,
+        "opponent": "LAL",
+        "oreb": 1,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            2,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            3,
+            4,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 15,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              12,
+              4,
+              3
+            ],
+            "makes": [
+              5,
+              1,
+              2
+            ],
+            "seconds": 457.5
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      },
+      {
+        "ast": 5,
+        "blk": 1,
+        "boxSource": "a03a_synthetic_box",
+        "date": "2026-12-01",
+        "disciplineComplete": true,
+        "disciplineMissingFields": [],
+        "disciplineVerified": true,
+        "dreb": 5,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 14,
+        "fgm": 7,
+        "fta": 4,
+        "ftm": 3,
+        "game": "a03a-h15",
+        "min": 31.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "periodCounts": {
+          "ast": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "blk": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            2,
+            3,
+            0,
+            0
+          ],
+          "oreb": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ],
+          "stl": [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1,
+            1,
+            0,
+            0
+          ]
+        },
+        "pf": 2,
+        "player": "a03a-p1",
+        "pts": 19,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              9,
+              5,
+              4
+            ],
+            "makes": [
+              5,
+              2,
+              3
+            ],
+            "seconds": 465.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "starter": true,
+        "status": "played",
+        "stl": 1,
+        "team": "DEN",
+        "tf": 0,
+        "tov": 2
+      }
+    ],
+    "seed": 4242,
+    "weightsConfig": "primary"
+  },
+  "notRealEvidence": true,
+  "note": "Synthetic contract fixture only; every player, game, row and score is synthetic. Never import into production evidence or count toward real coverage, authoritative grades or release gates.",
+  "scoringConfigs": {
+    "alternate": {
+      "label": "alternate",
+      "leagueId": "part2-task1-alternate-weighted",
+      "requiresMinutes": false,
+      "scoringVersion": "4effbd2a355f2e82",
+      "weights": {
+        "ast": 1.2,
+        "blk": 2.0,
+        "dreb": 1.0,
+        "fg3m": 0.5,
+        "oreb": 0.2,
+        "pts": 1.0,
+        "reb": 1.2,
+        "stl": 2.0,
+        "to": -1.0
+      }
+    },
+    "minute": {
+      "label": "minute",
+      "leagueId": "part2-task1-minute-weighted",
+      "requiresMinutes": true,
+      "scoringVersion": "cda6783d3aec2c7e",
+      "weights": {
+        "ast": 0.5,
+        "blk": 1.0,
+        "bonus_ast_15p": 2.0,
+        "bonus_pt_40p": 2.0,
+        "bonus_reb_20p": 2.0,
+        "dd": 1.0,
+        "ff": 0.0,
+        "fg3m": 0.5,
+        "min": 1.0,
+        "pts": 1.0,
+        "reb": 1.2,
+        "stl": 1.0,
+        "td": 1.5,
+        "tf": -0.5,
+        "to": -1.0
+      }
+    },
+    "primary": {
+      "label": "primary",
+      "leagueId": "1411448359499075584",
+      "requiresMinutes": false,
+      "scoringVersion": "37f110a6426b573b",
+      "weights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      }
+    }
+  },
+  "syntheticOnly": true,
+  "syntheticRecordsOnly": true,
+  "title": "A03a released calibrated score-line export contract fixture"
+}

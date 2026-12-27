@@ -1,0 +1,2477 @@
+{
+  "alternateScoringVersion": "4effbd2a355f2e82",
+  "alternateScoringWeights": {
+    "ast": 1.2,
+    "blk": 2.0,
+    "dreb": 1.0,
+    "fg3m": 0.5,
+    "oreb": 0.2,
+    "pts": 1.0,
+    "reb": 1.2,
+    "stl": 2.0,
+    "to": -1.0
+  },
+  "authoritative": false,
+  "caseTemplates": {
+    "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100": {
+      "caseId": "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100",
+      "caseWeight": 0.3333333333333333,
+      "coverage": {
+        "advanced": {
+          "advancedStatus": "disabled",
+          "opportunityStatus": "disabled"
+        },
+        "approximations": [
+          "UNCALIBRATED_FALLBACK_MISSING_ARTIFACT",
+          "HMM_PREFIX_FIT_LABEL"
+        ],
+        "blockCoverage": {
+          "advanced_opportunity": "unavailable_at_origin",
+          "core_history": "available",
+          "game_state": "available",
+          "matchup_quarter": "available",
+          "quarter_closing": "available",
+          "role_context": "available"
+        },
+        "forecastBasisOnOverride": null,
+        "historyGames": 1,
+        "injuryStatus": {
+          "category": null,
+          "override": false,
+          "provenance": "unavailable_no_report",
+          "publishedAt": null,
+          "raw": null,
+          "reported": false
+        },
+        "missingColumns": [
+          "prior_team_starts",
+          "prior_team_start_rate",
+          "prior_team_minutes_mean",
+          "closing_minutes_mean",
+          "closing_usage_rate",
+          "adv_minutesPerGame",
+          "adv_pace",
+          "adv_offRtg",
+          "adv_defRtg",
+          "adv_usgPct",
+          "adv_eUsgPct",
+          "adv_fgaPer36",
+          "adv_ftaPer36",
+          "adv_tovPer36",
+          "adv_astPct",
+          "adv_rebPct",
+          "adv_fg3aPer36",
+          "adv_tsPct",
+          "adv_stlPer36",
+          "adv_blkPer36",
+          "adv_opponentDefRtg",
+          "adv_opponentPace",
+          "opp_live_ball_turnovers_committed_per100",
+          "opp_near_rim_fga_per100"
+        ],
+        "missingFeatureCount": 24,
+        "missingnessFlags": {
+          "advanced_missing": true,
+          "advanced_opportunity_any_missing": true,
+          "closing_missing": true,
+          "context_missing": false,
+          "core_history_any_missing": false,
+          "game_state_any_missing": false,
+          "hmm_missing": false,
+          "home_away_missing": false,
+          "matchup_quarter_any_missing": true,
+          "opponent_unknown": false,
+          "opportunity_missing": true,
+          "quarter_missing": false,
+          "rest_gap_missing": false,
+          "role_context_any_missing": true,
+          "scheduled_tipoff_missing": false,
+          "sparse_history_lt20": true,
+          "sparse_history_lt3": true,
+          "sparse_history_lt8": true,
+          "status_unknown": true,
+          "team_unknown": false,
+          "zero_history": false
+        },
+        "reasons": [
+          "sparse_history_lt3"
+        ],
+        "roleEvents": {
+          "role_event_bench_active": 0.0,
+          "role_event_manual_known": 0.0,
+          "role_event_starter_active": 0.0,
+          "role_event_trade_known_recent": 0.0,
+          "role_events_known_count": 0.0
+        },
+        "schedule": {
+          "homeAwaySource": "origin_schedule",
+          "scheduledTipoff": "2027-01-11T00:30:00Z",
+          "source": "legacy_saved_schedule",
+          "strictPointInTime": true
+        },
+        "status": "fallback",
+        "statusOverride": false,
+        "teamResolution": {
+          "confirmed": true,
+          "opponentId": "1610612747",
+          "opponentSource": "origin_schedule",
+          "originTeam": "1610612738",
+          "outcomeTeam": "1610612738",
+          "targetResolution": {
+            "date": "2027-01-10",
+            "exclusionReasons": [],
+            "gameId": "0022700100",
+            "originKnownTeam": "1610612738",
+            "playerId": "900001",
+            "rosterTeamAtOrigin": "1610612738",
+            "team": "1610612738",
+            "usable": true
+          },
+          "teamSource": "origin_history"
+        },
+        "unavailable": [
+          {
+            "evidence": "calibration_artifact",
+            "reason": "NO_ELIGIBLE_CALIBRATION_ARTIFACT"
+          }
+        ],
+        "usableForPlayedModeling": true
+      },
+      "featureVersion": "pit-ml-features-1",
+      "gameId": "0022700100",
+      "homeAway": 1.0,
+      "knownStatus": {
+        "category": null,
+        "override": false,
+        "provenance": "unavailable_no_report",
+        "publishedAt": null,
+        "raw": null,
+        "reported": false
+      },
+      "league": "fixture-league-primary",
+      "opponent": "1610612747",
+      "origin": "2027-01-09T12:00:00+00:00",
+      "outcomeId": "2027-01-10|0022700100|900001",
+      "outcomeWeight": 1.0,
+      "playerId": "900001",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "season": "2027",
+      "seed": 5471446874308441493,
+      "strata": {
+        "historyBucket": "sparse_1_4",
+        "leadBucket": "lead_0_48h",
+        "roleBucket": "bench"
+      },
+      "targetDate": "2027-01-10",
+      "targetScheduledTipoff": "2027-01-11T00:30:00Z",
+      "team": "1610612738"
+    },
+    "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101": {
+      "caseId": "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101",
+      "caseWeight": 0.3333333333333333,
+      "coverage": {
+        "advanced": {
+          "advancedStatus": "disabled",
+          "opportunityStatus": "disabled"
+        },
+        "approximations": [
+          "UNCALIBRATED_FALLBACK_MISSING_ARTIFACT",
+          "HMM_PREFIX_FIT_LABEL"
+        ],
+        "blockCoverage": {
+          "advanced_opportunity": "unavailable_at_origin",
+          "core_history": "available",
+          "game_state": "available",
+          "matchup_quarter": "available",
+          "quarter_closing": "available",
+          "role_context": "available"
+        },
+        "forecastBasisOnOverride": null,
+        "historyGames": 3,
+        "injuryStatus": {
+          "category": null,
+          "override": false,
+          "provenance": "unavailable_no_report",
+          "publishedAt": null,
+          "raw": null,
+          "reported": false
+        },
+        "missingColumns": [
+          "prior_team_starts",
+          "prior_team_start_rate",
+          "prior_team_minutes_mean",
+          "closing_minutes_mean",
+          "closing_usage_rate",
+          "adv_minutesPerGame",
+          "adv_pace",
+          "adv_offRtg",
+          "adv_defRtg",
+          "adv_usgPct",
+          "adv_eUsgPct",
+          "adv_fgaPer36",
+          "adv_ftaPer36",
+          "adv_tovPer36",
+          "adv_astPct",
+          "adv_rebPct",
+          "adv_fg3aPer36",
+          "adv_tsPct",
+          "adv_stlPer36",
+          "adv_blkPer36",
+          "adv_opponentDefRtg",
+          "adv_opponentPace",
+          "opp_live_ball_turnovers_committed_per100",
+          "opp_near_rim_fga_per100"
+        ],
+        "missingFeatureCount": 24,
+        "missingnessFlags": {
+          "advanced_missing": true,
+          "advanced_opportunity_any_missing": true,
+          "closing_missing": true,
+          "context_missing": false,
+          "core_history_any_missing": false,
+          "game_state_any_missing": false,
+          "hmm_missing": false,
+          "home_away_missing": false,
+          "matchup_quarter_any_missing": true,
+          "opponent_unknown": false,
+          "opportunity_missing": true,
+          "quarter_missing": false,
+          "rest_gap_missing": false,
+          "role_context_any_missing": true,
+          "scheduled_tipoff_missing": false,
+          "sparse_history_lt20": true,
+          "sparse_history_lt3": false,
+          "sparse_history_lt8": true,
+          "status_unknown": true,
+          "team_unknown": false,
+          "zero_history": false
+        },
+        "reasons": [],
+        "roleEvents": {
+          "role_event_bench_active": 0.0,
+          "role_event_manual_known": 0.0,
+          "role_event_starter_active": 0.0,
+          "role_event_trade_known_recent": 0.0,
+          "role_events_known_count": 0.0
+        },
+        "schedule": {
+          "homeAwaySource": "origin_schedule",
+          "scheduledTipoff": "2027-01-12T00:30:00Z",
+          "source": "legacy_saved_schedule",
+          "strictPointInTime": true
+        },
+        "status": "usable",
+        "statusOverride": false,
+        "teamResolution": {
+          "confirmed": true,
+          "opponentId": "1610612745",
+          "opponentSource": "origin_schedule",
+          "originTeam": "1610612747",
+          "outcomeTeam": "1610612747",
+          "targetResolution": {
+            "date": "2027-01-11",
+            "exclusionReasons": [],
+            "gameId": "0022700101",
+            "originKnownTeam": "1610612747",
+            "playerId": "900004",
+            "rosterTeamAtOrigin": "1610612747",
+            "team": "1610612747",
+            "usable": true
+          },
+          "teamSource": "origin_history"
+        },
+        "unavailable": [
+          {
+            "evidence": "calibration_artifact",
+            "reason": "NO_ELIGIBLE_CALIBRATION_ARTIFACT"
+          }
+        ],
+        "usableForPlayedModeling": true
+      },
+      "featureVersion": "pit-ml-features-1",
+      "gameId": "0022700101",
+      "homeAway": 1.0,
+      "knownStatus": {
+        "category": null,
+        "override": false,
+        "provenance": "unavailable_no_report",
+        "publishedAt": null,
+        "raw": null,
+        "reported": false
+      },
+      "league": "fixture-league-primary",
+      "opponent": "1610612745",
+      "origin": "2027-01-10T12:00:00+00:00",
+      "outcomeId": "2027-01-11|0022700101|900004",
+      "outcomeWeight": 1.0,
+      "playerId": "900004",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "season": "2027",
+      "seed": 13155590246746717306,
+      "strata": {
+        "historyBucket": "sparse_1_4",
+        "leadBucket": "lead_0_48h",
+        "roleBucket": "bench"
+      },
+      "targetDate": "2027-01-11",
+      "targetScheduledTipoff": "2027-01-12T00:30:00Z",
+      "team": "1610612747"
+    },
+    "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102": {
+      "caseId": "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102",
+      "caseWeight": 0.3333333333333333,
+      "coverage": {
+        "advanced": {
+          "advancedStatus": "disabled",
+          "opportunityStatus": "disabled"
+        },
+        "approximations": [
+          "UNCALIBRATED_FALLBACK_MISSING_ARTIFACT",
+          "HMM_PREFIX_FIT_LABEL"
+        ],
+        "blockCoverage": {
+          "advanced_opportunity": "unavailable_at_origin",
+          "core_history": "available",
+          "game_state": "available",
+          "matchup_quarter": "available",
+          "quarter_closing": "available",
+          "role_context": "available"
+        },
+        "forecastBasisOnOverride": null,
+        "historyGames": 6,
+        "injuryStatus": {
+          "category": null,
+          "override": false,
+          "provenance": "unavailable_no_report",
+          "publishedAt": null,
+          "raw": null,
+          "reported": false
+        },
+        "missingColumns": [
+          "current_team_starts",
+          "current_team_start_rate",
+          "current_team_minutes_mean",
+          "current_team_start_rate_last8",
+          "team_spell_days",
+          "closing_minutes_mean",
+          "closing_usage_rate",
+          "adv_minutesPerGame",
+          "adv_pace",
+          "adv_offRtg",
+          "adv_defRtg",
+          "adv_usgPct",
+          "adv_eUsgPct",
+          "adv_fgaPer36",
+          "adv_ftaPer36",
+          "adv_tovPer36",
+          "adv_astPct",
+          "adv_rebPct",
+          "adv_fg3aPer36",
+          "adv_tsPct",
+          "adv_stlPer36",
+          "adv_blkPer36",
+          "adv_opponentDefRtg",
+          "adv_opponentPace",
+          "opp_live_ball_turnovers_committed_per100",
+          "opp_near_rim_fga_per100"
+        ],
+        "missingFeatureCount": 26,
+        "missingnessFlags": {
+          "advanced_missing": true,
+          "advanced_opportunity_any_missing": true,
+          "closing_missing": true,
+          "context_missing": false,
+          "core_history_any_missing": false,
+          "game_state_any_missing": false,
+          "hmm_missing": false,
+          "home_away_missing": false,
+          "matchup_quarter_any_missing": true,
+          "opponent_unknown": false,
+          "opportunity_missing": true,
+          "quarter_missing": false,
+          "rest_gap_missing": false,
+          "role_context_any_missing": true,
+          "scheduled_tipoff_missing": false,
+          "sparse_history_lt20": true,
+          "sparse_history_lt3": false,
+          "sparse_history_lt8": true,
+          "status_unknown": true,
+          "team_unknown": false,
+          "zero_history": false
+        },
+        "reasons": [],
+        "roleEvents": {
+          "role_event_bench_active": 0.0,
+          "role_event_manual_known": 1.0,
+          "role_event_starter_active": 0.0,
+          "role_event_trade_known_recent": 1.0,
+          "role_events_known_count": 1.0
+        },
+        "schedule": {
+          "homeAwaySource": "origin_schedule",
+          "scheduledTipoff": "2027-01-13T03:00:00Z",
+          "source": "legacy_saved_schedule",
+          "strictPointInTime": true
+        },
+        "status": "usable",
+        "statusOverride": false,
+        "teamResolution": {
+          "confirmed": true,
+          "opponentId": "1610612747",
+          "opponentSource": "origin_schedule",
+          "originTeam": "1610612744",
+          "outcomeTeam": "1610612744",
+          "targetResolution": {
+            "date": "2027-01-12",
+            "exclusionReasons": [],
+            "gameId": "0022700102",
+            "originKnownTeam": "1610612747",
+            "playerId": "900002",
+            "rosterTeamAtOrigin": "1610612744",
+            "team": "1610612744",
+            "usable": true
+          },
+          "teamSource": "origin_trade_event"
+        },
+        "unavailable": [
+          {
+            "evidence": "calibration_artifact",
+            "reason": "NO_ELIGIBLE_CALIBRATION_ARTIFACT"
+          }
+        ],
+        "usableForPlayedModeling": true
+      },
+      "featureVersion": "pit-ml-features-1",
+      "gameId": "0022700102",
+      "homeAway": 0.0,
+      "knownStatus": {
+        "category": null,
+        "override": false,
+        "provenance": "unavailable_no_report",
+        "publishedAt": null,
+        "raw": null,
+        "reported": false
+      },
+      "league": "fixture-league-primary",
+      "opponent": "1610612747",
+      "origin": "2027-01-11T12:00:00+00:00",
+      "outcomeId": "2027-01-12|0022700102|900002",
+      "outcomeWeight": 1.0,
+      "playerId": "900002",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "season": "2027",
+      "seed": 9534210057045096408,
+      "strata": {
+        "historyBucket": "developing_5_19",
+        "leadBucket": "lead_0_48h",
+        "roleBucket": "starter"
+      },
+      "targetDate": "2027-01-12",
+      "targetScheduledTipoff": "2027-01-13T03:00:00Z",
+      "team": "1610612744"
+    },
+    "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103": {
+      "caseId": "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103",
+      "caseWeight": 0.3333333333333333,
+      "coverage": {
+        "advanced": {
+          "advancedStatus": "disabled",
+          "opportunityStatus": "disabled"
+        },
+        "approximations": [
+          "UNCALIBRATED_FALLBACK_MISSING_ARTIFACT",
+          "HMM_PREFIX_FIT_LABEL"
+        ],
+        "blockCoverage": {
+          "advanced_opportunity": "unavailable_at_origin",
+          "core_history": "available",
+          "game_state": "available",
+          "matchup_quarter": "available",
+          "quarter_closing": "available",
+          "role_context": "available"
+        },
+        "forecastBasisOnOverride": null,
+        "historyGames": 6,
+        "injuryStatus": {
+          "category": null,
+          "override": false,
+          "provenance": "unavailable_no_report",
+          "publishedAt": null,
+          "raw": null,
+          "reported": false
+        },
+        "missingColumns": [
+          "prior_team_starts",
+          "prior_team_start_rate",
+          "prior_team_minutes_mean",
+          "closing_minutes_mean",
+          "closing_usage_rate",
+          "adv_minutesPerGame",
+          "adv_pace",
+          "adv_offRtg",
+          "adv_defRtg",
+          "adv_usgPct",
+          "adv_eUsgPct",
+          "adv_fgaPer36",
+          "adv_ftaPer36",
+          "adv_tovPer36",
+          "adv_astPct",
+          "adv_rebPct",
+          "adv_fg3aPer36",
+          "adv_tsPct",
+          "adv_stlPer36",
+          "adv_blkPer36",
+          "adv_opponentDefRtg",
+          "adv_opponentPace",
+          "opp_live_ball_turnovers_committed_per100",
+          "opp_near_rim_fga_per100"
+        ],
+        "missingFeatureCount": 24,
+        "missingnessFlags": {
+          "advanced_missing": true,
+          "advanced_opportunity_any_missing": true,
+          "closing_missing": true,
+          "context_missing": false,
+          "core_history_any_missing": false,
+          "game_state_any_missing": false,
+          "hmm_missing": false,
+          "home_away_missing": false,
+          "matchup_quarter_any_missing": true,
+          "opponent_unknown": false,
+          "opportunity_missing": true,
+          "quarter_missing": false,
+          "rest_gap_missing": false,
+          "role_context_any_missing": true,
+          "scheduled_tipoff_missing": false,
+          "sparse_history_lt20": true,
+          "sparse_history_lt3": false,
+          "sparse_history_lt8": true,
+          "status_unknown": true,
+          "team_unknown": false,
+          "zero_history": false
+        },
+        "reasons": [],
+        "roleEvents": {
+          "role_event_bench_active": 0.0,
+          "role_event_manual_known": 0.0,
+          "role_event_starter_active": 0.0,
+          "role_event_trade_known_recent": 0.0,
+          "role_events_known_count": 0.0
+        },
+        "schedule": {
+          "homeAwaySource": "origin_schedule",
+          "scheduledTipoff": "2027-01-15T02:00:00Z",
+          "source": "legacy_saved_schedule",
+          "strictPointInTime": true
+        },
+        "status": "usable",
+        "statusOverride": false,
+        "teamResolution": {
+          "confirmed": true,
+          "opponentId": "1610612745",
+          "opponentSource": "origin_schedule",
+          "originTeam": "1610612744",
+          "outcomeTeam": "1610612744",
+          "targetResolution": {
+            "date": "2027-01-14",
+            "exclusionReasons": [],
+            "gameId": "0022700103",
+            "originKnownTeam": "1610612744",
+            "playerId": "900003",
+            "rosterTeamAtOrigin": "1610612744",
+            "team": "1610612744",
+            "usable": true
+          },
+          "teamSource": "origin_history"
+        },
+        "unavailable": [
+          {
+            "evidence": "calibration_artifact",
+            "reason": "NO_ELIGIBLE_CALIBRATION_ARTIFACT"
+          }
+        ],
+        "usableForPlayedModeling": true
+      },
+      "featureVersion": "pit-ml-features-1",
+      "gameId": "0022700103",
+      "homeAway": 1.0,
+      "knownStatus": {
+        "category": null,
+        "override": false,
+        "provenance": "unavailable_no_report",
+        "publishedAt": null,
+        "raw": null,
+        "reported": false
+      },
+      "league": "fixture-league-primary",
+      "opponent": "1610612745",
+      "origin": "2027-01-13T12:00:00+00:00",
+      "outcomeId": "2027-01-14|0022700103|900003",
+      "outcomeWeight": 1.0,
+      "playerId": "900003",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "season": "2027",
+      "seed": 1695573015631866058,
+      "strata": {
+        "historyBucket": "developing_5_19",
+        "leadBucket": "lead_0_48h",
+        "roleBucket": "starter"
+      },
+      "targetDate": "2027-01-14",
+      "targetScheduledTipoff": "2027-01-15T02:00:00Z",
+      "team": "1610612744"
+    },
+    "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104": {
+      "caseId": "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104",
+      "caseWeight": 0.3333333333333333,
+      "coverage": {
+        "advanced": {
+          "advancedStatus": "disabled",
+          "opportunityStatus": "disabled"
+        },
+        "approximations": [
+          "UNCALIBRATED_FALLBACK_MISSING_ARTIFACT",
+          "HMM_PREFIX_FIT_LABEL"
+        ],
+        "blockCoverage": {
+          "advanced_opportunity": "unavailable_at_origin",
+          "core_history": "available",
+          "game_state": "available",
+          "matchup_quarter": "available",
+          "quarter_closing": "available",
+          "role_context": "available"
+        },
+        "forecastBasisOnOverride": "official_status_zero",
+        "historyGames": 4,
+        "injuryStatus": {
+          "category": "out",
+          "override": true,
+          "provenance": "dated_injury_archive_known_at_origin",
+          "publishedAt": "2027-01-14T08:00:00+00:00",
+          "raw": "Out",
+          "reported": true
+        },
+        "missingColumns": [
+          "prior_team_starts",
+          "prior_team_start_rate",
+          "prior_team_minutes_mean",
+          "closing_minutes_mean",
+          "closing_usage_rate",
+          "adv_minutesPerGame",
+          "adv_pace",
+          "adv_offRtg",
+          "adv_defRtg",
+          "adv_usgPct",
+          "adv_eUsgPct",
+          "adv_fgaPer36",
+          "adv_ftaPer36",
+          "adv_tovPer36",
+          "adv_astPct",
+          "adv_rebPct",
+          "adv_fg3aPer36",
+          "adv_tsPct",
+          "adv_stlPer36",
+          "adv_blkPer36",
+          "adv_opponentDefRtg",
+          "adv_opponentPace",
+          "opp_live_ball_turnovers_committed_per100",
+          "opp_near_rim_fga_per100"
+        ],
+        "missingFeatureCount": 24,
+        "missingnessFlags": {
+          "advanced_missing": true,
+          "advanced_opportunity_any_missing": true,
+          "closing_missing": true,
+          "context_missing": false,
+          "core_history_any_missing": false,
+          "game_state_any_missing": false,
+          "hmm_missing": false,
+          "home_away_missing": false,
+          "matchup_quarter_any_missing": true,
+          "opponent_unknown": false,
+          "opportunity_missing": true,
+          "quarter_missing": false,
+          "rest_gap_missing": false,
+          "role_context_any_missing": true,
+          "scheduled_tipoff_missing": false,
+          "sparse_history_lt20": true,
+          "sparse_history_lt3": false,
+          "sparse_history_lt8": true,
+          "status_unknown": false,
+          "team_unknown": false,
+          "zero_history": false
+        },
+        "reasons": [],
+        "roleEvents": {
+          "role_event_bench_active": 0.0,
+          "role_event_manual_known": 0.0,
+          "role_event_starter_active": 0.0,
+          "role_event_trade_known_recent": 0.0,
+          "role_events_known_count": 0.0
+        },
+        "schedule": {
+          "homeAwaySource": "origin_schedule",
+          "scheduledTipoff": "2027-01-16T01:00:00Z",
+          "source": "legacy_saved_schedule",
+          "strictPointInTime": true
+        },
+        "status": "usable",
+        "statusOverride": true,
+        "teamResolution": {
+          "confirmed": true,
+          "opponentId": "1610612738",
+          "opponentSource": "origin_schedule",
+          "originTeam": "1610612745",
+          "outcomeTeam": "1610612745",
+          "targetResolution": {
+            "date": "2027-01-15",
+            "exclusionReasons": [],
+            "gameId": "0022700104",
+            "originKnownTeam": "1610612745",
+            "playerId": "900005",
+            "rosterTeamAtOrigin": "1610612745",
+            "team": "1610612745",
+            "usable": true
+          },
+          "teamSource": "origin_history"
+        },
+        "unavailable": [
+          {
+            "evidence": "calibration_artifact",
+            "reason": "NO_ELIGIBLE_CALIBRATION_ARTIFACT"
+          }
+        ],
+        "usableForPlayedModeling": true
+      },
+      "featureVersion": "pit-ml-features-1",
+      "gameId": "0022700104",
+      "homeAway": 1.0,
+      "knownStatus": {
+        "category": "out",
+        "override": true,
+        "provenance": "dated_injury_archive_known_at_origin",
+        "publishedAt": "2027-01-14T08:00:00+00:00",
+        "raw": "Out",
+        "reported": true
+      },
+      "league": "fixture-league-primary",
+      "opponent": "1610612738",
+      "origin": "2027-01-14T12:00:00+00:00",
+      "outcomeId": "2027-01-15|0022700104|900005",
+      "outcomeWeight": 1.0,
+      "playerId": "900005",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "season": "2027",
+      "seed": 3210452773698426901,
+      "strata": {
+        "historyBucket": "sparse_1_4",
+        "leadBucket": "lead_0_48h",
+        "roleBucket": "bench"
+      },
+      "targetDate": "2027-01-15",
+      "targetScheduledTipoff": "2027-01-16T01:00:00Z",
+      "team": "1610612745"
+    },
+    "fixture|2027-01-11T12:00:00+00:00|2027-01-12|999999|0022709999": {
+      "caseId": "fixture|2027-01-11T12:00:00+00:00|2027-01-12|999999|0022709999",
+      "caseWeight": 1.0,
+      "coverage": {
+        "historyGames": 0,
+        "reasons": [
+          "zero_history"
+        ],
+        "status": "unavailable",
+        "statusOverride": false
+      },
+      "featureVersion": "pit-ml-features-1",
+      "gameId": "0022709999",
+      "homeAway": 1.0,
+      "knownStatus": {
+        "category": null,
+        "override": false,
+        "reported": false
+      },
+      "league": "fixture-league-primary",
+      "opponent": "1610612747",
+      "origin": "2027-01-11T12:00:00+00:00",
+      "outcomeId": "2027-01-12|0022709999|999999",
+      "outcomeWeight": 1.0,
+      "playerId": "999999",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "season": "2027",
+      "seed": 424242,
+      "strata": {
+        "historyBucket": "zero",
+        "leadBucket": "lead_0_48h",
+        "roleBucket": "unknown"
+      },
+      "targetDate": "2027-01-12",
+      "team": "1610612738"
+    }
+  },
+  "cases": {
+    "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100": {
+      "boxScoreDraws": {
+        "ast": [
+          2,
+          2,
+          6,
+          4,
+          1,
+          7,
+          4,
+          6
+        ],
+        "blk": [
+          1,
+          0,
+          2,
+          1,
+          1,
+          2,
+          2,
+          2
+        ],
+        "dreb": [
+          5,
+          6,
+          8,
+          3,
+          6,
+          7,
+          4,
+          7
+        ],
+        "ff": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fg3a": [
+          2,
+          2,
+          3,
+          6,
+          6,
+          4,
+          0,
+          4
+        ],
+        "fg3m": [
+          1,
+          0,
+          2,
+          5,
+          5,
+          3,
+          0,
+          3
+        ],
+        "fga": [
+          8,
+          7,
+          8,
+          12,
+          9,
+          10,
+          4,
+          8
+        ],
+        "fgm": [
+          7,
+          3,
+          7,
+          6,
+          5,
+          5,
+          3,
+          4
+        ],
+        "fta": [
+          6,
+          5,
+          5,
+          3,
+          5,
+          3,
+          2,
+          1
+        ],
+        "ftm": [
+          5,
+          3,
+          2,
+          0,
+          5,
+          3,
+          1,
+          0
+        ],
+        "oreb": [
+          3,
+          1,
+          3,
+          3,
+          3,
+          3,
+          3,
+          2
+        ],
+        "pf": [
+          3,
+          4,
+          2,
+          4,
+          1,
+          3,
+          1,
+          2
+        ],
+        "pts": [
+          20,
+          9,
+          18,
+          17,
+          20,
+          16,
+          7,
+          11
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          2,
+          0,
+          2,
+          2,
+          0
+        ],
+        "tf": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          1,
+          4,
+          3,
+          3,
+          2,
+          2,
+          1,
+          3
+        ]
+      },
+      "caseId": "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100",
+      "coverage": {
+        "reason": null,
+        "rescoringAvailable": true,
+        "status": "usable"
+      },
+      "drawCount": 8,
+      "featureVersion": "pit-ml-features-1",
+      "flags": {
+        "calibrationApplied": false,
+        "closingApplied": false,
+        "disciplinePartiallyVerified": false,
+        "disciplineRequiredByScoring": true,
+        "lineEvidenceComplete": true,
+        "matchupApplied": false,
+        "roleApplied": false
+      },
+      "forecastBasis": "assumes_playing",
+      "gameId": "0022700100",
+      "league": "fixture-league-primary",
+      "lineEvidence": {
+        "columns": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "fg3a",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "pf",
+          "tf",
+          "ff"
+        ],
+        "discipline": {
+          "allVerified": true,
+          "missingCount": 0,
+          "perDraw": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "requiredByScoring": true,
+          "unverifiedCount": 0,
+          "verifiedCount": 8
+        },
+        "lineDrawCount": 8,
+        "lineEvidenceComplete": true,
+        "minutesAligned": true,
+        "missingCountsPerDraw": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "minutesDraws": [
+        32.0,
+        28.25,
+        20.5,
+        19.75,
+        30.0,
+        25.25,
+        21.5,
+        21.75
+      ],
+      "modelVersion": "fixture-stub-1",
+      "origin": "2027-01-09T12:00:00+00:00",
+      "outcomeId": "2027-01-10|0022700100|900001",
+      "playerId": "900001",
+      "provenance": {
+        "fixtureScenario": "sparse_history",
+        "source": "checkpoint0_fixture_record"
+      },
+      "scenarioIds": [
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0000",
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0001",
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0002",
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0003",
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0004",
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0005",
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0006",
+        "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100::draw::0007"
+      ],
+      "scoreDraws": [
+        18.5,
+        7.95,
+        25.65,
+        20.7,
+        18.9,
+        26.8,
+        16.5,
+        18.0
+      ],
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "seed": 5471446874308441493,
+      "sourceVersions": {
+        "fixture": "a03b-fixture-provider-1"
+      },
+      "trainingCutoff": "fixture_checkpoint_0"
+    },
+    "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101": {
+      "boxScoreDraws": {
+        "ast": [
+          6,
+          4,
+          5,
+          6,
+          5,
+          1,
+          3,
+          6
+        ],
+        "blk": [
+          2,
+          1,
+          1,
+          0,
+          2,
+          1,
+          0,
+          2
+        ],
+        "dreb": [
+          7,
+          3,
+          3,
+          4,
+          7,
+          8,
+          7,
+          5
+        ],
+        "ff": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fg3a": [
+          2,
+          5,
+          3,
+          3,
+          4,
+          1,
+          6,
+          3
+        ],
+        "fg3m": [
+          1,
+          4,
+          1,
+          1,
+          4,
+          0,
+          6,
+          3
+        ],
+        "fga": [
+          6,
+          8,
+          9,
+          7,
+          10,
+          8,
+          11,
+          6
+        ],
+        "fgm": [
+          5,
+          7,
+          3,
+          3,
+          6,
+          7,
+          7,
+          5
+        ],
+        "fta": [
+          1,
+          3,
+          3,
+          3,
+          2,
+          3,
+          1,
+          2
+        ],
+        "ftm": [
+          0,
+          3,
+          0,
+          2,
+          2,
+          1,
+          0,
+          0
+        ],
+        "oreb": [
+          2,
+          3,
+          1,
+          1,
+          2,
+          1,
+          1,
+          2
+        ],
+        "pf": [
+          2,
+          2,
+          4,
+          1,
+          3,
+          2,
+          2,
+          3
+        ],
+        "pts": [
+          11,
+          21,
+          7,
+          9,
+          18,
+          15,
+          20,
+          13
+        ],
+        "stl": [
+          1,
+          2,
+          1,
+          1,
+          1,
+          0,
+          2,
+          2
+        ],
+        "tf": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          3,
+          4,
+          3,
+          1,
+          2,
+          3,
+          3,
+          1
+        ]
+      },
+      "caseId": "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101",
+      "coverage": {
+        "reason": null,
+        "rescoringAvailable": true,
+        "status": "usable"
+      },
+      "drawCount": 8,
+      "featureVersion": "pit-ml-features-1",
+      "flags": {
+        "calibrationApplied": false,
+        "closingApplied": false,
+        "disciplinePartiallyVerified": true,
+        "disciplineRequiredByScoring": true,
+        "lineEvidenceComplete": true,
+        "matchupApplied": false,
+        "roleApplied": false
+      },
+      "forecastBasis": "assumes_playing",
+      "gameId": "0022700101",
+      "league": "fixture-league-primary",
+      "lineEvidence": {
+        "columns": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "fg3a",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "pf",
+          "tf",
+          "ff"
+        ],
+        "discipline": {
+          "allVerified": false,
+          "missingCount": 0,
+          "perDraw": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            null
+          ],
+          "requiredByScoring": true,
+          "unverifiedCount": 2,
+          "verifiedCount": 6
+        },
+        "lineDrawCount": 8,
+        "lineEvidenceComplete": true,
+        "minutesAligned": true,
+        "missingCountsPerDraw": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "minutesDraws": [
+        21.0,
+        30.25,
+        21.5,
+        20.75,
+        21.0,
+        34.25,
+        24.5,
+        23.75
+      ],
+      "modelVersion": "fixture-stub-1",
+      "origin": "2027-01-10T12:00:00+00:00",
+      "outcomeId": "2027-01-11|0022700101|900004",
+      "playerId": "900004",
+      "provenance": {
+        "fixtureScenario": "partial_discipline",
+        "source": "checkpoint0_fixture_record"
+      },
+      "scenarioIds": [
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0000",
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0001",
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0002",
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0003",
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0004",
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0005",
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0006",
+        "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101::draw::0007"
+      ],
+      "scoreDraws": [
+        19.0,
+        22.2,
+        11.5,
+        13.35,
+        23.45,
+        13.95,
+        21.2,
+        22.3
+      ],
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "seed": 13155590246746717306,
+      "sourceVersions": {
+        "fixture": "a03b-fixture-provider-1"
+      },
+      "trainingCutoff": "fixture_checkpoint_0"
+    },
+    "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102": {
+      "boxScoreDraws": {
+        "ast": [
+          4,
+          2,
+          5,
+          4,
+          3,
+          7,
+          6,
+          2
+        ],
+        "blk": [
+          1,
+          2,
+          2,
+          0,
+          1,
+          1,
+          1,
+          1
+        ],
+        "dreb": [
+          5,
+          4,
+          7,
+          6,
+          6,
+          8,
+          3,
+          5
+        ],
+        "ff": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "fg3a": [
+          7,
+          5,
+          2,
+          0,
+          4,
+          2,
+          2,
+          2
+        ],
+        "fg3m": [
+          5,
+          3,
+          2,
+          0,
+          3,
+          2,
+          2,
+          1
+        ],
+        "fga": [
+          9,
+          8,
+          8,
+          8,
+          9,
+          8,
+          4,
+          8
+        ],
+        "fgm": [
+          6,
+          4,
+          5,
+          7,
+          6,
+          6,
+          3,
+          7
+        ],
+        "fta": [
+          2,
+          2,
+          2,
+          6,
+          2,
+          3,
+          0,
+          6
+        ],
+        "ftm": [
+          0,
+          1,
+          2,
+          4,
+          2,
+          1,
+          0,
+          5
+        ],
+        "oreb": [
+          1,
+          2,
+          2,
+          2,
+          1,
+          3,
+          3,
+          3
+        ],
+        "pf": [
+          3,
+          1,
+          3,
+          4,
+          3,
+          2,
+          1,
+          3
+        ],
+        "pts": [
+          17,
+          12,
+          14,
+          18,
+          17,
+          15,
+          8,
+          20
+        ],
+        "stl": [
+          1,
+          1,
+          0,
+          1,
+          2,
+          2,
+          1,
+          0
+        ],
+        "tf": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          1,
+          1,
+          2,
+          4,
+          1,
+          3,
+          1,
+          1
+        ]
+      },
+      "caseId": "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102",
+      "coverage": {
+        "reason": null,
+        "rescoringAvailable": true,
+        "status": "usable"
+      },
+      "drawCount": 8,
+      "featureVersion": "pit-ml-features-1",
+      "flags": {
+        "calibrationApplied": false,
+        "closingApplied": false,
+        "disciplinePartiallyVerified": false,
+        "disciplineRequiredByScoring": true,
+        "lineEvidenceComplete": true,
+        "matchupApplied": false,
+        "roleApplied": false
+      },
+      "forecastBasis": "assumes_playing",
+      "gameId": "0022700102",
+      "league": "fixture-league-primary",
+      "lineEvidence": {
+        "columns": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "fg3a",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "pf",
+          "tf",
+          "ff"
+        ],
+        "discipline": {
+          "allVerified": true,
+          "missingCount": 0,
+          "perDraw": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "requiredByScoring": true,
+          "unverifiedCount": 0,
+          "verifiedCount": 8
+        },
+        "lineDrawCount": 8,
+        "lineEvidenceComplete": true,
+        "minutesAligned": true,
+        "missingCountsPerDraw": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "minutesDraws": [
+        18.0,
+        34.25,
+        19.5,
+        32.75,
+        21.0,
+        33.25,
+        29.5,
+        33.75
+      ],
+      "modelVersion": "fixture-stub-1",
+      "origin": "2027-01-11T12:00:00+00:00",
+      "outcomeId": "2027-01-12|0022700102|900002",
+      "playerId": "900002",
+      "provenance": {
+        "fixtureScenario": "complete_lines",
+        "source": "checkpoint0_fixture_record"
+      },
+      "scenarioIds": [
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0000",
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0001",
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0002",
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0003",
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0004",
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0005",
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0006",
+        "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102::draw::0007"
+      ],
+      "scoreDraws": [
+        19.95,
+        16.5,
+        19.05,
+        16.9,
+        20.4,
+        24.7,
+        15.8,
+        18.5
+      ],
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "seed": 9534210057045096408,
+      "sourceVersions": {
+        "fixture": "a03b-fixture-provider-1"
+      },
+      "trainingCutoff": "fixture_checkpoint_0"
+    },
+    "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103": {
+      "boxScoreDraws": {
+        "ast": [
+          5,
+          2,
+          7,
+          5,
+          3,
+          2,
+          1,
+          3
+        ],
+        "blk": [
+          0,
+          0,
+          2,
+          1,
+          0,
+          1,
+          2,
+          2
+        ],
+        "dreb": [
+          7,
+          7,
+          5,
+          5,
+          3,
+          5,
+          4,
+          5
+        ],
+        "ff": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "fg3a": [
+          9,
+          0,
+          4,
+          1,
+          1,
+          4,
+          5,
+          4
+        ],
+        "fg3m": [
+          7,
+          0,
+          3,
+          1,
+          0,
+          4,
+          4,
+          4
+        ],
+        "fga": [
+          15,
+          7,
+          10,
+          7,
+          8,
+          7,
+          10,
+          5
+        ],
+        "fgm": [
+          7,
+          6,
+          4,
+          5,
+          7,
+          6,
+          5,
+          4
+        ],
+        "fta": [
+          3,
+          1,
+          6,
+          5,
+          0,
+          6,
+          4,
+          7
+        ],
+        "ftm": [
+          1,
+          0,
+          3,
+          3,
+          0,
+          5,
+          4,
+          4
+        ],
+        "oreb": [
+          2,
+          1,
+          2,
+          1,
+          2,
+          3,
+          2,
+          3
+        ],
+        "pf": [
+          2,
+          2,
+          1,
+          1,
+          1,
+          3,
+          2,
+          1
+        ],
+        "pts": [
+          22,
+          12,
+          14,
+          14,
+          14,
+          21,
+          18,
+          16
+        ],
+        "stl": [
+          1,
+          1,
+          2,
+          1,
+          1,
+          2,
+          1,
+          1
+        ],
+        "tf": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          3,
+          3,
+          2,
+          2,
+          1,
+          1,
+          4,
+          2
+        ]
+      },
+      "caseId": "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103",
+      "coverage": {
+        "reason": null,
+        "rescoringAvailable": true,
+        "status": "usable"
+      },
+      "drawCount": 8,
+      "featureVersion": "pit-ml-features-1",
+      "flags": {
+        "calibrationApplied": false,
+        "closingApplied": false,
+        "disciplinePartiallyVerified": false,
+        "disciplineRequiredByScoring": true,
+        "lineEvidenceComplete": true,
+        "matchupApplied": false,
+        "roleApplied": false
+      },
+      "forecastBasis": "assumes_playing",
+      "gameId": "0022700103",
+      "league": "fixture-league-primary",
+      "lineEvidence": {
+        "columns": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "fg3a",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "pf",
+          "tf",
+          "ff"
+        ],
+        "discipline": {
+          "allVerified": true,
+          "missingCount": 0,
+          "perDraw": [
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true
+          ],
+          "requiredByScoring": true,
+          "unverifiedCount": 0,
+          "verifiedCount": 8
+        },
+        "lineDrawCount": 8,
+        "lineEvidenceComplete": true,
+        "minutesAligned": true,
+        "missingCountsPerDraw": [
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          [],
+          []
+        ]
+      },
+      "minutesDraws": [
+        28.0,
+        22.25,
+        18.5,
+        32.75,
+        23.0,
+        32.25,
+        21.5,
+        19.75
+      ],
+      "modelVersion": "fixture-stub-1",
+      "origin": "2027-01-13T12:00:00+00:00",
+      "outcomeId": "2027-01-14|0022700103|900003",
+      "playerId": "900003",
+      "provenance": {
+        "fixtureScenario": "complete_lines",
+        "source": "checkpoint0_fixture_record"
+      },
+      "scenarioIds": [
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0000",
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0001",
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0002",
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0003",
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0004",
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0005",
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0006",
+        "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103::draw::0007"
+      ],
+      "scoreDraws": [
+        23.1,
+        12.55,
+        22.65,
+        17.0,
+        14.15,
+        23.05,
+        17.75,
+        19.5
+      ],
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "seed": 1695573015631866058,
+      "sourceVersions": {
+        "fixture": "a03b-fixture-provider-1"
+      },
+      "trainingCutoff": "fixture_checkpoint_0"
+    },
+    "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104": {
+      "boxScoreDraws": null,
+      "caseId": "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104",
+      "coverage": {
+        "externalZeroOverride": true,
+        "overrideApplied": true,
+        "reason": "official_status_override",
+        "rescoringAvailable": false,
+        "status": "usable"
+      },
+      "drawCount": 8,
+      "externalZeroOverride": true,
+      "featureVersion": "pit-ml-features-1",
+      "flags": {
+        "externalZeroOverride": true
+      },
+      "forecastBasis": "official_status_zero",
+      "gameId": "0022700104",
+      "league": "fixture-league-primary",
+      "lineEvidence": {
+        "lineDrawCount": 0,
+        "note": "official Out/Doubtful zero override; no lines invented"
+      },
+      "minutesDraws": null,
+      "modelVersion": "fixture-stub-1",
+      "origin": "2027-01-14T12:00:00+00:00",
+      "outcomeId": "2027-01-15|0022700104|900005",
+      "overrideApplied": true,
+      "playerId": "900005",
+      "provenance": {
+        "fixtureScenario": "official_status_override",
+        "source": "checkpoint0_fixture_record"
+      },
+      "scenarioIds": [
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0000",
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0001",
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0002",
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0003",
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0004",
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0005",
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0006",
+        "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104::official-zero::0007"
+      ],
+      "scoreDraws": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "seed": 3210452773698426901,
+      "sourceVersions": {
+        "fixture": "a03b-fixture-provider-1"
+      },
+      "trainingCutoff": "fixture_checkpoint_0"
+    },
+    "fixture|2027-01-11T12:00:00+00:00|2027-01-12|999999|0022709999": {
+      "caseId": "fixture|2027-01-11T12:00:00+00:00|2027-01-12|999999|0022709999",
+      "coverage": {
+        "reason": "NO_PLAYED_HISTORY",
+        "rescoringAvailable": false,
+        "status": "unavailable"
+      },
+      "drawCount": 8,
+      "featureVersion": "pit-ml-features-1",
+      "flags": {
+        "unavailableReason": "NO_PLAYED_HISTORY"
+      },
+      "forecastBasis": "unavailable",
+      "gameId": "0022709999",
+      "league": "fixture-league-primary",
+      "lineEvidence": {
+        "lineDrawCount": 0,
+        "missingReason": "NO_PLAYED_HISTORY"
+      },
+      "modelVersion": "fixture-stub-1",
+      "origin": "2027-01-11T12:00:00+00:00",
+      "outcomeId": "2027-01-12|0022709999|999999",
+      "playerId": "999999",
+      "provenance": {
+        "fixtureScenario": "unavailable_zero_history",
+        "source": "checkpoint0_fixture_record"
+      },
+      "scenarioIds": [],
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "seed": 424242,
+      "sourceVersions": {
+        "fixture": "a03b-fixture-provider-1"
+      },
+      "trainingCutoff": "fixture_checkpoint_0"
+    }
+  },
+  "contractVersion": "released-comparator-provider-1",
+  "defaultScoringVersion": "37f110a6426b573b",
+  "defaultScoringWeights": {
+    "ast": 0.75,
+    "blk": 1.5,
+    "bonus_ast_15p": 3.0,
+    "bonus_pt_40p": 2.5,
+    "bonus_pt_50p": 5.0,
+    "bonus_reb_20p": 3.0,
+    "dd": 1.25,
+    "dreb": 0.5,
+    "ff": -1.0,
+    "fga": 0.15,
+    "fgmi": -0.2,
+    "oreb": 0.7,
+    "pts": 0.5,
+    "reb": 0.0,
+    "stl": 1.5,
+    "td": 2.5,
+    "tf": -0.5,
+    "to": -0.5,
+    "tpm": 0.4
+  },
+  "description": "Checkpoint-0 fixture/stub provider payload for the released comparator provider API; not a production comparator.",
+  "drawCount": 8,
+  "exportVersion": "released-comparator-export-1",
+  "fixtureVersion": "a03b-provider-fixture-1",
+  "interfaceSignature": {
+    "completeLineContract": {
+      "countColumns": [
+        "pts",
+        "fgm",
+        "fga",
+        "fg3m",
+        "fg3a",
+        "ftm",
+        "fta",
+        "oreb",
+        "dreb",
+        "ast",
+        "stl",
+        "blk",
+        "tov",
+        "pf",
+        "tf",
+        "ff"
+      ],
+      "disciplineMetadata": "per-draw disciplineVerified preserved; never fabricated",
+      "minutesField": "minutesDraws aligned by draw index; rescore adds min",
+      "order": "final calibrated draw order (same as model forecast draws)"
+    },
+    "configurationClasses": [
+      "verified_production_reference",
+      "historically_reconstructable_reference",
+      "non_authoritative_uncalibrated_diagnostic"
+    ],
+    "contractVersion": "released-comparator-provider-1",
+    "coverageStatuses": [
+      "usable",
+      "fallback",
+      "unavailable",
+      "excluded"
+    ],
+    "exportKeyFields": [
+      "caseId",
+      "scoringVersion",
+      "drawCount",
+      "sourceFitManifestSha256",
+      "seedManifest"
+    ],
+    "exportVersion": "released-comparator-export-1",
+    "request": {
+      "caseFields": [
+        "caseId",
+        "outcomeId",
+        "origin",
+        "targetDate",
+        "gameId",
+        "playerId",
+        "team",
+        "opponent",
+        "homeAway",
+        "league",
+        "featureVersion",
+        "scoringVersion",
+        "seed"
+      ],
+      "scoringWeights": "dict; active league scoring configuration",
+      "seed": "int; shared per-case replay seed"
+    },
+    "requiredAttributes": {
+      "authoritative": "boolean (provider-level production authority)",
+      "capabilities": [
+        "completeLines",
+        "minutes",
+        "disciplineEvidence",
+        "officialStatusZero",
+        "coveragePolicy",
+        "scoreOnlyView",
+        "rescoreableView",
+        "alternateScoringWeights",
+        "deterministicSeed",
+        "originAware"
+      ],
+      "productionEquivalent": "boolean",
+      "providerId": "nonempty string",
+      "providerKind": [
+        "production",
+        "fixture_stub"
+      ],
+      "providerVersion": "nonempty string"
+    },
+    "requiredMethods": {
+      "describe()": "provider identity/capabilities signature dict",
+      "predict(case, draw_count=320, seed=None, scoring_weights=None, metadata=None)": "case-keyed provider output dict",
+      "source_fit_manifest()": "canonical source/fit manifest dict"
+    },
+    "responseOptionalFields": [
+      "boxScoreDraws",
+      "minutesDraws",
+      "scoreDraws",
+      "lineEvidence",
+      "externalZeroOverride",
+      "overrideApplied",
+      "scoringWeights",
+      "lineDrawCount",
+      "rescoreVerification",
+      "modelVersion"
+    ],
+    "responseRequiredFields": [
+      "contractVersion",
+      "providerId",
+      "providerVersion",
+      "providerKind",
+      "caseId",
+      "playerId",
+      "gameId",
+      "origin",
+      "scoringVersion",
+      "forecastBasis",
+      "coverage",
+      "seed",
+      "drawCount",
+      "scenarioIds",
+      "trainingCutoff",
+      "sourceVersions",
+      "configuration",
+      "flags",
+      "provenance"
+    ],
+    "scoreLineContractVersion": "released-score-lines-1",
+    "views": {
+      "rescoreable": "complete boxScoreDraws/minutesDraws + metadata",
+      "score_only": "scoreDraws + metadata only; no line arrays"
+    }
+  },
+  "productionEquivalent": false,
+  "provider": {
+    "authoritative": false,
+    "capabilities": {
+      "alternateScoringWeights": true,
+      "completeLines": true,
+      "coveragePolicy": true,
+      "deterministicSeed": true,
+      "disciplineEvidence": true,
+      "minutes": true,
+      "officialStatusZero": true,
+      "originAware": false,
+      "productionEquivalent": false,
+      "rescoreableView": true,
+      "scoreOnlyView": true,
+      "stub": true
+    },
+    "productionEquivalent": false,
+    "providerId": "fixture_released_comparator_stub",
+    "providerKind": "fixture_stub",
+    "providerVersion": "a03b-fixture-provider-1",
+    "source": "checkpoint0_fixture",
+    "sourceFitManifest": {
+      "fit": "checkpoint0_signature_only",
+      "note": "Stub fixture; no released model fit or production evidence.",
+      "productionEquivalent": false,
+      "source": "fixture_stub"
+    },
+    "stub": true
+  },
+  "scenarioCoverage": {
+    "completeLines": [
+      "2027-01-09T12:00:00+00:00|2027-01-10|900001|0022700100",
+      "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101",
+      "2027-01-11T12:00:00+00:00|2027-01-12|900002|0022700102",
+      "2027-01-13T12:00:00+00:00|2027-01-14|900003|0022700103"
+    ],
+    "officialStatusZero": [
+      "2027-01-14T12:00:00+00:00|2027-01-15|900005|0022700104"
+    ],
+    "partialDisciplineFallback": [
+      "2027-01-10T12:00:00+00:00|2027-01-11|900004|0022700101"
+    ],
+    "unavailable": [
+      "fixture|2027-01-11T12:00:00+00:00|2027-01-12|999999|0022709999"
+    ]
+  },
+  "status": "checkpoint_0_stub_non_production"
+}

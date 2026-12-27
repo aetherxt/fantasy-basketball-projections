@@ -1,0 +1,153 @@
+{
+  "artifactPath": "artifacts/part2_task2/fold6-raw",
+  "files": {
+    "arrays.npz": "338df68650a9d4c91745a07ed6c349bafeafdb3a1c867f2c33efc68bf85f3f8c",
+    "payload.json": "828d1f7a99b3c4bc8e4b9a1f9fad45f2cafad5523b7eb0dca4f0999fd6323b02"
+  },
+  "fit": {
+    "calibrationMode": "none",
+    "candidateId": "direct_gbdt_score_quantile",
+    "candidateVersion": "part2-task2-direct-quantile-1",
+    "emptyFit": false,
+    "featureColumnCount": 262,
+    "featureLevel": "core_plus_matchup_role_quarter",
+    "featureVersion": "pit-ml-features-1",
+    "modelConfig": {
+      "early_stopping": false,
+      "l2_regularization": 1.0,
+      "learning_rate": 0.05,
+      "loss": "quantile",
+      "max_iter": 200,
+      "max_leaf_nodes": 15,
+      "min_samples_leaf": 80,
+      "random_state": 20261220
+    },
+    "quantileCount": 23,
+    "quantileGrid": [
+      0.01,
+      0.025,
+      0.05,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3,
+      0.35,
+      0.4,
+      0.45,
+      0.5,
+      0.55,
+      0.6,
+      0.65,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95,
+      0.975,
+      0.99
+    ],
+    "schemaVersion": "part2-task2-direct-quantile-artifact-1",
+    "scoringVersion": "37f110a6426b573b",
+    "serializationCheck": {
+      "maxAbsDifference": 5.684341886080802e-14,
+      "passed": true,
+      "reference": "sklearn HistGradientBoostingRegressor.predict",
+      "sampleCount": 12,
+      "sampleIndices": [
+        0,
+        7310,
+        14621,
+        21931,
+        29241,
+        36552,
+        43862,
+        51173,
+        58483,
+        65793,
+        73104,
+        80414
+      ],
+      "tolerance": 1e-06
+    },
+    "sourceVersions": {
+      "calibrationMode": "none",
+      "candidateId": "direct_gbdt_score_quantile",
+      "candidateVersion": "part2-task2-direct-quantile-1",
+      "cliAction": "fit-direct",
+      "datasetManifestSha256": "f5e672983d6868b910cc8deed120aead98f7b65ce6d21a3905d4db24ec700fe6",
+      "datasetVersion": "part2-task1-feature-dataset-1",
+      "featureColumnsSha256": "f611dd0990e71aca77ea0bc86e6b3c210278b19075e5d95e17d3ab60972113ef",
+      "featureDatasetVersion": "part2-task1-feature-dataset-1",
+      "featureLevel": "core_plus_matchup_role_quarter",
+      "featureVersion": "pit-ml-features-1",
+      "fold": 6,
+      "modelConfigSha256": "ef420e53e97b3601bd37ad67450762b38eec0613b33d51bcf6c21f62205ba23c",
+      "numpy": "2.5.5",
+      "python": "3.14.10",
+      "schemaVersion": "part2-task2-direct-quantile-artifact-1",
+      "scikitLearn": "1.10.0",
+      "scoringVersion": "37f110a6426b573b",
+      "trainingSplit": [
+        "2025-10-21",
+        "2026-10-28"
+      ],
+      "tuningVersion": "part2-task2-direct-tuning-1"
+    },
+    "training": {
+      "eligibleCaseCount": 80415,
+      "eligibleDateRange": [
+        "2025-10-23",
+        "2026-10-28"
+      ],
+      "eligibleDistinctOutcomeCount": 27507,
+      "excludedCounts": {
+        "coverage_unusable_for_played_modeling": 4125,
+        "outcome_not_played": 18621
+      },
+      "inputCaseCount": 103161,
+      "inputDateRange": [
+        "2025-10-21",
+        "2026-10-28"
+      ],
+      "inputOutcomeCount": 34387,
+      "leagueCounts": {
+        "1411448359499075584": 103161
+      },
+      "leagueLabels": [
+        "1411448359499075584"
+      ],
+      "outcomeWeightSummary": {
+        "max": 1.0,
+        "maxAbsMinusOne": 0.6666666666666667,
+        "mean": 0.9744792234703894,
+        "min": 0.3333333333333333,
+        "nearOneCount": 25965,
+        "originCountDistribution": {
+          "1": 564,
+          "2": 978,
+          "3": 25965
+        },
+        "outcomes": 27507
+      },
+      "targetSummary": {
+        "distinctOutcomeFractionalCount": 25557,
+        "distinctOutcomeMax": 66.55,
+        "distinctOutcomeMin": -2.65,
+        "distinctOutcomeNegativeCount": 474,
+        "fractionalCaseCount": 74747,
+        "max": 66.55,
+        "mean": 11.656827084499161,
+        "min": -2.65,
+        "negativeCaseCount": 1369
+      },
+      "trainingCutoff": "2026-10-28",
+      "trainingStart": "2025-10-21",
+      "weightSum": 26805.0
+    },
+    "trainingCutoff": "2026-10-28",
+    "tuningVersion": "part2-task2-direct-tuning-1"
+  },
+  "manifestSha256": "4181861ddac803c860c0f1f49bf73c8a00f29da1284130169ff0e026117f2924"
+}

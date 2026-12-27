@@ -1,0 +1,1499 @@
+{
+  "schemaVersion": "part-i-readiness-summary-1",
+  "reportVersion": "a11c-part-i-readiness-report-1",
+  "contractVersion": "a11c-readiness-contract-1",
+  "fixtureVersion": "a11c-readiness-fixture-1",
+  "assignment": "A11c — Part I replay and prospective-readiness adapters",
+  "evidenceKind": "real_restored_db_readiness_summary",
+  "notFixtureEvidence": true,
+  "note": "Genuine readiness probe of a restored copy of the frozen baseline database (no rows added or modified; no implicit refresh/activation/pruning). This is a readiness/coverage summary, not predictive performance evidence, a substantive comparative replay or a promotion result. The optional absence scan used the temporary public Parquet archive downloaded 2026-12-22 and its hashes are recorded in the A11c implementation report.",
+  "generatedAt": "2026-12-22T02:45:00+00:00",
+  "database": {
+    "sha256": "28b9d07a1a2c5fe6a1c858c5ba2374b116fd650cbea5a48286b108bc3926a1c7",
+    "sizeBytes": 77225984,
+    "leagueId": "1411448359499075584",
+    "rosterId": "7",
+    "snapshotCount": 10,
+    "sourceBaselineDatabaseSha256": "28b9d07a1a2c5fe6a1c858c5ba2374b116fd650cbea5a48286b108bc3926a1c7",
+    "sourceBaselineDatabaseBytes": 77225984,
+    "restoredCopyPath": "<temp-restored-copy>/base.sqlite3",
+    "readOnlyProbe": true,
+    "tables": {
+      "appearances": 42546,
+      "appearance_revisions": 70010,
+      "appearance_coverage": 42546,
+      "team_games": 3224,
+      "team_game_revisions": 0,
+      "snapshots": 10,
+      "form_states": 579,
+      "inputs": 11,
+      "closing_evidence": 0,
+      "player_advanced_features": 0,
+      "team_advanced_features": 0,
+      "opportunity_features": 0,
+      "role_events": 0,
+      "schedule_revisions": 0,
+      "matchup_week_boundaries": 0,
+      "scorecard_records": 0,
+      "scorecard_inputs": 0,
+      "scorecard_grade_audit": 0,
+      "scorecard_grid_evidence": 0,
+      "scorecard_distribution_evidence": 0,
+      "scorecard_thresholds": 0,
+      "lock_in_decisions": 0,
+      "lock_in_decision_results": 0
+    },
+    "inputNames": [
+      "archive:2026",
+      "archive:2027",
+      "closing_model:closing-scenario-1",
+      "form_hmm:role-hmm-4",
+      "future_injuries",
+      "schedule",
+      "sleeper:1411448359499075584:aetherxt",
+      "validation:37f110a6426b573b:quarter-conditional-2",
+      "validation:37f110a6426b573b:quarter-conditional-3",
+      "validation:37f110a6426b573b:quarter-conditional-4",
+      "validation:37f110a6426b573b:quarter-role-closing-5"
+    ]
+  },
+  "sharedFixtures": {
+    "sharedDir": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627",
+    "checked": true,
+    "checksumFile": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/SHA256SUMS",
+    "entries": 19,
+    "verified": 19,
+    "missing": [],
+    "mismatched": [],
+    "packages": {
+      "README.md": {
+        "files": 1,
+        "verified": 1
+      },
+      "contract": {
+        "files": 1,
+        "verified": 1
+      },
+      "a01a": {
+        "files": 5,
+        "verified": 5
+      },
+      "a03b": {
+        "files": 3,
+        "verified": 3
+      },
+      "a17a": {
+        "files": 3,
+        "verified": 3
+      },
+      "a18a": {
+        "files": 5,
+        "verified": 5
+      },
+      "manifest": {
+        "files": 1,
+        "verified": 1
+      }
+    },
+    "ok": true
+  },
+  "contracts": {
+    "contractVersion": "a11c-readiness-contract-1",
+    "schemaVersion": "part-i-readiness-1",
+    "integrated": [],
+    "missing": [
+      "A01a",
+      "A02a",
+      "A03b",
+      "A11a",
+      "A11b",
+      "A13a",
+      "A14",
+      "A17a",
+      "A18a",
+      "A19a"
+    ],
+    "details": {
+      "A01a": {
+        "contract": "A01a",
+        "title": "UTC point-in-time cutoff, availability and artifact primitives",
+        "module": "fantasy_projections.replay_origin",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": "pit-cutoff-1",
+        "missingCapabilities": [
+          "validate_information_cutoff",
+          "validate_artifact_cutoffs",
+          "normalize_input_provenance",
+          "resolve_cutoff"
+        ],
+        "reason": "A01A_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "task1Form",
+          "task6AbsencePilot",
+          "task7JointSimulator",
+          "task14LeadTimeCalibration",
+          "prospectiveDecisionEvidence"
+        ]
+      },
+      "A02a": {
+        "contract": "A02a",
+        "title": "Quarter/period evidence, closing a reconciliation seam",
+        "module": "fantasy_projections.periods",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": "quarter-period-1",
+        "missingCapabilities": [],
+        "reason": "A02A_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "task7JointSimulator",
+          "task12Closing"
+        ]
+      },
+      "A03b": {
+        "contract": "A03b",
+        "title": "Released comparator provider API and export helpers",
+        "module": "fantasy_projections.replay_origin",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": null,
+        "missingCapabilities": [
+          "ReleasedProductionComparatorProvider",
+          "FixtureReleasedComparatorProvider",
+          "validate_provider_interface",
+          "build_comparator_views"
+        ],
+        "reason": "A03B_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "replayReadiness.releasedComparator"
+        ]
+      },
+      "A11a": {
+        "contract": "A11a",
+        "title": "Sleeper calendar and verified timing sources",
+        "module": "fantasy_projections.schedule",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": null,
+        "missingCapabilities": [
+          "BKA_WEEK_SPAN_SOURCE",
+          "boundary_assignment_source",
+          "bka_league_week_boundary_payload"
+        ],
+        "reason": "A11A_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "task7JointSimulator",
+          "task14LeadTimeCalibration"
+        ]
+      },
+      "A11b": {
+        "contract": "A11b",
+        "title": "PBP Stats explanatory features and report-edition coverage adapter",
+        "module": "fantasy_projections.source_coverage",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": null,
+        "missingCapabilities": [],
+        "reason": "A11B_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "task11Advanced",
+          "task6AbsencePilot"
+        ]
+      },
+      "A13a": {
+        "contract": "A13a",
+        "title": "Durable appearance/team revision store and as-of resolver",
+        "module": "fantasy_projections.revision_store",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": "a13a-revision-store-1",
+        "missingCapabilities": [],
+        "reason": "A13A_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "task7JointSimulator",
+          "task14LeadTimeCalibration"
+        ]
+      },
+      "A14": {
+        "contract": "A14",
+        "title": "Injury-report edition history and as-of readers",
+        "module": "fantasy_projections.injury_report_history",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": "a14b-injury-report-history-1",
+        "missingCapabilities": [],
+        "reason": "A14_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "task6AbsencePilot"
+        ]
+      },
+      "A17a": {
+        "contract": "A17a",
+        "title": "Final result and scoring-evidence classifier",
+        "module": "fantasy_projections.result_evidence",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": "result-evidence-1",
+        "missingCapabilities": [],
+        "reason": "A17A_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "task1Form",
+          "task4Scorecard",
+          "task13Thresholds",
+          "prospectiveDecisionEvidence"
+        ]
+      },
+      "A18a": {
+        "contract": "A18a",
+        "title": "Lock-In decision evidence shape and immutable revisions",
+        "module": "fantasy_projections.lock_in",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": "lock-in-decision-evidence-1",
+        "missingCapabilities": [
+          "EVIDENCE_VERSION",
+          "import_evidence_batch",
+          "attach_evidence",
+          "decision_selection_report",
+          "PROSPECTIVE_ELIGIBILITY_VERSION"
+        ],
+        "reason": "A18A_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "prospectiveDecisionEvidence",
+          "task1Form"
+        ]
+      },
+      "A19a": {
+        "contract": "A19a",
+        "title": "Lock-In game-set coverage contract",
+        "module": "fantasy_projections.game_sets",
+        "integrated": false,
+        "detectedVersion": null,
+        "expectedVersion": "lockin-game-set-coverage-1",
+        "missingCapabilities": [],
+        "reason": "A19A_CONTRACT_NOT_INTEGRATED",
+        "requiredFor": [
+          "prospectiveDecisionEvidence",
+          "replayReadiness.weeklyValidation"
+        ]
+      }
+    }
+  },
+  "contractProbes": {
+    "A01a_cutoff_valid": {
+      "integrated": false,
+      "valid": null,
+      "reason": "A01A_CONTRACT_NOT_INTEGRATED"
+    },
+    "A11a_bka_provisional_label": {
+      "integrated": false,
+      "reason": "A11A_CONTRACT_NOT_INTEGRATED"
+    },
+    "A18a_empty_selection": {
+      "integrated": false,
+      "reason": "A18A_CONTRACT_NOT_INTEGRATED"
+    },
+    "A19a_contract_capabilities": {
+      "integrated": false,
+      "reason": "A19A_CONTRACT_NOT_INTEGRATED"
+    },
+    "A17a_contract_capabilities": {
+      "integrated": false,
+      "reason": "A17A_CONTRACT_NOT_INTEGRATED"
+    },
+    "A02a_period_coverage_summary": {
+      "integrated": false,
+      "reason": "A02A_CONTRACT_NOT_INTEGRATED"
+    },
+    "A14_coverage_report": {
+      "integrated": false,
+      "reason": "A14_CONTRACT_NOT_INTEGRATED"
+    },
+    "A13a_revision_sample": {
+      "integrated": false,
+      "reason": "A13A_CONTRACT_NOT_INTEGRATED"
+    },
+    "A11b_module_capabilities": {
+      "integrated": false,
+      "reason": "A11B_CONTRACT_NOT_INTEGRATED"
+    },
+    "A03b_provider_classes": {
+      "integrated": false,
+      "reason": "A03B_CONTRACT_NOT_INTEGRATED"
+    }
+  },
+  "invariants": {
+    "defaultModelVersion": "quarter-role-closing-6",
+    "defaultModelUnchanged": true,
+    "jointDefaultEnabled": false,
+    "jointCandidateInactive": true,
+    "pruningDefaultOff": true,
+    "pruningEffectiveDays": null,
+    "refreshPolicy": "user_requested_only",
+    "refreshPerformedByReadiness": false,
+    "strictLockInRule": "FPTS > scoreToBeat",
+    "strictLockInTieRule": "strictly greater; ties do not count as a beat",
+    "strictLockInRuleUnchanged": true,
+    "attainmentOperator": ">=",
+    "attainmentInclusive": true,
+    "officialStatusZeroRule": "Doubtful/Out remain official status-zero with zero draws and are never selected as played-game eligible draws",
+    "scoringVersionLatestSnapshot": "37f110a6426b573b",
+    "scoringVersionUnchanged": true,
+    "rawPbpRowsInDatabase": 0,
+    "rawPbpRetainedInDatabase": false,
+    "rawPbpPolicy": "temporary_only",
+    "noActivationPerformed": true,
+    "noDefaultsChanged": true,
+    "warnings": []
+  },
+  "summary": {
+    "itemCount": 9,
+    "realEvidenceReadyItems": [],
+    "engineeringVerifiedItems": [
+      "task1Form",
+      "task4Scorecard",
+      "task6AbsencePilot",
+      "task7JointSimulator",
+      "task11Advanced",
+      "task12Closing",
+      "task13Thresholds",
+      "task14LeadTimeCalibration",
+      "prospectiveDecisionEvidence"
+    ],
+    "pendingItems": [
+      "task1Form",
+      "task4Scorecard",
+      "task6AbsencePilot",
+      "task7JointSimulator",
+      "task11Advanced",
+      "task12Closing",
+      "task13Thresholds",
+      "task14LeadTimeCalibration",
+      "prospectiveDecisionEvidence"
+    ],
+    "evidenceBlockers": [
+      "CORRECTED_REPLAY_REQUIRES_ORIGIN_KNOWN_PERIOD_BACKFILL",
+      "DEFAULT_ADVANCED_FEATURE_VERSION_EMPTY",
+      "INSUFFICIENT_HOLDOUT_BLOCKS",
+      "INSUFFICIENT_HOLDOUT_BUCKET_fivePlusDays",
+      "INSUFFICIENT_HOLDOUT_BUCKET_nearTip",
+      "INSUFFICIENT_HOLDOUT_BUCKET_twoToFourDays",
+      "INSUFFICIENT_HOLDOUT_CASES",
+      "INSUFFICIENT_HOLDOUT_SAMPLE",
+      "INSUFFICIENT_PROSPECTIVE_DISTINCT_PLAYERS",
+      "INSUFFICIENT_PROSPECTIVE_EVIDENCE",
+      "INSUFFICIENT_PROSPECTIVE_INDEPENDENT_WEEKS",
+      "INSUFFICIENT_PROSPECTIVE_SINGLE_GAME",
+      "INSUFFICIENT_PROSPECTIVE_WEEKLY_EVENTS",
+      "MISSING_HISTORICAL_REPORT_EDITION_SERIES",
+      "NO_CLOSING_EVIDENCE",
+      "NO_CLOSING_ROWS_ON_APPEARANCES",
+      "NO_GRADED_SCORECARD_RECORDS",
+      "NO_ORIGIN_KNOWN_PERIOD_COUNTS_AT_REPLAY_ORIGINS",
+      "NO_PERIOD_COUNTS_ON_REVISIONS",
+      "NO_PERIOD_EVIDENCE_ROWS",
+      "NO_PERSISTED_THRESHOLD_EVIDENCE",
+      "NO_REAL_RECORDED_DECISIONS",
+      "NO_SAVED_PROSPECTIVE_OUTCOMES",
+      "NO_SAVED_REVISION_FINAL_OUTCOMES",
+      "NO_SCORECARD_INPUTS",
+      "NO_SCORECARD_RECORDS",
+      "NO_VERIFIED_OUTCOMES_IN_PRIMARY_HOLDOUT_WINDOW",
+      "NO_VERIFIED_SLEEPER_MATCHUP_CALENDAR",
+      "OPPORTUNITY_FEATURES_EMPTY",
+      "PLAYER_ADVANCED_FEATURES_EMPTY",
+      "POOLED_BASELINE_ACTIVE_CANDIDATE_INACTIVE",
+      "PRIMARY_UNTOUCHED_HOLDOUT_UNAVAILABLE",
+      "RELIABILITY_BELOW_MINIMUM_30",
+      "REQUIRES_REPORT_EDITION_SNAPSHOTS_AND_FORECAST_ARTIFACT_INJECTION",
+      "SAVED_FORECAST_MINUTES_DRAWS_MISSING",
+      "TEAM_ADVANCED_FEATURES_EMPTY",
+      "TRACKING_FIELDS_UNAVAILABLE_FROM_PROVIDER",
+      "VERIFIED_TIMING_COVERAGE_BELOW_80_PERCENT"
+    ],
+    "integrationBlockers": [
+      "A01A_CONTRACT_NOT_INTEGRATED",
+      "A02A_CONTRACT_NOT_INTEGRATED",
+      "A11A_CONTRACT_NOT_INTEGRATED",
+      "A11B_CONTRACT_NOT_INTEGRATED",
+      "A13A_CONTRACT_NOT_INTEGRATED",
+      "A14_CONTRACT_NOT_INTEGRATED",
+      "A17A_CONTRACT_NOT_INTEGRATED",
+      "A18A_CONTRACT_NOT_INTEGRATED",
+      "A19A_CONTRACT_NOT_INTEGRATED"
+    ],
+    "contractsIntegrated": [],
+    "contractsMissing": [
+      "A01a",
+      "A02a",
+      "A03b",
+      "A11a",
+      "A11b",
+      "A13a",
+      "A14",
+      "A17a",
+      "A18a",
+      "A19a"
+    ],
+    "pruningDefaultOff": true,
+    "refreshPerformed": false,
+    "noActivation": true,
+    "noDefaultsChanged": true,
+    "rawPbpRetainedInDatabase": false,
+    "retrospectiveReplayLabeledUntouched": false,
+    "fixtureEvidenceCountedAsReal": false
+  },
+  "items": {
+    "task1Form": {
+      "task": "Part I task 1",
+      "title": "Production-equivalent form replay and untouched holdout",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "holdout": {
+          "window": [
+            "2026-12-16",
+            "2026-12-31"
+          ],
+          "playedOutcomeRows": 0,
+          "distinctPlayers": 0,
+          "distinctDates": [],
+          "maxStoredAppearanceDate": "2026-12-15",
+          "available": false,
+          "reason": "NO_VERIFIED_OUTCOMES_IN_PRIMARY_HOLDOUT_WINDOW"
+        },
+        "decisions": {
+          "decisionCount": 0,
+          "independentDecisionCount": null,
+          "gradedWeeklyCount": 0,
+          "gradedWeeklyDistinctPlayers": 0,
+          "gradedWeeklyWeeks": [],
+          "singleGameGradedCount": 0,
+          "sampleSufficient": false,
+          "sampleBlocker": "INSUFFICIENT_PROSPECTIVE_EVIDENCE"
+        },
+        "historicalGateOutcome": "INSUFFICIENT_SAMPLE_OR_UNTOUCHED_HOLDOUT_UNAVAILABLE",
+        "retrospectiveBlockLabelledUntouched": false
+      },
+      "requirements": {
+        "holdoutWindow": [
+          "2026-12-16",
+          "2026-12-31"
+        ],
+        "minGameCases": 200,
+        "minDistinctGamePlayers": 30,
+        "minGameBlocks": 2,
+        "minGameCasesPerBlock": 40,
+        "minBlocksWithAtLeast40Cases": 2,
+        "minUpdatedCases": 50,
+        "minUpdatedPlayers": 10,
+        "minUpdatedBlocks": 2,
+        "minWeeklyCases": 100,
+        "minWeeklyPlayers": 30,
+        "minWeeklyBlocks": 2,
+        "minSingleGameCases": 25,
+        "prospectiveWeeklyEvents": 100,
+        "prospectiveDistinctPlayers": 30,
+        "prospectiveIndependentWeeks": 2,
+        "prospectiveSingleGameGraded": 25,
+        "forecastDraws": 200,
+        "scenarioDraws": 200,
+        "intervalDraws": 250,
+        "weeklyPathDraws": 5000,
+        "bootstrapResamples": 2000,
+        "bootstrapSeed": 20261219,
+        "strictRule": "FPTS > scoreToBeat; ties lose"
+      },
+      "evidenceBlockers": [
+        "NO_VERIFIED_OUTCOMES_IN_PRIMARY_HOLDOUT_WINDOW",
+        "PRIMARY_UNTOUCHED_HOLDOUT_UNAVAILABLE",
+        "NO_REAL_RECORDED_DECISIONS",
+        "INSUFFICIENT_PROSPECTIVE_WEEKLY_EVENTS",
+        "INSUFFICIENT_PROSPECTIVE_DISTINCT_PLAYERS",
+        "INSUFFICIENT_PROSPECTIVE_INDEPENDENT_WEEKS",
+        "INSUFFICIENT_PROSPECTIVE_SINGLE_GAME",
+        "INSUFFICIENT_PROSPECTIVE_EVIDENCE"
+      ],
+      "integrationBlockers": [
+        "A01A_CONTRACT_NOT_INTEGRATED",
+        "A17A_CONTRACT_NOT_INTEGRATED",
+        "A18A_CONTRACT_NOT_INTEGRATED",
+        "A19A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "After genuine finals for the untouched 2026-12-16..2026-12-31 window and >=100 graded weekly verified Lock-In decisions (>=30 players, >=2 independent weeks, >=25 single-game graded) accumulate, rerun form_replay on a restored copy. Never relabel retrospective_audit/development blocks as untouched.",
+      "replayCommands": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.form_replay --db <restored.db> --league 1411448359499075584 --blocks primary_untouched_holdout --output <form-replay.json>",
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.form_replay --db <restored.db> --league 1411448359499075584 --blocks retrospective_audit development --output <diagnostic-form-replay.json>  # diagnostic only; never untouched"
+      ]
+    },
+    "task4Scorecard": {
+      "task": "Part I task 4",
+      "title": "Scorecard grade consistency across forecast-draw expiry and correction",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "records": 0,
+        "tables": {
+          "scorecardRecords": 0,
+          "scorecardInputs": 0,
+          "scorecardInputsWithThresholdStats": 0,
+          "scorecardInputsWithExpiredDraws": 0,
+          "scorecardGradeAudit": 0,
+          "scorecardDistributionEvidence": 0,
+          "scorecardGridEvidence": 0,
+          "scorecardThresholds": 0
+        },
+        "scorecard": {
+          "recordCount": 0,
+          "expiredDraws": 0,
+          "expiredDrawInputs": 0,
+          "metricsStatus": "available",
+          "drawsStatus": "available",
+          "models": 0,
+          "attainmentCoverage": null,
+          "customThresholdStatus": "available",
+          "pendingFinalsExcluded": 598,
+          "unmatchedFinals": 598,
+          "statusZeroExcluded": 15,
+          "nonAppearancesExcluded": 0,
+          "distributionEvidenceComplete": true,
+          "error": null,
+          "thresholds": 0,
+          "evaluation": {
+            "metricsStatus": "available",
+            "records": 0,
+            "models": 0,
+            "expiredDraws": 0,
+            "drawsComplete": true,
+            "fullDrawsRetained": true,
+            "pendingFinalsExcluded": 598,
+            "unmatchedFinals": 598,
+            "statusZeroExcluded": 15,
+            "customThresholdStatus": "available"
+          }
+        },
+        "expiredDraws": 0,
+        "expiredDrawInputs": 0,
+        "pendingFinalsExcluded": 598,
+        "unmatchedFinals": 598,
+        "statusZeroExcluded": 15,
+        "pruningDefaultOff": true,
+        "pruningEffectiveDays": null,
+        "savedRevisions": 1029,
+        "savedRevisionDates": [
+          "2026-12-16",
+          "2026-12-27"
+        ]
+      },
+      "requirements": {
+        "proposedLiveRetentionDays": 14,
+        "pruningDefault": "off",
+        "expiryRequiresExplicitOptIn": true,
+        "correctionAuditAppendOnly": true,
+        "thresholdReconstructionFromCompactEvidence": true
+      },
+      "evidenceBlockers": [
+        "NO_SCORECARD_RECORDS",
+        "NO_SAVED_REVISION_FINAL_OUTCOMES"
+      ],
+      "integrationBlockers": [
+        "A17A_CONTRACT_NOT_INTEGRATED",
+        "A13A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "After verified finals arrive for saved revisions, run update_scorecard/evaluate without pruning and confirm consistent current/historical grades. On a restored copy only, opt in to --retention-days 14 research --dry-run then apply and verify exact histogram/correction regrade and threshold_stats reconstruction; pruning remains off by default.",
+      "replayCommands": [
+        "python -m fantasy_projections --db <restored.db> scorecard --league 1411448359499075584 --roster 7",
+        "python -m fantasy_projections --db <restored.db> evaluate --league 1411448359499075584 --roster 7 --threshold 22",
+        "python -m fantasy_projections --db <restored.db> player-lookup --league 1411448359499075584 --roster 7 --player 1630700 --as-of 2026-12-17T10:27:02+00:00",
+        "# opt-in expiry verification on a restored copy only (pruning off by default):",
+        "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14 --dry-run",
+        "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14"
+      ]
+    },
+    "task6AbsencePilot": {
+      "task": "Part I task 6",
+      "title": "Pregame teammate absence pilot with point-in-time separation",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "absenceScan": {
+          "scanPerformed": true,
+          "reason": "SCAN_COMPLETED",
+          "archiveDir": "/tmp/opencode/a11c-archive",
+          "reportProvider": "archive_injury_report_rows",
+          "reportSource": "archive_injury_report",
+          "verificationSource": "archive_player_game_status",
+          "pregameSelection": {
+            "completedGames": 382,
+            "gamesWithReportBeforeOrigin": 339,
+            "gamesWithoutReportBeforeOrigin": 43,
+            "teamGamesWithReportBeforeOrigin": 604,
+            "teamGamesWithoutReportBeforeOrigin": 160,
+            "teamGamesInEvaluationFrame": 764,
+            "unknownSourceCoverageTeamGames": 160,
+            "coveredTeamGamesWithReportedOut": 573,
+            "coveredTeamGamesWithoutKnownMemberReportedOut": 31,
+            "reportRowsForCompletedGames": 24953,
+            "reportRowsEligibleBeforeOrigin": 13243,
+            "reportRowsAfterOrigin": 11710,
+            "missingReportTimeRows": 0,
+            "unknownIdentityReports": 0,
+            "eligibleRowsWithoutIdentity": 0,
+            "eligibleRowsTeamNotInGame": 0,
+            "ambiguousSameTimeReports": 0,
+            "reportedOutDesignationsAllMemberships": 2124,
+            "reportedOutKnownMembers": 2081,
+            "reportedOutNoPriorHistory": 28,
+            "reportedOutTeamMismatch": 15,
+            "reportWithdrawnCount": 7,
+            "reportWithdrawnKnownMembers": 7,
+            "reportedNotOut": 727,
+            "notReportedKnownMembers": 10644,
+            "unknownStatus": 0,
+            "highUsageScreenReasons": {
+              "MEDIAN_MINUTES_BELOW": 827,
+              "USAGE_PER36_BELOW": 247,
+              "ELIGIBLE": 383,
+              "TOO_FEW_SAME_TEAM_APPEARANCES": 624
+            },
+            "pregameDesignatedAbsenceCases": 383,
+            "pregameDesignatedAbsenceGames": 206,
+            "pregameDesignatedTeamGames": 255,
+            "multiHighUsageAbsentTeamGames": 87,
+            "candidateCohortDefinition": "reported Out at fixed pre-tip origin + known prior team membership + predeclared high-usage screen; no target DNP or final starter filter"
+          },
+          "pregameCounts": {
+            "reportRowsForCompletedGames": 24953,
+            "reportRowsEligibleBeforeOrigin": 13243,
+            "gamesWithoutReportBeforeOrigin": 43,
+            "gamesWithReportBeforeOrigin": 339,
+            "teamGamesWithReportBeforeOrigin": 604,
+            "reportedNotOut": 727,
+            "reportedOut_noPriorHistory": 28,
+            "reportedOut_teamMismatch": 15,
+            "reportedOutKnownMember": 2081,
+            "notReportedKnownMembers": 10644,
+            "reportWithdrawnKnownMember": 7,
+            "reportRowsAfterOrigin": 11710,
+            "missingReportTimeRows": 0,
+            "unknownIdentityReports": 0,
+            "ambiguousSameTimeReports": 0,
+            "teamGamesInEvaluationFrame": 764,
+            "teamGamesWithoutReportBeforeOrigin": 160,
+            "unknownSourceCoverageTeamGames": 160,
+            "highUsageScreen_MEDIAN_MINUTES_BELOW": 827,
+            "reportedOutHighUsageRejected": 1698,
+            "highUsageScreen_USAGE_PER36_BELOW": 247,
+            "highUsageScreen_ELIGIBLE": 383,
+            "pregameDesignatedAbsenceCases": 383,
+            "highUsageScreen_TOO_FEW_SAME_TEAM_APPEARANCES": 624,
+            "pregameDesignatedAbsenceGames": 206,
+            "pregameDesignatedTeamGames": 255,
+            "multiHighUsageAbsentTeamGames": 87,
+            "pregameDesignatedCases": 383,
+            "coveredTeamGamesWithReportedOut": 573,
+            "coveredTeamGamesWithoutKnownMemberReportedOut": 31
+          },
+          "verificationSummary": {
+            "verificationSource": "archive_player_game_status",
+            "gamesInFrame": 382,
+            "statusRowsForFrame": 12768,
+            "teamGamesInEvaluationFrame": 764,
+            "teamGamesWithAnyStatusRows": 764,
+            "teamGamesMissingStatusCoverage": 0,
+            "ambiguousStatusPlayers": 0,
+            "teamGamesWithFiveVerifiedStarters": 764,
+            "reportedOutKnownMemberDesignations": 2081,
+            "allReportedOutVerificationCounts": {
+              "dnpNotInBoxScore": 1540,
+              "missingLocalAppearanceOutcome": 1,
+              "missingStatus": 306,
+              "reportedOutAppeared": 6,
+              "verifiedDnp": 228
+            },
+            "highUsageDesignatedCases": 383,
+            "highUsageVerificationCounts": {
+              "dnpNotInBoxScore": 299,
+              "missingLocalAppearanceOutcome": 1,
+              "missingStatus": 50,
+              "verifiedDnp": 33
+            },
+            "highUsageVerifiedDnpCases": 33,
+            "highUsageVerifiedDnpAndFiveStartersCases": 33,
+            "highUsageReportedOutAppearedFalsePositiveCases": 0,
+            "pregameDesignatedContexts": 255,
+            "contextsWithVerifiedDnpConfirmedAnyHighUsage": 21,
+            "contextsWithVerifiedDnpConfirmedAllHighUsage": 14,
+            "contextsWithHighUsageReportedOutAppeared": 0,
+            "contextsWithAnyReportedOutAppeared": 2,
+            "contextsWithFiveVerifiedStarters": 255,
+            "contextsMissingStatusCoverage": 0
+          },
+          "holdoutHighUsageCases": 100,
+          "holdoutVerifiedDnpConfirmedAnyHighUsageTeamGames": 3,
+          "holdoutVerifiedDnpConfirmedAllHighUsageTeamGames": 0,
+          "holdoutUnknownSourceCoverageTeamGames": 36,
+          "holdoutUnknownSourceCoverageSamples": [
+            "0022600323:1610612745",
+            "0022600327:1610612763",
+            "0022600328:1610612755",
+            "0022600331:1610612752",
+            "0022600334:1610612756",
+            "0022600336:1610612737",
+            "0022600336:1610612754",
+            "0022600339:1610612761",
+            "0022600352:1610612745",
+            "0022600355:1610612761",
+            "0022600356:1610612751",
+            "0022600356:1610612765",
+            "0022600358:1610612738",
+            "0022600359:1610612741",
+            "0022600362:1610612745",
+            "0022601201:1610612738",
+            "0022601216:1610612752",
+            "0022601216:1610612766",
+            "0022601217:1610612741",
+            "0022601217:1610612753"
+          ],
+          "gateReason": "INSUFFICIENT_HOLDOUT_SAMPLE",
+          "candidateActive": false
+        },
+        "reportEditions": {
+          "editionsStored": 0,
+          "reportDatesCovered": 0,
+          "scheduleGameDates": 162,
+          "missingReportDates": 162,
+          "historicalSeriesAvailable": false
+        },
+        "holdoutVerifiedDnpConfirmedTeamGames": 3,
+        "minHoldoutTeamGamesRequired": 30,
+        "gateReason": "INSUFFICIENT_HOLDOUT_SAMPLE",
+        "candidateActive": false,
+        "defaultModelChangedByReplay": false
+      },
+      "requirements": {
+        "version": "pooled-absence-pregame-2",
+        "archiveSeason": 2027,
+        "holdoutBlock": [
+          "2026-12-01",
+          "2026-12-15"
+        ],
+        "drawsPerForecast": 96,
+        "minHoldoutTeamGamesForGate": 30,
+        "gateSubset": "holdout verified-DNP confirmed high-usage absence team-games (any high-usage absence, five final starters)",
+        "originRule": "scheduled tipoff - 3 hours; report rows report_time <= origin only",
+        "requiredHandoffs": [
+          "A14 report-edition snapshots with published/observed timestamps",
+          "production-equivalent forecast artifact injection (baseline_forecast hook)",
+          ">=30 verified holdout team-games"
+        ]
+      },
+      "evidenceBlockers": [
+        "INSUFFICIENT_HOLDOUT_SAMPLE",
+        "MISSING_HISTORICAL_REPORT_EDITION_SERIES",
+        "REQUIRES_REPORT_EDITION_SNAPSHOTS_AND_FORECAST_ARTIFACT_INJECTION"
+      ],
+      "integrationBlockers": [
+        "A14_CONTRACT_NOT_INTEGRATED",
+        "A11B_CONTRACT_NOT_INTEGRATED",
+        "A01A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "Inject origin-known historical report-edition snapshots (e.g. A14b absence_report_provider once >=162-date history exists), production-equivalent baseline forecasts through the existing baseline_forecast hook, origin-known schedule/history hooks, and accumulate >=30 verified holdout team-games for the predeclared 2026-12-01..2026-12-15 (or later untouched) block before rerunning absence_pilot with full predeclared draws.",
+      "replayCommands": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.absence_pilot --db <restored.db> --archive-dir <parquet-archive-dir> > <absence-pilot.json>"
+      ]
+    },
+    "task7JointSimulator": {
+      "task": "Part I task 7",
+      "title": "Configurable joint simulator replay with origin-known periodCounts",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "appearances": {
+          "current": {
+            "rows": 42546,
+            "playedRows": 35084,
+            "quarterRows": 34926,
+            "periodCountRows": 34926,
+            "periodEvidenceRows": 0,
+            "closingRows": 0,
+            "quarterStatusCounts": {},
+            "periodCountStatusCounts": {}
+          },
+          "revisions": {
+            "revisionRows": 70010,
+            "revisionPlayedRows": 70010,
+            "revisionQuarterRows": 69852,
+            "revisionPeriodCountRows": 0,
+            "revisionPeriodEvidenceRows": 0,
+            "revisionClosingRows": 0
+          }
+        },
+        "originKnown": {
+          "2026-11-30T00:00:00+00:00": {
+            "rows": 42546,
+            "playedRows": 35084,
+            "quarterRows": 34926,
+            "periodCountRows": 0,
+            "periodEvidenceRows": 0,
+            "closingRows": 0,
+            "currentRows": 7462,
+            "revisionRows": 35084
+          },
+          "2026-12-01T00:00:00+00:00": {
+            "rows": 42546,
+            "playedRows": 35084,
+            "quarterRows": 34926,
+            "periodCountRows": 0,
+            "periodEvidenceRows": 0,
+            "closingRows": 0,
+            "currentRows": 7462,
+            "revisionRows": 35084
+          },
+          "2026-12-02T00:00:00+00:00": {
+            "rows": 42546,
+            "playedRows": 35084,
+            "quarterRows": 34926,
+            "periodCountRows": 0,
+            "periodEvidenceRows": 0,
+            "closingRows": 0,
+            "currentRows": 7462,
+            "revisionRows": 35084
+          },
+          "2026-12-15T00:00:00+00:00": {
+            "rows": 42546,
+            "playedRows": 35084,
+            "quarterRows": 34926,
+            "periodCountRows": 0,
+            "periodEvidenceRows": 0,
+            "closingRows": 0,
+            "currentRows": 7462,
+            "revisionRows": 35084
+          },
+          "2026-12-17T10:27:02+00:00": {
+            "rows": 42546,
+            "playedRows": 35084,
+            "quarterRows": 34926,
+            "periodCountRows": 34926,
+            "periodEvidenceRows": 0,
+            "closingRows": 0,
+            "currentRows": 42546,
+            "revisionRows": 0
+          },
+          "2026-12-22T02:45:00+00:00": {
+            "rows": 42546,
+            "playedRows": 35084,
+            "quarterRows": 34926,
+            "periodCountRows": 34926,
+            "periodEvidenceRows": 0,
+            "closingRows": 0,
+            "currentRows": 42546,
+            "revisionRows": 0
+          }
+        },
+        "replayOriginKnownPeriodCounts": {
+          "2026-11-30T00:00:00+00:00": 0,
+          "2026-12-01T00:00:00+00:00": 0,
+          "2026-12-02T00:00:00+00:00": 0,
+          "2026-12-15T00:00:00+00:00": 0
+        },
+        "closingEvidenceRows": 0,
+        "closing": {
+          "closingEvidenceRows": 0,
+          "closingEvidenceStatusCounts": {},
+          "closingVersion": "closing-scenario-2",
+          "closingFeatureVersion": "closing-features-3",
+          "closingModelInputs": [
+            "closing_model:closing-scenario-1"
+          ],
+          "closingRowsOnAppearances": 0,
+          "closingReconciledRowsOnAppearances": 0,
+          "periodFeatureVersionDetected": null
+        },
+        "defaultEnabled": false,
+        "jointCandidateActive": false,
+        "periodFeatureVersionExpected": "quarter-period-1"
+      },
+      "requirements": {
+        "evaluationWindow": [
+          "2026-12-02",
+          "2026-12-15"
+        ],
+        "drawsPerForecast": 96,
+        "maxSelectionCases": 720,
+        "requiresOriginKnownPeriodCounts": true,
+        "requiresOriginKnownRevisions": true,
+        "jointDefaultEnabled": false,
+        "periodFeatureVersion": "quarter-period-1"
+      },
+      "evidenceBlockers": [
+        "NO_ORIGIN_KNOWN_PERIOD_COUNTS_AT_REPLAY_ORIGINS",
+        "NO_CLOSING_EVIDENCE",
+        "NO_VERIFIED_SLEEPER_MATCHUP_CALENDAR",
+        "CORRECTED_REPLAY_REQUIRES_ORIGIN_KNOWN_PERIOD_BACKFILL"
+      ],
+      "integrationBlockers": [
+        "A01A_CONTRACT_NOT_INTEGRATED",
+        "A02A_CONTRACT_NOT_INTEGRATED",
+        "A13A_CONTRACT_NOT_INTEGRATED",
+        "A11A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "Obtain verified origin-known period evidence/revisions (known_from <= each replay origin; the 2026-12-21 archive observation is not visible at 2026-12-02..15 origins) or version a later replay cohort with strict PIT origins on/after the observation timestamp. Then rerun joint_validation with periodCounts consumed by the candidate arms; joint remains inactive.",
+      "replayCommands": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.joint_validation --db <restored.db>"
+      ]
+    },
+    "task11Advanced": {
+      "task": "Part I task 11",
+      "title": "Advanced basketball statistics (compact explanatory features)",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "playerAdvancedRows": 0,
+        "teamAdvancedRows": 0,
+        "opportunityRows": 0,
+        "defaultFeatureVersionRows": 0,
+        "featureVersionCounts": {},
+        "advancedMetadataKeys": [],
+        "reportEditionPayloadKeys": [],
+        "rawPbpTableRows": null,
+        "rawPbpRows": 0,
+        "rawPbpTableAvailable": false
+      },
+      "requirements": {
+        "defaultFeatureVersion": "advanced-box-pbp-1",
+        "explanatoryFeatureVersion": "advanced-pbpstats-cache-1",
+        "defaultForecastAffected": false,
+        "trackingFields": "unavailable_from_provider",
+        "rawPbpPolicy": "temporary_only"
+      },
+      "evidenceBlockers": [
+        "PLAYER_ADVANCED_FEATURES_EMPTY",
+        "DEFAULT_ADVANCED_FEATURE_VERSION_EMPTY",
+        "TEAM_ADVANCED_FEATURES_EMPTY",
+        "OPPORTUNITY_FEATURES_EMPTY",
+        "TRACKING_FIELDS_UNAVAILABLE_FROM_PROVIDER"
+      ],
+      "integrationBlockers": [
+        "A11B_CONTRACT_NOT_INTEGRATED",
+        "A01A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "Import verified team-level/advanced/opportunity sources under distinct feature versions and preserve observed availability; retrospective PBP cache rows are explanatory only and never activate the default forecast. Tracking fields need an NBA Stats or equivalent verified feed.",
+      "replayCommands": []
+    },
+    "task12Closing": {
+      "task": "Part I task 12",
+      "title": "Reconciled closing-stint evidence and quarter/period coverage",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "closing": {
+          "closingEvidenceRows": 0,
+          "closingEvidenceStatusCounts": {},
+          "closingVersion": "closing-scenario-2",
+          "closingFeatureVersion": "closing-features-3",
+          "closingModelInputs": [
+            "closing_model:closing-scenario-1"
+          ],
+          "closingRowsOnAppearances": 0,
+          "closingReconciledRowsOnAppearances": 0,
+          "periodFeatureVersionDetected": null
+        },
+        "appearances": {
+          "closingRows": 0,
+          "closingReconciledRows": 0,
+          "periodEvidenceRows": 0,
+          "periodCountRows": 34926,
+          "quarterStatusCounts": {},
+          "periodCountStatusCounts": {},
+          "revisionPeriodCountRows": 0,
+          "revisionClosingRows": 0
+        },
+        "candidateDefaultChangedByReplay": false
+      },
+      "requirements": {
+        "closingFeatureVersion": "closing-features-3",
+        "closingModelVersion": "closing-scenario-2",
+        "periodFeatureVersion": "quarter-period-1",
+        "defaultModelChangedByReplay": false
+      },
+      "evidenceBlockers": [
+        "NO_CLOSING_EVIDENCE",
+        "NO_CLOSING_ROWS_ON_APPEARANCES",
+        "NO_PERIOD_EVIDENCE_ROWS",
+        "NO_PERIOD_COUNTS_ON_REVISIONS"
+      ],
+      "integrationBlockers": [
+        "A02A_CONTRACT_NOT_INTEGRATED",
+        "A13A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "Run the normal user-requested archive import/refresh with a local archive-dir on a restored copy to persist closing_evidence, periodEvidence and periodCounts; then verify profile/forecast closure consumption and rerun role_validation (default unchanged, candidate inactive). Keep raw PBP temporary only.",
+      "replayCommands": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.role_validation --db <restored.db> --start 2026-12-01 --end 2026-12-15"
+      ]
+    },
+    "task13Thresholds": {
+      "task": "Part I task 13",
+      "title": "Threshold attainment and prospective reliability (minutes/FPTS)",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "tables": {
+          "scorecardRecords": 0,
+          "scorecardInputs": 0,
+          "scorecardInputsWithThresholdStats": 0,
+          "scorecardInputsWithExpiredDraws": 0,
+          "scorecardGradeAudit": 0,
+          "scorecardDistributionEvidence": 0,
+          "scorecardGridEvidence": 0,
+          "scorecardThresholds": 0
+        },
+        "defaults": {
+          "fpts": [
+            20.0,
+            22.0,
+            25.0,
+            30.0
+          ],
+          "minutes": [
+            25.0,
+            30.0
+          ],
+          "minimumReliableSample": 30,
+          "operator": ">="
+        },
+        "savedRevisions": {
+          "revisions": 1029,
+          "rowsWithDraws": 1002,
+          "rowsWithMinutesDraws": 0,
+          "rowsWithThresholdStats": 0,
+          "forecastBasisCounts": {
+            "assumes_playing": 1002,
+            "official_status_zero": 27
+          }
+        },
+        "gradedRecords": 0,
+        "reliabilityStatus": "insufficient_observations",
+        "historicalAttainmentAvailable": true,
+        "savedForecastFptsAttainmentAvailable": true,
+        "savedForecastMinutesAttainmentAvailable": false,
+        "scorecardProbe": {
+          "recordCount": 0,
+          "expiredDraws": 0,
+          "expiredDrawInputs": 0,
+          "metricsStatus": "available",
+          "drawsStatus": "available",
+          "models": 0,
+          "attainmentCoverage": null,
+          "customThresholdStatus": "available",
+          "pendingFinalsExcluded": 598,
+          "unmatchedFinals": 598,
+          "statusZeroExcluded": 15,
+          "nonAppearancesExcluded": 0,
+          "distributionEvidenceComplete": true,
+          "error": null,
+          "thresholds": 0,
+          "evaluation": {
+            "metricsStatus": "available",
+            "records": 0,
+            "models": 0,
+            "expiredDraws": 0,
+            "drawsComplete": true,
+            "fullDrawsRetained": true,
+            "pendingFinalsExcluded": 598,
+            "unmatchedFinals": 598,
+            "statusZeroExcluded": 15,
+            "customThresholdStatus": "available"
+          }
+        }
+      },
+      "requirements": {
+        "operator": ">=",
+        "fptsThresholds": [
+          20.0,
+          22.0,
+          25.0,
+          30.0
+        ],
+        "minutesThresholds": [
+          25.0,
+          30.0
+        ],
+        "minimumReliableSample": 30,
+        "savedForecastMinutesDrawsRequired": true,
+        "separateFromStrictLockIn": "attainment FPTS/minutes >= threshold; Lock-In FPTS > scoreToBeat"
+      },
+      "evidenceBlockers": [
+        "NO_GRADED_SCORECARD_RECORDS",
+        "NO_SCORECARD_INPUTS",
+        "SAVED_FORECAST_MINUTES_DRAWS_MISSING",
+        "NO_PERSISTED_THRESHOLD_EVIDENCE",
+        "RELIABILITY_BELOW_MINIMUM_30"
+      ],
+      "integrationBlockers": [
+        "A17A_CONTRACT_NOT_INTEGRATED",
+        "A13A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "A future user-requested refresh persists _minutesDraws alongside _draws; once saved revisions receive verified finals, run update_scorecard/evaluate and require >=30 graded observations per threshold for available reliability. Verify expiry and threshold reconstruction only on restored copies with opt-in --retention-days; pruning stays off by default.",
+      "replayCommands": [
+        "python -m fantasy_projections --db <restored.db> scorecard --league 1411448359499075584 --roster 7",
+        "python -m fantasy_projections --db <restored.db> evaluate --league 1411448359499075584 --roster 7 --threshold 22",
+        "python -m fantasy_projections --db <restored.db> player-lookup --league 1411448359499075584 --roster 7 --player 1630700 --as-of 2026-12-17T10:27:02+00:00",
+        "# opt-in expiry verification on a restored copy only (pruning off by default):",
+        "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14 --dry-run",
+        "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14"
+      ]
+    },
+    "task14LeadTimeCalibration": {
+      "task": "Part I task 14",
+      "title": "Lead-time calibration prospective saved-revision holdout",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "savedRevision": {
+          "revisionsConsidered": 1029,
+          "unmatchedFinals": 1002,
+          "officialStatusZeroExcluded": 27,
+          "repeatedOutcomesAcrossBuckets": 0,
+          "selectedRows": 0,
+          "selectedUniqueOutcomes": 0
+        },
+        "selectedCases": 0,
+        "buckets": {
+          "nearTip": 0,
+          "twoToFourDays": 0,
+          "fivePlusDays": 0
+        },
+        "weekBlocks": 0,
+        "dateBlocks": 0,
+        "verifiedTimingCases": 0,
+        "verifiedTimingCoverage": 0.0,
+        "timingCoverage": {
+          "selectedCases": 0,
+          "verifiedActual": 0,
+          "scheduledFallback": 0,
+          "unknown": 0,
+          "unresolved": 0,
+          "overallVerifiedCoverage": 0.0,
+          "verifiedCoverage": {
+            "overall": 0.0,
+            "buckets": {
+              "nearTip": 0.0,
+              "twoToFourDays": 0.0,
+              "fivePlusDays": 0.0
+            }
+          },
+          "buckets": {
+            "nearTip": {
+              "cases": 0,
+              "verifiedActual": 0,
+              "scheduledFallback": 0,
+              "unknown": 0,
+              "unresolved": 0
+            },
+            "twoToFourDays": {
+              "cases": 0,
+              "verifiedActual": 0,
+              "scheduledFallback": 0,
+              "unknown": 0,
+              "unresolved": 0
+            },
+            "fivePlusDays": {
+              "cases": 0,
+              "verifiedActual": 0,
+              "scheduledFallback": 0,
+              "unknown": 0,
+              "unresolved": 0
+            }
+          },
+          "allEligibleRows": {},
+          "revisionIssueTimingCounts": {
+            "scheduled_fallback": 1002
+          },
+          "revisionGradingTimingCounts": {
+            "scheduled_fallback": 1002
+          },
+          "excludedByTiming": {}
+        },
+        "artifactStored": false,
+        "artifact": null,
+        "productionCandidateActivated": false,
+        "diagnosticHistoricalReplayAuthoritative": false
+      },
+      "requirements": {
+        "minHoldoutCases": 150,
+        "minHoldoutBucketCases": 40,
+        "buckets": [
+          "nearTip",
+          "twoToFourDays",
+          "fivePlusDays"
+        ],
+        "minHoldoutWeekBlocks": 4,
+        "minHoldoutDateBlocks": 6,
+        "minVerifiedTimingCoverage": 0.8,
+        "minBucketVerifiedCases": 30,
+        "minBucketEvidence": 40,
+        "minBucketBlocks": 4,
+        "productionCandidateActivated": false,
+        "pooledBaselineActive": true
+      },
+      "evidenceBlockers": [
+        "NO_SAVED_PROSPECTIVE_OUTCOMES",
+        "INSUFFICIENT_HOLDOUT_CASES",
+        "INSUFFICIENT_HOLDOUT_BUCKET_nearTip",
+        "INSUFFICIENT_HOLDOUT_BUCKET_twoToFourDays",
+        "INSUFFICIENT_HOLDOUT_BUCKET_fivePlusDays",
+        "INSUFFICIENT_HOLDOUT_BLOCKS",
+        "VERIFIED_TIMING_COVERAGE_BELOW_80_PERCENT",
+        "POOLED_BASELINE_ACTIVE_CANDIDATE_INACTIVE"
+      ],
+      "integrationBlockers": [
+        "A01A_CONTRACT_NOT_INTEGRATED",
+        "A13A_CONTRACT_NOT_INTEGRATED",
+        "A11A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "Wait for actual outcomes matching saved snapshot revisions, collect one eligible saved revision per (player, game, scoring, model, bucket), and require >=150 holdout cases, >=40 per supported bucket, >=4 holdout weeks (or 6 dates if weeks unavailable) and >=80% verified actual timing overall/per bucket before running the predeclared release gate. The diagnostic retrospective replay is non-authoritative and never activates the candidate.",
+      "replayCommands": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.lead_calibration_replay --db <restored.db> --max-per-date 8 --draws 96 --bootstrap-resamples 1000 > <lead-replay.json>"
+      ]
+    },
+    "prospectiveDecisionEvidence": {
+      "task": "Part I prospective decision evidence",
+      "title": "Genuine Lock-In decisions with independently verified evidence",
+      "status": "BLOCKED_MISSING_SOURCE_EVIDENCE",
+      "engineeringVerified": true,
+      "realEvidenceReady": false,
+      "evidenceKind": "real_restored_db",
+      "counts": {
+        "tables": {
+          "lockInDecisionRows": 0,
+          "lockInDecisionResultRows": 0,
+          "decisionEvidenceRows": null,
+          "evidenceRecordRows": null
+        },
+        "decisionCount": 0,
+        "authoritativeProspectiveEligibleCount": 0,
+        "prospectiveEligibleCount": 0,
+        "excludedCount": 0,
+        "evidenceClassCounts": {},
+        "verificationStatusCounts": {},
+        "gameSetCoverageCounts": {},
+        "gradedWeeklyCount": 0,
+        "gradedWeeklyDistinctPlayers": 0,
+        "gradedWeeklyWeekCount": 0,
+        "singleGameGradedCount": 0,
+        "sample": {
+          "sufficient": false,
+          "blocker": "INSUFFICIENT_PROSPECTIVE_EVIDENCE",
+          "required": {
+            "matchedWeeklyEvents": 100,
+            "distinctPlayers": 30,
+            "independentWeeks": 2,
+            "singleGameGraded": 25
+          }
+        },
+        "decisionSelection": null,
+        "fixtureRecordsCountedAsEvidence": false
+      },
+      "requirements": {
+        "authoritativeSources": [
+          "sleeper_verified",
+          "sleeper_matchup_calendar",
+          "sleeper_official_export",
+          "sleeper_api_archive",
+          "nba_official_record",
+          "nba_official_schedule",
+          "nba_official_final"
+        ],
+        "authoritativeProspectiveGate": "authoritativeProspectiveEligible == true and not synthetic/fixture",
+        "selfReportedLabelOnly": true,
+        "fixtureExcluded": true,
+        "selectionRule": "earliest_non_excluded_claimed_decision_at_then_actual_recorded_at_then_decision_id",
+        "formProspectiveSample": {
+          "matchedWeeklyEvents": 100,
+          "distinctPlayers": 30,
+          "independentWeeks": 2,
+          "singleGameGraded": 25
+        }
+      },
+      "evidenceBlockers": [
+        "NO_REAL_RECORDED_DECISIONS",
+        "INSUFFICIENT_PROSPECTIVE_EVIDENCE"
+      ],
+      "integrationBlockers": [
+        "A18A_CONTRACT_NOT_INTEGRATED",
+        "A19A_CONTRACT_NOT_INTEGRATED",
+        "A17A_CONTRACT_NOT_INTEGRATED"
+      ],
+      "warnings": [],
+      "nextEligibleValidation": "Keep recording genuine decisions with honest claimed and actual record times; attach only independently dated authoritative evidence observed before the relevant cutoff via lock-in import-evidence/attach-evidence. Never import shared fixtures or self-asserted source labels as authoritative evidence. Require the predeclared prospective sample before any form gate.",
+      "replayCommands": []
+    }
+  },
+  "replayReadiness": {
+    "formReplay": {
+      "module": "fantasy_projections.form_replay",
+      "entrypoint": "python -m fantasy_projections.form_replay --db <restored.db> --blocks primary_untouched_holdout retrospective_audit --output <report.json>",
+      "predeclaration": {
+        "path": "implementation/part-1-task-1-predeclaration-20261219-180746.md",
+        "resolvedPath": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a11c-20261221-022627/implementation/part-1-task-1-predeclaration-20261219-180746.md",
+        "exists": false,
+        "expectedSha256": "4d7474c54149644c774c82daab94b85c2b4b54edc0a7379677e3cbc163f5c966",
+        "observedSha256": null,
+        "sha256Matches": false
+      },
+      "primaryHoldoutBlock": [
+        "2026-12-16",
+        "2026-12-31"
+      ],
+      "genuineDecisionCount": 0,
+      "holdoutOutcomeRows": 0,
+      "expectedGateOutcome": "INSUFFICIENT_SAMPLE_OR_UNTOUCHED_HOLDOUT_UNAVAILABLE",
+      "replayCommand": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.form_replay --db <restored.db> --league 1411448359499075584 --blocks primary_untouched_holdout --output <form-replay.json>"
+    },
+    "absencePilot": {
+      "module": "fantasy_projections.absence_pilot",
+      "entrypoint": "python -m fantasy_projections.absence_pilot --db <restored.db> --archive-dir <parquet-dir>",
+      "predeclaredVersion": "pooled-absence-pregame-2",
+      "handoffHooksAvailable": [
+        "report_provider",
+        "verification_provider",
+        "schedule_provider",
+        "history_provider",
+        "baseline_forecast",
+        "role_prior_provider"
+      ],
+      "status": "INSUFFICIENT_HOLDOUT_SAMPLE",
+      "replayCommand": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.absence_pilot --db <restored.db> --archive-dir <parquet-archive-dir> > <absence-pilot.json>"
+    },
+    "leadCalibrationReplay": {
+      "module": "fantasy_projections.lead_calibration_replay",
+      "entrypoint": "python -m fantasy_projections.lead_calibration_replay --db <restored.db>",
+      "authoritative": false,
+      "savedRevisionCases": 0,
+      "task5CorrectedReplayHarnessIntegrated": false,
+      "status": "diagnostic_non_authoritative_evidence_pending",
+      "replayCommand": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.lead_calibration_replay --db <restored.db> --max-per-date 8 --draws 96 --bootstrap-resamples 1000 > <lead-replay.json>"
+    },
+    "jointValidation": {
+      "module": "fantasy_projections.joint_validation",
+      "entrypoint": "python -m fantasy_projections.joint_validation --db <restored.db>",
+      "defaultEnabled": false,
+      "originKnownPeriodCountsAtReplayOrigins": {
+        "2026-11-30T00:00:00+00:00": 0,
+        "2026-12-01T00:00:00+00:00": 0,
+        "2026-12-02T00:00:00+00:00": 0,
+        "2026-12-15T00:00:00+00:00": 0
+      },
+      "status": "candidate_inactive_evidence_pending",
+      "replayCommand": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.joint_validation --db <restored.db>"
+    },
+    "roleValidation": {
+      "module": "fantasy_projections.role_validation",
+      "entrypoint": "python -m fantasy_projections.role_validation --db <restored.db>",
+      "closingEvidenceRows": 0,
+      "status": "candidate_inactive_evidence_pending",
+      "replayCommand": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.role_validation --db <restored.db> --start 2026-12-01 --end 2026-12-15"
+    },
+    "opportunityValidation": {
+      "module": "fantasy_projections.opportunity_validation",
+      "entrypoint": "python -m fantasy_projections.opportunity_validation --db <restored.db>",
+      "opportunityFeatureRows": 0,
+      "status": "unavailable_empty_feature_table",
+      "replayCommand": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.opportunity_validation --db <restored.db>"
+    },
+    "weeklyValidation": {
+      "module": "fantasy_projections.weekly_validation",
+      "entrypoint": "python -m fantasy_projections.weekly_validation --db <restored.db>",
+      "verifiedCalendarAvailable": false,
+      "status": "schedule_grouping_provisional_evidence_pending",
+      "replayCommand": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.weekly_validation --db <restored.db>"
+    },
+    "releasedComparator": {
+      "contractIntegrated": false,
+      "providerClasses": [
+        "ReleasedProductionComparatorProvider",
+        "FixtureReleasedComparatorProvider"
+      ],
+      "note": "A03b provider interface is additive; fixture stub is non-production and never passes the real comparator gate."
+    }
+  },
+  "resultEvidenceProbe": {
+    "contractIntegrated": false,
+    "classifierVersion": null,
+    "sampleClassified": 0,
+    "sampleResultStateCounts": {},
+    "sampleAuthoritativeCount": 0,
+    "sampleKind": "not_run"
+  },
+  "revisionResolver": {
+    "contract": "A13a",
+    "integrated": false,
+    "version": null,
+    "sampleOrigin": "2026-12-17T10:27:02+00:00"
+  },
+  "reproductionCommands": {
+    "readiness": "python -m fantasy_projections --db <restored.db> part-i-readiness --league 1411448359499075584 --roster 7 --shared-dir <shared-contract-dir> --output <summary.json>",
+    "standaloneReadiness": "python -m fantasy_projections.readiness --db <restored.db> --league 1411448359499075584 --roster 7 --output <summary.json>",
+    "scorecardLookupRoutes": [
+      "python -m fantasy_projections --db <restored.db> scorecard --league 1411448359499075584 --roster 7",
+      "python -m fantasy_projections --db <restored.db> evaluate --league 1411448359499075584 --roster 7 --threshold 22",
+      "python -m fantasy_projections --db <restored.db> player-lookup --league 1411448359499075584 --roster 7 --player 1630700 --as-of 2026-12-17T10:27:02+00:00",
+      "# opt-in expiry verification on a restored copy only (pruning off by default):",
+      "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14 --dry-run",
+      "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14"
+    ],
+    "replays": {
+      "form": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.form_replay --db <restored.db> --league 1411448359499075584 --blocks primary_untouched_holdout --output <form-replay.json>",
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.form_replay --db <restored.db> --league 1411448359499075584 --blocks retrospective_audit development --output <diagnostic-form-replay.json>  # diagnostic only; never untouched"
+      ],
+      "absence": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.absence_pilot --db <restored.db> --archive-dir <parquet-archive-dir> > <absence-pilot.json>"
+      ],
+      "lead": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.lead_calibration_replay --db <restored.db> --max-per-date 8 --draws 96 --bootstrap-resamples 1000 > <lead-replay.json>"
+      ],
+      "joint": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.joint_validation --db <restored.db>"
+      ],
+      "role": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.role_validation --db <restored.db> --start 2026-12-01 --end 2026-12-15"
+      ],
+      "opportunity": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.opportunity_validation --db <restored.db>"
+      ],
+      "weekly": [
+        "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 python -m fantasy_projections.weekly_validation --db <restored.db>"
+      ]
+    }
+  },
+  "sharedFixtureVerificationCommands": [
+    "cd <shared-dir> && sha256sum -c SHA256SUMS",
+    "cd <shared-dir>/fixtures/a11c && sha256sum -c SHA256SUMS"
+  ]
+}

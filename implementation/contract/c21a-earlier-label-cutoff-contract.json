@@ -1,0 +1,145 @@
+{
+  "contractVersion": "c21a-earlier-label-cutoff-1",
+  "assignment": "C21a",
+  "runStamp": "20261223-180348",
+  "classification": "synthetic_contract_only_not_real_evidence",
+  "realEvidence": false,
+  "versions": {
+    "calibrationArtifact": "direct-pit-calibration-2",
+    "legacyCalibrationArtifact": "direct-pit-calibration-1",
+    "tuningEvidence": "c21a-tuning-label-evidence-1",
+    "calibrationLabelEvidence": "c21a-calibration-label-evidence-1",
+    "calibrationPredictionEvidence": "c21a-calibration-prediction-evidence-1",
+    "predictionBasis": "retrospective_earlier_fold_oof_reconstruction_not_issued_historical_forecast"
+  },
+  "cutoffRules": {
+    "policyCutoffFunction": "ml_direct_oof.latest_information_cutoff_before_origin(origin)",
+    "policyCutoffValue": "exact UTC origin minus 1 microsecond, resolved through replay_origin.resolve_cutoff",
+    "strictBeforeOrigin": true,
+    "sameOriginAvailabilityEligible": false,
+    "sourceTargetDateRule": "source target dates strictly before earliest evaluated origin day",
+    "calibrationArtifactCutoffField": "calibrationInformationCutoff = actual maximum consumed label availability (never maximum target date)",
+    "calibrationPolicyCutoffField": "labelResolutionInformationCutoff = exact policy cutoff before earliest evaluated origin",
+    "tuningPolicyCutoffField": "sourceInformationCutoff",
+    "actualConsumedLabelField": "maxConsumedLabelAvailableAt"
+  },
+  "labelResolution": {
+    "function": "ml_direct_oof.resolve_earlier_label_for_cutoff",
+    "requiresFrozenRevisionStore": true,
+    "usesCurrentOutcomeMap": false,
+    "revisionResolver": "OutcomeRevisionStore.resolve_as_of(require_authoritative=true, include_diagnostic=false)",
+    "classifier": "grading_evidence.ml_outcome_classification/is_authoritative_played (A17b/C09/C10a)",
+    "completionHook": "completion_check(game, player, as_of) -> blocksScoring/pending",
+    "eligibility": ["authoritative", "future_after_fit_cutoff", "unavailable_expired_revision", "pending_final_completion", "provisional_diagnostic", "unavailable_scoring_evidence", "excluded_nonappearance"],
+    "reasonCodes": ["missing_frozen_revision_store", "missing_label_timestamp_or_source_proof", "label_known_after_information_cutoff", "earlier_revision_expired_unavailable", "missing_outcome_revision_at_cutoff", "information_cutoff_not_before_origin", "present"],
+    "laterCorrection": "retain earlier eligible revision with laterCorrectionExcluded=true and preservesEarlierRevision=true; otherwise explicit unavailable",
+    "weightNormalization": "per outcome repeated-origin weights normalized to total 1 after filtering"
+  },
+  "predictionBindingFields": [
+    "caseId", "outcomeId", "gameId", "playerId", "targetDate", "origin",
+    "fold", "scoringVersion", "predictionSetId", "predictionContentSha256",
+    "predictionsContentSha256", "predictionSetSha256",
+    "rawFitManifestSha256", "sourceFitManifestSha256", "modelStateSha256",
+    "candidateId", "candidateVersion", "predictionBasis",
+    "issuedHistoricalForecast", "reconstructionExecutionTimestamp"
+  ],
+  "predictionContentHash": {
+    "function": "ml_direct.prediction_content_sha256",
+    "payloadFields": ["caseId", "outcomeId", "origin", "rawQuantiles", "fold", "quantileGrid", "config(optional)"]
+  },
+  "tuningOutputFields": [
+    "selectionId", "evidenceContractVersion", "evidenceVersion",
+    "selectionMode", "selectionReason", "sourceFolds", "sourceThroughDate",
+    "sourceInformationCutoff", "sourceInformationCutoffBoundary",
+    "sourceInformationCutoffSemantics", "sourceInformationCutoffDateOnly",
+    "sourceInformationCutoffSource", "sourceDateRange", "sourceCaseIdsExact",
+    "sourceCaseIdsSha256", "sourceOutcomeIdsExact", "sourceOutcomeIdsSha256",
+    "sourceCaseCount", "sourceOutcomeCount", "sourceLabelEvidence",
+    "sourceLabelEvidenceSha256", "sourceLabelRevisionIds",
+    "sourceLabelRevisionHashesByOutcome", "maxConsumedLabelAvailableAt",
+    "predictionEvidence", "predictionEvidenceSha256", "excludedLabelCounts",
+    "excludedLabelRecords", "excludedLabelRecordsSha256",
+    "weightNormalization", "selectedConfig", "configs", "defaultConfig",
+    "diagnosticOnly", "syntheticOnly", "notRealEvidence",
+    "authoritativeTuningEvidence"
+  ],
+  "calibrationBlockFields": [
+    "mode", "calibrationVersion", "evidenceContractVersion",
+    "calibrationInformationCutoff", "calibrationInformationCutoffBoundary",
+    "calibrationInformationCutoffSemantics",
+    "calibrationInformationCutoffDateOnly",
+    "calibrationInformationCutoffLatestIncludedDate",
+    "calibrationInformationCutoffSource",
+    "calibrationInformationCutoffAuthoritative",
+    "labelResolutionInformationCutoff",
+    "labelResolutionInformationCutoffBoundary",
+    "labelResolutionInformationCutoffSemantics",
+    "labelResolutionInformationCutoffDateOnly",
+    "labelResolutionInformationCutoffSource",
+    "labelResolutionInformationCutoffAuthoritative",
+    "maxConsumedLabelAvailableAt", "maxConsumedLabelAvailableAtSource",
+    "labelEvidence", "labelEvidenceSha256", "predictionEvidence",
+    "predictionEvidenceSha256", "calibrationOutcomeIds",
+    "calibrationOutcomeIdsSha256", "sampleCaseCount",
+    "distinctOutcomeCount", "weightSum", "targetDateRange",
+    "calibrationArtifactSha256", "authoritativeFitEligible",
+    "diagnosticOnly", "syntheticOnly", "notRealEvidence",
+    "legacyDiagnosticRecords", "fitMetadata", "evaluationOutcomesUsed"
+  ],
+  "strictFitPitCallerFields": [
+    "caseId", "outcomeId", "gameId", "playerId", "targetDate", "origin",
+    "fold", "scoringVersion", "weight", "actual", "rawQuantiles",
+    "labelRevisionId", "labelRevisionHash", "labelRevisionSource",
+    "labelAvailableAt", "labelStatus", "labelEligibility", "labelAuthority",
+    "authoritative", "diagnosticOnly", "labelValue",
+    "labelResolutionCutoff", "revisionResolution",
+    "laterCorrectionExcluded", "preservesEarlierRevision",
+    "predictionSetId", "predictionContentSha256", "rawFitManifestSha256",
+    "modelStateSha256", "predictionBasis", "issuedHistoricalForecast"
+  ],
+  "fitManifestTuningFields": [
+    "tuningSelectionId", "tuningInformationCutoff",
+    "tuningSourceThroughDate", "tuningMaxConsumedLabelAvailableAt",
+    "tuningSourceLabelEvidenceSha256", "tuningPredictionEvidenceSha256",
+    "tuningEvidence", "maxConsumedLabelAvailableAt",
+    "maxConsumedLabelAvailableAtSource", "predictionAvailability"
+  ],
+  "fitManifestCalibrationFields": [
+    "calibrationId", "calibrationArtifactSha256",
+    "calibrationMaxConsumedLabelAvailableAt",
+    "calibrationLabelResolutionInformationCutoff",
+    "calibrationLabelResolutionInformationCutoffBoundary",
+    "calibrationLabelResolutionInformationCutoffSemantics",
+    "calibrationLabelResolutionInformationCutoffSource",
+    "calibrationLabelResolutionInformationCutoffAuthoritative",
+    "calibrationSourceLabelEvidenceSha256",
+    "calibrationPredictionEvidenceSha256", "calibrationEvidence"
+  ],
+  "diagnosticMarkers": ["diagnosticOnly", "syntheticOnly", "notRealEvidence", "evidenceKind", "fixtureVersion", "historicalIssuedForecastClaim=false", "authorization.activationAllowed=false", "authorization.mayClaimRealEvidence=false(synthetic)"],
+  "legacyArtifactRule": "direct-pit-calibration-1/date-only artifacts are diagnosticOnly=true, authoritativeFitEligible=false, legacyCalibrationArtifact=true and rejected when require_authoritative=true",
+  "validation": {
+    "loaders": ["load_corrected_oof_export", "_validate_exported_arrays_and_membership", "_validate_calibration_block", "DirectQuantileCandidate.from_artifact"],
+    "nonAuthoritativeError": "non_authoritative_fit_evidence",
+    "tamperErrorExamples": ["calibration artifact hash mismatch", "tuning_evidence_hash_mismatch", "invalid_calibration_membership", "tuning_prediction_hash_mismatch"]
+  },
+  "fixture": {
+    "path": "fixtures/c21a/c21a-earlier-label-cutoff-fixture.json",
+    "version": "c21a-earlier-label-cutoff-fixture-1",
+    "realEvidence": false,
+    "scenarioIds": [
+      "audit_repro_late_label_excluded",
+      "missing_observed_timestamp_not_authoritative",
+      "later_correction_uses_retained_earlier_revision",
+      "later_target_and_same_origin_equality_excluded",
+      "fold_overlap_rejected",
+      "earlier_revision_expired_unavailable",
+      "competing_tuning_configs_and_pit_invariant_to_post_cutoff_label",
+      "membership_weight_normalization_and_frozen_artifact_hash",
+      "legacy_date_only_not_authoritative",
+      "normal_oof_export_fixture_only_diagnostic"
+    ]
+  },
+  "handoffConsumers": ["C21b", "C23b", "C25", "C09", "C10a", "C02", "B04", "C07"],
+  "realEvidenceBlocker": "No genuine frozen historical outcome revision store with independently verified final completion/discipline evidence available in current main; real candidate export remains blocked; synthetic fixtures only; no activation.",
+  "originRepo": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-c21a-20261223-180348"
+}

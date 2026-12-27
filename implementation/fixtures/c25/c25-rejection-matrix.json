@@ -1,0 +1,101 @@
+{
+  "cases": [
+    {
+      "expectedAuthority": false,
+      "id": "legacy_fallback_stripped_claims_revisionKnownFrom",
+      "reasonCodes": [
+        "missing_source_revision_id",
+        "missing_source_revision_provenance",
+        "unbound_outcome_dict_no_retained_source_binding"
+      ]
+    },
+    {
+      "expectedValid": false,
+      "id": "caller_snapshot_edited_outcome_rehashed_summary",
+      "reasonCodes": [
+        "training_label_outcome_payload_hash_mismatch",
+        "training_label_outcome_source_row_mismatch"
+      ]
+    },
+    {
+      "expectedValid": false,
+      "id": "missing_source_revision_id_or_observation",
+      "reasonCodes": [
+        "training_label_outcome_revision_mismatch",
+        "training_label_outcome_observation_mismatch"
+      ]
+    },
+    {
+      "expectedValid": false,
+      "id": "mismatched_revision_body_hash_player_game_date",
+      "reasonCodes": [
+        "training_label_source_revision_identity_mismatch",
+        "training_label_outcome_identity_mismatch"
+      ]
+    },
+    {
+      "expectedValid": false,
+      "id": "unknown_date_only_or_future_revision",
+      "reasonCodes": [
+        "training_label_date_only_source_revision",
+        "training_label_revision_after_fit_cutoff"
+      ]
+    },
+    {
+      "expectedIncluded": "same-cutoff recorded observation included; prior superseded at cutoff excluded",
+      "id": "same_cutoff_revision_inclusive_prior_superseded_excluded"
+    },
+    {
+      "expectedValid": false,
+      "id": "two_scoring_versions_or_fit_weights_mismatch",
+      "reasonCodes": [
+        "training_label_multiple_scoring_versions",
+        "training_label_scoring_version_mismatch",
+        "training_label_scoring_weights_mismatch"
+      ]
+    },
+    {
+      "expectedValid": false,
+      "id": "duplicate_outcomes_or_source_entries",
+      "reasonCodes": [
+        "training_label_snapshot_duplicate_outcome_members",
+        "training_label_duplicate_revision_members"
+      ]
+    },
+    {
+      "expectedAuthority": false,
+      "id": "unverified_discipline_active_weights",
+      "reasonCodes": [
+        "provisional_unverified_discipline",
+        "training_label_unverified_scoring_evidence"
+      ]
+    },
+    {
+      "expectedValid": false,
+      "id": "fixture_source_claims_real_authority",
+      "reasonCodes": [
+        "training_label_fixture_claims_authority",
+        "training_label_diagnostic_source_claims_authority"
+      ]
+    },
+    {
+      "expectedValid": false,
+      "id": "legacy_snapshot_or_fit_manifest_without_c25_binding",
+      "reasonCodes": [
+        "incompatible_training_label_source_contract",
+        "missing_training_label_source_binding",
+        "missing_fit_manifest_training_label_binding"
+      ]
+    },
+    {
+      "expectedAuthority": false,
+      "expectedStructuralValidationOnly": true,
+      "expectedValid": true,
+      "id": "valid_source_backed_structural_fixture"
+    }
+  ],
+  "classification": "contract_fixture",
+  "fixtureVersion": "c25-rejection-matrix-1",
+  "notRealEvidence": true,
+  "syntheticOnly": true
+}

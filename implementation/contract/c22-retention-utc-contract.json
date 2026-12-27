@@ -1,0 +1,105 @@
+{
+  "assignment": "C22",
+  "contractVersion": "c22-retention-utc-1",
+  "status": "implementation-contract-only",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "baselineRunStamp": "20261223-180348",
+  "helpers": {
+    "module": "fantasy_projections.utc_order",
+    "parser": "fantasy_projections.revision_store.parse_timestamp",
+    "wrappedRevisionStoreParser": "fantasy_projections.revision_store.safe_normalize_known_from",
+    "functions": {
+      "parse_instant": "canonical aware UTC datetime or None",
+      "canonical_text": "canonical UTC ISO text or None",
+      "cutoff_identity": "canonical UTC ISO text for timestamps; date-only stays date-only; invalid raw preserved",
+      "utc_date_text": "UTC calendar date for cutoff bucketing; game-local dates unchanged",
+      "same_instant": "equivalent UTC spellings equal; invalid falls back to trimmed raw equality",
+      "compare_instants": "-1/0/1 for parseable instants else None",
+      "sort_rows_by_timestamp": "valid rows by instant then raw text; invalid rows retained after valid rows deterministically"
+    }
+  },
+  "retention": {
+    "pruneSnapshots": {
+      "function": "fantasy_projections.retention.prune_snapshots",
+      "keepDefault": 24,
+      "uniqueUnit": "canonical UTC instant",
+      "equivalentSpellings": "kept together and count as one unique revision",
+      "conflictResolution": "equivalent_timestamp_payload_conflict_retained",
+      "invalidTimestampPolicy": "retain with explicit warning; do not consume valid latest-N slot",
+      "pendingDecisionProtection": true,
+      "additiveResultKeys": [
+        "warnings",
+        "invalidIssued",
+        "conflictingIssued",
+        "retainedBeyondWindow"
+      ],
+      "inventoryHelper": "fantasy_projections.retention.snapshot_timestamp_inventory"
+    },
+    "pruneAppearanceRevisions": {
+      "function": "fantasy_projections.scorecard.prune_appearance_revisions",
+      "reportHelper": "fantasy_projections.scorecard.prune_appearance_revisions_with_report",
+      "defaultReturn": "integer deleted count",
+      "optionalReportKwarg": "report",
+      "earliestNeededCutoff": "min parsed instant of retained snapshots across all leagues/rosters and pending-decision protected forecast origins",
+      "candidateCondition": "exclusive known_until <= earliestNeededCutoff",
+      "blankKnownFromPolicy": "legacy earliest vintage accepted",
+      "invalidTimestampPolicy": "retain row and emit explicit warning; invalid snapshot skips pruning",
+      "conflictResolution": "equivalent_timestamp_payload_conflict_retained",
+      "expiryReason": "opt_in_prune_before_oldest_retained_snapshot",
+      "gridProtection": "unfrozen missing-evidence cutoff protections use parsed cutoff instant and UTC cutoff date; canonical cutoff identity keys; frozen grids preserved"
+    }
+  },
+  "formStateCleanup": {
+    "helper": "fantasy_projections.service._cleanup_form_states_for_retained_snapshots",
+    "modes": [
+      "exact_retained_snapshot_identity",
+      "older_than_earliest_retained",
+      "skipped_invalid_snapshot_timestamp",
+      "none"
+    ],
+    "identity": "canonical UTC instant equality for retained snapshot identity; invalid form as_of retained with warning"
+  },
+  "scorecard": {
+    "canonicalOrdering": [
+      "_snapshot_revisions",
+      "_input_revisions",
+      "_snapshot_draws_for_revision",
+      "_unfrozen_grid_contexts",
+      "_known_by_cutoff",
+      "_origin_iso",
+      "update_scorecard revision loop",
+      "_load_record_bundle_meta sorting"
+    ],
+    "cutoffDatePolicy": "UTC date of actual cutoff instant for grid cutoff bucketing; appearance/game dates remain game-local; date-only cutoffs preserved",
+    "gridEvidenceKey": "canonical cutoff identity"
+  },
+  "inputRetention": {
+    "versionedTies": "never expired",
+    "invalidTimestamps": "retained with warnings",
+    "coverageStats": "canonical parsed earliestVersion/latestVersion and invalidVersionRows",
+    "dryRunReadOnly": true,
+    "defaultPruning": "off"
+  },
+  "revisionStore": {
+    "schemaChanges": false,
+    "newMigrations": false,
+    "invalidLegacyRawHandling": "preserved as diagnostics without aborting resolver/retention"
+  },
+  "unchangedDefaults": {
+    "snapshotKeep": 24,
+    "retentionOffByDefault": true,
+    "releasedModelVersion": "quarter-role-closing-6",
+    "strictRule": "FPTS > scoreToBeat",
+    "officialDoubtfulOutZero": true,
+    "autoFit": false,
+    "candidateActivation": false,
+    "scoringUnchanged": true
+  },
+  "seams": {
+    "C05": "pending decision snapshot/forecast protections preserved; decision/result rows retained; parsed UTC pending-result ordering",
+    "C09": "retained snapshot appearance versions and threshold-grid evidence preserved; UTC grid cutoff date; outcome completion owned by C09",
+    "C15": "history uses shared canonical resolver; earliest retained snapshot appearance evidence preserved; game-local dates unchanged",
+    "C17": "role_events versioned expiry uses parsed known_from, preserves equivalent ties, retains invalid rows with warnings; schema owned by C17"
+  }
+}

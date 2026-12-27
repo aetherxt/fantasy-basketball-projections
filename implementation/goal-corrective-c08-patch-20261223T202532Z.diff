@@ -1,0 +1,2405 @@
+--- a/fantasy_projections/injury_report_history.py
++++ b/fantasy_projections/injury_report_history.py
+@@ -1958,7 +1958,38 @@
+     return slots, listings
+ 
+ 
+-def _resolve_statuses(editions):
++def _selected_availability(edition, availability="strict"):
++    """Earliest origin time when every required edition observation is known.
++
++    Strict origin eligibility requires both publication and the earliest
++    recorded observation at or before the origin; the selected availability is
++    the maximum of those required timestamps.  ``published_only`` intentionally
++    ignores observation timing for eligibility, so only publication is
++    required.  Legacy rows without a durable edition have no observation and
++    return ``None``.
++    """
++    if not edition:
++        return None
++    published = edition.get("published_dt") or edition.get("published_at")
++    if published is None:
++        return None
++    try:
++        published_dt = _parse_ts(published, "publishedAt")
++    except ValueError:
++        return None
++    if availability == "strict":
++        observed = edition.get("observed_dt") or edition.get("observed_at")
++        if observed in (None, ""):
++            return None
++        try:
++            observed_dt = _parse_ts(observed, "observedAt")
++        except ValueError:
++            return None
++        return max(published_dt, observed_dt).isoformat()
++    return published_dt.isoformat()
++
++
++def _resolve_statuses(editions, availability="strict"):
+     edition_data = []
+     for edition in editions:
+         slots, listings = _edition_maps(edition)
+@@ -2023,6 +2054,9 @@
+                         "team": (event["row"].get("team")),
+                         "publishedAt": ed["published_at"],
+                         "observedAt": ed["observed_at"],
++                        "selectedAvailability": _selected_availability(
++                            ed, availability),
++                        "contentSha256": ed.get("content_sha256"),
+                     })
+                 latest_event = {
+                     "kind": "ambiguous", "status": None,
+@@ -2088,10 +2122,20 @@
+                 "editionId": edition["edition_id"],
+                 "source": edition["source"],
+                 "sourceEditionId": edition["source_edition_id"],
++                "contentSha256": edition.get("content_sha256"),
++                "observationCount": edition.get("observation_count", 0),
++                "selectedAvailability": _selected_availability(
++                    edition, availability),
+                 "provenance": "report_edition_listing",
++                "legacy": False,
++                "clearingEditionId": None,
+                 "clearingEligibleSubmission": False,
++                "derivedFrom": None,
++                "submissionStatus": None,
+                 "priorEditionId": None, "priorStatus": None,
+-                "priorPublishedAt": None,
++                "priorNormalizedStatus": None, "priorPublishedAt": None,
++                "priorPlayerTeam": None,
++                "priorContentSha256": None,
+             })
+         elif latest_event["kind"] == "clear":
+             edition = latest_event["edition"]
+@@ -2111,7 +2155,13 @@
+                 "clearingEditionId": edition["edition_id"],
+                 "source": edition["source"],
+                 "sourceEditionId": edition["source_edition_id"],
++                "contentSha256": edition.get("content_sha256"),
++                "observationCount": edition.get("observation_count", 0),
++                "selectedAvailability": _selected_availability(
++                    edition, availability),
+                 "provenance": "derived_clear_newer_confirmed_team_submission",
++                "legacy": False,
++                "derivedFrom": CLEAR_BASIS,
+                 "clearingEligibleSubmission": True,
+                 "submissionStatus": "submitted",
+                 "priorEditionId": prior_edition["edition_id"],
+@@ -2119,11 +2169,17 @@
+                 "priorNormalizedStatus": prior_row.get("normalizedStatus"),
+                 "priorPublishedAt": prior_edition["published_at"],
+                 "priorPlayerTeam": prior_row.get("team"),
++                "priorContentSha256": prior_edition.get("content_sha256"),
+             })
+         else:
+             group_editions = latest_event["editions"]
+             observed_values = [item["observed_at"] for item in group_editions
+                                if item.get("observed_at")]
++            group_availability = [
++                _selected_availability(item, availability)
++                for item in group_editions]
++            group_availability = [value for value in group_availability
++                                  if value not in (None, "")]
+             base.update({
+                 "team": (latest_event["candidates"][0].get("team")
+                          if latest_event["candidates"] else None),
+@@ -2136,18 +2192,34 @@
+                 "editionId": None,
+                 "source": "AMBIGUOUS_SAME_TIME_CONFLICTING_EDITIONS",
+                 "sourceEditionId": "",
++                "contentSha256": None,
++                "observationCount": sum(
++                    int(item.get("observation_count") or 0)
++                    for item in group_editions),
++                "selectedAvailability": (
++                    max(group_availability, key=lambda value: _parse_ts(value))
++                    if group_availability else None),
++                "candidateContentSha256s": sorted(
++                    str(item.get("content_sha256"))
++                    for item in group_editions
++                    if item.get("content_sha256") is not None),
+                 "provenance": "ambiguous_same_time_report_edition_conflict",
++                "legacy": False,
++                "clearingEditionId": None,
+                 "ambiguousStatuses": latest_event["candidates"],
+                 "clearingEligibleSubmission": False,
++                "derivedFrom": None,
++                "submissionStatus": None,
+                 "priorEditionId": None, "priorStatus": None,
+-                "priorPublishedAt": None,
++                "priorNormalizedStatus": None, "priorPublishedAt": None,
++                "priorPlayerTeam": None, "priorContentSha256": None,
+             })
+         results.append(base)
+     results.sort(key=lambda item: (item["gameId"], item["playerId"]))
+     return results
+ 
+ 
+-def _resolve_team_submissions(editions):
++def _resolve_team_submissions(editions, availability="strict"):
+     edition_slots = []
+     for edition in editions:
+         slots, _ = _edition_maps(edition)
+@@ -2204,6 +2276,12 @@
+                     "editionIds": edition_ids,
+                     "source": "AMBIGUOUS_SAME_TIME_CONFLICTING_EDITIONS",
+                     "sourceEditionId": "",
++                    "contentSha256": None,
++                    "selectedAvailability": None,
++                    "candidateContentSha256s": sorted(
++                        str(item[0].get("content_sha256"))
++                        for item in entries
++                        if item[0].get("content_sha256") is not None),
+                 }
+             else:
+                 edition, slot = sorted(
+@@ -2230,6 +2308,10 @@
+                     "editionIds": edition_ids,
+                     "source": edition["source"],
+                     "sourceEditionId": edition["source_edition_id"],
++                    "contentSha256": edition.get("content_sha256"),
++                    "observationCount": edition.get("observation_count", 0),
++                    "selectedAvailability": _selected_availability(
++                        edition, availability),
+                 }
+         if latest is not None:
+             resolved[key] = latest
+@@ -2268,6 +2350,7 @@
+         "fromConflict": bool(edition.get("from_conflict")),
+         "conflictId": edition.get("conflict_id"),
+         "contentSha256": edition.get("content_sha256"),
++        "selectedAvailability": _selected_availability(edition, "strict"),
+     }
+ 
+ 
+@@ -2294,12 +2377,17 @@
+         "editionId": None,
+         "clearingEditionId": None,
+         "editionIds": [],
++        "contentSha256": None,
++        "observationCount": 0,
++        "selectedAvailability": None,
+         "source": "LEGACY_INPUT:" + row["inputKey"],
+         "sourceEditionId": "",
+         "provenance": "legacy_input_status_no_observation_history",
+         "legacy": True,
+         "clearingEvidence": False,
+         "clearingEligibleSubmission": False,
++        "derivedFrom": None,
++        "submissionStatus": None,
+         "ambiguous": False,
+         "sameTimeConflict": False,
+         "cleared": False,
+@@ -2307,7 +2395,10 @@
+         "legacyInputKey": row["inputKey"],
+         "priorEditionId": None,
+         "priorStatus": None,
++        "priorNormalizedStatus": None,
+         "priorPublishedAt": None,
++        "priorPlayerTeam": None,
++        "priorContentSha256": None,
+     }
+ 
+ 
+@@ -2402,11 +2493,11 @@
+                 editions.append(edition)
+     else:
+         editions = all_available
+-    statuses = _resolve_statuses(editions)
++    statuses = _resolve_statuses(editions, availability)
+     if game_id is not None:
+         game_key = str(game_id)
+         statuses = [item for item in statuses if item["gameId"] == game_key]
+-    submissions = _resolve_team_submissions(editions)
++    submissions = _resolve_team_submissions(editions, availability)
+     if game_id is not None:
+         game_key = str(game_id)
+         submissions = {key: value for key, value in submissions.items()
+@@ -2473,6 +2564,9 @@
+     strict_pit = availability == "strict" and not include_legacy
+     editions_known = _count(db, "injury_report_editions")
+     have_data = bool(editions or any(item.get("legacy") for item in statuses))
++    selected_availability_values = [
++        item.get("selectedAvailability") for item in statuses
++        if item.get("selectedAvailability") not in (None, "")]
+     provenance = {
+         "status": ("available" if have_data else
+                    "unavailable_no_report_editions"),
+@@ -2481,7 +2575,17 @@
+         "availabilityBasis": basis + (
+             "; legacy input rows merged with explicit provenance" if include_legacy
+             else ""),
+-        "strictPointInTime": bool(strict_pit),
++        "selectedAvailability": (
++            max(selected_availability_values,
++                key=lambda value: _parse_ts(value))
++            if selected_availability_values else None),
++        "selectionSemantics": (
++            "strict requires publishedAt <= origin and earliest observedAt <= "
++            "origin; selectedAvailability=max(publishedAt, earliestObservedAt)"
++            if availability == "strict" else
++            "published_only ignores observation timing; selectedAvailability="
++            "publishedAt"),
++        "strictPointInTime": bool(strict_pit and have_data),
+         "editionsKnown": editions_known,
+         "editionsAvailableAtOrigin": len(all_available),
+         "editionsUsed": len(editions),
+@@ -2736,6 +2840,15 @@
+     ``rawStatus="not_listed"``, ``availabilityStatus="available"`` and
+     ``derived=True``; same-time conflicting
+     editions surface with ``status=None`` and ``ambiguous=True``.
++
++    Each entry carries the exact durable provenance: ``editionId`` (or
++    ``clearingEditionId``/``priorEditionId`` for derived clears),
++    ``publishedAt``, ``observedAt``, ``selectedAvailability`` (the maximum of
++    the required publication and earliest observation timestamps),
++    ``observationCount``, ``source``/``sourceEditionId``, ``contentSha256``,
++    ambiguity/conflict detail and clear proof.  Legacy rows (only with
++    ``include_legacy=True``) are explicitly marked ``legacy=True`` with no
++    edition/observation identity.
+     """
+     snapshot = status_as_of(
+         db, origin, availability=availability, include_legacy=include_legacy,
+@@ -2758,10 +2871,25 @@
+                 "editionIds": item.get("editionIds") or [],
+                 "source": item.get("source"),
+                 "sourceEditionId": item.get("sourceEditionId") or "",
++                "contentSha256": item.get("contentSha256"),
++                "candidateContentSha256s": item.get(
++                    "candidateContentSha256s") or [],
++                "observationCount": item.get("observationCount", 0),
++                "selectedAvailability": item.get("selectedAvailability"),
+                 "observedAt": item.get("observedAt"),
+                 "provenance": item.get("provenance"),
+                 "cleared": False,
+                 "derived": True,
++                "derivedFrom": None,
++                "clearingEditionId": None,
++                "clearingEligibleSubmission": False,
++                "submissionStatus": None,
++                "priorEditionId": None,
++                "priorStatus": None,
++                "priorNormalizedStatus": None,
++                "priorPublishedAt": None,
++                "priorPlayerTeam": None,
++                "priorContentSha256": None,
+                 "legacy": False,
+             }
+         elif item.get("cleared"):
+@@ -2778,16 +2906,26 @@
+                 "detail": None,
+                 "cleared": True,
+                 "derived": True,
+-                "derivedFrom": CLEAR_BASIS,
++                "derivedFrom": item.get("derivedFrom") or CLEAR_BASIS,
+                 "clearingEditionId": item.get("clearingEditionId"),
++                "clearingEligibleSubmission": bool(
++                    item.get("clearingEligibleSubmission", True)),
++                "submissionStatus": item.get("submissionStatus") or "submitted",
+                 "priorEditionId": item.get("priorEditionId"),
+                 "priorStatus": item.get("priorStatus"),
++                "priorNormalizedStatus": item.get("priorNormalizedStatus"),
+                 "priorPublishedAt": item.get("priorPublishedAt"),
++                "priorPlayerTeam": item.get("priorPlayerTeam"),
++                "priorContentSha256": item.get("priorContentSha256"),
+                 "editionId": item.get("editionId"),
+                 "editionIds": item.get("editionIds") or [],
+                 "source": item.get("source"),
+                 "sourceEditionId": item.get("sourceEditionId") or "",
++                "contentSha256": item.get("contentSha256"),
++                "observationCount": item.get("observationCount", 0),
++                "selectedAvailability": item.get("selectedAvailability"),
+                 "observedAt": item.get("observedAt"),
++                "ambiguous": False,
+                 "sameTimeConflict": bool(item.get("sameTimeConflict")),
+                 "provenance": item.get("provenance"),
+                 "legacy": False,
+@@ -2805,16 +2943,30 @@
+                 "rawPlayer": item.get("rawPlayer"),
+                 "cleared": False,
+                 "derived": False,
++                "derivedFrom": item.get("derivedFrom"),
+                 "editionId": item.get("editionId"),
+                 "editionIds": item.get("editionIds") or [],
+                 "source": item.get("source"),
+                 "sourceEditionId": item.get("sourceEditionId") or "",
++                "contentSha256": item.get("contentSha256"),
++                "observationCount": item.get("observationCount", 0),
++                "selectedAvailability": item.get("selectedAvailability"),
+                 "observedAt": item.get("observedAt"),
++                "ambiguous": False,
+                 "sameTimeConflict": bool(item.get("sameTimeConflict")),
+                 "provenance": item.get("provenance"),
+                 "legacy": bool(item.get("legacy")),
+                 "clearingEvidence": bool(item.get("clearingEvidence", False)),
+-                "clearingEligibleSubmission": False,
++                "clearingEditionId": item.get("clearingEditionId"),
++                "clearingEligibleSubmission": bool(
++                    item.get("clearingEligibleSubmission", False)),
++                "submissionStatus": item.get("submissionStatus"),
++                "priorEditionId": item.get("priorEditionId"),
++                "priorStatus": item.get("priorStatus"),
++                "priorNormalizedStatus": item.get("priorNormalizedStatus"),
++                "priorPublishedAt": item.get("priorPublishedAt"),
++                "priorPlayerTeam": item.get("priorPlayerTeam"),
++                "priorContentSha256": item.get("priorContentSha256"),
+             }
+             if item.get("legacy"):
+                 entry["legacyInputKey"] = item.get("legacyInputKey")
+@@ -2828,11 +2980,12 @@
+                               if item.get("cleared")),
+         "ambiguousRowsKnown": sum(1 for item in injuries.values()
+                                   if item.get("ambiguous")),
++        "legacyRowsKnown": sum(1 for item in injuries.values()
++                               if item.get("legacy")),
+         "source": "injury_report_history.status_as_of",
+     })
+     return injuries, provenance
+ 
+-
+ def injuries_as_of(db, origin, **kwargs):
+     """Alias for :func:`replay_injuries_at` for A01/A12 callers."""
+     return replay_injuries_at(db, origin, **kwargs)
+--- a/fantasy_projections/replay_origin.py
++++ b/fantasy_projections/replay_origin.py
+@@ -58,6 +58,8 @@
+ 
+ ORIGIN_VERSION = "origin-evidence-1"
+ ORIGIN_IDENTITY_VERSION = "origin-identity-1"
++INJURY_REPLAY_POLICY_VERSION = "pit-injury-replay-1"
++INJURY_REPLAY_MODES = ("durable_strict", "legacy_retrospective_diagnostic")
+ ARTIFACT_SCHEMA_VERSION = 1
+ KNOWN_FIT_KINDS = ("calibration", "form_hmm", "role_priors", "closing_model")
+ # Shared point-in-time cutoff and fit-manifest contracts (assignment A01a).
+@@ -1866,12 +1868,102 @@
+             str(row.get("player", "")))
+ 
+ 
++def _injury_selected_availability(entry):
++    """Return the canonical required-observation availability for one entry."""
++    if not isinstance(entry, dict):
++        return None
++    selected = entry.get("selectedAvailability")
++    if selected not in (None, ""):
++        parsed = _optional_timestamp(selected)
++        if parsed is not None:
++            return parsed.astimezone(timezone.utc).isoformat()
++    published = _optional_timestamp(
++        entry.get("publishedAt") or entry.get("statusPublishedAt"))
++    observed = _optional_timestamp(entry.get("observedAt"))
++    if entry.get("legacy"):
++        return None
++    if published is None or observed is None:
++        return None
++    return max(published, observed).astimezone(timezone.utc).isoformat()
++
++
++def injury_replay_revision_digest(injuries, provenance=None):
++    """Stable content identity for consumed injury evidence (C11 handoff).
++
++    Deterministic over the policy/mode, origin and every selected injury
++    entry's durable edition/clear identity, publication/observation/selected
++    availability, source/content hash, ambiguity and clear proof.  Consumers
++    such as prefix-fit caches include this digest in their fit dependency key
++    so changed injury vintages cannot alias an earlier fit.
++    """
++    provenance = provenance if isinstance(provenance, dict) else {}
++    rows = []
++    for key in sorted(injuries or {}, key=lambda item: (str(item[0]), str(item[1]))):
++        entry = (injuries or {}).get(key)
++        if not isinstance(entry, dict):
++            continue
++        rows.append({
++            "gameId": str(key[0]), "playerId": str(key[1]),
++            "status": entry.get("status"),
++            "rawStatus": entry.get("rawStatus"),
++            "provenance": entry.get("provenance"),
++            "editionId": entry.get("editionId"),
++            "editionIds": list(entry.get("editionIds") or []),
++            "clearingEditionId": entry.get("clearingEditionId"),
++            "priorEditionId": entry.get("priorEditionId"),
++            "publishedAt": entry.get("publishedAt")
++            or entry.get("statusPublishedAt"),
++            "observedAt": entry.get("observedAt"),
++            "selectedAvailability": _injury_selected_availability(entry),
++            "source": entry.get("source"),
++            "sourceEditionId": entry.get("sourceEditionId") or "",
++            "contentSha256": entry.get("contentSha256"),
++            "candidateContentSha256s": list(
++                entry.get("candidateContentSha256s") or []),
++            "ambiguous": bool(entry.get("ambiguous")),
++            "ambiguousStatuses": list(entry.get("ambiguousStatuses") or []),
++            "sameTimeConflict": bool(entry.get("sameTimeConflict")),
++            "cleared": bool(entry.get("cleared")),
++            "derived": bool(entry.get("derived")),
++            "derivedFrom": entry.get("derivedFrom"),
++            "submissionStatus": entry.get("submissionStatus"),
++            "clearingEligibleSubmission": bool(
++                entry.get("clearingEligibleSubmission")),
++            "priorStatus": entry.get("priorStatus"),
++            "priorPublishedAt": entry.get("priorPublishedAt"),
++            "priorContentSha256": entry.get("priorContentSha256"),
++            "legacy": bool(entry.get("legacy")),
++        })
++    return canonical_sha256({
++        "policyVersion": provenance.get("policyVersion")
++        or INJURY_REPLAY_POLICY_VERSION,
++        "mode": provenance.get("policy") or provenance.get("mode"),
++        "availability": provenance.get("availability"),
++        "rows": rows,
++    })
++
++
++def injury_cache_identity(evidence):
++    """Return the canonical injury input identity for fit/result caches."""
++    provenance = (evidence or {}).get("injuryProvenance") or {}
++    return {
++        "policyVersion": provenance.get("policyVersion"),
++        "policy": provenance.get("policy"),
++        "origin": provenance.get("origin"),
++        "availability": provenance.get("availability"),
++        "strictPointInTime": bool(provenance.get("strictPointInTime")),
++        "rowsKnown": int(provenance.get("rowsKnown") or 0),
++        "revisionDigest": provenance.get("revisionDigest"),
++    }
++
++
+ class EvidenceIndex:
+     """Pre-unpacked appearance/team/artifact index supporting origin slices."""
+ 
+     def __init__(self, db):
+         self.db = db
+         self.cache = {}
++        self.durable_injury_history = True
+         self._load_revision_sidecars()
+         self._load_appearances()
+         self._load_team_games()
+@@ -1968,6 +2060,7 @@
+         obj = cls.__new__(cls)
+         obj.db = None
+         obj.cache = {}
++        obj.durable_injury_history = False
+         obj.appearance_coverage = {}
+         obj.team_coverage = {}
+         obj.revision_expirations = {revision_store.APPEARANCE: {},
+@@ -2523,47 +2616,214 @@
+                         "manualEventsMissingKnownFrom": missing_known,
+                         "strictPointInTime": True}
+ 
+-    def _injuries_at(self, origin_dt):
+-        injuries = {}
+-        filtered = future = missing = invalid = 0
+-        for entry in self.injury_rows:
+-            if not (isinstance(entry, (list, tuple)) and len(entry) >= 3):
+-                invalid += 1
+-                continue
+-            game, pid, injury = entry[0], entry[1], entry[2]
+-            if not isinstance(injury, dict):
+-                invalid += 1
+-                continue
+-            published = injury.get("statusPublishedAt") or injury.get("publishedAt")
+-            if not published:
+-                missing += 1
+-                continue
+-            parsed = _optional_timestamp(published)
+-            if parsed is None:
+-                invalid += 1
+-                continue
+-            if parsed > origin_dt:
+-                future += 1
+-                continue
+-            key = (str(game), str(pid))
+-            current = injuries.get(key)
+-            if current is None or parsed >= (_optional_timestamp(
+-                    current.get("statusPublishedAt") or current.get("publishedAt"))
+-                    or datetime.min.replace(tzinfo=timezone.utc)):
+-                injuries[key] = injury
+-        have_archive = bool(self.injury_rows)
++    def _injuries_at(self, origin_dt, *, injury_mode=None):
++        """Resolve injuries using the explicit C08 replay policy.
++
++        DB-backed indices default to ``durable_strict``: only durable report
++        editions whose publication *and* earliest recorded observation are at
++        or before ``origin_dt`` (inclusive equality) may enter origin
++        evidence.  Latest-only/legacy input rows are never strict evidence and
++        are not consulted in this mode.
++
++        Pure in-memory ``from_data`` fixture indices have no durable edition
++        store; when they were handed legacy injury arrays those arrays are used
++        only in the separately labelled ``legacy_retrospective_diagnostic``
++        mode (publication-only, no observation history, never authoritative).
++        """
++        origin_iso = origin_dt.astimezone(timezone.utc).isoformat()
++        if injury_mode is None:
++            if not getattr(self, "durable_injury_history", False) and self.injury_rows:
++                injury_mode = "legacy_retrospective_diagnostic"
++            else:
++                injury_mode = "durable_strict"
++        if injury_mode not in INJURY_REPLAY_MODES:
++            raise ValueError(f"unknown injury replay mode: {injury_mode!r}")
++        if injury_mode == "legacy_retrospective_diagnostic":
++            injuries = {}
++            filtered = future = missing = invalid = 0
++            for entry in self.injury_rows:
++                if not (isinstance(entry, (list, tuple)) and len(entry) >= 3):
++                    invalid += 1
++                    continue
++                game, pid, injury = entry[0], entry[1], entry[2]
++                if not isinstance(injury, dict):
++                    invalid += 1
++                    continue
++                published = (injury.get("statusPublishedAt")
++                             or injury.get("publishedAt"))
++                if not published:
++                    missing += 1
++                    continue
++                parsed = _optional_timestamp(published)
++                if parsed is None:
++                    invalid += 1
++                    continue
++                if parsed > origin_dt:
++                    future += 1
++                    continue
++                key = (str(game), str(pid))
++                annotated = dict(injury)
++                annotated.setdefault("legacy", True)
++                annotated.setdefault("derived", False)
++                annotated.setdefault("cleared", False)
++                annotated.setdefault("ambiguous", False)
++                annotated.setdefault("editionId", None)
++                annotated.setdefault("observedAt", None)
++                annotated.setdefault("selectedAvailability", None)
++                annotated.setdefault("provenance",
++                                     "legacy_input_status_no_observation_history")
++                annotated["diagnosticOnly"] = True
++                annotated["strictPointInTime"] = False
++                current = injuries.get(key)
++                if current is None or parsed >= (_optional_timestamp(
++                        current.get("statusPublishedAt")
++                        or current.get("publishedAt"))
++                        or datetime.min.replace(tzinfo=timezone.utc)):
++                    injuries[key] = annotated
++            have_rows = bool(self.injury_rows)
++            provenance = {
++                "policyVersion": INJURY_REPLAY_POLICY_VERSION,
++                "policy": injury_mode,
++                "mode": injury_mode,
++                "origin": origin_iso,
++                "availability": "published_only",
++                "availabilityBasis":
++                    "published_only_legacy_rows_no_observation_history",
++                "status": ("available" if have_rows
++                           else "unavailable_no_dated_archive"),
++                "source": "legacy_injury_arrays",
++                "rowsKnown": len(injuries),
++                "futureRowsExcluded": future,
++                "undatedRowsExcluded": missing,
++                "invalidRowsExcluded": invalid,
++                "legacyRowsUsed": len(injuries),
++                "strictPointInTime": False,
++                "authoritative": False,
++                "diagnosticOnly": True,
++                "selectedAvailability": None,
++                "revisionDigest": None,
++                "note": ("legacy injury arrays used only in separately labelled "
++                         "retrospective diagnostic mode; no durable edition or "
++                         "observation history exists and these rows are never "
++                         "strict or authoritative evidence"),
++            }
++            provenance["revisionDigest"] = injury_replay_revision_digest(
++                injuries, provenance)
++            return injuries, provenance
++        # Durable strict origin replay through the canonical adapter.
++        if self.db is not None and getattr(self, "durable_injury_history", False):
++            try:
++                from . import injury_report_history
++                injuries, adapter_prov = injury_report_history.replay_injuries_at(
++                    self.db, origin_iso, availability="strict",
++                    include_legacy=False)
++            except Exception as error:
++                injuries = {}
++                adapter_prov = {
++                    "status": "unavailable_replay_error",
++                    "origin": origin_iso,
++                    "availability": "strict",
++                    "availabilityBasis":
++                        "published_and_observed_at_or_before_origin",
++                    "strictPointInTime": False,
++                    "error": str(error),
++                    "errorType": type(error).__name__,
++                }
++            # Defensive normalization: never let a legacy/diagnostic row claim
++            # durable strict provenance through this adapter.
++            normalized = {}
++            for key, entry in (injuries or {}).items():
++                if not isinstance(entry, dict):
++                    continue
++                if entry.get("legacy"):
++                    continue
++                normalized[key] = entry
++            injuries = normalized
++            selected_values = [
++                _injury_selected_availability(entry)
++                for entry in injuries.values()
++                if _injury_selected_availability(entry) is not None]
++            selected_max = (
++                max(selected_values, key=lambda value: parse_timestamp(value))
++                if selected_values else None)
++            have_rows = bool(injuries)
++            status = adapter_prov.get("status")
++            available = bool(status == "available" and have_rows)
++            meta = dict(adapter_prov)
++            meta.update({
++                "policyVersion": INJURY_REPLAY_POLICY_VERSION,
++                "policy": "durable_strict",
++                "mode": "durable_strict",
++                "origin": origin_iso,
++                "availability": "strict",
++                "availabilityBasis":
++                    "durable_origin_editions_published_and_observed_at_or_before_origin",
++                "source": "injury_report_history.replay_injuries_at",
++                "sourceAdapter": "injury_report_history.replay_injuries_at",
++                "status": status or ("available" if available
++                                     else "unavailable_no_report_editions"),
++                "rowsKnown": len(injuries),
++                "selectedRows": len(injuries),
++                "usableStatusRows": sum(
++                    1 for entry in injuries.values()
++                    if entry.get("status") not in (None, "")
++                    and not entry.get("ambiguous")),
++                "ambiguousRows": sum(
++                    1 for entry in injuries.values()
++                    if entry.get("ambiguous")),
++                "clearRows": sum(
++                    1 for entry in injuries.values()
++                    if entry.get("cleared")),
++                "legacyInputsIgnored": True,
++                "latestOnlyInputsUsed": False,
++                "liveStatusUsed": False,
++                "strictPointInTime": bool(adapter_prov.get("strictPointInTime")),
++                "authoritative": bool(
++                    adapter_prov.get("strictPointInTime")
++                    and status == "available"),
++                "selectedAvailability": selected_max,
++                "revisionDigest": None,
++                "note": ("durable origin report-edition history (strict: "
++                         "publishedAt <= origin and earliest observedAt <= "
++                         "origin); legacy/latest-only inputs excluded"),
++            })
++            if status == "unavailable_no_report_editions":
++                meta["note"] = ("no durable report editions known at origin; "
++                                "status remains unknown and live/legacy inputs "
++                                "are not strict evidence")
++            meta["revisionDigest"] = injury_replay_revision_digest(
++                injuries, meta)
++            return injuries, meta
++        # In-memory index with no legacy rows: durable strict has no archive.
+         provenance = {
+-            "status": "available" if have_archive else "unavailable_no_dated_archive",
+-            "rowsKnown": len(injuries),
+-            "futureRowsExcluded": future,
+-            "undatedRowsExcluded": missing,
+-            "invalidRowsExcluded": invalid,
+-            "strictPointInTime": bool(have_archive),
+-            "note": ("stored injury rows filtered by statusPublishedAt <= origin"
+-                     if have_archive else
+-                     "no dated injury archive available at origin; status remains unknown"),
++            "policyVersion": INJURY_REPLAY_POLICY_VERSION,
++            "policy": "durable_strict",
++            "mode": "durable_strict",
++            "origin": origin_iso,
++            "availability": "strict",
++            "availabilityBasis":
++                "durable_origin_editions_published_and_observed_at_or_before_origin",
++            "status": "unavailable_no_report_editions",
++            "source": "injury_report_history.replay_injuries_at",
++            "rowsKnown": 0,
++            "selectedRows": 0,
++            "usableStatusRows": 0,
++            "ambiguousRows": 0,
++            "clearRows": 0,
++            "legacyInputsIgnored": True,
++            "latestOnlyInputsUsed": False,
++            "liveStatusUsed": False,
++            "strictPointInTime": False,
++            "authoritative": False,
++            "diagnosticOnly": True,
++            "selectedAvailability": None,
++            "revisionDigest": None,
++            "note": ("no durable report editions available in this index; "
++                     "status remains unknown and conditional forecast assumes play"),
+         }
+-        return injuries, provenance
++        provenance["revisionDigest"] = injury_replay_revision_digest(
++            {}, provenance)
++        return {}, provenance
+ 
+     def opportunity_features_at(self, origin_dt):
+         if self.db is None:
+@@ -2715,7 +2975,7 @@
+                  date_bound_inclusive=None, same_day_date=None,
+                  allowed_same_day_games=(), include_same_day_finals=False,
+                  fallback_weights=None, fallback_scoring_provenance=None,
+-                 ablations=(), schedule_info=None):
++                 ablations=(), schedule_info=None, injury_mode=None):
+         origin_iso = iso_timestamp(origin)
+         origin_dt = parse_timestamp(origin_iso)
+         if date_bound_inclusive is not None:
+@@ -2799,10 +3059,19 @@
+         role_meta = {**role_meta,
+                      "derivedTradeEventsKnown": sum(len(v) for v in derived_events.values())}
+         if include_injuries:
+-            injuries, injury_meta = self._injuries_at(origin_dt)
++            injuries, injury_meta = self._injuries_at(
++                origin_dt, injury_mode=injury_mode)
++            if (injury_meta.get("mode") == "legacy_retrospective_diagnostic"
++                    and "INJURY_LEGACY_RETROSPECTIVE_DIAGNOSTIC_ONLY"
++                    not in approximations):
++                approximations.append(
++                    "INJURY_LEGACY_RETROSPECTIVE_DIAGNOSTIC_ONLY")
+         else:
+             injuries = {}
+-            injury_meta = {"status": "disabled_deliberate_ablation", "disabled": True}
++            injury_meta = {"status": "disabled_deliberate_ablation",
++                           "disabled": True,
++                           "policyVersion": INJURY_REPLAY_POLICY_VERSION,
++                           "policy": "disabled_deliberate_ablation"}
+             proof_ablations.append("injuries")
+         if include_opportunity:
+             opportunity_features, opportunity_meta = self.opportunity_features_at(origin_dt)
+@@ -2913,8 +3182,18 @@
+                                for rows in histories.values() for row in rows), default=None)
+                 fitted = None
+                 if through and scoring:
+-                    cache_key = ("prefix_calibration", score_version, model_version,
+-                                 through, scoring_version(scoring))
++                    # C08/C11 handoff: include consumed injury policy/mode/
++                    # availability/content digest in prefix cache identity so a
++                    # changed durable injury vintage cannot reuse an earlier fit.
++                    injury_identity = injury_cache_identity(
++                        {"injuryProvenance": injury_meta})
++                    cache_key = (
++                        "prefix_calibration", score_version, model_version,
++                        through, scoring_version(scoring),
++                        ("injury", injury_identity.get("policyVersion"),
++                         injury_identity.get("policy"),
++                         injury_identity.get("availability"),
++                         injury_identity.get("revisionDigest")))
+                     if cache_key not in self.cache:
+                         from .calibration import fit_release
+                         try:
+@@ -4372,10 +4651,28 @@
+             provenance["injury"] = (
+                 "unavailable_no_report" if not (evidence.get("injuries") or {})
+                 else "unknown_not_listed")
++        elif not isinstance(injury, dict):
++            injury = None
++            provenance["injury"] = "unknown"
+         else:
+-            provenance["injury"] = injury.get("status")
++            raw_injury_status = injury.get("status")
++            if raw_injury_status in (None, "") or not str(raw_injury_status).strip():
++                provenance["injury"] = "unknown"
++            else:
++                provenance["injury"] = str(raw_injury_status).strip()
++            provenance["injuryAmbiguous"] = bool(injury.get("ambiguous"))
++            provenance["injuryCleared"] = bool(injury.get("cleared"))
+     elif injury is not None:
+-        provenance["injury"] = injury.get("status")
++        if isinstance(injury, dict):
++            raw_injury_status = injury.get("status")
++            provenance["injury"] = (
++                str(raw_injury_status).strip()
++                if raw_injury_status not in (None, "")
++                and str(raw_injury_status).strip() else "unknown")
++            provenance["injuryAmbiguous"] = bool(injury.get("ambiguous"))
++            provenance["injuryCleared"] = bool(injury.get("cleared"))
++        else:
++            provenance["injury"] = "unknown"
+     if trace is not None:
+         trace.update(provenance)
+     if internal is not None:
+--- a/fantasy_projections/ml_features.py
++++ b/fantasy_projections/ml_features.py
+@@ -797,20 +797,244 @@
+     return "other"
+ 
+ 
++def _injury_entry_is_durable_strict(entry, evidence_provenance=None):
++    """True only for a durable origin-known edition/clear/ambiguity entry."""
++    if not isinstance(entry, dict):
++        return False
++    if entry.get("legacy") or entry.get("diagnosticOnly"):
++        return False
++    evidence_provenance = (evidence_provenance
++                           if isinstance(evidence_provenance, dict) else {})
++    mode = (evidence_provenance.get("mode")
++            or evidence_provenance.get("policy"))
++    if mode == "legacy_retrospective_diagnostic":
++        return False
++    if mode == "durable_strict":
++        return True
++    provenance_label = str(entry.get("provenance") or "")
++    durable_label = provenance_label.startswith((
++        "report_edition_listing", "derived_clear_",
++        "ambiguous_same_time_report_edition_conflict"))
++    if not durable_label:
++        return False
++    if entry.get("ambiguous"):
++        return bool(entry.get("editionIds") or entry.get("observedAt"))
++    return bool(entry.get("editionId") and entry.get("observedAt"))
++
++
++def _injury_evidence_provenance(entry, evidence_provenance=None):
++    """Exact selected-edition/replay provenance for one injury entry."""
++    if not isinstance(entry, dict):
++        return None
++    durable = _injury_entry_is_durable_strict(entry, evidence_provenance)
++    evidence_provenance = (evidence_provenance
++                           if isinstance(evidence_provenance, dict) else {})
++    strict = bool(durable
++                  and evidence_provenance.get("strictPointInTime", True))
++    published = entry.get("publishedAt") or entry.get("statusPublishedAt")
++    if isinstance(published, datetime):
++        published = published.astimezone(timezone.utc).isoformat()
++    observed = entry.get("observedAt")
++    if isinstance(observed, datetime):
++        observed = observed.astimezone(timezone.utc).isoformat()
++    selected = replay._injury_selected_availability(entry)
++    return {
++        "policyVersion": replay.INJURY_REPLAY_POLICY_VERSION,
++        "mode": ("durable_strict" if durable
++                 else "legacy_retrospective_diagnostic"),
++        "policy": ("durable_strict" if durable
++                   else "legacy_retrospective_diagnostic"),
++        "origin": evidence_provenance.get("origin"),
++        "editionId": entry.get("editionId"),
++        "editionIds": list(entry.get("editionIds") or []),
++        "clearingEditionId": entry.get("clearingEditionId"),
++        "priorEditionId": entry.get("priorEditionId"),
++        "publishedAt": published,
++        "observedAt": observed,
++        "selectedAvailability": selected,
++        "observationCount": int(entry.get("observationCount") or 0),
++        "source": entry.get("source"),
++        "sourceEditionId": entry.get("sourceEditionId") or "",
++        "contentSha256": entry.get("contentSha256"),
++        "candidateContentSha256s": list(
++            entry.get("candidateContentSha256s") or []),
++        "ambiguous": bool(entry.get("ambiguous")),
++        "ambiguousStatuses": list(entry.get("ambiguousStatuses") or []),
++        "sameTimeConflict": bool(entry.get("sameTimeConflict")),
++        "cleared": bool(entry.get("cleared")),
++        "derived": bool(entry.get("derived")),
++        "derivedFrom": entry.get("derivedFrom"),
++        "submissionStatus": entry.get("submissionStatus"),
++        "clearingEligibleSubmission": bool(
++            entry.get("clearingEligibleSubmission")),
++        "priorStatus": entry.get("priorStatus"),
++        "priorNormalizedStatus": entry.get("priorNormalizedStatus"),
++        "priorPublishedAt": entry.get("priorPublishedAt"),
++        "priorPlayerTeam": entry.get("priorPlayerTeam"),
++        "priorContentSha256": entry.get("priorContentSha256"),
++        "provenance": entry.get("provenance"),
++        "legacy": bool(entry.get("legacy")),
++        "strictPointInTime": strict,
++        "authoritative": strict,
++        "diagnosticOnly": not strict,
++    }
++
++
++def _injury_input_entry(evidence, game_id, player_id, injury):
++    """Build one normalized ML input provenance entry for an injury row."""
++    provenance = evidence.get("injuryProvenance") or {}
++    durable = _injury_entry_is_durable_strict(injury, provenance)
++    detail = _injury_evidence_provenance(injury, provenance)
++    raw_publication = (injury.get("statusPublishedAt")
++                       or injury.get("publishedAt"))
++    if isinstance(raw_publication, datetime):
++        raw_publication = raw_publication.astimezone(timezone.utc).isoformat()
++    raw_observed = injury.get("observedAt")
++    if isinstance(raw_observed, datetime):
++        raw_observed = raw_observed.astimezone(timezone.utc).isoformat()
++    selected = detail.get("selectedAvailability")
++    labels = []
++    if durable:
++        if not raw_publication or not raw_observed or not selected:
++            available_raw = selected or raw_publication
++            quality = "unknown"
++            labels.append("INJURY_DURABLE_PUBLICATION_OR_OBSERVATION_MISSING")
++        else:
++            available_raw = selected
++            quality = "recorded_observation"
++        if injury.get("ambiguous"):
++            labels.append("INJURY_DURABLE_SAME_TIME_AMBIGUOUS_UNKNOWN")
++        if injury.get("cleared"):
++            labels.append("INJURY_DERIVED_CLEAR_PROOF")
++    else:
++        if raw_publication not in (None, ""):
++            if replay._is_date_only_cutoff(raw_publication):
++                available_raw = raw_publication
++                labels.append("DATE_ONLY_INJURY_PUBLISHED_AT_APPROXIMATION")
++            else:
++                available_raw = replay.canonical_timestamp(
++                    raw_publication, label="injury publishedAt")
++        else:
++            available_raw = None
++            labels.append("INJURY_REPORT_PUBLISHED_AT_MISSING")
++        quality = "unknown"
++        labels.extend((
++            "LEGACY_INJURY_RETROSPECTIVE_DIAGNOSTIC_ONLY",
++            "INJURY_LEGACY_NO_OBSERVATION_HISTORY",
++            "INJURY_DIAGNOSTIC_NON_AUTHORITATIVE"))
++    status_value = (injury.get("status")
++                    or injury.get("injuryStatus")
++                    or injury.get("designation"))
++    if injury.get("ambiguous") or injury.get("status") in (None, ""):
++        status_value = None
++    payload = {
++        "game": str(game_id), "player": str(player_id),
++        "status": status_value,
++        "rawStatus": injury.get("rawStatus"),
++        "provenance": injury.get("provenance"),
++        "editionId": detail.get("editionId"),
++        "editionIds": detail.get("editionIds"),
++        "clearingEditionId": detail.get("clearingEditionId"),
++        "priorEditionId": detail.get("priorEditionId"),
++        "publishedAt": detail.get("publishedAt"),
++        "observedAt": detail.get("observedAt"),
++        "selectedAvailability": detail.get("selectedAvailability"),
++        "source": detail.get("source"),
++        "sourceEditionId": detail.get("sourceEditionId"),
++        "contentSha256": detail.get("contentSha256"),
++        "ambiguous": detail.get("ambiguous"),
++        "ambiguousStatuses": detail.get("ambiguousStatuses"),
++        "sameTimeConflict": detail.get("sameTimeConflict"),
++        "cleared": detail.get("cleared"),
++        "derived": detail.get("derived"),
++        "derivedFrom": detail.get("derivedFrom"),
++        "priorStatus": detail.get("priorStatus"),
++        "priorPublishedAt": detail.get("priorPublishedAt"),
++        "legacy": detail.get("legacy"),
++        "mode": detail.get("mode"),
++    }
++    revision_id = "injuries:" + replay.canonical_sha256(payload)
++    strict_flag = bool(detail.get("strictPointInTime"))
++    entry = _make_input_entry(
++        "injuries", revision_id, available_raw, quality=quality,
++        role="injury_status_report", game_id=str(game_id),
++        player_id=str(player_id), note=injury.get("source") or injury.get("provenance"),
++        extra_labels=labels,
++        extra={
++            "reportedStatus": status_value,
++            "injuryEvidence": detail,
++            "strictPointInTime": strict_flag,
++            "injuryEditionId": detail.get("editionId"),
++            "injuryClearingEditionId": detail.get("clearingEditionId"),
++            "injuryPriorEditionId": detail.get("priorEditionId"),
++            "injuryPublishedAt": detail.get("publishedAt"),
++            "injuryObservedAt": detail.get("observedAt"),
++            "injurySelectedAvailability": detail.get("selectedAvailability"),
++            "injurySource": detail.get("source"),
++            "injuryContentSha256": detail.get("contentSha256"),
++            "injuryAmbiguous": bool(detail.get("ambiguous")),
++            "injuryCleared": bool(detail.get("cleared")),
++            "injuryLegacy": bool(detail.get("legacy")),
++            "injuryReplayMode": detail.get("mode"),
++        })
++    entry["reportedStatus"] = status_value
++    if not durable and "NON_AUTHORITATIVE_INPUT_EVIDENCE" not in (
++            entry.get("approximationLabels") or ()):
++        entry.setdefault("approximationLabels", []).append(
++            "NON_AUTHORITATIVE_INPUT_EVIDENCE")
++    return entry
++
++
+ def _injury_status(evidence, game_id, player_id):
+     injuries = evidence.get("injuries") or {}
+     entry = injuries.get((str(game_id), str(player_id)))
++    provenance_meta = evidence.get("injuryProvenance") or {}
+     if not isinstance(entry, dict):
+-        return {"reported": False, "raw": None, "category": None,
+-                "override": False, "publishedAt": None, "provenance": "unavailable_no_report"}
++        strict = bool(provenance_meta.get("strictPointInTime"))
++        return {
++            "reported": False, "raw": None, "category": None,
++            "override": False, "publishedAt": None,
++            "observedAt": None, "selectedAvailability": None,
++            "provenance": provenance_meta.get("status", "unavailable_no_report"),
++            "strictPointInTime": strict,
++            "authoritative": bool(strict and provenance_meta.get("authoritative")),
++            "diagnosticOnly": not strict,
++            "ambiguous": False, "ambiguousStatuses": [],
++            "editionId": None, "clearingEditionId": None,
++            "priorEditionId": None, "cleared": False,
++            "contentSha256": None, "injuryEvidence": None,
++        }
++    durable = _injury_entry_is_durable_strict(entry, provenance_meta)
++    detail = _injury_evidence_provenance(entry, provenance_meta)
+     raw = entry.get("status") or entry.get("injuryStatus") or entry.get("designation")
+-    category = _status_category(raw)
++    if entry.get("ambiguous") or raw in (None, "") or not str(raw).strip():
++        raw = None
++        category = None
++    else:
++        category = _status_category(raw)
++    strict = bool(durable
++                  and provenance_meta.get("strictPointInTime", True))
+     return {
+         "reported": category is not None,
+         "raw": raw, "category": category,
+         "override": bool(category in OVERRIDE_STATUSES),
+         "publishedAt": entry.get("statusPublishedAt") or entry.get("publishedAt"),
+-        "provenance": "dated_injury_archive_known_at_origin",
++        "observedAt": entry.get("observedAt"),
++        "selectedAvailability": detail.get("selectedAvailability"),
++        "provenance": ("durable_origin_injury_edition_strict"
++                       if strict else
++                       "legacy_injury_retrospective_diagnostic"),
++        "strictPointInTime": strict,
++        "authoritative": strict,
++        "diagnosticOnly": not strict,
++        "ambiguous": bool(entry.get("ambiguous")),
++        "ambiguousStatuses": list(entry.get("ambiguousStatuses") or []),
++        "editionId": entry.get("editionId"),
++        "clearingEditionId": entry.get("clearingEditionId"),
++        "priorEditionId": entry.get("priorEditionId"),
++        "cleared": bool(entry.get("cleared")),
++        "contentSha256": entry.get("contentSha256"),
++        "injuryEvidence": detail,
+     }
+ 
+ 
+@@ -5757,6 +5981,11 @@
+         "componentRevisionIdsSha256", "minAvailableAt", "maxAvailableAt",
+         "missingTimestampComponentCount", "worstComponentEvidenceQuality",
+         "aggregateAuthoritative", "outcomeCount", "outcomeIdsSha256",
++        "injuryEvidence", "injuryEditionId", "injuryClearingEditionId",
++        "injuryPriorEditionId", "injuryPublishedAt", "injuryObservedAt",
++        "injurySelectedAvailability", "injurySource", "injuryContentSha256",
++        "injuryAmbiguous", "injuryCleared", "injuryLegacy",
++        "injuryReplayMode",
+     )
+     for key in passthrough:
+         if key in entry and key not in canonical:
+@@ -5898,7 +6127,8 @@
+             "diagnosticOnly": bool(entry.get("diagnosticOnly")),
+         }
+         for key in ("role", "subject", "gameId", "playerId",
+-                    "fitInformationCutoff"):
++                    "fitInformationCutoff", "strictPointInTime",
++                    "injuryEvidence"):
+             if entry.get(key) not in (None, ""):
+                 observation[key] = entry.get(key)
+         observations.append(observation)
+@@ -6996,44 +7226,49 @@
+                  .get("manualEventsMissingKnownFrom", 0)))}
+     # 4. Injury report matching the target game/player at origin.
+     injury = (evidence.get("injuries") or {}).get((str(game_id), str(player_id)))
++    injury_provenance = evidence.get("injuryProvenance") or {}
+     if isinstance(injury, dict):
+-        raw = injury.get("statusPublishedAt") or injury.get("publishedAt")
+-        if isinstance(raw, datetime):
+-            raw = raw.astimezone(timezone.utc).isoformat()
+-        labels = []
+-        if raw not in (None, ""):
+-            if replay._is_date_only_cutoff(raw):
+-                quality = "date_level_approximation"
+-                date_only = True
+-                labels.append("DATE_ONLY_INJURY_PUBLISHED_AT_APPROXIMATION")
+-            else:
+-                quality = "verified_publication"
+-                date_only = False
+-            available_raw = (replay.canonical_timestamp(raw, label="injury publishedAt")
+-                             if not date_only else raw)
+-        else:
+-            available_raw = None
+-            quality = "unknown"
+-            date_only = False
+-            labels.append("INJURY_REPORT_PUBLISHED_AT_MISSING")
+-        revision_id = "injuries:" + replay.canonical_sha256({
+-            "game": str(game_id), "player": str(player_id),
+-            "status": injury.get("status") or injury.get("injuryStatus"),
+-            "statusPublishedAt": raw, "source": injury.get("source")})
+-        entry = _make_input_entry(
+-            "injuries", revision_id, available_raw, quality=quality,
+-            date_only=date_only, role="injury_status_report",
+-            game_id=str(game_id), player_id=str(player_id),
+-            note=injury.get("source"), extra_labels=labels)
+-        entry["reportedStatus"] = injury.get("status") or injury.get("injuryStatus")
++        entry = _injury_input_entry(evidence, game_id, player_id, injury)
+         aggregate_entries.append(entry)
+-        sources["injuries"] = {"status": "used", "reportedStatus": entry["reportedStatus"],
+-                               "revisionId": revision_id}
++        injury_detail = entry.get("injuryEvidence") or {}
++        durable = _injury_entry_is_durable_strict(injury, injury_provenance)
++        sources["injuries"] = {
++            "status": ("used" if durable
++                       else "used_diagnostic_legacy_only"),
++            "reportedStatus": entry.get("reportedStatus"),
++            "revisionId": entry.get("revisionId"),
++            "availableAt": entry.get("availableAt"),
++            "evidenceQuality": entry.get("evidenceQuality"),
++            "authoritative": bool(entry.get("authoritative")),
++            "diagnosticOnly": bool(entry.get("diagnosticOnly")),
++            "strictPointInTime": bool(entry.get("strictPointInTime")),
++            "mode": injury_detail.get("mode"),
++            "editionId": injury_detail.get("editionId"),
++            "clearingEditionId": injury_detail.get("clearingEditionId"),
++            "priorEditionId": injury_detail.get("priorEditionId"),
++            "publishedAt": injury_detail.get("publishedAt"),
++            "observedAt": injury_detail.get("observedAt"),
++            "selectedAvailability": injury_detail.get("selectedAvailability"),
++            "source": injury_detail.get("source"),
++            "contentSha256": injury_detail.get("contentSha256"),
++            "ambiguous": bool(injury_detail.get("ambiguous")),
++            "cleared": bool(injury_detail.get("cleared")),
++            "legacy": bool(injury_detail.get("legacy")),
++        }
+     else:
+-        provenance = (evidence.get("injuryProvenance") or {})
++        strict = bool(injury_provenance.get("strictPointInTime"))
+         sources["injuries"] = {
+-            "status": provenance.get("status", "no_report_for_target"),
+-            "strictPointInTime": bool(provenance.get("strictPointInTime"))}
++            "status": injury_provenance.get("status", "no_report_for_target"),
++            "strictPointInTime": strict,
++            "authoritative": bool(
++                strict and injury_provenance.get("authoritative")),
++            "diagnosticOnly": not strict,
++            "policyVersion": injury_provenance.get("policyVersion"),
++            "mode": (injury_provenance.get("mode")
++                     or injury_provenance.get("policy")),
++            "rowsKnown": injury_provenance.get("rowsKnown", 0),
++            "note": injury_provenance.get("note"),
++        }
+     # 5. Origin roster snapshot identity used for universe/membership.
+     identity_entry, identity_meta = _identity_roster_input_entry(
+         evidence, player_id=player_id)
+--- a/fantasy_projections/model.py
++++ b/fantasy_projections/model.py
+@@ -843,14 +843,33 @@
+              issued_at=None, lead_calibration=None, lead_timing=None,
+              research_export=False):
+ 
+-    status = injury["status"].casefold() if injury else "unknown"
++    # Explicitly normalize missing/ambiguous status (e.g. same-publication
++    # conflicting durable editions with status=None) to unknown.  Ambiguity alone
++    # never triggers the official Out/Doubtful zero override; only a verified
++    # non-empty Out/Doubtful status does.
++    if isinstance(injury, dict) and injury:
++        raw_status = injury.get("status")
++        if raw_status is None or not str(raw_status).strip():
++            status = "unknown"
++        else:
++            status = str(raw_status).strip().casefold()
++        availability = dict(injury)
++        if status == "unknown":
++            availability["status"] = "unknown"
++            if injury.get("ambiguous"):
++                availability["ambiguous"] = True
++            if raw_status in (None, "") or not str(raw_status).strip():
++                availability["statusRaw"] = raw_status
++    else:
++        status = "unknown"
++        availability = {"status": "unknown"}
+     score_version = scoring_version(weights)
+     base = {"playerId": player["id"], "gameId": game["id"], "week": game["week"], "date": game["date"],
+             "opponent": game["away"] if player["team"] == game["home"] else game["home"],
+             "tipoff": game.get("tipoff") or game.get("verifiedTipoff"),
+             "weekAssignmentSource": game.get("weekAssignmentSource", "saved_schedule_week"),
+             "weekAssignmentVerified": bool(game.get("weekAssignmentVerified", False)),
+-            "availability": injury or {"status": "unknown"}}
++            "availability": availability}
+     from . import lead_calibration as lead_model
+     score_version = scoring_version(weights)
+     pooled_cdf = calibration.get("cdf") if calibration else None
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -1971,7 +1971,9 @@
+         future[g["away"]].append(g)
+     future_ids = {g["id"] for g in future_games}
+     injuries = {key: injury for key, injury in injuries.items()
+-                if key[0] in future_ids and ts(injury["statusPublishedAt"]) <= now}
++                if key[0] in future_ids
++                and injury.get("statusPublishedAt") is not None
++                and ts(injury["statusPublishedAt"]) <= now}
+     _put(db, "future_injuries", [(g, p, i) for (g, p), i in injuries.items()])
+     try:
+         old = snapshot(db, league, roster)
+@@ -2153,7 +2155,12 @@
+     out = defaultdict(list)
+     for (game, pid), injury in injuries.items():
+         person = people.get(pid)
+-        if person and person.get("nbaTeamId") and injury["status"].casefold() in {"out", "doubtful"}:
++        raw_injury_status = (injury.get("status")
++                             if isinstance(injury, dict) else None)
++        injury_status = (str(raw_injury_status).strip().casefold()
++                         if raw_injury_status not in (None, "")
++                         and not injury.get("ambiguous") else "")
++        if person and person.get("nbaTeamId") and injury_status in {"out", "doubtful"}:
+             out[game, person["nbaTeamId"]].append((pid, person["name"]))
+     starters = {str(key) for key in chosen[0].get("starters") or []}
+     roster_nba = {lookup[key]["id"] for key in roster_players if key in lookup}
+--- /dev/null
++++ b/fantasy_projections/test_c08_injury_origin_history.py
+@@ -0,0 +1,951 @@
++"""C08 durable origin-known injury edition history regression tests.
++
++Covers failed live persistence separation, strict publication+observation
++origin boundaries, retries/backfill, derived clears surviving legacy updates,
++same-publication conflict/ambiguity, missing submissions, legacy-only rows,
++future reports, absent durable history, ML input provenance and deterministic
++content/cache identity.  Synthetic fixture data is contract-only, not real
++evidence; no inventory/model candidate is activated.
++"""
++from __future__ import annotations
++
++import hashlib
++import sqlite3
++import unittest
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++from . import injury_report_history as history
++from . import ml_features as mf
++from . import model
++from . import replay_origin
++from . import service
++from .test_injury_report_history import RefreshEntrypointTest, make_edition
++
++GAME_ID = "0022600902"
++PLAYER_ID = "12345"
++TARGET_DATE = "2026-12-11"
++GAME = {
++    "id": GAME_ID, "gameId": GAME_ID, "week": 8, "date": TARGET_DATE,
++    "home": "DEN", "away": "LAL", "tipoff": "2026-12-11T00:30:00+00:00",
++    "weekAssignmentSource": "test", "weekAssignmentVerified": False,
++}
++TARGET = {"player": PLAYER_ID, "game": GAME_ID, "date": TARGET_DATE}
++
++
++class C08InjuryOriginTest(unittest.TestCase):
++    # Reuse the B08 refresh fixture wiring without re-inheriting its tests.
++    _make_row = staticmethod(RefreshEntrypointTest._make_row)
++    _seed_refresh_fixture = RefreshEntrypointTest._seed_refresh_fixture
++    _layout = RefreshEntrypointTest._layout
++    _layout_variant = RefreshEntrypointTest._layout_variant
++    _refresh = RefreshEntrypointTest._refresh
++    _forecast_for = RefreshEntrypointTest._forecast_for
++
++    def _weights(self, fixture):
++        return {key: float(value)
++                for key, value in fixture["settings"]["scoring_settings"].items()}
++
++    def _evidence(self, db, fixture, origin, *, target_date=TARGET_DATE):
++        index = replay_origin.EvidenceIndex(db)
++        evidence = index.evidence(
++            origin, target_date=target_date, policy="strict",
++            include_team=True, include_role_events=True, include_injuries=True,
++            scoring_weights=self._weights(fixture),
++            scoring_provenance="sleeper_league_inputs_at_refresh",
++            model_version=service.VERSION, calibration_mode="none",
++            include_schedule=True, league="L", season="2026")
++        return index, evidence
++
++    def _forecast(self, evidence, n=16):
++        return replay_origin.production_forecast(
++            evidence, player_id=PLAYER_ID, game=GAME, team="DEN",
++            opponent="LAL", target_date=TARGET_DATE, n=n, seed=1,
++            include_calibration=False)
++
++    def _case(self, evidence):
++        return mf.build_pregame_case(
++            evidence, TARGET, league="L", season="2026", hmm_params=None,
++            hmm_fit={"mode": "direct_test"}, revision_aware=True,
++            include_optional=False)
++
++    def _edition(self, db, published, status, *, observed=None,
++                 title_time="01:00 PM"):
++        edition = make_edition(
++            published, observed=observed or published,
++            game_id=GAME_ID, date=TARGET_DATE, home="DEN", away="LAL",
++            matchup="LAL@DEN", home_name="Denver Nuggets",
++            away_name="Los Angeles Lakers",
++            tipoff="2026-12-11T00:30:00Z",
++            statuses=([(GAME_ID, PLAYER_ID, status, "DEN")]
++                      if status is not None else []),
++            slots={"DEN": "submitted", "LAL": "submitted"},
++            source="NBA_INJURY_REPORT")
++        return history.ingest_edition(
++            db, edition, source="NBA_INJURY_REPORT",
++            observed_at=observed or published,
++            recorded_at=observed or published)
++
++    def _injury_inputs(self, case):
++        return [entry for entry in case["inputProvenance"]["inputs"]
++                if entry.get("source") == "injuries"]
++
++    @staticmethod
++    def _file_sha256(path):
++        digest = hashlib.sha256()
++        with Path(path).open("rb") as stream:
++            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
++                digest.update(chunk)
++        return digest.hexdigest()
++
++    def test_failed_persistence_live_only_never_strict_evidence_or_authoritative_ml(self):
++        with TemporaryDirectory(prefix="c08-fail-") as tmp:
++            tmp_path = Path(tmp)
++            pdf_path = tmp_path / "fake-report.pdf"
++            pdf_path.write_bytes(b"%PDF-1.4 fake report bytes")
++            db = service.connect(tmp_path / "refresh.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                with mock.patch.object(
++                        history, "ingest_edition",
++                        side_effect=RuntimeError("persistence failed")):
++                    response = self._refresh(
++                        db, fixture, "2026-12-10T18:30:00+00:00",
++                        layout=self._layout(), pdf_path=pdf_path)
++                source = response["sources"]["injuries"]
++                self.assertEqual(source["historyDisposition"],
++                                 "transient_failure")
++                self.assertFalse(source["historicalEvidenceVerified"])
++                self.assertTrue(source["history"]["liveOnly"])
++                latest = {(g, p): i for g, p, i in
++                          history._get_input_value(db, "future_injuries")}
++                self.assertEqual(latest[(GAME_ID, PLAYER_ID)]["status"], "Out")
++                # Live refresh snapshot keeps B08 live Out/Doubtful zero.
++                forecast, _ = self._forecast_for(
++                    db, "2026-12-10T18:30:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                # Strict origin evidence at 18:15 does not use the live-only
++                # raw future_injuries input and is explicitly unknown.
++                _, evidence = self._evidence(
++                    db, fixture, "2026-12-10T18:15:00+00:00")
++                self.assertNotIn((GAME_ID, PLAYER_ID), evidence["injuries"])
++                prov = evidence["injuryProvenance"]
++                self.assertEqual(prov["mode"], "durable_strict")
++                self.assertEqual(prov["status"], "unavailable_no_report_editions")
++                self.assertFalse(prov["strictPointInTime"])
++                self.assertFalse(prov["authoritative"])
++                self.assertTrue(prov["legacyInputsIgnored"])
++                self.assertFalse(prov["latestOnlyInputsUsed"])
++                self.assertFalse(prov["liveStatusUsed"])
++                self.assertEqual(prov["rowsKnown"], 0)
++                self.assertFalse(
++                    evidence["sources"]["injuries"]["strictPointInTime"])
++                # Durable adapter agrees.
++                durable, durable_prov = history.replay_injuries_at(
++                    db, "2026-12-10T18:15:00+00:00")
++                self.assertEqual(durable, {})
++                self.assertEqual(durable_prov["status"],
++                                 "unavailable_no_report_editions")
++                self.assertFalse(durable_prov["strictPointInTime"])
++                snapshot = history.status_as_of(
++                    db, "2026-12-10T18:15:00+00:00")
++                self.assertEqual(snapshot["statuses"], [])
++                self.assertFalse(snapshot["provenance"]["strictPointInTime"])
++                # Full origin-builder forecast assumes play (no zero).
++                result = self._forecast(evidence)
++                self.assertEqual(result["forecastBasis"], "assumes_playing")
++                self.assertEqual(result["availability"]["status"], "unknown")
++                self.assertNotEqual(result["forecastBasis"],
++                                    "official_status_zero")
++                # ML provenance has no authoritative injury input and no
++                # status override.
++                case = self._case(evidence)
++                self.assertFalse(case["knownStatus"]["reported"])
++                self.assertFalse(case["knownStatus"]["override"])
++                self.assertFalse(case["coverage"]["statusOverride"])
++                self.assertEqual(
++                    case["features"][mf.FEATURE_INDEX["status_override"]], 0.0)
++                self.assertEqual(
++                    case["features"][mf.FEATURE_INDEX["status_reported"]], 0.0)
++                injury_source = case["inputProvenance"]["sources"]["injuries"]
++                self.assertFalse(injury_source["strictPointInTime"])
++                self.assertFalse(injury_source["authoritative"])
++                self.assertEqual(injury_source["mode"], "durable_strict")
++                self.assertEqual(self._injury_inputs(case), [])
++                # Even at the refresh origin the raw live-only input is not
++                # strict/authoritative evidence.
++                _, live_origin_evidence = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                self.assertNotIn(
++                    (GAME_ID, PLAYER_ID), live_origin_evidence["injuries"])
++                self.assertFalse(
++                    live_origin_evidence["injuryProvenance"][
++                        "strictPointInTime"])
++            finally:
++                db.close()
++
++    def test_accepted_edition_observation_boundary_no_backfill_and_ml_provenance(self):
++        with TemporaryDirectory(prefix="c08-accepted-") as tmp:
++            tmp_path = Path(tmp)
++            pdf_path = tmp_path / "fake-report.pdf"
++            pdf_path.write_bytes(b"%PDF-1.4 fake report bytes")
++            db = service.connect(tmp_path / "refresh.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                response = self._refresh(
++                    db, fixture, "2026-12-10T18:30:00+00:00",
++                    layout=self._layout(), pdf_path=pdf_path)
++                self.assertEqual(
++                    response["sources"]["injuries"]["historyDisposition"],
++                    "accepted")
++                edition = history._rows(
++                    db, "SELECT * FROM injury_report_editions")[0]
++                self.assertEqual(edition["published_at"],
++                                 "2026-12-10T18:00:00+00:00")
++                self.assertEqual(edition["observed_at"],
++                                 "2026-12-10T18:30:00+00:00")
++                edition_id = edition["edition_id"]
++                content_sha = history._rows(
++                    db, "SELECT content_sha256 FROM injury_report_editions")[0][
++                        "content_sha256"]
++                # Before observation/publication boundary: no strict evidence.
++                for origin in ("2026-12-10T17:59:59+00:00",
++                               "2026-12-10T18:15:00+00:00",
++                               "2026-12-10T18:29:59+00:00"):
++                    _, evidence = self._evidence(db, fixture, origin)
++                    self.assertNotIn((GAME_ID, PLAYER_ID),
++                                     evidence["injuries"], origin)
++                    self.assertFalse(
++                        evidence["injuryProvenance"]["strictPointInTime"],
++                        origin)
++                    self.assertEqual(
++                        self._forecast(evidence)["forecastBasis"],
++                        "assumes_playing", origin)
++                # Equality boundary: published and observed <= origin allowed.
++                _, observed_evidence = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                injury = observed_evidence["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(injury["status"], "out")
++                self.assertEqual(injury["rawStatus"], "Out")
++                self.assertEqual(injury["editionId"], edition_id)
++                self.assertEqual(injury["publishedAt"],
++                                 "2026-12-10T18:00:00+00:00")
++                self.assertEqual(injury["observedAt"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(injury["selectedAvailability"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(injury["contentSha256"], content_sha)
++                self.assertEqual(injury["source"], "NBA_INJURY_REPORT")
++                self.assertEqual(injury["observationCount"], 1)
++                self.assertFalse(injury["ambiguous"])
++                self.assertFalse(injury["cleared"])
++                self.assertFalse(injury["legacy"])
++                self.assertEqual(injury["provenance"],
++                                 "report_edition_listing")
++                prov = observed_evidence["injuryProvenance"]
++                self.assertTrue(prov["strictPointInTime"])
++                self.assertTrue(prov["authoritative"])
++                self.assertEqual(prov["selectedAvailability"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(prov["usableStatusRows"], 1)
++                result = self._forecast(observed_evidence)
++                self.assertEqual(result["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(result["availability"]["status"], "out")
++                case = self._case(observed_evidence)
++                self.assertTrue(case["knownStatus"]["reported"])
++                self.assertEqual(case["knownStatus"]["category"], "out")
++                self.assertTrue(case["coverage"]["statusOverride"])
++                self.assertTrue(case["knownStatus"]["strictPointInTime"])
++                self.assertEqual(case["knownStatus"]["editionId"], edition_id)
++                self.assertEqual(case["knownStatus"]["observedAt"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(case["knownStatus"]["selectedAvailability"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(case["knownStatus"]["contentSha256"],
++                                 content_sha)
++                entries = self._injury_inputs(case)
++                self.assertEqual(len(entries), 1)
++                entry = entries[0]
++                self.assertTrue(entry["authoritative"])
++                self.assertFalse(entry["diagnosticOnly"])
++                self.assertTrue(entry["strictPointInTime"])
++                self.assertEqual(entry["evidenceQuality"],
++                                 "recorded_observation")
++                self.assertEqual(entry["availableAt"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(entry["injuryEditionId"], edition_id)
++                self.assertEqual(entry["injuryPublishedAt"],
++                                 "2026-12-10T18:00:00+00:00")
++                self.assertEqual(entry["injuryObservedAt"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(entry["injurySelectedAvailability"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(entry["injuryContentSha256"], content_sha)
++                self.assertFalse(entry["injuryAmbiguous"])
++                self.assertFalse(entry["injuryLegacy"])
++                evidence_detail = entry["injuryEvidence"]
++                self.assertEqual(evidence_detail["mode"], "durable_strict")
++                self.assertEqual(evidence_detail["editionId"], edition_id)
++                self.assertEqual(evidence_detail["source"],
++                                 "NBA_INJURY_REPORT")
++                self.assertEqual(
++                    evidence_detail["contentSha256"], content_sha)
++                source = case["inputProvenance"]["sources"]["injuries"]
++                self.assertTrue(source["strictPointInTime"])
++                self.assertTrue(source["authoritative"])
++                self.assertEqual(source["editionId"], edition_id)
++                self.assertEqual(source["observedAt"],
++                                 "2026-12-10T18:30:00+00:00")
++                self.assertEqual(source["selectedAvailability"],
++                                 "2026-12-10T18:30:00+00:00")
++                # ML provenance validates canonically at a later origin
++                # (existing ML strict cutoff requires availability strictly
++                # before origin; EvidenceIndex permits origin equality).
++                _, later_evidence = self._evidence(
++                    db, fixture, "2026-12-10T18:45:00+00:00")
++                later_case = self._case(later_evidence)
++                validation = mf.validate_case_input_provenance(
++                    later_case["inputProvenance"], origin=later_case["origin"],
++                    require_authoritative=False, allow_diagnostic=True,
++                    expected_identity={"playerId": PLAYER_ID,
++                                       "gameId": GAME_ID,
++                                       "targetDate": TARGET_DATE})
++                self.assertFalse(validation["issues"], validation["issues"])
++                self.assertEqual(validation["status"],
++                                 "diagnostic_non_authoritative")
++            finally:
++                db.close()
++
++    def test_retry_restores_strict_evidence_without_backfilling_failed_origin(self):
++        with TemporaryDirectory(prefix="c08-retry-") as tmp:
++            tmp_path = Path(tmp)
++            pdf_path = tmp_path / "fake-report.pdf"
++            pdf_path.write_bytes(b"%PDF-1.4 fake report bytes")
++            db = service.connect(tmp_path / "refresh.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                with mock.patch.object(
++                        history, "ingest_edition",
++                        side_effect=RuntimeError("persistence failed")):
++                    self._refresh(
++                        db, fixture, "2026-12-10T18:30:00+00:00",
++                        layout=self._layout(), pdf_path=pdf_path)
++                retry = "2026-12-10T18:35:00+00:00"
++                response = self._refresh(
++                    db, fixture, retry, layout=self._layout(),
++                    pdf_path=pdf_path)
++                self.assertEqual(
++                    response["sources"]["injuries"]["historyDisposition"],
++                    "accepted")
++                # Earlier failed/refresh origins never see the retry edition.
++                for origin in ("2026-12-10T18:15:00+00:00",
++                               "2026-12-10T18:30:00+00:00",
++                               "2026-12-10T18:34:59+00:00"):
++                    _, evidence = self._evidence(db, fixture, origin)
++                    self.assertNotIn((GAME_ID, PLAYER_ID),
++                                     evidence["injuries"], origin)
++                    self.assertEqual(
++                        self._forecast(evidence)["forecastBasis"],
++                        "assumes_playing", origin)
++                _, at_retry = self._evidence(db, fixture, retry)
++                injury = at_retry["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(injury["status"], "out")
++                self.assertEqual(injury["publishedAt"],
++                                 "2026-12-10T18:00:00+00:00")
++                self.assertEqual(injury["observedAt"], retry)
++                self.assertEqual(injury["selectedAvailability"], retry)
++                self.assertEqual(
++                    self._forecast(at_retry)["forecastBasis"],
++                    "official_status_zero")
++            finally:
++                db.close()
++
++    def test_duplicate_observation_preserves_content_identity_and_availability(self):
++        with TemporaryDirectory(prefix="c08-duplicate-") as tmp:
++            tmp_path = Path(tmp)
++            pdf_path = tmp_path / "fake-report.pdf"
++            pdf_path.write_bytes(b"%PDF-1.4 fake report bytes")
++            db = service.connect(tmp_path / "refresh.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                self._refresh(
++                    db, fixture, "2026-12-10T18:00:00+00:00",
++                    layout=self._layout(), pdf_path=pdf_path)
++                _, before = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                case_before = self._case(before)
++                entry_before = self._injury_inputs(case_before)[0]
++                digest_before = before["injuryProvenance"]["revisionDigest"]
++                injury_before = before["injuries"][(GAME_ID, PLAYER_ID)]
++                edition_id = injury_before["editionId"]
++                content_sha = injury_before["contentSha256"]
++                # Identical semantic edition observed again at a later time
++                # appends an observation only.
++                second = self._refresh(
++                    db, fixture, "2026-12-10T18:20:00+00:00",
++                    layout=self._layout(), pdf_path=pdf_path)
++                self.assertEqual(
++                    second["sources"]["injuries"]["historyDisposition"],
++                    "duplicate")
++                self.assertEqual(history._count(
++                    db, "injury_report_editions"), 1)
++                self.assertEqual(history._count(
++                    db, "injury_report_edition_observations"), 2)
++                _, after = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                injury_after = after["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(injury_after["editionId"], edition_id)
++                self.assertEqual(injury_after["contentSha256"], content_sha)
++                self.assertEqual(injury_after["observedAt"],
++                                 "2026-12-10T18:00:00+00:00")
++                self.assertEqual(injury_after["selectedAvailability"],
++                                 "2026-12-10T18:00:00+00:00")
++                self.assertEqual(injury_after["observationCount"], 2)
++                self.assertEqual(after["injuryProvenance"]["revisionDigest"],
++                                 digest_before)
++                entry_after = self._injury_inputs(self._case(after))[0]
++                self.assertEqual(entry_after["revisionId"],
++                                 entry_before["revisionId"])
++                self.assertEqual(entry_after["availableAt"],
++                                 "2026-12-10T18:00:00+00:00")
++            finally:
++                db.close()
++
++    def test_newer_clear_preserves_historic_out_and_survives_legacy_live_update(self):
++        with TemporaryDirectory(prefix="c08-clear-") as tmp:
++            tmp_path = Path(tmp)
++            pdf_path = tmp_path / "fake-report.pdf"
++            pdf_path.write_bytes(b"%PDF-1.4 fake report bytes")
++            db = service.connect(tmp_path / "refresh.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                first = self._refresh(
++                    db, fixture, "2026-12-10T18:00:00+00:00",
++                    layout=self._layout(), pdf_path=pdf_path)
++                out_id = (first["sources"]["injuries"]["history"]
++                          ["canonicalEditionId"])
++                clear = self._refresh(
++                    db, fixture, "2026-12-10T22:00:00+00:00",
++                    layout=self._layout_variant(
++                        title="12/10/26 04:00 PM", denver="no_injuries"),
++                    pdf_path=pdf_path)
++                clear_id = (clear["sources"]["injuries"]["history"]
++                            ["canonicalEditionId"])
++                self.assertNotEqual(clear_id, out_id)
++                self.assertEqual(history._count(db, "injury_report_clears"), 1)
++                # Historic origin still resolves the old Out edition.
++                _, historic = self._evidence(
++                    db, fixture, "2026-12-10T19:00:00+00:00")
++                old = historic["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(old["status"], "out")
++                self.assertEqual(old["editionId"], out_id)
++                self.assertFalse(old["cleared"])
++                self.assertEqual(
++                    self._forecast(historic)["forecastBasis"],
++                    "official_status_zero")
++                # Current origin resolves the derived clear with full proof.
++                _, current = self._evidence(
++                    db, fixture, "2026-12-10T22:00:00+00:00")
++                clear_entry = current["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(clear_entry["status"], "not_listed")
++                self.assertEqual(clear_entry["rawStatus"], "not_listed")
++                self.assertTrue(clear_entry["cleared"])
++                self.assertTrue(clear_entry["derived"])
++                self.assertEqual(clear_entry["derivedFrom"],
++                                 history.CLEAR_BASIS)
++                self.assertEqual(clear_entry["clearingEditionId"], clear_id)
++                self.assertEqual(clear_entry["editionId"], clear_id)
++                self.assertEqual(clear_entry["priorEditionId"], out_id)
++                self.assertEqual(clear_entry["priorStatus"], "Out")
++                self.assertEqual(clear_entry["priorPublishedAt"],
++                                 "2026-12-10T18:00:00+00:00")
++                self.assertEqual(clear_entry["submissionStatus"], "submitted")
++                self.assertTrue(clear_entry["clearingEligibleSubmission"])
++                self.assertEqual(clear_entry["publishedAt"],
++                                 "2026-12-10T21:00:00+00:00")
++                self.assertEqual(clear_entry["observedAt"],
++                                 "2026-12-10T22:00:00+00:00")
++                self.assertEqual(clear_entry["selectedAvailability"],
++                                 "2026-12-10T22:00:00+00:00")
++                self.assertTrue(clear_entry["contentSha256"])
++                self.assertFalse(clear_entry["legacy"])
++                result = self._forecast(current)
++                self.assertEqual(result["forecastBasis"], "assumes_playing")
++                case = self._case(current)
++                self.assertFalse(case["coverage"]["statusOverride"])
++                self.assertEqual(
++                    case["features"][mf.FEATURE_INDEX["status_override"]], 0.0)
++                self.assertTrue(case["knownStatus"]["cleared"])
++                self.assertEqual(case["knownStatus"]["clearingEditionId"],
++                                 clear_id)
++                self.assertEqual(case["knownStatus"]["priorEditionId"],
++                                 out_id)
++                entry = self._injury_inputs(case)[0]
++                self.assertTrue(entry["authoritative"])
++                self.assertTrue(entry["injuryCleared"])
++                self.assertEqual(entry["injuryClearingEditionId"], clear_id)
++                self.assertEqual(entry["injuryPriorEditionId"], out_id)
++                self.assertEqual(entry["injuryEvidence"]["derivedFrom"],
++                                 history.CLEAR_BASIS)
++                self.assertEqual(entry["injuryEvidence"]["submissionStatus"],
++                                 "submitted")
++                # Failed live persistence with a new latest-only Out report
++                # cannot overwrite the durable clear in strict history; the
++                # live refresh snapshot may still apply its live-only zero.
++                with mock.patch.object(
++                        history, "ingest_edition",
++                        side_effect=RuntimeError("persistence failed")):
++                    live = self._refresh(
++                        db, fixture, "2026-12-10T23:00:00+00:00",
++                        layout=self._layout_variant(
++                            title="12/10/26 06:00 PM", status="Out"),
++                        pdf_path=pdf_path)
++                self.assertEqual(
++                    live["sources"]["injuries"]["historyDisposition"],
++                    "transient_failure")
++                self.assertTrue(live["sources"]["injuries"]["history"]["liveOnly"])
++                forecast, _ = self._forecast_for(
++                    db, "2026-12-10T23:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                _, after_legacy = self._evidence(
++                    db, fixture, "2026-12-10T23:00:00+00:00")
++                preserved = after_legacy["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(preserved["status"], "not_listed")
++                self.assertTrue(preserved["cleared"])
++                self.assertEqual(preserved["clearingEditionId"], clear_id)
++                self.assertEqual(
++                    self._forecast(after_legacy)["forecastBasis"],
++                    "assumes_playing")
++                # Direct legacy input mutation also leaves historic and current
++                # durable status intact.
++                service._put(db, "future_injuries", [[
++                    GAME_ID, PLAYER_ID, {
++                        "status": "Out", "team": "DEN",
++                        "statusSource": "NBA_INJURY_REPORT",
++                        "statusPublishedAt": "2026-12-10T23:30:00+00:00"}]])
++                _, after_direct = self._evidence(
++                    db, fixture, "2026-12-10T23:45:00+00:00")
++                self.assertEqual(
++                    after_direct["injuries"][(GAME_ID, PLAYER_ID)]["status"],
++                    "not_listed")
++                _, before_clear = self._evidence(
++                    db, fixture, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(
++                    before_clear["injuries"][(GAME_ID, PLAYER_ID)]["status"],
++                    "out")
++            finally:
++                db.close()
++
++    def test_missing_team_submission_never_clears_previous_out(self):
++        with TemporaryDirectory(prefix="c08-missing-slot-") as tmp:
++            tmp_path = Path(tmp)
++            db = service.connect(tmp_path / "slots.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                out = self._edition(db, "2026-12-10T18:00:00+00:00", "Out")
++                out_id = out["canonicalEditionId"]
++                for slot_status in ("not_yet_submitted", "missing",
++                                    "conflict", "unknown"):
++                    with self.subTest(slot_status=slot_status):
++                        edition = make_edition(
++                            "2026-12-10T20:00:00+00:00",
++                            observed="2026-12-10T20:00:00+00:00",
++                            game_id=GAME_ID, date=TARGET_DATE, home="DEN",
++                            away="LAL", matchup="LAL@DEN",
++                            statuses=[],
++                            slots={"DEN": slot_status, "LAL": "submitted"},
++                            source="NBA_INJURY_REPORT")
++                        history.ingest_edition(
++                            db, edition, source="NBA_INJURY_REPORT",
++                            observed_at="2026-12-10T20:00:00+00:00",
++                            recorded_at="2026-12-10T20:00:00+00:00",
++                            on_conflict="record_and_keep")
++                        _, evidence = self._evidence(
++                            db, fixture, "2026-12-10T20:30:00+00:00")
++                        injury = evidence["injuries"][(GAME_ID, PLAYER_ID)]
++                        self.assertEqual(injury["status"], "out",
++                                         slot_status)
++                        self.assertEqual(injury["editionId"], out_id,
++                                         slot_status)
++                        self.assertFalse(injury["cleared"], slot_status)
++                        self.assertEqual(
++                            self._forecast(evidence)["forecastBasis"],
++                            "official_status_zero", slot_status)
++                self.assertEqual(history._count(db, "injury_report_clears"), 0)
++            finally:
++                db.close()
++
++    def test_same_publication_conflict_keeps_accepted_and_ambiguity_is_unknown(self):
++        with TemporaryDirectory(prefix="c08-conflict-") as tmp:
++            tmp_path = Path(tmp)
++            db = service.connect(tmp_path / "conflict.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                first = self._edition(
++                    db, "2026-12-10T18:00:00+00:00", "Out", observed="2026-12-10T18:00:00+00:00")
++                out_id = first["canonicalEditionId"]
++                conflict = make_edition(
++                    "2026-12-10T18:00:00+00:00",
++                    observed="2026-12-10T18:05:00+00:00",
++                    game_id=GAME_ID, date=TARGET_DATE, home="DEN",
++                    away="LAL", matchup="LAL@DEN",
++                    statuses=[(GAME_ID, PLAYER_ID, "Questionable", "DEN")],
++                    source="NBA_INJURY_REPORT")
++                result = history.ingest_edition(
++                    db, conflict, source="NBA_INJURY_REPORT",
++                    observed_at="2026-12-10T18:05:00+00:00",
++                    recorded_at="2026-12-10T18:05:00+00:00",
++                    on_conflict="record_and_keep")
++                self.assertEqual(result["disposition"], "conflict")
++                self.assertTrue(result["conflict"])
++                self.assertEqual(history._count(
++                    db, "injury_report_edition_conflicts"), 1)
++                # Before the incoming conflict observation the accepted
++                # edition is the only strict origin-known status.
++                _, before = self._evidence(
++                    db, fixture, "2026-12-10T18:04:00+00:00")
++                injury = before["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(injury["status"], "out")
++                self.assertEqual(injury["editionId"], out_id)
++                self.assertFalse(injury["ambiguous"])
++                self.assertTrue(before["injuryProvenance"]
++                                ["strictPointInTime"])
++                self.assertEqual(
++                    self._forecast(before)["forecastBasis"],
++                    "official_status_zero")
++                # At/after the conflict observation the durable adapter
++                # reports explicit same-publication ambiguity (unknown, no
++                # Out zero solely on ambiguity) rather than an unverified Out.
++                _, after = self._evidence(
++                    db, fixture, "2026-12-10T18:10:00+00:00")
++                ambiguous_entry = after["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertIsNone(ambiguous_entry["status"])
++                self.assertTrue(ambiguous_entry["ambiguous"])
++                self.assertTrue(ambiguous_entry["sameTimeConflict"])
++                self.assertEqual(
++                    {candidate["status"]
++                     for candidate in ambiguous_entry["ambiguousStatuses"]},
++                    {"out", "questionable"})
++                self.assertEqual(
++                    self._forecast(after)["forecastBasis"],
++                    "assumes_playing")
++                self.assertEqual(after["injuryProvenance"]
++                                 ["ambiguousRows"], 1)
++            finally:
++                db.close()
++        with TemporaryDirectory(prefix="c08-ambiguous-") as tmp:
++            tmp_path = Path(tmp)
++            db = service.connect(tmp_path / "ambiguous.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                a = make_edition(
++                    "2026-12-10T18:00:00+00:00",
++                    observed="2026-12-10T18:00:10+00:00",
++                    game_id=GAME_ID, date=TARGET_DATE, home="DEN",
++                    away="LAL", matchup="LAL@DEN",
++                    statuses=[(GAME_ID, PLAYER_ID, "Out", "DEN")],
++                    source="A")
++                b = make_edition(
++                    "2026-12-10T18:00:00+00:00",
++                    observed="2026-12-10T18:00:20+00:00",
++                    game_id=GAME_ID, date=TARGET_DATE, home="DEN",
++                    away="LAL", matchup="LAL@DEN",
++                    statuses=[(GAME_ID, PLAYER_ID, "Questionable", "DEN")],
++                    source="B")
++                history.ingest_edition(
++                    db, a, source="A",
++                    observed_at="2026-12-10T18:00:10+00:00",
++                    recorded_at="2026-12-10T18:00:10+00:00")
++                history.ingest_edition(
++                    db, b, source="B",
++                    observed_at="2026-12-10T18:00:20+00:00",
++                    recorded_at="2026-12-10T18:00:20+00:00",
++                    on_conflict="record_and_append")
++                # Before observations only one/no edition is eligible.
++                _, before = self._evidence(
++                    db, fixture, "2026-12-10T18:00:05+00:00")
++                self.assertNotIn((GAME_ID, PLAYER_ID), before["injuries"])
++                _, one = self._evidence(
++                    db, fixture, "2026-12-10T18:00:15+00:00")
++                self.assertEqual(
++                    one["injuries"][(GAME_ID, PLAYER_ID)]["status"], "out")
++                self.assertEqual(
++                    self._forecast(one)["forecastBasis"],
++                    "official_status_zero")
++                # After both observations the same-publication conflict is
++                # explicit ambiguity: unknown status, no zero, no crash.
++                _, ambiguous = self._evidence(
++                    db, fixture, "2026-12-10T18:00:25+00:00")
++                entry = ambiguous["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertIsNone(entry["status"])
++                self.assertTrue(entry["ambiguous"])
++                self.assertTrue(entry["sameTimeConflict"])
++                self.assertEqual(len(entry["editionIds"]), 2)
++                self.assertEqual(len(entry["ambiguousStatuses"]), 2)
++                self.assertEqual(entry["selectedAvailability"],
++                                 "2026-12-10T18:00:20+00:00")
++                self.assertEqual(entry["observedAt"],
++                                 "2026-12-10T18:00:10+00:00")
++                self.assertEqual(ambiguous["injuryProvenance"]
++                                 ["ambiguousRows"], 1)
++                self.assertEqual(ambiguous["injuryProvenance"]
++                                 ["usableStatusRows"], 0)
++                result = self._forecast(ambiguous)
++                self.assertEqual(result["forecastBasis"], "assumes_playing")
++                self.assertEqual(result["availability"]["status"], "unknown")
++                self.assertTrue(result["availability"]["ambiguous"])
++                # Direct model.forecast also normalizes status=None safely.
++                direct = model.forecast(
++                    {"id": PLAYER_ID, "team": "DEN", "nbaTeamId": "DEN"},
++                    {"id": GAME_ID, "week": 8, "date": TARGET_DATE,
++                     "home": "DEN", "away": "LAL"},
++                    ambiguous["histories"].get(PLAYER_ID, []),
++                    self._weights(fixture), entry, n=8, seed=1)
++                self.assertEqual(direct["forecastBasis"], "assumes_playing")
++                self.assertEqual(direct["availability"]["status"], "unknown")
++                case = self._case(ambiguous)
++                self.assertFalse(case["knownStatus"]["reported"])
++                self.assertFalse(case["coverage"]["statusOverride"])
++                self.assertEqual(
++                    case["features"][mf.FEATURE_INDEX["status_override"]], 0.0)
++                self.assertTrue(case["knownStatus"]["ambiguous"])
++                self.assertEqual(len(case["knownStatus"]["ambiguousStatuses"]), 2)
++                entry_ml = self._injury_inputs(case)[0]
++                self.assertEqual(entry_ml["reportedStatus"], None)
++                self.assertTrue(entry_ml["injuryAmbiguous"])
++                self.assertTrue(entry_ml["injuryEvidence"]["ambiguous"])
++                self.assertEqual(
++                    len(entry_ml["injuryEvidence"]["ambiguousStatuses"]), 2)
++                self.assertEqual(entry_ml["evidenceQuality"],
++                                 "recorded_observation")
++            finally:
++                db.close()
++
++    def test_legacy_only_future_absent_and_from_data_diagnostic_provenance(self):
++        with TemporaryDirectory(prefix="c08-legacy-") as tmp:
++            tmp_path = Path(tmp)
++            db = service.connect(tmp_path / "legacy.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                # Absent durable history with no legacy rows.
++                _, empty = self._evidence(
++                    db, fixture, "2026-12-10T18:15:00+00:00")
++                self.assertEqual(empty["injuries"], {})
++                self.assertEqual(empty["injuryProvenance"]["status"],
++                                 "unavailable_no_report_editions")
++                self.assertFalse(
++                    empty["injuryProvenance"]["strictPointInTime"])
++                empty_forecast = self._forecast(empty)
++                self.assertEqual(empty_forecast["forecastBasis"],
++                                 "assumes_playing")
++                self.assertEqual(empty_forecast["availability"]["status"],
++                                 "unknown")
++                empty_case = self._case(empty)
++                self.assertFalse(empty_case["knownStatus"]["reported"])
++                self.assertEqual(self._injury_inputs(empty_case), [])
++                # Legacy-only DB input is ignored by strict origin builder.
++                service._put(db, "future_injuries", [[
++                    GAME_ID, PLAYER_ID, {
++                        "status": "Out", "team": "DEN",
++                        "statusSource": "NBA_INJURY_REPORT",
++                        "statusPublishedAt": "2026-12-10T18:00:00+00:00"}]])
++                _, legacy = self._evidence(
++                    db, fixture, "2026-12-10T18:15:00+00:00")
++                self.assertNotIn((GAME_ID, PLAYER_ID), legacy["injuries"])
++                self.assertTrue(legacy["injuryProvenance"]
++                                ["legacyInputsIgnored"])
++                self.assertFalse(legacy["injuryProvenance"]
++                                 ["strictPointInTime"])
++                self.assertEqual(
++                    self._forecast(legacy)["forecastBasis"],
++                    "assumes_playing")
++                legacy_case = self._case(legacy)
++                self.assertFalse(legacy_case["knownStatus"]["reported"])
++                # Explicit diagnostic mode labels legacy rows and limitations.
++                diagnostic = replay_origin.EvidenceIndex(db).evidence(
++                    "2026-12-10T18:15:00+00:00",
++                    target_date=TARGET_DATE, policy="strict",
++                    include_team=True, include_role_events=True,
++                    include_injuries=True,
++                    scoring_weights=self._weights(fixture),
++                    scoring_provenance="sleeper_league_inputs_at_refresh",
++                    model_version=service.VERSION, calibration_mode="none",
++                    include_schedule=True, league="L", season="2026",
++                    injury_mode="legacy_retrospective_diagnostic")
++                diag_entry = diagnostic["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertTrue(diag_entry["legacy"])
++                self.assertTrue(diag_entry["diagnosticOnly"])
++                self.assertIsNone(diag_entry["editionId"])
++                diag_prov = diagnostic["injuryProvenance"]
++                self.assertEqual(diag_prov["policy"],
++                                 "legacy_retrospective_diagnostic")
++                self.assertFalse(diag_prov["strictPointInTime"])
++                self.assertFalse(diag_prov["authoritative"])
++                self.assertTrue(diag_prov["diagnosticOnly"])
++                diag_case = self._case(diagnostic)
++                diag_entry_ml = self._injury_inputs(diag_case)[0]
++                self.assertFalse(diag_entry_ml["authoritative"])
++                self.assertTrue(diag_entry_ml["diagnosticOnly"])
++                self.assertEqual(diag_entry_ml["evidenceQuality"], "unknown")
++                self.assertFalse(
++                    diag_case["inputProvenance"]["sources"]["injuries"]
++                    ["authoritative"])
++                self.assertFalse(
++                    diag_case["knownStatus"]["strictPointInTime"])
++            finally:
++                db.close()
++        # Pure from_data fixture legacy arrays are explicit diagnostic mode.
++        index = replay_origin.EvidenceIndex.from_data(
++            {}, [], injuries=[[GAME_ID, PLAYER_ID, {
++                "status": "Out", "statusPublishedAt":
++                "2026-12-10T18:00:00+00:00"}]])
++        evidence = index.evidence(
++            "2026-12-10T18:15:00+00:00", target_date=TARGET_DATE,
++            policy="strict", scoring_weights={"pts": 1.0},
++            scoring_provenance="fixture_explicit", calibration_mode="none",
++            include_team=False, include_role_events=False,
++            include_injuries=True, include_schedule=False)
++        self.assertEqual(evidence["injuryProvenance"]["policy"],
++                         "legacy_retrospective_diagnostic")
++        self.assertFalse(evidence["injuryProvenance"]["strictPointInTime"])
++        self.assertTrue(evidence["injuryProvenance"]["diagnosticOnly"])
++
++    def test_future_and_later_observed_reports_are_excluded_at_historic_origins(self):
++        with TemporaryDirectory(prefix="c08-future-") as tmp:
++            tmp_path = Path(tmp)
++            db = service.connect(tmp_path / "future.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                observed = self._edition(
++                    db, "2026-12-10T18:00:00+00:00", "Out",
++                    observed="2026-12-10T18:30:00+00:00")
++                observed_id = observed["canonicalEditionId"]
++                # Published at 18:00 but observed at 18:30: excluded earlier.
++                _, early = self._evidence(
++                    db, fixture, "2026-12-10T18:15:00+00:00")
++                self.assertNotIn((GAME_ID, PLAYER_ID), early["injuries"])
++                self.assertFalse(
++                    early["injuryProvenance"]["strictPointInTime"])
++                self.assertEqual(
++                    early["injuryProvenance"]["excludedObservedAfterOrigin"], 1)
++                # Future publication is excluded from a 18:30 origin.
++                future = self._edition(
++                    db, "2026-12-10T20:00:00+00:00", "Questionable",
++                    observed="2026-12-10T20:00:00+00:00")
++                _, at_1830 = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                injury = at_1830["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(injury["status"], "out")
++                self.assertEqual(injury["editionId"], observed_id)
++                self.assertEqual(
++                    at_1830["injuryProvenance"]["excludedFuturePublished"], 1)
++                _, late = self._evidence(
++                    db, fixture, "2026-12-10T20:00:00+00:00")
++                self.assertEqual(
++                    late["injuries"][(GAME_ID, PLAYER_ID)]["status"],
++                    "questionable")
++                self.assertEqual(
++                    late["injuries"][(GAME_ID, PLAYER_ID)]["editionId"],
++                    future["canonicalEditionId"])
++            finally:
++                db.close()
++
++    def test_content_identity_and_cache_identity_change_with_edition_vintage(self):
++        with TemporaryDirectory(prefix="c08-identity-") as tmp:
++            tmp_path = Path(tmp)
++            db = service.connect(tmp_path / "identity.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                first = self._edition(
++                    db, "2026-12-10T18:00:00+00:00", "Out",
++                    observed="2026-12-10T18:00:00+00:00")
++                _, base = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                _, base_again = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                pid = base["injuryProvenance"]["revisionDigest"]
++                self.assertEqual(
++                    pid, base_again["injuryProvenance"]["revisionDigest"])
++                cache_id = replay_origin.injury_cache_identity(base)
++                self.assertEqual(cache_id["revisionDigest"], pid)
++                self.assertTrue(cache_id["strictPointInTime"])
++                case_base = self._case(base)
++                entry_base = self._injury_inputs(case_base)[0]
++                # Ingesting a newer publication changes status, digest and ML
++                # revision identity.
++                newer = self._edition(
++                    db, "2026-12-10T19:00:00+00:00", "Questionable",
++                    observed="2026-12-10T19:00:00+00:00")
++                _, old_origin = self._evidence(
++                    db, fixture, "2026-12-10T18:30:00+00:00")
++                self.assertEqual(old_origin["injuryProvenance"]
++                                 ["revisionDigest"], pid)
++                self.assertEqual(
++                    self._injury_inputs(self._case(old_origin))[0]
++                    ["revisionId"], entry_base["revisionId"])
++                _, newer_origin = self._evidence(
++                    db, fixture, "2026-12-10T19:30:00+00:00")
++                self.assertNotEqual(
++                    newer_origin["injuryProvenance"]["revisionDigest"], pid)
++                self.assertEqual(
++                    newer_origin["injuries"][(GAME_ID, PLAYER_ID)]["status"],
++                    "questionable")
++                self.assertEqual(
++                    newer_origin["injuries"][(GAME_ID, PLAYER_ID)]
++                    ["editionId"], newer["canonicalEditionId"])
++                case_newer = self._case(newer_origin)
++                self.assertNotEqual(
++                    self._injury_inputs(case_newer)[0]["revisionId"],
++                    entry_base["revisionId"])
++                self.assertEqual(
++                    self._forecast(newer_origin)["forecastBasis"],
++                    "assumes_playing")
++                # Same selected vintage at a later origin with no change keeps
++                # the same content digest (no origin in content identity).
++                _, later_same = self._evidence(
++                    db, fixture, "2026-12-10T19:45:00+00:00")
++                self.assertEqual(
++                    later_same["injuryProvenance"]["revisionDigest"],
++                    newer_origin["injuryProvenance"]["revisionDigest"])
++            finally:
++                db.close()
++
++    def test_read_only_main_database_probe_is_non_mutating(self):
++        main_db = (Path(__file__).resolve().parent.parent / "data"
++                   / "player-projections.sqlite3")
++        if not main_db.is_file():
++            self.skipTest("main database unavailable")
++        before = self._file_sha256(main_db)
++        uri = f"file:{main_db}?mode=ro"
++        connection = sqlite3.connect(uri, uri=True)
++        try:
++            # Probe real saved database read-only: strict replay must never
++            # treat legacy future_injuries/input arrays as durable evidence.
++            index = replay_origin.EvidenceIndex(connection)
++            evidence = index.evidence(
++                "2026-12-10T18:00:00+00:00", target_date="2026-12-11",
++                policy="strict", scoring_weights={"pts": 1.0},
++                scoring_provenance="read_only_probe", calibration_mode="none",
++                include_team=False, include_role_events=False,
++                include_injuries=True, include_schedule=False)
++            self.assertEqual(evidence["injuryProvenance"]["mode"],
++                             "durable_strict")
++            self.assertTrue(evidence["injuryProvenance"]
++                            ["legacyInputsIgnored"])
++            self.assertFalse(evidence["injuryProvenance"]
++                             ["latestOnlyInputsUsed"])
++            # Old schema absence of durable rows is explicit unavailable.
++            self.assertIn(evidence["injuryProvenance"]["status"],
++                          ("available", "unavailable_no_report_editions",
++                           "unavailable_replay_error"))
++        finally:
++            connection.close()
++        self.assertEqual(before, self._file_sha256(main_db))
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_replay_origin.py
++++ b/fantasy_projections/test_replay_origin.py
+@@ -22,10 +22,10 @@
+ import numpy as np
+ 
+ from . import (absence_pilot, backtest, calibration, closing, form,
+-               form_validation, joint_validation, opportunity_validation,
+-               replay_origin, revision_store, role_validation, schedule,
+-               service, short_game, sources, thin_history, weekly,
+-               weekly_validation)
++               form_validation, injury_report_history, joint_validation,
++               opportunity_validation, replay_origin, revision_store,
++               role_validation, schedule, service, short_game, sources,
++               thin_history, weekly, weekly_validation)
+ from .context import TeamHistory
+ from .model import (BONUSES, SIMULATION_SEED_VERSION, VERSION, forecast, score,
+                     scoring_version)
+@@ -72,6 +72,42 @@
+     return rows
+ 
+ 
++def ingest_injury_edition(db, published, status, *, observed=None,
++                          game_id="target1", date="2026-12-08",
++                          home="DEN", away="LAL", team="DEN",
++                          player="p0", detail="Ankle"):
++    observed = observed or published
++    payload = {
++        "schemaVersion": "report-edition-a14b-1",
++        "parserVersion": "test-parser-1",
++        "issued": published,
++        "observedAt": observed,
++        "reportDate": date,
++        "reportDates": [date],
++        "games": [{
++            "gameId": game_id, "date": date, "home": home, "away": away,
++            "matchup": f"{away}@{home}", "tipoff": f"{date}T00:30:00Z",
++            "slots": [
++                {"team": home, "opponent": away, "status": "submitted",
++                 "explicitNotYetSubmitted": False, "statusRowSeen": True,
++                 "teamNamedInReport": True},
++                {"team": away, "opponent": home, "status": "submitted",
++                 "explicitNotYetSubmitted": False, "statusRowSeen": True,
++                 "teamNamedInReport": True},
++            ],
++        }],
++        "matchedReports": [{
++            "gameId": game_id, "playerId": player, "team": team,
++            "status": status, "detail": detail,
++            "statusSource": "NBA_INJURY_REPORT",
++            "rawPlayer": "Player, Test",
++        }],
++    }
++    return injury_report_history.ingest_edition(
++        db, payload, source="NBA_INJURY_REPORT", observed_at=observed,
++        recorded_at=observed)
++
++
+ def find_key(value, key):
+     if isinstance(value, dict):
+         if key in value:
+@@ -790,12 +826,9 @@
+             try:
+                 self._seed_history(db)
+                 self._snapshot(db, "2026-12-06T12:00:00+00:00", STANDARD_WEIGHTS)
+-                service._put(db, "future_injuries", [[
+-                    "target1", "p0",
+-                    {"status": "Questionable", "team": "DEN",
+-                     "statusSource": "NBA_INJURY_REPORT",
+-                     "statusPublishedAt": "2026-12-06T18:00:00+00:00"},
+-                ]])
++                ingest_injury_edition(
++                    db, "2026-12-06T18:00:00+00:00", "Questionable",
++                    observed="2026-12-06T18:00:00+00:00")
+                 db.execute(
+                     "INSERT OR REPLACE INTO role_events VALUES (?,?,?,?,?)",
+                     ("p0", "2026-12-08", "minutes_cap",
+@@ -858,7 +891,7 @@
+                 _, base_evidence = build_evidence(origin)
+                 base_result, base_trace = forecast_at(base_evidence)
+                 self.assertEqual(base_result["availability"]["status"],
+-                                 "Questionable")
++                                 "questionable")
+                 base_draws = list(base_result["_draws"])
+                 base_quantiles = base_result["projectedFpts"]
+                 self.assertEqual(base_trace["role"], "applied")
+@@ -887,17 +920,10 @@
+                 late_weights["pts"] = 1.25
+                 self._snapshot(db, "2026-12-08T10:00:00+00:00", late_weights,
+                                team="BOS")
+-                # Late injury report changes Questionable to Out.
+-                service._put(db, "future_injuries", [
+-                    ["target1", "p0", {
+-                        "status": "Questionable", "team": "DEN",
+-                        "statusSource": "NBA_INJURY_REPORT",
+-                        "statusPublishedAt": "2026-12-06T18:00:00+00:00"}],
+-                    ["target1", "p0", {
+-                        "status": "Out", "team": "DEN",
+-                        "statusSource": "NBA_INJURY_REPORT",
+-                        "statusPublishedAt": "2026-12-07T18:00:00+00:00"}],
+-                ])
++                # Late durable injury report changes Questionable to Out.
++                ingest_injury_edition(
++                    db, "2026-12-07T18:00:00+00:00", "Out",
++                    observed="2026-12-07T18:00:00+00:00")
+                 # Late role event changing effective role.
+                 db.execute(
+                     "INSERT OR REPLACE INTO role_events VALUES (?,?,?,?,?)",
+@@ -973,7 +999,7 @@
+                                      if row["game"] == "g0" and row["team"] == "DEN")
+                 self.assertEqual(team_row["pace"], base_team_row["pace"])
+                 self.assertEqual(after_evidence["injuries"]["target1", "p0"]["status"],
+-                                 "Questionable")
++                                 "questionable")
+                 self.assertFalse(any(
+                     event.get("type") == "bench"
+                     for event in after_evidence["roleEvents"].get("p0", [])))
+@@ -997,7 +1023,7 @@
+                                  if row["game"] == "g0" and row["team"] == "DEN")
+                 self.assertEqual(late_team["pace"], 118.0)
+                 self.assertEqual(late_evidence["injuries"]["target1", "p0"]["status"],
+-                                 "Out")
++                                 "out")
+                 self.assertTrue(any(event.get("type") == "bench"
+                                     for event in late_evidence["roleEvents"].get("p0", [])))
+                 self.assertTrue(late_evidence["calibrationSelection"]["available"])
+--- a/fantasy_projections/test_ml_origin_universe.py
++++ b/fantasy_projections/test_ml_origin_universe.py
+@@ -16,6 +16,7 @@
+ import unittest
+ from pathlib import Path
+ 
++from . import injury_report_history
+ from . import ml_features as mf
+ from . import ml_replay as mr
+ from . import replay_origin as replay
+@@ -59,13 +60,49 @@
+                     known_from=revision["knownFrom"],
+                     season=revision["season"],
+                     recorded_at=revision["knownFrom"])
+-            injuries = [
+-                [item["game"], item["player"], copy.deepcopy(item["entry"])]
+-                for item in fixture.get("injuries") or ()]
+-            if injuries:
+-                db.execute(
+-                    "INSERT OR REPLACE INTO inputs(name, body) VALUES (?,?)",
+-                    ("future_injuries", replay.pack(injuries)))
++            for item in fixture.get("injuries") or ():
++                entry = copy.deepcopy(item["entry"])
++                published = (entry.get("statusPublishedAt")
++                             or entry.get("publishedAt"))
++                game_id = str(item["game"])
++                player_id = str(item["player"])
++                team = entry.get("team") or "LAL"
++                payload = {
++                    "schemaVersion": "report-edition-a14b-1",
++                    "parserVersion": "test-parser-1",
++                    "issued": published,
++                    "observedAt": published,
++                    "reportDate": "2027-02-09",
++                    "reportDates": ["2027-02-09", "2027-02-11"],
++                    "games": [{
++                        "gameId": game_id, "date": "2027-02-11",
++                        "home": "BOS", "away": "LAL", "matchup": "LAL@BOS",
++                        "tipoff": "2027-02-11T00:30:00Z",
++                        "slots": [
++                            {"team": "BOS", "opponent": "LAL",
++                             "status": "unknown",
++                             "explicitNotYetSubmitted": False,
++                             "statusRowSeen": False,
++                             "teamNamedInReport": False},
++                            {"team": "LAL", "opponent": "BOS",
++                             "status": "unknown",
++                             "explicitNotYetSubmitted": False,
++                             "statusRowSeen": False,
++                             "teamNamedInReport": False},
++                        ],
++                    }],
++                    "matchedReports": [{
++                        "gameId": game_id, "playerId": player_id,
++                        "team": team, "status": entry.get("status"),
++                        "detail": entry.get("detail"),
++                        "statusSource": entry.get("source")
++                        or "NBA_INJURY_REPORT",
++                    }],
++                }
++                injury_report_history.ingest_edition(
++                    db, payload,
++                    source=entry.get("source") or "NBA_INJURY_REPORT",
++                    observed_at=published, recorded_at=published)
+         for item in fixture["appearances"]["current"]:
+             body = copy.deepcopy(item["body"])
+             db.execute(
+--- a/fantasy_projections/fixtures/goal_corrective_b03b/origin_universe_fixture.json
++++ b/fantasy_projections/fixtures/goal_corrective_b03b/origin_universe_fixture.json
+@@ -662,9 +662,9 @@
+       "2027-02-11|0022700201|900003",
+       "2027-02-11|0022700201|900004"
+     ],
+-    "outcomeAttachmentManifestSha256": "de65f166ac8bb7ae91b32e03e711e505c3f75db787f29a4d047213680cfd315b",
+-    "pregameInputProvenanceSha256": "e3d87c98a045c151999b3f1e92c4d954788a4b76545cb2926b5fac7a5d70eca7",
+-    "pregameMembershipSha256": "01a614d3fc9f2098e0e1e5fc6d809059d90b6fe7db48037c3eed7f8d95b0362b",
++    "outcomeAttachmentManifestSha256": "f2e3bfc99a12c15f13db7d0f19d3fd395a1a7a46caede0ce6ab83b0672ac0282",
++    "pregameInputProvenanceSha256": "4ce6b6e40fa3965d993449693899adbbf75c7ef5f8867b8e367421a6ca6c26f0",
++    "pregameMembershipSha256": "5042a3c92e9a71093395c3cbb2d3fa66e034c57b2ccb672fc2aa10eb403454c4",
+     "scenarioNotes": {
+       "calledUpOutOfUniversePlayer": "900003",
+       "correctedPlayedPlayer": "900010",

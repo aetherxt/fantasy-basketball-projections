@@ -1,0 +1,23 @@
+# Local data, backups, and SQLite runtime files
+/data/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local environments, caches, and test scratch
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.env
+.env.*
+
+# Local worktrees and links into the surrounding workspace
+/fantasy_projections/subagent_work/*
+!/fantasy_projections/subagent_work/README.md
+
+# Historical archive kept separately for restore and verification
+/implementation/artifacts/historical-work-archive/completed-work.zip

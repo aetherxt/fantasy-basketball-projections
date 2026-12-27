@@ -1,0 +1,104 @@
+{
+  "contractVersion": "a09a-minutes-oof-contract-1",
+  "description": "A09a corrected fold-specific minutes/overtime OOF artifact and shared exposure fixture contract metadata. This metadata is not real evidence; generated working fixture bundles live under implementation/fixtures/a09a_minutes_oof_synthetic_bundle and are explicitly syntheticOnly=true, notRealEvidence=true, evidenceKind=synthetic_fixture_not_real_oof.",
+  "producerModule": "fantasy_projections.ml_minutes_oof",
+  "producerCommands": [
+    "minutes-oof-fit",
+    "minutes-oof-export-fixtures",
+    "minutes-oof-verify",
+    "minutes-oof-build-synthetic-fixture"
+  ],
+  "versions": {
+    "oofModuleVersion": "pit-minutes-oof-1",
+    "oofArtifactVersion": "pit-minutes-oof-artifact-1",
+    "oofBundleVersion": "pit-minutes-oof-bundle-1",
+    "oofTuningVersion": "pit-minutes-oof-tuning-1",
+    "oofExposureFixtureVersion": "pit-minutes-oof-exposure-1",
+    "legacyMinutesModuleVersion": "part2-task4-minutes-1",
+    "candidateId": "boosted_minutes_distribution_head",
+    "candidateVersionPrefix": "pit-minutes-oof-1",
+    "calibrationVersion": "minutes-uncalibrated-identity-1",
+    "preprocessingVersion": "pit-minutes-preprocessing-1",
+    "artifactContractVersion": "part2-task1-artifact-2",
+    "cutoffContractVersion": "pit-cutoff-1",
+    "fitManifestVersion": "pit-fit-manifest-1",
+    "featureVersion": "pit-ml-features-2",
+    "splitManifestVersion": "pit-ml-split-manifest-2",
+    "exposureContractVersion": "shared-exposure-1",
+    "scoringLineModule": "fantasy_projections.scoring_line",
+    "evidenceClassifier": "result-evidence-1",
+    "predictionOutcomeContractVersion": "shared-prediction-outcome-1"
+  },
+  "quantiles": [0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95],
+  "tuningQuantiles": [0.10, 0.25, 0.50, 0.75, 0.90],
+  "tuningConfigs": [[15, 40], [15, 80], [31, 40], [31, 80]],
+  "hgbBaseSettings": {
+    "learning_rate": 0.05,
+    "max_iter": 200,
+    "max_leaf_nodes": 15,
+    "min_samples_leaf": 40,
+    "l2_regularization": 1.0,
+    "early_stopping": false,
+    "random_state": 20261220
+  },
+  "requiredArtifactCutoffRoles": ["component", "calibration_transform", "donor_reference", "preprocessing"],
+  "fitManifestRequiredFields": [
+    "fitInformationCutoff",
+    "maxInputAvailability",
+    "trainingOutcomeIds",
+    "modelVersion",
+    "calibrationVersion",
+    "preprocessingVersion",
+    "artifactCutoffs",
+    "executionTimestamp"
+  ],
+  "exposureFixtureRequiredScenarioCoverage": [
+    "fold_validation_case_1",
+    "sparse_player",
+    "short_game_proxy",
+    "documented_cap_18",
+    "documented_tiny_cap_0_5",
+    "all_missing_features_fallback",
+    "multi_overtime_55",
+    "regulation_48_exact",
+    "whole_game_49_truncated_fallback",
+    "very_short_appearance",
+    "partial_shape_fallback",
+    "multiple_zero_weight_shape",
+    "no_earlier_donor_truncated_49"
+  ],
+  "physicalExposureInvariants": {
+    "regulationMinutes": "0 < regulation <= 48",
+    "overtimeMinutes": ">= 0",
+    "totalIdentity": "gameMinutes == regulationMinutes + overtimeMinutes",
+    "above48": "overtimeMinutes >= gameMinutes - 48",
+    "periodProfiles": "five nonnegative periods; four regulation quarters <= 12 and sum to regulationMinutes; fifth period equals overtimeMinutes",
+    "perDrawAlignment": "game/regulation/overtime/scenarioIds/fallbackFlags/sourceFlags/periodProfiles lengths equal drawCount"
+  },
+  "foldMembershipRules": {
+    "earlierOnlyFit": true,
+    "earlierOnlyTuning": true,
+    "noSameBlockFit": true,
+    "tuningUsesOnlyEarlierCorrectedRollingFoldsWhoseLabelsAreAvailableAtArtifactCutoff": true,
+    "fold1TuningFallback": "default_base_settings_no_earlier_tuning_blocks",
+    "validationOutcomesNeverUsedForFitOrTuning": true
+  },
+  "inferenceInterface": {
+    "loader": "fantasy_projections.ml_minutes_oof.load_minutes_fold_artifact",
+    "verifier": "fantasy_projections.ml_minutes_oof.verify_minutes_oof_bundle",
+    "bundleManifest": "minutes-oof-manifest.json",
+    "checksums": "SHA256SUMS",
+    "adapter": "MinutesOOFHead",
+    "methods": ["predict_exposure", "predict", "validate_output"],
+    "syntheticRejectionDefault": true,
+    "allowSyntheticFixtureFlag": "allow_synthetic_fixture=True (fixture tests only)",
+    "returnsStatuses": ["usable", "fallback", "excluded", "official_status_zero handled by composer"]
+  },
+  "evidenceBlockers": [
+    "authoritative frozen corrected dataset absent in checkpoint3",
+    "no authoritative historical origin roster/schedule revisions",
+    "A12b real rows diagnostic retrospective fallback only and full files absent",
+    "current-contract real fitted minutes head artifacts absent",
+    "no real fold OOF claim; generated fixture bundle is synthetic-only"
+  ]
+}

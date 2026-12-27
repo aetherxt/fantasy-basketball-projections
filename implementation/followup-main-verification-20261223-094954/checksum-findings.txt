@@ -1,0 +1,21 @@
+# Fixture/checksum verification findings (main merged tree, 2026-12-23)
+
+Command: sha256sum -c on every SHA256SUMS under fantasy_projections/ and implementation/
+in the merged main tree (see static-validation.json for full raw results).
+
+- 24 of 26 SHA256SUMS files verify from their own directory.
+- fantasy_projections/fixtures/pit_revision/SHA256SUMS: 4/4 OK (B03a updated it).
+- implementation/goal-corrective-b-shared-20261223-041941/SHA256SUMS: 83/83 OK.
+- implementation/goal-corrective-b-shared-20261223-041941/fixtures/b07/SHA256SUMS: 6/6 OK.
+- implementation/goal-corrective-b-shared-20261223-041941/fixtures/b03a/SHA256SUMS is
+  root-relative (entries fixtures/b03a/... and manifest/...) and verifies 5/5 OK when
+  run from implementation/goal-corrective-b-shared-20261223-041941/.
+- FINDING (inherited from B03a integration, not modified by main merge):
+  fantasy_projections/fixtures/a09c/SHA256SUMS is stale for synthetic_fold_contract.json:
+    listed:  03e31473ccacac484eaa2fae6e3a8c5d49c4ab98120d79ec2da5a12c7bf145c6
+    actual:  5a19594692b32697a782f34a2f37c9dc7fa7892712e7ab6b23d48ab1e9358f99
+  The baseline contract hash 03e31473... was updated by the B03a patch only inside
+  synthetic_fold_contract.json (builderContentSha256 change), without updating its
+  sibling SHA256SUMS. The integration copy has the identical stale checksum and the
+  full 1180-test suite passes. Main source was kept byte-identical to the verified
+  integration source manifest (sourceTreeHash 94bc02b1...); no source edit was made.

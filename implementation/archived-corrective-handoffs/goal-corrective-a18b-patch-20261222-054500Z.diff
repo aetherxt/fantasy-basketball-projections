@@ -1,0 +1,3273 @@
+--- a/README.md
++++ b/README.md
+@@ -116,6 +116,14 @@
+ 
+ Retrospective backtests, evaluation and scorecard model summaries report an `attainment` object alongside existing strict beat metrics: `fpts` and `minutes` families with per-threshold `n`, `hits`, `observedRate`, `meanPredicted`, `brier`, `ece`, reliability bins, `adequateSample`, `status`, `minimumReliableSample` (30), `coverage` and reasons. Sparse samples are marked `sparse`; missing retained evidence is `evidence_unavailable` rather than a zero probability. Strict `beatOdds`/Lock-In Brier and default forecasts are unchanged.
+ 
++### As-of Lock-In finalization (A18b)
++
++Live `lock-in finalize` and replay `form_replay.grade_decision`/`replay_resolve_game_final` share one as-of resolver (`final_resolution.resolve_final_game`, `resolverVersion: "a18b-final-resolution-1"`). The supplied finalization timestamp (`now=` on finalize/grade_decision; `now_iso` on resolve functions) is a real cutoff: appearance bytes are resolved through the A13a appearance-revision store at that instant, actual schedule/week/tipoff resolution uses `schedule.resolve_game(..., actual=True, as_of=now_iso)`, and A14a verified-final completion timestamps block grading when a final was not yet verified/observed at the cutoff. A final first known after the cutoff leaves the result pending; a superseded box-score revision is used while a later correction is not yet observable, and a corrected result is appended only once that correction's later availability is reachable. Earlier reads never consume today's final bytes or future revision metadata, so re-reading an earlier cutoff stays idempotent with the stored result of that cutoff.
++
++Future claimed decisions (`decisionAt` after the finalization cutoff) and linked evidence observed after the cutoff are rejected (`FINALIZATION_BEFORE_DECISION` / `FINALIZATION_BEFORE_EVIDENCE_OBSERVATION`) in both live and replay paths in addition to the recording/import rejections in A18a. A17a `result_evidence` now classifies each resolved appearance: `verified_played`/`verified_dnp`/`unknown_incomplete`/`corrupt_contradictory`/`missing_final` and `verified_complete`/`provisional_unverified_discipline`/`unavailable_*` scoring states. Only verified played plus authoritative complete scoring can set `gradeStatus: "graded"` or a strict `FPTS > scoreToBeat` beat; unverified required discipline is `pending` with `reason: "scoring_provisional"`, `provisionalFpts`/computed values kept diagnostic and `authoritativeFpts: null`; invalid/unsupported scoring configs are `pending`/`scoring_unavailable`. Official Doubtful/Out (`official_status_zero`) remains a forecast status rule (never a played draw or eligible negative-score opportunity), verified DNP (`outcomeEvidence.resultState: "verified_dnp"`) is excluded `non_appearance` and never scored zero, and unknown/blank/corrupt rows stay pending/unavailable. Same-week and cross-week reschedules still follow the stored schedule/boundary revisions and eligibility evidence as of the cutoff.
++
++Result payloads additively expose `resolverVersion`, `responseSemantics`, `decisionEvidence` (A18a claimed/actual times, evidence class/timing/verification, legacy/retrospective/self-reported status, prospective eligibility), `outcomeEvidenceSummary`, `scoringEvidenceSummary`, and per-game `resultState`, `outcomeEvidence`, `scoringStatus`, `scoringReason`, `gradeAvailability`, `outcomeAuthoritative`, `authoritativeFpts`, `provisionalFpts`, `computedFpts`, `appearanceResolutionStatus`, `appearanceKnownFrom`/`KnownUntil`, `appearanceRevisionId`, `observationPending`, `verifiedCompletion`, and `finalRevision`. Decision evidence and results remain immutable/append-only: repeated finalize is idempotent (including pre-A18b stored results lacking the additive fields), original decisions/odds/evidence revisions and prior results are never rewritten, old or legacy_unverified rows remain readable and gradeable with explicit retrospective/legacy status, and `lock-in list` summaries add `scoringStatusCounts`/`outcomeStateCounts`. This slice adds no model, scoring-default, refresh, retention, or raw-play-by-play behavior change; synthetic test fixtures must never be imported into real evidence databases and the genuine prospective decision sample remains reported explicitly as insufficient when no independently verified contemporaneous real decisions exist.
++
+ ### Opt-in scorecard draw retention
+ 
+ Scorecard full-draw pruning is **off by default**. The existing rolling snapshot window (latest 24 revisions per league and roster) still applies on every refresh, and snapshots referenced by pending Lock-In decisions are protected beyond that window when the task-4 decision tables exist. Opt in to expiring old full simulation draws by setting a review window measured from each saved tipoff:
+--- /dev/null
++++ b/fantasy_projections/final_resolution.py
+@@ -0,0 +1,1295 @@
++"""Shared as-of Lock-In final resolution and outcome classification (A18b).
++
++The live Lock-In finalizer (:mod:`fantasy_projections.lock_in`) and the replay
++resolver (:mod:`fantasy_projections.form_replay`) both call
++:func:`resolve_final_game` so a decision grade uses exactly one cutoff,
++schedule resolution, appearance-revision lookup and A17a outcome/scoring
++classifier.  The supplied finalization timestamp (``now_iso``) is meaningful:
++
++* appearance bytes are resolved through A13a :mod:`revision_store` at
++  ``now_iso``; a final first observed later stays pending and a superseded
++  revision is used when a later correction was not observable yet;
++* actual schedule/boundary resolution uses ``schedule.resolve_game(...,
++  actual=True, as_of=now_iso)`` so later schedule corrections do not leak
++  into an earlier grade;
++* a future claimed decision or future-observed linked evidence is rejected;
++* A17a :func:`result_evidence.classify_result` determines played/DNP/unknown/
++  corrupt state and whether scoring evidence is authoritative or provisional;
++* A14a final-coverage completion timestamps are honored when available.
++
++The resolver never mutates decision, evidence, result, appearance or schedule
++rows; result persistence and append-only idempotency remain in the callers.
++"""
++from __future__ import annotations
++
++import copy
++import json
++import math
++import sqlite3
++from datetime import datetime, timezone
++
++from . import result_evidence, revision_store, schedule as schedule_model
++
++RESOLVER_VERSION = "a18b-final-resolution-1"
++AS_OF_SEMANTICS = {
++    "version": RESOLVER_VERSION,
++    "appearanceRevisionResolver": "a13a-revision-store-1",
++    "outcomeClassifier": result_evidence.CLASSIFIER_VERSION,
++    "scheduleResolution": "actual_as_of_cutoff",
++    "staleResultPolicy": "append_only_revision_at_later_availability",
++}
++# Additive top-level result keys that did not exist before A18b.  They are
++# ignored when comparing a newly computed payload against a pre-A18b stored
++# result so re-finalizing an unchanged legacy grade stays idempotent.
++ADDITIVE_RESULT_KEYS = (
++    "resolverVersion",
++    "responseSemantics",
++    "decisionEvidence",
++    "outcomeEvidenceSummary",
++    "scoringEvidenceSummary",
++)
++ADDITIVE_GAME_KEYS = (
++    "resolverVersion",
++    "resultState",
++    "outcomeEvidence",
++    "scoringStatus",
++    "scoringReason",
++    "gradeAvailability",
++    "gradeStatus",
++    "outcomeAuthoritative",
++    "authoritative",
++    "authoritativeFpts",
++    "provisionalFpts",
++    "computedFpts",
++    "scoringError",
++    "appearancePresent",
++    "appearanceResolutionStatus",
++    "appearanceResolutionReason",
++    "appearanceKnownFrom",
++    "appearanceKnownUntil",
++    "appearanceRevisionId",
++    "appearanceBodySha256",
++    "appearanceSource",
++    "appearanceVerified",
++    "observationPending",
++    "verifiedCompletion",
++    "completionPending",
++    "finalRevision",
++    "dateChanged",
++    "weekChanged",
++    "tipoffChanged",
++    "sameWeekVerifiedMove",
++    "crossWeekVerifiedMove",
++    "moveVerified",
++    "ambiguousEligibility",
++    "scoringEvidence",
++)
++AUTHORITATIVE_ELIGIBILITY_SOURCES = frozenset({
++    "nba_official_record", "nba_official_schedule", "nba_official_final",
++    "sleeper_verified", "sleeper_matchup_calendar",
++})
++ROOTED_ELIGIBILITY_SOURCES = frozenset({
++    "saved_snapshot_week", "saved_schedule_week",
++})
++PENDING_COMPLETION_SENTINEL = "verified_completion_not_yet_observed"
++
++
++class FinalizationCutoffError(ValueError):
++    """Raised when finalization is requested before a decision/evidence exists."""
++
++    def __init__(self, message, *, code="FINALIZATION_CUTOFF_VIOLATION", detail=None):
++        self.code = code
++        self.detail = detail
++        super().__init__(message)
++
++
++# ---------------------------------------------------------------------------
++# Cutoff validation and shared canonical views
++
++
++def parse_finalization_cutoff(value, label="now"):
++    """Parse a timezone-qualified ISO timestamp to an aware UTC datetime."""
++    if isinstance(value, datetime):
++        parsed = value
++    elif isinstance(value, str) and value.strip():
++        text = value.strip()
++        try:
++            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
++        except ValueError as error:
++            raise ValueError(
++                f"{label} must be a timezone-qualified ISO 8601 timestamp"
++            ) from error
++    else:
++        raise ValueError(f"{label} must be a timezone-qualified ISO 8601 timestamp")
++    if parsed.tzinfo is None or parsed.utcoffset() is None:
++        raise ValueError(f"{label} needs an explicit timezone")
++    return parsed.astimezone(timezone.utc)
++
++
++def _parse_optional_ts(value):
++    if value in (None, ""):
++        return None
++    try:
++        return parse_finalization_cutoff(str(value), "timestamp")
++    except ValueError:
++        return None
++
++
++def _linked_evidence_observations(db, decision):
++    """Return ``(evidence_id, observedAt)`` rows linked to a decision."""
++    observations = []
++    seen = set()
++    evidence = decision.get("evidence") if isinstance(decision, dict) else None
++    records = []
++    if isinstance(evidence, dict):
++        if isinstance(evidence.get("evidenceRecords"), list):
++            records.extend(evidence["evidenceRecords"])
++        if isinstance(evidence.get("evidenceRecord"), dict):
++            records.append(evidence["evidenceRecord"])
++    for record in records:
++        if not isinstance(record, dict):
++            continue
++        evidence_id = record.get("evidenceId")
++        observed_at = record.get("observedAt")
++        if observed_at is None:
++            continue
++        key = (evidence_id, observed_at)
++        if key in seen:
++            continue
++        seen.add(key)
++        observations.append((evidence_id, observed_at))
++    if db is not None:
++        evidence_ids = []
++        if isinstance(decision, dict):
++            if isinstance(decision.get("evidenceRecordIds"), list):
++                evidence_ids.extend(decision["evidenceRecordIds"])
++            if isinstance(evidence, dict) and isinstance(
++                    evidence.get("evidenceRecordIds"), list):
++                evidence_ids.extend(evidence["evidenceRecordIds"])
++        if evidence_ids:
++            try:
++                placeholders = ",".join("?" for _ in evidence_ids)
++                rows = db.execute(
++                    "SELECT evidence_id, observed_at FROM lock_in_evidence_records "
++                    f"WHERE evidence_id IN ({placeholders})",
++                    [str(item) for item in evidence_ids],
++                ).fetchall()
++            except sqlite3.Error:
++                rows = []
++            for evidence_id, observed_at in rows:
++                key = (evidence_id, observed_at)
++                if key in seen:
++                    continue
++                seen.add(key)
++                observations.append((evidence_id, observed_at))
++    return observations
++
++
++def validate_finalization_cutoff(db, decision, now_iso):
++    """Reject a future claimed decision or future-observed linked evidence.
++
++    Retrospective entries recorded locally after the game remain valid: the
++    actual ``recordedAt`` is preserved and reported as retrospective evidence,
++    but ``now_iso`` must not precede the decision being finalized or the source
++    observation time of any evidence relied upon.
++    """
++    cutoff = parse_finalization_cutoff(now_iso, "now")
++    if isinstance(decision, dict):
++        decision_at = _parse_optional_ts(decision.get("decisionAt"))
++        if decision_at is not None and decision_at > cutoff:
++            raise FinalizationCutoffError(
++                f"decisionAt {decision.get('decisionAt')} is after finalization "
++                f"cutoff {cutoff.isoformat()}; a future decision cannot be "
++                "finalized as of an earlier cutoff",
++                code="FINALIZATION_BEFORE_DECISION",
++                detail={"decisionAt": decision.get("decisionAt"),
++                        "cutoff": cutoff.isoformat()},
++            )
++        for evidence_id, observed_at in _linked_evidence_observations(db, decision):
++            observed = _parse_optional_ts(observed_at)
++            if observed is not None and observed > cutoff:
++                raise FinalizationCutoffError(
++                    f"linked evidence {evidence_id} observedAt {observed_at} is "
++                    f"after finalization cutoff {cutoff.isoformat()}; future "
++                    "evidence cannot be used at an earlier cutoff",
++                    code="FINALIZATION_BEFORE_EVIDENCE_OBSERVATION",
++                    detail={"evidenceId": evidence_id, "observedAt": observed_at,
++                            "cutoff": cutoff.isoformat()},
++                )
++    return cutoff
++
++
++def decision_evidence_summary(decision):
++    """Compact, explicit A18a evidence status for finalization payloads."""
++    if not isinstance(decision, dict):
++        return None
++    evidence = decision.get("evidence")
++    if not isinstance(evidence, dict):
++        # Decisions read through legacy/raw dicts without evidence are marked
++        # legacy_unverified instead of being treated as verified.
++        evidence = {}
++    classification = evidence.get("classification") or {}
++    verification = evidence.get("verification") or {}
++    eligibility = evidence.get("prospectiveEligibility") or {}
++    actual_record = evidence.get("actualRecord") or {}
++    claimed = evidence.get("claimed") or {}
++    timing_class = (
++        decision.get("timingClass")
++        or classification.get("timingClass")
++        or ("unknown_legacy" if not evidence else None)
++    )
++    evidence_class = (
++        decision.get("evidenceClass")
++        or classification.get("evidenceClass")
++        or ("legacy_unverified" if not evidence else None)
++    )
++    verification_status = (
++        decision.get("verificationStatus")
++        or verification.get("status")
++        or ("legacy_unverified" if not evidence else None)
++    )
++    verification_class = (
++        decision.get("verificationClass")
++        or verification.get("class")
++        or ("legacy_unverified" if not evidence else None)
++    )
++    return {
++        "evidenceVersion": evidence.get("version")
++        or decision.get("evidenceVersion"),
++        "evidenceClass": evidence_class,
++        "timingClass": timing_class,
++        "verificationStatus": verification_status,
++        "verificationClass": verification_class,
++        "retrospective": timing_class == "retrospective",
++        "contemporaneous": timing_class == "contemporaneous",
++        "selfReported": verification_class in {"self_reported", "self_reported_unverified"}
++        or verification_status == "self_reported_unverified",
++        "authoritativeVerified": bool(
++            decision.get("authoritativeVerified")
++            if decision.get("authoritativeVerified") is not None
++            else verification.get("authoritativeVerified", False)
++        ),
++        "excludedFromEvidence": bool(
++            decision.get("excludedFromEvidence")
++            if decision.get("excludedFromEvidence") is not None
++            else classification.get("excluded", False)
++        ),
++        "prospectiveEligible": bool(
++            decision.get("prospectiveEligible")
++            if decision.get("prospectiveEligible") is not None
++            else eligibility.get("eligible", False)
++        ),
++        "authoritativeProspectiveEligible": bool(
++            decision.get("authoritativeProspectiveEligible")
++            if decision.get("authoritativeProspectiveEligible") is not None
++            else eligibility.get("authoritativeEligible", False)
++        ),
++        "prospectiveBlockers": list(
++            decision.get("prospectiveBlockers")
++            or eligibility.get("blockers") or []
++        ),
++        "groupKey": decision.get("groupKey") or evidence.get("groupKey"),
++        "evidenceRevision": (
++            decision.get("evidenceRevision")
++            if decision.get("evidenceRevision") is not None
++            else evidence.get("persistedRevision")
++        ),
++        "evidenceRevisionCount": (
++            decision.get("evidenceRevisionCount")
++            if decision.get("evidenceRevisionCount") is not None
++            else len(decision.get("evidenceHistory") or [])
++        ),
++        "evidencePersisted": bool(
++            decision.get("evidencePersisted")
++            if decision.get("evidencePersisted") is not None
++            else evidence.get("persisted", False)
++        ),
++        "legacy": bool(
++            evidence.get("legacy")
++            or evidence_class == "legacy_unverified"
++            or not evidence
++        ),
++        "evidenceRecordIds": list(
++            decision.get("evidenceRecordIds")
++            or evidence.get("evidenceRecordIds") or []
++        ),
++        "claimedDecisionAt": claimed.get("decisionAt") or decision.get("decisionAt"),
++        "actualRecordedAt": actual_record.get("recordedAt")
++        or decision.get("recordedAt"),
++    }
++
++
++def outcome_evidence_summary(classification):
++    """Compact JSON-safe view of an A17a classification for result payloads."""
++    if not isinstance(classification, dict):
++        return None
++    scoring = classification.get("scoring") or {}
++    grade = classification.get("grade") or {}
++    appearance = classification.get("appearance") or {}
++    status_mapping = classification.get("status") or {}
++    observation = classification.get("observation") or {}
++    return {
++        "classifierVersion": classification.get("classifierVersion"),
++        "resultState": classification.get("resultState"),
++        "stateLabel": classification.get("stateLabel"),
++        "appearanceStatus": appearance.get("status"),
++        "verifiedPlayed": bool(appearance.get("verifiedPlayed")),
++        "verifiedDnp": bool(appearance.get("verifiedDnp")),
++        "documentedNonappearance": bool(appearance.get("documentedNonappearance")),
++        "minutes": appearance.get("minutes"),
++        "originalStatus": classification.get("originalStatus"),
++        "source": classification.get("source"),
++        "sourceCanonical": classification.get("sourceCanonical"),
++        "statusCanonical": status_mapping.get("canonicalStatus"),
++        "statusDocumented": bool(status_mapping.get("documented")),
++        "observation": {
++            "knownFrom": observation.get("knownFrom"),
++            "revisionKnownFrom": observation.get("revisionKnownFrom"),
++            "knownUntil": observation.get("knownUntil"),
++            "hash": observation.get("hash"),
++            "recordHash": observation.get("recordHash"),
++            "date": observation.get("date"),
++            "game": observation.get("game"),
++            "player": observation.get("player"),
++            "source": observation.get("source"),
++            "sourceCanonical": observation.get("sourceCanonical"),
++            "originalStatus": observation.get("originalStatus"),
++            "rawStatus": observation.get("rawStatus"),
++            "recordStatus": observation.get("recordStatus"),
++        },
++        "observationRevision": classification.get("observationRevision"),
++        "scoringStatus": scoring.get("status"),
++        "scoringReason": scoring.get("reason"),
++        "requiredInputs": list(scoring.get("requiredInputs") or []),
++        "missingInputs": list(scoring.get("missingInputs") or []),
++        "invalidInputs": list(scoring.get("invalidInputs") or []),
++        "disciplineRequired": scoring.get("disciplineRequired"),
++        "disciplineVerified": scoring.get("disciplineVerified"),
++        "disciplineUnverified": bool(scoring.get("disciplineUnverified")),
++        "provisionalFpts": scoring.get("provisionalFpts"),
++        "computedFpts": scoring.get("computedFpts"),
++        "authoritativeFpts": scoring.get("authoritativeFpts"),
++        "authoritativeFptsSource": scoring.get("authoritativeFptsSource"),
++        "postedTotalEvidence": copy.deepcopy(scoring.get("postedTotalEvidence")),
++        "gradeAvailability": grade.get("availability"),
++        "gradeStatus": grade.get("status"),
++        "authoritativeEligible": bool(grade.get("authoritativeEligible")),
++        "provisionalSummaryEligible": bool(grade.get("provisionalSummaryEligible")),
++        "pending": bool(grade.get("pending")),
++        "excludedNonappearance": bool(grade.get("excludedNonappearance")),
++        "reason": grade.get("reason"),
++        "reasons": list(grade.get("reasons") or classification.get("reasons") or []),
++        "evidenceKey": classification.get("evidenceKey"),
++        "evidenceFingerprint": classification.get("evidenceFingerprint"),
++    }
++
++
++def scoring_evidence_summary(game_results):
++    """Summarize per-game authoritative/provisional/pending scoring evidence."""
++    scoring_counts = {}
++    outcome_counts = {}
++    availability_counts = {}
++    authoritative_games = []
++    provisional_games = []
++    unavailable_games = []
++    pending_games = []
++    for entry in game_results or []:
++        if not isinstance(entry, dict):
++            continue
++        game_id = entry.get("gameId")
++        result_state = entry.get("resultState")
++        scoring_status = entry.get("scoringStatus")
++        availability = entry.get("gradeAvailability")
++        if result_state:
++            outcome_counts[result_state] = outcome_counts.get(result_state, 0) + 1
++        if scoring_status:
++            scoring_counts[scoring_status] = scoring_counts.get(scoring_status, 0) + 1
++        if availability:
++            availability_counts[availability] = (
++                availability_counts.get(availability, 0) + 1)
++        if entry.get("outcomeAuthoritative"):
++            authoritative_games.append(game_id)
++        elif entry.get("status") == "played" and availability == "provisional_summary_only":
++            provisional_games.append(game_id)
++        elif entry.get("status") == "played" and (
++                entry.get("scoringStatus") or "").startswith("unavailable"):
++            unavailable_games.append(game_id)
++        elif result_state in {"unknown_incomplete", "corrupt_contradictory",
++                              "missing_final"} or entry.get("observationPending"):
++            pending_games.append(game_id)
++    return {
++        "classifierVersion": result_evidence.CLASSIFIER_VERSION,
++        "scoringStatusCounts": dict(sorted(scoring_counts.items())),
++        "outcomeStateCounts": dict(sorted(outcome_counts.items())),
++        "gradeAvailabilityCounts": dict(sorted(availability_counts.items())),
++        "authoritativeGameIds": [gid for gid in authoritative_games if gid is not None],
++        "provisionalGameIds": [gid for gid in provisional_games if gid is not None],
++        "unavailableGameIds": [gid for gid in unavailable_games if gid is not None],
++        "pendingGameIds": [gid for gid in pending_games if gid is not None],
++        "allPlayedAuthoritative": bool(
++            not provisional_games and not unavailable_games
++            and not pending_games),
++    }
++
++
++# ---------------------------------------------------------------------------
++# As-of appearance and final-completion resolution
++
++
++def _table_exists(db, name):
++    try:
++        return bool(db.execute(
++            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
++            (str(name),),
++        ).fetchone())
++    except sqlite3.Error:
++        return False
++
++
++def _raw_appearance_fallback(db, game_id, player_id, cutoff):
++    """Detect a corrupt/unreadable current row the revision loader skipped."""
++    try:
++        row = db.execute(
++            "SELECT body, known_from, date FROM appearances WHERE game=? AND player=?",
++            (str(game_id), str(player_id)),
++        ).fetchone()
++    except sqlite3.Error:
++        return None
++    if row is None:
++        return None
++    body, known_from, day = row
++    known_dt = _parse_optional_ts(known_from)
++    if known_dt is not None and known_dt > cutoff:
++        return None
++    try:
++        decoded = revision_store.unpack(body)
++    except Exception as error:  # noqa: BLE001 - corrupt stored body is evidence
++        return {
++            "status": "corrupt",
++            "gameId": str(game_id),
++            "appearance": None,
++            "decodeError": f"{type(error).__name__}: {error}",
++            "knownFrom": known_from or None,
++            "knownUntil": None,
++            "revisionId": None,
++            "bodySha256": revision_store.body_digest({"raw": str(body)[:200]}),
++            "date": day,
++            "source": "appearance",
++            "verified": False,
++            "legacyBlank": not bool(known_from and str(known_from).strip()),
++            "resolutionStatus": "corrupt",
++            "resolutionReason": "FINAL_BODY_DECODE_FAILED",
++        }
++    if isinstance(decoded, dict):
++        decoded = dict(decoded)
++        decoded.setdefault("game", str(game_id))
++        decoded.setdefault("player", str(player_id))
++        return {
++            "status": "available",
++            "gameId": str(game_id),
++            "appearance": decoded,
++            "decodeError": None,
++            "knownFrom": known_from or None,
++            "knownUntil": None,
++            "revisionId": None,
++            "bodySha256": revision_store.body_digest(decoded),
++            "date": day,
++            "source": "appearance",
++            "verified": False,
++            "legacyBlank": not bool(known_from and str(known_from).strip()),
++            "resolutionStatus": "available",
++            "resolutionReason": None,
++        }
++    return {
++        "status": "corrupt",
++        "gameId": str(game_id),
++        "appearance": None,
++        "decodeError": "stored appearance body is not a mapping",
++        "knownFrom": known_from or None,
++        "knownUntil": None,
++        "revisionId": None,
++        "bodySha256": None,
++        "date": day,
++        "source": "appearance",
++        "verified": False,
++        "legacyBlank": not bool(known_from and str(known_from).strip()),
++        "resolutionStatus": "corrupt",
++        "resolutionReason": "FINAL_BODY_NOT_A_MAPPING",
++    }
++
++
++def resolve_appearance_at(db, game_ids, player_id, as_of, *, resolver=None):
++    """Resolve the appearance revision observable at ``as_of`` (A13a store).
++
++    Candidate game IDs are checked in order (a verified renamed game ID first,
++    then the originally requested ID).  The latest eligible revision whose
++    known-from interval covers ``as_of`` is returned; a revision first known
++    after the cutoff is never substituted.
++    """
++    cutoff = (as_of if isinstance(as_of, datetime)
++              else parse_finalization_cutoff(as_of, "asOf"))
++    if cutoff.tzinfo is None:
++        cutoff = cutoff.replace(tzinfo=timezone.utc)
++    cutoff = cutoff.astimezone(timezone.utc)
++    if db is None and resolver is None:
++        return {
++            "status": "missing",
++            "gameId": str(game_ids[0]) if game_ids else None,
++            "appearance": None,
++            "decodeError": None,
++            "knownFrom": None,
++            "knownUntil": None,
++            "revisionId": None,
++            "bodySha256": None,
++            "date": None,
++            "source": None,
++            "verified": False,
++            "legacyBlank": False,
++            "backdated": False,
++            "current": False,
++            "resolutionStatus": "missing",
++            "resolutionReason": revision_store.REASON_NO_EVIDENCE,
++            "futureUnknown": False,
++            "expired": False,
++            "missing": True,
++            "firstKnownFrom": None,
++            "expiredHistory": [],
++        }
++    if resolver is None:
++        resolver = revision_store.RevisionResolver(
++            db, kinds=(revision_store.APPEARANCE,))
++    first_absent = None
++    for game_id in game_ids:
++        game_id = str(game_id)
++        try:
++            resolved = resolver.resolve(
++                revision_store.APPEARANCE, game_id, str(player_id), cutoff)
++        except Exception:  # noqa: BLE001 - fall through to raw row check
++            resolved = None
++        if resolved and resolved.get("status") == revision_store.STATUS_AVAILABLE:
++            return {
++                "status": "available",
++                "gameId": game_id,
++                "appearance": resolved.get("body"),
++                "decodeError": None,
++                "knownFrom": resolved.get("knownFrom"),
++                "knownUntil": resolved.get("knownUntil"),
++                "revisionId": resolved.get("revisionId"),
++                "bodySha256": resolved.get("bodySha256"),
++                "date": resolved.get("date"),
++                "source": resolved.get("source"),
++                "verified": bool(resolved.get("verified")),
++                "legacyBlank": bool(resolved.get("legacyBlank")),
++                "backdated": bool(resolved.get("backdated")),
++                "current": bool(resolved.get("current")),
++                "resolutionStatus": resolved.get("status"),
++                "resolutionReason": resolved.get("reason"),
++                "futureUnknown": False,
++                "expired": False,
++                "missing": False,
++                "firstKnownFrom": resolved.get("firstKnownFrom"),
++                "expiredHistory": list(resolved.get("expiredHistory") or []),
++            }
++        raw = _raw_appearance_fallback(db, game_id, str(player_id), cutoff)
++        if raw is not None:
++            return {
++                **raw,
++                "futureUnknown": False,
++                "expired": False,
++                "missing": False,
++                "firstKnownFrom": (resolved or {}).get("firstKnownFrom"),
++                "expiredHistory": list((resolved or {}).get("expiredHistory") or []),
++            }
++        if first_absent is None:
++            first_absent = {
++                "status": (resolved or {}).get("status") or "missing",
++                "gameId": game_id,
++                "appearance": None,
++                "decodeError": None,
++                "knownFrom": None,
++                "knownUntil": None,
++                "revisionId": None,
++                "bodySha256": None,
++                "date": None,
++                "source": None,
++                "verified": False,
++                "legacyBlank": False,
++                "backdated": False,
++                "current": False,
++                "resolutionStatus": (resolved or {}).get("status") or "missing",
++                "resolutionReason": (resolved or {}).get("reason"),
++                "futureUnknown": bool((resolved or {}).get("futureUnknown")),
++                "expired": bool((resolved or {}).get("expired")),
++                "missing": bool((resolved or {}).get("missing", True)),
++                "firstKnownFrom": (resolved or {}).get("firstKnownFrom"),
++                "expiredHistory": list((resolved or {}).get("expiredHistory") or []),
++            }
++    return first_absent or {
++        "status": "missing",
++        "gameId": str(game_ids[0]) if game_ids else None,
++        "appearance": None,
++        "decodeError": None,
++        "knownFrom": None,
++        "knownUntil": None,
++        "revisionId": None,
++        "bodySha256": None,
++        "date": None,
++        "source": None,
++        "verified": False,
++        "legacyBlank": False,
++        "backdated": False,
++        "current": False,
++        "resolutionStatus": "missing",
++        "resolutionReason": revision_store.REASON_NO_EVIDENCE,
++        "futureUnknown": False,
++        "expired": False,
++        "missing": True,
++        "firstKnownFrom": None,
++        "expiredHistory": [],
++    }
++
++
++def final_completion_at(db, game_id, player_id, as_of):
++    """Check A14a verified-final/completion evidence when the tables exist.
++
++    Returns a mapping with ``checked`` (whether a coverage row exists),
++    ``verifiedFinal``, ``blocksScoring``, ``reason`` and completion timestamps.
++    When no A14a row exists the appearance revision observation itself governs
++    observability (older schemas and isolated tests remain supported).
++    """
++    cutoff = (as_of if isinstance(as_of, datetime)
++              else parse_finalization_cutoff(as_of, "asOf"))
++    result = {
++        "checked": False,
++        "present": False,
++        "verifiedFinal": False,
++        "blocksScoring": False,
++        "reason": None,
++        "finalKnownFrom": None,
++        "finalSource": None,
++        "finalRevision": None,
++        "coverageStatus": None,
++        "playerCoverage": None,
++    }
++    if db is None or not _table_exists(db, "final_game_coverage"):
++        return result
++    try:
++        row = db.execute(
++            "SELECT * FROM final_game_coverage WHERE game=?", (str(game_id),),
++        ).fetchone()
++    except sqlite3.Error:
++        return result
++    if row is None:
++        return result
++    columns = [item[0] for item in db.execute(
++        "SELECT * FROM final_game_coverage LIMIT 0").description]
++    data = dict(zip(columns, row))
++    result.update({
++        "checked": True,
++        "present": True,
++        "verifiedFinal": bool(data.get("verified_final")) and not bool(data.get("stale")),
++        "finalKnownFrom": data.get("final_known_from"),
++        "finalSource": data.get("final_source"),
++        "finalRevision": data.get("final_revision"),
++        "coverageStatus": data.get("coverage_status"),
++    })
++    if not result["verifiedFinal"]:
++        return result
++    completion_text = data.get("final_known_from") or data.get("final_observed_at")
++    completion_dt = _parse_optional_ts(completion_text)
++    if completion_dt is not None and completion_dt > cutoff:
++        result.update({
++            "blocksScoring": True,
++            "reason": PENDING_COMPLETION_SENTINEL,
++        })
++        return result
++    if completion_dt is None:
++        result.update({
++            "blocksScoring": True,
++            "reason": PENDING_COMPLETION_SENTINEL,
++        })
++        return result
++    if _table_exists(db, "final_player_coverage"):
++        try:
++            prow = db.execute(
++                "SELECT * FROM final_player_coverage WHERE game=? AND player=?",
++                (str(game_id), str(player_id)),
++            ).fetchone()
++        except sqlite3.Error:
++            prow = None
++        if prow is not None:
++            pcols = [item[0] for item in db.execute(
++                "SELECT * FROM final_player_coverage LIMIT 0").description]
++            pdata = dict(zip(pcols, prow))
++            result["playerCoverage"] = {
++                "available": bool(pdata.get("available")),
++                "status": pdata.get("status_canonical") or pdata.get("status"),
++                "resultState": pdata.get("result_state"),
++                "boxComplete": bool(pdata.get("box_complete")),
++            }
++            if not pdata.get("available"):
++                result.update({
++                    "blocksScoring": True,
++                    "reason": "verified_final_missing_player_status",
++                })
++                return result
++    return result
++
++
++# ---------------------------------------------------------------------------
++# Shared final outcome resolution
++
++
++def _normalize_ts(value, label="timestamp"):
++    parsed = _parse_optional_ts(value)
++    if parsed is None:
++        return None
++    return parsed.isoformat()
++
++
++def _authoritative_weekly_eligibility(game_input, resolved):
++    for source_mapping in (resolved or {}, game_input or {}):
++        if not isinstance(source_mapping, dict):
++            continue
++        for key in ("authoritativeWeeklyEligibility", "weeklyEligibilityVerified",
++                    "weeklyEligibilityConfirmed", "movedGameRemainedEligible",
++                    "decisionWeekEligible"):
++            if key not in source_mapping:
++                continue
++            value = source_mapping.get(key)
++            if value in (None, False, "", 0):
++                continue
++            source = (source_mapping.get("weeklyEligibilitySource")
++                      or source_mapping.get("authoritativeEvidenceSource")
++                      or source_mapping.get("eligibilityEvidenceSource"))
++            evidence = source_mapping.get("weeklyEligibilityEvidence")
++            if isinstance(value, dict):
++                source = source or value.get("source") or value.get("identitySource")
++                evidence = evidence if evidence is not None else value.get("evidence")
++                value = value.get("verified", value.get("value", True))
++            if isinstance(evidence, dict) and source is None:
++                source = evidence.get("source") or evidence.get("identitySource")
++            if isinstance(value, str):
++                source = source or value
++                value = True
++            if not value:
++                continue
++            source_text = str(source).strip() if source not in (None, "") else None
++            if source_text in AUTHORITATIVE_ELIGIBILITY_SOURCES:
++                return True, source_text, evidence
++    return False, None, None
++
++
++def _final_revision_metadata(db, game_id, player_id, issued_dt, as_of_dt,
++                             resolution=None):
++    """Revision provenance restricted to what was observable at ``as_of``.
++
++    Later corrections stored after the cutoff never leak into an earlier
++    grade payload (so re-reading an earlier cutoff stays idempotent).  A
++    historical revision counts as superseded only when its replacement was
++    already known by ``as_of``; it counts as a post-issue correction only when
++    that replacement happened after the forecast issue time.
++    """
++    revisions = []
++    if db is not None:
++        try:
++            revisions = [
++                {"knownFrom": kf, "knownUntil": ku}
++                for kf, ku in db.execute(
++                    "SELECT known_from, known_until FROM appearance_revisions "
++                    "WHERE game=? AND player=? ORDER BY known_from",
++                    (str(game_id), str(player_id)),
++                )
++            ]
++        except sqlite3.Error:
++            revisions = []
++    superseded_by_cutoff = []
++    revisions_after_issue = []
++    for revision in revisions:
++        until = _parse_optional_ts(revision.get("knownUntil"))
++        if until is None or until > as_of_dt:
++            continue
++        superseded_by_cutoff.append(revision)
++        if until > issued_dt:
++            revisions_after_issue.append(revision)
++    selected_known_from = (resolution or {}).get("knownFrom")
++    return {
++        "currentKnownFrom": selected_known_from,
++        "supersededRevisionCount": len(superseded_by_cutoff),
++        "revisionsAfterIssueCount": len(revisions_after_issue),
++        "correctionAfterIssue": bool(revisions_after_issue),
++        "selectedRevisionId": (resolution or {}).get("revisionId"),
++        "selectedKnownFrom": selected_known_from,
++        "selectedKnownUntil": (resolution or {}).get("knownUntil"),
++        "resolutionStatus": (resolution or {}).get("resolutionStatus"),
++        "resolutionReason": (resolution or {}).get("resolutionReason"),
++    }
++
++
++def resolve_final_game(db, decision, game_input, now_iso, *,
++                       schedule_resolver=None, appearance_loader=None):
++    """Resolve one decision game as of ``now_iso`` using shared semantics.
++
++    Combines A13a schedule/as-of appearance revision resolution with A17a
++    classification and returns the superset of fields consumed by both the
++    live Lock-In finalizer and the form-replay decision grader.
++    """
++    cutoff = validate_finalization_cutoff(db, decision, now_iso)
++    now_iso = cutoff.isoformat()
++    game_input = game_input or {}
++    requested_id = str(game_input.get("gameId", ""))
++    saved = {
++        "date": game_input.get("date"),
++        "week": game_input.get("week"),
++        "tipoff": game_input.get("tipoff"),
++    }
++    if schedule_resolver is not None:
++        resolution = schedule_resolver(
++            db, decision, game_input, now_iso) or {}
++        custom_schedule = True
++    else:
++        resolution = schedule_model.resolve_game(
++            db, decision["leagueId"], requested_id,
++            cutoff=decision.get("forecastIssuedAt"), saved=saved,
++            actual=True, as_of=now_iso) or {}
++        custom_schedule = False
++
++    appearance_game_ids = [requested_id]
++    resolved_id = resolution.get("resolvedGameId")
++    if (resolution.get("changedGameId") and resolution.get("identityVerified") is not False
++            and resolved_id and str(resolved_id) not in appearance_game_ids):
++        appearance_game_ids.insert(0, str(resolved_id))
++
++    decode_error = None
++    raw_invalid = False
++    if appearance_loader is not None:
++        appearance = appearance_loader(db, decision, game_input, now_iso)
++        appearance_present = appearance is not None
++        observation = {
++            "status": "available" if appearance_present else "missing",
++            "gameId": appearance_game_ids[0],
++            "appearance": appearance,
++            "decodeError": None,
++            "knownFrom": None,
++            "knownUntil": None,
++            "revisionId": None,
++            "bodySha256": None,
++            "date": (appearance.get("date") if isinstance(appearance, dict) else None),
++            "source": "appearance_loader",
++            "verified": False,
++            "legacyBlank": True,
++            "resolutionStatus": "available" if appearance_present else "missing",
++            "resolutionReason": None,
++            "futureUnknown": False,
++            "expired": False,
++            "missing": not appearance_present,
++        }
++        matched_game_id = appearance_game_ids[0]
++    elif db is None:
++        appearance = None
++        appearance_present = False
++        observation = resolve_appearance_at(
++            None, appearance_game_ids, decision.get("playerId"), cutoff)
++        matched_game_id = observation.get("gameId") or requested_id
++    else:
++        observation = resolve_appearance_at(
++            db, appearance_game_ids, decision.get("playerId"), cutoff)
++        appearance = observation.get("appearance")
++        appearance_present = bool(
++            observation.get("status") == "available" and appearance is not None)
++        decode_error = observation.get("decodeError")
++        raw_invalid = observation.get("status") == "corrupt"
++        matched_game_id = observation.get("gameId") or requested_id
++
++    completion = (final_completion_at(
++        db, matched_game_id, decision.get("playerId"), cutoff)
++        if db is not None and appearance_loader is None else {
++            "checked": False, "present": False, "verifiedFinal": False,
++            "blocksScoring": False, "reason": None, "finalKnownFrom": None,
++            "finalSource": None, "finalRevision": None, "coverageStatus": None,
++            "playerCoverage": None,
++        })
++
++    completion_pending = bool(completion.get("blocksScoring"))
++    observation_pending = bool(
++        not appearance_present or completion_pending)
++    raw_known_until = observation.get("knownUntil")
++    parsed_known_until = _parse_optional_ts(raw_known_until)
++    effective_known_until = (
++        raw_known_until
++        if parsed_known_until is None or parsed_known_until <= cutoff
++        else None)
++    if completion_pending and appearance_present:
++        # Bytes exist but verified completion is not yet observable at the
++        # cutoff (A14a final_known_from / player coverage): treat as pending,
++        # never read the future final.
++        classification = result_evidence.classify_result(
++            None,
++            scoring_weights=decision.get("scoringWeights"),
++            source="final_coverage",
++            missing_context={
++                "reason": completion.get("reason"),
++                "finalKnownFrom": completion.get("finalKnownFrom"),
++                "game": matched_game_id,
++                "player": decision.get("playerId"),
++            },
++        )
++        classification_used_future_bytes = True
++    elif appearance_loader is not None:
++        classification = result_evidence.classify_result(
++            appearance,
++            scoring_weights=decision.get("scoringWeights"),
++            source="official_final_appearance",
++        )
++        classification_used_future_bytes = False
++    elif decode_error or raw_invalid:
++        classification = result_evidence.classify_result(
++            None,
++            scoring_weights=decision.get("scoringWeights"),
++            source=observation.get("source") or "appearance",
++            known_from=observation.get("knownFrom"),
++            known_until=effective_known_until,
++            decode_error=decode_error or "corrupt stored appearance body",
++        )
++        classification_used_future_bytes = False
++    elif not appearance_present:
++        classification = result_evidence.classify_result(
++            None,
++            scoring_weights=decision.get("scoringWeights"),
++            source="appearance_revision_store",
++            missing_context={
++                "resolutionStatus": observation.get("resolutionStatus"),
++                "resolutionReason": observation.get("resolutionReason"),
++                "futureUnknown": observation.get("futureUnknown"),
++                "expired": observation.get("expired"),
++                "firstKnownFrom": observation.get("firstKnownFrom"),
++                "game": matched_game_id,
++                "player": decision.get("playerId"),
++            },
++        )
++        classification_used_future_bytes = False
++    else:
++        classification = result_evidence.classify_result(
++            appearance,
++            scoring_weights=decision.get("scoringWeights"),
++            source=observation.get("source") or "official_final_appearance",
++            known_from=observation.get("knownFrom"),
++            known_until=effective_known_until,
++        )
++        classification_used_future_bytes = False
++    if not classification_used_future_bytes and not appearance_present:
++        # Ensure missing/future observations never look like a present body.
++        appearance = None
++
++    evidence_view = outcome_evidence_summary(classification)
++    result_state = classification.get("resultState") or "missing_final"
++    if result_state == "verified_played":
++        status = "played"
++        played = True
++    elif result_state == "verified_dnp":
++        status = "dnp"
++        played = False
++    else:
++        status = "unknown"
++        played = None
++
++    authoritative = bool(
++        evidence_view["gradeAvailability"] == "authoritative"
++        and evidence_view["scoringStatus"] == "verified_complete"
++        and evidence_view["authoritativeFpts"] is not None)
++    outcome_authoritative = bool(
++        result_state == "verified_dnp"
++        or (result_state == "verified_played" and authoritative))
++    scoring_error = None
++    realized_raw = None
++    realized_fpts = None
++    beat = None
++    if status == "played":
++        if authoritative:
++            realized_raw = float(evidence_view["authoritativeFpts"])
++            if not math.isfinite(realized_raw):
++                raise ValueError(
++                    f"Non-finite realized FPTS for game {game_input.get('gameId')}")
++            realized_fpts = round(realized_raw, 4)
++            beat = realized_raw > float(decision["scoreToBeat"])
++        else:
++            scoring_error = (
++                evidence_view.get("scoringReason")
++                or evidence_view.get("reason")
++                or evidence_view.get("scoringStatus")
++            )
++
++    issued_dt = parse_finalization_cutoff(
++        decision.get("forecastIssuedAt"), "forecastIssuedAt")
++    decision_dt = parse_finalization_cutoff(
++        decision.get("decisionAt"), "decisionAt")
++    effective_tipoff_raw = resolution.get("resolvedTipoff")
++    if effective_tipoff_raw is None and "resolvedTipoff" not in resolution:
++        effective_tipoff_raw = (resolution.get("tipoff")
++                                or resolution.get("verifiedTipoff")
++                                or resolution.get("scheduledTipoff"))
++        if effective_tipoff_raw is None and custom_schedule:
++            effective_tipoff_raw = game_input.get("tipoff")
++    effective_tipoff = _normalize_ts(effective_tipoff_raw)
++    lead_hours = None
++    forecast_after_tipoff = False
++    decision_after_tipoff = False
++    if effective_tipoff:
++        tipoff_dt = parse_finalization_cutoff(effective_tipoff, "resolved tipoff")
++        lead_hours = round((tipoff_dt - issued_dt).total_seconds() / 3600.0, 4)
++        forecast_after_tipoff = tipoff_dt <= issued_dt
++        decision_after_tipoff = tipoff_dt <= decision_dt
++    resolved_date = resolution.get("resolvedDate") or resolution.get("date")
++    appearance_date = (appearance.get("date")
++                       if isinstance(appearance, dict) else None)
++    date_mismatch = bool(
++        appearance_date and resolved_date
++        and str(appearance_date)[:10] != str(resolved_date)[:10])
++    saved_date = game_input.get("date")
++    saved_week = game_input.get("week")
++    resolved_week = (resolution.get("resolvedWeek")
++                     if resolution.get("resolvedWeek") is not None
++                     else resolution.get("week"))
++    if resolved_week is None:
++        resolved_week = resolution.get("actualWeek")
++    if resolved_week is None and (custom_schedule or resolution.get("resolvedWeek") is None
++                                  and resolution.get("resolutionStatus") == "saved_snapshot_fallback"):
++        resolved_week = saved_week
++    try:
++        resolved_week_int = int(resolved_week) if resolved_week is not None else None
++    except (TypeError, ValueError):
++        resolved_week_int = None
++    saved_week_int = None
++    if saved_week is not None:
++        try:
++            saved_week_int = int(saved_week)
++        except (TypeError, ValueError):
++            saved_week_int = None
++    actual_date = resolved_date or appearance_date
++    date_changed = bool(
++        saved_date and actual_date
++        and str(saved_date)[:10] != str(actual_date)[:10])
++    week_changed = bool(
++        resolved_week_int is not None and saved_week_int is not None
++        and resolved_week_int != saved_week_int)
++    scheduled_tipoff = _normalize_ts(
++        resolution.get("scheduledTipoff") or resolution.get("scheduled_time"))
++    saved_tipoff = _normalize_ts(game_input.get("tipoff"))
++    tipoff_changed = False
++    if scheduled_tipoff and saved_tipoff:
++        tipoff_changed = scheduled_tipoff != saved_tipoff
++    timing_verified = bool(resolution.get("timingVerified", False))
++    week_assignment_verified = bool(resolution.get("weekAssignmentVerified", False))
++    reschedule_unresolved = bool(resolution.get("rescheduleUnresolved", False))
++    changed_boundary = bool(resolution.get("changedBoundaryAssignment"))
++    identity_unverified = resolution.get("identityVerified") is False
++    cancelled = bool(resolution.get("cancelled") or resolution.get("canceled"))
++    postponed = bool(resolution.get("postponed"))
++    disputed = bool(resolution.get("disputedMove") or resolution.get("rescheduled")
++                    or date_changed or week_changed or tipoff_changed
++                    or reschedule_unresolved)
++    move_verified = bool(
++        timing_verified
++        or (week_changed and week_assignment_verified
++            and resolution.get("weekAssignmentSource") not in ROOTED_ELIGIBILITY_SOURCES)
++        or resolution.get("authoritativeCrossWeekVerifiedMove"))
++    reschedule_pending = bool(False if cancelled else (
++        reschedule_unresolved or date_mismatch
++        or (disputed and not move_verified)
++        or resolution.get("resolutionStatus") in {
++            "postponed_unresolved", "missing_tipoff"}
++        or identity_unverified))
++    same_week_verified_move = bool(
++        timing_verified and (date_changed or tipoff_changed) and not week_changed)
++    cross_week_verified_move = bool(week_changed and move_verified)
++    authoritative_weekly, auth_source, auth_evidence = _authoritative_weekly_eligibility(
++        game_input, resolution)
++    authoritative_decision = bool(
++        resolution.get("authoritativeDecisionEligibility")
++        or resolution.get("authoritativeEligibility")
++        or resolution.get("authoritativeCrossWeekEligibility")
++        or authoritative_weekly)
++    schedule_source = (resolution.get("revisionSource")
++                       or resolution.get("scheduleSource")
++                       or resolution.get("weekAssignmentSource")
++                       or resolution.get("tipoffSource"))
++    final_revision = _final_revision_metadata(
++        db, matched_game_id, decision.get("playerId"), issued_dt, cutoff,
++        resolution={**observation, "knownUntil": effective_known_until})
++
++    scoring_status = evidence_view.get("scoringStatus")
++    grade_availability = evidence_view.get("gradeAvailability")
++    scoring_reason = evidence_view.get("scoringReason") or evidence_view.get("reason")
++    if status == "played" and not authoritative:
++        if scoring_status == "provisional_unverified_discipline":
++            grade_reason_code = "scoring_provisional"
++        elif str(scoring_status or "").startswith("unavailable") or grade_availability == (
++                "unavailable_scoring_evidence"):
++            grade_reason_code = "scoring_unavailable"
++        else:
++            grade_reason_code = "pending_scoring_evidence"
++    elif status == "played":
++        grade_reason_code = "graded"
++    elif status == "dnp":
++        grade_reason_code = "non_appearance"
++    else:
++        grade_reason_code = "pending_final"
++
++    return {
++        # Schedule / identity fields (shared by live and replay)
++        "resolverVersion": RESOLVER_VERSION,
++        "boundaryRevisionId": resolution.get("boundaryRevisionId"),
++        "boundaryRevisionKnownFrom": resolution.get("boundaryRevisionKnownFrom"),
++        "boundaryRevisionSource": resolution.get("boundaryRevisionSource"),
++        "boundaryRevisionObservedAt": resolution.get("boundaryRevisionObservedAt"),
++        "boundaryRevisionSourceVersion": resolution.get("boundaryRevisionSourceVersion"),
++        "boundaryRevisionVerified": resolution.get("boundaryRevisionVerified"),
++        "weekAssignmentSource": resolution.get("weekAssignmentSource"),
++        "weekAssignmentVerified": week_assignment_verified,
++        "discrepancies": list(resolution.get("discrepancies") or []),
++        "coverageGaps": list(resolution.get("coverageGaps") or []),
++        "evidenceKey": resolution.get("evidenceKey"),
++        # Outcome fields
++        "status": status,
++        "played": played,
++        "realizedFpts": realized_fpts,
++        "realizedRawFpts": realized_raw,
++        "appearanceStatus": (
++            appearance.get("status") if isinstance(appearance, dict) else None),
++        "appearanceDate": appearance_date,
++        "appearancePresent": bool(appearance_present and not completion_pending),
++        "appearanceResolutionStatus": observation.get("resolutionStatus"),
++        "appearanceResolutionReason": observation.get("resolutionReason"),
++        "appearanceKnownFrom": observation.get("knownFrom"),
++        "appearanceKnownUntil": effective_known_until,
++        "appearanceRevisionId": observation.get("revisionId"),
++        "appearanceBodySha256": observation.get("bodySha256"),
++        "appearanceSource": observation.get("source"),
++        "appearanceVerified": bool(observation.get("verified")),
++        "observationPending": observation_pending,
++        "verifiedCompletion": {
++            "checked": bool(completion.get("checked")),
++            "present": bool(completion.get("present")),
++            "verifiedFinal": bool(completion.get("verifiedFinal")),
++            "blocksScoring": completion_pending,
++            "reason": completion.get("reason"),
++            "finalKnownFrom": completion.get("finalKnownFrom"),
++            "finalSource": completion.get("finalSource"),
++            "finalRevision": completion.get("finalRevision"),
++            "coverageStatus": completion.get("coverageStatus"),
++            "playerCoverage": completion.get("playerCoverage"),
++        },
++        "completionPending": completion_pending,
++        "ambiguousEligibility": bool(
++            result_state == "unknown_incomplete" and appearance_present
++            and not completion_pending),
++        "scoringError": scoring_error,
++        "beat": beat,
++        "source": ("official_final_appearance" if appearance_present
++                   and not completion_pending else None),
++        "verifiedTipoff": resolution.get("verifiedTipoff"),
++        "actualDate": resolved_date,
++        "resolvedDate": resolved_date,
++        "actualWeek": resolved_week_int,
++        "resolvedWeek": resolved_week_int,
++        "resolvedTipoff": effective_tipoff,
++        "savedDate": resolution.get("savedDate", game_input.get("date")),
++        "savedWeek": resolution.get("savedWeek", game_input.get("week")),
++        "savedTipoff": resolution.get("savedTipoff", game_input.get("tipoff")),
++        "timingVerified": timing_verified,
++        "leadHours": lead_hours,
++        "forecastAfterTipoff": forecast_after_tipoff,
++        "decisionAfterTipoff": decision_after_tipoff,
++        "forecastIssuedAt": decision.get("forecastIssuedAt"),
++        "decisionAt": decision.get("decisionAt"),
++        "scheduledTipoff": (scheduled_tipoff
++                            or _normalize_ts(resolution.get("scheduledTipoff"))),
++        "tipoffSource": resolution.get("tipoffSource"),
++        "scheduleSource": schedule_source,
++        "rescheduleUnresolved": reschedule_unresolved,
++        "reschedulePendingVerification": reschedule_pending,
++        "resolutionStatus": resolution.get("resolutionStatus"),
++        "disputedMove": disputed,
++        "weekAssignmentChanged": bool(resolution.get("weekAssignmentChanged")
++                                      if resolution.get("weekAssignmentChanged") is not None
++                                      else week_changed),
++        "changedBoundaryAssignment": changed_boundary,
++        "changedGameId": bool(resolution.get("changedGameId")),
++        "resolvedGameId": resolution.get("resolvedGameId", requested_id),
++        "identityVerified": resolution.get("identityVerified") is not False,
++        "identitySource": resolution.get("identitySource"),
++        "identityEvidence": resolution.get("identityEvidence"),
++        "cancelled": cancelled,
++        "canceled": cancelled,
++        "postponed": postponed,
++        "gradingEligible": bool(resolution.get("gradingEligible", True)),
++        "authoritativeWeeklyEligibility": bool(authoritative_weekly),
++        "weeklyEligibilityVerified": bool(
++            authoritative_weekly or resolution.get("weeklyEligibilityVerified", False)),
++        "weeklyEligibilitySource": auth_source or resolution.get("weeklyEligibilitySource"),
++        "weeklyEligibilityEvidence": (auth_evidence if auth_evidence is not None
++                                      else resolution.get("weeklyEligibilityEvidence")),
++        "scheduleProvenance": resolution.get("provenance"),
++        # Replay-specific fields
++        "moveVerified": move_verified,
++        "dateChanged": date_changed,
++        "weekChanged": week_changed,
++        "tipoffChanged": tipoff_changed,
++        "sameWeekVerifiedMove": same_week_verified_move,
++        "crossWeekVerifiedMove": cross_week_verified_move,
++        "authoritativeDecisionEligibility": authoritative_decision,
++        "finalRevision": final_revision,
++        # A17a outcome/scoring evidence
++        "resultState": result_state,
++        "outcomeEvidence": evidence_view,
++        "scoringEvidence": evidence_view,
++        "scoringStatus": scoring_status,
++        "scoringReason": scoring_reason,
++        "gradeAvailability": grade_availability,
++        "gradeStatus": evidence_view.get("gradeStatus"),
++        "outcomeAuthoritative": outcome_authoritative,
++        "authoritative": authoritative,
++        "authoritativeFpts": evidence_view.get("authoritativeFpts"),
++        "provisionalFpts": evidence_view.get("provisionalFpts"),
++        "computedFpts": evidence_view.get("computedFpts"),
++        "scoringReasonCode": grade_reason_code,
++        "finalizationCutoff": now_iso,
++        "asOfSemantics": dict(AS_OF_SEMANTICS),
++    }
++
++
++def canonical_result_view(payload, *, strip_a18b=False):
++    """Canonical JSON view used for append-only idempotency comparisons."""
++    if not isinstance(payload, dict):
++        return payload
++    view = json.loads(json.dumps(payload, sort_keys=True, allow_nan=False))
++    view.pop("recordedAt", None)
++    if strip_a18b:
++        for key in ADDITIVE_RESULT_KEYS:
++            view.pop(key, None)
++        for collection in ("games", "singleGame"):
++            entries = view.get(collection)
++            if isinstance(entries, list):
++                for entry in entries:
++                    if isinstance(entry, dict):
++                        for key in ADDITIVE_GAME_KEYS:
++                            entry.pop(key, None)
++        weekly = view.get("weekly")
++        if isinstance(weekly, dict):
++            for key in ("scoringStatus", "scoringReason", "outcomeEvidence",
++                        "outcomeAuthoritative", "scoringEvidence"):
++                weekly.pop(key, None)
++        provenance = view.get("provenance")
++        if isinstance(provenance, dict):
++            for key in ("outcomeEvidence", "decisionEvidence"):
++                provenance.pop(key, None)
++        schedule_verification = view.get("scheduleVerification")
++        if isinstance(schedule_verification, dict):
++            schedule_verification.pop("resolverVersion", None)
++            schedule_verification.pop("asOfSemantics", None)
++        flags = view.get("flags")
++        if isinstance(flags, dict):
++            for key in ("scoringProvisional", "scoringUnavailable",
++                        "scoringPending", "outcomeObservationPending"):
++                flags.pop(key, None)
++    return view
+--- a/fantasy_projections/form_replay.py
++++ b/fantasy_projections/form_replay.py
+@@ -32,7 +32,7 @@
+ 
+ import numpy as np
+ 
+-from . import calibration, closing as closing_model, form, lock_in, model, schedule as schedule_model, service, weekly, weekly_validation
++from . import calibration, closing as closing_model, final_resolution, form, lock_in, model, schedule as schedule_model, service, weekly, weekly_validation
+ from .context import TeamHistory
+ 
+ PREDECLARATION_PATH = "implementation/part-1-task-1-predeclaration-20261219-180746.md"
+@@ -1942,150 +1942,21 @@
+ 
+ def replay_resolve_game_final(db, decision, game_input, now_iso, *,
+                               schedule_resolver=None, appearance_loader=None):
+-    """Resolve one decision game using task-5 resolution and latest final bytes.
+-
+-    Unlike the pre-task-2 default finalizer, verified same-week moves are
+-    gradeable, verified cross-week moves are surfaced separately, and both the
+-    forecast issue time and decision time are independently checked against the
+-    resolved tipoff (equality is ineligible).
++    """Resolve one replay game through the shared A18b as-of resolver.
++
++    The live Lock-In finalizer and replay path share one implementation:
++    schedule resolution uses ``as_of=now_iso``, appearance bytes are resolved
++    from the A13a revision store at ``now_iso`` (never today's bytes when
++    simulating an earlier grade), and A17a classifies outcome/scoring
++    authority.  Verified same-week moves are gradeable, verified cross-week
++    moves are surfaced separately, and both forecast issue time and decision
++    time are independently checked against the resolved tipoff (equality is
++    ineligible).
+     """
+-    resolver = schedule_resolver or default_schedule_resolver
+-    resolution = resolver(db, decision, game_input, now_iso) or {}
+-    if appearance_loader is not None:
+-        appearance = appearance_loader(db, decision, game_input, now_iso)
+-    else:
+-        try:
+-            row = db.execute(
+-                "SELECT body FROM appearances WHERE game=? AND player=?",
+-                (str(game_input.get("gameId")), str(decision["playerId"]))).fetchone()
+-        except sqlite3.OperationalError:
+-            row = None
+-        appearance = service.unpack(row[0]) if row else None
+-    appearance_present = appearance is not None
+-    status = lock_in._classify_appearance(appearance)
+-    played = None if status == "unknown" else status == "played"
+-    realized_raw = None
+-    realized_fpts = None
+-    beat = None
+-    scoring_error = None
+-    if status == "played":
+-        try:
+-            realized_raw = float(model.score(appearance, decision["scoringWeights"]))
+-            if not math.isfinite(realized_raw):
+-                raise ValueError("nonfinite")
+-            realized_fpts = round(realized_raw, 4)
+-            beat = realized_raw > float(decision["scoreToBeat"])
+-        except (KeyError, TypeError, ValueError, ArithmeticError):
+-            scoring_error = "missing_or_nonfinite_scoring_fields"
+-            status = "unknown"
+-            played = None
+-            realized_raw = realized_fpts = beat = None
+-    issued = _parse_ts(decision["forecastIssuedAt"])
+-    decision_dt = _parse_ts(decision["decisionAt"])
+-    effective_tipoff = resolution.get("tipoff") or game_input.get("tipoff")
+-    tipoff_dt = None
+-    lead_hours = None
+-    forecast_after = False
+-    decision_after = False
+-    if effective_tipoff:
+-        try:
+-            tipoff_dt = _parse_ts(str(effective_tipoff))
+-            lead_hours = round((tipoff_dt - issued).total_seconds() / 3600.0, 4)
+-            forecast_after = tipoff_dt <= issued
+-            decision_after = tipoff_dt <= decision_dt
+-        except ValueError:
+-            tipoff_dt = None
+-    saved_date = game_input.get("date")
+-    saved_week = game_input.get("week")
+-    actual_date = resolution.get("date") or (appearance.get("date") if appearance else None)
+-    actual_week = resolution.get("week")
+-    date_changed = bool(
+-        actual_date and saved_date and str(actual_date)[:10] != str(saved_date)[:10])
+-    week_changed = bool(
+-        actual_week is not None and saved_week is not None
+-        and int(actual_week) != int(saved_week))
+-    scheduled_tipoff = resolution.get("scheduledTipoff")
+-    saved_tipoff = game_input.get("tipoff") or resolution.get("savedTipoff")
+-    tipoff_changed = False
+-    if scheduled_tipoff and saved_tipoff:
+-        try:
+-            tipoff_changed = _parse_ts(str(scheduled_tipoff)) != _parse_ts(str(saved_tipoff))
+-        except ValueError:
+-            tipoff_changed = str(scheduled_tipoff) != str(saved_tipoff)
+-    timing_verified = bool(resolution.get("timingVerified", False))
+-    week_assignment_verified = bool(resolution.get("weekAssignmentVerified", False))
+-    reschedule_unresolved = bool(resolution.get("rescheduleUnresolved", False))
+-    disputed = bool(resolution.get("rescheduled") or date_changed or week_changed
+-                    or tipoff_changed or reschedule_unresolved)
+-    # A verified cross-week boundary assignment is authoritative evidence of
+-    # the move even when the game's actual tipoff has not been verified yet;
+-    # a same-week date move still requires a verified actual tipoff.
+-    move_verified = bool(
+-        timing_verified
+-        or (week_changed and week_assignment_verified
+-            and resolution.get("weekAssignmentSource") not in {
+-                None, "saved_snapshot_week", "saved_schedule_week"})
+-        or resolution.get("authoritativeCrossWeekVerifiedMove"))
+-    reschedule_pending = reschedule_unresolved or (disputed and not move_verified)
+-    same_week_verified_move = bool(
+-        timing_verified and (date_changed or tipoff_changed) and not week_changed)
+-    cross_week_verified_move = bool(week_changed and move_verified)
+-    current_meta, revisions = _appearance_metadata(
+-        db, game_input.get("gameId"), decision["playerId"])
+-    revisions_after_issue = []
+-    for revision in revisions:
+-        try:
+-            if _parse_ts(revision["knownUntil"]) > issued:
+-                revisions_after_issue.append(revision)
+-        except (ValueError, TypeError):
+-            revisions_after_issue.append(revision)
+-    correction_after_issue = bool(revisions_after_issue)
+-    authoritative = bool(
+-        resolution.get("authoritativeDecisionEligibility")
+-        or resolution.get("authoritativeEligibility")
+-        or resolution.get("authoritativeCrossWeekEligibility"))
+-    return {
+-        "status": status,
+-        "played": played,
+-        "realizedFpts": realized_fpts,
+-        "realizedRawFpts": realized_raw,
+-        "appearanceStatus": appearance.get("status") if appearance else None,
+-        "appearanceDate": appearance.get("date") if appearance else None,
+-        "appearancePresent": appearance_present,
+-        "ambiguousEligibility": bool(appearance_present and status == "unknown"),
+-        "scoringError": scoring_error,
+-        "beat": beat,
+-        "source": "official_final_appearance" if appearance_present else None,
+-        "verifiedTipoff": resolution.get("verifiedTipoff"),
+-        "actualDate": actual_date,
+-        "actualWeek": actual_week,
+-        "timingVerified": timing_verified,
+-        "weekAssignmentVerified": week_assignment_verified,
+-        "moveVerified": move_verified,
+-        "leadHours": lead_hours,
+-        "forecastAfterTipoff": forecast_after,
+-        "decisionAfterTipoff": decision_after,
+-        "scheduledTipoff": scheduled_tipoff,
+-        "tipoffSource": resolution.get("tipoffSource"),
+-        "scheduleSource": (resolution.get("revisionSource")
+-                           or resolution.get("weekAssignmentSource")
+-                           or resolution.get("tipoffSource")),
+-        "rescheduleUnresolved": reschedule_unresolved,
+-        "reschedulePendingVerification": reschedule_pending,
+-        "dateChanged": date_changed,
+-        "weekChanged": week_changed,
+-        "tipoffChanged": tipoff_changed,
+-        "sameWeekVerifiedMove": same_week_verified_move,
+-        "crossWeekVerifiedMove": cross_week_verified_move,
+-        "authoritativeDecisionEligibility": authoritative,
+-        "finalRevision": {
+-            "currentKnownFrom": (current_meta or {}).get("knownFrom"),
+-            "supersededRevisionCount": len(revisions),
+-            "revisionsAfterIssueCount": len(revisions_after_issue),
+-            "correctionAfterIssue": correction_after_issue,
+-        },
+-    }
+-
++    return final_resolution.resolve_final_game(
++        db, decision, game_input, now_iso,
++        schedule_resolver=schedule_resolver,
++        appearance_loader=appearance_loader)
+ 
+ def _single_game_grade(entry, *, eligibility_verified, authoritative_cross_week):
+     if entry.get("forecastAfterTipoff"):
+@@ -2098,8 +1969,8 @@
+     if not entry.get("selectedForOdds"):
+         return "excluded", "not_selected_for_odds"
+     if entry.get("status") == "unknown":
+-        if entry.get("appearancePresent"):
+-            return "excluded", "ambiguous_eligibility"
++        if entry.get("resultState") == "corrupt_contradictory":
++            return "pending", "outcome_evidence_unavailable"
+         return "pending", "pending_final"
+     if entry.get("weekChanged") and not (
+             authoritative_cross_week or entry.get("authoritativeDecisionEligibility")):
+@@ -2108,6 +1979,13 @@
+         return "excluded", "cross_week_move_unverified"
+     if entry.get("status") == "dnp":
+         return "excluded", "selected_dnp_unverifiable"
++    if entry.get("status") == "played" and entry.get("outcomeAuthoritative") is False:
++        if entry.get("scoringStatus") == "provisional_unverified_discipline":
++            return "pending", "scoring_provisional"
++        if (str(entry.get("scoringStatus") or "").startswith("unavailable")
++                or entry.get("gradeAvailability") == "unavailable_scoring_evidence"):
++            return "pending", "scoring_unavailable"
++        return "pending", "pending_scoring_evidence"
+     if not eligibility_verified:
+         return "excluded", "unverifiable_eligibility"
+     if entry.get("status") == "played" and entry.get("beat") is not None:
+@@ -2158,9 +2036,21 @@
+     ]
+     eligibility_verified = decision.get("eligibilitySource") == "sleeper_verified"
+     score_to_beat = float(decision["scoreToBeat"])
++    selected_scoring_pending_ids = [
++        g["gameId"] for g in selected_games
++        if g["status"] == "played" and g.get("outcomeAuthoritative") is False
++    ]
++    selected_scoring_provisional_ids = [
++        g["gameId"] for g in selected_games
++        if g["gameId"] in selected_scoring_pending_ids
++        and g.get("scoringStatus") == "provisional_unverified_discipline"
++    ]
++    selected_unknown_ids = [
++        g["gameId"] for g in selected_games if g["status"] == "unknown"
++    ]
+     incomplete_selected_played = [
+         g["gameId"] for g in selected_games
+-        if g["status"] == "played" and (
++        if g["status"] == "played" and g.get("outcomeAuthoritative") is not False and (
+             g.get("beat") is None or g.get("realizedFpts") is None
+             or g.get("_rawRealized", g.get("realizedFpts")) is None)
+     ]
+@@ -2177,11 +2067,21 @@
+         grade_status, reason = "excluded", "cross_week_move_unverified"
+     elif cross_week_verified_ids:
+         grade_status, reason = "excluded", "cross_week_move_excluded"
+-    elif selected_ambiguous_ids:
+-        grade_status, reason = "excluded", "ambiguous_eligibility"
+     elif selected_dnp_ids:
+         grade_status, reason = "excluded", "selected_dnp_unverifiable"
+-    elif non_ambiguous_missing or incomplete_selected_played:
++    elif selected_scoring_pending_ids:
++        grade_status = "pending"
++        if len(selected_scoring_provisional_ids) == len(selected_scoring_pending_ids):
++            reason = "scoring_provisional"
++        elif any(
++                g["gameId"] in selected_scoring_pending_ids
++                and (str(g.get("scoringStatus") or "").startswith("unavailable")
++                     or g.get("gradeAvailability") == "unavailable_scoring_evidence")
++                for g in selected_games):
++            reason = "scoring_unavailable"
++        else:
++            reason = "pending_scoring_evidence"
++    elif selected_unknown_ids or non_ambiguous_missing or incomplete_selected_played:
+         grade_status, reason = "pending", "pending_final"
+     elif not eligibility_verified:
+         grade_status, reason = "excluded", "unverifiable_eligibility"
+@@ -2224,10 +2124,21 @@
+                 entry["gameId"] in cross_week_ids and entry.get("crossWeekVerifiedMove")),
+             "sameWeekVerifiedMove": bool(entry.get("sameWeekVerifiedMove")),
+             "finalRevision": entry.get("finalRevision"),
++            "resolverVersion": entry.get("resolverVersion"),
++            "resultState": entry.get("resultState"),
++            "scoringStatus": entry.get("scoringStatus"),
++            "scoringReason": entry.get("scoringReason"),
++            "gradeAvailability": entry.get("gradeAvailability"),
++            "outcomeAuthoritative": entry.get("outcomeAuthoritative"),
++            "authoritativeFpts": entry.get("authoritativeFpts"),
++            "provisionalFpts": entry.get("provisionalFpts"),
++            "computedFpts": entry.get("computedFpts"),
++            "outcomeEvidence": entry.get("outcomeEvidence"),
+         })
+ 
+     flags = {
+-        "incompleteResults": bool(non_ambiguous_missing or incomplete_selected_played),
++        "incompleteResults": bool(selected_unknown_ids or non_ambiguous_missing
++                                  or incomplete_selected_played),
+         "ambiguousEligibility": bool(selected_ambiguous_ids),
+         "nonAppearance": bool(selected_dnp_ids),
+         "unverifiableEligibility": not eligibility_verified,
+@@ -2237,6 +2148,16 @@
+         "crossWeekMoveUnverified": bool(cross_week_unverified_ids),
+         "crossWeekMoveExcluded": bool(cross_week_verified_ids),
+         "noSelectedGames": not selected_ids,
++        "scoringProvisional": any(
++            g.get("scoringStatus") == "provisional_unverified_discipline"
++            for g in game_results),
++        "scoringUnavailable": any(
++            str(g.get("scoringStatus") or "").startswith("unavailable")
++            or g.get("gradeAvailability") == "unavailable_scoring_evidence"
++            for g in game_results),
++        "scoringPending": bool(selected_scoring_pending_ids),
++        "outcomeObservationPending": any(
++            g.get("observationPending") for g in game_results),
+     }
+     reason_codes = [reason]
+     for code, active in (
+@@ -2245,7 +2166,13 @@
+             ("no_selected_games", not selected_ids),
+             ("reschedule_pending_verification", bool(pending_reschedule_ids)),
+             ("ambiguous_eligibility", bool(selected_ambiguous_ids)),
+-            ("pending_final", bool(non_ambiguous_missing)),
++            ("scoring_provisional", bool(selected_scoring_pending_ids)
++             and grade_status == "pending" and reason == "scoring_provisional"),
++            ("scoring_unavailable", bool(selected_scoring_pending_ids)
++             and grade_status == "pending" and reason == "scoring_unavailable"),
++            ("pending_scoring_evidence", bool(selected_scoring_pending_ids)
++             and grade_status == "pending" and reason == "pending_scoring_evidence"),
++            ("pending_final", bool(selected_unknown_ids or non_ambiguous_missing)),
+             ("cross_week_move_unverified", bool(cross_week_unverified_ids)),
+             ("cross_week_move_excluded", bool(cross_week_verified_ids)),
+             ("selected_dnp_unverifiable", bool(selected_dnp_ids)),
+@@ -2258,12 +2185,19 @@
+         public_entry = {key: value for key, value in entry.items()
+                         if not key.startswith("_")}
+         public_games.append(public_entry)
++    decision_evidence = final_resolution.decision_evidence_summary(decision)
++    scoring_summary = final_resolution.scoring_evidence_summary(game_results)
+     return {
+         "decisionId": decision.get("decisionId"),
+         "gradeStatus": grade_status,
+         "reason": reason,
+         "reasonCodes": reason_codes,
+         "flags": flags,
++        "resolverVersion": final_resolution.RESOLVER_VERSION,
++        "responseSemantics": dict(final_resolution.AS_OF_SEMANTICS),
++        "decisionEvidence": decision_evidence,
++        "outcomeEvidenceSummary": scoring_summary,
++        "scoringEvidenceSummary": scoring_summary,
+         "rule": lock_in.RULE,
+         "tieRule": lock_in.TIE_RULE,
+         "scoreToBeat": score_to_beat,
+@@ -2305,6 +2239,8 @@
+         "singleGame": single_game,
+         "scheduleVerification": {
+             "resolver": resolver_name,
++            "resolverVersion": final_resolution.RESOLVER_VERSION,
++            "asOfSemantics": dict(final_resolution.AS_OF_SEMANTICS),
+             "task5ResolverHook": True,
+             "pendingVerification": bool(pending_reschedule_ids),
+             "rescheduleGameIds": sorted(set(pending_reschedule_ids)),
+@@ -2325,6 +2261,9 @@
+         "gradeStatus": "excluded",
+         "reason": reason,
+         "reasonCodes": [reason],
++        "resolverVersion": final_resolution.RESOLVER_VERSION,
++        "responseSemantics": dict(final_resolution.AS_OF_SEMANTICS),
++        "decisionEvidence": final_resolution.decision_evidence_summary(decision),
+         "flags": {"snapshotUnavailable": snapshot_unavailable,
+                   "snapshotMismatch": snapshot_mismatch,
+                   "scoringConfigurationMismatch": reason == "scoring_configuration_mismatch"},
+@@ -2371,6 +2310,7 @@
+                    authoritative_cross_week_eligibility=False):
+     """Grade one saved decision using replay hooks; never rewrites saved rows."""
+     now_iso = _norm_ts(now) if now is not None else datetime.now(timezone.utc).isoformat()
++    final_resolution.validate_finalization_cutoff(db, decision, now_iso)
+     try:
+         lock_in._snapshot_for_decision(db, decision)
+     except lock_in.ForecastRevisionExpired as error:
+@@ -2406,8 +2346,15 @@
+         played = resolved.get("played")
+         if played is None and status != "unknown":
+             played = status == "played"
++        outcome_authoritative = resolved.get("outcomeAuthoritative")
++        if outcome_authoritative is None:
++            outcome_authoritative = True
++        outcome_authoritative = bool(outcome_authoritative)
+         realized_fpts = resolved.get("realizedFpts")
+         beat = resolved.get("beat")
++        if not outcome_authoritative and status == "played":
++            realized_fpts = None
++            beat = None
+         if beat is None and status == "played" and realized_fpts is not None:
+             beat = float(realized_fpts) > score_to_beat
+         odds_entry = odds_by_id.get(game_id, {})
+@@ -2453,9 +2400,43 @@
+             "authoritativeDecisionEligibility": bool(
+                 resolved.get("authoritativeDecisionEligibility", False)),
+             "finalRevision": resolved.get("finalRevision"),
++            "resolverVersion": (resolved.get("resolverVersion")
++                                or final_resolution.RESOLVER_VERSION),
++            "resultState": resolved.get("resultState") or (
++                "verified_played" if status == "played" else
++                "verified_dnp" if status == "dnp" else "missing_final"),
++            "outcomeEvidence": resolved.get("outcomeEvidence"),
++            "scoringEvidence": (resolved.get("scoringEvidence")
++                                or resolved.get("outcomeEvidence")),
++            "scoringStatus": resolved.get("scoringStatus"),
++            "scoringReason": resolved.get("scoringReason"),
++            "gradeAvailability": resolved.get("gradeAvailability"),
++            "gradeStatus": resolved.get("gradeStatus"),
++            "outcomeAuthoritative": outcome_authoritative,
++            "authoritative": bool(resolved.get(
++                "authoritative", outcome_authoritative)),
++            "authoritativeFpts": resolved.get("authoritativeFpts", realized_fpts),
++            "provisionalFpts": resolved.get("provisionalFpts"),
++            "computedFpts": resolved.get("computedFpts"),
++            "scoringReasonCode": resolved.get("scoringReasonCode"),
++            "appearanceResolutionStatus": resolved.get(
++                "appearanceResolutionStatus"),
++            "appearanceResolutionReason": resolved.get(
++                "appearanceResolutionReason"),
++            "appearanceKnownFrom": resolved.get("appearanceKnownFrom"),
++            "appearanceKnownUntil": resolved.get("appearanceKnownUntil"),
++            "appearanceRevisionId": resolved.get("appearanceRevisionId"),
++            "appearanceBodySha256": resolved.get("appearanceBodySha256"),
++            "appearanceSource": resolved.get("appearanceSource"),
++            "appearanceVerified": resolved.get("appearanceVerified"),
++            "observationPending": bool(resolved.get(
++                "observationPending", status == "unknown")),
++            "verifiedCompletion": resolved.get("verifiedCompletion"),
++            "completionPending": bool(resolved.get("completionPending", False)),
+             "_rawBeat": resolved.get("_rawBeat", beat),
+-            "_rawRealized": resolved.get("_rawRealized", resolved.get(
+-                "realizedRawFpts", realized_fpts)),
++            "_rawRealized": (resolved.get("_rawRealized", resolved.get(
++                "realizedRawFpts", realized_fpts))
++                if outcome_authoritative else None),
+         }
+         if entry["realizedFpts"] is not None:
+             entry["realizedFpts"] = round(float(entry["realizedFpts"]), 4)
+--- a/fantasy_projections/lock_in.py
++++ b/fantasy_projections/lock_in.py
+@@ -19,7 +19,7 @@
+ 
+ import numpy as np
+ 
+-from . import weekly
++from . import final_resolution, weekly
+ from .model import score
+ from .service import unpack
+ 
+@@ -715,152 +715,18 @@
+ 
+ 
+ def resolve_game_final(db, decision, game_input, now_iso):
+-    """Default resolver: official final overlaid with canonical Task 5 resolution.
+-
+-    Reads the official final appearance by game ID + player ID and overlays the
+-    canonical schedule resolver's actual date/week/tipoff and provenance. The
+-    original decision week, game IDs and captured inputs are never rewritten;
+-    the returned mapping carries saved/resolved timing fields, independent
+-    forecast/decision timing checks, identity/cancellation evidence and
+-    per-game resolution state for the append-only result log. A custom
+-    ``resolver=`` passed to :func:`finalize` still overrides this default.
++    """Default resolver: as-of official final over A13a/A17a/A14a evidence.
++
++    Resolves the actual schedule and boundaries with ``as_of=now_iso``, reads
++    the appearance revision observable at ``now_iso`` from the A13a revision
++    store (never today's bytes when simulating an earlier grade), classifies
++    the outcome and scoring evidence with A17a ``result_evidence`` and marks
++    pre-completion/missing observations pending.  The original decision week,
++    game IDs and saved inputs are never rewritten.  A custom ``resolver=``
++    passed to :func:`finalize` still overrides this default.
+     """
+-    from . import schedule as schedule_model
+-
+-    saved = {
+-        "date": game_input.get("date"),
+-        "week": game_input.get("week"),
+-        "tipoff": game_input.get("tipoff"),
+-    }
+-    resolution = schedule_model.resolve_game(
+-        db, decision["leagueId"], game_input["gameId"],
+-        cutoff=decision.get("forecastIssuedAt"), saved=saved, actual=True)
+-    appearance_game_ids = [str(game_input["gameId"])]
+-    resolved_id = resolution.get("resolvedGameId")
+-    if (resolution.get("changedGameId") and resolution.get("identityVerified")
+-            and resolved_id and str(resolved_id) not in appearance_game_ids):
+-        appearance_game_ids.insert(0, str(resolved_id))
+-    row = None
+-    for lookup_id in appearance_game_ids:
+-        row = db.execute(
+-            "SELECT body FROM appearances WHERE game=? AND player=?",
+-            (lookup_id, str(decision["playerId"])),
+-        ).fetchone()
+-        if row is not None:
+-            break
+-    appearance = unpack(row[0]) if row else None
+-    status = _classify_appearance(appearance)
+-    played = None if status == "unknown" else status == "played"
+-    realized_fpts = None
+-    beat = None
+-    if status == "played":
+-        realized_raw = float(score(appearance, decision["scoringWeights"]))
+-        if not math.isfinite(realized_raw):
+-            raise ValueError(f"Non-finite realized FPTS for game {game_input['gameId']}")
+-        realized_fpts = round(realized_raw, 4)
+-        beat = realized_raw > float(decision["scoreToBeat"])
+-    else:
+-        realized_raw = None
+-    issued = _parse_ts(decision["forecastIssuedAt"], "forecastIssuedAt")
+-    decision_dt = _parse_ts(decision["decisionAt"], "decisionAt")
+-    # The canonical resolver falls back to the saved tipoff only for the
+-    # explicit saved-snapshot fallback; a schedule revision with missing
+-    # timing stays unknown and therefore pending.
+-    effective_tipoff = resolution.get("resolvedTipoff")
+-    lead_hours = None
+-    forecast_after_tipoff = False
+-    decision_after_tipoff = False
+-    if effective_tipoff:
+-        tipoff_dt = _parse_ts(str(effective_tipoff), "resolved tipoff")
+-        lead_hours = round((tipoff_dt - issued).total_seconds() / 3600.0, 4)
+-        # Independent strict timing validation; equality to tipoff is ineligible.
+-        forecast_after_tipoff = tipoff_dt <= issued
+-        decision_after_tipoff = tipoff_dt <= decision_dt
+-    resolved_date = resolution.get("resolvedDate") or resolution.get("date")
+-    appearance_date = appearance.get("date") if appearance else None
+-    date_mismatch = bool(
+-        appearance_date and resolved_date
+-        and str(appearance_date)[:10] != str(resolved_date)[:10])
+-    reschedule_unresolved = bool(resolution.get("rescheduleUnresolved"))
+-    identity_unverified = resolution.get("identityVerified") is False
+-    changed_boundary = bool(resolution.get("changedBoundaryAssignment"))
+-    # A changed provisional boundary has its own precise pending reason; keep
+-    # it separate from unresolved reschedule/date-mismatch timing.
+-    reschedule_pending = bool(
+-        reschedule_unresolved or date_mismatch
+-        or (resolution.get("disputedMove") and not resolution.get("timingVerified"))
+-        or resolution.get("resolutionStatus") in {"postponed_unresolved", "missing_tipoff"}
+-        or identity_unverified)
+-    cancelled = bool(resolution.get("cancelled") or resolution.get("canceled"))
+-    schedule_source = (resolution.get("revisionSource")
+-                       or resolution.get("weekAssignmentSource")
+-                       or resolution.get("tipoffSource"))
+-    return {
+-        "boundaryRevisionId": resolution.get("boundaryRevisionId"),
+-        "boundaryRevisionKnownFrom": resolution.get("boundaryRevisionKnownFrom"),
+-        "boundaryRevisionSource": resolution.get("boundaryRevisionSource"),
+-        "boundaryRevisionObservedAt": resolution.get("boundaryRevisionObservedAt"),
+-        "boundaryRevisionSourceVersion": resolution.get("boundaryRevisionSourceVersion"),
+-        "boundaryRevisionVerified": resolution.get("boundaryRevisionVerified"),
+-        "weekAssignmentSource": resolution.get("weekAssignmentSource"),
+-        "weekAssignmentVerified": resolution.get("weekAssignmentVerified"),
+-        "discrepancies": list(resolution.get("discrepancies") or []),
+-        "coverageGaps": list(resolution.get("coverageGaps") or []),
+-        "status": status,
+-        "played": played,
+-        "realizedFpts": realized_fpts,
+-        "realizedRawFpts": realized_raw,
+-        "appearanceStatus": appearance.get("status") if appearance else None,
+-        "appearanceDate": appearance_date,
+-        "beat": beat,
+-        "source": "official_final_appearance" if appearance else None,
+-        "verifiedTipoff": resolution.get("verifiedTipoff"),
+-        "actualDate": resolved_date,
+-        "resolvedDate": resolved_date,
+-        "actualWeek": (resolution.get("resolvedWeek")
+-                       if resolution.get("resolvedWeek") is not None
+-                       else resolution.get("week")),
+-        "resolvedWeek": (resolution.get("resolvedWeek")
+-                         if resolution.get("resolvedWeek") is not None
+-                         else resolution.get("week")),
+-        "resolvedTipoff": effective_tipoff,
+-        "savedDate": resolution.get("savedDate", game_input.get("date")),
+-        "savedWeek": resolution.get("savedWeek", game_input.get("week")),
+-        "savedTipoff": resolution.get("savedTipoff", game_input.get("tipoff")),
+-        "timingVerified": bool(resolution.get("timingVerified", False)),
+-        "leadHours": lead_hours,
+-        "forecastAfterTipoff": forecast_after_tipoff,
+-        "decisionAfterTipoff": decision_after_tipoff,
+-        "forecastIssuedAt": decision["forecastIssuedAt"],
+-        "decisionAt": decision["decisionAt"],
+-        "scheduledTipoff": resolution.get("scheduledTipoff"),
+-        "tipoffSource": resolution.get("tipoffSource"),
+-        "scheduleSource": schedule_source,
+-        "rescheduleUnresolved": reschedule_unresolved,
+-        "reschedulePendingVerification": reschedule_pending,
+-        "resolutionStatus": resolution.get("resolutionStatus"),
+-        "disputedMove": bool(resolution.get("disputedMove")),
+-        "weekAssignmentChanged": bool(resolution.get("weekAssignmentChanged")),
+-        "changedBoundaryAssignment": changed_boundary,
+-        "weekAssignmentVerified": bool(resolution.get("weekAssignmentVerified")),
+-        "weekAssignmentSource": resolution.get("weekAssignmentSource"),
+-        "boundarySource": resolution.get("boundarySource"),
+-        "changedGameId": bool(resolution.get("changedGameId")),
+-        "resolvedGameId": resolution.get("resolvedGameId"),
+-        "identityVerified": resolution.get("identityVerified") is not False,
+-        "identitySource": resolution.get("identitySource"),
+-        "identityEvidence": resolution.get("identityEvidence"),
+-        "cancelled": cancelled,
+-        "canceled": cancelled,
+-        "postponed": bool(resolution.get("postponed")),
+-        "gradingEligible": bool(resolution.get("gradingEligible", True)),
+-        "weeklyEligibilityVerified": bool(
+-            resolution.get("weeklyEligibilityVerified", False)),
+-        "weeklyEligibilitySource": resolution.get("weeklyEligibilitySource"),
+-        "weeklyEligibilityEvidence": resolution.get("weeklyEligibilityEvidence"),
+-        "scheduleProvenance": resolution.get("provenance"),
+-    }
+-
++    return final_resolution.resolve_final_game(
++        db, decision, game_input, now_iso)
+ 
+ def _stamp(now=None):
+     if now is None:
+@@ -915,11 +781,27 @@
+     ]
+ 
+ 
+-def _canonical_result(payload):
++def _canonical_result(payload, *, strip_a18b=False):
++    view = {key: value for key, value in payload.items() if key != "recordedAt"}
++    if strip_a18b:
++        view = final_resolution.canonical_result_view(view, strip_a18b=True)
+     return json.dumps(
+-        {key: value for key, value in payload.items() if key != "recordedAt"},
+-        sort_keys=True, separators=(",", ":"), allow_nan=False,
++        view, sort_keys=True, separators=(",", ":"), allow_nan=False,
+     )
++
++
++def _results_equivalent(stored, payload):
++    """Compare stored and computed results without breaking legacy idempotency.
++
++    Pre-A18b stored results lack the additive resolver/scoring/evidence keys;
++    re-finalizing an unchanged baseline grade must not append a duplicate row.
++    Results written by A18b carry ``resolverVersion`` and compare in full.
++    """
++    if not isinstance(stored, dict) or not isinstance(payload, dict):
++        return False
++    if "resolverVersion" in stored:
++        return _canonical_result(stored) == _canonical_result(payload)
++    return _canonical_result(stored) == _canonical_result(payload, strip_a18b=True)
+ 
+ 
+ AUTHORITATIVE_ELIGIBILITY_SOURCES = frozenset({
+@@ -1022,6 +904,22 @@
+             and not changed_boundary)
+         entry["crossWeekExcluded"] = bool(
+             entry["crossWeekVerified"] and not authoritative)
++        scoring_authoritative = entry.get("outcomeAuthoritative")
++        if scoring_authoritative is None:
++            scoring_authoritative = True
++        scoring_authoritative = bool(scoring_authoritative)
++        scoring_reason_code = None
++        if status == "played" and not scoring_authoritative:
++            availability = entry.get("gradeAvailability")
++            scoring_status = str(entry.get("scoringStatus") or "")
++            if scoring_status == "provisional_unverified_discipline":
++                scoring_reason_code = "scoring_provisional"
++            elif scoring_status.startswith("unavailable") or availability == (
++                    "unavailable_scoring_evidence"):
++                scoring_reason_code = "scoring_unavailable"
++            else:
++                scoring_reason_code = "pending_scoring_evidence"
++        entry["scoringReasonCode"] = scoring_reason_code
+         if not identity_verified:
+             resolution_reason = "identity_unverified"
+         elif cancelled:
+@@ -1047,6 +945,8 @@
+             resolution_reason = "forecast_after_tipoff"
+         elif decision_after:
+             resolution_reason = "decision_after_tipoff"
++        elif scoring_reason_code:
++            resolution_reason = scoring_reason_code
+         elif status == "dnp":
+             resolution_reason = "non_appearance"
+         elif not eligibility_verified:
+@@ -1069,6 +969,8 @@
+             single_status, single_reason = "excluded", "forecast_after_tipoff"
+         elif decision_after:
+             single_status, single_reason = "excluded", "decision_after_tipoff"
++        elif scoring_reason_code:
++            single_status, single_reason = "pending", scoring_reason_code
+         elif status == "dnp":
+             single_status, single_reason = "excluded", "non_appearance"
+         elif not eligibility_verified:
+@@ -1091,10 +993,22 @@
+         g["gameId"] for g in game_results
+         if g["status"] == "unknown" and not g.get("cancelled")
+         and g.get("identityVerified") is not False
++        and g.get("forecastBasis") != "official_status_zero"
+     ]
+     played_ids = [g["gameId"] for g in game_results if g["status"] == "played"]
+     dnp_ids = [g["gameId"] for g in game_results if g["status"] == "dnp"]
+     selected_games = [g for g in game_results if g["gameId"] in selected_set]
++    selected_scoring_pending_ids = [
++        g["gameId"] for g in selected_games
++        if g["status"] == "played" and g.get("outcomeAuthoritative") is False
++        and not g.get("cancelled")
++    ]
++    selected_scoring_provisional_ids = [
++        gid for gid in selected_scoring_pending_ids
++        for g in game_results
++        if g["gameId"] == gid
++        and g.get("scoringStatus") == "provisional_unverified_discipline"
++    ]
+     selected_dnp_ids = [
+         g["gameId"] for g in selected_games
+         if g["status"] == "dnp" and not g.get("cancelled")
+@@ -1165,6 +1079,18 @@
+     elif cross_week_excluded_ids:
+         weekly_status = "excluded"
+         weekly_reason = "moved_outside_decision_week"
++    elif selected_scoring_pending_ids:
++        weekly_status = "pending"
++        if (len(selected_scoring_provisional_ids)
++                == len(selected_scoring_pending_ids)):
++            weekly_reason = "scoring_provisional"
++        elif any(g["gameId"] in selected_scoring_pending_ids
++                 and (str(g.get("scoringStatus") or "").startswith("unavailable")
++                      or g.get("gradeAvailability") == "unavailable_scoring_evidence")
++                 for g in selected_games):
++            weekly_reason = "scoring_unavailable"
++        else:
++            weekly_reason = "pending_scoring_evidence"
+     elif not selected_ids:
+         weekly_status = "excluded"
+         weekly_reason = "no_selected_games"
+@@ -1214,6 +1140,16 @@
+             "identityVerified": entry.get("identityVerified"),
+             "movedOutsideDecisionWeek": entry.get("movedOutsideDecisionWeek"),
+             "provenance": entry.get("provenance"),
++            "resolverVersion": entry.get("resolverVersion"),
++            "resultState": entry.get("resultState"),
++            "scoringStatus": entry.get("scoringStatus"),
++            "scoringReason": entry.get("scoringReason"),
++            "gradeAvailability": entry.get("gradeAvailability"),
++            "outcomeAuthoritative": entry.get("outcomeAuthoritative"),
++            "authoritativeFpts": entry.get("authoritativeFpts"),
++            "provisionalFpts": entry.get("provisionalFpts"),
++            "computedFpts": entry.get("computedFpts"),
++            "outcomeEvidence": entry.get("outcomeEvidence"),
+         })
+ 
+     flags = {
+@@ -1228,6 +1164,16 @@
+         "movedOutsideDecisionWeek": bool(cross_week_excluded_ids),
+         "identityUnverified": bool(identity_ids),
+         "changedBoundaryAssignment": bool(boundary_ids),
++        "scoringProvisional": any(
++            g.get("scoringStatus") == "provisional_unverified_discipline"
++            for g in game_results),
++        "scoringUnavailable": any(
++            str(g.get("scoringStatus") or "").startswith("unavailable")
++            or g.get("gradeAvailability") == "unavailable_scoring_evidence"
++            for g in game_results),
++        "scoringPending": bool(selected_scoring_pending_ids),
++        "outcomeObservationPending": any(
++            g.get("observationPending") for g in game_results),
+     }
+     reason_codes = [weekly_reason]
+     for code, active in (
+@@ -1239,6 +1185,12 @@
+         ("decision_after_tipoff", bool(decision_after_tipoff_ids)),
+         ("game_cancelled", bool(selected_cancelled_ids)),
+         ("moved_outside_decision_week", bool(cross_week_excluded_ids)),
++        ("scoring_provisional", bool(selected_scoring_pending_ids)
++         and weekly_reason == "scoring_provisional"),
++        ("scoring_unavailable", bool(selected_scoring_pending_ids)
++         and weekly_reason == "scoring_unavailable"),
++        ("pending_scoring_evidence", bool(selected_scoring_pending_ids)
++         and weekly_reason == "pending_scoring_evidence"),
+         ("no_selected_games", not selected_ids),
+         ("non_appearance", bool(selected_dnp_ids)),
+         ("unverifiable_eligibility", not eligibility_verified),
+@@ -1287,6 +1239,12 @@
+             "decisionAfterTipoff": bool(entry.get("decisionAfterTipoff")),
+             "leadHours": entry.get("leadHours"),
+             "scheduleProvenance": (entry.get("provenance") or {}).get("schedule"),
++            "resultState": entry.get("resultState"),
++            "scoringStatus": entry.get("scoringStatus"),
++            "gradeAvailability": entry.get("gradeAvailability"),
++            "outcomeAuthoritative": entry.get("outcomeAuthoritative"),
++            "observationPending": entry.get("observationPending"),
++            "appearanceResolutionStatus": entry.get("appearanceResolutionStatus"),
+         })
+     weekly_provenance = {
+         "decisionWeek": decision_week,
+@@ -1342,8 +1300,17 @@
+         },
+         "singleGame": single_game,
+         "provenance": weekly_provenance,
++        "resolverVersion": final_resolution.RESOLVER_VERSION,
++        "responseSemantics": dict(final_resolution.AS_OF_SEMANTICS),
++        "decisionEvidence": final_resolution.decision_evidence_summary(decision),
++        "outcomeEvidenceSummary": final_resolution.scoring_evidence_summary(
++            game_results),
++        "scoringEvidenceSummary": final_resolution.scoring_evidence_summary(
++            game_results),
+         "scheduleVerification": {
+             "resolver": resolver_name,
++            "resolverVersion": final_resolution.RESOLVER_VERSION,
++            "asOfSemantics": dict(final_resolution.AS_OF_SEMANTICS),
+             "task5ResolverIntegrated": True,
+             "pendingVerification": bool(reschedule_ids or boundary_ids or identity_ids),
+             "rescheduleGameIds": sorted(set(reschedule_ids)),
+@@ -1386,6 +1353,7 @@
+     # forecastIssuedAt) for decisions whose latest result is pending.
+     _snapshot_for_decision(db, decision)
+     now_iso = _stamp(now)
++    final_resolution.validate_finalization_cutoff(db, decision, now_iso)
+     resolver_is_default = resolver is None
+     resolve = resolver or resolve_game_final
+     resolver_name = getattr(resolve, "__name__", type(resolve).__name__)
+@@ -1594,6 +1562,14 @@
+                 "source": resolved.get("source"),
+                 "appearanceStatus": resolved.get("appearanceStatus"),
+                 "appearanceDate": appearance_date,
++                "resultState": resolved.get("resultState"),
++                "scoringStatus": resolved.get("scoringStatus"),
++                "gradeAvailability": resolved.get("gradeAvailability"),
++                "outcomeAuthoritative": resolved.get("outcomeAuthoritative"),
++                "appearanceResolutionStatus": resolved.get(
++                    "appearanceResolutionStatus"),
++                "appearanceKnownFrom": resolved.get("appearanceKnownFrom"),
++                "observationPending": resolved.get("observationPending"),
+             },
+             "schedule": schedule_prov,
+             "timing": {
+@@ -1686,9 +1662,61 @@
+             "weeklyEligibilityEvidence": (auth_evidence if auth_evidence is not None
+                                           else resolved.get("weeklyEligibilityEvidence")),
+             "provenance": provenance,
++            "resolverVersion": (resolved.get("resolverVersion")
++                                or final_resolution.RESOLVER_VERSION),
++            "resultState": resolved.get("resultState") or (
++                "verified_played" if status == "played" else
++                "verified_dnp" if status == "dnp" else "missing_final"),
++            "outcomeEvidence": resolved.get("outcomeEvidence"),
++            "scoringEvidence": (resolved.get("scoringEvidence")
++                                or resolved.get("outcomeEvidence")),
++            "scoringStatus": resolved.get("scoringStatus"),
++            "scoringReason": resolved.get("scoringReason"),
++            "gradeAvailability": resolved.get("gradeAvailability"),
++            "gradeStatus": resolved.get("gradeStatus"),
++            "outcomeAuthoritative": (
++                resolved.get("outcomeAuthoritative")
++                if resolved.get("outcomeAuthoritative") is not None else True),
++            "authoritative": bool(resolved.get(
++                "authoritative",
++                resolved.get("outcomeAuthoritative", True))),
++            "authoritativeFpts": resolved.get("authoritativeFpts", realized_fpts),
++            "provisionalFpts": resolved.get("provisionalFpts"),
++            "computedFpts": resolved.get("computedFpts"),
++            "scoringError": (resolved.get("scoringError")
++                             or resolved.get("scoringReason")),
++            "appearancePresent": bool(resolved.get(
++                "appearancePresent", status != "unknown")),
++            "appearanceResolutionStatus": resolved.get(
++                "appearanceResolutionStatus"),
++            "appearanceResolutionReason": resolved.get(
++                "appearanceResolutionReason"),
++            "appearanceKnownFrom": resolved.get("appearanceKnownFrom"),
++            "appearanceKnownUntil": resolved.get("appearanceKnownUntil"),
++            "appearanceRevisionId": resolved.get("appearanceRevisionId"),
++            "appearanceBodySha256": resolved.get("appearanceBodySha256"),
++            "appearanceSource": resolved.get("appearanceSource"),
++            "appearanceVerified": resolved.get("appearanceVerified"),
++            "observationPending": bool(resolved.get(
++                "observationPending", status == "unknown")),
++            "verifiedCompletion": resolved.get("verifiedCompletion"),
++            "completionPending": bool(resolved.get("completionPending", False)),
++            "finalRevision": resolved.get("finalRevision"),
++            "dateChanged": bool(resolved.get("dateChanged", False)),
++            "weekChanged": bool(resolved.get("weekChanged", False)),
++            "tipoffChanged": bool(resolved.get("tipoffChanged", False)),
++            "sameWeekVerifiedMove": bool(resolved.get(
++                "sameWeekVerifiedMove", False)),
++            "crossWeekVerifiedMove": bool(resolved.get(
++                "crossWeekVerifiedMove", False)),
++            "moveVerified": resolved.get("moveVerified"),
++            "ambiguousEligibility": bool(resolved.get(
++                "ambiguousEligibility", False)),
+             "_rawBeat": resolved.get("beat", beat),
+-            "_rawRealized": resolved.get("realizedRawFpts",
+-                                        resolved.get("realizedFpts")),
++            "_rawRealized": (resolved.get("realizedRawFpts",
++                                          resolved.get("realizedFpts"))
++                             if resolved.get("outcomeAuthoritative") is not False
++                             else None),
+         }
+         if entry["realizedFpts"] is not None:
+             entry["realizedFpts"] = round(float(entry["realizedFpts"]), 4)
+@@ -1699,13 +1727,21 @@
+         resolver_is_default=resolver_is_default,
+     )
+     latest = _latest_result(db, decision["decisionId"])
+-    if latest is not None and _canonical_result(latest) == _canonical_result(payload):
++    evidence_fields = {
++        "decisionEvidence": payload.get("decisionEvidence"),
++        "resolverVersion": payload.get("resolverVersion"),
++    }
++    if latest is not None and _results_equivalent(latest, payload):
+         output = {
+             **latest,
++            **{key: payload.get(key)
++               for key in final_resolution.ADDITIVE_RESULT_KEYS
++               if key in payload},
+             "decisionId": decision["decisionId"],
+             "appended": False,
+             "changed": False,
+             "decision": decision,
++            **evidence_fields,
+         }
+         return output
+     recorded_at = _next_result_stamp(db, decision["decisionId"], now=now)
+@@ -1723,6 +1759,7 @@
+         "appended": True,
+         "changed": True,
+         "decision": decision,
++        **evidence_fields,
+     }
+ 
+ 
+@@ -1797,6 +1834,8 @@
+     resolution_reason_counts = defaultdict(int)
+     single_observations = []
+     weekly_observations = []
++    scoring_status_counts = defaultdict(int)
++    outcome_state_counts = defaultdict(int)
+     for item in decisions:
+         eligibility_sources[item["eligibilitySource"]] += 1
+         score_sources[item["scoreSource"]] += 1
+@@ -1827,6 +1866,10 @@
+             resolution_reason = game.get("resolutionReason")
+             if resolution_reason:
+                 resolution_reason_counts[resolution_reason] += 1
++            if game.get("scoringStatus"):
++                scoring_status_counts[game["scoringStatus"]] += 1
++            if game.get("resultState"):
++                outcome_state_counts[game["resultState"]] += 1
+         if status == "graded":
+             weekly = latest.get("weekly") or {}
+             predicted = weekly.get("pBeatsScoreIfPlaysSelectedGames")
+@@ -1904,6 +1947,8 @@
+         },
+         "singleGame": _beat_metrics(single_observations),
+         "weekly": _beat_metrics(weekly_observations),
++        "scoringStatusCounts": dict(sorted(scoring_status_counts.items())),
++        "outcomeStateCounts": dict(sorted(outcome_state_counts.items())),
+         "rule": RULE,
+         "tieRule": TIE_RULE,
+         "scope": (
+@@ -1947,7 +1992,22 @@
+     decisions = []
+     for row in db.execute(query, args):
+         decision = _decision_dict(row)
+-        history = _result_history(db, decision["decisionId"])
++        decision_evidence = final_resolution.decision_evidence_summary(decision)
++        history = []
++        for result in _result_history(db, decision["decisionId"]):
++            result_view = dict(result) if isinstance(result, dict) else result
++            if isinstance(result_view, dict):
++                result_view.setdefault("decisionEvidence", decision_evidence)
++                result_view.setdefault(
++                    "outcomeEvidenceSummary",
++                    final_resolution.scoring_evidence_summary(
++                        result_view.get("games") or []))
++                result_view.setdefault(
++                    "scoringEvidenceSummary",
++                    result_view.get("outcomeEvidenceSummary"))
++                result_view.setdefault(
++                    "resolverVersion", final_resolution.RESOLVER_VERSION)
++            history.append(result_view)
+         decisions.append({
+             **decision,
+             "latestResult": history[-1] if history else None,
+--- /dev/null
++++ b/fantasy_projections/test_finalization_asof.py
+@@ -0,0 +1,940 @@
++"""A18b as-of finalization, corrected outcomes and append-only results.
++
++All databases are temporary synthetic fixtures; no synthetic records are
++imported into real evidence gates or the baseline/production database.
++"""
++import json
++import unittest
++from pathlib import Path
++from tempfile import TemporaryDirectory
++
++from . import final_resolution, form_replay as fr, lock_in, schedule, service
++from .service import _save_appearances, connect, pack
++from .test_form import make_row
++from .test_projections import (
++    lock_game, lock_snapshot, lock_save_snapshot, schedule_test_game,
++    store_schedule_test_revision, store_test_boundaries,
++)
++from .result_evidence import scoring_config_evidence
++
++
++LEAGUE = "1"
++ROSTER = "7"
++
++
++def _played(game, day, player="p1", pts=25, *, status="played", minutes=30.0,
++            discipline_verified=None, team="DEN", extra=None):
++    row = {
++        "game": game, "player": player, "date": day, "team": team,
++        "status": status, "min": minutes, "pts": pts, "fgm": 8, "fga": 16,
++        "fg3m": 2, "fg3a": 5, "ftm": 5, "fta": 6, "oreb": 1, "dreb": 4,
++        "ast": 6, "stl": 1, "blk": 0, "tov": 2, "pf": 1, "tf": 0, "ff": 0,
++    }
++    if discipline_verified is not None:
++        row["disciplineVerified"] = discipline_verified
++    if extra:
++        row.update(extra)
++    return row
++
++
++def _dnp(game, day, player="p1", status="dnp"):
++    return {
++        "game": game, "player": player, "date": day, "team": "DEN",
++        "status": status, "min": 0,
++    }
++
++
++def _snapshot(stamp, games, *, player="p1", league=LEAGUE, roster=ROSTER,
++              weights=None, scoring="s1", model="m1"):
++    return lock_snapshot(
++        stamp, {player: games}, league=league, roster=roster,
++        weights=weights or {"pts": 1.0}, scoring=scoring, model=model)
++
++
++def _record(db, game_id, *, stamp="2026-12-10T10:00:00+00:00",
++            decision_at="2026-12-10T12:00:00+00:00", score=20.0, week=8,
++            day="2026-12-10", tipoff=None,
++            basis="assumes_playing", draws=(10, 30), player="p1",
++            league=LEAGUE, roster=ROSTER, weights=None, season=None,
++            eligibility="sleeper_verified", scoring="s1", now=None,
++            evidence_ids=None):
++    weights = weights or {"pts": 1.0}
++    if tipoff is None:
++        tipoff = f"{day}T23:00:00+00:00"
++    game = lock_game(
++        game_id, week=week, day=day, tipoff=tipoff, draws=draws,
++        basis=basis, issued_at=stamp)
++    snapshot = _snapshot(
++        stamp, [game], player=player, league=league, roster=roster,
++        weights=weights, scoring=scoring)
++    existing = db.execute(
++        "SELECT 1 FROM snapshots WHERE league=? AND roster=? AND issued=?",
++        (league, roster, stamp)).fetchone()
++    if existing is None:
++        lock_save_snapshot(db, stamp, snapshot, league=league, roster=roster)
++    kwargs = {}
++    if now is not None:
++        kwargs["now"] = now
++    if season is not None:
++        kwargs["season"] = season
++    if evidence_ids:
++        kwargs["evidence_ids"] = evidence_ids
++    return lock_in.record(
++        db, league=league, roster=roster, player=player, week=week,
++        decision_at=decision_at, score_to_beat=score,
++        game_ids=game_id, forecast_issued_at=stamp,
++        eligibility_source=eligibility, **kwargs)
++
++
++def _store_schedule(db, game_id, *, known_from, day="2026-12-10", week=8,
++                    tipoff=None, verified=None,
++                    rescheduled=False, source="sleeper_matchup_calendar",
++                    extra=None):
++    if tipoff is None:
++        tipoff = f"{day}T23:00:00+00:00"
++    game = schedule_test_game(
++        game_id, date=day, tipoff=tipoff, week=week, verified=verified,
++        rescheduled=rescheduled)
++    if extra:
++        game.update(extra)
++    store_schedule_test_revision(
++        db, [game], known_from, source=source)
++    return game
++
++
++class AsOfFinalizationTest(unittest.TestCase):
++    def test_resolve_and_finalize_as_of_before_tipoff_and_final_known_from(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "asof-tipoff.db")
++            try:
++                _store_schedule(
++                    db, "0022600901", known_from="2026-12-09T00:00:00+00:00")
++                decision = _record(db, "0022600901")
++                _save_appearances(
++                    db, [_played("0022600901", "2026-12-10", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                game_input = decision["gameInputs"][0]
++                # Explicit resolve as of before tipoff: final observed Dec 12
++                # must not leak into a Dec 10 13:00 grade.
++                resolved = lock_in.resolve_game_final(
++                    db, decision, game_input, "2026-12-10T13:00:00+00:00")
++                self.assertEqual(resolved["status"], "unknown")
++                self.assertIsNone(resolved["played"])
++                self.assertIsNone(resolved["realizedFpts"])
++                self.assertIsNone(resolved["beat"])
++                self.assertFalse(resolved["appearancePresent"])
++                self.assertEqual(resolved["resultState"], "missing_final")
++                self.assertEqual(resolved["gradeAvailability"],
++                                 "pending_missing_final")
++                self.assertTrue(resolved["observationPending"])
++                self.assertIn(resolved["appearanceResolutionStatus"],
++                              {"future_unknown", "missing"})
++                # Parallel replay resolver shares the same cutoff.
++                replay = fr.replay_resolve_game_final(
++                    db, decision, game_input, "2026-12-10T13:00:00+00:00")
++                self.assertEqual(replay["status"], "unknown")
++                self.assertIsNone(replay["realizedFpts"])
++                self.assertFalse(replay["appearancePresent"])
++                # Finalization as of before tipoff is pending (appended).
++                pending = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-10T13:00:00+00:00")
++                self.assertTrue(pending["appended"])
++                self.assertEqual(pending["gradeStatus"], "pending")
++                self.assertEqual(pending["reason"], "pending_final")
++                self.assertIsNone(pending["beat"])
++                self.assertEqual(pending["games"][0]["resultState"],
++                                 "missing_final")
++                self.assertEqual(pending["resolverVersion"],
++                                 final_resolution.RESOLVER_VERSION)
++                replay_payload = fr.grade_decision(
++                    db, decision, now="2026-12-10T13:00:00+00:00")
++                self.assertEqual(replay_payload["gradeStatus"], "pending")
++                self.assertEqual(replay_payload["reason"], "pending_final")
++                # Before the final's known-from (Dec 12 06:00): pending.
++                before_known = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-12T05:59:59+00:00")
++                self.assertFalse(before_known["appended"])
++                self.assertEqual(before_known["gradeStatus"], "pending")
++                # At/after the final's known-from: played, 25 points, winning.
++                graded = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-12T06:00:00+00:00")
++                self.assertTrue(graded["appended"])
++                self.assertEqual(graded["gradeStatus"], "graded")
++                self.assertEqual(graded["reason"], "graded")
++                self.assertEqual(graded["games"][0]["status"], "played")
++                self.assertEqual(graded["games"][0]["realizedFpts"], 25.0)
++                self.assertTrue(graded["games"][0]["beat"])
++                self.assertTrue(graded["beat"])
++                self.assertEqual(graded["games"][0]["scoringStatus"],
++                                 "verified_complete")
++                self.assertEqual(graded["games"][0]["gradeAvailability"],
++                                 "authoritative")
++                self.assertTrue(graded["games"][0]["outcomeAuthoritative"])
++                self.assertEqual(
++                    graded["games"][0]["appearanceKnownFrom"],
++                    "2026-12-12T06:00:00+00:00")
++                replay_graded = fr.grade_decision(
++                    db, decision, now="2026-12-12T12:00:00+00:00")
++                self.assertEqual(replay_graded["gradeStatus"], "graded")
++                self.assertEqual(replay_graded["weekly"]["realizedBestFpts"],
++                                 25.0)
++                self.assertTrue(replay_graded["beat"])
++            finally:
++                db.close()
++
++    def test_correction_earlier_revision_then_later_append_only_grade(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "corrected.db")
++            try:
++                _store_schedule(
++                    db, "0022600902", known_from="2026-12-09T00:00:00+00:00")
++                decision = _record(db, "0022600902")
++                # Initial final observed Dec 12: 20 points (strict tie, not a beat).
++                _save_appearances(
++                    db, [_played("0022600902", "2026-12-10", pts=20)],
++                    "2026-12-12T06:00:00+00:00")
++                before = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-11T00:00:00+00:00")
++                self.assertEqual(before["gradeStatus"], "pending")
++                self.assertEqual(before["reason"], "pending_final")
++                early = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-12T12:00:00+00:00")
++                self.assertEqual(early["gradeStatus"], "graded")
++                self.assertEqual(early["games"][0]["realizedFpts"], 20.0)
++                self.assertFalse(early["beat"])
++                self.assertEqual(early["games"][0]["appearanceKnownFrom"],
++                                 "2026-12-12T06:00:00+00:00")
++                # Later box-score correction observed Dec 13: 25 points.
++                _save_appearances(
++                    db, [_played("0022600902", "2026-12-10", pts=25)],
++                    "2026-12-13T06:00:00+00:00")
++                # Simulating the earlier Dec 12 grade still selects the prior
++                # revision, never the Dec 13 correction bytes.
++                earlier_read = fr.grade_decision(
++                    db, decision, now="2026-12-12T12:00:00+00:00")
++                self.assertEqual(earlier_read["gradeStatus"], "graded")
++                self.assertEqual(earlier_read["games"][0]["realizedFpts"], 20.0)
++                self.assertFalse(earlier_read["beat"])
++                self.assertEqual(
++                    earlier_read["games"][0]["appearanceKnownFrom"],
++                    "2026-12-12T06:00:00+00:00")
++                earlier_df = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-12T12:00:00+00:00")
++                self.assertFalse(earlier_df["appended"])
++                self.assertEqual(earlier_df["games"][0]["realizedFpts"], 20.0)
++                # At/after correction availability, the corrected grade is
++                # appended as a new result; originals stay immutable.
++                corrected = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-13T12:00:00+00:00")
++                self.assertTrue(corrected["appended"])
++                self.assertEqual(corrected["gradeStatus"], "graded")
++                self.assertEqual(corrected["games"][0]["realizedFpts"], 25.0)
++                self.assertTrue(corrected["beat"])
++                self.assertEqual(corrected["games"][0]["appearanceKnownFrom"],
++                                 "2026-12-13T06:00:00+00:00")
++                # Repeat finalization is idempotent and appends nothing.
++                repeat = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-14T00:00:00+00:00")
++                self.assertFalse(repeat["appended"])
++                self.assertEqual(repeat["games"][0]["realizedFpts"], 25.0)
++                listed = lock_in.list_decisions(
++                    db, league=LEAGUE, roster=ROSTER,
++                    decision_id=decision["decisionId"])
++                item = listed["decisions"][0]
++                self.assertEqual(
++                    [(history["gradeStatus"], history["reason"],
++                      history["games"][0]["realizedFpts"])
++                     for history in item["results"]],
++                    [("pending", "pending_final", None),
++                     ("graded", "graded", 20.0),
++                     ("graded", "graded", 25.0)])
++                # Original decision row and both appearance revisions survive.
++                self.assertEqual(
++                    db.execute(
++                        "SELECT COUNT(*) FROM appearance_revisions "
++                        "WHERE game=? AND player=?", ("0022600902", "p1")
++                    ).fetchone()[0], 1)
++                self.assertEqual(item["decisionId"], decision["decisionId"])
++                self.assertEqual(item["odds"], decision["odds"])
++                self.assertEqual(item["recordedAt"], decision["recordedAt"])
++            finally:
++                db.close()
++
++    def test_future_decisions_and_evidence_are_rejected(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "future.db")
++            try:
++                game = lock_game(
++                    "0022600903", week=8, day="2026-12-10",
++                    tipoff="2026-12-10T23:00:00+00:00", issued_at="2026-12-10T10:00:00+00:00")
++                lock_save_snapshot(db, "2026-12-10T10:00:00+00:00", _snapshot(
++                    "2026-12-10T10:00:00+00:00", [game]))
++                # Claimed decision after actual record time is rejected.
++                with self.assertRaises(lock_in.DecisionEvidenceError) as caught:
++                    lock_in.record(
++                        db, league=LEAGUE, roster=ROSTER, player="p1", week=8,
++                        decision_at="2026-12-10T13:00:00+00:00",
++                        score_to_beat=20, game_ids="0022600903",
++                        forecast_issued_at="2026-12-10T10:00:00+00:00",
++                        now="2026-12-10T12:00:00+00:00")
++                self.assertEqual(caught.exception.code, "CLAIMED_DECISION_AFTER_RECORD")
++                # Future-observed evidence import is rejected.
++                with self.assertRaises(lock_in.DecisionEvidenceError) as caught:
++                    lock_in.import_evidence(db, {
++                        "source": "sleeper_verified",
++                        "sourceEvidenceId": "future-fixture-1",
++                        "observedAt": "2026-12-10T14:00:00+00:00",
++                        "decisionAt": "2026-12-10T12:00:00+00:00",
++                        "leagueId": LEAGUE, "rosterId": ROSTER, "season": "2026",
++                        "week": 8, "playerId": "p1", "gameIds": ["0022600903"],
++                        "scoreToBeat": 20, "action": "lock",
++                    }, now="2026-12-10T12:00:00+00:00")
++                self.assertEqual(caught.exception.code, "EVIDENCE_OBSERVED_IN_FUTURE")
++                decision = _record(
++                    db, "0022600903", now="2026-12-11T00:00:00+00:00")
++                # Finalization before the claimed decision is rejected for both
++                # live and replay paths.
++                with self.assertRaises(ValueError) as caught:
++                    lock_in.finalize(
++                        db, decision["decisionId"],
++                        now="2026-12-10T11:00:00+00:00")
++                self.assertEqual(caught.exception.code, "FINALIZATION_BEFORE_DECISION")
++                with self.assertRaises(ValueError) as caught:
++                    fr.grade_decision(
++                        db, decision, now="2026-12-10T11:00:00+00:00")
++                self.assertEqual(caught.exception.code, "FINALIZATION_BEFORE_DECISION")
++                # Evidence observed after the finalization cutoff is rejected.
++                evidence = lock_in.import_evidence(db, {
++                    "source": "sleeper_verified",
++                    "sourceEvidenceId": "fixture-observation-1",
++                    "observedAt": "2026-12-10T23:30:00+00:00",
++                    "decisionAt": "2026-12-10T12:00:00+00:00",
++                    "leagueId": LEAGUE, "rosterId": ROSTER, "season": "2026",
++                    "week": 8, "playerId": "p1", "gameIds": ["0022600903"],
++                    "scoreToBeat": 20, "action": "unknown",
++                    "detail": {"fixture": True},
++                }, now="2026-12-11T00:30:00+00:00")
++                attached = lock_in.attach_evidence(
++                    db, decision["decisionId"],
++                    evidence_ids=[evidence["evidenceId"]],
++                    now="2026-12-11T01:00:00+00:00")
++                self.assertEqual(attached["evidenceRevision"], 2)
++                with self.assertRaises(ValueError) as caught:
++                    lock_in.finalize(
++                        db, decision["decisionId"],
++                        now="2026-12-10T13:00:00+00:00")
++                self.assertEqual(
++                    caught.exception.code,
++                    "FINALIZATION_BEFORE_EVIDENCE_OBSERVATION")
++                with self.assertRaises(ValueError) as caught:
++                    fr.grade_decision(
++                        db, attached, now="2026-12-10T13:00:00+00:00")
++                self.assertEqual(
++                    caught.exception.code,
++                    "FINALIZATION_BEFORE_EVIDENCE_OBSERVATION")
++                # At/after the evidence observation time finalization works as
++                # retrospective evidence (no final observed yet -> pending).
++                later = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-11T02:00:00+00:00")
++                self.assertEqual(later["gradeStatus"], "pending")
++                self.assertEqual(later["decisionEvidence"]["evidenceClass"],
++                                 "independently_verified_retrospective")
++                self.assertTrue(later["decisionEvidence"]["authoritativeVerified"])
++            finally:
++                db.close()
++
++    def test_schedule_as_of_cross_week_reschedule_and_verified_completion(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "schedule-asof.db")
++            try:
++                game_id = "0022600904"
++                store_test_boundaries(db)
++                # Revision 1 known Dec 9: week 8, Dec 10.
++                _store_schedule(
++                    db, game_id, known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-10", week=8,
++                    tipoff="2026-12-10T23:00:00+00:00")
++                # Revision 2 known Dec 13: verified cross-week reschedule to
++                # week 9, Dec 12.
++                _store_schedule(
++                    db, game_id, known_from="2026-12-13T00:00:00+00:00",
++                    day="2026-12-12", week=9,
++                    tipoff="2026-12-12T22:00:00+00:00",
++                    verified="2026-12-12T22:05:00+00:00",
++                    rescheduled=True, source="nba_official_record")
++                store_test_boundaries(
++                    db, known_from="2026-12-13T00:00:00+00:00", rows=[
++                        {"week": 8, "startAt": "2026-12-07T00:00:00Z",
++                         "endAt": "2026-12-12T00:00:00Z", "verified": True},
++                        {"week": 9, "startAt": "2026-12-12T00:00:00Z",
++                         "endAt": "2026-12-21T00:00:00Z", "verified": True},
++                    ])
++                decision = _record(
++                    db, game_id, day="2026-12-10",
++                    tipoff="2026-12-10T23:00:00+00:00")
++                _save_appearances(
++                    db, [_played(game_id, "2026-12-10", pts=25)],
++                    "2026-12-11T01:00:00+00:00")
++                _save_appearances(
++                    db, [_played(game_id, "2026-12-12", pts=25)],
++                    "2026-12-13T01:00:00+00:00")
++                saved = {"date": "2026-12-10", "week": 8,
++                         "tipoff": "2026-12-10T23:00:00+00:00"}
++                before = schedule.resolve_game(
++                    db, LEAGUE, game_id, saved=saved, actual=True,
++                    as_of="2026-12-11T12:00:00+00:00")
++                self.assertEqual(before["resolvedDate"], "2026-12-10")
++                self.assertEqual(before["resolvedWeek"], 8)
++                self.assertEqual(before["revisionSource"],
++                                 "sleeper_matchup_calendar")
++                after = schedule.resolve_game(
++                    db, LEAGUE, game_id, saved=saved, actual=True,
++                    as_of="2026-12-14T12:00:00+00:00")
++                self.assertEqual(after["resolvedDate"], "2026-12-12")
++                self.assertEqual(after["resolvedWeek"], 9)
++                self.assertEqual(after["revisionSource"], "nba_official_record")
++                # As of Dec 11 12:00 (before revision 2 was known) the Dec 10
++                # final is visible and grades in the original week.
++                early = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-11T12:00:00+00:00")
++                self.assertEqual(early["gradeStatus"], "graded")
++                self.assertEqual(early["games"][0]["resolvedDate"], "2026-12-10")
++                self.assertEqual(early["games"][0]["resolvedWeek"], 8)
++                self.assertEqual(early["games"][0]["realizedFpts"], 25.0)
++                # As of Dec 14 the verified cross-week move is observable:
++                # weekly result excluded, single game graded from the moved final.
++                moved = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-14T12:00:00+00:00")
++                self.assertTrue(moved["appended"])
++                self.assertEqual(moved["gradeStatus"], "excluded")
++                self.assertEqual(moved["reason"], "moved_outside_decision_week")
++                self.assertEqual(moved["games"][0]["resolvedWeek"], 9)
++                self.assertEqual(moved["singleGame"][0]["gradeStatus"], "graded")
++                replay_moved = fr.grade_decision(
++                    db, decision, now="2026-12-14T12:00:00+00:00")
++                self.assertEqual(replay_moved["gradeStatus"], "excluded")
++                self.assertEqual(replay_moved["reason"],
++                                 "cross_week_move_excluded")
++                self.assertEqual(moved["decision"]["week"], 8)
++                self.assertEqual(moved["decision"]["gameIds"], [game_id])
++            finally:
++                db.close()
++
++    def test_same_week_reschedule_pending_until_verified_revision_known(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "same-week.db")
++            try:
++                game_id = "0022600906"
++                store_test_boundaries(db)
++                _store_schedule(
++                    db, game_id, known_from="2026-12-08T00:00:00+00:00",
++                    day="2026-12-10", week=8,
++                    tipoff="2026-12-11T22:00:00+00:00", rescheduled=True)
++                _store_schedule(
++                    db, game_id, known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-12", week=8,
++                    tipoff="2026-12-12T22:00:00+00:00", rescheduled=True)
++                decision = _record(
++                    db, game_id, day="2026-12-10",
++                    tipoff="2026-12-11T22:00:00+00:00")
++                _save_appearances(
++                    db, [_played(game_id, "2026-12-12", pts=25)],
++                    "2026-12-13T00:00:00+00:00")
++                # Official verified actual start not yet known at 00:30.
++                pending = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-13T00:30:00+00:00")
++                self.assertEqual(pending["gradeStatus"], "pending")
++                self.assertEqual(pending["reason"],
++                                 "reschedule_pending_verification")
++                replay_pending = fr.grade_decision(
++                    db, decision, now="2026-12-13T00:30:00+00:00")
++                self.assertEqual(replay_pending["gradeStatus"], "pending")
++                self.assertEqual(replay_pending["reason"],
++                                 "reschedule_pending_verification")
++                _store_schedule(
++                    db, game_id, known_from="2026-12-13T02:00:00+00:00",
++                    day="2026-12-12", week=8,
++                    tipoff="2026-12-12T22:00:00+00:00",
++                    verified="2026-12-12T22:05:00+00:00",
++                    rescheduled=True, source="nba_official_record")
++                graded = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-13T03:00:00+00:00")
++                self.assertTrue(graded["appended"])
++                self.assertEqual(graded["gradeStatus"], "graded")
++                self.assertEqual(graded["games"][0]["realizedFpts"], 25.0)
++                replay_graded = fr.grade_decision(
++                    db, decision, now="2026-12-13T03:00:00+00:00")
++                self.assertEqual(replay_graded["gradeStatus"], "graded")
++                self.assertTrue(replay_graded["games"][0]["sameWeekVerifiedMove"])
++            finally:
++                db.close()
++
++    def test_verified_completion_from_a14a_coverage_marks_pending(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "completion.db")
++            try:
++                game_id = "0022600905"
++                _store_schedule(
++                    db, game_id, known_from="2026-12-09T00:00:00+00:00")
++                decision = _record(db, game_id)
++                _save_appearances(
++                    db, [_played(game_id, "2026-12-10", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                # Minimal A14a coverage rows: final bytes existed at Dec 12 06,
++                # but verified completion is only observed at Dec 12 12.
++                db.execute(
++                    "CREATE TABLE final_game_coverage ("
++                    "game TEXT PRIMARY KEY, verified_final INTEGER, stale INTEGER, "
++                    "final_known_from TEXT, final_observed_at TEXT, final_source TEXT, "
++                    "final_revision TEXT, coverage_status TEXT)")
++                db.execute(
++                    "CREATE TABLE final_player_coverage ("
++                    "game TEXT, player TEXT, available INTEGER, "
++                    "status_canonical TEXT, result_state TEXT, box_complete INTEGER, "
++                    "PRIMARY KEY(game, player))")
++                db.execute(
++                    "INSERT INTO final_game_coverage VALUES (?,?,?,?,?,?,?,?)",
++                    (game_id, 1, 0, "2026-12-12T12:00:00+00:00",
++                     "2026-12-12T12:00:00+00:00", "nba_final_box",
++                     "nba_final_box:fixture", "complete"))
++                db.execute(
++                    "INSERT INTO final_player_coverage VALUES (?,?,?,?,?,?)",
++                    (game_id, "p1", 1, "played", "verified_played", 1))
++                db.commit()
++                pending = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-12T10:00:00+00:00")
++                self.assertEqual(pending["gradeStatus"], "pending")
++                self.assertEqual(pending["reason"], "pending_final")
++                self.assertTrue(pending["games"][0]["completionPending"])
++                self.assertTrue(
++                    pending["games"][0]["verifiedCompletion"]["blocksScoring"])
++                resolved = lock_in.resolve_game_final(
++                    db, decision, decision["gameInputs"][0],
++                    "2026-12-12T10:00:00+00:00")
++                self.assertEqual(resolved["status"], "unknown")
++                self.assertFalse(resolved["appearancePresent"])
++                graded = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-12T13:00:00+00:00")
++                self.assertEqual(graded["gradeStatus"], "graded")
++                self.assertTrue(graded["games"][0]["verifiedCompletion"]
++                                ["verifiedFinal"])
++                self.assertEqual(graded["games"][0]["realizedFpts"], 25.0)
++            finally:
++                db.close()
++
++class CorrectedEligibilityAndScoringTest(unittest.TestCase):
++    def test_official_zero_and_verified_dnp_never_scored_as_played(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "dnp-zero.db")
++            try:
++                _store_schedule(
++                    db, "0022600910", known_from="2026-12-09T00:00:00+00:00")
++                # Official status-zero forecast only: excluded no selected games
++                # even before any final row exists (never fabricated opportunity).
++                zero = _record(
++                    db, "0022600910", score=-5, basis="official_status_zero",
++                    draws=None)
++                self.assertEqual(zero["odds"]["selectedGameIds"], [])
++                zero_result = lock_in.finalize(
++                    db, zero["decisionId"], now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(zero_result["gradeStatus"], "excluded")
++                self.assertEqual(zero_result["reason"], "no_selected_games")
++                self.assertIsNone(zero_result["beat"])
++                # Verified DNP (Out) is excluded nonappearance, never zero points.
++                dnp_decision = _record(
++                    db, "0022600911",
++                    stamp="2026-12-10T10:01:00+00:00",
++                    decision_at="2026-12-10T12:01:00+00:00",
++                    day="2026-12-11")
++                _store_schedule(
++                    db, "0022600911", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                _save_appearances(
++                    db, [_dnp("0022600911", "2026-12-11", status="OUT")],
++                    "2026-12-12T06:00:00+00:00")
++                dnp = lock_in.finalize(
++                    db, dnp_decision["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(dnp["gradeStatus"], "excluded")
++                self.assertEqual(dnp["reason"], "non_appearance")
++                self.assertEqual(dnp["games"][0]["status"], "dnp")
++                self.assertEqual(dnp["games"][0]["resultState"], "verified_dnp")
++                self.assertEqual(dnp["games"][0]["gradeAvailability"],
++                                 "excluded_verified_nonappearance")
++                self.assertIsNone(dnp["games"][0]["realizedFpts"])
++                self.assertIsNone(dnp["beat"])
++                # Played status with zero minutes is corrupt pending, not DNP.
++                bad = _record(
++                    db, "0022600912",
++                    stamp="2026-12-10T10:02:00+00:00",
++                    decision_at="2026-12-10T12:02:00+00:00",
++                    day="2026-12-11")
++                _store_schedule(
++                    db, "0022600912", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                _save_appearances(
++                    db, [_played("0022600912", "2026-12-11", pts=25,
++                                 minutes=0.0)],
++                    "2026-12-12T06:00:00+00:00")
++                corrupt = lock_in.finalize(
++                    db, bad["decisionId"], now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(corrupt["gradeStatus"], "pending")
++                self.assertEqual(corrupt["games"][0]["resultState"],
++                                 "corrupt_contradictory")
++                self.assertNotEqual(corrupt["reason"], "non_appearance")
++            finally:
++                db.close()
++
++    def test_unverified_discipline_is_provisional_not_authoritative(self):
++        weights = {"pts": 0.5, "ast": 0.75, "tf": -0.5, "ff": -1.0}
++        expected = scoring_config_evidence(weights)
++        self.assertTrue(expected["disciplineRequired"])
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "discipline.db")
++            try:
++                _store_schedule(
++                    db, "0022600920", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                # Unverified discipline: box-line value is provisional only.
++                decision = _record(
++                    db, "0022600920", weights=weights, day="2026-12-11",
++                    tipoff="2026-12-11T23:00:00+00:00",
++                    decision_at="2026-12-10T12:00:00+00:00")
++                _save_appearances(
++                    db, [_played("0022600920", "2026-12-11", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                provisional = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(provisional["gradeStatus"], "pending")
++                self.assertEqual(provisional["reason"], "scoring_provisional")
++                self.assertFalse(provisional["weekly"]["graded"])
++                self.assertIsNone(provisional["beat"])
++                game = provisional["games"][0]
++                self.assertEqual(game["resultState"], "verified_played")
++                self.assertEqual(game["scoringStatus"],
++                                 "provisional_unverified_discipline")
++                self.assertEqual(game["gradeAvailability"],
++                                 "provisional_summary_only")
++                self.assertFalse(game["outcomeAuthoritative"])
++                self.assertIsNone(game["authoritativeFpts"])
++                self.assertIsNone(game["realizedFpts"])
++                self.assertIsNotNone(game["provisionalFpts"])
++                self.assertAlmostEqual(game["provisionalFpts"],
++                                       0.5 * 25 + 0.75 * 6)
++                self.assertEqual(provisional["singleGame"][0]["gradeStatus"],
++                                 "pending")
++                self.assertFalse(provisional["singleGame"][0]["graded"])
++                replay = fr.grade_decision(
++                    db, decision, now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(replay["gradeStatus"], "pending")
++                self.assertEqual(replay["reason"], "scoring_provisional")
++                self.assertIsNone(replay["beat"])
++                self.assertEqual(replay["games"][0]["scoringStatus"],
++                                 "provisional_unverified_discipline")
++                # Verified discipline becomes authoritative; appends new result.
++                correction = _record(
++                    db, "0022600921", weights=weights, day="2026-12-11",
++                    tipoff="2026-12-11T23:00:00+00:00",
++                    stamp="2026-12-10T10:05:00+00:00",
++                    decision_at="2026-12-10T12:05:00+00:00", score=10)
++                _store_schedule(
++                    db, "0022600921", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                _save_appearances(
++                    db, [_played("0022600921", "2026-12-11", pts=25,
++                                 discipline_verified=True)],
++                    "2026-12-12T06:00:00+00:00")
++                verified = lock_in.finalize(
++                    db, correction["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(verified["gradeStatus"], "graded")
++                self.assertEqual(verified["games"][0]["scoringStatus"],
++                                 "verified_complete")
++                self.assertTrue(verified["games"][0]["outcomeAuthoritative"])
++                self.assertAlmostEqual(verified["games"][0]["realizedFpts"],
++                                       0.5 * 25 + 0.75 * 6)
++                self.assertTrue(verified["beat"])
++                # Zero discipline weights require no disciplineVerified flag.
++                zero_weights = {"pts": 0.5, "ast": 0.75, "tf": 0.0, "ff": 0.0}
++                zero_decision = _record(
++                    db, "0022600922", weights=zero_weights, day="2026-12-11",
++                    tipoff="2026-12-11T23:00:00+00:00",
++                    stamp="2026-12-10T10:06:00+00:00",
++                    decision_at="2026-12-10T12:06:00+00:00", score=10)
++                _store_schedule(
++                    db, "0022600922", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                _save_appearances(
++                    db, [_played("0022600922", "2026-12-11", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                zero_result = lock_in.finalize(
++                    db, zero_decision["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(zero_result["gradeStatus"], "graded")
++                self.assertEqual(zero_result["games"][0]["scoringStatus"],
++                                 "verified_complete")
++                # Unsupported/invalid scoring config is unavailable, not graded.
++                bad_weights = {"pts": 1.0, "not_a_rule": 1.0}
++                bad_decision = _record(
++                    db, "0022600923", weights=bad_weights, day="2026-12-11",
++                    tipoff="2026-12-11T23:00:00+00:00",
++                    stamp="2026-12-10T10:07:00+00:00",
++                    decision_at="2026-12-10T12:07:00+00:00", score=10)
++                _store_schedule(
++                    db, "0022600923", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                _save_appearances(
++                    db, [_played("0022600923", "2026-12-11", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                unavailable = lock_in.finalize(
++                    db, bad_decision["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(unavailable["gradeStatus"], "pending")
++                self.assertEqual(unavailable["reason"], "scoring_unavailable")
++                self.assertEqual(unavailable["games"][0]["scoringStatus"],
++                                 "unavailable_corrupt")
++                self.assertIsNone(unavailable["games"][0]["authoritativeFpts"])
++            finally:
++                db.close()
++
++
++class IdentityAndLegacyTest(unittest.TestCase):
++    def test_cross_league_roster_season_scoring_identity_isolated(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "identity.db")
++            try:
++                game_id = "0022600930"
++                _store_schedule(
++                    db, game_id, known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                # Same game/player/week in two leagues/rosters and two scoring
++                # configurations; snapshots and decisions stay isolated.
++                stamp = "2026-12-10T10:00:00+00:00"
++                for league, roster, weights in (
++                        ("1", "7", {"pts": 1.0}),
++                        ("2", "7", {"pts": 2.0}),
++                        ("1", "8", {"pts": 0.5})):
++                    lock_save_snapshot(
++                        db, stamp, _snapshot(
++                            stamp, [lock_game(
++                                game_id, week=8, day="2026-12-11",
++                                tipoff="2026-12-11T23:00:00+00:00",
++                                issued_at=stamp)],
++                            league=league, roster=roster, weights=weights),
++                        league=league, roster=roster)
++                first = lock_in.record(
++                    db, league="1", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00", score_to_beat=20,
++                    game_ids=game_id, forecast_issued_at=stamp,
++                    season="2026", eligibility_source="sleeper_verified")
++                other_league = lock_in.record(
++                    db, league="2", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00", score_to_beat=20,
++                    game_ids=game_id, forecast_issued_at=stamp,
++                    season="2026", eligibility_source="sleeper_verified")
++                other_roster = lock_in.record(
++                    db, league="1", roster="8", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00", score_to_beat=20,
++                    game_ids=game_id, forecast_issued_at=stamp,
++                    season="2026", eligibility_source="sleeper_verified")
++                other_season = lock_in.record(
++                    db, league="1", roster="7", player="p1", week=8,
++                    decision_at="2026-12-10T12:00:00+00:00", score_to_beat=20,
++                    game_ids=game_id, forecast_issued_at=stamp,
++                    season="2025", eligibility_source="sleeper_verified")
++                self.assertNotEqual(first["groupKey"], other_league["groupKey"])
++                self.assertNotEqual(first["groupKey"], other_roster["groupKey"])
++                self.assertNotEqual(first["groupKey"], other_season["groupKey"])
++                self.assertNotEqual(first["decisionId"],
++                                    other_season["decisionId"])
++                _save_appearances(
++                    db, [_played(game_id, "2026-12-11", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                r1 = lock_in.finalize(
++                    db, first["decisionId"], now="2026-12-13T00:00:00+00:00")
++                r2 = lock_in.finalize(
++                    db, other_league["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                r3 = lock_in.finalize(
++                    db, other_roster["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(r1["games"][0]["realizedFpts"], 25.0)
++                self.assertEqual(r2["games"][0]["realizedFpts"], 50.0)
++                self.assertEqual(r3["games"][0]["realizedFpts"], 12.5)
++                self.assertEqual(r1["leagueId"], "1")
++                self.assertEqual(r2["leagueId"], "2")
++                self.assertEqual(r3["rosterId"], "8")
++                listed = lock_in.list_decisions(db, league="2", roster="7")
++                self.assertEqual([item["decisionId"] for item in listed[
++                    "decisions"]], [other_league["decisionId"]])
++                listed_l1_r7 = lock_in.list_decisions(
++                    db, league="1", roster="7")
++                self.assertEqual(
++                    {item["decisionId"] for item in listed_l1_r7["decisions"]},
++                    {first["decisionId"], other_season["decisionId"]})
++            finally:
++                db.close()
++
++    def test_legacy_and_retrospective_decisions_readable_with_status_and_idempotent(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "legacy.db")
++            try:
++                _store_schedule(
++                    db, "0022600940", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                # Recorded retrospectively (local clock after relevant cutoff).
++                decision = _record(
++                    db, "0022600940", day="2026-12-11",
++                    tipoff="2026-12-11T23:00:00+00:00",
++                    now="2026-12-20T12:00:00+00:00")
++                _save_appearances(
++                    db, [_played("0022600940", "2026-12-11", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                first = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(first["gradeStatus"], "graded")
++                self.assertEqual(first["decisionEvidence"]["evidenceClass"],
++                                 "retrospective_local")
++                self.assertTrue(first["decisionEvidence"]["retrospective"])
++                self.assertTrue(first["decisionEvidence"]["selfReported"])
++                self.assertEqual(first["decisionEvidence"]["verificationStatus"],
++                                 "self_reported_unverified")
++                self.assertFalse(first["decisionEvidence"]["authoritativeVerified"])
++                # Simulate a pre-A18b stored result (no additive resolver keys)
++                # and confirm re-finalize remains idempotent and does not mutate
++                # the stored payload.
++                payload = json.loads(db.execute(
++                    "SELECT payload FROM lock_in_decision_results "
++                    "WHERE decision_id=?", (decision["decisionId"],)).fetchone()[0])
++                for key in final_resolution.ADDITIVE_RESULT_KEYS:
++                    payload.pop(key, None)
++                payload.pop("decisionEvidence", None)
++                for field in ("games", "singleGame"):
++                    for entry in payload.get(field) or []:
++                        for key in final_resolution.ADDITIVE_GAME_KEYS:
++                            entry.pop(key, None)
++                payload.get("flags", {}).pop("scoringProvisional", None)
++                payload.get("flags", {}).pop("scoringUnavailable", None)
++                payload.get("flags", {}).pop("scoringPending", None)
++                payload.get("flags", {}).pop("outcomeObservationPending", None)
++                payload.get("scheduleVerification", {}).pop(
++                    "resolverVersion", None)
++                payload.get("scheduleVerification", {}).pop(
++                    "asOfSemantics", None)
++                legacy_text = json.dumps(payload, sort_keys=True)
++                db.execute(
++                    "UPDATE lock_in_decision_results SET payload=? "
++                    "WHERE decision_id=?",
++                    (legacy_text, decision["decisionId"]))
++                db.commit()
++                repeat = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-14T00:00:00+00:00")
++                self.assertFalse(repeat["appended"])
++                stored_after = db.execute(
++                    "SELECT payload FROM lock_in_decision_results "
++                    "WHERE decision_id=?", (decision["decisionId"],)).fetchone()[0]
++                self.assertEqual(stored_after, legacy_text)
++                listed = lock_in.list_decisions(
++                    db, league=LEAGUE, roster=ROSTER,
++                    decision_id=decision["decisionId"])
++                item = listed["decisions"][0]
++                self.assertEqual(item["evidenceClass"], "retrospective_local")
++                self.assertTrue(item["latestResult"]["decisionEvidence"]
++                                ["retrospective"])
++                # A genuinely legacy row without evidence tables stays readable
++                # and gradeable as legacy_unverified.
++                legacy_id = "li_legacy_row_1"
++                row = db.execute(
++                    "SELECT " + ",".join(lock_in.DECISION_COLUMNS) +
++                    " FROM lock_in_decisions WHERE decision_id=?",
++                    (decision["decisionId"],)).fetchone()
++                values = list(row)
++                values[0] = legacy_id
++                db.execute(
++                    "INSERT INTO lock_in_decisions (" +
++                    ",".join(lock_in.DECISION_COLUMNS) + ") VALUES (" +
++                    ",".join("?" for _ in lock_in.DECISION_COLUMNS) + ")",
++                    tuple(values))
++                db.execute(
++                    "DELETE FROM lock_in_decision_evidence WHERE decision_id=?",
++                    (decision["decisionId"],))
++                db.commit()
++                legacy_listed = lock_in.list_decisions(
++                    db, league=LEAGUE, roster=ROSTER, decision_id=legacy_id)
++                legacy_item = legacy_listed["decisions"][0]
++                self.assertEqual(legacy_item["evidenceClass"],
++                                 "legacy_unverified")
++                self.assertEqual(legacy_item["timingClass"], "unknown_legacy")
++                legacy_result = lock_in.finalize(
++                    db, legacy_id, now="2026-12-14T00:00:00+00:00")
++                self.assertEqual(legacy_result["gradeStatus"], "graded")
++                self.assertTrue(legacy_result["decisionEvidence"]["legacy"])
++                self.assertEqual(
++                    legacy_result["decisionEvidence"]["evidenceClass"],
++                    "legacy_unverified")
++            finally:
++                db.close()
++
++    def test_normal_record_list_finalize_replay_and_no_real_gate_contamination(self):
++        with TemporaryDirectory() as tmp:
++            db = connect(Path(tmp) / "normal.db")
++            try:
++                _store_schedule(
++                    db, "0022600950", known_from="2026-12-09T00:00:00+00:00",
++                    day="2026-12-11")
++                decision = _record(
++                    db, "0022600950", day="2026-12-11",
++                    tipoff="2026-12-11T23:00:00+00:00",
++                    now="2026-12-10T12:00:00+00:00")
++                # A current final is visible to a real-clock finalize after the
++                # game; list and form_replay report the real saved row.
++                _save_appearances(
++                    db, [_played("0022600950", "2026-12-11", pts=25)],
++                    "2026-12-12T06:00:00+00:00")
++                result = lock_in.finalize(
++                    db, decision["decisionId"],
++                    now="2026-12-13T00:00:00+00:00")
++                self.assertEqual(result["gradeStatus"], "graded")
++                listed = lock_in.list_decisions(db, league=LEAGUE, roster=ROSTER)
++                self.assertEqual(listed["summary"]["gradeStatusCounts"]["graded"], 1)
++                self.assertEqual(listed["decisions"][0]["decisionId"],
++                                 decision["decisionId"])
++                report = fr.prospective_report(
++                    db, now="2026-12-13T00:00:00+00:00")
++                self.assertTrue(report["available"])
++                self.assertEqual(report["decisionCount"], 1)
++                self.assertEqual(report["gradedWeeklyCount"], 1)
++                self.assertFalse(report["sample"]["sufficient"])
++                self.assertEqual(report["sample"]["blocker"],
++                                 fr.INSUFFICIENT_PROSPECTIVE)
++                self.assertEqual(
++                    db.execute("SELECT COUNT(*) FROM lock_in_evidence_records"
++                               ).fetchone()[0], 0)
++                # No shared synthetic fixture records were imported.
++                self.assertEqual(
++                    db.execute("SELECT COUNT(*) FROM lock_in_decision_evidence"
++                               ).fetchone()[0], 1)
++            finally:
++                db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_form_replay.py
++++ b/fantasy_projections/test_form_replay.py
+@@ -1376,15 +1376,17 @@
+                 _save_final(db, g2, "2026-12-13", status="unknown", minutes=0.0)
+                 payload = fr.grade_decision(
+                     db, decision, now="2026-12-14T00:00:00+00:00")
+-                self.assertEqual(payload["gradeStatus"], "excluded")
+-                self.assertEqual(payload["reason"], "ambiguous_eligibility")
++                # A17a corrected outcome semantics: an unknown/blank status is
++                # pending incomplete evidence, never an excluded nonappearance.
++                self.assertEqual(payload["gradeStatus"], "pending")
++                self.assertEqual(payload["reason"], "pending_final")
+                 self.assertTrue(payload["flags"]["ambiguousEligibility"])
+                 self.assertIsNone(payload["weekly"]["beat"])
+                 singles = {entry["gameId"]: entry for entry in payload["singleGame"]}
+                 self.assertEqual(singles[g1]["gradeStatus"], "graded")
+                 self.assertFalse(singles[g1]["beat"])
+-                self.assertEqual(singles[g2]["gradeStatus"], "excluded")
+-                self.assertEqual(singles[g2]["reason"], "ambiguous_eligibility")
++                self.assertEqual(singles[g2]["gradeStatus"], "pending")
++                self.assertEqual(singles[g2]["reason"], "pending_final")
+             finally:
+                 db.close()
+ 
+--- a/fantasy_projections/test_projections.py
++++ b/fantasy_projections/test_projections.py
+@@ -7348,7 +7348,8 @@
+                     decision_at="2026-12-10T12:00:00+00:00", score_to_beat=20,
+                     game_ids=game_id, eligibility_source="sleeper_verified")
+                 _save_appearances(db, [dict(game_row("2026-12-12", pts=25),
+-                                            player="p1", game=game_id)],
++                                            player="p1", game=game_id,
++                                            status="played")],
+                                   "2026-12-13T00:00:00+00:00")
+                 pending = lock_in.finalize(
+                     db, decision["decisionId"],
+@@ -7387,7 +7388,7 @@
+                            ("2026-12-16T00:00:00+00:00", game_id, "p1"))
+                 _save_appearances(
+                     db, [dict(game_row("2026-12-15", pts=37), player="p1",
+-                              game=game_id)],
++                              game=game_id, status="played")],
+                     "2026-12-16T00:00:00+00:00")
+                 moved = lock_in.finalize(
+                     db, decision["decisionId"],
+@@ -9304,7 +9305,7 @@
+                 self.assertEqual(replay["decisionId"], decision["decisionId"])
+                 _save_appearances(
+                     db, [dict(game_row("2026-12-12", pts=25), player="p1",
+-                              game="0022600805")],
++                              game="0022600805", status="played")],
+                     "2026-12-13T00:00:00+00:00")
+                 result = lock_in.finalize(
+                     db, decision["decisionId"],
+--- a/usage.md
++++ b/usage.md
+@@ -57,6 +57,7 @@
+ - **Game projections.** Report the `projectedFpts.p50` median and `p25`–`p75` middle-50% range in the league's fantasy points. Include the opponent, upcoming tipoff in the user's timezone, and the official status when relevant. `assumes_playing` means the forecast is conditional on play. `official_status_zero` means an official Doubtful or Out status triggered a zero and zero beat odds. `null`, an empty list, or an unresolved player means report the applicable coverage gap.
+ - **Schedule and weeks.** Snapshots expose `scheduleVersion`; forecast games expose `tipoff`, `weekAssignmentSource` and `weekAssignmentVerified`. Treat weeks from unverified/provisional or `nba_schedule_week` fallback sources as unverified, and do not describe them as verified Sleeper matchup weeks. Older snapshots preserve their saved week/date and default missing new fields to `saved_snapshot_week`/`false`. `weekCounts` distinguishes `teamScheduledOneGame` (one scheduled team game), `singleQualifyingAppearance` (one qualifying appearance in a longer schedule, still tentative) and `oneEligibleGameRemaining` (one usable forecast left). With one usable forecast, the weekly Lock-In beat probability equals that game's conditional `pBeatsScoreIfPlays`; extra scheduled games do not change an individual game's forecast.
+ - **Lock-In.** Use `pBeatsScoreIfPlays` for a single game and `pBeatsScoreIfPlaysSelectedGames` for the chance of at least one strictly better score across the selected games. Ties fail to beat the score. The default weekly probability (`pathModelVersion: "weekly-lockin-independent-1"`, `dependence: "independent_played_game_draws"`) assumes eligible played games are independent and the selected games are played; also report `weeklyBestIfPlays` quantiles (`p10`–`p90`) for the best remaining score. A single usable game inherits that game's conditional score distribution and exact beat probability; an empty or unavailable game set returns `null` weekly-best quantiles and weekly probability. The shared-role model (`weekly-lockin-shared-role-1`, `dependence: "shared_role_weekly_paths"`) is experimental replay-only after failing its predeclared holdout gate and is not the default. State the threshold and included games, flag any `missingGameIds`, convert probabilities from 0–1 to percentages, and use Sleeper to verify eligibility and deadlines.
++- **Lock-In finalization (A18b).** Live `lock-in finalize` and replay `form_replay.grade_decision` resolve outcomes as of the supplied finalization cutoff (`now`/`now_iso`): appearance bytes come from the A13a revision store at that instant, schedule/week/tipoff resolution uses `as_of=now_iso`, and A14a verified-final completion blocks earlier pending results. Never use a later final or correction in an earlier grade; a corrected result is appended only when its later availability is reached. Future claimed decisions or future-observed linked evidence are rejected. Report `decisionEvidence` (claimed vs actual record time, `evidenceClass`/`timingClass`/`verificationStatus`, legacy or retrospective status) separately from outcome scoring evidence (`outcomeEvidence.resultState`, `scoringStatus`, `gradeAvailability`). Only authoritative verified-played complete scoring sets `graded` or a strict `FPTS > scoreToBeat` beat; unverified required discipline is pending/provisional (`provisionalFpts`, `authoritativeFpts: null`), invalid scoring is pending/unavailable, official Doubtful/Out zero is a status rule, verified DNP is excluded nonappearance and never zero, and unknown/corrupt/missing outcomes stay pending/unavailable. Original decisions, evidence revisions and prior results are immutable/append-only; legacy rows remain readable/gradeable with explicit retrospective/legacy status. Synthetic fixtures never enter real prospective evidence gates; report the genuine sample as insufficient when no verified real decisions exist.
+ - **Threshold attainment.** Forecast games include `thresholdStats` (`version: "threshold-stats-1"`) with full-game conditional `P(FPTS >= threshold)` and `P(minutes >= threshold)` from the same final weighted/resampled simulated lines and league scoring that produce `projectedFpts`/`minutesIfPlays`: report inclusive attainment separately from strict Lock-In `FPTS > scoreToBeat`. Example: draws `[20,22,22,25]` give `P(FPTS >= 22) = .75` but strict `P(FPTS > 22) = .25`; minutes `[10,25,30]` give `P(minutes >= 25) = 2/3`; one draw yields exact 0/1. `fpts`/`minutes` families expose `thresholds` (`threshold`, `operator: ">="`, `hits`, `probability`/`rate`, `draws`/`sampleSize`, `available`, `source`), `p10`–`p90`/`quantiles`, `probabilityBasis`, and `coverage`/`coverageReason`; top-level includes `scoringVersion`, `modelVersion`, `issuedAt`, `fixedThresholds`, `draws`, `source`, and compact `distributionEvidence`. Official Doubtful/Out forecasts (`official_status_zero`) have deterministic zero FPTS (probability 1 for thresholds `<= 0`, 0 above; top-level `draws: 0`, deterministic entries `draws`/`sampleSize` 1) while minutes thresholds are `null` with `OFFICIAL_STATUS_ZERO_MINUTES_UNAVAILABLE` and coverage `partial`. Unavailable forecasts return explicit `FORECAST_UNAVAILABLE`/`UNKNOWN_FORECAST_BASIS` nulls, not zeros. If saved draws exist, custom thresholds are recomputed exactly from them; if draws are missing/expired, only stored fixed thresholds are returned (`source: "stored_fixed_thresholds"`, `fixedThresholdEvidenceOnly: true`) and custom/missing thresholds are `null` with explicit expiry/coverage labels (`DRAWS_EXPIRED_FIXED_THRESHOLD_EVIDENCE_ONLY`, `THRESHOLD_NOT_IN_STORED_FIXED_EVIDENCE_DRAWS_EXPIRED`, `MINUTES_DRAWS_NOT_SAVED`, `MINUTES_DRAWS_NOT_SAVED_OR_EXPIRED`, `FORECAST_THRESHOLD_EVIDENCE_UNAVAILABLE`). Never estimate exact probabilities from published quantiles or present an expired/unavailable gap as zero.
+ - **Scorecard.** The persistent scorecard reports accuracy after finals arrive, using the same strict `FPTS > scoreToBeat` rule, with beat Brier and reliability, CRPS, 50%/80% coverage and width, lead-time buckets and week-block bootstrap intervals. It excludes official status-zero forecasts and non-appearances, and assumes the player is eligible. Grading resolves the actual game date/week and effective tipoff from stored schedule revisions, recalculates lead from the saved `issuedAt`, and excludes forecasts issued at or after the resolved tipoff; a scheduled-time fallback is reported as unverified timing, and an unresolved postponement/reschedule is excluded as `unverifiedTimingExcluded`. Compact pre-tip revisions are persisted before snapshots expire, including excluded status revisions and their issue times; `minimumLeadHours` selects the latest revision meeting the cutoff and then applies its status exclusion, and latest-status selection across rescheduled dates happens before `from`/`to` date filters. Pending inputs survive until a final arrives. Threshold grids freeze at the earliest forecast cutoff using only historical box-score versions known by then, resolving earlier rows through `appearance_revisions` so later corrections do not rewrite a reconstructed grid; roster grading uses only resolved NBA player IDs. `matchedComparisons` searches retained eligible revisions with a bounded sorted lead-window algorithm (not a Cartesian product) to compare model versions at the same issue origin or within 24 hours of lead time (preferring a common origin), reporting normalized UTC selected origin times, `cases` with selected revisions, min/max lead times and lead spreads, window, matched counts and exclusion reasons/counts; `matchedComparisonCoverage` reports these per scoring configuration including zero-match/single-model diagnostics; individual model summaries keep the latest eligible revision. `recordCount: 0` means no forecast has both a saved pre-tip revision and a verified final yet. Scorecard full-draw retention is off by default; if an operator opts in, old full draws expire after the configured post-tipoff window (`scorecard` reports `expiredDrawInputs`, `drawsComplete` and `drawsStatus: "partial_draws_expired"`). Compact metadata, retained quantiles/grades, fixed-threshold scorecard metrics, inclusive attainment reliability from preserved compact threshold evidence (legacy rows without evidence report `evidence_unavailable` rather than a zero probability), and frozen threshold grid evidence remain readable; `evaluate` reports `expiredDraws` plus explicit versioned arrays `expiredDrawByScoringModel`/`coverageByScoringModel` (league, roster, scoringVersion, modelVersion and sample/draw statuses) and `brierByScoringModel` under `customThreshold`; convenience fields such as `expiredDrawByModel`, `expiredDrawModels`, `customThreshold.brierByModel` and `customThreshold.brier` are populated only when unambiguous (single scoring version; `brier` also requires one model and one scoring version), otherwise they are `null` with a `*Status` marker and `summaryStatus: "unavailable_ambiguous_scoring_versions"` so distinct scores/counts are never pooled. Expired draws with retained compact empirical distribution evidence still grade exactly (`metricsStatus: "available"`, `thresholdBrierStatus: "available"`, `histogramEvaluatedRevisions`, with `drawsComplete: false` and expiry counts kept explicit); legacy rows without compact evidence report `thresholdBrier: null`, `thresholdBrierStatus: "FORECAST_REVISION_EXPIRED"`, `drawsComplete: false` and `sampleStatus: "partial_draws_expired"` or `"draws_expired"`, and fully expired legacy models remain visible in versioned coverage/expiry arrays. `customThreshold` reports `status: "available"` when the requested score can be evaluated from retained draws or exact compact evidence (`brier` is filled only when exactly one model and one scoring version are evaluated; otherwise use `brierByModel`/`brierByScoringModel`), or `status: "FORECAST_REVISION_EXPIRED"`, `evaluable: false` and `brier: null` when expired draws without evidence or ambiguous scoring versions prevent a complete custom-threshold score. Evaluation, scorecard and backtest model summaries include an `attainment` object (`operator: ">="`, `fpts`/`minutes` families with per-threshold `n`, `hits`, `observedRate`, `meanPredicted`, `brier`, `ece`, reliability bins, `adequateSample`, and `status` of `available`, `sparse`, `insufficient_observations` or `evidence_unavailable`; minimum reliable sample 30) alongside strict beat metrics without changing Lock-In odds. Never present `thresholdBrier: null` with an expired status as a valid zero or silently recomputed score. Pending Lock-In decision revisions/snapshots are protected when task-4 tables are present; if an exact snapshot has rolled out of the 24-revision window, report the explicit `FORECAST_REVISION_EXPIRED` revision gap and its `issuedAt` while noting the original decision log remains readable.
+ - **Role and form.** New player-lookup revisions include an optional `form` object; older `asOf` revisions omit it. Treat playing time (`role.minutes`), opportunity/production rates (`role.opportunities`), persistent efficiency (`efficiency`), and latest-game surprise (`latestGame`) as separate evidence with their own intervals and coverage flags—never combine them into one form score. Check `periods` for baseline/evidence dates, played games, starts, minutes, DNPs, and exposure; check `coverage.status` and `coverage.reasons` for thin inputs (for example, assists/rebounds are production rates rather than verified chances). `role.minutes` reports state probabilities (`reduced`, `typical`, `expanded`), expected/predictive minutes, change interval, and `suspectedChangeDate` when supported. `latestGame` compares the last game with a pregame baseline using point-in-time pregame parameters and expected pace: minutes/attempts tails first, then conversion (`pAtLeastObserved`, `midTailProbability`) given actual attempts (which can change with realized attempts), count tails given actual exposure, and FPTS tail. `scenarios` are conditional on the player appearing and date-filtered lookups return only scenarios for the selected forecast game IDs: compare `priorRoleBaselineConversion`, `currentRoleBaselineConversion`, and `currentRoleUpdatedEfficiency` using `projectedFpts` median and P25–P75 under the same opponent, pace, overtime, and status assumptions. The updated-efficiency scenario substitutes updated conversion only for shot types that pass their own gate (check `updatedEfficiencyGate.shotTypes` and `updatedShotTypes`) and is `null` unless `updatedEfficiencyGate.included` is true; official Doubtful/Out (`official_status_zero`) yields zero scenarios. Form signals are explanation-only and do not change default forecasts or Lock-In odds.

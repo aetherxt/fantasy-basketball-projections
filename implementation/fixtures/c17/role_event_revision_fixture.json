@@ -1,0 +1,1599 @@
+{
+  "fixtureVersion": "c17-role-event-revisions-fixture-1",
+  "contractVersion": "c17-role-event-revisions-1",
+  "classification": "synthetic_contract_only_not_real_evidence",
+  "description": "Deterministic observation-time revision scenarios for C01/C10b/C11/C15b/C22. All timestamps are explicit UTC; revision IDs/hashes and selected-version digests are computed by the production module on the frozen baseline.",
+  "scenarios": [
+    {
+      "id": "same_key_restriction_correction",
+      "inputs": {
+        "initial": {
+          "player": "1627750",
+          "event_type": "minutes_restriction",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-10",
+          "note": "one day",
+          "observed_at": "2026-12-09T12:05:00+00:00",
+          "recorded_at": "2026-12-09T12:06:00+00:00"
+        },
+        "correction": {
+          "player": "1627750",
+          "event_type": "minutes_restriction",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-20",
+          "note": "extended",
+          "observed_at": "2026-12-23T12:00:00+00:00",
+          "recorded_at": "2026-12-23T12:01:00+00:00"
+        }
+      },
+      "expected": {
+        "initialResult": {
+          "revisionId": "role-rev-de94afaee07fc51ec27885af",
+          "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+          "availableFrom": "2026-12-09T12:05:00+00:00",
+          "observedAt": "2026-12-09T12:05:00+00:00",
+          "recordedAt": "2026-12-09T12:06:00+00:00",
+          "provenanceStatus": "recorded_observation",
+          "evidenceQuality": "recorded_observation",
+          "verified": false,
+          "availabilityBasis": "max_claimed_publication_and_observed_at"
+        },
+        "correctionResult": {
+          "revisionId": "role-rev-64ff1a54d7eb214d9a44f27d",
+          "bodySha256": "670681d8cd7c29b8587ad05613bab473876a6bd43b684bedff02692d2f590748",
+          "availableFrom": "2026-12-23T12:00:00+00:00",
+          "observedAt": "2026-12-23T12:00:00+00:00",
+          "recordedAt": "2026-12-23T12:01:00+00:00",
+          "provenanceStatus": "recorded_observation",
+          "evidenceQuality": "recorded_observation",
+          "verified": false,
+          "availabilityBasis": "max_claimed_publication_and_observed_at"
+        },
+        "earlyBeforeCorrection": {
+          "events": [
+            {
+              "player": "1627750",
+              "type": "minutes_restriction",
+              "effectiveDate": "2026-12-10",
+              "knownFrom": "2026-12-09T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+              "endDate": "2026-12-10",
+              "team": null,
+              "note": "one day",
+              "source": "documented_role_event",
+              "availableFrom": "2026-12-09T12:05:00+00:00",
+              "availableUntil": null,
+              "knownUntil": null,
+              "observedAt": "2026-12-09T12:05:00+00:00",
+              "recordedAt": "2026-12-09T12:06:00+00:00",
+              "revisionId": "role-rev-de94afaee07fc51ec27885af",
+              "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+              "verified": false,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "recorded_observation",
+              "evidenceQuality": "recorded_observation",
+              "availabilityBasis": "max_claimed_publication_and_observed_at",
+              "current": true
+            }
+          ],
+          "provenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-11T12:00:00+00:00",
+            "manualEventsKnown": 1,
+            "manualEventsMissingKnownFrom": 0,
+            "eventsFutureExcluded": 0,
+            "eventsSupersededVersions": 0,
+            "eventsSelected": 1,
+            "eventsVerified": 0,
+            "eventsLegacyUncertain": 0,
+            "eventsDerived": 0,
+            "selectedEventRevisionIds": [
+              "role-rev-de94afaee07fc51ec27885af"
+            ],
+            "selectedEventVersionDigest": "97fe44206e0156d264ff30ccb37ad716ece90f572cc55014e3c02f65dd1c6640",
+            "strictPointInTime": true,
+            "reason": null,
+            "knowledgeStatus": "available",
+            "hasUnknownTimeEvents": false,
+            "selectedCurrentVersionCount": 1,
+            "selectedHistoricalVersionCount": 0,
+            "sourceQualityCounts": {
+              "verifiedPublication": 0,
+              "recordedObservation": 1,
+              "documentedClaimUnverified": 0,
+              "derivedConservativeBound": 0,
+              "unknown": 0
+            },
+            "eventVersions": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "availableFrom": "2026-12-09T12:05:00+00:00",
+                "availableUntil": null,
+                "observedAt": "2026-12-09T12:05:00+00:00",
+                "recordedAt": "2026-12-09T12:06:00+00:00",
+                "revisionId": "role-rev-de94afaee07fc51ec27885af",
+                "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": true
+              }
+            ],
+            "unknownEvents": []
+          }
+        },
+        "revisionHistory": [
+          {
+            "revisionId": "role-rev-de94afaee07fc51ec27885af",
+            "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+            "availableFrom": "2026-12-09T12:05:00+00:00",
+            "availableUntil": "2026-12-23T12:00:00+00:00",
+            "observedAt": "2026-12-09T12:05:00+00:00",
+            "recordedAt": "2026-12-09T12:06:00+00:00",
+            "endDate": "2026-12-10",
+            "note": "one day",
+            "provenanceStatus": "recorded_observation",
+            "evidenceQuality": "recorded_observation",
+            "verified": false
+          },
+          {
+            "revisionId": "role-rev-64ff1a54d7eb214d9a44f27d",
+            "bodySha256": "670681d8cd7c29b8587ad05613bab473876a6bd43b684bedff02692d2f590748",
+            "availableFrom": "2026-12-23T12:00:00+00:00",
+            "availableUntil": null,
+            "observedAt": "2026-12-23T12:00:00+00:00",
+            "recordedAt": "2026-12-23T12:01:00+00:00",
+            "endDate": "2026-12-20",
+            "note": "extended",
+            "provenanceStatus": "recorded_observation",
+            "evidenceQuality": "recorded_observation",
+            "verified": false
+          }
+        ],
+        "legacyRoleEventsRows": 1,
+        "legacyMirrorBody": {
+          "player": "1627750",
+          "type": "minutes_restriction",
+          "effectiveDate": "2026-12-10",
+          "knownFrom": "2026-12-09T12:00:00+00:00",
+          "endDate": "2026-12-20",
+          "team": null,
+          "note": "extended",
+          "source": "documented_role_event"
+        },
+        "resolvedAtCutoffs": {
+          "early_origin_after_correction": {
+            "asOf": "2026-12-11T12:00:00+00:00",
+            "events": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "team": null,
+                "note": "one day",
+                "source": "documented_role_event",
+                "availableFrom": "2026-12-09T12:05:00+00:00",
+                "availableUntil": "2026-12-23T12:00:00+00:00",
+                "knownUntil": "2026-12-23T12:00:00+00:00",
+                "observedAt": "2026-12-09T12:05:00+00:00",
+                "recordedAt": "2026-12-09T12:06:00+00:00",
+                "revisionId": "role-rev-de94afaee07fc51ec27885af",
+                "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+                "verified": false,
+                "legacy": false,
+                "legacyBlank": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": false
+              }
+            ],
+            "provenance": {
+              "contractVersion": "c17-role-event-revisions-1",
+              "source": "role_event_versions_asof",
+              "asOf": "2026-12-11T12:00:00+00:00",
+              "manualEventsKnown": 1,
+              "manualEventsMissingKnownFrom": 0,
+              "eventsFutureExcluded": 1,
+              "eventsSupersededVersions": 0,
+              "eventsSelected": 1,
+              "eventsVerified": 0,
+              "eventsLegacyUncertain": 0,
+              "eventsDerived": 0,
+              "selectedEventRevisionIds": [
+                "role-rev-de94afaee07fc51ec27885af"
+              ],
+              "selectedEventVersionDigest": "97fe44206e0156d264ff30ccb37ad716ece90f572cc55014e3c02f65dd1c6640",
+              "strictPointInTime": true,
+              "reason": null,
+              "knowledgeStatus": "available",
+              "hasUnknownTimeEvents": false,
+              "selectedCurrentVersionCount": 0,
+              "selectedHistoricalVersionCount": 1,
+              "sourceQualityCounts": {
+                "verifiedPublication": 0,
+                "recordedObservation": 1,
+                "documentedClaimUnverified": 0,
+                "derivedConservativeBound": 0,
+                "unknown": 0
+              },
+              "eventVersions": [
+                {
+                  "player": "1627750",
+                  "type": "minutes_restriction",
+                  "effectiveDate": "2026-12-10",
+                  "knownFrom": "2026-12-09T12:00:00+00:00",
+                  "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                  "endDate": "2026-12-10",
+                  "availableFrom": "2026-12-09T12:05:00+00:00",
+                  "availableUntil": "2026-12-23T12:00:00+00:00",
+                  "observedAt": "2026-12-09T12:05:00+00:00",
+                  "recordedAt": "2026-12-09T12:06:00+00:00",
+                  "revisionId": "role-rev-de94afaee07fc51ec27885af",
+                  "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+                  "source": "documented_role_event",
+                  "verified": false,
+                  "legacy": false,
+                  "provenanceStatus": "recorded_observation",
+                  "evidenceQuality": "recorded_observation",
+                  "availabilityBasis": "max_claimed_publication_and_observed_at",
+                  "current": false
+                }
+              ],
+              "unknownEvents": []
+            }
+          },
+          "just_before_correction_available": {
+            "asOf": "2026-12-23T11:59:59+00:00",
+            "events": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "team": null,
+                "note": "one day",
+                "source": "documented_role_event",
+                "availableFrom": "2026-12-09T12:05:00+00:00",
+                "availableUntil": "2026-12-23T12:00:00+00:00",
+                "knownUntil": "2026-12-23T12:00:00+00:00",
+                "observedAt": "2026-12-09T12:05:00+00:00",
+                "recordedAt": "2026-12-09T12:06:00+00:00",
+                "revisionId": "role-rev-de94afaee07fc51ec27885af",
+                "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+                "verified": false,
+                "legacy": false,
+                "legacyBlank": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": false
+              }
+            ],
+            "provenance": {
+              "contractVersion": "c17-role-event-revisions-1",
+              "source": "role_event_versions_asof",
+              "asOf": "2026-12-23T11:59:59+00:00",
+              "manualEventsKnown": 1,
+              "manualEventsMissingKnownFrom": 0,
+              "eventsFutureExcluded": 1,
+              "eventsSupersededVersions": 0,
+              "eventsSelected": 1,
+              "eventsVerified": 0,
+              "eventsLegacyUncertain": 0,
+              "eventsDerived": 0,
+              "selectedEventRevisionIds": [
+                "role-rev-de94afaee07fc51ec27885af"
+              ],
+              "selectedEventVersionDigest": "97fe44206e0156d264ff30ccb37ad716ece90f572cc55014e3c02f65dd1c6640",
+              "strictPointInTime": true,
+              "reason": null,
+              "knowledgeStatus": "available",
+              "hasUnknownTimeEvents": false,
+              "selectedCurrentVersionCount": 0,
+              "selectedHistoricalVersionCount": 1,
+              "sourceQualityCounts": {
+                "verifiedPublication": 0,
+                "recordedObservation": 1,
+                "documentedClaimUnverified": 0,
+                "derivedConservativeBound": 0,
+                "unknown": 0
+              },
+              "eventVersions": [
+                {
+                  "player": "1627750",
+                  "type": "minutes_restriction",
+                  "effectiveDate": "2026-12-10",
+                  "knownFrom": "2026-12-09T12:00:00+00:00",
+                  "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                  "endDate": "2026-12-10",
+                  "availableFrom": "2026-12-09T12:05:00+00:00",
+                  "availableUntil": "2026-12-23T12:00:00+00:00",
+                  "observedAt": "2026-12-09T12:05:00+00:00",
+                  "recordedAt": "2026-12-09T12:06:00+00:00",
+                  "revisionId": "role-rev-de94afaee07fc51ec27885af",
+                  "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+                  "source": "documented_role_event",
+                  "verified": false,
+                  "legacy": false,
+                  "provenanceStatus": "recorded_observation",
+                  "evidenceQuality": "recorded_observation",
+                  "availabilityBasis": "max_claimed_publication_and_observed_at",
+                  "current": false
+                }
+              ],
+              "unknownEvents": []
+            }
+          },
+          "exact_correction_available": {
+            "asOf": "2026-12-23T12:00:00+00:00",
+            "events": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-20",
+                "team": null,
+                "note": "extended",
+                "source": "documented_role_event",
+                "availableFrom": "2026-12-23T12:00:00+00:00",
+                "availableUntil": null,
+                "knownUntil": null,
+                "observedAt": "2026-12-23T12:00:00+00:00",
+                "recordedAt": "2026-12-23T12:01:00+00:00",
+                "revisionId": "role-rev-64ff1a54d7eb214d9a44f27d",
+                "bodySha256": "670681d8cd7c29b8587ad05613bab473876a6bd43b684bedff02692d2f590748",
+                "verified": false,
+                "legacy": false,
+                "legacyBlank": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": true
+              }
+            ],
+            "provenance": {
+              "contractVersion": "c17-role-event-revisions-1",
+              "source": "role_event_versions_asof",
+              "asOf": "2026-12-23T12:00:00+00:00",
+              "manualEventsKnown": 1,
+              "manualEventsMissingKnownFrom": 0,
+              "eventsFutureExcluded": 0,
+              "eventsSupersededVersions": 1,
+              "eventsSelected": 1,
+              "eventsVerified": 0,
+              "eventsLegacyUncertain": 0,
+              "eventsDerived": 0,
+              "selectedEventRevisionIds": [
+                "role-rev-64ff1a54d7eb214d9a44f27d"
+              ],
+              "selectedEventVersionDigest": "5c98d16c793f5ee41af823b3f41c675c4f941b93cb9971e6c33985219f0bdf9c",
+              "strictPointInTime": true,
+              "reason": null,
+              "knowledgeStatus": "available",
+              "hasUnknownTimeEvents": false,
+              "selectedCurrentVersionCount": 1,
+              "selectedHistoricalVersionCount": 0,
+              "sourceQualityCounts": {
+                "verifiedPublication": 0,
+                "recordedObservation": 1,
+                "documentedClaimUnverified": 0,
+                "derivedConservativeBound": 0,
+                "unknown": 0
+              },
+              "eventVersions": [
+                {
+                  "player": "1627750",
+                  "type": "minutes_restriction",
+                  "effectiveDate": "2026-12-10",
+                  "knownFrom": "2026-12-09T12:00:00+00:00",
+                  "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                  "endDate": "2026-12-20",
+                  "availableFrom": "2026-12-23T12:00:00+00:00",
+                  "availableUntil": null,
+                  "observedAt": "2026-12-23T12:00:00+00:00",
+                  "recordedAt": "2026-12-23T12:01:00+00:00",
+                  "revisionId": "role-rev-64ff1a54d7eb214d9a44f27d",
+                  "bodySha256": "670681d8cd7c29b8587ad05613bab473876a6bd43b684bedff02692d2f590748",
+                  "source": "documented_role_event",
+                  "verified": false,
+                  "legacy": false,
+                  "provenanceStatus": "recorded_observation",
+                  "evidenceQuality": "recorded_observation",
+                  "availabilityBasis": "max_claimed_publication_and_observed_at",
+                  "current": true
+                }
+              ],
+              "unknownEvents": []
+            }
+          },
+          "later_origin": {
+            "asOf": "2026-12-24T12:00:00+00:00",
+            "events": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-20",
+                "team": null,
+                "note": "extended",
+                "source": "documented_role_event",
+                "availableFrom": "2026-12-23T12:00:00+00:00",
+                "availableUntil": null,
+                "knownUntil": null,
+                "observedAt": "2026-12-23T12:00:00+00:00",
+                "recordedAt": "2026-12-23T12:01:00+00:00",
+                "revisionId": "role-rev-64ff1a54d7eb214d9a44f27d",
+                "bodySha256": "670681d8cd7c29b8587ad05613bab473876a6bd43b684bedff02692d2f590748",
+                "verified": false,
+                "legacy": false,
+                "legacyBlank": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": true
+              }
+            ],
+            "provenance": {
+              "contractVersion": "c17-role-event-revisions-1",
+              "source": "role_event_versions_asof",
+              "asOf": "2026-12-24T12:00:00+00:00",
+              "manualEventsKnown": 1,
+              "manualEventsMissingKnownFrom": 0,
+              "eventsFutureExcluded": 0,
+              "eventsSupersededVersions": 1,
+              "eventsSelected": 1,
+              "eventsVerified": 0,
+              "eventsLegacyUncertain": 0,
+              "eventsDerived": 0,
+              "selectedEventRevisionIds": [
+                "role-rev-64ff1a54d7eb214d9a44f27d"
+              ],
+              "selectedEventVersionDigest": "5c98d16c793f5ee41af823b3f41c675c4f941b93cb9971e6c33985219f0bdf9c",
+              "strictPointInTime": true,
+              "reason": null,
+              "knowledgeStatus": "available",
+              "hasUnknownTimeEvents": false,
+              "selectedCurrentVersionCount": 1,
+              "selectedHistoricalVersionCount": 0,
+              "sourceQualityCounts": {
+                "verifiedPublication": 0,
+                "recordedObservation": 1,
+                "documentedClaimUnverified": 0,
+                "derivedConservativeBound": 0,
+                "unknown": 0
+              },
+              "eventVersions": [
+                {
+                  "player": "1627750",
+                  "type": "minutes_restriction",
+                  "effectiveDate": "2026-12-10",
+                  "knownFrom": "2026-12-09T12:00:00+00:00",
+                  "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                  "endDate": "2026-12-20",
+                  "availableFrom": "2026-12-23T12:00:00+00:00",
+                  "availableUntil": null,
+                  "observedAt": "2026-12-23T12:00:00+00:00",
+                  "recordedAt": "2026-12-23T12:01:00+00:00",
+                  "revisionId": "role-rev-64ff1a54d7eb214d9a44f27d",
+                  "bodySha256": "670681d8cd7c29b8587ad05613bab473876a6bd43b684bedff02692d2f590748",
+                  "source": "documented_role_event",
+                  "verified": false,
+                  "legacy": false,
+                  "provenanceStatus": "recorded_observation",
+                  "evidenceQuality": "recorded_observation",
+                  "availabilityBasis": "max_claimed_publication_and_observed_at",
+                  "current": true
+                }
+              ],
+              "unknownEvents": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "observation_boundaries_errors_legacy",
+      "inputs": {
+        "initialCompatibility": {
+          "player": "1627750",
+          "event_type": "minutes_restriction",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-10",
+          "note": "compat",
+          "recorded_at": "2026-12-09T12:01:00+00:00"
+        },
+        "duplicateRetry": {
+          "player": "1627750",
+          "event_type": "minutes_restriction",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-10",
+          "note": "compat",
+          "observed_at": "2026-12-09T12:00:00+00:00",
+          "recorded_at": "2026-12-09T12:02:00+00:00"
+        },
+        "sameTimestampConflict": {
+          "player": "1627750",
+          "event_type": "minutes_restriction",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-20",
+          "note": "conflict",
+          "observed_at": "2026-12-09T12:00:00+00:00",
+          "recorded_at": "2026-12-09T12:03:00+00:00"
+        },
+        "futurePublicationRecordedEarlier": {
+          "player": "1627752",
+          "event_type": "starter",
+          "effective_date": "2026-12-20",
+          "known_from": "2026-12-20T12:00:00+00:00",
+          "observed_at": "2026-12-15T12:00:00+00:00",
+          "recorded_at": "2026-12-15T12:01:00+00:00"
+        },
+        "lateObservedEarlierEffective": {
+          "player": "1627751",
+          "event_type": "minutes_cap",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-10",
+          "note": "late observed",
+          "observed_at": "2026-12-23T12:00:00+00:00",
+          "recorded_at": "2026-12-23T12:01:00+00:00"
+        },
+        "verifiedBackdatedWithLaterCurrent": {
+          "later": {
+            "player": "1627753",
+            "event_type": "minutes_restriction",
+            "effective_date": "2026-12-10",
+            "known_from": "2026-12-09T12:00:00+00:00",
+            "end_date": "2026-12-20",
+            "note": "later",
+            "observed_at": "2026-12-23T12:00:00+00:00",
+            "recorded_at": "2026-12-23T12:01:00+00:00"
+          },
+          "verifiedEarlier": {
+            "player": "1627753",
+            "event_type": "minutes_restriction",
+            "effective_date": "2026-12-10",
+            "known_from": "2026-12-09T12:00:00+00:00",
+            "end_date": "2026-12-10",
+            "note": "verified earlier",
+            "observed_at": "2026-12-23T13:00:00+00:00",
+            "recorded_at": "2026-12-23T13:01:00+00:00",
+            "verified_backdated": true,
+            "source": "verified_backdated_source"
+          }
+        },
+        "legacyBlankKnownFromRow": {
+          "player": "1627799",
+          "event_type": "minutes_cap",
+          "effective_date": "2026-12-11",
+          "known_from": "",
+          "note": "legacy missing"
+        }
+      },
+      "expected": {
+        "initialCompatibility": {
+          "revisionId": "role-rev-e3299f35539c9737a4712a10",
+          "availableFrom": "2026-12-09T12:00:00+00:00",
+          "observedAt": null,
+          "recordedAt": "2026-12-09T12:01:00+00:00",
+          "provenanceStatus": "documented_claim_unverified",
+          "evidenceQuality": "documented_claim_unverified",
+          "verified": false,
+          "availabilityBasis": "documented_claimed_publication_initial_unrecorded"
+        },
+        "duplicateRetry": {
+          "idempotent": true,
+          "revisionId": "role-rev-e3299f35539c9737a4712a10"
+        },
+        "sameTimestampConflict": {
+          "type": "RoleEventConflictError",
+          "resolution": "rejected_same_timestamp_conflict",
+          "existingSha256": "44cbc0e292f365e00e4748fa0c1b90563460b1a428f92614cb937237c9277819",
+          "incomingSha256": "ed1c0867b89f94e0fd05f72743f688148eb25f0733fa1514274536a8a53751be"
+        },
+        "conflictAuditCount": 1,
+        "futurePublication": {
+          "revisionId": "role-rev-838f141943063a7d5a711573",
+          "availableFrom": "2026-12-20T12:00:00+00:00",
+          "observedAt": "2026-12-15T12:00:00+00:00",
+          "evidenceQuality": "documented_claim_unverified"
+        },
+        "lateObserved": {
+          "revisionId": "role-rev-e35dd95ccf69653012f2189e",
+          "availableFrom": "2026-12-23T12:00:00+00:00",
+          "observedAt": "2026-12-23T12:00:00+00:00",
+          "evidenceQuality": "recorded_observation"
+        },
+        "verifiedBackdatedResult": {
+          "revisionId": "role-rev-ed618c5ff2b11f5556dcfc99",
+          "availableFrom": "2026-12-09T12:00:00+00:00",
+          "observedAt": "2026-12-23T13:00:00+00:00",
+          "verified": true,
+          "provenanceStatus": "verified_publication",
+          "evidenceQuality": "verified_publication",
+          "availabilityBasis": "verified_claimed_publication"
+        },
+        "unverifiedBackdatedRejection": {
+          "type": "RoleEventBackdatedError",
+          "reason": "unverified_backdated_role_event",
+          "currentKnownFrom": "2026-12-23T12:00:00+00:00",
+          "incomingSha256": "9f72d926a785f501470afb4507674f983f19df03798424ea5780a9e9691c6b32"
+        },
+        "rejectionAuditCount": 1,
+        "legacyMigrationNeeded": {
+          "legacyRowsImported": 1
+        },
+        "resolvedAtEarlyOrigin": {
+          "events": [
+            {
+              "player": "1627750",
+              "type": "minutes_restriction",
+              "effectiveDate": "2026-12-10",
+              "knownFrom": "2026-12-09T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+              "endDate": "2026-12-10",
+              "team": null,
+              "note": "compat",
+              "source": "documented_role_event",
+              "availableFrom": "2026-12-09T12:00:00+00:00",
+              "availableUntil": null,
+              "knownUntil": null,
+              "observedAt": null,
+              "recordedAt": "2026-12-09T12:01:00+00:00",
+              "revisionId": "role-rev-e3299f35539c9737a4712a10",
+              "bodySha256": "44cbc0e292f365e00e4748fa0c1b90563460b1a428f92614cb937237c9277819",
+              "verified": false,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "documented_claim_unverified",
+              "evidenceQuality": "documented_claim_unverified",
+              "availabilityBasis": "documented_claimed_publication_initial_unrecorded",
+              "current": true
+            },
+            {
+              "player": "1627753",
+              "type": "minutes_restriction",
+              "effectiveDate": "2026-12-10",
+              "knownFrom": "2026-12-09T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+              "endDate": "2026-12-10",
+              "team": null,
+              "note": "verified earlier",
+              "source": "verified_backdated_source",
+              "availableFrom": "2026-12-09T12:00:00+00:00",
+              "availableUntil": "2026-12-23T12:00:00+00:00",
+              "knownUntil": "2026-12-23T12:00:00+00:00",
+              "observedAt": "2026-12-23T13:00:00+00:00",
+              "recordedAt": "2026-12-23T13:01:00+00:00",
+              "revisionId": "role-rev-ed618c5ff2b11f5556dcfc99",
+              "bodySha256": "e0fef3b94d461e0ac9bbaac9307cf574bf1bed85b9ac2e1e45f397f06af6cb70",
+              "verified": true,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "verified_publication",
+              "evidenceQuality": "verified_publication",
+              "availabilityBasis": "verified_claimed_publication",
+              "current": false
+            }
+          ],
+          "provenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-11T12:00:00+00:00",
+            "manualEventsKnown": 2,
+            "manualEventsMissingKnownFrom": 1,
+            "eventsFutureExcluded": 3,
+            "eventsSupersededVersions": 0,
+            "eventsSelected": 2,
+            "eventsVerified": 1,
+            "eventsLegacyUncertain": 1,
+            "eventsDerived": 0,
+            "selectedEventRevisionIds": [
+              "role-rev-e3299f35539c9737a4712a10",
+              "role-rev-ed618c5ff2b11f5556dcfc99"
+            ],
+            "selectedEventVersionDigest": "0dd7a1261537b04e474517503307af8cd7eca084cc661047dac9b4a3477d0b57",
+            "strictPointInTime": false,
+            "reason": "ROLE_EVENT_KNOWN_FROM_UNKNOWN_LEGACY",
+            "knowledgeStatus": "unknown_time_events_excluded",
+            "hasUnknownTimeEvents": true,
+            "selectedCurrentVersionCount": 1,
+            "selectedHistoricalVersionCount": 1,
+            "sourceQualityCounts": {
+              "verifiedPublication": 1,
+              "recordedObservation": 0,
+              "documentedClaimUnverified": 1,
+              "derivedConservativeBound": 0,
+              "unknown": 0
+            },
+            "eventVersions": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "availableFrom": "2026-12-09T12:00:00+00:00",
+                "availableUntil": null,
+                "observedAt": null,
+                "recordedAt": "2026-12-09T12:01:00+00:00",
+                "revisionId": "role-rev-e3299f35539c9737a4712a10",
+                "bodySha256": "44cbc0e292f365e00e4748fa0c1b90563460b1a428f92614cb937237c9277819",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "documented_claim_unverified",
+                "evidenceQuality": "documented_claim_unverified",
+                "availabilityBasis": "documented_claimed_publication_initial_unrecorded",
+                "current": true
+              },
+              {
+                "player": "1627753",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "availableFrom": "2026-12-09T12:00:00+00:00",
+                "availableUntil": "2026-12-23T12:00:00+00:00",
+                "observedAt": "2026-12-23T13:00:00+00:00",
+                "recordedAt": "2026-12-23T13:01:00+00:00",
+                "revisionId": "role-rev-ed618c5ff2b11f5556dcfc99",
+                "bodySha256": "e0fef3b94d461e0ac9bbaac9307cf574bf1bed85b9ac2e1e45f397f06af6cb70",
+                "source": "verified_backdated_source",
+                "verified": true,
+                "legacy": false,
+                "provenanceStatus": "verified_publication",
+                "evidenceQuality": "verified_publication",
+                "availabilityBasis": "verified_claimed_publication",
+                "current": false
+              }
+            ],
+            "unknownEvents": [
+              {
+                "player": "1627799",
+                "effectiveDate": "2026-12-11",
+                "eventType": "minutes_cap",
+                "claimedKnownFrom": null,
+                "revisionId": "role-rev-e0771f9fe82cb78976fb223e",
+                "bodySha256": "1c3eb21ce66f64c066a266974db6f97b9eeb7102362a7bd90e4bad8179bdb4d7",
+                "provenanceStatus": "legacy_unknown_time",
+                "reason": "ROLE_EVENT_KNOWN_FROM_MISSING_OR_UNPARSEABLE"
+              }
+            ]
+          }
+        },
+        "resolvedAtLateOrigin": {
+          "events": [
+            {
+              "player": "1627750",
+              "type": "minutes_restriction",
+              "effectiveDate": "2026-12-10",
+              "knownFrom": "2026-12-09T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+              "endDate": "2026-12-10",
+              "team": null,
+              "note": "compat",
+              "source": "documented_role_event",
+              "availableFrom": "2026-12-09T12:00:00+00:00",
+              "availableUntil": null,
+              "knownUntil": null,
+              "observedAt": null,
+              "recordedAt": "2026-12-09T12:01:00+00:00",
+              "revisionId": "role-rev-e3299f35539c9737a4712a10",
+              "bodySha256": "44cbc0e292f365e00e4748fa0c1b90563460b1a428f92614cb937237c9277819",
+              "verified": false,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "documented_claim_unverified",
+              "evidenceQuality": "documented_claim_unverified",
+              "availabilityBasis": "documented_claimed_publication_initial_unrecorded",
+              "current": true
+            },
+            {
+              "player": "1627751",
+              "type": "minutes_cap",
+              "effectiveDate": "2026-12-10",
+              "knownFrom": "2026-12-09T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+              "endDate": "2026-12-10",
+              "team": null,
+              "note": "late observed",
+              "source": "documented_role_event",
+              "availableFrom": "2026-12-23T12:00:00+00:00",
+              "availableUntil": null,
+              "knownUntil": null,
+              "observedAt": "2026-12-23T12:00:00+00:00",
+              "recordedAt": "2026-12-23T12:01:00+00:00",
+              "revisionId": "role-rev-e35dd95ccf69653012f2189e",
+              "bodySha256": "d5f2b62984ce5e444ce324f826c34ae2adffe8c4494c6abe4b7f2743de929571",
+              "verified": false,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "recorded_observation",
+              "evidenceQuality": "recorded_observation",
+              "availabilityBasis": "max_claimed_publication_and_observed_at",
+              "current": true
+            },
+            {
+              "player": "1627752",
+              "type": "starter",
+              "effectiveDate": "2026-12-20",
+              "knownFrom": "2026-12-20T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-20T12:00:00+00:00",
+              "endDate": null,
+              "team": null,
+              "note": null,
+              "source": "documented_role_event",
+              "availableFrom": "2026-12-20T12:00:00+00:00",
+              "availableUntil": null,
+              "knownUntil": null,
+              "observedAt": "2026-12-15T12:00:00+00:00",
+              "recordedAt": "2026-12-15T12:01:00+00:00",
+              "revisionId": "role-rev-838f141943063a7d5a711573",
+              "bodySha256": "17be0de2ac5fe3d6fdfee1e7ac2d3c9cd33ce9b8c6b63f98f8636e683cc850c2",
+              "verified": false,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "documented_claim_unverified",
+              "evidenceQuality": "documented_claim_unverified",
+              "availabilityBasis": "claimed_publication_after_observation",
+              "current": true
+            },
+            {
+              "player": "1627753",
+              "type": "minutes_restriction",
+              "effectiveDate": "2026-12-10",
+              "knownFrom": "2026-12-09T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+              "endDate": "2026-12-20",
+              "team": null,
+              "note": "later",
+              "source": "documented_role_event",
+              "availableFrom": "2026-12-23T12:00:00+00:00",
+              "availableUntil": null,
+              "knownUntil": null,
+              "observedAt": "2026-12-23T12:00:00+00:00",
+              "recordedAt": "2026-12-23T12:01:00+00:00",
+              "revisionId": "role-rev-c342f812f1787cffcce7b551",
+              "bodySha256": "3913722da4d23406096802e92ece835ea3704eeab7995b7dee4c2cdcbabcfcc3",
+              "verified": false,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "recorded_observation",
+              "evidenceQuality": "recorded_observation",
+              "availabilityBasis": "max_claimed_publication_and_observed_at",
+              "current": true
+            }
+          ],
+          "provenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-24T12:00:00+00:00",
+            "manualEventsKnown": 4,
+            "manualEventsMissingKnownFrom": 1,
+            "eventsFutureExcluded": 0,
+            "eventsSupersededVersions": 1,
+            "eventsSelected": 4,
+            "eventsVerified": 0,
+            "eventsLegacyUncertain": 2,
+            "eventsDerived": 0,
+            "selectedEventRevisionIds": [
+              "role-rev-838f141943063a7d5a711573",
+              "role-rev-c342f812f1787cffcce7b551",
+              "role-rev-e3299f35539c9737a4712a10",
+              "role-rev-e35dd95ccf69653012f2189e"
+            ],
+            "selectedEventVersionDigest": "c75db003006c1133bd9dda4e1992dd5ae56f7aa2e3d66ef2c0118213016e283f",
+            "strictPointInTime": false,
+            "reason": "ROLE_EVENT_KNOWN_FROM_UNKNOWN_LEGACY",
+            "knowledgeStatus": "unknown_time_events_excluded",
+            "hasUnknownTimeEvents": true,
+            "selectedCurrentVersionCount": 4,
+            "selectedHistoricalVersionCount": 0,
+            "sourceQualityCounts": {
+              "verifiedPublication": 0,
+              "recordedObservation": 2,
+              "documentedClaimUnverified": 2,
+              "derivedConservativeBound": 0,
+              "unknown": 0
+            },
+            "eventVersions": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "availableFrom": "2026-12-09T12:00:00+00:00",
+                "availableUntil": null,
+                "observedAt": null,
+                "recordedAt": "2026-12-09T12:01:00+00:00",
+                "revisionId": "role-rev-e3299f35539c9737a4712a10",
+                "bodySha256": "44cbc0e292f365e00e4748fa0c1b90563460b1a428f92614cb937237c9277819",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "documented_claim_unverified",
+                "evidenceQuality": "documented_claim_unverified",
+                "availabilityBasis": "documented_claimed_publication_initial_unrecorded",
+                "current": true
+              },
+              {
+                "player": "1627751",
+                "type": "minutes_cap",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "availableFrom": "2026-12-23T12:00:00+00:00",
+                "availableUntil": null,
+                "observedAt": "2026-12-23T12:00:00+00:00",
+                "recordedAt": "2026-12-23T12:01:00+00:00",
+                "revisionId": "role-rev-e35dd95ccf69653012f2189e",
+                "bodySha256": "d5f2b62984ce5e444ce324f826c34ae2adffe8c4494c6abe4b7f2743de929571",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": true
+              },
+              {
+                "player": "1627752",
+                "type": "starter",
+                "effectiveDate": "2026-12-20",
+                "knownFrom": "2026-12-20T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-20T12:00:00+00:00",
+                "endDate": null,
+                "availableFrom": "2026-12-20T12:00:00+00:00",
+                "availableUntil": null,
+                "observedAt": "2026-12-15T12:00:00+00:00",
+                "recordedAt": "2026-12-15T12:01:00+00:00",
+                "revisionId": "role-rev-838f141943063a7d5a711573",
+                "bodySha256": "17be0de2ac5fe3d6fdfee1e7ac2d3c9cd33ce9b8c6b63f98f8636e683cc850c2",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "documented_claim_unverified",
+                "evidenceQuality": "documented_claim_unverified",
+                "availabilityBasis": "claimed_publication_after_observation",
+                "current": true
+              },
+              {
+                "player": "1627753",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-20",
+                "availableFrom": "2026-12-23T12:00:00+00:00",
+                "availableUntil": null,
+                "observedAt": "2026-12-23T12:00:00+00:00",
+                "recordedAt": "2026-12-23T12:01:00+00:00",
+                "revisionId": "role-rev-c342f812f1787cffcce7b551",
+                "bodySha256": "3913722da4d23406096802e92ece835ea3704eeab7995b7dee4c2cdcbabcfcc3",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": true
+              }
+            ],
+            "unknownEvents": [
+              {
+                "player": "1627799",
+                "effectiveDate": "2026-12-11",
+                "eventType": "minutes_cap",
+                "claimedKnownFrom": null,
+                "revisionId": "role-rev-e0771f9fe82cb78976fb223e",
+                "bodySha256": "1c3eb21ce66f64c066a266974db6f97b9eeb7102362a7bd90e4bad8179bdb4d7",
+                "provenanceStatus": "legacy_unknown_time",
+                "reason": "ROLE_EVENT_KNOWN_FROM_MISSING_OR_UNPARSEABLE"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "consumer_weekly_role_floor_timeline",
+      "inputs": {
+        "appearanceRows": [
+          {
+            "date": "2026-12-01",
+            "game": "c17-0",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 10,
+            "starter": true
+          },
+          {
+            "date": "2026-12-02",
+            "game": "c17-1",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 11,
+            "starter": true
+          },
+          {
+            "date": "2026-12-03",
+            "game": "c17-2",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 12,
+            "starter": true
+          },
+          {
+            "date": "2026-12-04",
+            "game": "c17-3",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 13,
+            "starter": true
+          },
+          {
+            "date": "2026-12-05",
+            "game": "c17-4",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 14,
+            "starter": true
+          },
+          {
+            "date": "2026-12-07",
+            "game": "c17-5",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 15,
+            "starter": true
+          },
+          {
+            "date": "2026-12-08",
+            "game": "c17-6",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 16,
+            "starter": true
+          },
+          {
+            "date": "2026-12-09",
+            "game": "c17-7",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 17,
+            "starter": true
+          },
+          {
+            "date": "2026-12-10",
+            "game": "c17-8",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 18,
+            "starter": true
+          },
+          {
+            "date": "2026-12-11",
+            "game": "c17-9",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 19,
+            "starter": true
+          },
+          {
+            "date": "2026-12-14",
+            "game": "c17-10",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 20,
+            "starter": true
+          },
+          {
+            "date": "2026-12-15",
+            "game": "c17-11",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 40.0,
+            "pts": 45,
+            "starter": true
+          },
+          {
+            "date": "2026-12-17",
+            "game": "c17-12",
+            "player": "1627750",
+            "team": "1610612743",
+            "opponent": "1610612747",
+            "min": 24.0,
+            "pts": 26,
+            "starter": true
+          }
+        ],
+        "appearanceKnownFrom": "2026-12-01T00:00:00+00:00",
+        "restrictionInitial": {
+          "player": "1627750",
+          "event_type": "minutes_restriction",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-10",
+          "note": "one day",
+          "observed_at": "2026-12-09T12:05:00+00:00",
+          "recorded_at": "2026-12-09T12:06:00+00:00"
+        },
+        "restrictionCorrection": {
+          "player": "1627750",
+          "event_type": "minutes_restriction",
+          "effective_date": "2026-12-10",
+          "known_from": "2026-12-09T12:00:00+00:00",
+          "end_date": "2026-12-15",
+          "note": "extended",
+          "observed_at": "2026-12-25T12:00:00+00:00",
+          "recorded_at": "2026-12-25T12:01:00+00:00"
+        },
+        "snapshotEarlyIssuedAt": "2026-12-20T12:00:00+00:00",
+        "snapshotLateIssuedAt": "2026-12-25T12:00:00+00:00",
+        "floorRows": [
+          {
+            "date": "2026-12-14",
+            "game": "floor-14",
+            "min": 20.0
+          },
+          {
+            "date": "2026-12-15",
+            "game": "floor-15",
+            "min": 40.0
+          }
+        ],
+        "floorWeekKey": "9",
+        "floorWeekStart": "2026-12-17",
+        "floorVariant": "default"
+      },
+      "expected": {
+        "initialRevisionId": "role-rev-de94afaee07fc51ec27885af",
+        "correctionRevisionId": "role-rev-3b0c07f2789806281ad3788d",
+        "early": {
+          "issuedAt": "2026-12-20T12:00:00+00:00",
+          "restrictionExclusions": 1,
+          "roleRecentRestrictedGames": 1,
+          "roleEventProvenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-20T12:00:00+00:00",
+            "manualEventsKnown": 1,
+            "manualEventsMissingKnownFrom": 0,
+            "eventsFutureExcluded": 0,
+            "eventsSupersededVersions": 0,
+            "eventsSelected": 1,
+            "eventsVerified": 0,
+            "eventsLegacyUncertain": 0,
+            "eventsDerived": 0,
+            "selectedEventRevisionIds": [
+              "role-rev-de94afaee07fc51ec27885af"
+            ],
+            "selectedEventVersionDigest": "97fe44206e0156d264ff30ccb37ad716ece90f572cc55014e3c02f65dd1c6640",
+            "strictPointInTime": true,
+            "reason": null,
+            "knowledgeStatus": "available",
+            "hasUnknownTimeEvents": false,
+            "selectedCurrentVersionCount": 1,
+            "selectedHistoricalVersionCount": 0,
+            "sourceQualityCounts": {
+              "verifiedPublication": 0,
+              "recordedObservation": 1,
+              "documentedClaimUnverified": 0,
+              "derivedConservativeBound": 0,
+              "unknown": 0
+            },
+            "eventVersions": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-10",
+                "availableFrom": "2026-12-09T12:05:00+00:00",
+                "availableUntil": null,
+                "observedAt": "2026-12-09T12:05:00+00:00",
+                "recordedAt": "2026-12-09T12:06:00+00:00",
+                "revisionId": "role-rev-de94afaee07fc51ec27885af",
+                "bodySha256": "13190260a61ff7992d3e25ff6566d33a2b384c0f7785a7a353cf7d4a86dc88bb",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": true
+              }
+            ],
+            "unknownEvents": []
+          },
+          "highs": [
+            {
+              "week": "2026-11-30",
+              "high": 14.0,
+              "qualifyingGames": 5,
+              "playedGames": 5,
+              "minutesFloor": 10.0,
+              "minutesFloorUsualMinutes": null,
+              "restrictedGames": null
+            },
+            {
+              "week": "2026-12-07",
+              "high": 19.0,
+              "qualifyingGames": 4,
+              "playedGames": 5,
+              "minutesFloor": 14.4,
+              "minutesFloorUsualMinutes": 24.0,
+              "restrictedGames": 1
+            },
+            {
+              "week": "2026-12-14",
+              "high": 45.0,
+              "qualifyingGames": 3,
+              "playedGames": 3,
+              "minutesFloor": 14.4,
+              "minutesFloorUsualMinutes": 24.0,
+              "restrictedGames": null
+            }
+          ],
+          "restrictedGameDates": [
+            "2026-12-10"
+          ]
+        },
+        "late": {
+          "issuedAt": "2026-12-25T12:00:00+00:00",
+          "restrictionExclusions": 4,
+          "roleRecentRestrictedGames": 4,
+          "roleEventProvenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-25T12:00:00+00:00",
+            "manualEventsKnown": 1,
+            "manualEventsMissingKnownFrom": 0,
+            "eventsFutureExcluded": 0,
+            "eventsSupersededVersions": 1,
+            "eventsSelected": 1,
+            "eventsVerified": 0,
+            "eventsLegacyUncertain": 0,
+            "eventsDerived": 0,
+            "selectedEventRevisionIds": [
+              "role-rev-3b0c07f2789806281ad3788d"
+            ],
+            "selectedEventVersionDigest": "5de1e6d88d5ee4a8c3adcde733ef47088ab2a578e5395fba2f0186fc8990e6d6",
+            "strictPointInTime": true,
+            "reason": null,
+            "knowledgeStatus": "available",
+            "hasUnknownTimeEvents": false,
+            "selectedCurrentVersionCount": 1,
+            "selectedHistoricalVersionCount": 0,
+            "sourceQualityCounts": {
+              "verifiedPublication": 0,
+              "recordedObservation": 1,
+              "documentedClaimUnverified": 0,
+              "derivedConservativeBound": 0,
+              "unknown": 0
+            },
+            "eventVersions": [
+              {
+                "player": "1627750",
+                "type": "minutes_restriction",
+                "effectiveDate": "2026-12-10",
+                "knownFrom": "2026-12-09T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-09T12:00:00+00:00",
+                "endDate": "2026-12-15",
+                "availableFrom": "2026-12-25T12:00:00+00:00",
+                "availableUntil": null,
+                "observedAt": "2026-12-25T12:00:00+00:00",
+                "recordedAt": "2026-12-25T12:01:00+00:00",
+                "revisionId": "role-rev-3b0c07f2789806281ad3788d",
+                "bodySha256": "e0af2de59ad97a52f21c3593eb6ee4f25978c43e60fdec9e6402ba6c8d9f0d7f",
+                "source": "documented_role_event",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "recorded_observation",
+                "evidenceQuality": "recorded_observation",
+                "availabilityBasis": "max_claimed_publication_and_observed_at",
+                "current": true
+              }
+            ],
+            "unknownEvents": []
+          },
+          "highs": [
+            {
+              "week": "2026-11-30",
+              "high": 14.0,
+              "qualifyingGames": 5,
+              "playedGames": 5,
+              "minutesFloor": 10.0,
+              "minutesFloorUsualMinutes": null,
+              "restrictedGames": null
+            },
+            {
+              "week": "2026-12-07",
+              "high": 17.0,
+              "qualifyingGames": 3,
+              "playedGames": 5,
+              "minutesFloor": 14.4,
+              "minutesFloorUsualMinutes": 24.0,
+              "restrictedGames": 2
+            },
+            {
+              "week": "2026-12-14",
+              "high": 26.0,
+              "qualifyingGames": 1,
+              "playedGames": 3,
+              "minutesFloor": 14.4,
+              "minutesFloorUsualMinutes": 24.0,
+              "restrictedGames": 2
+            }
+          ],
+          "restrictedGameDates": [
+            "2026-12-15",
+            "2026-12-14",
+            "2026-12-11",
+            "2026-12-10"
+          ]
+        },
+        "earlyFloor": {
+          "floor": 18.0,
+          "usualMinutes": 30.0,
+          "priorAppearances": 2
+        },
+        "lateFloor": {
+          "floor": 10.0,
+          "usualMinutes": null,
+          "priorAppearances": 0
+        },
+        "applicableRestrictionEndDatesAtEarlyOrigin": "2026-12-10",
+        "applicableRestrictionEndDatesAtLateOrigin": "2026-12-15"
+      }
+    },
+    {
+      "id": "derived_team_change_corrected_appearance_revision",
+      "inputs": {
+        "initialAppearances": [
+          {
+            "date": "2026-12-01",
+            "game": "g1",
+            "team": "1610612743",
+            "known_from": "2026-12-01T06:00:00+00:00"
+          },
+          {
+            "date": "2026-12-03",
+            "game": "g2",
+            "team": "1610612743",
+            "known_from": "2026-12-01T06:00:00+00:00"
+          }
+        ],
+        "correctedAppearance": {
+          "date": "2026-12-03",
+          "game": "g2",
+          "team": "1610612747",
+          "known_from": "2026-12-10T12:00:00+00:00"
+        },
+        "origins": [
+          "2026-12-05T12:00:00+00:00",
+          "2026-12-10T11:59:59+00:00",
+          "2026-12-11T12:00:00+00:00"
+        ]
+      },
+      "expected": {
+        "earlyOrigin": {
+          "historyTeams": [
+            "1610612743",
+            "1610612743"
+          ],
+          "derivedEvents": [],
+          "roleEventProvenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-05T12:00:00+00:00",
+            "manualEventsKnown": 0,
+            "manualEventsMissingKnownFrom": 0,
+            "eventsFutureExcluded": 0,
+            "eventsSupersededVersions": 0,
+            "eventsSelected": 0,
+            "eventsVerified": 0,
+            "eventsLegacyUncertain": 0,
+            "eventsDerived": 0,
+            "selectedEventRevisionIds": [],
+            "selectedEventVersionDigest": "478e993c752fa031c39ad27ef349e1966f0d7ac56871f9c3f435e481ee5676ea",
+            "strictPointInTime": true,
+            "reason": null,
+            "knowledgeStatus": "available",
+            "hasUnknownTimeEvents": false,
+            "selectedCurrentVersionCount": 0,
+            "selectedHistoricalVersionCount": 0,
+            "sourceQualityCounts": {
+              "verifiedPublication": 0,
+              "recordedObservation": 0,
+              "documentedClaimUnverified": 0,
+              "derivedConservativeBound": 0,
+              "unknown": 0
+            },
+            "eventVersions": [],
+            "unknownEvents": []
+          }
+        },
+        "justBeforeCorrectionKnown": {
+          "historyTeams": [
+            "1610612743",
+            "1610612743"
+          ],
+          "derivedEvents": [],
+          "roleEventProvenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-10T11:59:59+00:00",
+            "manualEventsKnown": 0,
+            "manualEventsMissingKnownFrom": 0,
+            "eventsFutureExcluded": 0,
+            "eventsSupersededVersions": 0,
+            "eventsSelected": 0,
+            "eventsVerified": 0,
+            "eventsLegacyUncertain": 0,
+            "eventsDerived": 0,
+            "selectedEventRevisionIds": [],
+            "selectedEventVersionDigest": "478e993c752fa031c39ad27ef349e1966f0d7ac56871f9c3f435e481ee5676ea",
+            "strictPointInTime": true,
+            "reason": null,
+            "knowledgeStatus": "available",
+            "hasUnknownTimeEvents": false,
+            "selectedCurrentVersionCount": 0,
+            "selectedHistoricalVersionCount": 0,
+            "sourceQualityCounts": {
+              "verifiedPublication": 0,
+              "recordedObservation": 0,
+              "documentedClaimUnverified": 0,
+              "derivedConservativeBound": 0,
+              "unknown": 0
+            },
+            "eventVersions": [],
+            "unknownEvents": []
+          }
+        },
+        "laterOrigin": {
+          "historyTeams": [
+            "1610612743",
+            "1610612747"
+          ],
+          "derivedEvents": [
+            {
+              "player": "1627750",
+              "type": "trade",
+              "effectiveDate": "2026-12-03",
+              "knownFrom": "2026-12-10T12:00:00+00:00",
+              "claimedKnownFrom": "2026-12-10T12:00:00+00:00",
+              "endDate": null,
+              "team": "1610612747",
+              "note": null,
+              "source": "derived_from_team_change",
+              "availableFrom": "2026-12-10T12:00:00+00:00",
+              "availableUntil": null,
+              "knownUntil": null,
+              "observedAt": "2026-12-10T12:00:00+00:00",
+              "recordedAt": null,
+              "revisionId": "role-rev-24c38d61750710d3944e0799",
+              "bodySha256": "fb241456e394611638e0d26a853c5199ca94b20548046a73c1e2b55dea2319a3",
+              "verified": false,
+              "legacy": false,
+              "legacyBlank": false,
+              "provenanceStatus": "derived_conservative_bound",
+              "evidenceQuality": "derived_conservative_bound",
+              "availabilityBasis": "derived_conservative_post_game_bound",
+              "current": true
+            }
+          ],
+          "roleEventProvenance": {
+            "contractVersion": "c17-role-event-revisions-1",
+            "source": "role_event_versions_asof",
+            "asOf": "2026-12-11T12:00:00+00:00",
+            "manualEventsKnown": 0,
+            "manualEventsMissingKnownFrom": 0,
+            "eventsFutureExcluded": 0,
+            "eventsSupersededVersions": 0,
+            "eventsSelected": 0,
+            "eventsVerified": 0,
+            "eventsLegacyUncertain": 0,
+            "eventsDerived": 1,
+            "selectedEventRevisionIds": [
+              "role-rev-24c38d61750710d3944e0799"
+            ],
+            "selectedEventVersionDigest": "91f658d072bc1032c83ea24f8b189e98102dbbacd9971e7d3949c466439a574a",
+            "strictPointInTime": true,
+            "reason": null,
+            "knowledgeStatus": "available",
+            "hasUnknownTimeEvents": false,
+            "selectedCurrentVersionCount": 1,
+            "selectedHistoricalVersionCount": 0,
+            "sourceQualityCounts": {
+              "verifiedPublication": 0,
+              "recordedObservation": 0,
+              "documentedClaimUnverified": 0,
+              "derivedConservativeBound": 1,
+              "unknown": 0
+            },
+            "eventVersions": [
+              {
+                "player": "1627750",
+                "type": "trade",
+                "effectiveDate": "2026-12-03",
+                "knownFrom": "2026-12-10T12:00:00+00:00",
+                "claimedKnownFrom": "2026-12-10T12:00:00+00:00",
+                "endDate": null,
+                "availableFrom": "2026-12-10T12:00:00+00:00",
+                "availableUntil": null,
+                "observedAt": "2026-12-10T12:00:00+00:00",
+                "recordedAt": null,
+                "revisionId": "role-rev-24c38d61750710d3944e0799",
+                "bodySha256": "fb241456e394611638e0d26a853c5199ca94b20548046a73c1e2b55dea2319a3",
+                "source": "derived_from_team_change",
+                "verified": false,
+                "legacy": false,
+                "provenanceStatus": "derived_conservative_bound",
+                "evidenceQuality": "derived_conservative_bound",
+                "availabilityBasis": "derived_conservative_post_game_bound",
+                "current": true
+              }
+            ],
+            "unknownEvents": []
+          }
+        }
+      }
+    }
+  ]
+}

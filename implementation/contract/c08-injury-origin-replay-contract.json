@@ -1,0 +1,228 @@
+{
+  "contractVersion": "c08-injury-origin-replay-1",
+  "assignment": "C08",
+  "title": "Durable origin-known injury edition history selection and provenance",
+  "policyVersion": "pit-injury-replay-1",
+  "baseline": {
+    "runStamp": "20261223-180348",
+    "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+    "mainDbRawSha256": "a5f342656247c9b13bef61624edf07a6d06453a551af69b5c4ab7b5f8128418e"
+  },
+  "sourceCategories": {
+    "family": "injuries",
+    "owner": "injury_report_history.replay_injuries_at",
+    "durableEvidenceKinds": [
+      "report_edition_listing",
+      "derived_clear_newer_confirmed_team_submission",
+      "ambiguous_same_time_report_edition_conflict"
+    ],
+    "nonAuthoritativeKinds": [
+      "legacy_input_status_no_observation_history",
+      "live_only_fetch_or_latest_only_input"
+    ],
+    "realEvidenceStatus": "No real historical injury report editions exist in the frozen main database at this run (injury_report_editions count 0, future_injuries row count 0). Fixtures are synthetic contract data only and never confer real evidence authority."
+  },
+  "replayPolicies": {
+    "durable_strict": {
+      "defaultFor": [
+        "EvidenceIndex(db).evidence(...)",
+        "EvidenceIndex(db).evidence(policy='strict'|'refresh') unless explicitly overridden"
+      ],
+      "eligibleEdition": "Durable injury_report_editions row with published_at <= origin AND earliest recorded observed_at <= origin (origin equality allowed).",
+      "originEquality": "publishedAt <= origin and observedAt <= origin; exact equality is included.",
+      "selectedAvailability": "max(publishedAt, earliestObservedAt) for a selected listing/clear; for same-publication ambiguity max(selectedAvailability of all required conflicting editions).",
+      "legacyInputs": "ignored completely (future_injuries, injuries, injuries:*, injury_reports:* are never strict evidence).",
+      "latestOnlyInputs": "ignored completely; live refresh live-only status remains a separate live override only.",
+      "noDurableHistory": "status='unavailable_no_report_editions', injuries={}, strictPointInTime=false, authoritative=false; conditional forecast assumes play.",
+      "strictPointInTime": "true only when durable strict mode has at least one origin-eligible edition (even if the selected rows are ambiguous/cleared); false when no durable edition is available at origin.",
+      "clearing": "Only a newer confirmed submitted team slot that omits the previously listed player creates status='not_listed' derived clear evidence; missing/not_yet_submitted/conflict/unknown slots never clear.",
+      "ambiguity": "Same-publication conflicting durable editions yield status=None, ambiguous=true, ambiguousStatuses=[...], editionIds=[...]; no official Out/Doubtful zero is applied solely on ambiguity.",
+      "legacyDiagnosticOptIn": "EvidenceIndex.evidence(..., injury_mode='legacy_retrospective_diagnostic')"
+    },
+    "legacy_retrospective_diagnostic": {
+      "optIn": [
+        "EvidenceIndex.evidence(..., injury_mode='legacy_retrospective_diagnostic')",
+        "EvidenceIndex.from_data(... injuries=[...]) pure fixture helper"
+      ],
+      "eligibility": "publication timestamp <= origin only; no observation history exists",
+      "strictPointInTime": false,
+      "authoritative": false,
+      "diagnosticOnly": true,
+      "selectedAvailability": null,
+      "clearing": false,
+      "note": "Explicitly labelled retrospective diagnostic mode with limitations; never strict or authoritative evidence. Must not be used as a real release/fit source."
+    },
+    "disabled_deliberate_ablation": {
+      "result": "injuries={}, sources.injuries.status='disabled_deliberate_ablation', disabled=true, strictPointInTime not claimed",
+      "note": "Existing deliberate ablation contract preserved."
+    }
+  },
+  "injuryEntryProvenance": {
+    "requiredFields": [
+      "status",
+      "rawStatus",
+      "provenance",
+      "editionId",
+      "editionIds",
+      "clearingEditionId",
+      "priorEditionId",
+      "publishedAt",
+      "observedAt",
+      "selectedAvailability",
+      "observationCount",
+      "source",
+      "sourceEditionId",
+      "contentSha256",
+      "ambiguous",
+      "ambiguousStatuses",
+      "sameTimeConflict",
+      "cleared",
+      "derived",
+      "derivedFrom",
+      "submissionStatus",
+      "clearingEligibleSubmission",
+      "priorStatus",
+      "priorNormalizedStatus",
+      "priorPublishedAt",
+      "priorPlayerTeam",
+      "priorContentSha256",
+      "legacy"
+    ],
+    "derivedClearProof": "cleared=true, derived=true, derivedFrom='newer_confirmed_team_submission_omits_prior_listing', clearingEditionId, priorEditionId, priorStatus, priorPublishedAt, submissionStatus='submitted', clearingEligibleSubmission=true, contentSha256 of clearing edition.",
+    "ambiguityProof": "status=null, ambiguous=true, ambiguousStatuses contains exact candidate editionId/source/status/rawStatus/publishedAt/observedAt/selectedAvailability/contentSha256, editionIds sorted."
+  },
+  "evidenceInjuryProvenance": {
+    "requiredFields": [
+      "policyVersion",
+      "policy",
+      "mode",
+      "origin",
+      "availability",
+      "availabilityBasis",
+      "status",
+      "source",
+      "rowsKnown",
+      "selectedRows",
+      "usableStatusRows",
+      "ambiguousRows",
+      "clearRows",
+      "legacyInputsIgnored",
+      "latestOnlyInputsUsed",
+      "liveStatusUsed",
+      "strictPointInTime",
+      "authoritative",
+      "selectedAvailability",
+      "revisionDigest",
+      "note"
+    ],
+    "revisionDigest": "Deterministic SHA-256 over policyVersion, mode, availability and every selected entry's status/edition/clear/ambiguity/publication/observation/selectedAvailability/source/contentSha256/legacy identity. Excludes origin and observationCount so identical consumed content has identical identity across origins/duplicate observations."
+  },
+  "mlCaseInputProvenance": {
+    "source": "injuries",
+    "durableEntry": {
+      "evidenceQuality": "recorded_observation",
+      "availableAt": "selectedAvailability = max(publishedAt, earliestObservedAt)",
+      "authoritative": true,
+      "strictPointInTime": true,
+      "revisionIdPayloadFields": [
+        "game",
+        "player",
+        "status",
+        "rawStatus",
+        "provenance",
+        "editionId",
+        "editionIds",
+        "clearingEditionId",
+        "priorEditionId",
+        "publishedAt",
+        "observedAt",
+        "selectedAvailability",
+        "source",
+        "sourceEditionId",
+        "contentSha256",
+        "ambiguous",
+        "ambiguousStatuses",
+        "sameTimeConflict",
+        "cleared",
+        "derived",
+        "derivedFrom",
+        "priorStatus",
+        "priorPublishedAt",
+        "legacy",
+        "mode"
+      ],
+      "extraFields": [
+        "injuryEvidence",
+        "injuryEditionId",
+        "injuryClearingEditionId",
+        "injuryPriorEditionId",
+        "injuryPublishedAt",
+        "injuryObservedAt",
+        "injurySelectedAvailability",
+        "injurySource",
+        "injuryContentSha256",
+        "injuryAmbiguous",
+        "injuryCleared",
+        "injuryLegacy",
+        "injuryReplayMode"
+      ]
+    },
+    "legacyDiagnosticEntry": {
+      "evidenceQuality": "unknown",
+      "authoritative": false,
+      "diagnosticOnly": true,
+      "strictPointInTime": false,
+      "labels": [
+        "LEGACY_INJURY_RETROSPECTIVE_DIAGNOSTIC_ONLY",
+        "INJURY_LEGACY_NO_OBSERVATION_HISTORY",
+        "INJURY_DIAGNOSTIC_NON_AUTHORITATIVE",
+        "NON_AUTHORITATIVE_INPUT_EVIDENCE"
+      ]
+    },
+    "liveOnlyOrAbsent": {
+      "recordedInputEntry": false,
+      "sourcesInjuriesStatus": "adapter status such as unavailable_no_report_editions",
+      "strictPointInTime": false,
+      "authoritative": false,
+      "diagnosticOnly": true
+    }
+  },
+  "forecastSemantics": {
+    "officialOutDoubtfulZero": "Retained only for a verified non-empty status whose casefold is out|doubtful; ambiguity/status=None resolves to unknown and assumes playing.",
+    "otherStatuses": "assume playing conditional forecast",
+    "historicalPredictions": "Use actual strict stored durable status from EvidenceIndex; never a current fetch or live-only raw input.",
+    "liveRefresh": "B08 behavior preserved: valid latest Out/Doubtful may still gate live forecast to zero when durable write fails; diagnostics carry historyDisposition and liveOnly separately from strict durable evidence.",
+    "noCasefoldCrash": "model.forecast and replay_origin.production_forecast normalize status=None/ambiguous to explicit unknown without raising."
+  },
+  "consumerHandoffs": {
+    "C01": {
+      "requiredSourceFamily": "injuries",
+      "consumedWhen": "case feature builder consumes evidence.injuries/injuryProvenance for target game/player or records explicit unavailable_at_origin",
+      "authoritativeRule": "Only durable_strict entries with strictPointInTime=true and exact edition/clear/ambiguity provenance count; legacy diagnostic and live-only/absent rows are non-authoritative. Observed feature values must bind to this source/edition identity or declare documented fallback/unknown.",
+      "revisionIdentity": "injuries:<sha256 of exact selected edition/clear/observation fields>; aggregate source map carries editionId/clearingEditionId/observedAt/selectedAvailability/contentSha256/ambiguous/cleared/mode.",
+      "emptyProof": "absent durable history at origin is explicit status unavailable_no_report_editions with strictPointInTime=false, not fabricated observed status."
+    },
+    "C10b": {
+      "originInputs": "For each retrospective origin, call EvidenceIndex.evidence(origin, policy='strict', include_injuries=True) or replay_origin.injury_cache_identity/injury_replay_revision_digest; do not use target-day current fetch or latest-only future_injuries.",
+      "targetCaseEffect": "Target game/player status must come from durable strict origin evidence; ambiguity/unknown assumes play; clear is not_listed assumes play; verified Out/Doubtful applies official zero.",
+      "labelling": "Record injuryProvenance.mode/policyVersion/revisionDigest/selectedAvailability in coverage/diagnostics; legacy diagnostic mode is only retrospective diagnostic and never gate evidence."
+    },
+    "C11": {
+      "cacheKeyInputs": [
+        "injuryProvenance.policyVersion",
+        "injuryProvenance.policy/mode",
+        "injuryProvenance.availability",
+        "injuryProvenance.revisionDigest (or replay_origin.injury_cache_identity(evidence))",
+        "injuryProvenance.strictPointInTime",
+        "injuryProvenance.rowsKnown"
+      ],
+      "helper": "replay_origin.injury_cache_identity(evidence) -> {policyVersion, policy, origin, availability, strictPointInTime, rowsKnown, revisionDigest}",
+      "rule": "Any fit/calibration cache whose consumed inputs include injury evidence must include the injury content digest/policy in its cache identity; changed edition/clear/ambiguity vintage or live/legacy policy cannot alias an earlier fit. Prefix calibration cache key currently includes (policyVersion, policy, availability, revisionDigest).",
+      "currentCodeSeam": "EvidenceIndex.evidence prefix_calibration cache_key includes ('injury', policyVersion, policy, availability, revisionDigest); C11 owns full consumed-state cache key replacement and must preserve this injury component."
+    }
+  },
+  "sharedFixtures": {
+    "editions": "fixtures/c08/injury-origin-editions-fixture.json",
+    "liveOnly": "fixtures/c08/injury-origin-live-only-fixture.json"
+  }
+}

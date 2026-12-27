@@ -1,0 +1,951 @@
+{
+  "authoritative": false,
+  "classification": "synthetic_contract_only_not_real_evidence",
+  "contractVersion": "c23-composer-earlier-evidence-1",
+  "currentBlock": {
+    "blockId": "fold_2",
+    "currentFold": 2,
+    "earliestValidationOrigin": "2025-12-20T12:00:00+00:00",
+    "featureVersion": "pit-ml-features-2",
+    "fitInformationCutoff": "2025-12-19T12:00:00+00:00",
+    "fitInformationCutoffSemantics": "inclusive_at_exact_cutoff_boundary_strictly_before_origin",
+    "modelVersion": "goal-corrective-a09d-composer-2",
+    "scoringVersion": "37f110a6426b573b"
+  },
+  "cutoffContractVersion": "c23-composer-evidence-cutoff-1",
+  "fixtureVersion": "c23b-verified-residual-evidence-fixture-1",
+  "notRealEvidence": true,
+  "residualEvidenceVersion": "c23b-verified-oof-residual-evidence-1",
+  "residualLedgerVersion": "c23b-composed-residual-ledger-1",
+  "scenarios": {
+    "audit_missing_timestamp_probe": {
+      "description": "Audit reproduction: missing known-time keys/minutesTarget, finite [1,2] channel arrays and [20,30] minutes, fold 2 origin 2025-12-20T12:00Z; no real row or authoritative strict claim.",
+      "expected": {
+        "allRowsStrictlyEarlierThanCurrentOrigin": false,
+        "authoritative": false,
+        "authoritativeStrictEarlierClaim": false,
+        "diagnosticRowUnavailableReasons": [
+          "missing_actual_observation_timestamp"
+        ],
+        "diagnosticRowsAuthoritative": false,
+        "rowCount": 0
+      },
+      "outcome": {
+        "appearanceEvidence": {
+          "classifierVersion": "result-evidence-1",
+          "observation": {
+            "date": "2025-10-27",
+            "game": "0022600000",
+            "hash": null,
+            "knownFrom": null,
+            "knownUntil": null,
+            "originalStatus": "played",
+            "player": "900000",
+            "rawStatus": "played",
+            "recordHash": null,
+            "recordStatus": "played",
+            "revisionKnownFrom": null,
+            "source": "appearance",
+            "sourceCanonical": "appearance"
+          },
+          "originalStatus": "played",
+          "reasons": [],
+          "resultState": "verified_played",
+          "source": "appearance"
+        },
+        "authoritative": true,
+        "bodySha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "boxScore": {
+          "ast": 5,
+          "blk": 2,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 11,
+          "fgm": 3,
+          "fta": 2,
+          "ftm": 0,
+          "oreb": 1,
+          "pf": 0,
+          "pts": 8,
+          "stl": 2,
+          "tf": 0,
+          "tov": 1
+        },
+        "disciplineVerified": true,
+        "gameId": "0022600000",
+        "gradingOnly": true,
+        "league": "1411448359499075584",
+        "minutes": 32.0,
+        "note": "verified positive-minute appearance only",
+        "opponent": "1610612747",
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "outcomeVersion": "part2-task1-outcome-record-2",
+        "playedVerified": true,
+        "playerId": "900000",
+        "positiveMinutes": true,
+        "recordType": "outcome",
+        "resultState": "verified_played",
+        "revisionId": "revision:2025-10-27|0022600000|900000",
+        "season": "2025",
+        "source": "recorded_appearance_revision",
+        "starter": true,
+        "status": "played",
+        "targetDate": "2025-10-27",
+        "team": "1610612738"
+      },
+      "raw": {
+        "armId": "independent_heads__combined",
+        "artifactIdentities": {
+          "candidateFitManifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "headArtifactManifestSha256": {
+            "counts": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "minutes": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "shooting": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "headFitManifestSha256": {
+            "counts": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "minutes": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "shooting": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "box": {
+          "ast": [
+            0,
+            1
+          ],
+          "blk": [
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            1
+          ],
+          "oreb": [
+            1,
+            1
+          ],
+          "pts": [
+            1,
+            2
+          ],
+          "stl": [
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1
+          ]
+        },
+        "caseId": "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000",
+        "cutoffValidation": {
+          "headEvidence": {
+            "counts": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "minutes": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "shooting": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            }
+          },
+          "valid": true
+        },
+        "featureVersion": "pit-ml-features-2",
+        "fold": 1,
+        "gameId": "0022600000",
+        "minutes": [
+          20,
+          30
+        ],
+        "origin": "2025-10-26T12:00:00+00:00",
+        "outOfFold": true,
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "playerId": "900000",
+        "scoringVersion": "37f110a6426b573b",
+        "status": "usable",
+        "targetDate": "2025-10-27"
+      }
+    },
+    "fixture_marked_outcome_diagnostic_only": {
+      "description": "Synthetic fixture outcome marker remains diagnostic/non-authoritative.",
+      "expected": {
+        "ledgerAuthoritative": false,
+        "ledgerFixtureMarker": true,
+        "requireAuthoritativeRowCount": 0,
+        "rowAuthoritative": false,
+        "rowCount": 1,
+        "rowFixtureMarker": true
+      },
+      "outcome": {
+        "appearanceEvidence": {
+          "classifierVersion": "result-evidence-1",
+          "observation": {
+            "date": "2025-10-27",
+            "game": "0022600000",
+            "hash": null,
+            "knownFrom": null,
+            "knownUntil": null,
+            "originalStatus": "played",
+            "player": "900000",
+            "rawStatus": "played",
+            "recordHash": null,
+            "recordStatus": "played",
+            "revisionKnownFrom": null,
+            "source": "appearance",
+            "sourceCanonical": "appearance"
+          },
+          "originalStatus": "played",
+          "reasons": [],
+          "resultState": "verified_played",
+          "source": "appearance"
+        },
+        "authoritative": true,
+        "boxScore": {
+          "ast": 5,
+          "blk": 2,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 11,
+          "fgm": 3,
+          "fta": 2,
+          "ftm": 0,
+          "oreb": 1,
+          "pf": 0,
+          "pts": 8,
+          "stl": 2,
+          "tf": 0,
+          "tov": 1
+        },
+        "disciplineVerified": true,
+        "gameId": "0022600000",
+        "gradingFinal": {
+          "finalVerified": true,
+          "source": "synthetic_fixture_only_not_real_oof",
+          "version": "pit-ml-grading-final-1"
+        },
+        "gradingOnly": true,
+        "league": "1411448359499075584",
+        "minutes": 32.0,
+        "note": "verified positive-minute appearance only",
+        "opponent": "1610612747",
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "outcomeVersion": "part2-task1-outcome-record-2",
+        "playedVerified": true,
+        "playerId": "900000",
+        "positiveMinutes": true,
+        "recordType": "outcome",
+        "resultState": "verified_played",
+        "revisionKnownFrom": "2025-10-28T12:00:00+00:00",
+        "season": "2025",
+        "source": "current_appearances_final_rows_grading_only",
+        "starter": true,
+        "status": "played",
+        "targetDate": "2025-10-27",
+        "team": "1610612738"
+      },
+      "raw": {
+        "armId": "independent_heads__combined",
+        "artifactIdentities": {
+          "candidateFitManifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "headArtifactManifestSha256": {
+            "counts": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "minutes": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "shooting": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "headFitManifestSha256": {
+            "counts": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "minutes": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "shooting": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "box": {
+          "ast": [
+            0,
+            1
+          ],
+          "blk": [
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            1
+          ],
+          "oreb": [
+            1,
+            1
+          ],
+          "pts": [
+            1,
+            2
+          ],
+          "stl": [
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1
+          ]
+        },
+        "caseId": "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000",
+        "cutoffValidation": {
+          "headEvidence": {
+            "counts": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "minutes": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "shooting": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            }
+          },
+          "valid": true
+        },
+        "featureVersion": "pit-ml-features-2",
+        "fold": 1,
+        "gameId": "0022600000",
+        "minutes": [
+          20,
+          30
+        ],
+        "origin": "2025-10-26T12:00:00+00:00",
+        "outOfFold": true,
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "playerId": "900000",
+        "scoringVersion": "37f110a6426b573b",
+        "status": "usable",
+        "targetDate": "2025-10-27"
+      }
+    },
+    "late_correction_uses_earlier_revision": {
+      "currentOutcome": {
+        "appearanceEvidence": {
+          "classifierVersion": "result-evidence-1",
+          "observation": {
+            "date": "2025-10-27",
+            "game": "0022600000",
+            "hash": null,
+            "knownFrom": null,
+            "knownUntil": null,
+            "originalStatus": "played",
+            "player": "900000",
+            "rawStatus": "played",
+            "recordHash": null,
+            "recordStatus": "played",
+            "revisionKnownFrom": null,
+            "source": "appearance",
+            "sourceCanonical": "appearance"
+          },
+          "originalStatus": "played",
+          "reasons": [],
+          "resultState": "verified_played",
+          "source": "appearance"
+        },
+        "authoritative": true,
+        "bodySha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "boxScore": {
+          "ast": 5,
+          "blk": 2,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 11,
+          "fgm": 3,
+          "fta": 2,
+          "ftm": 0,
+          "oreb": 1,
+          "pf": 0,
+          "pts": 8,
+          "stl": 2,
+          "tf": 0,
+          "tov": 1
+        },
+        "disciplineVerified": true,
+        "gameId": "0022600000",
+        "gradingOnly": true,
+        "league": "1411448359499075584",
+        "minutes": 32.0,
+        "note": "verified positive-minute appearance only",
+        "opponent": "1610612747",
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "outcomeVersion": "part2-task1-outcome-record-2",
+        "playedVerified": true,
+        "playerId": "900000",
+        "positiveMinutes": true,
+        "recordType": "outcome",
+        "resultState": "verified_played",
+        "revisionId": "revision:2025-10-27|0022600000|900000",
+        "revisionKnownFrom": "2026-06-01T00:00:00+00:00",
+        "season": "2025",
+        "source": "recorded_appearance_revision",
+        "starter": true,
+        "status": "played",
+        "targetDate": "2025-10-27",
+        "team": "1610612738"
+      },
+      "description": "Late corrected actual in outcome map; frozen store preserves earlier revision.",
+      "expected": {
+        "actualPts": 9.0,
+        "laterCorrectionExcluded": true,
+        "outcomeRevisionResolvedFromStore": true,
+        "preservesEarlierRevision": true,
+        "revisionKnownFrom": "2025-10-28T00:00:00+00:00",
+        "rowCount": 1
+      },
+      "raw": {
+        "armId": "independent_heads__combined",
+        "artifactIdentities": {
+          "candidateFitManifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "headArtifactManifestSha256": {
+            "counts": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "minutes": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "shooting": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "headFitManifestSha256": {
+            "counts": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "minutes": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "shooting": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "box": {
+          "ast": [
+            0,
+            1
+          ],
+          "blk": [
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            1
+          ],
+          "oreb": [
+            1,
+            1
+          ],
+          "pts": [
+            1,
+            2
+          ],
+          "stl": [
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1
+          ]
+        },
+        "caseId": "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000",
+        "cutoffValidation": {
+          "headEvidence": {
+            "counts": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "minutes": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "shooting": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            }
+          },
+          "valid": true
+        },
+        "featureVersion": "pit-ml-features-2",
+        "fold": 1,
+        "gameId": "0022600000",
+        "minutes": [
+          20,
+          30
+        ],
+        "origin": "2025-10-26T12:00:00+00:00",
+        "outOfFold": true,
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "playerId": "900000",
+        "scoringVersion": "37f110a6426b573b",
+        "status": "usable",
+        "targetDate": "2025-10-27"
+      },
+      "revisionStore": {
+        "2025-10-27|0022600000|900000": [
+          {
+            "appearanceEvidence": {
+              "classifierVersion": "result-evidence-1",
+              "observation": {
+                "date": "2025-10-27",
+                "game": "0022600000",
+                "hash": null,
+                "knownFrom": null,
+                "knownUntil": null,
+                "originalStatus": "played",
+                "player": "900000",
+                "rawStatus": "played",
+                "recordHash": null,
+                "recordStatus": "played",
+                "revisionKnownFrom": null,
+                "source": "appearance",
+                "sourceCanonical": "appearance"
+              },
+              "originalStatus": "played",
+              "reasons": [],
+              "resultState": "verified_played",
+              "source": "appearance"
+            },
+            "authoritative": true,
+            "bodySha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "boxScore": {
+              "ast": 5,
+              "blk": 2,
+              "dreb": 6,
+              "ff": 0,
+              "fg3a": 5,
+              "fg3m": 2,
+              "fga": 11,
+              "fgm": 3,
+              "fta": 2,
+              "ftm": 0,
+              "oreb": 1,
+              "pf": 0,
+              "pts": 8,
+              "stl": 2,
+              "tf": 0,
+              "tov": 1
+            },
+            "disciplineVerified": true,
+            "gameId": "0022600000",
+            "gradingOnly": true,
+            "league": "1411448359499075584",
+            "minutes": 32.0,
+            "note": "verified positive-minute appearance only",
+            "opponent": "1610612747",
+            "outcomeId": "2025-10-27|0022600000|900000",
+            "outcomeVersion": "part2-task1-outcome-record-2",
+            "playedVerified": true,
+            "playerId": "900000",
+            "positiveMinutes": true,
+            "recordType": "outcome",
+            "resultState": "verified_played",
+            "revisionId": "revision:2025-10-27|0022600000|900000",
+            "revisionKnownFrom": "2026-06-01T00:00:00+00:00",
+            "season": "2025",
+            "source": "recorded_appearance_revision",
+            "starter": true,
+            "status": "played",
+            "targetDate": "2025-10-27",
+            "team": "1610612738"
+          },
+          {
+            "appearanceEvidence": {
+              "classifierVersion": "result-evidence-1",
+              "observation": {
+                "date": "2025-10-27",
+                "game": "0022600000",
+                "hash": null,
+                "knownFrom": null,
+                "knownUntil": null,
+                "originalStatus": "played",
+                "player": "900000",
+                "rawStatus": "played",
+                "recordHash": null,
+                "recordStatus": "played",
+                "revisionKnownFrom": null,
+                "source": "appearance",
+                "sourceCanonical": "appearance"
+              },
+              "originalStatus": "played",
+              "reasons": [],
+              "resultState": "verified_played",
+              "source": "appearance"
+            },
+            "authoritative": true,
+            "bodySha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "boxScore": {
+              "ast": 5,
+              "blk": 2,
+              "dreb": 6,
+              "ff": 0,
+              "fg3a": 5,
+              "fg3m": 1,
+              "fga": 11,
+              "fgm": 4,
+              "fta": 2,
+              "ftm": 0,
+              "oreb": 1,
+              "pf": 0,
+              "pts": 9,
+              "stl": 2,
+              "tf": 0,
+              "tov": 1
+            },
+            "disciplineVerified": true,
+            "gameId": "0022600000",
+            "gradingOnly": true,
+            "league": "1411448359499075584",
+            "minutes": 32.0,
+            "note": "verified positive-minute appearance only",
+            "opponent": "1610612747",
+            "outcomeId": "2025-10-27|0022600000|900000",
+            "outcomeVersion": "part2-task1-outcome-record-2",
+            "playedVerified": true,
+            "playerId": "900000",
+            "positiveMinutes": true,
+            "pts": 9,
+            "recordType": "outcome",
+            "resultState": "verified_played",
+            "revisionId": "revision:earlier",
+            "revisionKnownFrom": "2025-10-28T00:00:00+00:00",
+            "season": "2025",
+            "source": "recorded_appearance_revision",
+            "starter": true,
+            "status": "played",
+            "targetDate": "2025-10-27",
+            "team": "1610612738"
+          }
+        ]
+      }
+    },
+    "legitimate_earlier_bound_authoritative_structure": {
+      "description": "Synthetic values in genuine-structure form (fixture markers stripped only to exercise structural authoritative selection; never real evidence).",
+      "expected": {
+        "allRowsStrictlyEarlierThanCurrentOrigin": true,
+        "authoritative": true,
+        "fixtureMarker": false,
+        "ledgerVersion": "c23b-composed-residual-ledger-1",
+        "predictionKind": "reconstructed_earlier_fold",
+        "requireAuthoritative": true,
+        "rowCount": 1
+      },
+      "outcome": {
+        "appearanceEvidence": {
+          "classifierVersion": "result-evidence-1",
+          "observation": {
+            "date": "2025-10-27",
+            "game": "0022600000",
+            "hash": null,
+            "knownFrom": null,
+            "knownUntil": null,
+            "originalStatus": "played",
+            "player": "900000",
+            "rawStatus": "played",
+            "recordHash": null,
+            "recordStatus": "played",
+            "revisionKnownFrom": null,
+            "source": "appearance",
+            "sourceCanonical": "appearance"
+          },
+          "originalStatus": "played",
+          "reasons": [],
+          "resultState": "verified_played",
+          "source": "appearance"
+        },
+        "authoritative": true,
+        "bodySha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "boxScore": {
+          "ast": 5,
+          "blk": 2,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 11,
+          "fgm": 3,
+          "fta": 2,
+          "ftm": 0,
+          "oreb": 1,
+          "pf": 0,
+          "pts": 8,
+          "stl": 2,
+          "tf": 0,
+          "tov": 1
+        },
+        "disciplineVerified": true,
+        "gameId": "0022600000",
+        "gradingOnly": true,
+        "league": "1411448359499075584",
+        "minutes": 32.0,
+        "note": "verified positive-minute appearance only",
+        "opponent": "1610612747",
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "outcomeVersion": "part2-task1-outcome-record-2",
+        "playedVerified": true,
+        "playerId": "900000",
+        "positiveMinutes": true,
+        "recordType": "outcome",
+        "resultState": "verified_played",
+        "revisionId": "revision:2025-10-27|0022600000|900000",
+        "revisionKnownFrom": "2025-10-28T12:00:00+00:00",
+        "season": "2025",
+        "source": "recorded_appearance_revision",
+        "starter": true,
+        "status": "played",
+        "targetDate": "2025-10-27",
+        "team": "1610612738"
+      },
+      "raw": {
+        "armId": "independent_heads__combined",
+        "artifactIdentities": {
+          "candidateFitManifestSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "headArtifactManifestSha256": {
+            "counts": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "minutes": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "shooting": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          },
+          "headFitManifestSha256": {
+            "counts": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "minutes": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "shooting": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        },
+        "box": {
+          "ast": [
+            0,
+            1
+          ],
+          "blk": [
+            0,
+            0
+          ],
+          "dreb": [
+            0,
+            1
+          ],
+          "oreb": [
+            1,
+            1
+          ],
+          "pts": [
+            1,
+            2
+          ],
+          "stl": [
+            0,
+            0
+          ],
+          "tov": [
+            0,
+            1
+          ]
+        },
+        "caseId": "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000",
+        "cutoffValidation": {
+          "headEvidence": {
+            "counts": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "minutes": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            },
+            "shooting": {
+              "cutoffStrictlyBeforeOrigin": true,
+              "evaluatedOutcomeDisjoint": true,
+              "fitInformationCutoff": "2025-10-19T00:00:00+00:00",
+              "maxInputAvailability": "2025-10-18T12:00:00+00:00"
+            }
+          },
+          "valid": true
+        },
+        "featureVersion": "pit-ml-features-2",
+        "fold": 1,
+        "gameId": "0022600000",
+        "minutes": [
+          20,
+          30
+        ],
+        "origin": "2025-10-26T12:00:00+00:00",
+        "outOfFold": true,
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "playerId": "900000",
+        "scoringVersion": "37f110a6426b573b",
+        "status": "usable",
+        "targetDate": "2025-10-27"
+      }
+    },
+    "threshold_equality_semantics": {
+      "description": "Availability at exact fit cutoff boundary is included; evaluated-origin equality and cutoff>=origin reject.",
+      "expected": {
+        "rowCountAtCutoff": 1,
+        "rowCountAtOrigin": 0,
+        "rowCountExplicitCutoffEqualsOrigin": 0
+      },
+      "outcomeAtCutoff": {
+        "appearanceEvidence": {
+          "classifierVersion": "result-evidence-1",
+          "observation": {
+            "date": "2025-10-27",
+            "game": "0022600000",
+            "hash": null,
+            "knownFrom": null,
+            "knownUntil": null,
+            "originalStatus": "played",
+            "player": "900000",
+            "rawStatus": "played",
+            "recordHash": null,
+            "recordStatus": "played",
+            "revisionKnownFrom": null,
+            "source": "appearance",
+            "sourceCanonical": "appearance"
+          },
+          "originalStatus": "played",
+          "reasons": [],
+          "resultState": "verified_played",
+          "source": "appearance"
+        },
+        "authoritative": true,
+        "bodySha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "boxScore": {
+          "ast": 5,
+          "blk": 2,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 11,
+          "fgm": 3,
+          "fta": 2,
+          "ftm": 0,
+          "oreb": 1,
+          "pf": 0,
+          "pts": 8,
+          "stl": 2,
+          "tf": 0,
+          "tov": 1
+        },
+        "disciplineVerified": true,
+        "gameId": "0022600000",
+        "gradingOnly": true,
+        "league": "1411448359499075584",
+        "minutes": 32.0,
+        "note": "verified positive-minute appearance only",
+        "opponent": "1610612747",
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "outcomeVersion": "part2-task1-outcome-record-2",
+        "playedVerified": true,
+        "playerId": "900000",
+        "positiveMinutes": true,
+        "recordType": "outcome",
+        "resultState": "verified_played",
+        "revisionId": "revision:2025-10-27|0022600000|900000",
+        "revisionKnownFrom": "2025-12-19T12:00:00+00:00",
+        "season": "2025",
+        "source": "recorded_appearance_revision",
+        "starter": true,
+        "status": "played",
+        "targetDate": "2025-10-27",
+        "team": "1610612738"
+      },
+      "outcomeAtOrigin": {
+        "appearanceEvidence": {
+          "classifierVersion": "result-evidence-1",
+          "observation": {
+            "date": "2025-10-27",
+            "game": "0022600000",
+            "hash": null,
+            "knownFrom": null,
+            "knownUntil": null,
+            "originalStatus": "played",
+            "player": "900000",
+            "rawStatus": "played",
+            "recordHash": null,
+            "recordStatus": "played",
+            "revisionKnownFrom": null,
+            "source": "appearance",
+            "sourceCanonical": "appearance"
+          },
+          "originalStatus": "played",
+          "reasons": [],
+          "resultState": "verified_played",
+          "source": "appearance"
+        },
+        "authoritative": true,
+        "bodySha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "boxScore": {
+          "ast": 5,
+          "blk": 2,
+          "dreb": 6,
+          "ff": 0,
+          "fg3a": 5,
+          "fg3m": 2,
+          "fga": 11,
+          "fgm": 3,
+          "fta": 2,
+          "ftm": 0,
+          "oreb": 1,
+          "pf": 0,
+          "pts": 8,
+          "stl": 2,
+          "tf": 0,
+          "tov": 1
+        },
+        "disciplineVerified": true,
+        "gameId": "0022600000",
+        "gradingOnly": true,
+        "league": "1411448359499075584",
+        "minutes": 32.0,
+        "note": "verified positive-minute appearance only",
+        "opponent": "1610612747",
+        "outcomeId": "2025-10-27|0022600000|900000",
+        "outcomeVersion": "part2-task1-outcome-record-2",
+        "playedVerified": true,
+        "playerId": "900000",
+        "positiveMinutes": true,
+        "recordType": "outcome",
+        "resultState": "verified_played",
+        "revisionId": "revision:2025-10-27|0022600000|900000",
+        "revisionKnownFrom": "2025-12-20T12:00:00+00:00",
+        "season": "2025",
+        "source": "recorded_appearance_revision",
+        "starter": true,
+        "status": "played",
+        "targetDate": "2025-10-27",
+        "team": "1610612738"
+      }
+    }
+  },
+  "sourceFixture": "ml_counts_oof.build_synthetic_fold_fixture(players_per_date=1)",
+  "syntheticOnly": true,
+  "warning": "SYNTHETIC CONTRACT FIXTURE ONLY - NOT REAL OOF, NOT REAL EVIDENCE, NEVER ACTIVATE OR COUNT TOWARD COVERAGE/GATES"
+}

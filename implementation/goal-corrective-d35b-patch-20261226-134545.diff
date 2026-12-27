@@ -1,0 +1,1481 @@
+--- a/fantasy_projections/final_coverage.py
++++ b/fantasy_projections/final_coverage.py
+@@ -3500,6 +3500,245 @@
+     return old
+ 
+ 
++DISCIPLINE_RECONCILIATION_VERSION = "d35b-discipline-preservation-1"
++
++
++def _identity_value(value):
++    if value is None:
++        return None
++    text = str(value).strip()
++    return text or None
++
++
++def _row_identity(row):
++    return (_identity_value(row.get("team")),
++            _identity_value(row.get("opponent")))
++
++
++def _identity_compatible(old_row, incoming_row):
++    """True only when both rows carry the same team/opponent identity.
++
++    Missing identity values compare equal to missing values for legacy rows,
++    but an explicit identity change (or a missing value on either side when
++    the other supplies one) cannot inherit source-attributed evidence.
++    """
++    return _row_identity(old_row) == _row_identity(incoming_row)
++
++
++def _participation_state(row):
++    if not isinstance(row, dict):
++        return None
++    classification = _classify_row(row)
++    mapping = classification.get("status") or {}
++    canonical = mapping.get("canonicalStatus")
++    if mapping.get("documented") and canonical in {"played", "dnp"}:
++        return canonical
++    stored = row.get("statusCanonical")
++    if (stored in {"played", "dnp"} and row.get("status") is None
++            and row.get("statusRaw") is None):
++        return stored
++    return None
++
++
++def _participation_compatible(old_row, incoming_row):
++    old_state = _participation_state(old_row)
++    new_state = _participation_state(incoming_row)
++    if old_state != new_state and (old_state is not None or new_state is not None):
++        return False
++    old_min = _number(old_row.get("min")) if isinstance(old_row, dict) else None
++    new_min = _number(incoming_row.get("min")) if isinstance(incoming_row, dict) else None
++    if old_min is not None and new_min is not None:
++        if (old_min > 0) != (new_min > 0):
++            return False
++    return True
++
++
++def _normalize_discipline_flag(value):
++    if value is True:
++        return True
++    if value is False:
++        return False
++    return None
++
++
++def _discipline_evidence_missing_events(evidence):
++    """True for a D35 unverified block whose sole signal is absent events."""
++    if not isinstance(evidence, dict) or not evidence:
++        return False
++    reasons = {str(value) for value in (evidence.get("reasons") or ())}
++    feed_reasons = {str(value) for value in (evidence.get("feedReasons") or ())}
++    if "missing_events" not in (reasons | feed_reasons):
++        return False
++    event_count = evidence.get("eventCount")
++    return event_count in (0, None)
++
++
++def _has_event_stream_evidence(row):
++    """True when an incoming row carries event/rotation-derived evidence."""
++    if not isinstance(row, dict):
++        return False
++    evidence = row.get("periodEvidence")
++    if isinstance(evidence, dict) and evidence:
++        quarter = evidence.get("quarter")
++        counts = evidence.get("periodCounts")
++        if isinstance(quarter, dict) and quarter.get("status") in {"verified", "rejected"}:
++            return True
++        if isinstance(counts, dict) and counts.get("status") in {
++                "verified", "partial", "rejected"}:
++            return True
++    if isinstance(row.get("quarter"), list) and row.get("quarter"):
++        return True
++    if isinstance(row.get("periodCounts"), dict) and row.get("periodCounts"):
++        return True
++    if row.get("closing") is not None:
++        return True
++    discipline_evidence = row.get("disciplineEvidence")
++    if isinstance(discipline_evidence, dict) and discipline_evidence:
++        if not _discipline_evidence_missing_events(discipline_evidence):
++            return True
++    reason = row.get("disciplineReason")
++    reason_text = str(reason).strip() if isinstance(reason, str) else ""
++    if reason_text and reason_text != "missing_events":
++        return True
++    return False
++
++
++def _discipline_state(row):
++    result = {
++        "state": "missing",
++        "flag": None,
++        "evidence": None,
++        "reason": None,
++        "authoritative": False,
++        "explicitUnverifiedFeed": False,
++    }
++    if not isinstance(row, dict):
++        return result
++    flag = _normalize_discipline_flag(row.get("disciplineVerified"))
++    evidence_raw = row.get("disciplineEvidence")
++    evidence = (copy.deepcopy(evidence_raw)
++                if isinstance(evidence_raw, dict) and evidence_raw else None)
++    reason_raw = row.get("disciplineReason")
++    reason_text = (str(reason_raw).strip()
++                   if isinstance(reason_raw, str) and reason_raw.strip() else None)
++    result["flag"] = flag
++    result["evidence"] = evidence
++    result["reason"] = reason_text
++    nested = None
++    if evidence is not None:
++        status_raw = evidence.get("status")
++        status_text = (str(status_raw).strip().lower()
++                       if isinstance(status_raw, str) else None)
++        nested_flag = _normalize_discipline_flag(evidence.get("verified"))
++        reasons_value = evidence.get("reasons")
++        reasons_present = bool(reasons_value)
++        missing_columns = evidence.get("missingColumns")
++        missing_columns_present = bool(missing_columns)
++        verified_signal = (status_text == "verified" or nested_flag is True)
++        unverified_signal = (
++            status_text in {"unverified", "ambiguous", "conflicting",
++                            "rejected", "partial", "failed", "missing"}
++            or nested_flag is False
++            or reasons_present
++            or missing_columns_present)
++        if verified_signal and not unverified_signal:
++            nested = True
++        elif unverified_signal:
++            nested = False
++    if nested is None:
++        if flag is True:
++            result["state"] = "verified"
++            result["authoritative"] = True
++        elif flag is False:
++            result["state"] = "unverified"
++        return result
++    if flag is True and nested is False:
++        result["state"] = "conflicting"
++        return result
++    if flag is False and nested is True:
++        result["state"] = "conflicting"
++        return result
++    if flag is True and nested is True:
++        result["state"] = "verified"
++        result["authoritative"] = True
++        return result
++    if flag is False and nested is False:
++        result["state"] = "unverified"
++        return result
++    # Nested evidence without a top-level verification flag fails closed.
++    result["state"] = "unverified"
++    return result
++
++
++def _discipline_feed_explicit(row, state_info):
++    """True when incoming explicitly reports unverified/ambiguous discipline evidence."""
++    if not isinstance(row, dict):
++        return False
++    evidence = state_info.get("evidence")
++    if evidence is not None and not _discipline_evidence_missing_events(evidence):
++        return True
++    reason = state_info.get("reason")
++    if reason and reason != "missing_events":
++        return True
++    if state_info.get("state") == "conflicting":
++        return True
++    if (state_info.get("state") == "unverified"
++            and _has_event_stream_evidence(row)):
++        return True
++    return False
++
++
++def _discipline_counts(row):
++    if not isinstance(row, dict):
++        return None
++    tf = _integer(row.get("tf"))
++    ff = _integer(row.get("ff"))
++    if tf is None or ff is None or tf < 0 or ff < 0:
++        return None
++    return {"tf": tf, "ff": ff}
++
++
++def _provenance_reference(provenance, old_row=None):
++    reference = {}
++    if isinstance(provenance, dict):
++        for key in ("knownFrom", "knownUntil", "revisionId", "bodySha256",
++                    "source", "verified"):
++            value = provenance.get(key)
++            if value is not None:
++                reference[key] = value
++    if isinstance(old_row, dict) and "source" not in reference:
++        source = (old_row.get("source") or old_row.get("statusSource")
++                  or old_row.get("boxSource"))
++        if source not in (None, ""):
++            reference["source"] = str(source)
++    return reference
++
++
++def _preserved_discipline_evidence(old_row, old_provenance):
++    existing = (old_row.get("disciplineEvidence")
++                if isinstance(old_row, dict) else None)
++    if isinstance(existing, dict) and existing:
++        evidence = copy.deepcopy(existing)
++    else:
++        evidence = {
++            "version": DISCIPLINE_RECONCILIATION_VERSION,
++            "status": "verified",
++            "verified": True,
++            "reasons": [],
++        }
++    evidence["status"] = "verified"
++    evidence["verified"] = True
++    if not isinstance(evidence.get("reasons"), list) or evidence.get("reasons"):
++        evidence["reasons"] = []
++    evidence["preserved"] = True
++    preserved_from = evidence.get("preservedFrom")
++    if not isinstance(preserved_from, dict) or not preserved_from:
++        reference = _provenance_reference(old_provenance, old_row)
++        if reference:
++            evidence["preservedFrom"] = reference
++    return evidence
++
++
+ def reconcile_row(old_row, incoming_row, *, old_provenance=None,
+                   observed_at=None):
+     """Reconcile one incoming observation with its applicable predecessor.
+@@ -3512,10 +3751,28 @@
+     than certified).  Incoming box/status fields always win; explicit absence
+     of evidence remains absent.  Direct callers that omit provenance keep the
+     legacy forward-merge behaviour for compatibility.
++
++    Inherited play-by-play, rotation/closing, lineup/starter and discipline
++    evidence requires a compatible team/opponent identity and compatible
++    participation.  Discipline verification is reconciled by evidence
++    authority rather than counts alone: a later verified correction remains
++    verified, an unverified/ambiguous changed count never inherits prior
++    verification, and a box-only identical repeat may retain prior verified
++    discipline with explicit predecessor provenance metadata.
+     """
+-    report = {"preserved": [], "invalidated": [], "oldPresent": False,
+-              "reasons": [], "applied": False,
+-              "oldProvenance": None, "provenanceStatus": None}
++    report = {
++        "preserved": [], "invalidated": [], "reverified": [],
++        "reasons": [], "oldPresent": False, "applied": False,
++        "oldProvenance": None, "provenanceStatus": None,
++        "compatibility": {"identityCompatible": True,
++                          "participationCompatible": True},
++        "discipline": {
++            "status": "missing", "authority": None, "reason": None,
++            "oldStatus": None, "incomingStatus": None,
++            "oldCounts": None, "incomingCounts": None, "mergedCounts": None,
++            "preservedFrom": None,
++        },
++    }
+     if isinstance(old_provenance, dict):
+         provenance = revision_store.version_provenance(old_provenance)
+         report["oldProvenance"] = provenance
+@@ -3569,75 +3826,277 @@
+     report["applied"] = True
+     old = _filter_reconcilable_old(old_row)
+     incoming = copy.deepcopy(incoming_row)
+-    if "starter" not in incoming or incoming.get("starter") is None:
+-        if old.get("starter") is not None:
+-            incoming["starter"] = old["starter"]
+-    merged = period_model.merge_archive_row(old, incoming)
++
++    identity_ok = _identity_compatible(old_row, incoming)
++    participation_ok = _participation_compatible(old_row, incoming)
++    evidence_compatible = identity_ok and participation_ok
++    report["compatibility"] = {
++        "identityCompatible": bool(identity_ok),
++        "participationCompatible": bool(participation_ok),
++    }
++    if not identity_ok:
++        report["reasons"].append("source_identity_changed")
++    if not participation_ok:
++        report["reasons"].append("participation_changed")
++
++    old_had_starter = old.get("starter") is not None
++    old_had_quarter = old.get("quarter") is not None
++    old_period_counts = old.get("periodCounts")
++    old_had_period_counts = bool(isinstance(old_period_counts, dict)
++                                 and old_period_counts)
++    old_had_closing = old.get("closing") is not None
++    old_closing = old.get("closing")
++
++    incoming_has_starter = incoming.get("starter") is not None
++    incoming_quarter = incoming.get("quarter")
++    incoming_has_quarter = bool(isinstance(incoming_quarter, list)
++                                and incoming_quarter)
++    incoming_period_counts = incoming.get("periodCounts")
++    incoming_has_period_counts = bool(isinstance(incoming_period_counts, dict)
++                                      and incoming_period_counts)
++    incoming_closing = incoming.get("closing")
++
++    old_for_merge = old
++    if not evidence_compatible:
++        old_for_merge = copy.deepcopy(old)
++        for key in ("quarter", "periodCounts", "periodEvidence"):
++            old_for_merge.pop(key, None)
++
++    if not incoming_has_starter:
++        if old_had_starter:
++            if evidence_compatible:
++                incoming["starter"] = old["starter"]
++                report["preserved"].append("starter")
++            else:
++                report["invalidated"].append("starter")
++    elif old_had_starter and not evidence_compatible:
++        report["reverified"].append("starter")
++
++    merged = period_model.merge_archive_row(old_for_merge, incoming)
+     if not isinstance(merged, dict):
+         merged = copy.deepcopy(incoming)
+-    old_quarter = old.get("quarter")
+-    if old_quarter is not None:
+-        if merged.get("quarter") is not None:
+-            if merged.get("quarter") == old_quarter:
+-                report["preserved"].append("quarter")
++    if not evidence_compatible:
++        if not incoming_has_quarter:
++            merged.pop("quarter", None)
++            merged.pop("periodEvidence", None)
++        if not incoming_has_period_counts:
++            merged.pop("periodCounts", None)
++        if not incoming_has_starter:
++            merged.pop("starter", None)
++        if incoming_closing is None:
++            merged.pop("closing", None)
++
++    # Quarter / period-count evidence.
++    if old_had_quarter:
++        if evidence_compatible:
++            if merged.get("quarter") is not None:
++                if merged.get("quarter") == old.get("quarter"):
++                    report["preserved"].append("quarter")
++                else:
++                    report["invalidated"].append("quarter")
++                    if "quarter_evidence_invalidated" not in report["reasons"]:
++                        report["reasons"].append("quarter_evidence_invalidated")
+             else:
+                 report["invalidated"].append("quarter")
+-                report["reasons"].append("quarter_evidence_invalidated")
++                if "quarter_totals_contradicted" not in report["reasons"]:
++                    report["reasons"].append("quarter_totals_contradicted")
+         else:
+-            report["invalidated"].append("quarter")
+-            report["reasons"].append("quarter_totals_contradicted")
+-    old_counts = old.get("periodCounts")
+-    if isinstance(old_counts, dict) and old_counts:
+-        if isinstance(merged.get("periodCounts"), dict):
+-            report["preserved"].append("periodCounts")
++            if incoming_has_quarter and merged.get("quarter") is not None:
++                report["reverified"].append("quarter")
++            else:
++                report["invalidated"].append("quarter")
++    if old_had_period_counts:
++        if evidence_compatible:
++            if isinstance(merged.get("periodCounts"), dict) and merged.get("periodCounts"):
++                report["preserved"].append("periodCounts")
++            else:
++                report["invalidated"].append("periodCounts")
++                if "period_count_totals_contradicted" not in report["reasons"]:
++                    report["reasons"].append("period_count_totals_contradicted")
+         else:
+-            report["invalidated"].append("periodCounts")
+-            report["reasons"].append("period_count_totals_contradicted")
+-    old_closing = old.get("closing")
+-    incoming_closing = incoming.get("closing")
++            if (incoming_has_period_counts
++                    and isinstance(merged.get("periodCounts"), dict)
++                    and merged.get("periodCounts")):
++                report["reverified"].append("periodCounts")
++            else:
++                report["invalidated"].append("periodCounts")
++
++    # Closing / rotation evidence.
+     if incoming_closing is not None:
+         if closing_model.is_usable_closing(incoming_closing):
+-            report["preserved"].append("closing")
++            merged["closing"] = copy.deepcopy(incoming_closing)
++            report["reverified"].append("closing")
+         else:
+             merged.pop("closing", None)
+             report["invalidated"].append("closing")
+-            report["reasons"].append("closing_evidence_rejected")
+-    elif old_closing is not None:
+-        # A box-only provider (no event stream) must not erase compatible
+-        # closing evidence.  An archive update that carries a new event-stream
+-        # result (quarter/period evidence present) but omitted closing has
+-        # contradicted the old closing group (e.g. event score mismatch).
+-        incoming_evidence = (
+-            incoming.get("periodEvidence")
+-            if isinstance(incoming.get("periodEvidence"), dict) else {})
+-        incoming_quarter = incoming_evidence.get("quarter") or {}
+-        incoming_counts = incoming_evidence.get("periodCounts") or {}
+-        incoming_has_events = (
+-            incoming_quarter.get("status") in {"verified", "rejected"}
+-            or incoming_counts.get("status") in {"verified", "partial"})
+-        if (closing_model.is_usable_closing(old_closing)
+-                and not incoming_has_events
+-                and _closing_compatible(merged, old_closing)):
+-            merged["closing"] = copy.deepcopy(old_closing)
+-            report["preserved"].append("closing")
+-        else:
++            if "closing_evidence_rejected" not in report["reasons"]:
++                report["reasons"].append("closing_evidence_rejected")
++    elif old_had_closing:
++        if not evidence_compatible:
+             merged.pop("closing", None)
+             report["invalidated"].append("closing")
+-            report["reasons"].append("closing_totals_contradicted")
+-    old_discipline = old.get("disciplineVerified")
+-    incoming_discipline = incoming.get("disciplineVerified")
+-    if old_discipline is True:
+-        old_tf, old_ff = _integer(old.get("tf")), _integer(old.get("ff"))
+-        new_tf, new_ff = _integer(merged.get("tf")), _integer(merged.get("ff"))
+-        if old_tf == new_tf and old_ff == new_ff:
++        else:
++            incoming_evidence = (
++                incoming.get("periodEvidence")
++                if isinstance(incoming.get("periodEvidence"), dict) else {})
++            incoming_q = incoming_evidence.get("quarter") or {}
++            incoming_pc = incoming_evidence.get("periodCounts") or {}
++            incoming_has_events = (
++                (isinstance(incoming_q, dict)
++                 and incoming_q.get("status") in {"verified", "rejected"})
++                or (isinstance(incoming_pc, dict)
++                    and incoming_pc.get("status") in {"verified", "partial"}))
++            if (closing_model.is_usable_closing(old_closing)
++                    and not incoming_has_events
++                    and _closing_compatible(merged, old_closing)):
++                merged["closing"] = copy.deepcopy(old_closing)
++                report["preserved"].append("closing")
++            else:
++                merged.pop("closing", None)
++                report["invalidated"].append("closing")
++                if "closing_totals_contradicted" not in report["reasons"]:
++                    report["reasons"].append("closing_totals_contradicted")
++
++    # Discipline evidence authority.
++    old_disc = _discipline_state(old)
++    incoming_disc = _discipline_state(incoming)
++    old_counts = _discipline_counts(old)
++    incoming_counts = _discipline_counts(incoming)
++    merged_counts = _discipline_counts(merged)
++    predecessor_authoritative = (
++        provenance is None
++        or provenance.get("status") == revision_store.PROVENANCE_VERIFIED)
++    old_claim_authoritative = (
++        old_disc["state"] == "verified" and predecessor_authoritative)
++    counts_equal = bool(old_counts is not None and merged_counts is not None
++                        and old_counts == merged_counts)
++    box_only_incoming = not _discipline_feed_explicit(incoming, incoming_disc)
++    report["discipline"].update({
++        "oldStatus": old_disc["state"],
++        "incomingStatus": incoming_disc["state"],
++        "oldCounts": copy.deepcopy(old_counts),
++        "incomingCounts": copy.deepcopy(incoming_counts),
++        "mergedCounts": copy.deepcopy(merged_counts),
++    })
++
++    def add_discipline_reason(code):
++        if code and code not in report["reasons"]:
++            report["reasons"].append(code)
++
++    if incoming_disc["state"] == "verified":
++        merged["disciplineVerified"] = True
++        if "disciplineReason" in incoming:
++            merged["disciplineReason"] = incoming.get("disciplineReason")
++        else:
++            merged.pop("disciplineReason", None)
++        incoming_evidence = incoming.get("disciplineEvidence")
++        if isinstance(incoming_evidence, dict) and incoming_evidence:
++            merged["disciplineEvidence"] = copy.deepcopy(incoming_evidence)
++        elif old_claim_authoritative and counts_equal and evidence_compatible:
++            old_evidence = old.get("disciplineEvidence")
++            if isinstance(old_evidence, dict) and old_evidence:
++                merged["disciplineEvidence"] = copy.deepcopy(old_evidence)
++        if old_claim_authoritative and counts_equal and evidence_compatible:
++            report["preserved"].append("discipline")
++        else:
++            report["reverified"].append("discipline")
++        report["discipline"].update({
++            "status": "verified",
++            "authority": "incoming",
++            "reason": None,
++        })
++        if isinstance(merged.get("disciplineEvidence"), dict):
++            report["discipline"]["preservedFrom"] = copy.deepcopy(
++                merged["disciplineEvidence"].get("preservedFrom"))
++    elif incoming_disc["state"] == "conflicting":
++        merged["disciplineVerified"] = False
++        reason = "discipline_evidence_conflicting"
++        add_discipline_reason(reason)
++        report["invalidated"].append("discipline")
++        report["discipline"].update({
++            "status": "unverified",
++            "authority": "unverified",
++            "reason": reason,
++        })
++    elif old_claim_authoritative:
++        if old_counts is None:
++            merged["disciplineVerified"] = False
++            report["invalidated"].append("discipline")
++            reasons_added = []
++            if not identity_ok:
++                reasons_added.append("source_identity_changed")
++            if not participation_ok:
++                reasons_added.append("participation_changed")
++            reasons_added.append("discipline_counts_missing")
++            for code in reasons_added:
++                add_discipline_reason(code)
++            report["discipline"].update({
++                "status": "unverified",
++                "authority": "unverified",
++                "reason": reasons_added[0],
++            })
++        elif evidence_compatible and counts_equal and box_only_incoming:
+             merged["disciplineVerified"] = True
++            evidence = _preserved_discipline_evidence(old, old_provenance)
++            merged["disciplineEvidence"] = evidence
++            if "disciplineReason" in old:
++                merged["disciplineReason"] = old.get("disciplineReason")
++            else:
++                merged.pop("disciplineReason", None)
+             report["preserved"].append("discipline")
++            report["discipline"].update({
++                "status": "verified",
++                "authority": "predecessor",
++                "reason": None,
++                "preservedFrom": copy.deepcopy(evidence.get("preservedFrom")),
++            })
+         else:
+             merged["disciplineVerified"] = False
+             report["invalidated"].append("discipline")
+-            report["reasons"].append("discipline_totals_contradicted")
+-    elif incoming_discipline is True:
+-        report["preserved"].append("discipline")
++            reasons_added = []
++            if not identity_ok:
++                reasons_added.append("source_identity_changed")
++            if not participation_ok:
++                reasons_added.append("participation_changed")
++            if not counts_equal:
++                reasons_added.append("discipline_totals_contradicted")
++            elif not box_only_incoming:
++                reasons_added.append("discipline_correction_unverified")
++            if not reasons_added:
++                reasons_added.append("discipline_totals_contradicted")
++            for code in reasons_added:
++                add_discipline_reason(code)
++            report["discipline"].update({
++                "status": "unverified",
++                "authority": "unverified",
++                "reason": reasons_added[0],
++            })
++    else:
++        unverified_claim = False
++        reason = None
++        if old_disc["state"] == "verified" and not predecessor_authoritative:
++            unverified_claim = True
++            reason = "predecessor_discipline_provenance_unverified"
++        elif old_disc["state"] == "conflicting" or old_disc["flag"] is True:
++            unverified_claim = True
++            reason = "discipline_evidence_conflicting"
++        if unverified_claim:
++            merged["disciplineVerified"] = False
++            report["invalidated"].append("discipline")
++            add_discipline_reason(reason)
++            report["discipline"].update({
++                "status": "unverified",
++                "authority": "unverified",
++                "reason": reason,
++            })
++        else:
++            report["discipline"].update({
++                "status": incoming_disc["state"],
++                "authority": ("incoming"
++                              if incoming_disc["state"] == "unverified"
++                              and "disciplineVerified" in incoming else None),
++                "reason": incoming_disc.get("reason"),
++            })
+     return merged, report
+ 
+ 
+@@ -3848,7 +4307,10 @@
+         reconciliation[player] = {
+             "preserved": report.get("preserved", []),
+             "invalidated": report.get("invalidated", []),
++            "reverified": report.get("reverified", []),
+             "reasons": report.get("reasons", []),
++            "compatibility": report.get("compatibility"),
++            "discipline": report.get("discipline"),
+             "changed": old_rows.get(player) != merged,
+             "provenanceStatus": report.get("provenanceStatus"),
+             "oldProvenance": report.get("oldProvenance"),
+--- /dev/null
++++ b/fantasy_projections/test_d35b_reconcile_role_period_discipline.py
+@@ -0,0 +1,858 @@
++"""D35b regression tests: reconcile inherited role, period and discipline evidence.
++
++All fixtures are synthetic/contract-only; temporary SQLite databases are
++created under /tmp/opencode when available and removed automatically.
++"""
++from __future__ import annotations
++
++import copy
++import unittest
++from datetime import datetime, timedelta, timezone
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++from . import calibration
++from . import closing as closing_model
++from . import final_coverage as fc
++from . import grading_evidence
++from . import model
++from . import periods
++from . import result_evidence
++from . import revision_store
++from . import service
++from . import sources
++
++WEIGHTS = {
++    "pts": 0.5, "fgm": 0.0, "fga": -0.2, "fg3m": 0.4, "fg3a": 0.0,
++    "ftm": 0.0, "fta": 0.0, "oreb": 0.7, "dreb": 0.5, "ast": 0.75,
++    "stl": 1.5, "blk": 1.5, "tov": -0.5, "pf": 0.0, "tf": -0.5, "ff": -1.0,
++}
++TEAM_A, TEAM_B, TEAM_C, TEAM_D = "teamA", "teamB", "teamC", "teamD"
++T1 = "2026-12-02T10:00:00+00:00"
++T1B = "2026-12-02T11:00:00+00:00"
++T2 = "2026-12-04T10:00:00+00:00"
++
++
++def _tempdir():
++    base = Path("/tmp/opencode")
++    if base.is_dir():
++        return TemporaryDirectory(prefix="d35b-", dir=str(base))
++    return TemporaryDirectory(prefix="d35b-")
++
++
++def _box():
++    return {
++        "pts": 10, "fgm": 4, "fga": 8, "fg3m": 1, "fg3a": 3,
++        "ftm": 1, "fta": 2, "oreb": 1, "dreb": 2, "ast": 2, "stl": 1,
++        "blk": 0, "tov": 1, "pf": 2,
++    }
++
++
++def _features(*, seconds=None, closing_minutes=5.0):
++    seconds = list(seconds or [450.0, 450.0, 450.0, 450.0, 0.0])
++    quarter = [
++        {"seconds": value,
++         "attempts": [5, 3, 2] if index == 3 else [0, 0, 0],
++         "makes": [3, 1, 1] if index == 3 else [0, 0, 0]}
++        for index, value in enumerate(seconds)
++    ]
++    counts = {stat: [0, 0, 0, 0, 0] for stat in periods.PERIOD_COUNTS}
++    for stat, value in {"ast": 2, "stl": 1, "tov": 1,
++                        "oreb": 1, "dreb": 2}.items():
++        counts[stat][3] = value
++    evidence = {
++        "featureVersion": periods.PERIOD_FEATURE_VERSION,
++        "source": periods.PERIOD_SOURCE,
++        "quarter": {"status": "verified"},
++        "periodCounts": {"status": "verified",
++                         "stats": list(periods.PERIOD_COUNTS)},
++    }
++    closing = {
++        "featureVersion": closing_model.CLOSING_FEATURE_VERSION,
++        "reconciled": True, "minutes": closing_minutes,
++        "fg2m": 1, "fg2a": 2, "fg3m": 1, "fg3a": 1, "ftm": 0, "fta": 0,
++        "fga": 3, "pts": 5,
++    }
++    return {"quarter": quarter, "periodCounts": counts,
++            "periodEvidence": evidence, "closing": closing}
++
++
++def _d35_discipline_evidence(verified, reasons=None):
++    reasons = [] if verified else list(reasons or ["missing_event_schema"])
++    return {
++        "version": "discipline-evidence-1",
++        "status": "verified" if verified else "unverified",
++        "verified": bool(verified),
++        "reasons": reasons,
++        "feedReasons": list(reasons),
++        "attributionReasons": [],
++        "eventCount": 12,
++        "duplicateEventsIgnored": 0,
++        "conflictingActionIdentities": 0,
++        "schemaComplete": bool(verified),
++        "missingColumns": [],
++        "boxEvidenceRetained": True,
++    }
++
++
++def _played_row(*, tf=0, ff=0, team=TEAM_A, opponent=TEAM_B,
++                game="g1", player="p1", day="2026-12-01",
++                verified=True, evidence=True, features=True, starter=True,
++                source="archive_fixture", discipline_reason=None):
++    row = {
++        "game": game, "player": player, "date": day, "team": team,
++        "opponent": opponent, "min": 30.0, "status": "played",
++        "statusSource": "player_game_logs", "statusRaw": "played",
++        "statusCanonical": "played", "statusDocumented": True,
++        **_box(), "tf": tf, "ff": ff,
++        "disciplineVerified": bool(verified),
++    }
++    if starter is not None:
++        row["starter"] = starter
++    if source is not None:
++        row["source"] = source
++    if evidence:
++        row["disciplineEvidence"] = _d35_discipline_evidence(
++            verified, reasons=([discipline_reason] if discipline_reason else None))
++        row["disciplineReason"] = (discipline_reason if not verified else None)
++    if features:
++        row.update(_features())
++    return row
++
++
++def _box_only_row(*, tf=0, ff=0, team=TEAM_A, opponent=TEAM_B,
++                  game="g1", player="p1", day="2026-12-01",
++                  verified=False, evidence=False, starter=None):
++    row = _played_row(tf=tf, ff=ff, team=team, opponent=opponent,
++                      game=game, player=player, day=day, verified=verified,
++                      evidence=evidence, features=False, starter=starter,
++                      source=None)
++    row["boxSource"] = "nba_final_box"
++    row["statusSource"] = "nba_final_box"
++    row["statusRaw"] = "1"
++    return row
++
++
++def _dnp_row(*, team=TEAM_A, opponent=TEAM_B, game="g1", player="p1",
++             day="2026-12-01", tf=0, ff=0):
++    return {
++        "game": game, "player": player, "date": day, "team": team,
++        "opponent": opponent, "min": 0.0, "status": "dnp",
++        "statusSource": "nba_final_box", "statusRaw": "0",
++        "statusCanonical": "dnp", "statusDocumented": True,
++        "disciplineVerified": False, "tf": tf, "ff": ff,
++    }
++
++
++def _provenance(known_from=T1, *, current=True, source="archive_fixture",
++                revision_id="rev-1", verified=True, known_until=None,
++                status="available"):
++    return {
++        "kind": revision_store.APPEARANCE, "game": "g1", "subject": "p1",
++        "status": status, "available": status == revision_store.STATUS_AVAILABLE,
++        "current": current, "source": source, "verified": bool(verified),
++        "legacyBlank": False, "backdated": False,
++        "knownFrom": known_from, "knownFromInstant": known_from,
++        "knownUntil": known_until, "knownUntilInstant": known_until,
++        "revisionId": revision_id, "bodySha256": "digest-" + revision_id,
++    }
++
++
++def _history_snapshot(issued, *, player="p1", weights=None):
++    weights = dict(weights or WEIGHTS)
++    return {
++        "schemaVersion": 1, "leagueId": "L", "rosterId": "7",
++        "issuedAt": issued, "currentWeek": 8, "season": "2026",
++        "modelVersion": "m1", "scoringVersion": model.scoring_version(weights),
++        "scoringWeights": weights, "scheduleWeeksByDate": {},
++        "people": {player: {"id": player, "name": "Test Player",
++                            "team": TEAM_A, "nbaTeamId": TEAM_A}},
++        "forecasts": {player: []}, "results": {player: []},
++        "roster": [{"playerId": player}],
++    }
++
++
++def _official_stats(*, fouls_technical=0):
++    return {
++        "minutes": "PT30M", "points": 10,
++        "fieldGoalsMade": 4, "fieldGoalsAttempted": 8,
++        "threePointersMade": 1, "threePointersAttempted": 3,
++        "freeThrowsMade": 1, "freeThrowsAttempted": 2,
++        "reboundsOffensive": 1, "reboundsDefensive": 2,
++        "assists": 2, "steals": 1, "blocks": 0,
++        "turnovers": 1, "foulsPersonal": 2,
++        "foulsTechnical": fouls_technical,
++    }
++
++
++def _official_payload(game_id="g1", *, home_team=TEAM_C, away_team=TEAM_D,
++                      home_players=None, away_players=None):
++    if home_players is None:
++        home_players = [{
++            "personId": "p1", "played": "1",
++            "statistics": _official_stats(),
++        }]
++    if away_players is None:
++        away_players = [{
++            "personId": "p2", "played": "0",
++            "notPlayingDescription": "Coach's Decision",
++        }]
++    return {"game": {
++        "gameId": game_id, "gameStatus": 3,
++        "homeTeam": {"teamId": home_team, "players": home_players},
++        "awayTeam": {"teamId": away_team, "players": away_players},
++    }}
++
++
++def _schedule_game(game_id="g1", *, day="2026-12-01",
++                   home=TEAM_C, away=TEAM_D):
++    return {
++        "gameId": game_id, "date": day, "tipoff": f"{day}T23:00:00Z",
++        "status": 3, "homeTeamId": home, "awayTeamId": away,
++        "home": "H", "away": "A", "postponed": False, "cancelled": False,
++        "source": "nba_official_schedule",
++    }
++
++
++class ReconcileDisciplineEvidenceTest(unittest.TestCase):
++    def test_verified_discipline_correction_remains_verified(self):
++        old = _played_row(tf=0, ff=0, verified=True, evidence=True)
++        for with_evidence in (True, False):
++            with self.subTest(with_evidence=with_evidence):
++                incoming = _played_row(
++                    tf=1, ff=0, verified=True, evidence=with_evidence,
++                    source="archive_correction")
++                merged, report = fc.reconcile_row(
++                    old, incoming, old_provenance=_provenance(),
++                    observed_at=T1B)
++                self.assertIs(merged["disciplineVerified"], True)
++                self.assertEqual(merged["tf"], 1)
++                self.assertEqual(merged["ff"], 0)
++                self.assertNotIn("discipline", report["invalidated"])
++                self.assertIn("discipline", report["reverified"])
++                self.assertEqual(report["discipline"]["status"], "verified")
++                self.assertEqual(report["discipline"]["authority"], "incoming")
++                self.assertEqual(report["discipline"]["incomingCounts"],
++                                 {"tf": 1, "ff": 0})
++                if with_evidence:
++                    self.assertEqual(
++                        merged["disciplineEvidence"]["status"], "verified")
++                    self.assertIs(merged["disciplineEvidence"]["verified"], True)
++
++        # Verified correction plus corrected team identity is reverified and
++        # still remains authoritative.
++        incoming_swapped = _played_row(
++            tf=1, ff=0, team=TEAM_C, opponent=TEAM_D, verified=True,
++            evidence=True, source="archive_correction")
++        merged, report = fc.reconcile_row(
++            old, incoming_swapped, old_provenance=_provenance(),
++            observed_at=T1B)
++        self.assertIs(merged["disciplineVerified"], True)
++        self.assertEqual(merged["tf"], 1)
++        self.assertEqual(merged["team"], TEAM_C)
++        self.assertEqual(merged["opponent"], TEAM_D)
++        self.assertIn("source_identity_changed", report["reasons"])
++        self.assertIn("discipline", report["reverified"])
++        self.assertNotIn("discipline", report["invalidated"])
++
++    def test_unverified_or_ambiguous_changed_discipline_never_inherits(self):
++        old = _played_row(tf=0, ff=0, verified=True, evidence=True)
++        provenance = _provenance()
++
++        # Box-only changed count from an unverified feed.
++        merged, report = fc.reconcile_row(
++            old, _box_only_row(tf=1, ff=0), old_provenance=provenance,
++            observed_at=T1B)
++        self.assertIs(merged["disciplineVerified"], False)
++        self.assertEqual(merged["tf"], 1)
++        self.assertIn("discipline", report["invalidated"])
++        self.assertIn("discipline_totals_contradicted", report["reasons"])
++        self.assertEqual(report["discipline"]["status"], "unverified")
++        self.assertNotIn("disciplineEvidence", merged)
++        self.assertNotIn("discipline", report["preserved"])
++
++        # Explicit ambiguous/unverified feed with unchanged counts.
++        incoming = _played_row(
++            tf=0, ff=0, verified=False, evidence=True,
++            discipline_reason="missing_event_schema", features=False)
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=provenance, observed_at=T1B)
++        self.assertIs(merged["disciplineVerified"], False)
++        self.assertIn("discipline", report["invalidated"])
++        self.assertIn("discipline_correction_unverified", report["reasons"])
++        self.assertEqual(
++            merged["disciplineEvidence"]["status"], "unverified")
++
++        # Top-level/nested evidence conflicts fail closed in both directions.
++        for flag, nested_verified in ((True, False), (False, True)):
++            with self.subTest(flag=flag, nested_verified=nested_verified):
++                conflict = _played_row(
++                    tf=0, ff=0, verified=flag, evidence=False, features=False)
++                conflict["disciplineEvidence"] = _d35_discipline_evidence(
++                    nested_verified)
++                merged, report = fc.reconcile_row(
++                    old, conflict, old_provenance=provenance, observed_at=T1B)
++                self.assertIs(merged["disciplineVerified"], False)
++                self.assertIn("discipline", report["invalidated"])
++                self.assertIn("discipline_evidence_conflicting",
++                              report["reasons"])
++                self.assertEqual(report["discipline"]["status"], "unverified")
++
++    def test_box_only_identical_repeat_retains_verification_with_provenance(self):
++        old = _played_row(tf=0, ff=0, verified=True, evidence=False,
++                          source="archive_fixture")
++        incoming = _box_only_row(tf=0, ff=0)
++        merged, report = fc.reconcile_row(
++            old, incoming,
++            old_provenance=_provenance(T1, revision_id="rev-original",
++                                       source="archive_fixture"),
++            observed_at=T1B)
++        for key in ("quarter", "periodCounts", "closing", "starter"):
++            self.assertIn(key, merged)
++            self.assertEqual(merged[key], old[key])
++        self.assertIn("periodEvidence", merged)
++        self.assertIs(
++            merged["periodEvidence"]["quarter"]["preserved"], True)
++        self.assertIs(
++            merged["periodEvidence"]["periodCounts"]["preservedStats"]
++            is not None, True)
++        for group in ("quarter", "periodCounts", "closing", "starter",
++                      "discipline"):
++            self.assertIn(group, report["preserved"])
++        self.assertIs(merged["disciplineVerified"], True)
++        evidence = merged["disciplineEvidence"]
++        self.assertEqual(evidence["status"], "verified")
++        self.assertIs(evidence["verified"], True)
++        self.assertIs(evidence["preserved"], True)
++        self.assertEqual(evidence["preservedFrom"]["knownFrom"], T1)
++        self.assertEqual(evidence["preservedFrom"]["revisionId"],
++                         "rev-original")
++        self.assertEqual(evidence["preservedFrom"]["source"],
++                         "archive_fixture")
++        self.assertIs(evidence["preservedFrom"]["verified"], True)
++        self.assertEqual(report["discipline"]["authority"], "predecessor")
++        self.assertEqual(report["discipline"]["preservedFrom"]["knownFrom"], T1)
++
++        # Re-reconciling the already-merged box-only row is idempotent and
++        # keeps pointing at the original verified observation, not the repeat.
++        merged_again, report_again = fc.reconcile_row(
++            merged, incoming,
++            old_provenance=_provenance(T1B, revision_id="rev-repeat"),
++            observed_at=T2)
++        self.assertEqual(merged_again, merged)
++        self.assertEqual(
++            merged_again["disciplineEvidence"]["preservedFrom"]["knownFrom"],
++            T1)
++        self.assertEqual(
++            merged_again["disciplineEvidence"]["preservedFrom"]["revisionId"],
++            "rev-original")
++        self.assertIn("discipline", report_again["preserved"])
++
++        # Existing D35 evidence is retained (with its schema metadata) and only
++        # gains explicit preservation provenance.
++        old_d35 = _played_row(tf=0, ff=0, verified=True, evidence=True)
++        merged_d35, _ = fc.reconcile_row(
++            old_d35, incoming,
++            old_provenance=_provenance(T1, revision_id="rev-d35",
++                                       source="archive_fixture"),
++            observed_at=T1B)
++        self.assertEqual(merged_d35["disciplineEvidence"]["version"],
++                         "discipline-evidence-1")
++        self.assertEqual(
++            merged_d35["disciplineEvidence"]["feedReasons"], [])
++        self.assertEqual(
++            merged_d35["disciplineEvidence"]["preservedFrom"]["revisionId"],
++            "rev-d35")
++
++        # A box-only repeat with no explicit top-level flag also retains prior
++        # verification only when counts and identity/participation match.
++        no_flag = _box_only_row(tf=0, ff=0)
++        no_flag.pop("disciplineVerified", None)
++        merged_no_flag, _ = fc.reconcile_row(
++            old, no_flag, old_provenance=_provenance(), observed_at=T1B)
++        self.assertIs(merged_no_flag["disciplineVerified"], True)
++
++        # D35 normalizes a box-only partition (events absent) as unverified
++        # with ``missing_events``.  That conveys absence of a new event feed,
++        # not a contradictory discipline observation, so a compatible
++        # identical repeat may retain prior verification with provenance.
++        d35_box_only = _box_only_row(tf=0, ff=0)
++        d35_box_only["disciplineEvidence"] = {
++            "version": "discipline-evidence-1", "status": "unverified",
++            "verified": False, "reasons": ["missing_events"],
++            "feedReasons": ["missing_events"], "attributionReasons": [],
++            "eventCount": 0, "schemaComplete": False,
++            "missingColumns": ["game_id"], "boxEvidenceRetained": True,
++        }
++        d35_box_only["disciplineReason"] = "missing_events"
++        merged_d35_box, report_d35_box = fc.reconcile_row(
++            old, d35_box_only,
++            old_provenance=_provenance(T1, revision_id="rev-d35-box"),
++            observed_at=T1B)
++        self.assertIs(merged_d35_box["disciplineVerified"], True)
++        self.assertIn("discipline", report_d35_box["preserved"])
++        self.assertEqual(
++            merged_d35_box["disciplineEvidence"]["preservedFrom"]["revisionId"],
++            "rev-d35-box")
++
++        # By contrast, an unverified/ambiguous D35 event feed with events
++        # present may not inherit prior verification from count equality.
++        d35_ambiguous = _box_only_row(tf=0, ff=0)
++        d35_ambiguous["disciplineEvidence"] = _d35_discipline_evidence(
++            False, reasons=["missing_period_4"])
++        d35_ambiguous["disciplineReason"] = "missing_period_4"
++        merged_ambiguous, report_ambiguous = fc.reconcile_row(
++            old, d35_ambiguous, old_provenance=_provenance(), observed_at=T1B)
++        self.assertIs(merged_ambiguous["disciplineVerified"], False)
++        self.assertIn("discipline", report_ambiguous["invalidated"])
++        self.assertIn("discipline_correction_unverified",
++                      report_ambiguous["reasons"])
++
++    def test_team_change_with_equal_zero_counts_withholds_role_period_closing(
++            self):
++        old = _played_row(tf=0, ff=0, verified=True, evidence=True,
++                          starter=True)
++        incoming = _box_only_row(tf=0, ff=0, team=TEAM_C, opponent=TEAM_D)
++        snapshot_old = copy.deepcopy(old)
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=_provenance(), observed_at=T1B)
++        self.assertEqual(old, snapshot_old)
++        self.assertEqual(merged["team"], TEAM_C)
++        self.assertEqual(merged["opponent"], TEAM_D)
++        for absent in ("quarter", "periodCounts", "periodEvidence",
++                       "closing", "starter", "disciplineEvidence"):
++            self.assertNotIn(absent, merged)
++        self.assertIs(merged["disciplineVerified"], False)
++        for group in ("quarter", "periodCounts", "closing", "starter",
++                      "discipline"):
++            self.assertIn(group, report["invalidated"])
++        self.assertIn("source_identity_changed", report["reasons"])
++        self.assertNotIn("participation_changed", report["reasons"])
++        self.assertEqual(report["compatibility"],
++                         {"identityCompatible": False,
++                          "participationCompatible": True})
++        self.assertEqual(report["discipline"]["status"], "unverified")
++        self.assertEqual(report["discipline"]["authority"], "unverified")
++        self.assertIsNone(report["discipline"]["preservedFrom"])
++        self.assertNotIn("discipline", report["preserved"])
++        self.assertNotIn("starter", report["preserved"])
++
++    def test_explicitly_reverified_features_on_corrected_identity_are_accepted(
++            self):
++        old = _played_row(tf=0, ff=0, verified=True, evidence=True,
++                          starter=True)
++        incoming = _played_row(
++            tf=1, ff=0, team=TEAM_C, opponent=TEAM_D, verified=True,
++            evidence=True, starter=False, features=False, source="archive_fix")
++        incoming.update(_features(seconds=[300.0, 300.0, 300.0, 900.0, 0.0],
++                                  closing_minutes=4.0))
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=_provenance(), observed_at=T1B)
++        self.assertEqual(merged["team"], TEAM_C)
++        self.assertEqual(merged["opponent"], TEAM_D)
++        self.assertEqual(merged["starter"], False)
++        self.assertEqual(merged["quarter"], incoming["quarter"])
++        self.assertEqual(merged["closing"], incoming["closing"])
++        self.assertEqual(merged["tf"], 1)
++        self.assertIs(merged["disciplineVerified"], True)
++        for group in ("quarter", "periodCounts", "closing", "starter",
++                      "discipline"):
++            self.assertIn(group, report["reverified"])
++            self.assertNotIn(group, report["preserved"])
++        self.assertIn("source_identity_changed", report["reasons"])
++
++        # Same-team explicit starter update wins without invalidating period or
++        # closing evidence.
++        same_team = _box_only_row(tf=0, ff=0, starter=False,
++                                  team=TEAM_A, opponent=TEAM_B)
++        merged_same, report_same = fc.reconcile_row(
++            old, same_team, old_provenance=_provenance(), observed_at=T1B)
++        self.assertIs(merged_same["starter"], False)
++        self.assertIn("quarter", report_same["preserved"])
++        self.assertIn("closing", report_same["preserved"])
++        self.assertIs(merged_same["disciplineVerified"], True)
++
++    def test_normalized_dnp_zero_counts_withholds_prior_discipline_and_role(self):
++        old = _played_row(tf=0, ff=0, verified=True, evidence=True,
++                          starter=True)
++        incoming = _dnp_row(tf=0, ff=0)
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=_provenance(), observed_at=T1B)
++        self.assertEqual(merged["status"], "dnp")
++        self.assertEqual(merged["min"], 0.0)
++        for absent in ("quarter", "periodCounts", "periodEvidence",
++                       "closing", "starter", "disciplineEvidence"):
++            self.assertNotIn(absent, merged)
++        self.assertIs(merged["disciplineVerified"], False)
++        for group in ("quarter", "periodCounts", "closing", "starter",
++                      "discipline"):
++            self.assertIn(group, report["invalidated"])
++        self.assertIn("participation_changed", report["reasons"])
++        self.assertEqual(report["compatibility"],
++                         {"identityCompatible": True,
++                          "participationCompatible": False})
++        self.assertEqual(report["discipline"]["status"], "unverified")
++        self.assertEqual(report["discipline"]["oldCounts"],
++                         {"tf": 0, "ff": 0})
++        self.assertEqual(report["discipline"]["incomingCounts"],
++                         {"tf": 0, "ff": 0})
++        self.assertNotIn("discipline", report["preserved"])
++
++        # Reverse participation correction also cannot inherit old DNP/none
++        # evidence or carry a stale starter label.
++        old_dnp = _dnp_row(tf=0, ff=0)
++        played = _played_row(tf=0, ff=0, verified=True, evidence=True,
++                             starter=True, features=False)
++        merged_played, report_played = fc.reconcile_row(
++            old_dnp, played, old_provenance=_provenance(), observed_at=T1B)
++        self.assertEqual(merged_played["status"], "played")
++        self.assertIs(merged_played["disciplineVerified"], True)
++        self.assertEqual(merged_played["starter"], True)
++        self.assertIn("participation_changed", report_played["reasons"])
++        self.assertFalse(report_played["compatibility"]["participationCompatible"])
++
++    def test_provenance_availability_and_legacy_authority_gates(self):
++        old = _played_row(tf=0, ff=0, verified=True, evidence=True,
++                          starter=True)
++        incoming = _box_only_row(tf=0, ff=0)
++
++        # Unavailable/expired/not-yet-known predecessors never donate evidence.
++        unavailable = _provenance(status="missing")
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=unavailable, observed_at=T1B)
++        self.assertEqual(merged["disciplineVerified"], False)
++        self.assertNotIn("quarter", merged)
++        self.assertIn("predecessor_unavailable", report["reasons"])
++        self.assertFalse(report["applied"])
++
++        expired = _provenance(T1, current=False, known_until=T1B)
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=expired, observed_at=T2)
++        self.assertIn("predecessor_interval_expired_before_observation",
++                      report["reasons"])
++        self.assertFalse(report["applied"])
++        self.assertNotIn("quarter", merged)
++
++        future = _provenance(T2)
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=future, observed_at=T1B)
++        self.assertIn("predecessor_known_after_observation",
++                      report["reasons"])
++        self.assertFalse(report["applied"])
++
++        # Legacy/uncertain current provenance cannot certify discipline
++        # verification, preserving the strict authority gate.
++        legacy = _provenance(T1, source="legacy_pre_a13a", verified=False)
++        merged, report = fc.reconcile_row(
++            old, incoming, old_provenance=legacy, observed_at=T1B)
++        self.assertTrue(report["applied"])
++        self.assertIs(merged["disciplineVerified"], False)
++        self.assertIn("discipline", report["invalidated"])
++        self.assertIn("predecessor_discipline_provenance_unverified",
++                      report["reasons"])
++        # Period/closing/starter remain eligible for the legacy forward control.
++        self.assertIn("quarter", merged)
++        self.assertIn("closing", merged)
++        self.assertIs(merged["starter"], True)
++
++        # Direct legacy callers omitting provenance retain forward-merge
++        # behaviour.
++        merged_direct, report_direct = fc.reconcile_row(old, incoming)
++        self.assertIs(merged_direct["disciplineVerified"], True)
++        self.assertIn("discipline", report_direct["preserved"])
++        self.assertIsNone(report_direct["oldProvenance"])
++
++
++class SaveAppearancesAndHistoricalScoringTest(unittest.TestCase):
++    def test_verified_correction_preserves_old_revision_and_scores_authoritatively(
++            self):
++        with _tempdir() as tmp:
++            db = service.connect(Path(tmp) / "history.db")
++            try:
++                old = _played_row(tf=0, ff=0, verified=True, evidence=True,
++                                  source="archive_fixture")
++                service._save_appearances(db, [old], T1)
++                db.commit()
++
++                # Box-only compatible repeat retains prior verification and
++                # original predecessor provenance.
++                repeat = _box_only_row(tf=0, ff=0)
++                service._save_appearances(db, [repeat], T1B)
++                db.commit()
++                repeat_body = revision_store.resolve_at(
++                    db, revision_store.APPEARANCE, "g1", "p1",
++                    "2026-12-02T11:30:00+00:00")["body"]
++                self.assertIs(repeat_body["disciplineVerified"], True)
++                self.assertIn("quarter", repeat_body)
++                self.assertIn("closing", repeat_body)
++                self.assertEqual(
++                    repeat_body["disciplineEvidence"]["preservedFrom"]["knownFrom"],
++                    T1)
++                self.assertEqual(
++                    repeat_body["disciplineEvidence"]["preservedFrom"]["source"],
++                    "archive_fixture")
++
++                # Later independently verified archive correction 0 -> 1 tech.
++                corrected = _played_row(
++                    tf=1, ff=0, verified=True, evidence=True,
++                    source="archive_correction")
++                service._save_appearances(db, [corrected], T2)
++                db.commit()
++
++                old_at_t1 = revision_store.appearance_rows_at(
++                    db, "2026-12-02T10:30:00+00:00", player="p1")[0]
++                box_at_t1b = revision_store.appearance_rows_at(
++                    db, "2026-12-02T11:30:00+00:00", player="p1")[0]
++                current = revision_store.appearance_rows_at(
++                    db, "2026-12-04T10:30:00+00:00", player="p1")[0]
++                self.assertEqual(old_at_t1["tf"], 0)
++                self.assertIs(old_at_t1["disciplineVerified"], True)
++                self.assertEqual(box_at_t1b["tf"], 0)
++                self.assertIs(box_at_t1b["disciplineVerified"], True)
++                self.assertEqual(current["tf"], 1)
++                self.assertIs(current["disciplineVerified"], True)
++                self.assertEqual(
++                    current["disciplineEvidence"]["status"], "verified")
++
++                history = revision_store.revision_history(
++                    db, revision_store.APPEARANCE, "g1", "p1")
++                self.assertEqual(len(history), 3)
++                self.assertEqual(history[0]["knownFrom"], T1)
++                self.assertEqual(history[0]["body"]["tf"], 0)
++                self.assertIs(history[0]["body"]["disciplineVerified"], True)
++                self.assertEqual(history[0]["source"], "archive_fixture")
++                self.assertIs(history[0]["verified"], True)
++                self.assertEqual(history[-1]["body"]["tf"], 1)
++                self.assertIs(history[-1]["body"]["disciplineVerified"], True)
++
++                # Direct historical scoring under a nonzero technical-foul
++                # weight: old snapshot uses verified count 0, new snapshot uses
++                # verified count 1 and both grade authoritatively.
++                expected_old = model.score(old, WEIGHTS)
++                expected_new = model.score(corrected, WEIGHTS)
++                self.assertAlmostEqual(expected_old - expected_new, 0.5)
++                old_classified = result_evidence.classify_result(
++                    old_at_t1, scoring_weights=WEIGHTS, source="appearance")
++                new_classified = result_evidence.classify_result(
++                    current, scoring_weights=WEIGHTS, source="appearance")
++                for classified, expected in (
++                        (old_classified, expected_old),
++                        (new_classified, expected_new)):
++                    self.assertEqual(classified["scoring"]["status"],
++                                     "verified_complete")
++                    self.assertEqual(classified["grade"]["availability"],
++                                     "authoritative")
++                    self.assertTrue(grading_evidence.is_authoritative_played(
++                        classified))
++                    self.assertAlmostEqual(
++                        classified["scoring"]["authoritativeFpts"], expected)
++
++                old_snapshot = _history_snapshot("2026-12-02T10:30:00+00:00")
++                new_snapshot = _history_snapshot("2026-12-04T11:00:00+00:00")
++                old_history = service.player_history(
++                    db, old_snapshot, "p1", 10, "appearances")
++                new_history = service.player_history(
++                    db, new_snapshot, "p1", 10, "appearances")
++                old_game = [g for g in old_history["games"]
++                            if g["gameId"] == "g1"][0]
++                new_game = [g for g in new_history["games"]
++                            if g["gameId"] == "g1"][0]
++                self.assertEqual(old_game["scoreStatus"], "authoritative")
++                self.assertEqual(old_game["gradeAvailability"], "authoritative")
++                self.assertAlmostEqual(old_game["fpts"], expected_old)
++                self.assertEqual(new_game["scoreStatus"], "authoritative")
++                self.assertEqual(new_game["gradeAvailability"], "authoritative")
++                self.assertAlmostEqual(new_game["fpts"], expected_new)
++                self.assertAlmostEqual(old_game["fpts"] - new_game["fpts"], 0.5)
++            finally:
++                db.close()
++
++
++class RefreshPublicationDisciplineTest(unittest.TestCase):
++    def _run_refresh(self, db, fixture, fit_mock, now):
++        with mock.patch.object(
++                sources, "league_inputs",
++                return_value=(fixture["settings"], fixture["rosters"],
++                              fixture["directory"], "owner1")), \
++                mock.patch.object(
++                    sources, "player_directory",
++                    return_value={"12345": "Test Player"}), \
++                mock.patch.object(
++                    sources, "build_identity",
++                    return_value=(fixture["people"], fixture["bySleeper"])), \
++                mock.patch.object(calibration, "fit_release", fit_mock):
++            return service.refresh(
++                db, "L", "tester", offline=True, archive_dir=None, pdf=None,
++                roster="7", now=now, retention_days=None)
++
++    def test_refresh_publication_scores_verified_tf_correction_authoritatively(
++            self):
++        from .test_replay_origin import STANDARD_WEIGHTS, build_refresh_fixture
++        weights = {**STANDARD_WEIGHTS, "tf": -0.5, "ff": -1.0}
++        team_id, opponent_id = "1610612743", "1610612747"
++        target = {
++            "game": "0022600901", "date": "2026-12-05", "player": "12345",
++            "team": team_id, "opponent": opponent_id, "min": 30.0,
++            "starter": True, "status": "played", "fga": 16, "fgm": 7,
++            "fg3a": 5, "fg3m": 2, "fta": 4, "ftm": 3, "oreb": 1, "dreb": 5,
++            "ast": 4, "stl": 1, "blk": 0, "tov": 2, "pf": 2, "tf": 0, "ff": 0,
++            "pts": 19, "disciplineVerified": True,
++            "statusSource": "player_game_logs", "statusRaw": "played",
++            "source": "archive_fixture",
++            "disciplineEvidence": _d35_discipline_evidence(True),
++            "disciplineReason": None,
++        }
++        with _tempdir() as tmp:
++            db = service.connect(Path(tmp) / "refresh.db")
++            try:
++                fixture = build_refresh_fixture(db)
++                fixture["settings"]["scoring_settings"] = dict(weights)
++                service._save_appearances(
++                    db, [target], "2026-12-06T12:00:00+00:00")
++                db.commit()
++                fitted = {
++                    "through": fixture["coverage"],
++                    "modelVersion": service.VERSION,
++                    "matchupEnabled": False, "historicalWeight": 0.0,
++                    "cdf": None, "countStats": [], "boxScoreCountStats": [],
++                }
++                fit_mock = mock.Mock(return_value=fitted)
++                first_now = datetime(2026, 12, 10, 18, 0, tzinfo=timezone.utc)
++                self._run_refresh(db, fixture, fit_mock, first_now)
++                first_row = db.execute(
++                    "SELECT body FROM snapshots WHERE league='L' AND roster='7' "
++                    "AND issued=?", (first_now.isoformat(),)).fetchone()
++                self.assertIsNotNone(first_row)
++                first_snapshot = service.unpack(first_row[0])
++                self.assertEqual(first_snapshot["scoringWeights"]["tf"], -0.5)
++                first_results = [
++                    item for item in first_snapshot["results"].get("12345", [])
++                    if item.get("gameId") == "0022600901"]
++                self.assertEqual(len(first_results), 1)
++                expected_old = model.score(target, weights)
++                self.assertTrue(first_results[0]["authoritative"])
++                self.assertEqual(first_results[0]["resultState"],
++                                 "verified_played")
++                self.assertEqual(
++                    first_results[0]["scoringEvidenceStatus"],
++                    "verified_complete")
++                self.assertIs(
++                    first_results[0]["evidence"]["disciplineVerified"], True)
++                self.assertAlmostEqual(first_results[0]["fpts"], expected_old)
++                self.assertAlmostEqual(
++                    first_results[0]["authoritativeFpts"], expected_old)
++
++                corrected_now = datetime(2026, 12, 10, 19, 0, tzinfo=timezone.utc)
++                corrected = copy.deepcopy(target)
++                corrected.update(tf=1, source="archive_correction")
++                service._save_appearances(
++                    db, [corrected], corrected_now.isoformat())
++                db.commit()
++                second_now = datetime(2026, 12, 10, 20, 0, tzinfo=timezone.utc)
++                self._run_refresh(db, fixture, fit_mock, second_now)
++                second_row = db.execute(
++                    "SELECT body FROM snapshots WHERE league='L' AND roster='7' "
++                    "AND issued=?", (second_now.isoformat(),)).fetchone()
++                self.assertIsNotNone(second_row)
++                second_snapshot = service.unpack(second_row[0])
++                second_results = [
++                    item for item in second_snapshot["results"].get("12345", [])
++                    if item.get("gameId") == "0022600901"]
++                self.assertEqual(len(second_results), 1)
++                expected_new = expected_old - 0.5
++                self.assertTrue(second_results[0]["authoritative"])
++                self.assertEqual(second_results[0]["resultState"],
++                                 "verified_played")
++                self.assertEqual(
++                    second_results[0]["scoringEvidenceStatus"],
++                    "verified_complete")
++                self.assertAlmostEqual(second_results[0]["fpts"], expected_new)
++                self.assertAlmostEqual(
++                    second_results[0]["authoritativeFpts"], expected_new)
++                self.assertAlmostEqual(
++                    first_results[0]["fpts"] - second_results[0]["fpts"], 0.5)
++
++                # Published earlier snapshot body remains immutable.
++                reloaded_first = service.unpack(db.execute(
++                    "SELECT body FROM snapshots WHERE league='L' AND roster='7' "
++                    "AND issued=?", (first_now.isoformat(),)).fetchone()[0])
++                reloaded_results = [
++                    item for item in reloaded_first["results"].get("12345", [])
++                    if item.get("gameId") == "0022600901"]
++                self.assertAlmostEqual(reloaded_results[0]["fpts"], expected_old)
++            finally:
++                db.close()
++
++
++class OfficialFinalReconciliationIntegrationTest(unittest.TestCase):
++    def test_apply_official_final_withholds_swapped_identity_and_preserves_same_team(
++            self):
++        with _tempdir() as tmp:
++            db = service.connect(Path(tmp) / "final.db")
++            try:
++                # Old richer row attributed to teamA/teamB.
++                old = _played_row(tf=0, ff=0, verified=True, evidence=True,
++                                  source="archive_fixture")
++                service._save_appearances(db, [old], T1)
++                db.commit()
++                t2 = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
++                payload = _official_payload(
++                    "g1", home_team=TEAM_C, away_team=TEAM_D)
++                result = fc.apply_official_final(
++                    db, _schedule_game("g1", home=TEAM_C, away=TEAM_D),
++                    payload, t2)
++                self.assertEqual(result["status"], "ok")
++                summary = result["reconciliation"]["p1"]
++                for group in ("quarter", "periodCounts", "closing", "starter",
++                              "discipline"):
++                    self.assertIn(group, summary["invalidated"])
++                self.assertIn("source_identity_changed", summary["reasons"])
++                self.assertEqual(summary["compatibility"],
++                                 {"identityCompatible": False,
++                                  "participationCompatible": True})
++                self.assertEqual(summary["discipline"]["status"], "unverified")
++                stored = revision_store.resolve_at(
++                    db, revision_store.APPEARANCE, "g1", "p1",
++                    (t2 + timedelta(hours=1)).isoformat())["body"]
++                self.assertEqual(stored["team"], TEAM_C)
++                self.assertEqual(stored["opponent"], TEAM_D)
++                self.assertNotIn("quarter", stored)
++                self.assertNotIn("closing", stored)
++                self.assertNotIn("starter", stored)
++                self.assertIs(stored["disciplineVerified"], False)
++
++                # Compatible same-team official final keeps richer evidence.
++                old2 = _played_row(tf=0, ff=0, team=TEAM_C, opponent=TEAM_D,
++                                   verified=True, evidence=True,
++                                   game="g2", source="archive_fixture")
++                service._save_appearances(db, [old2], T1)
++                db.commit()
++                payload2 = _official_payload(
++                    "g2", home_team=TEAM_C, away_team=TEAM_D)
++                result2 = fc.apply_official_final(
++                    db, _schedule_game("g2", home=TEAM_C, away=TEAM_D),
++                    payload2, t2)
++                summary2 = result2["reconciliation"]["p1"]
++                for group in ("quarter", "periodCounts", "closing", "starter",
++                              "discipline"):
++                    self.assertIn(group, summary2["preserved"])
++                self.assertNotIn("source_identity_changed",
++                                 summary2["reasons"])
++                stored2 = revision_store.resolve_at(
++                    db, revision_store.APPEARANCE, "g2", "p1",
++                    (t2 + timedelta(hours=1)).isoformat())["body"]
++                self.assertEqual(stored2["team"], TEAM_C)
++                self.assertIn("quarter", stored2)
++                self.assertIn("closing", stored2)
++                self.assertIs(stored2["starter"], True)
++                self.assertIs(stored2["disciplineVerified"], True)
++                self.assertEqual(
++                    stored2["disciplineEvidence"]["preservedFrom"]["knownFrom"],
++                    T1)
++            finally:
++                db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()

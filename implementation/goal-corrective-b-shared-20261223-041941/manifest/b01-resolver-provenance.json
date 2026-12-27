@@ -1,0 +1,29 @@
+{
+  "manifestVersion": "b01-resolver-provenance-manifest-1",
+  "assignment": "B01",
+  "createdAtUtc": "2026-12-23T06:55:31Z",
+  "contractVersion": "a13a-revision-store-1",
+  "schemaMigration": null,
+  "sharedRoot": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-b-shared-20261223-041941",
+  "files": [
+    {
+      "path": "fixtures/b01/resolver_provenance_fixture.json",
+      "sizeBytes": 21639,
+      "sha256": "573bcce33051a00895e444b3d1f3a87ef4cb6c9f84b3b86f8405eb35990616d6",
+      "purpose": "Minimal B01 observation-time resolver/provenance fixture for B02"
+    },
+    {
+      "path": "fixtures/b01/contract.md",
+      "sizeBytes": 6475,
+      "sha256": "49dc4f50ee34626527a3a00891d0721118d22b1b33efba0c3ac39009e90fdcab",
+      "purpose": "B01 resolver/provenance/field contract and B02 integration notes"
+    }
+  ],
+  "integrationOrder": [
+    "Apply B01 service/revision/final_coverage patch before B02 final-completion history work",
+    "Reconcile service.py hunks with B08 live injury/report disposition only",
+    "B01 requires no new database migration; existing a13a_revision_store_v1 schema is used",
+    "B02 owns any new final-completion history schema/migrations and must run them idempotently twice on a restored copy"
+  ],
+  "fixtureStatus": "synthetic_contract_only_not_real_coverage"
+}

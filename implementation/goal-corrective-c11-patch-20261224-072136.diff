@@ -1,0 +1,2526 @@
+--- a/fantasy_projections/calibration.py
++++ b/fantasy_projections/calibration.py
+@@ -20,6 +20,57 @@
+ DRAWS = 96
+ SCORE_GRID_QUANTILES = (.50, .75, .85, .90)
+ 
++# C11 — immutable configuration values consumed by released calibration fits.
++CALIBRATION_FIT_CONFIG = {
++    "algorithm": "shrunk_empirical_rank_pool",
++    "minTrain": MIN_TRAIN,
++    "minHoldout": MIN_HOLDOUT,
++    "draws": DRAWS,
++    "blockDays": 30,
++    "maxCases": 720,
++    "scoreGridQuantiles": list(SCORE_GRID_QUANTILES),
++    "matchupCandidates": [False, True],
++    "historicalWeightCandidates": [0.0, 0.25, 0.5, 0.75],
++    "countStatSelection": True,
++}
++
++
++def released_fit_identity(histories, team_history, scoring, through, *,
++                          role_events=None, pace_by_game=None, production=True,
++                          fit_information_cutoff=None, fit_cutoff_source=None,
++                          label_source=None, injuries=None,
++                          injury_provenance=None, opportunities=None,
++                          opportunity_provenance=None, schedule=None,
++                          ablations=(), model_version=None,
++                          index_revision_token=None, scope=None,
++                          fit_config=None, manifest_identity=None):
++    """Content-state identity for a released calibration fit (C11)."""
++    return replay_origin.released_calibration_cache_identity(
++        histories, team_history, scoring, through,
++        role_events=role_events, pace_by_game=pace_by_game,
++        production=production, fit_information_cutoff=fit_information_cutoff,
++        fit_cutoff_source=fit_cutoff_source, label_source=label_source,
++        injuries=injuries, injury_provenance=injury_provenance,
++        opportunities=opportunities,
++        opportunity_provenance=opportunity_provenance, schedule=schedule,
++        ablations=ablations, model_version=model_version,
++        calibration_contract_version=globals().get("CASE_LABEL_CONTRACT_VERSION"),
++        target_label_contract_version=globals().get(
++            "TARGET_LABEL_CONTRACT_VERSION"),
++        fit_metadata_version=globals().get("FIT_METADATA_VERSION"),
++        index_revision_token=index_revision_token,
++        fit_config=(dict(CALIBRATION_FIT_CONFIG) if fit_config is None
++                    else dict(fit_config)),
++        include={
++            "roleEvents": role_events is not None,
++            "teamGames": team_history is not None,
++            "paceMap": pace_by_game is not None,
++            "injuries": injuries is not None,
++            "opportunities": opportunities is not None,
++            "schedule": schedule is not None,
++        },
++        scope=scope, manifest_identity=manifest_identity)
++
+ 
+ def score_thresholds(scores, quantiles=SCORE_GRID_QUANTILES):
+     """League-scaled threshold candidates from strictly earlier outcomes."""
+@@ -89,14 +140,19 @@
+ 
+ 
+ def _calibration_prefix_models(histories, team_history, block_origin, block_day,
+-                               pace_by_game, role_events, cache, cache_scope):
+-    """Fit role/closing models from origin-known rows strictly before block."""
+-    key = ("calibration_prefix", cache_scope, block_day.isoformat())
+-    if key in cache:
+-        return cache[key]
++                               pace_by_game, role_events, cache, cache_scope=None):
++    """Fit role/closing models from origin-known rows strictly before block.
++
++    The cache key is the content-state identity of the filtered prefix rows,
++    team rows, pace map and role events plus the canonical block cutoff/config
++    (C11).  ``cache_scope`` is accepted for backwards compatibility only and is
++    never used as a key: object ids and dates alone can alias different
++    revision vintages.
++    """
+     origin_dt = replay_origin.parse_timestamp(block_origin)
++    block_origin_iso = replay_origin.iso_timestamp(block_origin)
+     prefix_histories = {}
+-    for pid, rows in histories.items():
++    for pid, rows in (histories or {}).items():
+         kept = [row for row in rows
+                 if str(row.get("date", ""))[:10] < block_day.isoformat()
+                 and _row_known(row, origin_dt)]
+@@ -128,6 +184,47 @@
+ 
+     from . import closing as closing_features
+     from . import form as form_features
++    fit_identity = replay_origin.build_fit_cache_identity(
++        "calibration_block_prefix_models",
++        config={
++            "fitMode": "retrospective_block_start_prefix_fit",
++            "blockOrigin": block_origin_iso,
++            "blockDay": block_day.isoformat(),
++            "fitCutoff": (block_day - timedelta(days=1)).isoformat(),
++            "exclusiveCutoff": block_day.isoformat(),
++            "strictProspective": False,
++            "retrospective": True,
++            "fitExecution": "computed_during_call_not_an_archived_artifact",
++            "artifactAvailability": None,
++            "production": True,
++            "calibrationContractVersion": globals().get(
++                "CASE_LABEL_CONTRACT_VERSION"),
++            "targetLabelContractVersion": globals().get(
++                "TARGET_LABEL_CONTRACT_VERSION"),
++            "fitMetadataVersion": globals().get("FIT_METADATA_VERSION"),
++            "modelVersions": {
++                "formVersion": form_features.FORM_VERSION,
++                "hmmVersion": form_features.HMM_VERSION,
++                "cohortVersion": form_features.COHORT_VERSION,
++                "closingVersion": closing_features.CLOSING_VERSION,
++                "closingFeatureVersion": closing_features.CLOSING_FEATURE_VERSION,
++            },
++            "fitConfig": {
++                "draws": DRAWS,
++                "blockDays": 30,
++            },
++        },
++        histories=prefix_histories, team_history=prefix_team_history,
++        pace_by_game=prefix_pace, role_events=role_events or {})
++    key = ("calibration_prefix", replay_origin.PREFIX_FIT_CACHE_IDENTITY_VERSION,
++           block_day.isoformat(), block_origin_iso, fit_identity["cacheKey"])
++    cached = cache.get(key)
++    if isinstance(cached, dict):
++        returned = dict(cached)
++        returned["cacheStatus"] = "hit"
++        return returned
++    if cached is not None:
++        return cached
+     result = {
+         "hmm": None, "rolePriors": None, "closing": None,
+         "provenance": {
+@@ -138,8 +235,13 @@
+             "strictProspective": False,
+             "retrospective": True,
+             "approximationLabels": ["RETROSPECTIVE_BLOCK_START_PREFIX_FIT"],
++            "fitIdentity": fit_identity,
++            "fitIdentityVersion": replay_origin.PREFIX_FIT_CACHE_IDENTITY_VERSION,
+         },
+         "unavailable": [],
++        "fitIdentity": fit_identity,
++        "fitIdentityVersion": replay_origin.PREFIX_FIT_CACHE_IDENTITY_VERSION,
++        "cacheStatus": "miss",
+     }
+     try:
+         result["hmm"] = form_features.fit_hmm(
+@@ -147,25 +249,39 @@
+     except Exception as error:
+         result["unavailable"].append({
+             "evidence": "form_hmm",
+-            "reason": (f"FIT_UNAVAILABLE:{type(error).__name__}: {error}")})
++            "reason": (f"FIT_UNAVAILABLE:{type(error).__name__}: {error}"),
++            "fitIdentity": fit_identity,
++            "availability": "unavailable"})
+     try:
+         result["rolePriors"] = form_features.fit_role_priors(
+             prefix_histories, block_day, prefix_pace)
+     except Exception as error:
+         result["unavailable"].append({
+             "evidence": "role_priors",
+-            "reason": (f"FIT_UNAVAILABLE:{type(error).__name__}: {error}")})
++            "reason": (f"FIT_UNAVAILABLE:{type(error).__name__}: {error}"),
++            "fitIdentity": fit_identity,
++            "availability": "unavailable"})
+     try:
+         result["closing"] = closing_features.fit_close_model(
+             prefix_histories, prefix_team_history, block_day)
+         if result["closing"] is None:
+             result["unavailable"].append({
+                 "evidence": "closing_model",
+-                "reason": "FIT_UNAVAILABLE_INSUFFICIENT_OR_DEGENERATE_DATA"})
++                "reason": "FIT_UNAVAILABLE_INSUFFICIENT_OR_DEGENERATE_DATA",
++                "fitIdentity": fit_identity,
++                "availability": "unavailable"})
+     except Exception as error:
+         result["unavailable"].append({
+             "evidence": "closing_model",
+-            "reason": (f"FIT_UNAVAILABLE:{type(error).__name__}: {error}")})
++            "reason": (f"FIT_UNAVAILABLE:{type(error).__name__}: {error}"),
++            "fitIdentity": fit_identity,
++            "availability": "unavailable"})
++    result["fitAvailability"] = {
++        "hmm": result["hmm"] is not None,
++        "rolePriors": result["rolePriors"] is not None,
++        "closing": result["closing"] is not None,
++    }
++    result["provenance"]["fitAvailability"] = dict(result["fitAvailability"])
+     cache[key] = result
+     return result
+ 
+@@ -215,8 +331,11 @@
+     per_day = max(2, max_cases // len(possible))
+     selected = [entry for day in sorted(possible) for entry in sorted(possible[day], key=lambda item: item[0])[:per_day]]
+     cache = model_cache if model_cache is not None else {}
+-    cache_scope = (id(histories), id(team_history), id(role_events), block_days)
+     events_map = role_events or {}
++    # Per-call block memo avoids recomputing the consumed-state digest for
++    # every case in the same block; the shared model_cache still detects
++    # changed content on subsequent calls.
++    block_models_by_key = {}
+     output = []
+     for seed, pid, row, played, i in selected:
+         target_day = date.fromisoformat(row["date"])
+@@ -251,9 +370,15 @@
+                 block_day = date.fromisoformat(oldest) + timedelta(
+                     days=block_index * max(1, int(block_days)))
+                 block_origin = replay_origin.origin_for_day(block_day)
+-            block_models = _calibration_prefix_models(
+-                histories, team_history, block_origin, block_day,
+-                pace_by_game, events_map, cache, cache_scope)
++            block_lookup_key = (str(block_origin), block_day.isoformat())
++            if block_lookup_key in block_models_by_key:
++                block_models = dict(block_models_by_key[block_lookup_key])
++                block_models["cacheStatus"] = "hit"
++            else:
++                block_models = _calibration_prefix_models(
++                    histories, team_history, block_origin, block_day,
++                    pace_by_game, events_map, cache, None)
++                block_models_by_key[block_lookup_key] = block_models
+             block_provenance = {
+                 "blockOrigin": block_origin,
+                 "blockStart": block_day.isoformat(),
+@@ -263,6 +388,12 @@
+                     block_models["provenance"]["approximationLabels"]),
+                 "unavailable": list(block_models.get("unavailable") or []),
+                 "rolePriorsAvailable": block_models.get("rolePriors") is not None,
++                "hmmAvailable": block_models.get("hmm") is not None,
++                "closingAvailable": block_models.get("closing") is not None,
++                "fitAvailability": dict(block_models.get("fitAvailability") or {}),
++                "fitIdentity": block_models.get("fitIdentity"),
++                "fitIdentityVersion": block_models.get("fitIdentityVersion"),
++                "cacheStatus": block_models.get("cacheStatus"),
+             }
+             if block_models.get("hmm") is not None:
+                 events = []
+@@ -387,7 +518,15 @@
+ 
+ 
+ def fit_release(histories, team_history, scoring, through, *, role_events=None,
+-                pace_by_game=None, production=True):
++                pace_by_game=None, production=True, manifest_identity=None):
++    fit_identity = None
++    try:
++        fit_identity = released_fit_identity(
++            histories, team_history, scoring, through,
++            role_events=role_events, pace_by_game=pace_by_game,
++            production=production, manifest_identity=manifest_identity)
++    except Exception:
++        fit_identity = None
+     model_cache = {}
+     replay_kwargs = {
+         "role_events": role_events,
+@@ -440,7 +579,9 @@
+                               ["RETROSPECTIVE_BLOCK_START_PREFIX_FIT"]
+                               if production else []),
+                           "fitCutoff": through,
+-                      })
++                          "fitIdentity": fit_identity,
++                      },
++                      fitIdentity=fit_identity)
+     return result
+ 
+ 
+--- a/fantasy_projections/replay_origin.py
++++ b/fantasy_projections/replay_origin.py
+@@ -1859,6 +1859,660 @@
+ 
+ 
+ # ---------------------------------------------------------------------------
++# C11 — content-state cache identity for origin-dependent prefix fits
++#
++# Prefix calibration and prefix role/closing caches must never alias a fit
++# produced from a different revision vintage, evidence set, scoring config or
++# fit configuration.  Keys are built from deterministic digests of the exact
++# consumed state (normalised/sorted rows including availability metadata,
++# team rows, pace map, role events and injury provenance, such as the C08/C17
++# handoff digests) plus canonical cutoffs/config.  Object ids and latest dates
++# alone are never part of a key.  Identity payloads contain digests and tiny
++# metadata only — never a second copy of the training rows.
++
++PREFIX_FIT_CACHE_IDENTITY_VERSION = "c11-prefix-fit-cache-1"
++PREFIX_FIT_CACHE_CONTRACT_VERSION = "c11-prefix-fit-cache-1"
++
++_ROLE_PROVENANCE_IDENTITY_KEYS = (
++    "contractVersion", "source", "policyVersion", "mode", "availability",
++    "asOf", "selectedEventVersionDigest", "selectedEventRevisionIds",
++    "derivedTradeEventsKnown", "manualEventsMissingKnownFrom",
++    "strictPointInTime", "knowledgeStatus", "reason", "eventsFutureExcluded",
++    "eventsSupersededVersions", "eventsSelected", "eventsVerified",
++    "eventsLegacyUncertain", "eventsDerived", "eventsUnknown",
++)
++_INJURY_PROVENANCE_IDENTITY_KEYS = (
++    "policyVersion", "policy", "mode", "origin", "availability",
++    "availabilityBasis", "revisionDigest", "status", "strictPointInTime",
++    "authoritative", "diagnosticOnly", "rowsKnown", "selectedAvailability",
++    "editionsKnown", "editionsAvailable", "legacyRowsUsed", "liveStatusUsed",
++    "unknownRows", "conflictRows", "clearedRows", "legacy",
++)
++
++
++def _cache_row_sort_payload(row):
++    payload = canonical_json_bytes(row)
++    if isinstance(row, dict):
++        key = (str(row.get("date", "") or ""), str(row.get("game", "") or ""),
++               str(row.get("player", "") or ""), str(row.get("team", "") or ""),
++               payload)
++    else:
++        key = ("", "", "", "", payload)
++    return key, payload
++
++
++def _canonical_row_payloads(rows):
++    entries = []
++    for row in rows or ():
++        key, payload = _cache_row_sort_payload(row)
++        entries.append((key, payload))
++    entries.sort(key=lambda item: item[0])
++    return [payload for _, payload in entries]
++
++
++def _hash_payload(digest, payload):
++    digest.update(len(payload).to_bytes(8, "big"))
++    digest.update(payload)
++
++
++def _provenance_identity_material(provenance, keys):
++    if not isinstance(provenance, dict):
++        return None
++    material = {}
++    for key in keys:
++        if key in provenance and provenance.get(key) is not None:
++            material[key] = _to_builtin(provenance[key])
++    return material or None
++
++
++def consumed_histories_identity(histories):
++    """Stable identity of sorted player histories and availability metadata."""
++    mapping = histories if isinstance(histories, dict) else {}
++    player_ids = sorted((str(pid) for pid in mapping), key=str)
++    digest = hashlib.sha256()
++    digest.update(canonical_json_bytes({
++        "contractVersion": "c11-consumed-histories-1",
++        "players": player_ids,
++    }))
++    row_count = 0
++    for pid in player_ids:
++        rows = mapping.get(pid)
++        if rows is None:
++            rows = ()
++        payloads = _canonical_row_payloads(rows)
++        digest.update(canonical_json_bytes({
++            "player": pid, "rowCount": len(payloads),
++        }))
++        for payload in payloads:
++            _hash_payload(digest, payload)
++        row_count += len(payloads)
++
++    closing_entries = []
++    for pid in player_ids:
++        rows = mapping.get(pid)
++        if not isinstance(rows, (list, tuple)):
++            continue
++        for row in rows:
++            if not isinstance(row, dict) or row.get("closing") is None:
++                continue
++            closing_entries.append((
++                (str(row.get("date", "") or ""),
++                 str(row.get("game", "") or ""), pid,
++                 canonical_json_bytes(row.get("closing"))),
++            ))
++    closing_entries.sort(key=lambda item: item[0][:3] + (item[0][3],))
++    closing_digest = hashlib.sha256()
++    closing_digest.update(canonical_json_bytes({
++        "contractVersion": "c11-consumed-closing-1",
++        "rows": len(closing_entries),
++    }))
++    for (date_text, game, pid, payload), in closing_entries:
++        closing_digest.update(canonical_json_bytes({
++            "date": date_text, "game": game, "player": pid,
++        }))
++        _hash_payload(closing_digest, payload)
++    return {
++        "contractVersion": "c11-consumed-histories-1",
++        "digest": digest.hexdigest(),
++        "playerCount": len(player_ids),
++        "rowCount": row_count,
++        "closingDigest": closing_digest.hexdigest(),
++        "closingRowCount": len(closing_entries),
++    }
++
++
++def _cache_team_rows(team_history):
++    if team_history is None:
++        return []
++    by_team = getattr(team_history, "by_team", None)
++    if by_team is not None:
++        rows = []
++        try:
++            teams = sorted(by_team, key=lambda item: str(item))
++        except Exception:
++            teams = list(by_team)
++        for team in teams:
++            for row in by_team.get(team) or ():
++                rows.append(row)
++        return rows
++    if isinstance(team_history, (list, tuple)):
++        return list(team_history)
++    if isinstance(team_history, dict):
++        inner = team_history.get("by_team")
++        if inner is not None:
++            return _cache_team_rows(inner)
++        rows = []
++        for value in team_history.values():
++            if isinstance(value, (list, tuple)):
++                rows.extend(value)
++            else:
++                rows.append(value)
++        return rows
++    return []
++
++
++def consumed_team_rows_identity(team_history):
++    """Stable identity of sorted team rows (includes pace/rating fields)."""
++    payloads = _canonical_row_payloads(_cache_team_rows(team_history))
++    digest = hashlib.sha256()
++    digest.update(canonical_json_bytes({
++        "contractVersion": "c11-consumed-team-rows-1",
++        "rowCount": len(payloads),
++    }))
++    for payload in payloads:
++        _hash_payload(digest, payload)
++    return {
++        "contractVersion": "c11-consumed-team-rows-1",
++        "digest": digest.hexdigest(),
++        "rowCount": len(payloads),
++    }
++
++
++def consumed_pace_identity(pace_by_game):
++    """Stable identity of the normalised (game, team) pace map."""
++    entries = []
++    mapping = pace_by_game if isinstance(pace_by_game, dict) else {}
++    for key, value in mapping.items():
++        if isinstance(key, (tuple, list)) and len(key) == 2:
++            normalized_key = (str(key[0]), str(key[1]))
++        else:
++            normalized_key = (str(key),)
++        payload = canonical_json_bytes({
++            "key": list(normalized_key), "value": _to_builtin(value),
++        })
++        entries.append((normalized_key, payload))
++    entries.sort(key=lambda item: (item[0], item[1]))
++    digest = hashlib.sha256()
++    digest.update(canonical_json_bytes({
++        "contractVersion": "c11-consumed-pace-1",
++        "entryCount": len(entries),
++    }))
++    for _, payload in entries:
++        _hash_payload(digest, payload)
++    return {
++        "contractVersion": "c11-consumed-pace-1",
++        "digest": digest.hexdigest(),
++        "entryCount": len(entries),
++    }
++
++
++def consumed_role_events_identity(role_events, provenance=None):
++    """Stable identity for selected role events and C17 provenance digest."""
++    mapping = role_events if isinstance(role_events, dict) else {}
++    players = sorted((str(pid) for pid in mapping), key=str)
++    digest = hashlib.sha256()
++    digest.update(canonical_json_bytes({
++        "contractVersion": "c11-consumed-role-events-1",
++        "players": players,
++    }))
++    event_count = 0
++    for pid in players:
++        events = mapping.get(pid)
++        payloads = _canonical_row_payloads(events)
++        digest.update(canonical_json_bytes({
++            "player": pid, "eventCount": len(payloads),
++        }))
++        for payload in payloads:
++            _hash_payload(digest, payload)
++        event_count += len(payloads)
++    provenance_material = _provenance_identity_material(
++        provenance, _ROLE_PROVENANCE_IDENTITY_KEYS)
++    if provenance_material is not None:
++        digest.update(canonical_json_bytes({
++            "provenance": provenance_material,
++        }))
++    return {
++        "contractVersion": "c11-consumed-role-events-1",
++        "digest": digest.hexdigest(),
++        "playerCount": len(players),
++        "eventCount": event_count,
++        "provenanceDigest": (canonical_json_sha256(provenance_material)
++                             if provenance_material is not None else None),
++        "selectedEventVersionDigest": (
++            provenance.get("selectedEventVersionDigest")
++            if isinstance(provenance, dict) else None),
++    }
++
++
++def consumed_injury_identity(injuries, provenance=None):
++    """Stable identity for selected injury evidence and C08 provenance."""
++    mapping = injuries if isinstance(injuries, dict) else {}
++    entries = []
++    for key, entry in mapping.items():
++        if isinstance(key, (tuple, list)) and len(key) >= 2:
++            normalized_key = (str(key[0]), str(key[1]))
++        else:
++            normalized_key = (str(key),)
++        payload = canonical_json_bytes(_to_builtin(entry))
++        entries.append((normalized_key, payload))
++    entries.sort(key=lambda item: (item[0], item[1]))
++    digest = hashlib.sha256()
++    digest.update(canonical_json_bytes({
++        "contractVersion": "c11-consumed-injuries-1",
++        "entryCount": len(entries),
++    }))
++    for key, payload in entries:
++        digest.update(canonical_json_bytes({"key": list(key)}))
++        _hash_payload(digest, payload)
++    provenance_material = _provenance_identity_material(
++        provenance, _INJURY_PROVENANCE_IDENTITY_KEYS)
++    if provenance_material is not None:
++        digest.update(canonical_json_bytes({
++            "provenance": provenance_material,
++        }))
++    return {
++        "contractVersion": "c11-consumed-injuries-1",
++        "digest": digest.hexdigest(),
++        "entryCount": len(entries),
++        "provenanceDigest": (canonical_json_sha256(provenance_material)
++                             if provenance_material is not None else None),
++        "revisionDigest": (provenance.get("revisionDigest")
++                           if isinstance(provenance, dict) else None),
++    }
++
++
++def consumed_schedule_identity(schedule):
++    """Stable identity for the applicable schedule/boundary revision."""
++    if not isinstance(schedule, dict):
++        material = {"available": False}
++        return {
++            "contractVersion": "c11-consumed-schedule-1",
++            "digest": canonical_json_sha256(material),
++            "available": False, "revisionId": None, "knownFrom": None,
++            "boundaryRevisionId": None, "source": None,
++        }
++    material = {
++        "contractVersion": "c11-consumed-schedule-1",
++        "available": bool(schedule.get("available")),
++        "source": schedule.get("source"),
++        "revisionId": schedule.get("revisionId")
++        or schedule.get("scheduleVersion"),
++        "knownFrom": schedule.get("knownFrom"),
++        "season": schedule.get("season"),
++        "leagueId": schedule.get("leagueId"),
++        "boundaryRevisionId": schedule.get("boundaryRevisionId"),
++        "strictProspective": bool(schedule.get("strictProspective")),
++        "approximations": sorted(str(item) for item in
++                                 (schedule.get("approximations") or ())),
++        "reason": schedule.get("reason"),
++        "boundariesDigest": canonical_json_sha256(_to_builtin(
++            schedule.get("boundaries") or [])),
++    }
++    if not material["revisionId"]:
++        material["gamesDigest"] = canonical_json_sha256(_to_builtin(
++            schedule.get("games") or []))
++        material["teamsDigest"] = canonical_json_sha256(_to_builtin(
++            schedule.get("teams") or {}))
++    else:
++        material["gamesCount"] = len(schedule.get("games") or ())
++    return {
++        "contractVersion": "c11-consumed-schedule-1",
++        "digest": canonical_json_sha256(material),
++        "available": material["available"],
++        "revisionId": material["revisionId"],
++        "knownFrom": material["knownFrom"],
++        "boundaryRevisionId": material["boundaryRevisionId"],
++        "source": material["source"],
++    }
++
++
++def consumed_opportunities_identity(opportunities, provenance=None):
++    """Stable identity for C10b pregame opportunities when consumed."""
++    entries = []
++    items = opportunities if isinstance(opportunities, (list, tuple)) else []
++    for item in items:
++        payload = canonical_json_bytes(_to_builtin(item))
++        key = (str(item.get("caseId") or "") if isinstance(item, dict) else "",
++               str(item.get("gameId") or item.get("game") or "")
++               if isinstance(item, dict) else "",
++               str(item.get("playerId") or item.get("player") or "")
++               if isinstance(item, dict) else "", payload)
++        entries.append((key, payload))
++    entries.sort(key=lambda item: item[0])
++    digest = hashlib.sha256()
++    digest.update(canonical_json_bytes({
++        "contractVersion": "c11-consumed-opportunities-1",
++        "entryCount": len(entries),
++    }))
++    for _, payload in entries:
++        _hash_payload(digest, payload)
++    provenance_material = (_to_builtin(provenance)
++                           if isinstance(provenance, dict) else None)
++    if provenance_material:
++        digest.update(canonical_json_bytes({
++            "provenance": provenance_material,
++        }))
++    return {
++        "contractVersion": "c11-consumed-opportunities-1",
++        "digest": digest.hexdigest(),
++        "entryCount": len(entries),
++        "provenanceDigest": (canonical_json_sha256(provenance_material)
++                             if provenance_material else None),
++    }
++
++
++def build_fit_cache_identity(fit_kind, *, config=None, histories=None,
++                             team_history=None, pace_by_game=None,
++                             role_events=None, role_provenance=None,
++                             injuries=None, injury_provenance=None,
++                             schedule=None, opportunities=None,
++                             opportunity_provenance=None, components=None):
++    """Build deterministic content-state identity for a prefix-fit cache.
++
++    ``components`` may supply digests already computed once for a shared input
++    slice; otherwise the consumed inputs are digested here.  The returned
++    mapping contains only digests/counts/config (no training rows).
++    """
++    config_payload = _to_builtin(dict(config or {}))
++    if components is None:
++        content = {
++            "histories": consumed_histories_identity(histories or {}),
++            "teamRows": consumed_team_rows_identity(team_history),
++            "pace": consumed_pace_identity(pace_by_game),
++            "roleEvents": consumed_role_events_identity(
++                role_events or {}, role_provenance),
++            "injuries": consumed_injury_identity(
++                injuries or {}, injury_provenance),
++            "schedule": consumed_schedule_identity(schedule),
++            "opportunities": consumed_opportunities_identity(
++                opportunities or [], opportunity_provenance),
++        }
++    else:
++        content = _to_builtin(dict(components))
++    material = {
++        "identityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++        "contractVersion": PREFIX_FIT_CACHE_CONTRACT_VERSION,
++        "fitKind": str(fit_kind),
++        "config": config_payload,
++        "content": content,
++    }
++    cache_key = canonical_json_sha256(material)
++    return {
++        "identityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++        "contractVersion": PREFIX_FIT_CACHE_CONTRACT_VERSION,
++        "fitKind": str(fit_kind),
++        "cacheKey": cache_key,
++        "configDigest": canonical_json_sha256(config_payload),
++        "fitCutoff": config_payload.get("fitCutoff"),
++        "through": config_payload.get("through"),
++        "contentDigest": canonical_json_sha256(content),
++        "content": content,
++        "config": config_payload,
++    }
++
++
++def _compact_manifest_identity(value):
++    """Compact C12/predeclaration/fit-manifest identity for cache keys.
++
++    Binds the full supplied value by digest while retaining only small scalar
++    provenance fields in diagnostics; large nested fitManifest/frozen
++    prediction payloads are never copied into cache identity/config.
++    """
++    if value is None:
++        return None
++    material = _to_builtin(dict(value) if isinstance(value, dict) else value)
++    result = {"digest": canonical_json_sha256(material)}
++    if isinstance(value, dict):
++        scalar_keys = (
++            "manifestVersion", "manifestSha256", "fitManifestVersion",
++            "fitManifestSha256", "predeclarationVersion",
++            "predeclarationSha256", "selectionGateVersion", "gateVersion",
++            "scoringVersion", "modelVersion", "through",
++        )
++        for key in scalar_keys:
++            if key in value and value.get(key) is not None:
++                result[key] = _to_builtin(value[key])
++        compact_config_keys = (
++            "candidateConfig", "referenceConfig", "selectedConfig",
++            "selectionPolicy",
++        )
++        for key in compact_config_keys:
++            if key in value and value.get(key) is not None:
++                result[key] = _to_builtin(value[key])
++        for nested in ("predeclaration", "fitManifest", "manifest",
++                       "frozenPredictions", "selectionFrozenPredictions",
++                       "releaseCheckFrozenPredictions"):
++            if nested in value and value.get(nested) is not None:
++                result[nested + "Digest"] = canonical_json_sha256(
++                    _to_builtin(value[nested]))
++                if isinstance(value[nested], dict):
++                    for key in ("manifestSha256", "predeclarationSha256",
++                                "version"):
++                        if value[nested].get(key) is not None:
++                            result.setdefault(key, _to_builtin(
++                                value[nested][key]))
++        if "caseIdentity" in value or "caseIds" in value:
++            result["caseIdentityDigest"] = canonical_json_sha256(_to_builtin({
++                "caseIdentity": value.get("caseIdentity"),
++                "caseIds": value.get("caseIds"),
++            }))
++    return result
++
++
++def _normalized_scoring_weights(scoring):
++    return {str(key): float(value)
++            for key, value in (scoring or {}).items()}
++
++
++def calibration_fit_cache_identity(
++        fit_kind, *, histories, team_history, scoring, through, origin=None,
++        bound=None, policy=None, bound_basis=None, score_version=None,
++        computed_score_version=None, model_version=None, pace_by_game=None,
++        role_events=None, role_provenance=None, injuries=None,
++        injury_provenance=None, schedule=None, opportunities=None,
++        opportunity_provenance=None, ablations=(), include=None,
++        calibration_contract_version=None, target_label_contract_version=None,
++        fit_metadata_version=None, label_source=None, index_revision_token=None,
++        production=True, fit_mode=None, fit_information_cutoff=None,
++        fit_cutoff_source=None, fit_config=None, components=None,
++        component_factory=None, scope=None, scoring_provenance=None,
++        retrospective=None, manifest_identity=None):
++    """Shared identity builder for prefix calibration and release fits.
++
++    ``component_factory`` may be used by callers that already filtered the
++    consumed histories/team rows to avoid re-filtering.  Only compact digests
++    and config are returned.
++    """
++    weights = _normalized_scoring_weights(scoring)
++    weights_digest = canonical_json_sha256(weights)
++    fit_cutoff_value = (origin if origin is not None
++                        else (fit_information_cutoff if fit_information_cutoff is not None
++                              else str(through)))
++    if origin is not None:
++        try:
++            fit_cutoff_value = parse_timestamp(origin).astimezone(
++                timezone.utc).isoformat()
++        except (TypeError, ValueError):
++            fit_cutoff_value = str(origin)
++    resolved_fit_mode = fit_mode or (
++        "retrospective_prefix_fit"
++        if origin is not None else "legacy_through_date_fit")
++    if retrospective is None:
++        source_text = str(fit_cutoff_source or "")
++        if "refresh_issued" in source_text or "live_refresh" in source_text:
++            retrospective_value = False
++        elif "replay_origin" in source_text or origin is not None:
++            retrospective_value = True
++        else:
++            retrospective_value = bool(
++                fit_information_cutoff is not None
++                and "refresh" not in source_text)
++    else:
++        retrospective_value = bool(retrospective)
++    config = {
++        "cacheIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++        "cacheContractVersion": PREFIX_FIT_CACHE_CONTRACT_VERSION,
++        "fitKind": str(fit_kind),
++        "fitMode": resolved_fit_mode,
++        "retrospective": retrospective_value,
++        "strictProspective": False,
++        "fitExecution": "computed_during_call_not_an_archived_artifact",
++        "artifactAvailability": None,
++        "production": bool(production),
++        "fitCutoff": fit_cutoff_value,
++        "origin": fit_cutoff_value if origin is not None else None,
++        "through": str(through),
++        "knownDateBound": str(bound) if bound is not None else None,
++        "boundBasis": bound_basis,
++        "policy": policy,
++        "fitCutoffSource": fit_cutoff_source or (
++            "replay_origin" if origin is not None else "legacy_through_date"),
++        "labelSource": label_source,
++        "scoringVersion": (score_version if score_version is not None
++                           else (computed_score_version
++                                 if computed_score_version is not None else None)),
++        "computedScoringVersion": computed_score_version,
++        "scoringWeights": weights,
++        "scoringWeightsDigest": weights_digest,
++        "scoringProvenance": (_to_builtin(dict(scoring_provenance))
++                              if isinstance(scoring_provenance, dict) else None),
++        "modelVersion": model_version or VERSION,
++        "runtimeModelVersion": VERSION,
++        "ablations": sorted({str(item) for item in (ablations or ())}),
++        "include": _to_builtin(dict(include or {})),
++        "scope": _to_builtin(dict(scope or {})),
++        "manifestIdentity": _compact_manifest_identity(manifest_identity),
++        "featureConfig": {
++            "originVersion": ORIGIN_VERSION,
++            "originIdentityVersion": ORIGIN_IDENTITY_VERSION,
++            "cutoffContractVersion": CUTOFF_CONTRACT_VERSION,
++        },
++        "calibrationContractVersion": calibration_contract_version,
++        "targetLabelContractVersion": target_label_contract_version,
++        "fitMetadataVersion": fit_metadata_version,
++        "indexRevisionToken": index_revision_token,
++        "fitConfig": _to_builtin(fit_config or {}),
++    }
++    if components is None:
++        if component_factory is not None:
++            components = component_factory()
++        else:
++            components = {
++                "histories": consumed_histories_identity(histories or {}),
++                "teamRows": consumed_team_rows_identity(team_history),
++                "pace": consumed_pace_identity(pace_by_game),
++                "roleEvents": consumed_role_events_identity(
++                    role_events or {}, role_provenance),
++                "injuries": consumed_injury_identity(
++                    injuries or {}, injury_provenance),
++                "schedule": consumed_schedule_identity(schedule),
++                "opportunities": consumed_opportunities_identity(
++                    opportunities or [], opportunity_provenance),
++            }
++    return build_fit_cache_identity(
++        fit_kind, config=config, components=components)
++
++
++def prefix_calibration_cache_identity(
++        *, origin, through, bound, policy, scoring, score_version=None,
++        model_version=None, histories, team_history, pace_by_game=None,
++        role_events=None, role_provenance=None, injuries=None,
++        injury_provenance=None, schedule=None, opportunities=None,
++        opportunity_provenance=None, ablations=(), include=None,
++        calibration_contract_version=None, target_label_contract_version=None,
++        fit_metadata_version=None, label_source=None, index_revision_token=None,
++        bound_basis=None, components=None, scope=None, scoring_provenance=None,
++        manifest_identity=None):
++    """Identity for ``EvidenceIndex.evidence(calibration_mode='prefix')``."""
++    computed = None
++    if scoring:
++        try:
++            computed = scoring_version(scoring)
++        except Exception:
++            computed = None
++    return calibration_fit_cache_identity(
++        "prefix_calibration",
++        histories=histories, team_history=team_history, scoring=scoring,
++        through=through, origin=origin, bound=bound, policy=policy,
++        bound_basis=bound_basis, score_version=score_version,
++        computed_score_version=computed, model_version=model_version,
++        pace_by_game=pace_by_game, role_events=role_events,
++        role_provenance=role_provenance, injuries=injuries,
++        injury_provenance=injury_provenance, schedule=schedule,
++        opportunities=opportunities,
++        opportunity_provenance=opportunity_provenance, ablations=ablations,
++        include=include,
++        calibration_contract_version=calibration_contract_version,
++        target_label_contract_version=target_label_contract_version,
++        fit_metadata_version=fit_metadata_version, label_source=label_source,
++        index_revision_token=index_revision_token, production=True,
++        fit_mode="retrospective_prefix_fit", fit_cutoff_source="replay_origin",
++        fit_config={
++            "maxCases": 720,
++            "blockDays": 30,
++        },
++        components=components, scope=scope,
++        scoring_provenance=scoring_provenance, retrospective=True,
++        manifest_identity=manifest_identity)
++
++
++def released_calibration_cache_identity(
++        histories, team_history, scoring, through, *, role_events=None,
++        pace_by_game=None, production=True, fit_information_cutoff=None,
++        fit_cutoff_source=None, label_source=None, injuries=None,
++        injury_provenance=None, opportunities=None, opportunity_provenance=None,
++        schedule=None, ablations=(), model_version=None,
++        calibration_contract_version=None, target_label_contract_version=None,
++        fit_metadata_version=None, index_revision_token=None,
++        fit_config=None, include=None, components=None, scope=None,
++        manifest_identity=None):
++    """Identity for direct ``calibration.fit_release`` calls/artifacts."""
++    source_text = str(fit_cutoff_source or "")
++    if production:
++        if "refresh_issued" in source_text or "live_refresh" in source_text:
++            resolved_mode = "contemporaneous_fit_at_issued_cutoff"
++        elif fit_information_cutoff is not None or source_text:
++            resolved_mode = "retrospective_prefix_fit"
++        else:
++            resolved_mode = "legacy_through_date_fit"
++    else:
++        resolved_mode = "ablated_deliberate"
++    retrospective_value = bool(
++        production and resolved_mode != "contemporaneous_fit_at_issued_cutoff")
++    return calibration_fit_cache_identity(
++        "released_calibration_fit",
++        histories=histories, team_history=team_history, scoring=scoring,
++        through=through, origin=fit_information_cutoff, bound=None,
++        policy=None, score_version=None, computed_score_version=None,
++        model_version=model_version, pace_by_game=pace_by_game,
++        role_events=role_events, role_provenance=None, injuries=injuries,
++        injury_provenance=injury_provenance, schedule=schedule,
++        opportunities=opportunities,
++        opportunity_provenance=opportunity_provenance, ablations=ablations,
++        include=include,
++        calibration_contract_version=calibration_contract_version,
++        target_label_contract_version=target_label_contract_version,
++        fit_metadata_version=fit_metadata_version, label_source=label_source,
++        index_revision_token=index_revision_token, production=production,
++        fit_mode=resolved_mode,
++        fit_information_cutoff=fit_information_cutoff,
++        fit_cutoff_source=fit_cutoff_source, fit_config=fit_config,
++        components=components, scope=scope,
++        retrospective=retrospective_value,
++        manifest_identity=manifest_identity)
++
++
++# ---------------------------------------------------------------------------
+ # Point-in-time index
+ 
+ def _row_sort_key(row):
+@@ -2190,6 +2844,59 @@
+                                    "issued": issued, "body": payload})
+         self.snapshots.sort(key=lambda item: parse_timestamp(item["issued"]))
+ 
++    def source_revision_token(self):
++        """Digest of loaded source-revision identities for this index snapshot.
++
++        Computed lazily once per EvidenceIndex instance from the stored
++        revision body hashes and availability metadata (no body rehash and no
++        raw rows retained).  A new index after a source write gets a new token;
++        callers must use a new index rather than mutating an existing snapshot.
++        """
++        cached = getattr(self, "_source_revision_token_cache", None)
++        if cached is not None:
++            return cached
++
++        def known_until_text(record):
++            raw = record.get("knownUntilRaw")
++            if raw not in (None, ""):
++                return str(raw)
++            value = record.get("knownUntil")
++            if hasattr(value, "isoformat"):
++                return value.isoformat()
++            return "" if value in (None, "") else str(value)
++
++        lines = []
++        for record in getattr(self, "appearance_records", []) or ():
++            lines.append("\x1f".join((
++                "appearance", str(record.get("game", "")),
++                str(record.get("player", "")), str(record.get("date", "")),
++                str(record.get("knownFromRaw", "") or ""),
++                known_until_text(record),
++                str(record.get("bodySha256") or record.get("digest") or ""),
++                "1" if record.get("current") else "0",
++                "1" if record.get("legacyKnownFromBlank") else "0",
++            )))
++        for record in getattr(self, "team_records", []) or ():
++            lines.append("\x1f".join((
++                "team", str(record.get("game", "")),
++                str(record.get("team", "")), str(record.get("date", "")),
++                str(record.get("knownFromRaw", "") or ""),
++                known_until_text(record),
++                str(record.get("bodySha256") or record.get("digest") or ""),
++                "1" if record.get("current") else "0",
++                "1" if record.get("legacyKnownFromBlank") else "0",
++            )))
++        lines.sort()
++        digest = hashlib.sha256()
++        digest.update(b"c11-index-source-revisions-1")
++        digest.update(str(len(lines)).encode())
++        for line in lines:
++            encoded = line.encode("utf-8")
++            digest.update(len(encoded).to_bytes(4, "big"))
++            digest.update(encoded)
++        self._source_revision_token_cache = digest.hexdigest()
++        return self._source_revision_token_cache
++
+     # -- origin slicing --------------------------------------------------
+     def _active_appearance_rows(self, origin_dt, bound, *, same_day_date=None,
+                                 allowed_same_day_games=()):
+@@ -2715,7 +3422,7 @@
+                  date_bound_inclusive=None, same_day_date=None,
+                  allowed_same_day_games=(), include_same_day_finals=False,
+                  fallback_weights=None, fallback_scoring_provenance=None,
+-                 ablations=(), schedule_info=None):
++                 ablations=(), schedule_info=None, manifest_identity=None):
+         origin_iso = iso_timestamp(origin)
+         origin_dt = parse_timestamp(origin_iso)
+         if date_bound_inclusive is not None:
+@@ -2912,35 +3619,201 @@
+                 through = max((str(row.get("date", ""))[:10]
+                                for rows in histories.values() for row in rows), default=None)
+                 fitted = None
++                prefix_identity = None
++                prefix_cache_key = None
++                prefix_cache_hit = False
++                prefix_attempt = {}
+                 if through and scoring:
+-                    cache_key = ("prefix_calibration", score_version, model_version,
+-                                 through, scoring_version(scoring))
+-                    if cache_key not in self.cache:
+-                        from .calibration import fit_release
++                    import inspect
++                    from . import calibration as calibration_module
++                    from .calibration import fit_release
++                    calibration_contract_version = getattr(
++                        calibration_module, "CASE_LABEL_CONTRACT_VERSION", None)
++                    target_label_contract_version = getattr(
++                        calibration_module, "TARGET_LABEL_CONTRACT_VERSION", None)
++                    fit_metadata_version = getattr(
++                        calibration_module, "FIT_METADATA_VERSION", None)
++                    prefix_identity = prefix_calibration_cache_identity(
++                        origin=origin_iso, through=through, bound=bound,
++                        bound_basis=bound_basis, policy=policy,
++                        scoring=scoring, score_version=score_version,
++                        model_version=model_version,
++                        histories=histories, team_history=team_history,
++                        pace_by_game=pace_by_game,
++                        role_events=role_events, role_provenance=role_meta,
++                        injuries=injuries, injury_provenance=injury_meta,
++                        schedule=schedule_result,
++                        opportunities=(opportunity_features
++                                       if include_opportunity else None),
++                        opportunity_provenance=(
++                            opportunity_meta if include_opportunity else None),
++                        ablations=proof_ablations,
++                        include={
++                            "team": bool(include_team),
++                            "roleEvents": bool(include_role_events),
++                            "injuries": bool(include_injuries),
++                            "opportunity": bool(include_opportunity),
++                            "schedule": bool(include_schedule),
++                        },
++                        calibration_contract_version=calibration_contract_version,
++                        target_label_contract_version=target_label_contract_version,
++                        fit_metadata_version=fit_metadata_version,
++                        label_source=("db" if self.db is not None else None),
++                        index_revision_token=self.source_revision_token(),
++                        scope={"league": league, "season": season},
++                        scoring_provenance=scoring_meta,
++                        manifest_identity=manifest_identity)
++                    prefix_cache_key = (
++                        "prefix_calibration", PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                        score_version, model_version, through,
++                        scoring_version(scoring), prefix_identity["cacheKey"])
++                    diagnostics_cache_key = (
++                        "prefix_calibration_diagnostics", prefix_cache_key)
++                    prefix_cache_hit = prefix_cache_key in self.cache
++                    if not prefix_cache_hit:
++                        fit_diagnostics = {}
++                        fit_kwargs = {
++                            "role_events": role_events,
++                            "pace_by_game": (pace_by_game or None),
++                        }
+                         try:
+-                            self.cache[cache_key] = fit_release(
++                            fit_params = inspect.signature(fit_release).parameters
++                        except (TypeError, ValueError):
++                            fit_params = {}
++                        supports_c10a = (
++                            "fit_information_cutoff" in fit_params
++                            or hasattr(calibration_module,
++                                       "CASE_LABEL_CONTRACT_VERSION"))
++                        if supports_c10a:
++                            fit_kwargs.update({
++                                "fit_information_cutoff": origin_iso,
++                                "fit_cutoff_source": "replay_origin",
++                                "label_source": self.db,
++                                "diagnostics": fit_diagnostics,
++                            })
++                        try:
++                            self.cache[prefix_cache_key] = fit_release(
+                                 histories, team_history, scoring, through,
+-                                role_events=role_events,
+-                                pace_by_game=(pace_by_game or None))
++                                **fit_kwargs)
++                            diagnostics_payload = (
++                                fit_diagnostics if isinstance(fit_diagnostics, dict)
++                                else {})
++                            if not diagnostics_payload:
++                                diagnostics_payload = {
++                                    "fitStatus": ("fit_available"
++                                                  if self.cache[prefix_cache_key]
++                                                  else "UNAVAILABLE_PREFIX_FIT"),
++                                    "fitResultAvailable": bool(
++                                        self.cache[prefix_cache_key]),
++                                    "fitReasons": ([] if self.cache[prefix_cache_key]
++                                                   else ["PREFIX_FIT_UNAVAILABLE"]),
++                                    "fitInformationCutoffValue": origin_iso,
++                                    "fitInformationCutoffSource": "replay_origin",
++                                    "scoringVersion": score_version,
++                                    "modelVersion": model_version,
++                                }
++                            self.cache[diagnostics_cache_key] = diagnostics_payload
+                         except Exception as error:
+-                            self.cache[cache_key] = None
+-                            unavailable.append({"evidence": "calibration_prefix_fit",
+-                                                "reason": str(error)})
+-                    fitted = self.cache[cache_key]
++                            self.cache[prefix_cache_key] = None
++                            diagnostics_payload = {
++                                "fitStatus": "UNAVAILABLE_PREFIX_FIT_ERROR",
++                                "fitResultAvailable": False,
++                                "fitReasons": [str(error)],
++                                "fitInformationCutoffValue": origin_iso,
++                                "fitInformationCutoffSource": "replay_origin",
++                                "scoringVersion": score_version,
++                                "modelVersion": model_version,
++                            }
++                            self.cache[diagnostics_cache_key] = diagnostics_payload
++                            prefix_attempt = {
++                                **diagnostics_payload,
++                                "fitIdentity": prefix_identity,
++                                "fitIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                                "cacheHit": False, "cacheStatus": "miss",
++                            }
++                            unavailable.append({
++                                "evidence": "calibration_prefix_fit",
++                                "reason": str(error),
++                                "fitAttempt": dict(prefix_attempt),
++                                "fitIdentity": prefix_identity,
++                                "cacheHit": False, "cacheStatus": "miss",
++                            })
++                    else:
++                        diagnostics_payload = self.cache.get(diagnostics_cache_key)
++                        if not isinstance(diagnostics_payload, dict):
++                            diagnostics_payload = {
++                                "fitStatus": ("fit_available"
++                                              if self.cache.get(prefix_cache_key)
++                                              else "UNAVAILABLE_PREFIX_FIT"),
++                                "fitResultAvailable": bool(
++                                    self.cache.get(prefix_cache_key)),
++                                "fitReasons": ([] if self.cache.get(prefix_cache_key)
++                                               else ["PREFIX_FIT_UNAVAILABLE"]),
++                                "fitInformationCutoffValue": origin_iso,
++                                "fitInformationCutoffSource": "replay_origin",
++                                "scoringVersion": score_version,
++                                "modelVersion": model_version,
++                            }
++                    fitted = self.cache.get(prefix_cache_key)
++                    if not prefix_attempt:
++                        prefix_attempt = {
++                            **dict(diagnostics_payload or {}),
++                            "fitIdentity": prefix_identity,
++                            "fitIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                            "cacheHit": prefix_cache_hit,
++                            "cacheStatus": "hit" if prefix_cache_hit else "miss",
++                        }
++                    prefix_attempt.setdefault(
++                        "fitInformationCutoffValue", origin_iso)
++                    prefix_attempt.setdefault(
++                        "fitInformationCutoffSource", "replay_origin")
++                    prefix_attempt.setdefault(
++                        "fitInformationCutoffAuthoritative", True)
++                    prefix_attempt.setdefault("scoringVersion", score_version)
++                    prefix_attempt.setdefault("modelVersion", model_version)
+                 if fitted:
+                     calibration = dict(fitted)
++                    fit_metadata = calibration.get("fitMetadata")
++                    fit_labels = (
++                        list(fit_metadata.get("approximationLabels") or [])
++                        if isinstance(fit_metadata, dict) else [])
+                     calibration["_artifact"] = {
+                         "key": None, "fitCutoff": through, "availableAt": None,
+                         "source": "retrospective_prefix_fit",
+                         "strictProspective": False, "retrospective": True,
+-                        "approximationLabels": ["RETROSPECTIVE_PREFIX_FIT"],
++                        "approximationLabels": list(dict.fromkeys(
++                            ["RETROSPECTIVE_PREFIX_FIT"] + fit_labels)),
++                        "fitIdentity": prefix_identity,
++                        "fitIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                        "cacheHit": prefix_cache_hit,
++                        "cacheStatus": "hit" if prefix_cache_hit else "miss",
+                     }
+                     calibration["source"] = "retrospective_prefix_fit"
++                    calibration["fitIdentity"] = prefix_identity
++                    calibration["fitAttempt"] = dict(prefix_attempt)
++                    calibration_selection = {
++                        **(calibration_selection or {}),
++                        "fitIdentity": prefix_identity,
++                        "fitIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                        "fitAttempt": dict(prefix_attempt),
++                        "cacheHit": prefix_cache_hit,
++                        "cacheStatus": "hit" if prefix_cache_hit else "miss",
++                        "fitCutoff": through,
++                        "source": "retrospective_prefix_fit",
++                        "retrospective": True,
++                        "strictProspective": False,
++                    }
+                     approximations.append("RETROSPECTIVE_PREFIX_FIT_CALIBRATION")
+                 else:
+                     calibration_selection = {
+                         **(calibration_selection or {}), "available": False,
+                         "reason": "PREFIX_FIT_UNAVAILABLE",
++                        "fitAttempt": dict(prefix_attempt),
++                        "fitIdentity": prefix_identity,
++                        "fitIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                        "cacheHit": prefix_cache_hit,
++                        "cacheStatus": ("hit" if prefix_cache_hit else "miss")
++                        if prefix_cache_key is not None else None,
+                     }
+                     calibration = uncalibrated_config(
+                         model_version=model_version,
+@@ -2950,6 +3823,12 @@
+                     unavailable.append({
+                         "evidence": "calibration_artifact",
+                         "reason": "NO_ELIGIBLE_ARTIFACT_AND_PREFIX_FIT_UNAVAILABLE",
++                        "fitAttempt": dict(prefix_attempt),
++                        "fitIdentity": prefix_identity,
++                        "fitIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                        "cacheHit": prefix_cache_hit,
++                        "cacheStatus": ("hit" if prefix_cache_hit else "miss")
++                        if prefix_cache_key is not None else None,
+                     })
+             else:
+                 calibration = uncalibrated_config(
+@@ -3105,11 +3984,41 @@
+                           include_closing=True):
+         cutoff_day = _date(cutoff_exclusive)
+         result = {"hmm": None, "rolePriors": None, "closing": None,
+-                  "provenance": {}, "unavailable": []}
++                  "provenance": {}, "unavailable": [],
++                  "fitIdentity": {}, "cacheStatus": {}}
++        need_histories = bool(
++            include_hmm or include_priors
++            or (include_closing and team_history is not None))
++        histories_identity = (
++            consumed_histories_identity(histories or {})
++            if need_histories else None)
++        pace_identity = (
++            consumed_pace_identity(pace_by_game)
++            if (include_hmm or include_priors) else None)
++        team_identity = (
++            consumed_team_rows_identity(team_history)
++            if (include_closing and team_history is not None) else None)
++        base_config = {
++            "fitMode": "retrospective_prefix_fit",
++            "fitCutoff": (cutoff_day - timedelta(days=1)).isoformat(),
++            "exclusiveCutoff": cutoff_day.isoformat(),
++            "availableAt": None,
++            "strictProspective": False,
++            "retrospective": True,
++            "fitExecution": "computed_during_call_not_an_archived_artifact",
++            "artifactAvailability": None,
++            "production": True,
++        }
+ 
+-        def fit_one(kind, fitter):
+-            key = ("prefix_fit", kind, cutoff_day.isoformat(), id(histories), id(team_history))
+-            if key not in self.cache:
++        def fit_one(kind, fitter, identity_config, components):
++            identity = build_fit_cache_identity(
++                "prefix_fit_%s" % kind,
++                config={**base_config, **identity_config},
++                components=components)
++            key = ("prefix_fit", PREFIX_FIT_CACHE_IDENTITY_VERSION, kind,
++                   cutoff_day.isoformat(), identity["cacheKey"])
++            cache_hit = key in self.cache
++            if not cache_hit:
+                 try:
+                     payload = fitter()
+                     if payload is None:
+@@ -3119,8 +4028,16 @@
+                 except Exception as error:
+                     self.cache[key] = ("error", f"{type(error).__name__}: {error}")
+             status, payload = self.cache[key]
++            result["fitIdentity"][kind] = identity
++            result["cacheStatus"][kind] = "hit" if cache_hit else "miss"
+             if status != "ok":
+-                result["unavailable"].append({"evidence": kind, "reason": payload})
++                result["unavailable"].append({
++                    "evidence": kind, "reason": payload,
++                    "fitIdentity": identity,
++                    "fitStatus": status,
++                    "availability": "unavailable",
++                    "cacheStatus": "hit" if cache_hit else "miss",
++                })
+                 return None
+             result["provenance"][kind] = {
+                 "fitMode": "retrospective_prefix_fit",
+@@ -3129,20 +4046,46 @@
+                 "availableAt": None, "strictProspective": False,
+                 "retrospective": True,
+                 "approximationLabels": ["RETROSPECTIVE_PREFIX_FIT"],
++                "fitIdentity": identity,
++                "fitIdentityVersion": PREFIX_FIT_CACHE_IDENTITY_VERSION,
++                "fitStatus": "available",
++                "cacheStatus": "hit" if cache_hit else "miss",
+             }
+             return payload
+ 
+         if include_hmm:
+             result["hmm"] = fit_one(
+-                "form_hmm", lambda: form_model.fit_hmm(histories, cutoff_day, pace_by_game))
++                "form_hmm",
++                lambda: form_model.fit_hmm(histories, cutoff_day, pace_by_game),
++                {
++                    "modelVersions": {
++                        "formVersion": form_model.FORM_VERSION,
++                        "hmmVersion": form_model.HMM_VERSION,
++                    },
++                },
++                {"histories": histories_identity, "pace": pace_identity})
+         if include_priors:
+             result["rolePriors"] = fit_one(
+                 "role_priors",
+-                lambda: form_model.fit_role_priors(histories, cutoff_day, pace_by_game))
++                lambda: form_model.fit_role_priors(histories, cutoff_day, pace_by_game),
++                {
++                    "modelVersions": {
++                        "formVersion": form_model.FORM_VERSION,
++                        "cohortVersion": form_model.COHORT_VERSION,
++                    },
++                },
++                {"histories": histories_identity, "pace": pace_identity})
+         if include_closing and team_history is not None:
+             result["closing"] = fit_one(
+                 "closing_model",
+-                lambda: closing_model.fit_close_model(histories, team_history, cutoff_day))
++                lambda: closing_model.fit_close_model(histories, team_history, cutoff_day),
++                {
++                    "modelVersions": {
++                        "closingVersion": closing_model.CLOSING_VERSION,
++                        "closingFeatureVersion": closing_model.CLOSING_FEATURE_VERSION,
++                    },
++                },
++                {"histories": histories_identity, "teamRows": team_identity})
+         return result
+ 
+     def fit_block_prefit(self, origin, *, target_dates=(), include_hmm=True,
+@@ -3309,7 +4252,7 @@
+                           same_day_date=None, allowed_same_day_games=(),
+                           include_same_day_finals=False, index=None,
+                           fallback_weights=None, fallback_scoring_provenance=None,
+-                          ablations=(), schedule_info=None):
++                          ablations=(), schedule_info=None, manifest_identity=None):
+     index = index or EvidenceIndex(db)
+     return index.evidence(
+         origin, target_date=target_date, policy=policy,
+@@ -3324,7 +4267,8 @@
+         include_same_day_finals=include_same_day_finals,
+         fallback_weights=fallback_weights,
+         fallback_scoring_provenance=fallback_scoring_provenance,
+-        ablations=ablations, schedule_info=schedule_info)
++        ablations=ablations, schedule_info=schedule_info,
++        manifest_identity=manifest_identity)
+ 
+ 
+ def events_for_origin(evidence, player_id):
+--- /dev/null
++++ b/fantasy_projections/test_c11_prefix_fit_cache.py
+@@ -0,0 +1,1166 @@
++"""C11 — content-state cache identity for origin-dependent prefix fits.
++
++Regression tests cover the audit reproduction (a later revision vintage must
++not be reused for an earlier origin), cache hit/miss and identity diagnostics,
++reverse/shuffled evaluation order determinism, change of team/pace/role
++event/injury/scoring/ablation while the latest date is unchanged, failed fit
++followed by changed valid data, mutating/reused input containers and
++deterministic identical-content reuse.  All fixtures are synthetic contract
++tests; they are not real calibration or release-gate evidence.
++"""
++from __future__ import annotations
++
++import copy
++import gc
++from datetime import date, timedelta
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++import unittest
++
++from . import calibration, closing as closing_model, form, replay_origin, service
++from .context import TeamHistory
++from .test_replay_origin import STANDARD_WEIGHTS, make_row, team_fixture_rows
++from .test_revision_store import app_row, team_row
++
++
++class EvidencePrefixCalibrationCacheTest(unittest.TestCase):
++    T_OLD = "2026-12-12T01:00:00+00:00"
++    T_NEW = "2026-12-12T14:00:00+00:00"
++    ORIGIN_LATE = "2026-12-12T16:00:00+00:00"
++    ORIGIN_EARLY = "2026-12-12T13:00:00+00:00"
++    TARGET = "2026-12-12"
++
++    def _seed_revision_db(self, tmp):
++        db = service.connect(Path(tmp) / "c11-repro.db")
++        service._save_appearances(
++            db, [app_row(19, day="2026-12-11")], self.T_OLD)
++        corrected = dict(app_row(17, day="2026-12-11"), fgm=6)
++        service._save_appearances(db, [corrected], self.T_NEW)
++        db.commit()
++        return db
++
++    @staticmethod
++    def _evidence(index, origin, **overrides):
++        kwargs = {
++            "target_date": EvidencePrefixCalibrationCacheTest.TARGET,
++            "policy": "strict",
++            "scoring_weights": {"pts": 1},
++            "scoring_provenance": "probe",
++            "scoring_version_value": "probe-score-v1",
++            "calibration_mode": "prefix",
++            "include_team": False,
++            "include_role_events": False,
++            "include_injuries": False,
++            "include_schedule": False,
++        }
++        kwargs.update(overrides)
++        return index.evidence(origin, **kwargs)
++
++    def _fake_fit(self, calls):
++        def fit_release(histories, team_history, scoring, through, **kwargs):
++            probe = histories["p1"][0]["pts"]
++            calls.append({
++                "probe": probe, "through": through,
++                "origin": kwargs.get("fit_information_cutoff"),
++                "kwargs": sorted(kwargs),
++            })
++            return {
++                "modelVersion": "probe", "through": through, "cdf": None,
++                "probe": probe, "call": len(calls),
++            }
++        return fit_release
++
++    def test_audit_repro_separate_revision_vintages_hit_miss_and_order(self):
++        with TemporaryDirectory() as tmp:
++            db = self._seed_revision_db(tmp)
++            try:
++                calls = []
++                fit_mock = self._fake_fit(calls)
++                captured = {}
++                with mock.patch.object(calibration, "fit_release", side_effect=fit_mock):
++                    # Forward order: later vintage first, then earlier origin.
++                    index = replay_origin.EvidenceIndex(db)
++                    late = self._evidence(index, self.ORIGIN_LATE)
++                    self.assertEqual(late["histories"]["p1"][0]["pts"], 17)
++                    self.assertEqual(late["calibration"]["probe"], 17)
++                    self.assertEqual(late["calibration"]["_artifact"]["cacheStatus"], "miss")
++                    late_id = late["calibration"]["fitIdentity"]
++                    self.assertEqual(late_id["identityVersion"],
++                                     replay_origin.PREFIX_FIT_CACHE_IDENTITY_VERSION)
++                    self.assertEqual(late_id["fitCutoff"], self.ORIGIN_LATE)
++                    self.assertEqual(late_id["config"]["fitCutoff"], self.ORIGIN_LATE)
++                    self.assertEqual(len(calls), 1)
++                    if "fit_information_cutoff" in calls[0]["kwargs"]:
++                        self.assertEqual(calls[0]["origin"], self.ORIGIN_LATE)
++                    # Repeated identical origin reuses one fit.
++                    late_again = self._evidence(index, self.ORIGIN_LATE)
++                    self.assertEqual(late_again["calibration"]["probe"], 17)
++                    self.assertEqual(
++                        late_again["calibration"]["_artifact"]["cacheStatus"], "hit")
++                    self.assertTrue(late_again["calibration"]["_artifact"]["cacheHit"])
++                    self.assertEqual(
++                        late_again["calibration"]["fitIdentity"]["cacheKey"],
++                        late_id["cacheKey"])
++                    self.assertEqual(len(calls), 1)
++                    # Earlier origin has older actual history (19) and must fit
++                    # separately, not reuse the later-vintage probe.
++                    early = self._evidence(index, self.ORIGIN_EARLY)
++                    self.assertEqual(early["histories"]["p1"][0]["pts"], 19)
++                    self.assertEqual(early["calibration"]["probe"], 19)
++                    self.assertEqual(early["calibration"]["_artifact"]["cacheStatus"], "miss")
++                    early_id = early["calibration"]["fitIdentity"]
++                    self.assertNotEqual(early_id["cacheKey"], late_id["cacheKey"])
++                    self.assertNotEqual(
++                        early_id["content"]["histories"]["digest"],
++                        late_id["content"]["histories"]["digest"])
++                    self.assertEqual(len(calls), 2)
++                    if "fit_information_cutoff" in calls[1]["kwargs"]:
++                        self.assertEqual(calls[1]["origin"], self.ORIGIN_EARLY)
++                    # Repeat earlier origin is a hit; still two total fits.
++                    early_again = self._evidence(index, self.ORIGIN_EARLY)
++                    self.assertEqual(early_again["calibration"]["probe"], 19)
++                    self.assertEqual(
++                        early_again["calibration"]["_artifact"]["cacheStatus"], "hit")
++                    self.assertEqual(len(calls), 2)
++                    captured["late_id"] = late_id
++                    captured["early_id"] = early_id
++                    self.assertNotIn("2026-12-11", repr(index.cache)[:200])
++
++                    # Fresh index, forward order: deterministic identities.
++                    calls_forward = []
++                    with mock.patch.object(
++                            calibration, "fit_release",
++                            side_effect=self._fake_fit(calls_forward)):
++                        index_f = replay_origin.EvidenceIndex(db)
++                        f_late = self._evidence(index_f, self.ORIGIN_LATE)
++                        f_early = self._evidence(index_f, self.ORIGIN_EARLY)
++                        self.assertEqual(f_late["calibration"]["probe"], 17)
++                        self.assertEqual(f_early["calibration"]["probe"], 19)
++                        self.assertEqual(len(calls_forward), 2)
++                        self.assertEqual(
++                            f_late["calibration"]["fitIdentity"]["cacheKey"],
++                            late_id["cacheKey"])
++                        self.assertEqual(
++                            f_early["calibration"]["fitIdentity"]["cacheKey"],
++                            early_id["cacheKey"])
++
++                    # Fresh index, reverse/shuffled order: same per-origin output
++                    # and same identities for the same consumed content.
++                    calls_reverse = []
++                    with mock.patch.object(
++                            calibration, "fit_release",
++                            side_effect=self._fake_fit(calls_reverse)):
++                        index_r = replay_origin.EvidenceIndex(db)
++                        r_early = self._evidence(index_r, self.ORIGIN_EARLY)
++                        r_late = self._evidence(index_r, self.ORIGIN_LATE)
++                        self.assertEqual(r_early["histories"]["p1"][0]["pts"], 19)
++                        self.assertEqual(r_early["calibration"]["probe"], 19)
++                        self.assertEqual(r_late["histories"]["p1"][0]["pts"], 17)
++                        self.assertEqual(r_late["calibration"]["probe"], 17)
++                        self.assertEqual(len(calls_reverse), 2)
++                        self.assertEqual(
++                            r_late["calibration"]["fitIdentity"]["cacheKey"],
++                            late_id["cacheKey"])
++                        self.assertEqual(
++                            r_early["calibration"]["fitIdentity"]["cacheKey"],
++                            early_id["cacheKey"])
++            finally:
++                db.close()
++
++    def _variant_index(self, *, pace=100.0, role_note="base",
++                       injury_status="Questionable", pts=19):
++        row = dict(app_row(pts, day="2026-12-11"),
++                   known_from="2026-12-12T01:00:00+00:00")
++        team_rows = []
++        for item in team_fixture_rows("g1", "2026-12-11", pace=pace):
++            team_rows.append(dict(
++                item, known_from="2026-12-11T23:00:00+00:00"))
++        role_events = {"p1": [{
++            "player": "p1", "type": "starter",
++            "effectiveDate": "2026-12-12",
++            "knownFrom": "2026-12-11T23:00:00+00:00",
++            "note": role_note,
++        }]}
++        injuries = [("target-game", "p1", {
++            "status": injury_status, "team": "DEN",
++            "statusPublishedAt": "2026-12-11T22:00:00+00:00",
++        })]
++        return replay_origin.EvidenceIndex.from_data(
++            {"p1": [row]}, team_rows, role_events=role_events,
++            injuries=injuries)
++
++    def _variant_evidence(self, index, *, scoring_weights=None, ablations=()):
++        return index.evidence(
++            "2026-12-12T12:00:00+00:00", target_date=self.TARGET,
++            policy="strict",
++            scoring_weights=scoring_weights or {"pts": 1},
++            scoring_provenance="probe", scoring_version_value="probe-score-v1",
++            calibration_mode="prefix", include_team=True,
++            include_role_events=True, include_injuries=True,
++            include_schedule=False, ablations=ablations)
++
++    def test_identity_changes_with_team_pace_role_injury_scoring_and_ablation(self):
++        calls = []
++        identities = {}
++        with mock.patch.object(
++                calibration, "fit_release", side_effect=self._fake_fit(calls)):
++            base_index = self._variant_index()
++            base = self._variant_evidence(base_index)
++            base_identity = base["calibration"]["fitIdentity"]
++            self.assertEqual(base_identity["fitKind"], "prefix_calibration")
++            self.assertEqual(len(calls), 1)
++            # Same index + same inputs hits without refitting.
++            base_again = self._variant_evidence(base_index)
++            self.assertEqual(
++                base_again["calibration"]["fitIdentity"]["cacheKey"],
++                base_identity["cacheKey"])
++            self.assertEqual(
++                base_again["calibration"]["_artifact"]["cacheStatus"], "hit")
++            self.assertEqual(len(calls), 1)
++            identities["base"] = base_identity
++
++            # Team/pace content change while latest history date stays 12-11.
++            team_index = self._variant_index(pace=105.0)
++            team_ev = self._variant_evidence(team_index)
++            identities["team"] = team_ev["calibration"]["fitIdentity"]
++            self.assertNotEqual(identities["team"]["cacheKey"],
++                                base_identity["cacheKey"])
++            self.assertNotEqual(
++                identities["team"]["content"]["teamRows"]["digest"],
++                base_identity["content"]["teamRows"]["digest"])
++            self.assertNotEqual(
++                identities["team"]["content"]["pace"]["digest"],
++                base_identity["content"]["pace"]["digest"])
++            self.assertEqual(team_ev["calibration"]["_artifact"]["cacheStatus"], "miss")
++
++            # Role event content change (same latest date/through).
++            role_index = self._variant_index(role_note="changed")
++            role_ev = self._variant_evidence(role_index)
++            identities["role"] = role_ev["calibration"]["fitIdentity"]
++            self.assertNotEqual(identities["role"]["cacheKey"],
++                                base_identity["cacheKey"])
++            self.assertNotEqual(
++                identities["role"]["content"]["roleEvents"]["digest"],
++                base_identity["content"]["roleEvents"]["digest"])
++
++            # Injury status change (same latest date/through).
++            injury_index = self._variant_index(injury_status="Out")
++            injury_ev = self._variant_evidence(injury_index)
++            identities["injury"] = injury_ev["calibration"]["fitIdentity"]
++            self.assertNotEqual(identities["injury"]["cacheKey"],
++                                base_identity["cacheKey"])
++            self.assertNotEqual(
++                identities["injury"]["content"]["injuries"]["digest"],
++                base_identity["content"]["injuries"]["digest"])
++
++            # Scoring values change while explicit scoringVersion stays fixed.
++            scoring_index = self._variant_index()
++            scoring_ev = self._variant_evidence(
++                scoring_index, scoring_weights={"pts": 2})
++            identities["scoring"] = scoring_ev["calibration"]["fitIdentity"]
++            self.assertEqual(
++                identities["scoring"]["config"]["scoringVersion"],
++                "probe-score-v1")
++            self.assertNotEqual(
++                identities["scoring"]["config"]["scoringWeightsDigest"],
++                base_identity["config"]["scoringWeightsDigest"])
++            self.assertNotEqual(identities["scoring"]["cacheKey"],
++                                base_identity["cacheKey"])
++
++            # Ablation/policy configuration change.
++            ablation_index = self._variant_index()
++            ablation_ev = self._variant_evidence(
++                ablation_index, ablations=("role_events",))
++            identities["ablation"] = ablation_ev["calibration"]["fitIdentity"]
++            self.assertIn("role_events",
++                          identities["ablation"]["config"]["ablations"])
++            self.assertNotEqual(identities["ablation"]["cacheKey"],
++                                base_identity["cacheKey"])
++
++            # Different canonical fit cutoff (origin) also differs even if
++            # consumed content is otherwise identical.
++            cutoff_index = self._variant_index()
++            cutoff_ev = cutoff_index.evidence(
++                "2026-12-12T13:00:00+00:00", target_date=self.TARGET,
++                policy="strict", scoring_weights={"pts": 1},
++                scoring_provenance="probe",
++                scoring_version_value="probe-score-v1",
++                calibration_mode="prefix", include_team=True,
++                include_role_events=True, include_injuries=True,
++                include_schedule=False)
++            identities["cutoff"] = cutoff_ev["calibration"]["fitIdentity"]
++            self.assertNotEqual(identities["cutoff"]["cacheKey"],
++                                base_identity["cacheKey"])
++            self.assertNotEqual(identities["cutoff"]["fitCutoff"],
++                                base_identity["fitCutoff"])
++            # Each distinct identity caused exactly one additional fit.
++            self.assertEqual(len(calls), 7)
++            for key, identity in identities.items():
++                self.assertEqual(identity["identityVersion"],
++                                 replay_origin.PREFIX_FIT_CACHE_IDENTITY_VERSION)
++                self.assertIsInstance(identity["cacheKey"], str)
++                self.assertEqual(len(identity["cacheKey"]), 64)
++                self.assertNotIn("cache_scope", repr(identity))
++                self.assertIsNotNone(identity["content"]["histories"]["digest"])
++
++    def test_prefix_calibration_cache_caches_error_and_none_by_identity(self):
++        histories = {"p1": [app_row(15, day="2026-12-11")]}
++        index = replay_origin.EvidenceIndex.from_data(histories)
++        calls = []
++
++        def fit_release(histories, team_history, scoring, through, **kwargs):
++            pts = histories["p1"][0]["pts"]
++            calls.append(pts)
++            if pts < 18:
++                raise ValueError("thin synthetic fit")
++            return {"modelVersion": "probe", "through": through,
++                    "cdf": None, "probe": pts}
++
++        with mock.patch.object(calibration, "fit_release", side_effect=fit_release):
++            first = self._variant_evidence(index)
++            self.assertEqual(first["calibration"]["source"],
++                             "uncalibrated_fallback")
++            attempt = first["calibrationSelection"]["fitAttempt"]
++            self.assertEqual(attempt["fitStatus"],
++                             "UNAVAILABLE_PREFIX_FIT_ERROR")
++            self.assertEqual(attempt["cacheStatus"], "miss")
++            self.assertEqual(attempt["fitIdentity"]["fitKind"],
++                             "prefix_calibration")
++            failed_id = attempt["fitIdentity"]["cacheKey"]
++            self.assertTrue(any(
++                item.get("evidence") == "calibration_prefix_fit"
++                for item in first["unavailable"]))
++            self.assertEqual(len(calls), 1)
++            # Repeating the identical failed content reuses the cached outcome.
++            repeated = self._variant_evidence(index)
++            self.assertEqual(
++                repeated["calibrationSelection"]["fitAttempt"]["cacheStatus"],
++                "hit")
++            self.assertEqual(len(calls), 1)
++
++            # Changed consistent content gets a new identity and a valid fit.
++            index_changed = self._variant_index(pts=19)
++            recovered = self._variant_evidence(index_changed)
++            self.assertEqual(recovered["calibration"]["probe"], 19)
++            self.assertEqual(recovered["calibration"]["_artifact"]["cacheStatus"],
++                             "miss")
++            self.assertNotEqual(
++                recovered["calibration"]["fitIdentity"]["cacheKey"], failed_id)
++            self.assertEqual(len(calls), 2)
++
++            # A negative (None) fit is cached under its identity too and a
++            # changed valid vintage later still refits.
++            negative_history = {"p1": [app_row(16, day="2026-12-11")]}
++            negative_index = replay_origin.EvidenceIndex.from_data(
++                negative_history)
++            negative_calls = []
++
++            def negative_fit(histories, team_history, scoring, through,
++                             **kwargs):
++                pts = histories["p1"][0]["pts"]
++                negative_calls.append(pts)
++                return None if pts < 18 else {
++                    "modelVersion": "probe", "through": through,
++                    "cdf": None, "probe": pts}
++
++            with mock.patch.object(calibration, "fit_release",
++                                   side_effect=negative_fit):
++                neg1 = self._variant_evidence(negative_index)
++                self.assertEqual(neg1["calibrationSelection"]["fitAttempt"]
++                                 ["fitStatus"], "UNAVAILABLE_PREFIX_FIT")
++                self.assertEqual(neg1["calibrationSelection"]["fitAttempt"]
++                                 ["cacheStatus"], "miss")
++                neg_id = neg1["calibrationSelection"]["fitAttempt"]
++                neg_id = neg_id["fitIdentity"]["cacheKey"]
++                neg2 = self._variant_evidence(negative_index)
++                self.assertEqual(neg2["calibrationSelection"]["fitAttempt"]
++                                 ["cacheStatus"], "hit")
++                self.assertEqual(len(negative_calls), 1)
++                recovered_negative = self._variant_evidence(
++                    self._variant_index(pts=19))
++                self.assertEqual(recovered_negative["calibration"]["probe"], 19)
++                self.assertNotEqual(
++                    recovered_negative["calibration"]["fitIdentity"]["cacheKey"],
++                    neg_id)
++                self.assertEqual(len(negative_calls), 2)
++
++    def test_identity_includes_coordination_provenance_digests_and_scope(self):
++        histories = {"p1": [app_row(19, day="2026-12-11")]}
++        team_history = TeamHistory([team_row(100.0, day="2026-12-11")])
++        base = replay_origin.prefix_calibration_cache_identity(
++            origin=self.ORIGIN_LATE, through="2026-12-11",
++            bound="2026-12-12", policy="strict", scoring={"pts": 1},
++            score_version="probe-score-v1", model_version="m1",
++            histories=histories, team_history=team_history,
++            pace_by_game={("g1", "DEN"): 100.0},
++            role_events={"p1": [{"player": "p1", "type": "starter",
++                                 "knownFrom": "2026-12-11T23:00:00+00:00"}]},
++            role_provenance={"selectedEventVersionDigest": "c17-role-digest-a"},
++            injuries={("g1", "p1"): {"status": "Questionable"}},
++            injury_provenance={"policyVersion": "pit-injury-replay-1",
++                              "policy": "durable_strict",
++                              "revisionDigest": "c08-injury-digest-a"},
++            scope={"league": "L", "season": "2026"},
++            calibration_contract_version="c10a-case-label-1",
++            target_label_contract_version="c10a-target-label-1",
++            fit_metadata_version="c10a-fit-metadata-1",
++            label_source="db")
++        self.assertEqual(base["fitKind"], "prefix_calibration")
++        self.assertEqual(base["config"]["calibrationContractVersion"],
++                         "c10a-case-label-1")
++        self.assertEqual(base["config"]["targetLabelContractVersion"],
++                         "c10a-target-label-1")
++        self.assertEqual(base["config"]["fitMetadataVersion"],
++                         "c10a-fit-metadata-1")
++        self.assertEqual(base["config"]["scope"],
++                         {"league": "L", "season": "2026"})
++        self.assertEqual(
++            base["content"]["roleEvents"]["selectedEventVersionDigest"],
++            "c17-role-digest-a")
++        self.assertEqual(
++            base["content"]["injuries"]["revisionDigest"],
++            "c08-injury-digest-a")
++
++        # C17 role provenance digest change alone changes identity.
++        role_changed = replay_origin.prefix_calibration_cache_identity(
++            origin=self.ORIGIN_LATE, through="2026-12-11",
++            bound="2026-12-12", policy="strict", scoring={"pts": 1},
++            score_version="probe-score-v1", model_version="m1",
++            histories=histories, team_history=team_history,
++            pace_by_game={("g1", "DEN"): 100.0},
++            role_events={"p1": [{"player": "p1", "type": "starter",
++                                 "knownFrom": "2026-12-11T23:00:00+00:00"}]},
++            role_provenance={"selectedEventVersionDigest": "c17-role-digest-b"},
++            injuries={("g1", "p1"): {"status": "Questionable"}},
++            injury_provenance={"policyVersion": "pit-injury-replay-1",
++                              "policy": "durable_strict",
++                              "revisionDigest": "c08-injury-digest-a"},
++            scope={"league": "L", "season": "2026"},
++            calibration_contract_version="c10a-case-label-1",
++            target_label_contract_version="c10a-target-label-1",
++            fit_metadata_version="c10a-fit-metadata-1", label_source="db")
++        self.assertNotEqual(base["cacheKey"], role_changed["cacheKey"])
++        self.assertNotEqual(
++            base["content"]["roleEvents"]["provenanceDigest"],
++            role_changed["content"]["roleEvents"]["provenanceDigest"])
++
++        # C08 injury provenance digest change alone changes identity.
++        injury_changed = replay_origin.prefix_calibration_cache_identity(
++            origin=self.ORIGIN_LATE, through="2026-12-11",
++            bound="2026-12-12", policy="strict", scoring={"pts": 1},
++            score_version="probe-score-v1", model_version="m1",
++            histories=histories, team_history=team_history,
++            pace_by_game={("g1", "DEN"): 100.0},
++            role_events={"p1": [{"player": "p1", "type": "starter",
++                                 "knownFrom": "2026-12-11T23:00:00+00:00"}]},
++            role_provenance={"selectedEventVersionDigest": "c17-role-digest-a"},
++            injuries={("g1", "p1"): {"status": "Questionable"}},
++            injury_provenance={"policyVersion": "pit-injury-replay-1",
++                              "policy": "durable_strict",
++                              "revisionDigest": "c08-injury-digest-b"},
++            scope={"league": "L", "season": "2026"},
++            calibration_contract_version="c10a-case-label-1",
++            target_label_contract_version="c10a-target-label-1",
++            fit_metadata_version="c10a-fit-metadata-1", label_source="db")
++        self.assertNotEqual(base["cacheKey"], injury_changed["cacheKey"])
++        self.assertNotEqual(
++            base["content"]["injuries"]["provenanceDigest"],
++            injury_changed["content"]["injuries"]["provenanceDigest"])
++
++        # C24 league/season scope and C10a contract version are keyed.
++        scoped = replay_origin.prefix_calibration_cache_identity(
++            origin=self.ORIGIN_LATE, through="2026-12-11",
++            bound="2026-12-12", policy="strict", scoring={"pts": 1},
++            score_version="probe-score-v1", model_version="m1",
++            histories=histories, team_history=team_history,
++            pace_by_game={("g1", "DEN"): 100.0},
++            role_events={"p1": [{"player": "p1", "type": "starter",
++                                 "knownFrom": "2026-12-11T23:00:00+00:00"}]},
++            role_provenance={"selectedEventVersionDigest": "c17-role-digest-a"},
++            injuries={("g1", "p1"): {"status": "Questionable"}},
++            injury_provenance={"policyVersion": "pit-injury-replay-1",
++                              "policy": "durable_strict",
++                              "revisionDigest": "c08-injury-digest-a"},
++            scope={"league": "OTHER", "season": "2026"},
++            calibration_contract_version="c10a-case-label-1",
++            target_label_contract_version="c10a-target-label-1",
++            fit_metadata_version="c10a-fit-metadata-1", label_source="db")
++        self.assertNotEqual(base["cacheKey"], scoped["cacheKey"])
++        versioned = replay_origin.prefix_calibration_cache_identity(
++            origin=self.ORIGIN_LATE, through="2026-12-11",
++            bound="2026-12-12", policy="strict", scoring={"pts": 1},
++            score_version="probe-score-v1", model_version="m1",
++            histories=histories, team_history=team_history,
++            pace_by_game={("g1", "DEN"): 100.0},
++            role_events={"p1": [{"player": "p1", "type": "starter",
++                                 "knownFrom": "2026-12-11T23:00:00+00:00"}]},
++            role_provenance={"selectedEventVersionDigest": "c17-role-digest-a"},
++            injuries={("g1", "p1"): {"status": "Questionable"}},
++            injury_provenance={"policyVersion": "pit-injury-replay-1",
++                              "policy": "durable_strict",
++                              "revisionDigest": "c08-injury-digest-a"},
++            scope={"league": "L", "season": "2026"},
++            calibration_contract_version="c10a-case-label-2",
++            target_label_contract_version="c10a-target-label-1",
++            fit_metadata_version="c10a-fit-metadata-1", label_source="db")
++        self.assertNotEqual(base["cacheKey"], versioned["cacheKey"])
++
++
++class PrefixModelCacheIdentityTest(unittest.TestCase):
++    @staticmethod
++    def _first_pts(histories):
++        for pid in sorted(histories or {}):
++            rows = histories.get(pid) or []
++            if rows:
++                return rows[0].get("pts", 0)
++        return 0
++
++    def _fake_fitters(self, calls, *, hmm_probe=None, priors_probe=None,
++                      closing_probe=None):
++        def fake_hmm(histories, day, pace=None):
++            pts = self._first_pts(histories)
++            calls["hmm"].append(pts)
++            if hmm_probe is not None:
++                return hmm_probe(histories, day, pace)
++            pace_entries = []
++            for key, value in (pace or {}).items():
++                if isinstance(key, (tuple, list)):
++                    key_value = [str(item) for item in key]
++                else:
++                    key_value = [str(key)]
++                pace_entries.append([key_value, float(value)])
++            pace_entries.sort(key=lambda item: (item[0], item[1]))
++            return {"version": "probe-hmm", "pts": pts,
++                    "pace": pace_entries}
++
++        def fake_priors(histories, day, pace=None):
++            pts = self._first_pts(histories)
++            calls["priors"].append(pts)
++            if priors_probe is not None:
++                return priors_probe(histories, day, pace)
++            return {"version": "probe-priors", "pts": pts}
++
++        def fake_closing(histories, team_history, day):
++            rows = [row for items in team_history.by_team.values()
++                    for row in items]
++            pace = rows[0]["pace"] if rows else None
++            pts = self._first_pts(histories)
++            calls["closing"].append((pts, pace))
++            if closing_probe is not None:
++                return closing_probe(histories, team_history, day)
++            return {"version": "probe-closing", "pts": pts, "pace": pace}
++        return fake_hmm, fake_priors, fake_closing
++
++    def _empty_index(self, tmp):
++        db = service.connect(Path(tmp) / "c11-prefix-fit.db")
++        return db, replay_origin.EvidenceIndex(db)
++
++    def test_fit_prefix_models_content_identity_mutation_and_reuse(self):
++        with TemporaryDirectory() as tmp:
++            db, index = self._empty_index(tmp)
++            try:
++                calls = {"hmm": [], "priors": [], "closing": []}
++                fake_hmm, fake_priors, fake_closing = self._fake_fitters(calls)
++                histories = {"p1": [dict(app_row(19, day="2026-12-11"),
++                                         cacheSentinel="C11_RAW_ROWS_NOT_CACHED")]}
++                team_history = TeamHistory(
++                    [team_row(109.0, day="2026-12-11")])
++                pace = {("g1", "DEN"): 109.0}
++                with mock.patch.object(form, "fit_hmm", side_effect=fake_hmm), \
++                        mock.patch.object(form, "fit_role_priors",
++                                          side_effect=fake_priors), \
++                        mock.patch.object(closing_model, "fit_close_model",
++                                          side_effect=fake_closing):
++                    first = index.fit_prefix_models(
++                        histories, team_history, pace, "2026-12-12")
++                    self.assertEqual(first["hmm"]["pts"], 19)
++                    self.assertEqual(first["rolePriors"]["pts"], 19)
++                    self.assertEqual(first["closing"]["pace"], 109.0)
++                    self.assertEqual(first["cacheStatus"],
++                                     {"form_hmm": "miss", "role_priors": "miss",
++                                      "closing_model": "miss"})
++                    first_ids = {
++                        kind: item["fitIdentity"]["cacheKey"]
++                        for kind, item in first["provenance"].items()}
++                    self.assertEqual(
++                        first["fitIdentity"]["form_hmm"]["identityVersion"],
++                        replay_origin.PREFIX_FIT_CACHE_IDENTITY_VERSION)
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 1, "priors": 1, "closing": 1})
++                    # Identity/cache keys never copy raw training rows.
++                    self.assertNotIn("C11_RAW_ROWS_NOT_CACHED", repr(index.cache))
++
++                    # A new container with identical content reuses all fits.
++                    clone_histories = copy.deepcopy(histories)
++                    clone_team = TeamHistory(
++                        [dict(row) for row in team_history.by_team["DEN"]])
++                    second = index.fit_prefix_models(
++                        clone_histories, clone_team, dict(pace), "2026-12-12")
++                    self.assertEqual(second["hmm"]["pts"], 19)
++                    self.assertEqual(
++                        second["cacheStatus"],
++                        {"form_hmm": "hit", "role_priors": "hit",
++                         "closing_model": "hit"})
++                    self.assertEqual(
++                        {kind: item["fitIdentity"]["cacheKey"]
++                         for kind, item in second["provenance"].items()},
++                        first_ids)
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 1, "priors": 1, "closing": 1})
++
++                    # Mutating the same container in place must miss (old id
++                    # based key would alias the stale fit).
++                    histories["p1"][0]["pts"] = 17
++                    third = index.fit_prefix_models(
++                        histories, team_history, pace, "2026-12-12")
++                    self.assertEqual(third["hmm"]["pts"], 17)
++                    self.assertEqual(third["rolePriors"]["pts"], 17)
++                    self.assertEqual(third["closing"]["pts"], 17)
++                    self.assertEqual(
++                        third["cacheStatus"],
++                        {"form_hmm": "miss", "role_priors": "miss",
++                         "closing_model": "miss"})
++                    third_ids = {
++                        kind: item["fitIdentity"]["cacheKey"]
++                        for kind, item in third["provenance"].items()}
++                    for kind in third_ids:
++                        self.assertNotEqual(third_ids[kind], first_ids[kind])
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 2, "priors": 2, "closing": 2})
++
++                    # Team-row mutation only changes the closing-model fit
++                    # dependency set.
++                    team_history.by_team["DEN"][0]["pace"] = 112.0
++                    fourth = index.fit_prefix_models(
++                        histories, team_history, pace, "2026-12-12")
++                    self.assertEqual(fourth["closing"]["pace"], 112.0)
++                    self.assertEqual(
++                        fourth["cacheStatus"],
++                        {"form_hmm": "hit", "role_priors": "hit",
++                         "closing_model": "miss"})
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 2, "priors": 2, "closing": 3})
++
++                    # Pace-map mutation only changes role-model fit inputs
++                    # (closing consumes team rows, not the separate pace map).
++                    pace[("g1", "DEN")] = 115.0
++                    fifth = index.fit_prefix_models(
++                        histories, team_history, pace, "2026-12-12")
++                    self.assertEqual(
++                        fifth["cacheStatus"],
++                        {"form_hmm": "miss", "role_priors": "miss",
++                         "closing_model": "hit"})
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 3, "priors": 3, "closing": 3})
++                    self.assertIn([["g1", "DEN"], 115.0],
++                                  fifth["hmm"]["pace"])
++            finally:
++                db.close()
++
++    def test_fit_prefix_models_failed_and_negative_fits_use_identity(self):
++        with TemporaryDirectory() as tmp:
++            db, index = self._empty_index(tmp)
++            try:
++                calls = {"hmm": [], "priors": [], "closing": []}
++
++                def flaky_hmm(histories, day, pace=None):
++                    pts = histories["p1"][0]["pts"]
++                    calls["hmm"].append(pts)
++                    if pts < 10:
++                        raise ValueError("thin")
++                    return {"version": "good", "pts": pts}
++
++                def negative_priors(histories, day, pace=None):
++                    pts = histories["p1"][0]["pts"]
++                    calls["priors"].append(pts)
++                    return None if pts < 10 else {"version": "good", "pts": pts}
++
++                def good_closing(histories, team_history, day):
++                    pts = histories["p1"][0]["pts"]
++                    calls["closing"].append(pts)
++                    return {"version": "good", "pts": pts}
++
++                histories = {"p1": [app_row(5, day="2026-12-11")]}
++                team_history = TeamHistory(
++                    [team_row(100.0, day="2026-12-11")])
++                with mock.patch.object(form, "fit_hmm", side_effect=flaky_hmm), \
++                        mock.patch.object(form, "fit_role_priors",
++                                          side_effect=negative_priors), \
++                        mock.patch.object(closing_model, "fit_close_model",
++                                          side_effect=good_closing):
++                    failed = index.fit_prefix_models(
++                        histories, team_history, {}, "2026-12-12")
++                    self.assertIsNone(failed["hmm"])
++                    self.assertIsNone(failed["rolePriors"])
++                    self.assertIsNotNone(failed["closing"])
++                    self.assertEqual(
++                        failed["cacheStatus"],
++                        {"form_hmm": "miss", "role_priors": "miss",
++                         "closing_model": "miss"})
++                    hmm_unavail = [item for item in failed["unavailable"]
++                                   if item["evidence"] == "form_hmm"][0]
++                    priors_unavail = [item for item in failed["unavailable"]
++                                      if item["evidence"] == "role_priors"][0]
++                    self.assertEqual(hmm_unavail["fitStatus"], "error")
++                    self.assertEqual(priors_unavail["fitStatus"], "empty")
++                    failed_hmm_id = failed["fitIdentity"]["form_hmm"]["cacheKey"]
++                    failed_priors_id = failed["fitIdentity"]["role_priors"]["cacheKey"]
++                    self.assertEqual(
++                        hmm_unavail["fitIdentity"]["cacheKey"], failed_hmm_id)
++                    self.assertEqual(
++                        priors_unavail["fitIdentity"]["cacheKey"],
++                        failed_priors_id)
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 1, "priors": 1, "closing": 1})
++
++                    # Same failed/negative content is a cache hit (no refit).
++                    failed_again = index.fit_prefix_models(
++                        {"p1": [app_row(5, day="2026-12-11")]},
++                        TeamHistory([team_row(100.0, day="2026-12-11")]),
++                        {}, "2026-12-12")
++                    self.assertEqual(
++                        failed_again["cacheStatus"],
++                        {"form_hmm": "hit", "role_priors": "hit",
++                         "closing_model": "hit"})
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 1, "priors": 1, "closing": 1})
++
++                    # Mutated later valid data gets a new identity and fits.
++                    histories["p1"][0]["pts"] = 15
++                    recovered = index.fit_prefix_models(
++                        histories, team_history, {}, "2026-12-12")
++                    self.assertEqual(recovered["hmm"]["pts"], 15)
++                    self.assertEqual(recovered["rolePriors"]["pts"], 15)
++                    self.assertEqual(
++                        recovered["cacheStatus"],
++                        {"form_hmm": "miss", "role_priors": "miss",
++                         "closing_model": "miss"})
++                    self.assertNotEqual(
++                        recovered["fitIdentity"]["form_hmm"]["cacheKey"],
++                        failed_hmm_id)
++                    self.assertNotEqual(
++                        recovered["fitIdentity"]["role_priors"]["cacheKey"],
++                        failed_priors_id)
++                    self.assertFalse(any(
++                        item["evidence"] in {"form_hmm", "role_priors"}
++                        for item in recovered["unavailable"]))
++                    self.assertEqual(
++                        {kind: len(items) for kind, items in calls.items()},
++                        {"hmm": 2, "priors": 2, "closing": 2})
++            finally:
++                db.close()
++
++    def test_object_id_reuse_and_mutated_copied_container_do_not_alias(self):
++        with TemporaryDirectory() as tmp:
++            db, index = self._empty_index(tmp)
++            try:
++                calls = {"hmm": [], "priors": [], "closing": []}
++                fake_hmm, fake_priors, fake_closing = self._fake_fitters(calls)
++                team_history = TeamHistory(
++                    [team_row(100.0, day="2026-12-11")])
++                with mock.patch.object(form, "fit_hmm", side_effect=fake_hmm), \
++                        mock.patch.object(form, "fit_role_priors",
++                                          side_effect=fake_priors), \
++                        mock.patch.object(closing_model, "fit_close_model",
++                                          side_effect=fake_closing):
++                    first_container = {"p1": [app_row(19, day="2026-12-11")]}
++                    first_id = id(first_container)
++                    first = index.fit_prefix_models(
++                        first_container, team_history, {}, "2026-12-12")
++                    self.assertEqual(first["hmm"]["pts"], 19)
++                    old_identity = first["fitIdentity"]["form_hmm"]["cacheKey"]
++
++                    # Try to force CPython id reuse with different content.
++                    del first_container
++                    gc.collect()
++                    reused = None
++                    for _ in range(2000):
++                        candidate = {"p1": [app_row(17, day="2026-12-11")]}
++                        if id(candidate) == first_id:
++                            reused = candidate
++                            break
++                        del candidate
++                    if reused is not None:
++                        self.assertEqual(id(reused), first_id)
++                        after_reuse = index.fit_prefix_models(
++                            reused, team_history, {}, "2026-12-12")
++                        self.assertEqual(after_reuse["hmm"]["pts"], 17)
++                        self.assertEqual(after_reuse["cacheStatus"]["form_hmm"],
++                                         "miss")
++                        self.assertNotEqual(
++                            after_reuse["fitIdentity"]["form_hmm"]["cacheKey"],
++                            old_identity)
++
++                    # Mutate a copied input container before calling: the key
++                    # follows content, not a stale copied container identity.
++                    mutated = copy.deepcopy(
++                        {"p1": [app_row(19, day="2026-12-11")]})
++                    mutated["p1"][0]["pts"] = 21
++                    after_mutation = index.fit_prefix_models(
++                        mutated, team_history, {}, "2026-12-12")
++                    self.assertEqual(after_mutation["hmm"]["pts"], 21)
++                    self.assertEqual(
++                        after_mutation["cacheStatus"]["form_hmm"], "miss")
++                    self.assertNotEqual(
++                        after_mutation["fitIdentity"]["form_hmm"]["cacheKey"],
++                        old_identity)
++            finally:
++                db.close()
++
++    def test_calibration_block_cache_content_identity_and_replay_cases(self):
++        # Direct block cache: same container id mutation misses, identical
++        # content in new containers hits, unconsumed later rows do not churn.
++        block_cache = {}
++        histories = {
++            "p1": [
++                dict(app_row(19, day="2026-12-10"), game="g1",
++                     cacheSentinel="C11_BLOCK_RAW_ROWS_NOT_CACHED"),
++                dict(app_row(20, day="2026-12-11"), game="g2"),
++                dict(app_row(23, day="2026-12-13"), game="g3"),
++            ]
++        }
++        team_rows = [
++            team_row(100.0, day="2026-12-10", game="g1"),
++            team_row(101.0, day="2026-12-11", game="g2"),
++        ]
++        team_history = TeamHistory(team_rows)
++        pace = {("g1", "DEN"): 100.0, ("g2", "DEN"): 101.0,
++                ("g3", "DEN"): 99.0}
++        role_events = {"p1": [{"player": "p1", "type": "starter",
++                               "knownFrom": "2026-12-10T00:00:00+00:00",
++                               "note": "base"}]}
++        block_origin = "2026-12-12T12:00:00+00:00"
++        block_day = date(2026, 12, 12)
++        calls = {"hmm": [], "priors": [], "closing": []}
++        fake_hmm, fake_priors, fake_closing = self._fake_fitters(calls)
++        with mock.patch.object(form, "fit_hmm", side_effect=fake_hmm), \
++                mock.patch.object(form, "fit_role_priors",
++                                  side_effect=fake_priors), \
++                mock.patch.object(closing_model, "fit_close_model",
++                                  side_effect=fake_closing):
++            first = calibration._calibration_prefix_models(
++                histories, team_history, block_origin, block_day, pace,
++                role_events, block_cache, (id(histories), id(team_history)))
++            self.assertEqual(first["hmm"]["pts"], 19)
++            self.assertEqual(first["cacheStatus"], "miss")
++            self.assertIn("fitIdentity", first)
++            fully_qualified = first["fitIdentity"]
++            self.assertNotIn("C11_BLOCK_RAW_ROWS_NOT_CACHED",
++                             repr(block_cache))
++            self.assertEqual(
++                {kind: len(items) for kind, items in calls.items()},
++                {"hmm": 1, "priors": 1, "closing": 1})
++
++            # Identical content in fresh containers and a fresh TeamHistory
++            # with the same cache hits deterministically.
++            clone_histories = copy.deepcopy(histories)
++            clone_team = TeamHistory([dict(row) for row in team_rows])
++            second = calibration._calibration_prefix_models(
++                clone_histories, clone_team, block_origin, block_day,
++                dict(pace), copy.deepcopy(role_events), block_cache, None)
++            self.assertEqual(second["cacheStatus"], "hit")
++            self.assertEqual(second["fitIdentity"]["cacheKey"],
++                             fully_qualified["cacheKey"])
++            self.assertEqual(
++                {kind: len(items) for kind, items in calls.items()},
++                {"hmm": 1, "priors": 1, "closing": 1})
++
++            # Mutating consumed row content in the same container id misses.
++            histories["p1"][0]["pts"] = 17
++            third = calibration._calibration_prefix_models(
++                histories, team_history, block_origin, block_day, pace,
++                role_events, block_cache, None)
++            self.assertEqual(third["hmm"]["pts"], 17)
++            self.assertEqual(third["cacheStatus"], "miss")
++            self.assertNotEqual(third["fitIdentity"]["cacheKey"],
++                                fully_qualified["cacheKey"])
++            self.assertNotEqual(
++                third["fitIdentity"]["content"]["histories"]["digest"],
++                fully_qualified["content"]["histories"]["digest"])
++
++            # Role-event content change misses.
++            role_events["p1"][0]["note"] = "changed"
++            fourth = calibration._calibration_prefix_models(
++                histories, team_history, block_origin, block_day, pace,
++                role_events, block_cache, None)
++            self.assertEqual(fourth["cacheStatus"], "miss")
++            self.assertNotEqual(
++                fourth["fitIdentity"]["content"]["roleEvents"]["digest"],
++                third["fitIdentity"]["content"]["roleEvents"]["digest"])
++
++            # Team row / pace change misses (closing consumes team rows and
++            # pace map is part of prefix role fit inputs).
++            team_history.by_team["DEN"][0]["pace"] = 111.0
++            fifth = calibration._calibration_prefix_models(
++                histories, team_history, block_origin, block_day, pace,
++                role_events, block_cache, None)
++            self.assertEqual(fifth["cacheStatus"], "miss")
++            self.assertNotEqual(
++                fifth["fitIdentity"]["content"]["teamRows"]["digest"],
++                fourth["fitIdentity"]["content"]["teamRows"]["digest"])
++            pace[("g1", "DEN")] = 117.0
++            sixth = calibration._calibration_prefix_models(
++                histories, team_history, block_origin, block_day, pace,
++                role_events, block_cache, None)
++            self.assertEqual(sixth["cacheStatus"], "miss")
++            self.assertNotEqual(
++                sixth["fitIdentity"]["content"]["pace"]["digest"],
++                fifth["fitIdentity"]["content"]["pace"]["digest"])
++
++            # Mutating only a row at/after the block cutoff is not consumed
++            # by the prefix block fit, so the cache identity is unchanged.
++            histories["p1"][2]["pts"] = 99
++            seventh = calibration._calibration_prefix_models(
++                histories, team_history, block_origin, block_day, pace,
++                role_events, block_cache, None)
++            self.assertEqual(seventh["cacheStatus"], "hit")
++            self.assertEqual(seventh["fitIdentity"]["cacheKey"],
++                             sixth["fitIdentity"]["cacheKey"])
++
++        # Normal replay_cases entry point with a shared model_cache: identical
++        # replay content reuses block models; mutating consumed content misses
++        # and diagnostics expose fit identity/availability per case.
++        start = date(2026, 10, 1)
++        base_rows = [make_row((start + timedelta(days=index * 2)).isoformat(),
++                              game=f"g{index}", player="p0",
++                              team="DEN", opponent="LAL")
++                     for index in range(16)]
++        for index, row in enumerate(base_rows):
++            row["_known_from"] = (
++                (start + timedelta(days=index * 2 + 1)).isoformat()
++                + "T05:00:00+00:00")
++        team_rows = []
++        for row in base_rows:
++            team_rows.extend(team_fixture_rows(row["game"], row["date"]))
++        team_history = TeamHistory(team_rows)
++        pace_by_game = {(row["game"], row["team"]): float(row["pace"])
++                        for row in team_rows}
++        replay_calls = {"hmm": [], "priors": [], "closing": []}
++        replay_hmm, replay_priors, replay_closing = self._fake_fitters(
++            replay_calls)
++        shared_cache = {}
++        origin = "2026-11-10T12:00:00+00:00"
++        through = "2026-10-31"
++        with mock.patch.object(form, "fit_hmm", side_effect=replay_hmm), \
++                mock.patch.object(form, "fit_role_priors",
++                                  side_effect=replay_priors), \
++                mock.patch.object(closing_model, "fit_close_model",
++                                  side_effect=replay_closing):
++            replay_first = calibration.replay_cases(
++                {"p0": list(base_rows)}, team_history, STANDARD_WEIGHTS,
++                through, max_cases=8, origin=origin, production=True,
++                block_days=30, pace_by_game=pace_by_game,
++                role_events={}, model_cache=shared_cache)
++            self.assertTrue(replay_first)
++            for case in replay_first:
++                block = case.provenance["blockModels"]
++                self.assertIn("fitIdentity", block)
++                self.assertEqual(block["cacheStatus"], "miss")
++                self.assertIn("fitAvailability", block)
++                self.assertEqual(block["fitIdentity"]["fitKind"],
++                                 "calibration_block_prefix_models")
++                self.assertIsInstance(block["fitCutoff"], str)
++            first_arrays = [list(case.base) for case in replay_first]
++            first_counts = {kind: len(items) for kind, items in
++                            replay_calls.items()}
++            first_identities = [case.provenance["blockModels"]["fitIdentity"]
++                                ["cacheKey"] for case in replay_first]
++            self.assertTrue(all(first_counts.values()))
++
++            # Identical content passed in fresh containers hits shared cache;
++            # deterministic per-case distributions and identities.
++            clone_rows = [dict(row) for row in base_rows]
++            clone_team = TeamHistory([dict(row) for row in team_rows])
++            replay_second = calibration.replay_cases(
++                {"p0": clone_rows}, clone_team, STANDARD_WEIGHTS, through,
++                max_cases=8, origin=origin, production=True, block_days=30,
++                pace_by_game=dict(pace_by_game), role_events={},
++                model_cache=shared_cache)
++            self.assertEqual([list(case.base) for case in replay_second],
++                             first_arrays)
++            self.assertEqual(
++                {kind: len(items) for kind, items in replay_calls.items()},
++                first_counts)
++            self.assertTrue(all(
++                case.provenance["blockModels"]["cacheStatus"] == "hit"
++                for case in replay_second))
++            self.assertEqual(
++                [case.provenance["blockModels"]["fitIdentity"]["cacheKey"]
++                 for case in replay_second],
++                first_identities)
++
++            # Mutating consumed input content in place misses the shared cache.
++            mutated_rows = [dict(row) for row in base_rows]
++            mutated_rows[0]["pts"] = 44
++            mutated_rows[0]["fgm"] = 12
++            replay_third = calibration.replay_cases(
++                {"p0": mutated_rows}, team_history, STANDARD_WEIGHTS, through,
++                max_cases=8, origin=origin, production=True, block_days=30,
++                pace_by_game=pace_by_game, role_events={},
++                model_cache=shared_cache)
++            third_counts = {kind: len(items) for kind, items in
++                            replay_calls.items()}
++            self.assertTrue(any(third_counts[kind] > first_counts[kind]
++                                for kind in third_counts))
++            self.assertTrue(any(
++                case.provenance["blockModels"]["cacheStatus"] == "miss"
++                for case in replay_third))
++
++
++class ReleasedCalibrationFitIdentityTest(unittest.TestCase):
++    def test_released_fit_identity_helper_and_fit_release_diagnostics(self):
++        histories = {"p1": [app_row(19, day="2026-12-11")]}
++        team_history = TeamHistory([team_row(100.0, day="2026-12-11")])
++        base = calibration.released_fit_identity(
++            histories, team_history, {"pts": 1}, "2026-12-11",
++            role_events={"p1": [{"type": "starter", "knownFrom":
++                                 "2026-12-11T12:00:00+00:00"}]},
++            pace_by_game={("g1", "DEN"): 100.0},
++            fit_information_cutoff="2026-12-12T12:00:00+00:00",
++            fit_cutoff_source="replay_origin", label_source="db",
++            scope={"league": "L", "season": "2026"})
++        self.assertEqual(base["fitKind"], "released_calibration_fit")
++        self.assertEqual(base["fitCutoff"], "2026-12-12T12:00:00+00:00")
++        self.assertEqual(base["config"]["labelSource"], "db")
++        self.assertEqual(base["config"]["scoringWeights"], {"pts": 1.0})
++        same = calibration.released_fit_identity(
++            copy.deepcopy(histories),
++            TeamHistory([team_row(100.0, day="2026-12-11")]),
++            {"pts": 1}, "2026-12-11",
++            role_events={"p1": [{"type": "starter", "knownFrom":
++                                 "2026-12-11T12:00:00+00:00"}]},
++            pace_by_game={("g1", "DEN"): 100.0},
++            fit_information_cutoff="2026-12-12T12:00:00+00:00",
++            fit_cutoff_source="replay_origin", label_source="db",
++            scope={"league": "L", "season": "2026"})
++        self.assertEqual(base["cacheKey"], same["cacheKey"])
++        changed_scoring = calibration.released_fit_identity(
++            histories, team_history, {"pts": 2}, "2026-12-11",
++            role_events={"p1": [{"type": "starter", "knownFrom":
++                                 "2026-12-11T12:00:00+00:00"}]},
++            pace_by_game={("g1", "DEN"): 100.0},
++            fit_information_cutoff="2026-12-12T12:00:00+00:00",
++            fit_cutoff_source="replay_origin", label_source="db",
++            scope={"league": "L", "season": "2026"})
++        self.assertNotEqual(base["cacheKey"], changed_scoring["cacheKey"])
++        changed_origin = calibration.released_fit_identity(
++            histories, team_history, {"pts": 1}, "2026-12-11",
++            role_events={"p1": [{"type": "starter", "knownFrom":
++                                 "2026-12-11T12:00:00+00:00"}]},
++            pace_by_game={("g1", "DEN"): 100.0},
++            fit_information_cutoff="2026-12-12T13:00:00+00:00",
++            fit_cutoff_source="replay_origin", label_source="db",
++            scope={"league": "L", "season": "2026"})
++        self.assertNotEqual(base["cacheKey"], changed_origin["cacheKey"])
++        self.assertNotIn("C11_RAW", repr(base))
++
++        # C12 manifest/predeclaration/selected-configuration identity is bound
++        # by digest without copying large fitManifest/frozen payloads.
++        manifest_a = {
++            "manifestVersion": "c12-fit-manifest-1",
++            "manifestSha256": "c12-manifest-a",
++            "predeclarationSha256": "c12-predeclaration-a",
++            "selectionGateVersion": "c12-release-gate-1",
++            "fitManifest": {
++                "manifestSha256": "c12-manifest-a",
++                "frozenPredictions": [{"sentinel": "C12_LARGE_PAYLOAD_NOT_COPIED"}],
++            },
++            "caseIds": ["case-a"],
++        }
++        manifest_b = dict(manifest_a)
++        manifest_b["manifestSha256"] = "c12-manifest-b"
++        manifest_b["predeclarationSha256"] = "c12-predeclaration-b"
++        with_manifest_a = calibration.released_fit_identity(
++            histories, team_history, {"pts": 1}, "2026-12-11",
++            role_events={}, pace_by_game={},
++            fit_information_cutoff="2026-12-12T12:00:00+00:00",
++            fit_cutoff_source="replay_origin", label_source="db",
++            scope={"league": "L", "season": "2026"},
++            manifest_identity=manifest_a)
++        with_manifest_b = calibration.released_fit_identity(
++            histories, team_history, {"pts": 1}, "2026-12-11",
++            role_events={}, pace_by_game={},
++            fit_information_cutoff="2026-12-12T12:00:00+00:00",
++            fit_cutoff_source="replay_origin", label_source="db",
++            scope={"league": "L", "season": "2026"},
++            manifest_identity=manifest_b)
++        self.assertNotEqual(with_manifest_a["cacheKey"],
++                            with_manifest_b["cacheKey"])
++        self.assertNotEqual(with_manifest_a["cacheKey"], base["cacheKey"])
++        compact = with_manifest_a["config"]["manifestIdentity"]
++        self.assertEqual(compact["manifestSha256"], "c12-manifest-a")
++        self.assertEqual(compact["predeclarationSha256"],
++                         "c12-predeclaration-a")
++        self.assertIn("fitManifestDigest", compact)
++        self.assertIn("caseIdentityDigest", compact)
++        self.assertNotIn("C12_LARGE_PAYLOAD_NOT_COPIED", repr(with_manifest_a))
++
++        # fit_release normal entry persists fitIdentity even when the fit
++        # result is assembled from replay/fit (patched here for a bounded
++        # contract check; values are synthetic).  Works with the baseline
++        # replay_cases entry and the C10a replay_cases_report interface.
++        def run_patched_fit(scoring):
++            with mock.patch.object(calibration, "replay_cases",
++                                   return_value=[]), \
++                    mock.patch.object(calibration, "choose_count_stats",
++                                      return_value=([], {})), \
++                    mock.patch.object(
++                        calibration, "fit",
++                        return_value={"holdout": {"released": {}}}):
++                patches = []
++                if hasattr(calibration, "replay_cases_report"):
++                    stub = type("CaseStub", (), {
++                        "day": "2026-12-11",
++                        "label": {"labelStatus": "authoritative"},
++                    })()
++                    report = {
++                        "cases": [stub],
++                        "authoritativeCases": [stub],
++                        "legacyDiagnosticCases": [],
++                        "provisionalCases": [],
++                        "provisionalLabels": [],
++                        "pendingLabels": [],
++                        "excludedLabels": [],
++                        "unavailableLabels": [],
++                        "counts": {"authoritative": 1},
++                        "labelStatusCounts": {"authoritative": 1},
++                        "labelEligibilityCounts": {"authoritative": 1},
++                        "sourceCounts": {},
++                        "fitInformationCutoff": {},
++                    }
++                    patches.append(mock.patch.object(
++                        calibration, "replay_cases_report",
++                        return_value=report))
++                    patches.append(mock.patch.object(
++                        calibration, "date_boundaries",
++                        return_value=("2026-12-01", "2026-12-02")))
++                for patch in patches:
++                    patch.start()
++                try:
++                    return calibration.fit_release(
++                        histories, team_history, scoring, "2026-12-11",
++                        role_events={}, pace_by_game={})
++                finally:
++                    for patch in reversed(patches):
++                        patch.stop()
++        result = run_patched_fit({"pts": 1})
++        self.assertIn("fitIdentity", result)
++        self.assertEqual(result["fitIdentity"]["fitKind"],
++                         "released_calibration_fit")
++        self.assertEqual(result["replayProvenance"]["fitIdentity"]["cacheKey"],
++                         result["fitIdentity"]["cacheKey"])
++        changed = run_patched_fit({"pts": 2})
++        self.assertNotEqual(result["fitIdentity"]["cacheKey"],
++                            changed["fitIdentity"]["cacheKey"])
++
++
++if __name__ == "__main__":
++    unittest.main()

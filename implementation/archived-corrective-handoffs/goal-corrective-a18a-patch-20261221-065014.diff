@@ -1,0 +1,3529 @@
+--- a/README.md
++++ b/README.md
+@@ -53,6 +53,8 @@
+ python3 -m fantasy_projections role-event --player 1627750 --type minutes_cap \
+   --effective-date 2026-12-18 --known-from 2026-12-17T10:00:00+00:00 \
+   --end-date 2026-12-19 --note "documented cap"
++python3 -m fantasy_projections lock-in import-evidence --file evidence.json
++python3 -m fantasy_projections lock-in list-evidence --source sleeper_verified
+ python3 -m fantasy_projections schedule migrate
+ python3 -m fantasy_projections schedule import-fixture \
+   --file fantasy_projections/fixtures/task5/schedule_contract.json \
+@@ -141,6 +143,39 @@
+ 
+ After expiry, `scorecard` reports `expiredDrawInputs`, `drawsComplete: false` and `drawsStatus: "partial_draws_expired"` plus versioned `expiredDrawByScoringModel` and `coverageByScoringModel` entries (league, roster, scoringVersion, modelVersion, sampleSize/gradedSamples, expiredDrawRevisions, sampleStatus and drawsStatus), while retained grades, attainment reliability from compact saved threshold evidence (with explicit unavailable status for legacy rows lacking it) and fixed-threshold metrics remain readable. `evaluate` reports `expiredDraws`, `drawsComplete`, `metricsStatus`, `scoringVersions`, and versioned `expiredDrawByScoringModel`/`coverageByScoringModel` arrays; the old `expiredDrawByModel`/`expiredDrawModels` convenience fields are populated only when exactly one scoring version is present (otherwise `null` with `*Status: "unavailable_ambiguous_scoring_versions"`, while `expiredDrawByScoringModel` preserves each distinct count). Model summaries carry `identity` (league, roster, scoringVersion, modelVersion), `sampleSize`, `sampleStatus`/`sampleComplete` and `expiredDrawRevisions`; expired draws are graded exactly from retained compact empirical distribution evidence (`metricsStatus: "available"`, `thresholdBrierStatus: "available"` and `histogramEvaluatedRevisions`, while `drawsComplete: false` and `sampleStatus: "partial_draws_expired"` remain visible), whereas legacy revisions without compact evidence report `thresholdBrier: null`, `thresholdBrierStatus: "FORECAST_REVISION_EXPIRED"`, `drawsComplete: false` and `metricsStatus: "partial_draws_expired"` (or `sampleStatus: "draws_expired"` when every revision expired). `customThreshold` reports `status: "available"` when the requested score can be evaluated from retained draws or exact compact evidence (`brier` is filled only when exactly one model and one scoring version are evaluated; otherwise use `brierByModel`/`brierByScoringModel`), reports `brierByScoringModel` with exact metrics and per-version statuses even for expired draws with compact evidence, and reports `status: "FORECAST_REVISION_EXPIRED"`, `evaluable: false` and `brier: null` when missing evidence or ambiguous scoring versions prevent a complete custom-threshold score. `brierByModel`, `expiredDrawByModel` and similarly keyed convenience fields appear only for a single scoring version and are `null` with a `*Status` marker when multiple scoring versions would collide (`summaryStatus: "unavailable_ambiguous_scoring_versions"`). `matchedComparisons` and `matchedComparisonCoverage` report per-scoring-configuration counts, selected normalized UTC origin times (`cases` lists selected revisions), min/max lead times and lead spreads, and exclusion reasons/counts (`noComparableLeadWithinWindow`, `missingModelRevision`, `insufficientModels`, `drawsExpired`); individual model summaries still use the latest eligible revision. Retained fixed-threshold scorecard metrics and frozen threshold grid evidence stay available. When an exact Lock-In forecast snapshot has rolled out of the 24-revision window, the task-4 integration hook `retention.revision_status(db, league, roster, issuedAt, forecastId)` returns explicit `status: "expired"`, `code: "FORECAST_REVISION_EXPIRED"`, `issuedAt`, `snapshotRetained: false`, `retainedMetadata`/`metadataRows` and `drawsExpired`; it returns `FORECAST_REVISION_MISSING` when the snapshot is retained but lacks the requested forecast revision, and the original decision log rows remain readable.
+ 
++### Lock-In decision evidence and provenance
++
++Corrective assignment A18a adds immutable decision evidence without changing the existing decision/result tables or Lock-In odds. Schema v2 adds `lock_in_decision_evidence` (append-only revisions keyed by `decision_id` and `evidence_revision`) and `lock_in_evidence_records` (imported authoritative evidence keyed by stable `evidence_id`) through an idempotent migration that preserves every existing row. Old decisions without evidence remain readable and gradeable as `legacy_unverified`; no timestamps are fabricated for them.
++
++`lock-in record` keeps its existing flags and defaults and adds `--season`, `--matchup-id`, `--case-kind {decision,fixture,scheduled_plan}`, `--case-label`, repeatable `--evidence-id`, and `--revision-of`. New subcommands are `lock-in import-evidence --file FILE` (a JSON object, list, or `{"evidenceRecords":[...]}` batch), `lock-in list-evidence [--evidence-id ID] [--source SOURCE]`, and `lock-in attach-evidence --decision-id ID --evidence-id ID ...`. `lock-in record`, `list` and `finalize` outputs additively expose `evidence` and top-level `evidenceVersion`, `evidenceClass`, `timingClass`, `retrospective`, `contemporaneous`, `verificationStatus`, `authoritativeVerified`, `excludedFromEvidence`, `prospectiveEligible`, `authoritativeProspectiveEligible`, `prospectiveBlockers`, `groupKey`, `selectionRuleVersion`, `evidenceRecordIds`, `evidenceRevision`, `evidenceRevisionCount` and `evidenceHistory`.
++
++The immutable evidence payload preserves the claimed `decisionAt`, the actual local `recordedAt` (and later `evidenceAttachedAt`), the pre-tip forecast revision ID(s), comparison score, action, eligible/selected/missing games, declared score/eligibility sources, relevant cutoff (minimum of deadline and earliest listed tipoff), forecast timing and per-field source verification independently. A source label supplied as a CLI/API option (`sleeper_verified`) is only a declaration (`verificationStatus: "declared_label_only"`, `sourceLabelOnly: true`) unless backed by an imported authoritative evidence record; label-only self-reported clocks never establish independent verification.
++
++Evidence classes are mutually exclusive:
++
++- `contemporaneous_local`: the claimed decision time is not after the actual local record time and the actual local record occurred strictly before the relevant cutoff; timestamps are local and self-reported (`TIMESTAMPS_LOCAL_SELF_REPORTED`).
++- `retrospective_local`: a legitimate past decision recorded at or after the cutoff (or after a cutoff at/after tipoff); accepted, but excluded from authoritative prospective gates.
++- `independently_verified_contemporaneous`: imported authoritative evidence verifies score and eligibility and its own source `observedAt` is strictly before the relevant cutoff, even if imported after the game; this supports independently verifiable contemporaneous evidence imported later.
++- `independently_verified_retrospective`: imported authoritative evidence whose source observation is at or after the cutoff.
++- `excluded_fixture` / `excluded_scheduled_plan`: an explicit planning case with a required non-empty `caseLabel`, stored separately and excluded from evidence/prospective counts.
++- `legacy_unverified`: an old saved row read without a persisted evidence revision.
++
++A claimed `decisionAt` after the actual local record time is rejected with `code: "CLAIMED_DECISION_AFTER_RECORD"` unless recorded as an explicitly labelled `fixture` or `scheduled_plan` case; those cases are marked excluded rather than being presented as decisions. Imported authoritative evidence requires a non-empty stable `sourceEvidenceId`, a source in the authoritative allow-list (`sleeper_verified`, `sleeper_matchup_calendar`, `sleeper_official_export`, `sleeper_api_archive`, `nba_official_record`, `nba_official_schedule`, `nba_official_final`), its own `observedAt` (not before `decisionAt` and not after the local import time `EVIDENCE_OBSERVED_IN_FUTURE`), and matching canonical decision fields (`EVIDENCE_RECORD_MISMATCH`). Re-importing the same ID with identical content is idempotent; different content or observation time raises `EVIDENCE_RECORD_CONFLICT`. Importing or attaching evidence after local recording appends a new evidence revision and never rewrites the original decision row or prior evidence revisions.
++
++Canonical identity is versioned (`lock-in-canonical-identity-1`) and covers league, roster, season, matchup (derived `league:season:week` unless explicit), matchup week, player, games with canonical player-game and event-game keys, and the scoring/model configuration key. Repeated/revision decisions for the same canonical player-week group stay visible but deduplicate under the frozen selection rule (`lock-in-decision-selection-1`: excluded last, then earliest claimed `decisionAt`, actual `recordedAt`, `decisionId`). `list` returns `decisionSelection` with representative and duplicate IDs, and the summary adds `evidenceClassCounts`, `evidenceTimingCounts`, `evidenceVerificationStatusCounts` and `evidenceProvenance` (total decisions, distinct canonical groups, duplicates, verified coverage, contemporaneous/retrospective/excluded/legacy counts) while preserving all pre-existing summary keys and values. A18a publishes the evidence shape fixture for A11c/A18b/A18c; `form_replay.prospective_report` gates remain owned by A18c, and finalization as-of cutoffs remain owned by A18b.
++
++```sh
++python3 -m fantasy_projections --db /tmp/opencode/lockin.db lock-in import-evidence --file evidence.json
++python3 -m fantasy_projections --db /tmp/opencode/lockin.db lock-in list-evidence --source sleeper_verified
++python3 -m fantasy_projections --db /tmp/opencode/lockin.db lock-in record --league 1 --roster 7 \
++  --player 1627750 --week 8 --decision-at 2026-12-10T12:00:00+00:00 \
++  --score-to-beat 22 --game-ids 0022600001 --action lock --season 2026 \
++  --matchup-id 1:2026:8 --evidence-id sleeper_verified:example-1
++python3 -m fantasy_projections --db /tmp/opencode/lockin.db lock-in attach-evidence \
++  --decision-id li_... --evidence-id sleeper_verified:example-2
++python3 -m fantasy_projections --db /tmp/opencode/lockin.db lock-in list --league 1 --roster 7
++```
++
+ ### Joint simulator candidate and opportunity features
+ 
+ Every full-game forecast exposes a versioned `jointSimulator` object (`version: "joint-rank-reorder-1"`, `available`, `defaultEnabled: false`, `appliedToProjection`, `mode`, `blendWeight`, `channels`, `dependenceScope`, `countStats`, `donorWeighting`, `applicationScope`, `reason`, and the forecast `modelVersion`). Default forecasts leave it inactive (`OPTIONAL_CANDIDATE_NOT_ACTIVE`) and keep the original metadata keys and projections unchanged. Passing `joint_config` (or a calibration `jointSimulator` object) with `enabled: true` and `mode: "joint"` or `"blend"` draws the verified single-stat Gamma–Poisson marginals, reorders full lines to the role/minutes-weighted donor rank dependence for selected channels, validates every line, and applies the league scoring weights—including double-double, triple-double and the 40/50-point, 15-assist and 20-rebound bonuses—to each draw.
+--- a/usage.md
++++ b/usage.md
+@@ -56,7 +56,7 @@
+ 
+ - **Game projections.** Report the `projectedFpts.p50` median and `p25`–`p75` middle-50% range in the league's fantasy points. Include the opponent, upcoming tipoff in the user's timezone, and the official status when relevant. `assumes_playing` means the forecast is conditional on play. `official_status_zero` means an official Doubtful or Out status triggered a zero and zero beat odds. `null`, an empty list, or an unresolved player means report the applicable coverage gap.
+ - **Schedule and weeks.** Snapshots expose `scheduleVersion`; forecast games expose `tipoff`, `weekAssignmentSource` and `weekAssignmentVerified`. Treat weeks from unverified/provisional or `nba_schedule_week` fallback sources as unverified, and do not describe them as verified Sleeper matchup weeks. Older snapshots preserve their saved week/date and default missing new fields to `saved_snapshot_week`/`false`. `weekCounts` distinguishes `teamScheduledOneGame` (one scheduled team game), `singleQualifyingAppearance` (one qualifying appearance in a longer schedule, still tentative) and `oneEligibleGameRemaining` (one usable forecast left). With one usable forecast, the weekly Lock-In beat probability equals that game's conditional `pBeatsScoreIfPlays`; extra scheduled games do not change an individual game's forecast.
+-- **Lock-In.** Use `pBeatsScoreIfPlays` for a single game and `pBeatsScoreIfPlaysSelectedGames` for the chance of at least one strictly better score across the selected games. Ties fail to beat the score. The default weekly probability (`pathModelVersion: "weekly-lockin-independent-1"`, `dependence: "independent_played_game_draws"`) assumes eligible played games are independent and the selected games are played; also report `weeklyBestIfPlays` quantiles (`p10`–`p90`) for the best remaining score. A single usable game inherits that game's conditional score distribution and exact beat probability; an empty or unavailable game set returns `null` weekly-best quantiles and weekly probability. The shared-role model (`weekly-lockin-shared-role-1`, `dependence: "shared_role_weekly_paths"`) is experimental replay-only after failing its predeclared holdout gate and is not the default. State the threshold and included games, flag any `missingGameIds`, convert probabilities from 0–1 to percentages, and use Sleeper to verify eligibility and deadlines.
++- **Lock-In.** Use `pBeatsScoreIfPlays` for a single game and `pBeatsScoreIfPlaysSelectedGames` for the chance of at least one strictly better score across the selected games. Ties fail to beat the score. The default weekly probability (`pathModelVersion: "weekly-lockin-independent-1"`, `dependence: "independent_played_game_draws"`) assumes eligible played games are independent and the selected games are played; also report `weeklyBestIfPlays` quantiles (`p10`–`p90`) for the best remaining score. A single usable game inherits that game's conditional score distribution and exact beat probability; an empty or unavailable game set returns `null` weekly-best quantiles and weekly probability. The shared-role model (`weekly-lockin-shared-role-1`, `dependence: "shared_role_weekly_paths"`) is experimental replay-only after failing its predeclared holdout gate and is not the default. State the threshold and included games, flag any `missingGameIds`, convert probabilities from 0–1 to percentages, and use Sleeper to verify eligibility and deadlines. For saved Lock-In decisions, report `evidenceClass`/`timingClass` separately from the stored score/eligibility `scoreSource`/`eligibilitySource` labels: a source label such as `sleeper_verified` is only a self-reported declaration (`declared_label_only`) unless backed by imported authoritative evidence (`authoritativeVerified: true`). `contemporaneous_local` means claimed and actual local times were before the relevant deadline/tipoff cutoff with self-reported clocks; `retrospective_local` is a legitimate past entry recorded later (or otherwise not before the cutoff); `independently_verified_*` requires imported evidence with a stable source ID and its own source `observedAt`; `excluded_fixture`/`excluded_scheduled_plan` are labelled planning cases excluded from evidence; `legacy_unverified` is an old row without evidence. Never treat a retrospective row, a label-only source, or an excluded fixture as a contemporaneous independently verified decision. `lock-in record` rejects a claimed `decisionAt` after the actual local record time unless an explicit labelled fixture/scheduled plan case is used; `lock-in import-evidence --file FILE`, `lock-in list-evidence` and `lock-in attach-evidence --decision-id ID --evidence-id ID` manage immutable authoritative evidence and append-only evidence revisions. `lock-in list` includes `decisionSelection` and additive summary evidence counts; canonical duplicate player-week revisions are not distinct prospective samples.
+ - **Threshold attainment.** Forecast games include `thresholdStats` (`version: "threshold-stats-1"`) with full-game conditional `P(FPTS >= threshold)` and `P(minutes >= threshold)` from the same final weighted/resampled simulated lines and league scoring that produce `projectedFpts`/`minutesIfPlays`: report inclusive attainment separately from strict Lock-In `FPTS > scoreToBeat`. Example: draws `[20,22,22,25]` give `P(FPTS >= 22) = .75` but strict `P(FPTS > 22) = .25`; minutes `[10,25,30]` give `P(minutes >= 25) = 2/3`; one draw yields exact 0/1. `fpts`/`minutes` families expose `thresholds` (`threshold`, `operator: ">="`, `hits`, `probability`/`rate`, `draws`/`sampleSize`, `available`, `source`), `p10`–`p90`/`quantiles`, `probabilityBasis`, and `coverage`/`coverageReason`; top-level includes `scoringVersion`, `modelVersion`, `issuedAt`, `fixedThresholds`, `draws`, `source`, and compact `distributionEvidence`. Official Doubtful/Out forecasts (`official_status_zero`) have deterministic zero FPTS (probability 1 for thresholds `<= 0`, 0 above; top-level `draws: 0`, deterministic entries `draws`/`sampleSize` 1) while minutes thresholds are `null` with `OFFICIAL_STATUS_ZERO_MINUTES_UNAVAILABLE` and coverage `partial`. Unavailable forecasts return explicit `FORECAST_UNAVAILABLE`/`UNKNOWN_FORECAST_BASIS` nulls, not zeros. If saved draws exist, custom thresholds are recomputed exactly from them; if draws are missing/expired, only stored fixed thresholds are returned (`source: "stored_fixed_thresholds"`, `fixedThresholdEvidenceOnly: true`) and custom/missing thresholds are `null` with explicit expiry/coverage labels (`DRAWS_EXPIRED_FIXED_THRESHOLD_EVIDENCE_ONLY`, `THRESHOLD_NOT_IN_STORED_FIXED_EVIDENCE_DRAWS_EXPIRED`, `MINUTES_DRAWS_NOT_SAVED`, `MINUTES_DRAWS_NOT_SAVED_OR_EXPIRED`, `FORECAST_THRESHOLD_EVIDENCE_UNAVAILABLE`). Never estimate exact probabilities from published quantiles or present an expired/unavailable gap as zero.
+ - **Scorecard.** The persistent scorecard reports accuracy after finals arrive, using the same strict `FPTS > scoreToBeat` rule, with beat Brier and reliability, CRPS, 50%/80% coverage and width, lead-time buckets and week-block bootstrap intervals. It excludes official status-zero forecasts and non-appearances, and assumes the player is eligible. Grading resolves the actual game date/week and effective tipoff from stored schedule revisions, recalculates lead from the saved `issuedAt`, and excludes forecasts issued at or after the resolved tipoff; a scheduled-time fallback is reported as unverified timing, and an unresolved postponement/reschedule is excluded as `unverifiedTimingExcluded`. Compact pre-tip revisions are persisted before snapshots expire, including excluded status revisions and their issue times; `minimumLeadHours` selects the latest revision meeting the cutoff and then applies its status exclusion, and latest-status selection across rescheduled dates happens before `from`/`to` date filters. Pending inputs survive until a final arrives. Threshold grids freeze at the earliest forecast cutoff using only historical box-score versions known by then, resolving earlier rows through `appearance_revisions` so later corrections do not rewrite a reconstructed grid; roster grading uses only resolved NBA player IDs. `matchedComparisons` searches retained eligible revisions with a bounded sorted lead-window algorithm (not a Cartesian product) to compare model versions at the same issue origin or within 24 hours of lead time (preferring a common origin), reporting normalized UTC selected origin times, `cases` with selected revisions, min/max lead times and lead spreads, window, matched counts and exclusion reasons/counts; `matchedComparisonCoverage` reports these per scoring configuration including zero-match/single-model diagnostics; individual model summaries keep the latest eligible revision. `recordCount: 0` means no forecast has both a saved pre-tip revision and a verified final yet. Scorecard full-draw retention is off by default; if an operator opts in, old full draws expire after the configured post-tipoff window (`scorecard` reports `expiredDrawInputs`, `drawsComplete` and `drawsStatus: "partial_draws_expired"`). Compact metadata, retained quantiles/grades, fixed-threshold scorecard metrics, inclusive attainment reliability from preserved compact threshold evidence (legacy rows without evidence report `evidence_unavailable` rather than a zero probability), and frozen threshold grid evidence remain readable; `evaluate` reports `expiredDraws` plus explicit versioned arrays `expiredDrawByScoringModel`/`coverageByScoringModel` (league, roster, scoringVersion, modelVersion and sample/draw statuses) and `brierByScoringModel` under `customThreshold`; convenience fields such as `expiredDrawByModel`, `expiredDrawModels`, `customThreshold.brierByModel` and `customThreshold.brier` are populated only when unambiguous (single scoring version; `brier` also requires one model and one scoring version), otherwise they are `null` with a `*Status` marker and `summaryStatus: "unavailable_ambiguous_scoring_versions"` so distinct scores/counts are never pooled. Expired draws with retained compact empirical distribution evidence still grade exactly (`metricsStatus: "available"`, `thresholdBrierStatus: "available"`, `histogramEvaluatedRevisions`, with `drawsComplete: false` and expiry counts kept explicit); legacy rows without compact evidence report `thresholdBrier: null`, `thresholdBrierStatus: "FORECAST_REVISION_EXPIRED"`, `drawsComplete: false` and `sampleStatus: "partial_draws_expired"` or `"draws_expired"`, and fully expired legacy models remain visible in versioned coverage/expiry arrays. `customThreshold` reports `status: "available"` when the requested score can be evaluated from retained draws or exact compact evidence (`brier` is filled only when exactly one model and one scoring version are evaluated; otherwise use `brierByModel`/`brierByScoringModel`), or `status: "FORECAST_REVISION_EXPIRED"`, `evaluable: false` and `brier: null` when expired draws without evidence or ambiguous scoring versions prevent a complete custom-threshold score. Evaluation, scorecard and backtest model summaries include an `attainment` object (`operator: ">="`, `fpts`/`minutes` families with per-threshold `n`, `hits`, `observedRate`, `meanPredicted`, `brier`, `ece`, reliability bins, `adequateSample`, and `status` of `available`, `sparse`, `insufficient_observations` or `evidence_unavailable`; minimum reliable sample 30) alongside strict beat metrics without changing Lock-In odds. Never present `thresholdBrier: null` with an expired status as a valid zero or silently recomputed score. Pending Lock-In decision revisions/snapshots are protected when task-4 tables are present; if an exact snapshot has rolled out of the 24-revision window, report the explicit `FORECAST_REVISION_EXPIRED` revision gap and its `issuedAt` while noting the original decision log remains readable.
+ - **Role and form.** New player-lookup revisions include an optional `form` object; older `asOf` revisions omit it. Treat playing time (`role.minutes`), opportunity/production rates (`role.opportunities`), persistent efficiency (`efficiency`), and latest-game surprise (`latestGame`) as separate evidence with their own intervals and coverage flags—never combine them into one form score. Check `periods` for baseline/evidence dates, played games, starts, minutes, DNPs, and exposure; check `coverage.status` and `coverage.reasons` for thin inputs (for example, assists/rebounds are production rates rather than verified chances). `role.minutes` reports state probabilities (`reduced`, `typical`, `expanded`), expected/predictive minutes, change interval, and `suspectedChangeDate` when supported. `latestGame` compares the last game with a pregame baseline using point-in-time pregame parameters and expected pace: minutes/attempts tails first, then conversion (`pAtLeastObserved`, `midTailProbability`) given actual attempts (which can change with realized attempts), count tails given actual exposure, and FPTS tail. `scenarios` are conditional on the player appearing and date-filtered lookups return only scenarios for the selected forecast game IDs: compare `priorRoleBaselineConversion`, `currentRoleBaselineConversion`, and `currentRoleUpdatedEfficiency` using `projectedFpts` median and P25–P75 under the same opponent, pace, overtime, and status assumptions. The updated-efficiency scenario substitutes updated conversion only for shot types that pass their own gate (check `updatedEfficiencyGate.shotTypes` and `updatedShotTypes`) and is `null` unless `updatedEfficiencyGate.included` is true; official Doubtful/Out (`official_status_zero`) yields zero scenarios. Form signals are explanation-only and do not change default forecasts or Lock-In odds.
+@@ -85,6 +85,8 @@
+ 
+ A documented role input for a future manual refresh is written with `python3 -m fantasy_projections role-event --player 1627750 --type minutes_cap --effective-date 2026-12-18 --known-from 2026-12-17T10:00:00+00:00` (event types and dates are validated; the event stays hidden from forecasts issued before `knownFrom`). Method, validation metrics, and limitations are documented in [feature-role-form-20261217-102439.md](implementation/feature-role-form-20261217-102439.md).
+ 
++Lock-In decisions use the additive evidence CLI: `python3 -m fantasy_projections lock-in import-evidence --file evidence.json` imports genuinely dated authoritative evidence records; `python3 -m fantasy_projections lock-in record ...` accepts `--season`, `--matchup-id`, `--case-kind`, `--case-label`, repeatable `--evidence-id` and `--revision-of` while keeping existing flags/defaults; `python3 -m fantasy_projections lock-in attach-evidence --decision-id ID --evidence-id ID` appends a new immutable evidence revision; and `python3 -m fantasy_projections lock-in list-evidence` lists imported records. See [Lock-In decision evidence and provenance](README.md#lock-in-decision-evidence-and-provenance).
++
+ Scorecard draw retention is off by default. To measure what would expire without writing to the database, run `python3 -m fantasy_projections maintenance --league "$league_id" --roster "$roster_id" --retention-days 14 --dry-run`; omit `--dry-run` to apply, or set `FANTASY_PROJECTIONS_SCORECARD_RETENTION_DAYS=14` (or pass `--retention-days` / API `retentionDays`) to enable it during a refresh. Pending inputs, late finals not yet graded, pending Lock-In decision revisions/snapshots, fitting history, grades, frozen grids and grid evidence are preserved.
+ 
+ ### Experimental Part II ML CLI
+--- a/fantasy_projections/__main__.py
++++ b/fantasy_projections/__main__.py
+@@ -366,6 +366,19 @@
+                              default="user_entered")
+     lock_record.add_argument("--eligibility-source", choices=("user_entered", "sleeper_verified"),
+                              default="user_entered")
++    lock_record.add_argument("--season",
++                             help="Optional canonical season start year (e.g. 2026)")
++    lock_record.add_argument("--matchup-id",
++                             help="Optional explicit canonical matchup identifier")
++    lock_record.add_argument("--case-kind", choices=("decision", "fixture", "scheduled_plan"),
++                             default="decision",
++                             help="Explicit case label; fixture/scheduled_plan are excluded")
++    lock_record.add_argument("--case-label",
++                             help="Required documenting label for fixture/scheduled_plan cases")
++    lock_record.add_argument("--evidence-id", action="append",
++                             help="Imported authoritative evidence ID (repeatable)")
++    lock_record.add_argument("--revision-of",
++                             help="Optional decision ID this record revises")
+     lock_list = lock_sub.add_parser("list", help="List decisions, latest results and counts")
+     lock_list.add_argument("--league", required=True)
+     lock_list.add_argument("--roster")
+@@ -373,6 +386,21 @@
+     lock_list.add_argument("--decision-id")
+     lock_finalize = lock_sub.add_parser("finalize", help="Grade one decision against official finals")
+     lock_finalize.add_argument("--decision-id", required=True)
++    lock_import_evidence = lock_sub.add_parser(
++        "import-evidence",
++        help="Import genuinely dated authoritative decision evidence records")
++    lock_import_evidence.add_argument(
++        "--file", type=Path, required=True,
++        help="JSON evidence object, list, or {evidenceRecords:[...]} batch")
++    lock_list_evidence = lock_sub.add_parser(
++        "list-evidence", help="List imported authoritative decision evidence records")
++    lock_list_evidence.add_argument("--evidence-id")
++    lock_list_evidence.add_argument("--source")
++    lock_attach_evidence = lock_sub.add_parser(
++        "attach-evidence",
++        help="Append a new immutable evidence revision to an existing decision")
++    lock_attach_evidence.add_argument("--decision-id", required=True)
++    lock_attach_evidence.add_argument("--evidence-id", action="append", required=True)
+     schedule_parser = sub.add_parser(
+         "schedule", help="Store and inspect schedule revisions and matchup-week boundaries")
+     schedule_sub = schedule_parser.add_subparsers(dest="schedule_action", required=True)
+@@ -855,11 +883,33 @@
+                     game_ids=options.game_ids, deadline=options.deadline,
+                     forecast_issued_at=options.forecast_issued_at,
+                     action=options.decision_action, score_source=options.score_source,
+-                    eligibility_source=options.eligibility_source)
++                    eligibility_source=options.eligibility_source,
++                    season=options.season, matchup_id=options.matchup_id,
++                    case_kind=options.case_kind, case_label=options.case_label,
++                    evidence_ids=options.evidence_id, revision_of=options.revision_of)
+             elif options.lock_action == "list":
+                 result = lock_in.list_decisions(
+                     db, league=options.league, roster=options.roster,
+                     week=options.week, decision_id=options.decision_id)
++            elif options.lock_action == "import-evidence":
++                payload = json.loads(Path(options.file).read_text())
++                if isinstance(payload, dict):
++                    if "evidenceRecords" in payload:
++                        records = payload["evidenceRecords"]
++                    elif "records" in payload:
++                        records = payload["records"]
++                    else:
++                        records = payload
++                else:
++                    records = payload
++                imported = lock_in.import_evidence_batch(db, records)
++                result = {"count": len(imported), "evidenceRecords": imported}
++            elif options.lock_action == "list-evidence":
++                result = lock_in.list_evidence(
++                    db, evidence_id=options.evidence_id, source=options.source)
++            elif options.lock_action == "attach-evidence":
++                result = lock_in.attach_evidence(
++                    db, options.decision_id, evidence_ids=options.evidence_id)
+             else:
+                 result = lock_in.finalize(db, options.decision_id)
+     else:
+--- a/fantasy_projections/lock_in.py
++++ b/fantasy_projections/lock_in.py
+@@ -32,6 +32,78 @@
+ RELIABILITY_BINS = 5
+ DEFAULT_RESOLVER = "task4_official_final_appearance_bytes"
+ 
++# Corrective assignment A18a decision-evidence contract.  Source labels
++# supplied at record time are declarations only; independent verification
++# requires imported authoritative evidence with a stable source identifier and
++# observed-at timestamp.
++EVIDENCE_VERSION = "lock-in-decision-evidence-1"
++EVIDENCE_RECORD_VERSION = "lock-in-evidence-record-1"
++CANONICAL_IDENTITY_VERSION = "lock-in-canonical-identity-1"
++SELECTION_RULE_VERSION = "lock-in-decision-selection-1"
++SELECTION_RULE = (
++    "earliest_non_excluded_claimed_decision_at_then_actual_recorded_at_then_decision_id"
++)
++PROSPECTIVE_ELIGIBILITY_VERSION = "lock-in-prospective-eligibility-1"
++CASE_KINDS = ("decision", "fixture", "scheduled_plan")
++VERIFIED_FIELDS = (
++    "score", "eligibility", "action", "decisionTime", "deadline", "games",
++)
++AUTHORITATIVE_EVIDENCE_SOURCES = frozenset({
++    "sleeper_verified", "sleeper_matchup_calendar", "sleeper_official_export",
++    "sleeper_api_archive", "nba_official_record", "nba_official_schedule",
++    "nba_official_final",
++})
++EVIDENCE_CLASSES = (
++    "contemporaneous_local",
++    "retrospective_local",
++    "independently_verified_contemporaneous",
++    "independently_verified_retrospective",
++    "excluded_fixture",
++    "excluded_scheduled_plan",
++    "legacy_unverified",
++)
++EVIDENCE_TIMING_CLASSES = ("contemporaneous", "retrospective", "excluded", "unknown_legacy")
++EVIDENCE_VERIFICATION_STATUSES = (
++    "self_reported_unverified",
++    "independently_verified",
++    "partially_verified_authoritative",
++    "excluded",
++    "legacy_unverified",
++)
++EVIDENCE_COLUMNS = (
++    "decision_id", "evidence_revision", "evidence_version", "evidence_class",
++    "verification_status", "authoritative_verified", "excluded_from_evidence",
++    "group_key", "selection_rule_version", "canonical_identity", "payload",
++    "recorded_at",
++)
++EVIDENCE_RECORD_COLUMNS = (
++    "evidence_id", "source", "source_evidence_id", "observed_at", "imported_at",
++    "evidence_type", "payload_hash", "verified", "payload",
++)
++
++
++class DecisionEvidenceError(ValueError):
++    """Raised when decision evidence metadata is invalid or mismatched."""
++
++    code = "DECISION_EVIDENCE_INVALID"
++
++    def __init__(self, message, *, code=None):
++        if code is not None:
++            self.code = code
++        super().__init__(message)
++
++
++class EvidenceRecordConflict(DecisionEvidenceError):
++    """Raised when an imported authoritative evidence ID conflicts immutably."""
++
++    code = "EVIDENCE_RECORD_CONFLICT"
++
++
++class EvidenceRecordNotFound(LookupError):
++    """Raised when a decision references an unknown imported evidence ID."""
++
++    code = "EVIDENCE_RECORD_NOT_FOUND"
++
+ 
+ class ForecastRevisionExpired(ValueError):
+     """Raised when a decision's exact forecast snapshot is no longer retained."""
+@@ -187,6 +259,1341 @@
+ 
+ 
+ # ---------------------------------------------------------------------------
++# Decision evidence, canonical identity, verification and authoritative import
++
++
++def _sha256_canonical(value):
++    encoded = json.dumps(
++        value, sort_keys=True, separators=(",", ":"), allow_nan=False
++    ).encode()
++    return hashlib.sha256(encoded).hexdigest()
++
++
++def _normalize_season_value(value, name="season"):
++    if value is None:
++        return None
++    if isinstance(value, bool):
++        raise ValueError(f"{name} must be a season year")
++    text = str(value).strip()
++    if not text:
++        return None
++    from . import schedule as schedule_model
++    return schedule_model.normalize_season(text)
++
++
++def _canonical_season(snapshot, game_inputs, decision_dt, explicit_season=None):
++    from . import schedule as schedule_model
++
++    candidates = []
++    explicit_norm = _normalize_season_value(explicit_season, "season")
++    if explicit_norm is not None:
++        candidates.append(("explicit", explicit_norm))
++    if isinstance(snapshot, dict):
++        snapshot_season = snapshot.get("season")
++        if snapshot_season not in (None, ""):
++            candidates.append((
++                "snapshot", schedule_model.normalize_season(snapshot_season)))
++        calendar = snapshot.get("scheduleCalendar")
++        if isinstance(calendar, dict) and calendar.get("season") not in (None, ""):
++            candidates.append((
++                "scheduleCalendar",
++                schedule_model.normalize_season(calendar.get("season"))))
++    if candidates:
++        season = candidates[0][1]
++        for source, candidate in candidates[1:]:
++            if candidate != season:
++                raise DecisionEvidenceError(
++                    f"season {source} {candidate!r} does not match "
++                    f"{candidates[0][0]} season {season!r}",
++                    code="SEASON_MISMATCH",
++                )
++        return season, candidates[0][0]
++    for game_input in game_inputs or []:
++        for key in ("tipoff", "date"):
++            raw = game_input.get(key)
++            if raw in (None, ""):
++                continue
++            try:
++                candidate = schedule_model.season_for_timestamp(raw)
++            except (TypeError, ValueError):
++                candidate = None
++            if candidate:
++                return str(candidate), f"derived_from_game_{key}"
++    try:
++        candidate = schedule_model.season_for_timestamp(decision_dt.isoformat())
++    except (TypeError, ValueError):
++        candidate = None
++    return (str(candidate) if candidate else None), "derived_from_decision_at"
++
++
++def _build_canonical_identity(*, league, roster, player, week, ids, snapshot,
++                              game_inputs, decision_dt, scoring_version,
++                              model_version, weights, explicit_season=None,
++                              explicit_matchup_id=None):
++    season, season_source = _canonical_season(
++        snapshot, game_inputs, decision_dt, explicit_season)
++    if explicit_matchup_id not in (None, ""):
++        matchup_id = _text_id(explicit_matchup_id, "matchupId")
++        matchup_source = "explicit_input"
++    else:
++        matchup_id = f"{league}:{season or 'unknown'}:{week}"
++        matchup_source = "derived_league_season_week"
++    normalized_weights = {str(key): float(value) for key, value in weights.items()}
++    weights_hash = _sha256_canonical(normalized_weights)
++    sorted_games = sorted(str(game_id) for game_id in ids)
++    # Canonical identity follows the corrective contract: league, roster,
++    # season, matchup, player and game.  Model/scoring configuration is kept
++    # alongside, not folded into the canonical group key, so repeated or
++    # revised decisions for the same underlying player-week/game still resolve
++    # to one deterministic representative under the frozen selection rule.
++    group_payload = {
++        "leagueId": league,
++        "rosterId": roster,
++        "season": season,
++        "matchupId": matchup_id,
++        "matchupWeek": week,
++        "playerId": player,
++    }
++    event_payload = {
++        "leagueId": league,
++        "season": season,
++        "matchupId": matchup_id,
++        "matchupWeek": week,
++        "playerId": player,
++    }
++    group_key = "li_pw_" + _sha256_canonical(group_payload)[:24]
++    event_key = "li_ev_" + _sha256_canonical(event_payload)[:24]
++    player_game_keys = {
++        game_id: "li_pg_" + _sha256_canonical(
++            {**group_payload, "gameId": game_id})[:24]
++        for game_id in sorted_games
++    }
++    event_game_keys = {
++        game_id: "li_eg_" + _sha256_canonical(
++            {**event_payload, "gameId": game_id})[:24]
++        for game_id in sorted_games
++    }
++    scoring_config = {
++        "scoringVersion": scoring_version,
++        "modelVersion": model_version,
++        "scoringWeightsHash": weights_hash,
++    }
++    scoring_config_key = "li_sc_" + _sha256_canonical(scoring_config)[:24]
++    identity = {
++        "identityVersion": CANONICAL_IDENTITY_VERSION,
++        "leagueId": league,
++        "rosterId": roster,
++        "season": season,
++        "seasonSource": season_source,
++        "matchupId": matchup_id,
++        "matchupSource": matchup_source,
++        "matchupWeek": week,
++        "playerId": player,
++        "gameIds": sorted_games,
++        "gameKeys": [
++            {"gameId": game_id, "playerGameKey": player_game_keys[game_id],
++             "eventGameKey": event_game_keys[game_id]}
++            for game_id in sorted_games
++        ],
++        "playerWeekKey": group_key,
++        "eventWeekKey": event_key,
++        "playerGameKeys": player_game_keys,
++        "eventGameKeys": event_game_keys,
++        "scoringConfiguration": scoring_config,
++        "scoringConfigurationKey": scoring_config_key,
++    }
++    return identity, group_key
++
++
++def _normalize_case_kind(value):
++    if value is None or value == "":
++        return "decision"
++    if value not in CASE_KINDS:
++        raise DecisionEvidenceError(
++            f"caseKind must be one of: {', '.join(CASE_KINDS)}",
++            code="CASE_KIND_INVALID",
++        )
++    return value
++
++
++def _decision_cutoff(game_inputs, deadline_norm):
++    game_tipoffs = []
++    tipoff_entries = []
++    for game_input in game_inputs or []:
++        game_id = game_input.get("gameId")
++        raw = game_input.get("tipoff")
++        if raw in (None, ""):
++            continue
++        parsed = _safe_parse_ts(raw, f"tipoff for game {game_id}")
++        if parsed is None:
++            continue
++        tipoff_entries.append({"gameId": game_id, "tipoff": parsed.isoformat()})
++        game_tipoffs.append((parsed, game_id))
++    earliest_tipoff = None
++    earliest_game = None
++    if game_tipoffs:
++        earliest_tipoff, earliest_game = min(game_tipoffs, key=lambda item: item[0])
++    deadline_dt = None
++    if deadline_norm is not None:
++        deadline_dt = _parse_ts(deadline_norm, "deadline")
++    candidates = []
++    if deadline_dt is not None:
++        candidates.append((deadline_dt, "deadline"))
++    if earliest_tipoff is not None:
++        candidates.append((earliest_tipoff, "earliest_listed_game_tipoff"))
++    cutoff_dt = None
++    cutoff_basis = None
++    if candidates:
++        cutoff_dt = min(item[0] for item in candidates)
++        parts = sorted(name for when, name in candidates if when == cutoff_dt)
++        cutoff_basis = "+".join(parts)
++    return {
++        "relevantCutoffAt": cutoff_dt.isoformat() if cutoff_dt else None,
++        "relevantCutoffBasis": cutoff_basis,
++        "earliestTipoffAt": earliest_tipoff.isoformat() if earliest_tipoff else None,
++        "earliestTipoffGameId": earliest_game,
++        "deadline": deadline_norm,
++        "gameTipoffs": tipoff_entries,
++        "_cutoffDt": cutoff_dt,
++    }
++
++
++def _require_evidence_text(record, key, *, default=None):
++    raw = record.get(key)
++    if raw in (None, "") and default is not None:
++        raw = default
++    if isinstance(raw, bool) or not isinstance(raw, (str, int)):
++        raise DecisionEvidenceError(
++            f"evidence {key} must be a non-empty string",
++            code="EVIDENCE_RECORD_INVALID")
++    text = str(raw).strip()
++    if not text:
++        raise DecisionEvidenceError(
++            f"evidence {key} must be a non-empty string",
++            code="EVIDENCE_RECORD_INVALID")
++    return text
++
++
++def _require_evidence_timestamp(record, key):
++    try:
++        return _parse_ts(record.get(key), key)
++    except (TypeError, ValueError) as error:
++        raise DecisionEvidenceError(
++            f"evidence {key} must be a timezone-qualified ISO 8601 timestamp",
++            code="EVIDENCE_RECORD_INVALID") from error
++
++
++def _normalize_evidence_record(record):
++    if not isinstance(record, dict):
++        raise DecisionEvidenceError(
++            "evidence record must be a JSON object", code="EVIDENCE_RECORD_INVALID")
++    version = record.get("evidenceVersion") or EVIDENCE_RECORD_VERSION
++    if version != EVIDENCE_RECORD_VERSION:
++        raise DecisionEvidenceError(
++            f"evidenceVersion must be {EVIDENCE_RECORD_VERSION}",
++            code="EVIDENCE_RECORD_INVALID")
++    source = _require_evidence_text(record, "source")
++    if source not in AUTHORITATIVE_EVIDENCE_SOURCES:
++        raise DecisionEvidenceError(
++            f"source {source!r} is not an authoritative evidence source",
++            code="EVIDENCE_SOURCE_NOT_AUTHORITATIVE")
++    if ":" in source:
++        raise DecisionEvidenceError(
++            "source cannot contain ':'", code="EVIDENCE_RECORD_INVALID")
++    source_id = _require_evidence_text(record, "sourceEvidenceId")
++    evidence_type = _require_evidence_text(
++        record, "evidenceType", default="lock_in_decision")
++    observed_dt = _require_evidence_timestamp(record, "observedAt")
++    observed_norm = observed_dt.isoformat()
++    decision_dt = _require_evidence_timestamp(record, "decisionAt")
++    decision_norm = decision_dt.isoformat()
++    if decision_dt > observed_dt:
++        raise DecisionEvidenceError(
++            "evidence observedAt cannot precede decisionAt; a source cannot "
++            "observe a decision before it was made",
++            code="EVIDENCE_OBSERVED_BEFORE_DECISION",
++        )
++    league = _require_evidence_text(record, "leagueId")
++    roster = _require_evidence_text(record, "rosterId")
++    player = _require_evidence_text(record, "playerId")
++    try:
++        week = _positive_week(record.get("week"))
++    except ValueError as error:
++        raise DecisionEvidenceError(
++            "evidence week must be a positive integer",
++            code="EVIDENCE_RECORD_INVALID") from error
++    try:
++        game_ids = sorted(parse_game_ids(record.get("gameIds")))
++    except ValueError as error:
++        raise DecisionEvidenceError(
++            f"evidence gameIds invalid: {error}",
++            code="EVIDENCE_RECORD_INVALID") from error
++    try:
++        score = _finite_score(record.get("scoreToBeat"))
++    except ValueError as error:
++        raise DecisionEvidenceError(
++            "evidence scoreToBeat must be a finite number",
++            code="EVIDENCE_RECORD_INVALID") from error
++    try:
++        action = _normalize_action(record.get("action"))
++    except ValueError as error:
++        raise DecisionEvidenceError(
++            f"evidence action invalid: {error}",
++            code="EVIDENCE_RECORD_INVALID") from error
++    deadline_norm = None
++    if record.get("deadline") is not None:
++        deadline_dt = _require_evidence_timestamp(record, "deadline")
++        deadline_norm = deadline_dt.isoformat()
++        if decision_dt > deadline_dt:
++            raise DecisionEvidenceError(
++                "evidence decisionAt cannot be after deadline",
++                code="EVIDENCE_RECORD_INVALID")
++    try:
++        season = _normalize_season_value(record.get("season"), "season")
++    except ValueError as error:
++        raise DecisionEvidenceError(
++            f"evidence season invalid: {error}",
++            code="EVIDENCE_RECORD_INVALID") from error
++    matchup_id = None
++    if record.get("matchupId") not in (None, ""):
++        matchup_id = _require_evidence_text(record, "matchupId")
++    score_source = None
++    eligibility_source = None
++    if record.get("scoreSource") not in (None, ""):
++        score_source = _validate_source(record.get("scoreSource"), "scoreSource")
++    if record.get("eligibilitySource") not in (None, ""):
++        eligibility_source = _validate_source(
++            record.get("eligibilitySource"), "eligibilitySource")
++    raw_fields = record.get("verifiedFields")
++    if raw_fields is None:
++        raw_fields = ["score", "eligibility"]
++    if not isinstance(raw_fields, (list, tuple)) or not raw_fields:
++        raise DecisionEvidenceError(
++            "verifiedFields must be a non-empty list",
++            code="EVIDENCE_RECORD_INVALID")
++    verified_fields = []
++    for field in raw_fields:
++        if field not in VERIFIED_FIELDS:
++            raise DecisionEvidenceError(
++                f"verifiedFields entry {field!r} must be one of: "
++                f"{', '.join(VERIFIED_FIELDS)}",
++                code="EVIDENCE_RECORD_INVALID")
++        if field not in verified_fields:
++            verified_fields.append(field)
++    detail = record.get("detail")
++    if detail is not None and not isinstance(detail, dict):
++        raise DecisionEvidenceError(
++            "detail must be a JSON object when supplied",
++            code="EVIDENCE_RECORD_INVALID")
++    normalized = {
++        "evidenceVersion": EVIDENCE_RECORD_VERSION,
++        "evidenceType": evidence_type,
++        "source": source,
++        "sourceEvidenceId": source_id,
++        "observedAt": observed_norm,
++        "decisionAt": decision_norm,
++        "leagueId": league,
++        "rosterId": roster,
++        "season": season,
++        "matchupId": matchup_id,
++        "week": week,
++        "playerId": player,
++        "gameIds": game_ids,
++        "scoreToBeat": score,
++        "action": action,
++        "deadline": deadline_norm,
++        "scoreSource": score_source,
++        "eligibilitySource": eligibility_source,
++        "verifiedFields": verified_fields,
++        "detail": detail,
++    }
++    evidence_id = f"{source}:{source_id}"
++    return {
++        **normalized,
++        "evidenceId": evidence_id,
++        "payloadHash": _sha256_canonical(normalized),
++        "verified": True,
++    }
++
++
++def _evidence_record_dict(row):
++    if row is None:
++        return None
++    values = dict(zip(EVIDENCE_RECORD_COLUMNS, row))
++    payload = json.loads(values["payload"])
++    result = {
++        **payload,
++        "evidenceId": values["evidence_id"],
++        "source": values["source"],
++        "sourceEvidenceId": values["source_evidence_id"],
++        "observedAt": values["observed_at"],
++        "importedAt": values["imported_at"],
++        "evidenceType": values["evidence_type"],
++        "payloadHash": values["payload_hash"],
++        "verified": bool(values["verified"]),
++    }
++    return result
++
++
++def _fetch_evidence_record(db, evidence_id):
++    evidence_id = _text_id(evidence_id, "evidenceId")
++    try:
++        row = db.execute(
++            "SELECT " + ",".join(EVIDENCE_RECORD_COLUMNS) +
++            " FROM lock_in_evidence_records WHERE evidence_id=?",
++            (evidence_id,),
++        ).fetchone()
++    except sqlite3.OperationalError:
++        row = None
++    return _evidence_record_dict(row)
++
++
++def import_evidence_batch(db, records, *, now=None):
++    """Import genuinely dated authoritative evidence records idempotently.
++
++    Each record needs an authoritative source, a stable source identifier and
++    its own source observation timestamp.  Local import time is recorded
++    separately and never substitutes for the source observation time.
++    """
++    if isinstance(records, dict):
++        records = [records]
++    if not isinstance(records, (list, tuple)):
++        raise DecisionEvidenceError(
++            "records must be a list of evidence objects",
++            code="EVIDENCE_RECORD_INVALID")
++    imported_at = _now_iso(now)
++    imported_dt = _parse_ts(imported_at, "now")
++    normalized = [_normalize_evidence_record(item) for item in records]
++    for item in normalized:
++        observed_dt = _parse_ts(item["observedAt"], "observedAt")
++        if observed_dt > imported_dt:
++            raise DecisionEvidenceError(
++                f"evidence {item['evidenceId']} observedAt {item['observedAt']} "
++                "is after the local import time; a source cannot observe future "
++                "evidence",
++                code="EVIDENCE_OBSERVED_IN_FUTURE",
++            )
++    seen = {}
++    for item in normalized:
++        key = item["evidenceId"]
++        if key in seen:
++            if (seen[key]["payloadHash"] != item["payloadHash"]
++                    or seen[key]["observedAt"] != item["observedAt"]):
++                raise EvidenceRecordConflict(
++                    f"conflicting duplicate evidenceId {key} in import batch")
++        seen[key] = item
++    results = []
++    inserts = []
++    for item in normalized:
++        existing = _fetch_evidence_record(db, item["evidenceId"])
++        if existing is not None:
++            if (existing["payloadHash"] != item["payloadHash"]
++                    or existing["observedAt"] != item["observedAt"]):
++                raise EvidenceRecordConflict(
++                    f"evidenceId {item['evidenceId']} already exists with "
++                    "different content or observation time; imported evidence "
++                    "is immutable",
++                )
++            results.append({**existing, "idempotentReplay": True})
++            continue
++        payload = {
++            **item,
++        }
++        payload.pop("verified", None)
++        inserts.append((
++            item["evidenceId"], item["source"], item["sourceEvidenceId"],
++            item["observedAt"], imported_at, item["evidenceType"],
++            item["payloadHash"], 1 if item["verified"] else 0,
++            json.dumps(payload, ensure_ascii=False, sort_keys=True,
++                       allow_nan=False),
++        ))
++        results.append({
++            **item,
++            "importedAt": imported_at,
++            "idempotentReplay": False,
++        })
++    if inserts:
++        db.executemany(
++            "INSERT INTO lock_in_evidence_records (" +
++            ",".join(EVIDENCE_RECORD_COLUMNS) + ") VALUES (" +
++            ",".join("?" for _ in EVIDENCE_RECORD_COLUMNS) + ")",
++            inserts,
++        )
++        db.commit()
++    return results
++
++
++def import_evidence(db, record, *, now=None):
++    """Import one authoritative evidence record and return its stored form."""
++    results = import_evidence_batch(db, [record], now=now)
++    return results[0]
++
++
++def list_evidence(db, *, evidence_id=None, source=None):
++    """List imported authoritative evidence records immutably."""
++    clauses = []
++    args = []
++    if evidence_id is not None:
++        clauses.append("evidence_id=?")
++        args.append(_text_id(evidence_id, "evidenceId"))
++    if source is not None:
++        clauses.append("source=?")
++        args.append(_text_id(source, "source"))
++    query = ("SELECT " + ",".join(EVIDENCE_RECORD_COLUMNS) +
++             " FROM lock_in_evidence_records")
++    if clauses:
++        query += " WHERE " + " AND ".join(clauses)
++    query += " ORDER BY observed_at, evidence_id"
++    try:
++        rows = db.execute(query, args).fetchall()
++    except sqlite3.OperationalError:
++        rows = []
++    records = [_evidence_record_dict(row) for row in rows]
++    return {"count": len(records), "evidenceRecords": records}
++
++
++def _validate_evidence_match(record, *, league, roster, player, week, ids,
++                             decision_norm, deadline_norm, score, action,
++                             canonical_identity):
++    def mismatch(message):
++        raise DecisionEvidenceError(
++            f"linked evidence {record['evidenceId']} does not match the "
++            f"decision: {message}",
++            code="EVIDENCE_RECORD_MISMATCH",
++        )
++
++    if record["leagueId"] != league:
++        mismatch("leagueId")
++    if record["rosterId"] != roster:
++        mismatch("rosterId")
++    if record["playerId"] != player:
++        mismatch("playerId")
++    if int(record["week"]) != int(week):
++        mismatch("week")
++    if sorted(record["gameIds"]) != sorted(str(game_id) for game_id in ids):
++        mismatch("gameIds")
++    if record["decisionAt"] != decision_norm:
++        mismatch("decisionAt")
++    if record["deadline"] is not None and record["deadline"] != deadline_norm:
++        mismatch("deadline")
++    if float(record["scoreToBeat"]) != float(score):
++        mismatch("scoreToBeat")
++    if record["action"] != action:
++        mismatch("action")
++    if record["season"] is not None and canonical_identity["season"] is not None:
++        if record["season"] != canonical_identity["season"]:
++            mismatch("season")
++    if record["matchupId"] is not None:
++        if record["matchupId"] != canonical_identity["matchupId"]:
++            mismatch("matchupId")
++
++
++def _source_verification(declared, *, verified, evidence_record,
++                         observed_before_cutoff, field):
++    if verified and evidence_record is not None:
++        status = "verified_authoritative"
++    elif declared == "sleeper_verified":
++        status = "declared_label_only"
++    elif declared in (None, ""):
++        status = "undeclared"
++    else:
++        status = "self_reported"
++    return {
++        "field": field,
++        "declared": declared,
++        "verificationStatus": status,
++        "authoritativeVerified": bool(verified and evidence_record is not None),
++        "sourceLabelOnly": not bool(verified and evidence_record is not None),
++        "verifiedSource": (evidence_record["source"]
++                           if verified and evidence_record is not None else None),
++        "evidenceId": (evidence_record["evidenceId"]
++                       if verified and evidence_record is not None else None),
++        "sourceEvidenceId": (evidence_record["sourceEvidenceId"]
++                             if verified and evidence_record is not None else None),
++        "observedAt": (evidence_record["observedAt"]
++                       if verified and evidence_record is not None else None),
++        "observedBeforeRelevantCutoff": (
++            observed_before_cutoff
++            if verified and evidence_record is not None else None),
++    }
++
++
++def _evidence_summary(evidence):
++    if not isinstance(evidence, dict):
++        return None
++    classification = evidence.get("classification") or {}
++    verification = evidence.get("verification") or {}
++    eligibility = evidence.get("prospectiveEligibility") or {}
++    return {
++        "evidenceVersion": evidence.get("version") or EVIDENCE_VERSION,
++        "evidenceClass": classification.get("evidenceClass"),
++        "timingClass": classification.get("timingClass"),
++        "verificationStatus": verification.get("verificationStatus")
++        or classification.get("verificationClass"),
++        "verificationClass": classification.get("verificationClass"),
++        "authoritativeVerified": bool(verification.get("authoritativeVerified")),
++        "excludedFromEvidence": bool(classification.get("excludedFromEvidence")),
++        "exclusionReason": classification.get("exclusionReason"),
++        "prospectiveEligible": bool(eligibility.get("eligible")),
++        "authoritativeProspectiveEligible": bool(
++            eligibility.get("authoritativeEligible")),
++        "prospectiveBlockers": list(eligibility.get("blockers") or []),
++        "groupKey": evidence.get("groupKey"),
++        "selectionRuleVersion": (evidence.get("selectionRule") or {}).get(
++            "version", SELECTION_RULE_VERSION),
++    }
++
++
++def _evidence_record_summary(record, *, cutoff_dt):
++    if record is None:
++        return None
++    observed_dt = _parse_ts(record["observedAt"], "observedAt")
++    return {
++        "evidenceId": record["evidenceId"],
++        "source": record["source"],
++        "sourceEvidenceId": record["sourceEvidenceId"],
++        "evidenceType": record.get("evidenceType"),
++        "observedAt": record["observedAt"],
++        "importedAt": record.get("importedAt"),
++        "payloadHash": record["payloadHash"],
++        "verified": bool(record.get("verified")),
++        "verifiedFields": list(record.get("verifiedFields") or []),
++        "observedBeforeRelevantCutoff": (
++            observed_dt < cutoff_dt if cutoff_dt is not None else None),
++    }
++
++
++def _build_decision_evidence(*, decision_id, decision_norm, deadline_norm, score,
++                             action, ids, requested_ids, score_source,
++                             eligibility_source, issued_norm, snapshot,
++                             game_inputs, odds, weights, scoring_version,
++                             model_version, schedule_version, recorded_at,
++                             recorded_dt, decision_dt, case_kind, case_label,
++                             evidence_records=None, evidence_record=None,
++                             canonical_identity, group_key, revision_of,
++                             snapshot_selection, attached_at=None, legacy=False):
++    records = []
++    if evidence_records is not None:
++        records.extend(evidence_records)
++    if evidence_record is not None:
++        records.append(evidence_record)
++    # Deduplicate by immutable evidenceId while preserving caller order.
++    seen_ids = set()
++    unique_records = []
++    for record in records:
++        if record["evidenceId"] in seen_ids:
++            continue
++        seen_ids.add(record["evidenceId"])
++        unique_records.append(record)
++    records = unique_records
++
++    timing_info = _decision_cutoff(game_inputs, deadline_norm)
++    cutoff_dt = timing_info.pop("_cutoffDt")
++    claim_time_status = (
++        "consistent" if decision_dt <= recorded_dt else "claimed_after_record")
++    excluded = case_kind in ("fixture", "scheduled_plan")
++    exclusion_reason = case_kind if excluded else None
++    claim_time_exempt = bool(excluded and claim_time_status == "claimed_after_record")
++    recorded_before_cutoff = (
++        recorded_dt < cutoff_dt if cutoff_dt is not None else None)
++    claimed_before_cutoff = (
++        decision_dt < cutoff_dt if cutoff_dt is not None else None)
++    issued_dt = _parse_ts(issued_norm, "forecastIssuedAt")
++    forecast_before_decision = bool(issued_dt <= decision_dt)
++    forecast_before_cutoff = (
++        issued_dt < cutoff_dt if cutoff_dt is not None else None)
++
++    records_by_field = {field: None for field in VERIFIED_FIELDS}
++    verified_fields = set()
++    for record in records:
++        if not record.get("verified"):
++            continue
++        for field in record.get("verifiedFields") or []:
++            if field in VERIFIED_FIELDS:
++                verified_fields.add(field)
++                if records_by_field[field] is None:
++                    records_by_field[field] = record
++    observed_before_cutoff = None
++    if records:
++        observations = [
++            _parse_ts(record["observedAt"], "observedAt") for record in records]
++        if cutoff_dt is not None:
++            observed_before_cutoff = all(
++                observed_dt < cutoff_dt for observed_dt in observations)
++        else:
++            observed_before_cutoff = None
++    score_verified = "score" in verified_fields
++    eligibility_verified = "eligibility" in verified_fields
++    action_verified = "action" in verified_fields
++    decision_time_verified = "decisionTime" in verified_fields
++    deadline_verified = "deadline" in verified_fields
++    games_verified = "games" in verified_fields
++    full_authoritative = bool(
++        records and score_verified and eligibility_verified and not excluded)
++    if legacy:
++        evidence_class = "legacy_unverified"
++    elif excluded:
++        evidence_class = (
++            "excluded_fixture" if case_kind == "fixture"
++            else "excluded_scheduled_plan")
++    elif full_authoritative and observed_before_cutoff:
++        evidence_class = "independently_verified_contemporaneous"
++    elif claim_time_status == "consistent" and recorded_before_cutoff:
++        evidence_class = "contemporaneous_local"
++    elif full_authoritative:
++        evidence_class = "independently_verified_retrospective"
++    else:
++        evidence_class = "retrospective_local"
++
++    if evidence_class in ("contemporaneous_local",
++                          "independently_verified_contemporaneous"):
++        timing_class = "contemporaneous"
++    elif evidence_class in ("retrospective_local",
++                            "independently_verified_retrospective"):
++        timing_class = "retrospective"
++    elif evidence_class.startswith("excluded_"):
++        timing_class = "excluded"
++    else:
++        timing_class = "unknown_legacy"
++
++    if legacy:
++        verification_status = "legacy_unverified"
++        verification_class = "legacy_unverified"
++    elif excluded:
++        verification_status = "excluded"
++        verification_class = "excluded"
++    elif full_authoritative:
++        verification_status = "independently_verified"
++        verification_class = "independently_verified"
++    elif records:
++        verification_status = "partially_verified_authoritative"
++        verification_class = "self_reported"
++    else:
++        verification_status = "self_reported_unverified"
++        verification_class = "self_reported"
++    authoritative_verified = bool(full_authoritative and not legacy)
++
++    evidence_summaries = [
++        _evidence_record_summary(record, cutoff_dt=cutoff_dt)
++        for record in records
++    ]
++    evidence_summary = evidence_summaries[0] if evidence_summaries else None
++
++    forecast_ids = [
++        {"gameId": entry.get("gameId"), "forecastId": entry.get("forecastId")}
++        for entry in game_inputs
++    ]
++    complete_forecast_ids = bool(forecast_ids) and all(
++        entry.get("forecastId") not in (None, "") for entry in forecast_ids)
++    selected_ids = list(odds.get("selectedGameIds") or [])
++    missing_forecast_ids = list(odds.get("missingGameIds") or [])
++
++    def field_check(field):
++        record = records_by_field.get(field)
++        observed_before = None
++        if record is not None and cutoff_dt is not None:
++            observed_before = (
++                _parse_ts(record["observedAt"], "observedAt") < cutoff_dt)
++        return record, observed_before
++
++    score_record, score_observed = field_check("score")
++    eligibility_record, eligibility_observed = field_check("eligibility")
++    action_record, action_observed = field_check("action")
++    decision_time_record, decision_time_observed = field_check("decisionTime")
++    deadline_record, deadline_observed = field_check("deadline")
++    games_record, games_observed = field_check("games")
++    component_verification = {
++        "score": _source_verification(
++            score_source, verified=score_verified,
++            evidence_record=score_record,
++            observed_before_cutoff=score_observed, field="score"),
++        "eligibility": _source_verification(
++            eligibility_source, verified=eligibility_verified,
++            evidence_record=eligibility_record,
++            observed_before_cutoff=eligibility_observed, field="eligibility"),
++        "action": _source_verification(
++            action, verified=action_verified,
++            evidence_record=action_record,
++            observed_before_cutoff=action_observed, field="action"),
++        "decisionTime": {
++            "field": "decisionTime",
++            "claimed": decision_norm,
++            "verificationStatus": (
++                "verified_authoritative" if decision_time_verified
++                else "self_reported"),
++            "authoritativeVerified": bool(decision_time_verified),
++            "sourceLabelOnly": not bool(decision_time_verified),
++            "verifiedSource": (decision_time_record["source"]
++                               if decision_time_verified and decision_time_record else None),
++            "evidenceId": (decision_time_record["evidenceId"]
++                           if decision_time_verified and decision_time_record else None),
++            "observedAt": (decision_time_record["observedAt"]
++                           if decision_time_verified and decision_time_record else None),
++            "observedBeforeRelevantCutoff": (
++                decision_time_observed if decision_time_verified else None),
++        },
++        "deadline": _source_verification(
++            deadline_norm, verified=deadline_verified and deadline_norm is not None,
++            evidence_record=deadline_record,
++            observed_before_cutoff=deadline_observed, field="deadline"),
++        "games": _source_verification(
++            ",".join(sorted(ids)), verified=games_verified,
++            evidence_record=games_record,
++            observed_before_cutoff=games_observed, field="games"),
++    }
++
++    blockers = []
++    advisories = []
++    if legacy:
++        blockers.append("LEGACY_UNVERIFIED_EVIDENCE")
++    if excluded:
++        blockers.append(
++            "EXCLUDED_FIXTURE" if case_kind == "fixture"
++            else "EXCLUDED_SCHEDULED_PLAN")
++    if claim_time_status != "consistent" and not claim_time_exempt:
++        blockers.append("CLAIMED_DECISION_AFTER_ACTUAL_RECORD")
++    if not legacy and not excluded and timing_class != "contemporaneous":
++        blockers.append("NOT_CONTEMPORANEOUS")
++        if recorded_before_cutoff is False:
++            blockers.append("RECORDED_AT_OR_AFTER_RELEVANT_CUTOFF")
++        if records and observed_before_cutoff is False:
++            blockers.append("EVIDENCE_OBSERVED_AT_OR_AFTER_RELEVANT_CUTOFF")
++    if cutoff_dt is None:
++        blockers.append("MISSING_RELEVANT_CUTOFF")
++    if claimed_before_cutoff is False and not excluded and not legacy:
++        blockers.append("CLAIMED_AT_OR_AFTER_RELEVANT_CUTOFF")
++    if action == "unknown":
++        blockers.append("ACTION_UNDECLARED")
++    if not complete_forecast_ids:
++        blockers.append("MISSING_PRE_TIP_FORECAST_ID")
++    if not forecast_before_decision:
++        blockers.append("FORECAST_ISSUED_AFTER_DECISION")
++    if forecast_before_cutoff is False:
++        blockers.append("FORECAST_ISSUED_AT_OR_AFTER_RELEVANT_CUTOFF")
++    if not selected_ids:
++        advisories.append("NO_SELECTED_GAMES")
++    if not authoritative_verified and not legacy and not excluded:
++        advisories.append(
++            "SOURCES_SELF_REPORTED_UNVERIFIED"
++            if not records else "PARTIAL_AUTHORITATIVE_VERIFICATION")
++    if evidence_class == "contemporaneous_local":
++        advisories.append("TIMESTAMPS_LOCAL_SELF_REPORTED")
++    if (records and observed_before_cutoff is False
++            and evidence_class == "contemporaneous_local"):
++        advisories.append("AUTHORITATIVE_EVIDENCE_OBSERVED_AFTER_CUTOFF")
++    prospective_eligible = bool(
++        not blockers and not legacy and not excluded and action != "unknown")
++    authoritative_prospective_eligible = bool(
++        prospective_eligible and authoritative_verified)
++    prospective_eligibility = {
++        "version": PROSPECTIVE_ELIGIBILITY_VERSION,
++        "eligible": prospective_eligible,
++        "authoritativeEligible": authoritative_prospective_eligible,
++        "requiresAuthoritativeVerification": True,
++        "evidenceClass": evidence_class,
++        "blockers": blockers,
++        "advisories": advisories,
++        "requires": {
++            "notExcluded": not excluded,
++            "claimBeforeOrAtRecord": claim_time_status == "consistent",
++            "contemporaneousEvidence": timing_class == "contemporaneous",
++            "authoritativeVerification": authoritative_verified,
++            "recordedBeforeRelevantCutoff": recorded_before_cutoff,
++            "evidenceObservedBeforeRelevantCutoff": observed_before_cutoff,
++            "forecastIssuedBeforeDecision": forecast_before_decision,
++            "forecastBeforeRelevantCutoff": forecast_before_cutoff,
++            "actionDeclared": action != "unknown",
++            "completeForecastIds": complete_forecast_ids,
++            "gradingCoverage": {
++                "eligibleGameCount": len(ids),
++                "selectedGameCount": len(selected_ids),
++                "missingForecastGameIds": missing_forecast_ids,
++            },
++        },
++        "note": (
++            "A18c owns authoritative prospective sample gates; this immutable "
++            "recording classification keeps self-reported, contemporaneous, "
++            "independently verified, retrospective and excluded cases separate."
++        ),
++    }
++
++    metadata = {
++        "scoreSource": score_source,
++        "eligibilitySource": eligibility_source,
++        "forecastIssuedAt": issued_norm,
++        "forecastIds": forecast_ids,
++        "scheduleVersion": schedule_version,
++        "modelVersion": model_version,
++        "scoringVersion": scoring_version,
++        "scoringWeightsHash": canonical_identity["scoringConfiguration"][
++            "scoringWeightsHash"],
++    }
++    selection_meta = {
++        "version": SELECTION_RULE_VERSION,
++        "rule": SELECTION_RULE,
++        "groupKey": group_key,
++        "groupBasis": "league_roster_season_matchup_player",
++        "sortKeys": ["decisionAt", "recordedAt", "decisionId"],
++        "excludedClasses": ["excluded_fixture", "excluded_scheduled_plan"],
++        "frozen": True,
++    }
++    actual_record = {
++        "recordedAt": recorded_at,
++        "evidenceAttachedAt": attached_at or recorded_at,
++        "clock": "local_system_utc",
++        "caseKind": case_kind,
++        "caseLabel": case_label,
++        "excludedFromEvidence": excluded,
++        "exclusionReason": exclusion_reason,
++    }
++    timing = {
++        **timing_info,
++        "forecastIssuedAt": issued_norm,
++        "claimedDecisionAt": decision_norm,
++        "actualRecordedAt": recorded_at,
++        "claimTimeStatus": claim_time_status,
++        "claimTimeExempt": claim_time_exempt,
++        "recordedBeforeRelevantCutoff": recorded_before_cutoff,
++        "claimedBeforeRelevantCutoff": claimed_before_cutoff,
++        "forecastBeforeDecision": forecast_before_decision,
++        "forecastBeforeRelevantCutoff": forecast_before_cutoff,
++        "evidenceObservedBeforeRelevantCutoff": observed_before_cutoff,
++    }
++    odds_games = {entry["gameId"]: entry for entry in (odds.get("games") or [])}
++    selected_set = set(selected_ids)
++    game_evidence = []
++    for game_input in game_inputs:
++        game_id = str(game_input.get("gameId"))
++        odds_entry = odds_games.get(game_id, {})
++        game_evidence.append({
++            "gameId": game_id,
++            "canonicalPlayerGameKey": canonical_identity["playerGameKeys"].get(game_id),
++            "canonicalEventGameKey": canonical_identity.get("eventGameKeys", {}).get(game_id),
++            "forecastId": game_input.get("forecastId"),
++            "forecastBasis": game_input.get("forecastBasis"),
++            "week": game_input.get("week"),
++            "date": game_input.get("date"),
++            "tipoff": game_input.get("tipoff"),
++            "selectedForOdds": game_id in selected_set,
++            "pBeatsScoreIfPlays": odds_entry.get("pBeatsScoreIfPlays"),
++        })
++    evidence = {
++        "version": EVIDENCE_VERSION,
++        "decisionId": decision_id,
++        "recordedBy": "local_record" if not legacy else "legacy_read_only",
++        "evidenceAttachedAt": attached_at or recorded_at,
++        "canonicalIdentity": canonical_identity,
++        "groupKey": group_key,
++        "selectionRule": selection_meta,
++        "selection": {
++            "groupKey": group_key,
++            "decisionAt": decision_norm,
++            "recordedAt": recorded_at,
++            "decisionId": decision_id,
++            "revisionOf": revision_of,
++            "sortKey": [decision_norm, recorded_at, decision_id],
++            "frozen": True,
++        },
++        "claimed": {
++            "decisionAt": decision_norm,
++            "deadline": deadline_norm,
++            "scoreToBeat": score,
++            "action": action,
++            "eligibleGameIds": list(ids),
++            "requestedGameIds": list(requested_ids),
++            "canonicalGameIds": list(canonical_identity["gameIds"]),
++            "selectedGameIds": selected_ids,
++            "missingForecastGameIds": missing_forecast_ids,
++            "comparisonScope": SCOPE,
++            "rule": RULE,
++            "tieRule": TIE_RULE,
++            "scoreSource": score_source,
++            "eligibilitySource": eligibility_source,
++            "forecastIssuedAt": issued_norm,
++            "forecastIds": forecast_ids,
++            **{key: value for key, value in metadata.items()
++               if key not in {"forecastIds", "forecastIssuedAt",
++                              "scoreSource", "eligibilitySource"}},
++        },
++        "forecast": {
++            "snapshotIssuedAt": issued_norm,
++            "snapshotSelection": snapshot_selection,
++            "forecastIds": forecast_ids,
++            "allGamesHaveForecastId": complete_forecast_ids,
++            "forecastBasis": [
++                {"gameId": entry.get("gameId"),
++                 "forecastBasis": entry.get("forecastBasis")}
++                for entry in game_inputs
++            ],
++            "scheduleVersion": schedule_version,
++            "modelVersion": model_version,
++            "scoringVersion": scoring_version,
++            "scoringWeightsHash": canonical_identity["scoringConfiguration"][
++            "scoringWeightsHash"],
++        },
++        "actualRecord": actual_record,
++        "timing": timing,
++        "sources": component_verification,
++        "evidenceRecord": evidence_summary,
++        "evidenceRecords": evidence_summaries,
++        "evidenceRecordIds": [record["evidenceId"] for record in records],
++        "verification": {
++            "verificationStatus": verification_status,
++            "verificationClass": verification_class,
++            "authoritativeVerified": authoritative_verified,
++            "scoreVerified": bool(score_verified and not excluded),
++            "eligibilityVerified": bool(eligibility_verified and not excluded),
++            "actionVerified": bool(action_verified and not excluded),
++            "decisionTimeVerified": bool(decision_time_verified and not excluded),
++            "deadlineVerified": bool(deadline_verified and not excluded),
++            "gamesVerified": bool(games_verified and not excluded),
++            "verifiedFields": sorted(verified_fields),
++            "sourceLabelOnly": not authoritative_verified,
++            "observedBeforeRelevantCutoff": observed_before_cutoff,
++            "verificationBasis": (
++                "legacy_record_without_evidence" if legacy
++                else "excluded_case" if excluded
++                else "imported_authoritative_evidence" if records
++                else "local_record_self_reported"),
++        },
++        "classification": {
++            "evidenceClass": evidence_class,
++            "timingClass": timing_class,
++            "verificationClass": verification_class,
++            "excludedFromEvidence": excluded,
++            "exclusionReason": exclusion_reason,
++        },
++        "prospectiveEligibility": prospective_eligibility,
++        "gameEvidence": game_evidence,
++    }
++    if legacy:
++        evidence["legacy"] = True
++    return {
++        "evidence": evidence,
++        "evidence_class": evidence_class,
++        "verification_status": verification_status,
++        "authoritative_verified": authoritative_verified,
++        "excluded": excluded,
++        "group_key": group_key,
++    }
++
++
++def _next_evidence_revision(db, decision_id):
++    try:
++        row = db.execute(
++            "SELECT COALESCE(MAX(evidence_revision), 0) "
++            "FROM lock_in_decision_evidence WHERE decision_id=?",
++            (str(decision_id),),
++        ).fetchone()
++    except sqlite3.OperationalError:
++        return 1
++    return int(row[0]) + 1 if row else 1
++
++
++def _insert_decision_evidence(db, decision_id, built, persisted_at):
++    evidence = built["evidence"]
++    revision = _next_evidence_revision(db, decision_id)
++    db.execute(
++        "INSERT INTO lock_in_decision_evidence (" +
++        ",".join(EVIDENCE_COLUMNS) + ") VALUES (" +
++        ",".join("?" for _ in EVIDENCE_COLUMNS) + ")",
++        (
++            decision_id,
++            revision,
++            evidence["version"],
++            built["evidence_class"],
++            built["verification_status"],
++            1 if built["authoritative_verified"] else 0,
++            1 if built["excluded"] else 0,
++            built["group_key"],
++            evidence["selectionRule"]["version"],
++            json.dumps(evidence["canonicalIdentity"], ensure_ascii=False,
++                       sort_keys=True, allow_nan=False),
++            json.dumps(evidence, ensure_ascii=False, sort_keys=True,
++                       allow_nan=False),
++            persisted_at,
++        ),
++    )
++    return revision
++
++
++def _fetch_decision_evidence(db, decision_id):
++    try:
++        row = db.execute(
++            "SELECT " + ",".join(EVIDENCE_COLUMNS) +
++            " FROM lock_in_decision_evidence WHERE decision_id=? "
++            "ORDER BY evidence_revision DESC LIMIT 1",
++            (str(decision_id),),
++        ).fetchone()
++    except sqlite3.OperationalError:
++        row = None
++    if row is None:
++        return None
++    values = dict(zip(EVIDENCE_COLUMNS, row))
++    payload = json.loads(values["payload"])
++    payload = {
++        **payload,
++        "persisted": True,
++        "persistedRevision": values["evidence_revision"],
++        "persistedAt": values["recorded_at"],
++    }
++    return payload
++
++
++def _fetch_decision_evidence_history(db, decision_id):
++    try:
++        rows = db.execute(
++            "SELECT " + ",".join(EVIDENCE_COLUMNS) +
++            " FROM lock_in_decision_evidence WHERE decision_id=? "
++            "ORDER BY evidence_revision",
++            (str(decision_id),),
++        ).fetchall()
++    except sqlite3.OperationalError:
++        rows = []
++    history = []
++    for row in rows:
++        values = dict(zip(EVIDENCE_COLUMNS, row))
++        payload = json.loads(values["payload"])
++        history.append({
++            "evidenceRevision": values["evidence_revision"],
++            "persistedAt": values["recorded_at"],
++            "evidenceClass": values["evidence_class"],
++            "verificationStatus": values["verification_status"],
++            "authoritativeVerified": bool(values["authoritative_verified"]),
++            "evidenceRecordIds": payload.get("evidenceRecordIds") or [],
++            "evidence": payload,
++        })
++    return history
++
++
++def _legacy_decision_evidence(decision):
++    """Build explicit read-only legacy evidence without fabricating times."""
++    from . import schedule as schedule_model
++
++    league = str(decision["leagueId"])
++    roster = str(decision["rosterId"])
++    player = str(decision["playerId"])
++    week = int(decision["week"])
++    ids = [str(game_id) for game_id in decision.get("gameIds") or []]
++    game_inputs = list(decision.get("gameInputs") or [])
++    for game_id in ids:
++        if not any(str(item.get("gameId")) == game_id for item in game_inputs):
++            game_inputs.append({"gameId": game_id})
++    decision_dt = _parse_ts(decision["decisionAt"], "decisionAt")
++    recorded_dt = _parse_ts(decision["recordedAt"], "recordedAt")
++    issued_norm = decision["forecastIssuedAt"]
++    snapshot = {
++        "season": None,
++        "scoringVersion": decision.get("scoringVersion"),
++    }
++    try:
++        identity, group_key = _build_canonical_identity(
++            league=league, roster=roster, player=player, week=week, ids=ids,
++            snapshot=snapshot, game_inputs=game_inputs, decision_dt=decision_dt,
++            scoring_version=decision["scoringVersion"],
++            model_version=decision.get("modelVersion"),
++            weights=decision.get("scoringWeights") or {},
++        )
++    except (ValueError, DecisionEvidenceError):
++        season = schedule_model.season_for_timestamp(decision_dt.isoformat())
++        weights_hash = _sha256_canonical(
++            {str(k): float(v) for k, v in (decision.get("scoringWeights") or {}).items()})
++        season_text = str(season) if season else None
++        matchup_id = f"{league}:{season or 'unknown'}:{week}"
++        group_payload = {
++            "leagueId": league, "rosterId": roster,
++            "season": season_text, "matchupId": matchup_id,
++            "matchupWeek": week, "playerId": player,
++        }
++        event_payload = {
++            "leagueId": league, "season": season_text,
++            "matchupId": matchup_id, "matchupWeek": week, "playerId": player,
++        }
++        group_key = "li_pw_" + _sha256_canonical(group_payload)[:24]
++        event_key = "li_ev_" + _sha256_canonical(event_payload)[:24]
++        sorted_ids = sorted(ids)
++        player_game_keys = {
++            gid: "li_pg_" + _sha256_canonical(
++                {**group_payload, "gameId": gid})[:24]
++            for gid in sorted_ids
++        }
++        event_game_keys = {
++            gid: "li_eg_" + _sha256_canonical(
++                {**event_payload, "gameId": gid})[:24]
++            for gid in sorted_ids
++        }
++        scoring_config = {
++            "scoringVersion": decision["scoringVersion"],
++            "modelVersion": decision.get("modelVersion"),
++            "scoringWeightsHash": weights_hash,
++        }
++        identity = {
++            "identityVersion": CANONICAL_IDENTITY_VERSION,
++            "leagueId": league, "rosterId": roster,
++            "season": season_text,
++            "seasonSource": "derived_from_decision_at",
++            "matchupId": matchup_id,
++            "matchupSource": "derived_league_season_week",
++            "matchupWeek": week, "playerId": player,
++            "gameIds": sorted_ids,
++            "gameKeys": [
++                {"gameId": gid, "playerGameKey": player_game_keys[gid],
++                 "eventGameKey": event_game_keys[gid]}
++                for gid in sorted_ids
++            ],
++            "playerWeekKey": group_key,
++            "eventWeekKey": event_key,
++            "playerGameKeys": player_game_keys,
++            "eventGameKeys": event_game_keys,
++            "scoringConfiguration": scoring_config,
++            "scoringConfigurationKey": "li_sc_" + _sha256_canonical(
++                scoring_config)[:24],
++        }
++    odds = decision.get("odds") or {}
++    built = _build_decision_evidence(
++        decision_id=decision["decisionId"], decision_norm=decision_dt.isoformat(),
++        deadline_norm=decision.get("deadline"), score=decision["scoreToBeat"],
++        action=decision.get("action") or "unknown", ids=ids,
++        requested_ids=list(ids),
++        score_source=decision.get("scoreSource") or "user_entered",
++        eligibility_source=decision.get("eligibilitySource") or "user_entered",
++        issued_norm=issued_norm, snapshot=snapshot, game_inputs=game_inputs,
++        odds=odds, weights=decision.get("scoringWeights") or {},
++        scoring_version=decision["scoringVersion"],
++        model_version=decision.get("modelVersion"),
++        schedule_version=decision.get("scheduleVersion"),
++        recorded_at=decision["recordedAt"], recorded_dt=recorded_dt,
++        decision_dt=decision_dt, case_kind="legacy_decision",
++        case_label=None, evidence_record=None, canonical_identity=identity,
++        group_key=group_key, revision_of=None,
++        snapshot_selection={"mode": "legacy_record"}, legacy=True,
++    )
++    evidence = built["evidence"]
++    evidence.pop("persisted", None)
++    evidence["legacy"] = True
++    return evidence
++
++
++def decision_selection_sort_key(decision):
++    """Frozen sort key for repeated/revised decisions in a canonical group.
++
++    Excluded fixture/scheduled-plan records sort last and are never selected
++    as representative evidence.  Remaining records use the immutable claimed
++    decision time, then the actual local record time, then decision ID.
++    """
++    evidence = decision.get("evidence") or _legacy_decision_evidence(decision)
++    classification = evidence.get("classification") or {}
++    selection = evidence.get("selection") or {}
++    excluded = bool(classification.get("excludedFromEvidence"))
++    return (
++        1 if excluded else 0,
++        str(selection.get("decisionAt") or decision.get("decisionAt") or ""),
++        str(selection.get("recordedAt") or decision.get("recordedAt") or ""),
++        str(decision.get("decisionId") or ""),
++    )
++
++
++def decision_group_key(decision):
++    """Return the canonical player-week group key for a recorded decision."""
++    evidence = decision.get("evidence")
++    if not isinstance(evidence, dict):
++        evidence = _legacy_decision_evidence(decision)
++    group_key = evidence.get("groupKey")
++    if not group_key:
++        identity = evidence.get("canonicalIdentity") or {}
++        group_key = identity.get("playerWeekKey")
++    return group_key
++
++
++def decision_groups(decisions):
++    """Group decisions by canonical player-week identity under the frozen rule.
++
++    The rule is deterministic and input-order independent.  Within each group
++    the first item from :func:`decision_selection_sort_key` is the
++    representative; all remaining items are retained as duplicate revisions
++    and excluded fixture/scheduled-plan rows sort last.
++    """
++    groups = {}
++    for decision in decisions:
++        key = decision_group_key(decision)
++        if key is None:
++            key = "li_pw_unknown:" + str(decision.get("decisionId"))
++        groups.setdefault(key, []).append(decision)
++    result = []
++    for key in sorted(groups):
++        items = sorted(groups[key], key=decision_selection_sort_key)
++        representative = items[0]
++        result.append({
++            "groupKey": key,
++            "representativeDecisionId": representative.get("decisionId"),
++            "decisions": [
++                {
++                    "decisionId": item.get("decisionId"),
++                    "sortKey": list(decision_selection_sort_key(item)),
++                    "evidenceClass": (
++                        (item.get("evidence") or {}).get("classification") or {}
++                    ).get("evidenceClass"),
++                    "excludedFromEvidence": bool(
++                        ((item.get("evidence") or {}).get("classification") or {})
++                        .get("excludedFromEvidence")),
++                }
++                for item in items
++            ],
++            "duplicateDecisionIds": [
++                item.get("decisionId") for item in items[1:]
++            ],
++        })
++    return result
++
++
++def select_representative_decisions(decisions):
++    """Return one deterministically selected decision per canonical group.
++
++    Excluded fixture/scheduled-plan rows remain visible in
++    :func:`decision_groups` and in raw listings but are not chosen when a
++    non-excluded decision exists for the same group.
++    """
++    representatives = []
++    for group in decision_groups(decisions):
++        rep_id = group["representativeDecisionId"]
++        representative = next(
++            item for item in decisions if item.get("decisionId") == rep_id)
++        representatives.append(representative)
++    representatives.sort(key=decision_selection_sort_key)
++    return representatives
++
++
++def decision_selection_report(decisions):
++    """Summarize canonical deduplication and frozen selection for callers."""
++    groups = decision_groups(decisions)
++    duplicates = []
++    for group in groups:
++        rep_id = group["representativeDecisionId"]
++        for duplicate_id in group["duplicateDecisionIds"]:
++            duplicates.append({
++                "groupKey": group["groupKey"],
++                "decisionId": duplicate_id,
++                "selectedDecisionId": rep_id,
++                "reason": "duplicate_player_week_decision",
++            })
++    return {
++        "selectionRule": {
++            "version": SELECTION_RULE_VERSION,
++            "rule": SELECTION_RULE,
++            "groupBasis": "league_roster_season_matchup_player",
++            "sortKeys": ["decisionAt", "recordedAt", "decisionId"],
++            "excludedClasses": ["excluded_fixture", "excluded_scheduled_plan"],
++            "frozen": True,
++        },
++        "totalDecisions": len(decisions),
++        "distinctGroups": len(groups),
++        "duplicateDecisionCount": len(duplicates),
++        "groups": groups,
++        "duplicates": duplicates,
++    }
++
++
++# ---------------------------------------------------------------------------
+ # Snapshot revision selection and immutable decision storage
+ 
+ 
+@@ -458,7 +1865,7 @@
+     }
+ 
+ 
+-def _fetch_decision(db, decision_id):
++def _fetch_decision_raw(db, decision_id):
+     row = db.execute(
+         "SELECT " + ",".join(DECISION_COLUMNS) + " FROM lock_in_decisions WHERE decision_id=?",
+         (str(decision_id),),
+@@ -466,16 +1873,138 @@
+     return _decision_dict(row)
+ 
+ 
++def _decision_with_evidence(db, decision):
++    if decision is None:
++        return None
++    raw = dict(decision)
++    persisted = _fetch_decision_evidence(db, raw["decisionId"])
++    history = _fetch_decision_evidence_history(db, raw["decisionId"])
++    if persisted is not None:
++        evidence = persisted
++    else:
++        evidence = _legacy_decision_evidence(raw)
++        evidence = {**evidence, "persisted": False, "legacy": True}
++    summary = _evidence_summary(evidence)
++    timing_class = summary.get("timingClass")
++    history_summary = [
++        {key: value for key, value in item.items() if key != "evidence"}
++        for item in history
++    ]
++    return {
++        **raw,
++        "evidence": evidence,
++        "evidenceVersion": summary.get("evidenceVersion"),
++        "evidenceClass": summary.get("evidenceClass"),
++        "timingClass": timing_class,
++        "retrospective": timing_class == "retrospective",
++        "contemporaneous": timing_class == "contemporaneous",
++        "selfReported": summary.get("verificationClass") == "self_reported",
++        "verificationStatus": summary.get("verificationStatus"),
++        "verificationClass": summary.get("verificationClass"),
++        "authoritativeVerified": summary.get("authoritativeVerified"),
++        "excludedFromEvidence": summary.get("excludedFromEvidence"),
++        "exclusionReason": summary.get("exclusionReason"),
++        "prospectiveEligible": summary.get("prospectiveEligible"),
++        "authoritativeProspectiveEligible": bool(
++            (evidence.get("prospectiveEligibility") or {}).get(
++                "authoritativeEligible")),
++        "prospectiveBlockers": summary.get("prospectiveBlockers") or [],
++        "groupKey": summary.get("groupKey"),
++        "selectionRuleVersion": summary.get("selectionRuleVersion"),
++        "evidenceRecordIds": list(evidence.get("evidenceRecordIds") or []),
++        "evidencePersisted": bool(evidence.get("persisted")),
++        "evidenceRevision": evidence.get("persistedRevision"),
++        "evidenceRevisionCount": len(history),
++        "evidenceHistory": history_summary,
++    }
++
++
++def _fetch_decision(db, decision_id):
++    return _decision_with_evidence(db, _fetch_decision_raw(db, decision_id))
++
++
++def _normalize_evidence_ids(*, evidence_id=None, evidence_ids=None):
++    raw = []
++    if evidence_id not in (None, ""):
++        if isinstance(evidence_id, (list, tuple)):
++            raw.extend(evidence_id)
++        else:
++            raw.append(evidence_id)
++    if evidence_ids is not None:
++        if isinstance(evidence_ids, str):
++            raw.append(evidence_ids)
++        elif isinstance(evidence_ids, (list, tuple)):
++            raw.extend(evidence_ids)
++        else:
++            raise DecisionEvidenceError(
++                "evidenceIds must be a list of stable evidence IDs",
++                code="EVIDENCE_ID_INVALID")
++    result = []
++    for item in raw:
++        text = _text_id(item, "evidenceId")
++        if text not in result:
++            result.append(text)
++    return result
++
++
++def _load_linked_evidence(db, evidence_ids):
++    records = []
++    for evidence_id in evidence_ids:
++        record = _fetch_evidence_record(db, evidence_id)
++        if record is None:
++            raise EvidenceRecordNotFound(
++                f"Imported authoritative evidence record not found: {evidence_id}")
++        records.append(record)
++    return records
++
++
+ def record(db, *, league, roster, player, week, decision_at, score_to_beat, game_ids,
+            deadline=None, forecast_issued_at=None, action=None,
+-           score_source="user_entered", eligibility_source="user_entered", now=None):
+-    """Record one immutable Lock-In decision linked to an exact saved revision."""
++           score_source="user_entered", eligibility_source="user_entered", now=None,
++           season=None, matchup_id=None, case_kind=None, case_label=None,
++           evidence_id=None, evidence_ids=None, revision_of=None):
++    """Record one immutable Lock-In decision linked to an exact saved revision.
++
++    The claimed decision time, actual local record time, forecast identity,
++    score, action, eligible games, declared source labels and authoritative
++    verification evidence are persisted independently.  A past decision is
++    accepted as retrospective/self-reported evidence; a claimed decision time
++    after the actual local record time is rejected unless the caller records an
++    explicitly labelled, excluded ``fixture`` or ``scheduled_plan`` case.
++    """
+     league = _text_id(league, "league")
+     roster = _text_id(roster, "roster")
+     player = _text_id(player, "player")
+     week = _positive_week(week)
+     decision_dt = _parse_ts(decision_at, "decisionAt")
+     decision_norm = decision_dt.isoformat()
++    case_kind = _normalize_case_kind(case_kind)
++    if case_label is not None:
++        case_label = _text_id(case_label, "caseLabel")
++    if case_kind in ("fixture", "scheduled_plan") and not case_label:
++        raise DecisionEvidenceError(
++            f"caseKind {case_kind} requires an explicit caseLabel; fixture and "
++            "scheduled planning cases must be separately labelled and excluded",
++            code="CASE_LABEL_REQUIRED",
++        )
++    explicit_season = _normalize_season_value(season, "season")
++    explicit_matchup_id = None
++    if matchup_id not in (None, ""):
++        explicit_matchup_id = _text_id(matchup_id, "matchupId")
++    if revision_of not in (None, ""):
++        revision_of = _text_id(revision_of, "revisionOf")
++    else:
++        revision_of = None
++    recorded_at = _now_iso(now)
++    recorded_dt = _parse_ts(recorded_at, "now")
++    if decision_dt > recorded_dt and case_kind == "decision":
++        raise DecisionEvidenceError(
++            f"decisionAt {decision_norm} is after actual local record time "
++            f"{recorded_at}; retrospective timestamps cannot be later than the "
++            "actual local record time (use an explicit labelled fixture or "
++            "scheduled_plan case for planning fixtures)",
++            code="CLAIMED_DECISION_AFTER_RECORD",
++        )
+     deadline_norm = None
+     if deadline is not None:
+         deadline_dt = _parse_ts(deadline, "deadline")
+@@ -488,6 +2017,8 @@
+     action = _normalize_action(action)
+     score_source = _validate_source(score_source, "scoreSource")
+     eligibility_source = _validate_source(eligibility_source, "eligibilitySource")
++    linked_evidence_ids = _normalize_evidence_ids(
++        evidence_id=evidence_id, evidence_ids=evidence_ids)
+ 
+     selected_entry = _select_snapshot(
+         db, league, roster, decision_dt, forecast_raw
+@@ -569,6 +2100,19 @@
+                 game_input[evidence_key] = game[evidence_key]
+         game_inputs.append(game_input)
+ 
++    canonical_identity, group_key = _build_canonical_identity(
++        league=league, roster=roster, player=player, week=week, ids=ids,
++        snapshot=snapshot, game_inputs=game_inputs, decision_dt=decision_dt,
++        scoring_version=scoring, model_version=model_version, weights=weights,
++        explicit_season=explicit_season, explicit_matchup_id=explicit_matchup_id,
++    )
++    evidence_records = _load_linked_evidence(db, linked_evidence_ids)
++    for evidence_record in evidence_records:
++        _validate_evidence_match(
++            evidence_record, league=league, roster=roster, player=player,
++            week=week, ids=ids, decision_norm=decision_norm,
++            deadline_norm=deadline_norm, score=score, action=action,
++            canonical_identity=canonical_identity)
+     odds = _odds_for_games(ids, {game_id: games_by_id[game_id] for game_id in ids},
+                            score, week, calendar_metadata=calendar_metadata)
+     identity_fields = {
+@@ -576,6 +2120,11 @@
+         "rosterId": roster,
+         "playerId": player,
+         "week": week,
++        "season": canonical_identity["season"],
++        "matchupId": canonical_identity["matchupId"],
++        "caseKind": case_kind,
++        "caseLabel": case_label,
++        "revisionOf": revision_of,
+         "decisionAt": decision_norm,
+         "deadline": deadline_norm,
+         "scoreToBeat": score,
+@@ -593,10 +2142,69 @@
+         "gameInputs": game_inputs,
+     }
+     decision_id = _decision_id(identity_fields)
+-    existing = _fetch_decision(db, decision_id)
+-    if existing is not None:
++    raw_existing = _fetch_decision_raw(db, decision_id)
++    if raw_existing is None:
++        # Backward-compatible idempotent replay: baseline decisions were keyed
++        # without the corrective case/season/matchup identity fields.  Keep
++        # returning the existing immutable row rather than duplicating it.
++        legacy_identity_fields = {
++            key: identity_fields[key]
++            for key in (
++                "leagueId", "rosterId", "playerId", "week", "decisionAt",
++                "deadline", "scoreToBeat", "gameIds", "action", "scoreSource",
++                "eligibilitySource", "forecastIssuedAt", "scheduleVersion",
++                "modelVersion", "scoringVersion", "scoringWeights",
++                "comparisonScope", "odds", "gameInputs")
++        }
++        legacy_decision_id = _decision_id(legacy_identity_fields)
++        if legacy_decision_id != decision_id:
++            raw_legacy = _fetch_decision_raw(db, legacy_decision_id)
++            if raw_legacy is not None:
++                decision_id = legacy_decision_id
++                raw_existing = raw_legacy
++    if raw_existing is not None:
++        existing = _fetch_decision(db, decision_id)
++        existing_ids = set(existing.get("evidenceRecordIds") or [])
++        if (linked_evidence_ids
++                and not set(linked_evidence_ids).issubset(existing_ids)):
++            attached = attach_evidence(
++                db, decision_id, evidence_ids=linked_evidence_ids, now=now)
++            return {**attached, "idempotentReplay": True,
++                    "evidenceRevisionAppended": True}
+         return {**existing, "idempotentReplay": True}
+-    recorded_at = _now_iso(now)
++    for evidence_record in evidence_records:
++        if _parse_ts(evidence_record["observedAt"], "observedAt") > recorded_dt:
++            raise DecisionEvidenceError(
++                f"linked evidence {evidence_record['evidenceId']} was observed at "
++                f"{evidence_record['observedAt']}, after the actual local record "
++                f"time {recorded_at}",
++                code="EVIDENCE_OBSERVED_AFTER_LOCAL_RECORD",
++            )
++    requested_forecast = None
++    if forecast_raw is not None:
++        requested_forecast = _parse_ts(forecast_raw, "forecastIssuedAt").isoformat()
++    snapshot_selection = {
++        "mode": ("explicit_forecast_issued_at" if forecast_raw is not None
++                 else "latest_retained_at_or_before_decision"),
++        "requestedForecastIssuedAt": requested_forecast,
++        "selectedForecastIssuedAt": issued_norm,
++        "selectionBoundary": decision_norm,
++        "neverSelectsLaterRevision": True,
++    }
++    built = _build_decision_evidence(
++        decision_id=decision_id, decision_norm=decision_norm,
++        deadline_norm=deadline_norm, score=score, action=action, ids=ids,
++        requested_ids=ids, score_source=score_source,
++        eligibility_source=eligibility_source, issued_norm=issued_norm,
++        snapshot=snapshot, game_inputs=game_inputs, odds=odds, weights=weights,
++        scoring_version=scoring, model_version=model_version,
++        schedule_version=schedule_version, recorded_at=recorded_at,
++        recorded_dt=recorded_dt, decision_dt=decision_dt, case_kind=case_kind,
++        case_label=case_label, evidence_records=evidence_records,
++        canonical_identity=canonical_identity, group_key=group_key,
++        revision_of=revision_of, snapshot_selection=snapshot_selection,
++        attached_at=recorded_at,
++    )
+     db.execute(
+         "INSERT INTO lock_in_decisions (" + ",".join(DECISION_COLUMNS) + ") "
+         "VALUES (" + ",".join("?" for _ in DECISION_COLUMNS) + ")",
+@@ -608,11 +2216,106 @@
+             json.dumps(game_inputs), recorded_at,
+         ),
+     )
++    _insert_decision_evidence(db, decision_id, built, recorded_at)
+     db.commit()
+     saved = _fetch_decision(db, decision_id)
+     return {**saved, "idempotentReplay": False}
+ 
+ 
++def attach_evidence(db, decision_id, evidence_ids=None, *, evidence_id=None, now=None):
++    """Append a new immutable evidence revision to an existing decision.
++
++    Original decision rows and prior evidence revisions are never rewritten.
++    This supports importing genuinely dated authoritative evidence later (for
++    example from assignment A11) while retaining the original local record
++    time, claim time and earlier self-reported classification.
++    """
++    decision_id = _text_id(decision_id, "decisionId")
++    raw = _fetch_decision_raw(db, decision_id)
++    if raw is None:
++        raise LookupError(f"Lock-In decision not found: {decision_id}")
++    requested_ids = _normalize_evidence_ids(
++        evidence_id=evidence_id, evidence_ids=evidence_ids)
++    if not requested_ids:
++        raise DecisionEvidenceError(
++            "attach_evidence requires at least one stable evidenceId",
++            code="EVIDENCE_ID_REQUIRED")
++    existing_evidence = _fetch_decision_evidence(db, decision_id)
++    if existing_evidence is None:
++        existing_evidence = _legacy_decision_evidence(raw)
++        existing_evidence = {
++            **existing_evidence, "persisted": False, "legacy": True}
++    existing_ids = list(existing_evidence.get("evidenceRecordIds") or [])
++    if (set(requested_ids).issubset(set(existing_ids))
++            and not existing_evidence.get("legacy")):
++        return {**_fetch_decision(db, decision_id), "idempotentReplay": True}
++    all_ids = list(existing_ids)
++    for item in requested_ids:
++        if item not in all_ids:
++            all_ids.append(item)
++    evidence_records = _load_linked_evidence(db, all_ids)
++    canonical_identity = existing_evidence.get("canonicalIdentity")
++    group_key = existing_evidence.get("groupKey") or (
++        canonical_identity or {}).get("playerWeekKey")
++    if not canonical_identity or not group_key:
++        raise DecisionEvidenceError(
++            "Stored decision evidence is missing canonical identity",
++            code="EVIDENCE_IDENTITY_MISSING")
++    ids = parse_game_ids(raw["gameIds"])
++    decision_dt = _parse_ts(raw["decisionAt"], "decisionAt")
++    recorded_dt = _parse_ts(raw["recordedAt"], "recordedAt")
++    attached_at = _now_iso(now)
++    attached_dt = _parse_ts(attached_at, "now")
++    for evidence_record in evidence_records:
++        _validate_evidence_match(
++            evidence_record, league=raw["leagueId"], roster=raw["rosterId"],
++            player=raw["playerId"], week=raw["week"], ids=ids,
++            decision_norm=decision_dt.isoformat(), deadline_norm=raw.get("deadline"),
++            score=raw["scoreToBeat"], action=raw.get("action") or "unknown",
++            canonical_identity=canonical_identity)
++        if _parse_ts(evidence_record["observedAt"], "observedAt") > attached_dt:
++            raise DecisionEvidenceError(
++                f"linked evidence {evidence_record['evidenceId']} was observed at "
++                f"{evidence_record['observedAt']}, after the local attachment time "
++                f"{attached_at}",
++                code="EVIDENCE_OBSERVED_AFTER_LOCAL_RECORD",
++            )
++    actual = existing_evidence.get("actualRecord") or {}
++    case_kind = actual.get("caseKind")
++    if (existing_evidence.get("legacy") or not case_kind
++            or case_kind not in CASE_KINDS):
++        case_kind = "decision"
++    case_label = actual.get("caseLabel") if case_kind != "decision" else None
++    snapshot_selection = (
++        (existing_evidence.get("forecast") or {}).get("snapshotSelection"))
++    if not isinstance(snapshot_selection, dict):
++        snapshot_selection = {"mode": str(snapshot_selection or "stored_record")}
++    selection = existing_evidence.get("selection") or {}
++    built = _build_decision_evidence(
++        decision_id=decision_id, decision_norm=decision_dt.isoformat(),
++        deadline_norm=raw.get("deadline"), score=raw["scoreToBeat"],
++        action=raw.get("action") or "unknown", ids=ids, requested_ids=ids,
++        score_source=raw.get("scoreSource") or "user_entered",
++        eligibility_source=raw.get("eligibilitySource") or "user_entered",
++        issued_norm=raw["forecastIssuedAt"], snapshot={"season": None},
++        game_inputs=list(raw.get("gameInputs") or []), odds=raw.get("odds") or {},
++        weights=raw.get("scoringWeights") or {},
++        scoring_version=raw["scoringVersion"],
++        model_version=raw.get("modelVersion"),
++        schedule_version=raw.get("scheduleVersion"), recorded_at=raw["recordedAt"],
++        recorded_dt=recorded_dt, decision_dt=decision_dt, case_kind=case_kind,
++        case_label=case_label, evidence_records=evidence_records,
++        canonical_identity=canonical_identity, group_key=group_key,
++        revision_of=selection.get("revisionOf"),
++        snapshot_selection=snapshot_selection, attached_at=attached_at,
++    )
++    revision = _insert_decision_evidence(db, decision_id, built, attached_at)
++    db.commit()
++    saved = _fetch_decision(db, decision_id)
++    return {**saved, "idempotentReplay": False, "evidenceAttached": True,
++            "evidenceRevision": revision}
++
++
+ # ---------------------------------------------------------------------------
+ # Finalization against official final appearance records
+ 
+@@ -1699,6 +3402,15 @@
+         resolver_is_default=resolver_is_default,
+     )
+     latest = _latest_result(db, decision["decisionId"])
++    evidence_fields = {
++        "evidence": decision.get("evidence"),
++        "evidenceClass": decision.get("evidenceClass"),
++        "timingClass": decision.get("timingClass"),
++        "verificationStatus": decision.get("verificationStatus"),
++        "authoritativeVerified": decision.get("authoritativeVerified"),
++        "prospectiveEligible": decision.get("prospectiveEligible"),
++        "groupKey": decision.get("groupKey"),
++    }
+     if latest is not None and _canonical_result(latest) == _canonical_result(payload):
+         output = {
+             **latest,
+@@ -1706,6 +3418,7 @@
+             "appended": False,
+             "changed": False,
+             "decision": decision,
++            **evidence_fields,
+         }
+         return output
+     recorded_at = _next_result_stamp(db, decision["decisionId"], now=now)
+@@ -1723,6 +3436,7 @@
+         "appended": True,
+         "changed": True,
+         "decision": decision,
++        **evidence_fields,
+     }
+ 
+ 
+@@ -1795,11 +3509,48 @@
+     single_pending_reasons = defaultdict(int)
+     resolution_status_counts = defaultdict(int)
+     resolution_reason_counts = defaultdict(int)
++    evidence_class_counts = defaultdict(int)
++    evidence_timing_counts = defaultdict(int)
++    evidence_verification_counts = defaultdict(int)
++    evidence_totals = defaultdict(int)
+     single_observations = []
+     weekly_observations = []
+     for item in decisions:
+         eligibility_sources[item["eligibilitySource"]] += 1
+         score_sources[item["scoreSource"]] += 1
++        evidence = item.get("evidence")
++        if not isinstance(evidence, dict):
++            evidence = _legacy_decision_evidence(item)
++        evidence_summary = _evidence_summary(evidence) or {}
++        evidence_class = evidence_summary.get("evidenceClass") or "legacy_unverified"
++        timing_class = evidence_summary.get("timingClass") or "unknown_legacy"
++        verification_status = (
++            evidence_summary.get("verificationStatus") or "legacy_unverified")
++        evidence_class_counts[evidence_class] += 1
++        evidence_timing_counts[timing_class] += 1
++        evidence_verification_counts[verification_status] += 1
++        if evidence_summary.get("authoritativeVerified"):
++            evidence_totals["authoritativeVerified"] += 1
++        if timing_class == "contemporaneous":
++            evidence_totals["contemporaneous"] += 1
++        elif timing_class == "retrospective":
++            evidence_totals["retrospective"] += 1
++        elif timing_class == "excluded":
++            evidence_totals["excluded"] += 1
++        elif timing_class == "unknown_legacy":
++            evidence_totals["legacyUnverified"] += 1
++        if evidence_summary.get("excludedFromEvidence"):
++            evidence_totals["excludedFromEvidence"] += 1
++        if evidence_summary.get("prospectiveEligible"):
++            evidence_totals["prospectiveEligible"] += 1
++        if bool((evidence.get("prospectiveEligibility") or {}).get(
++                "authoritativeEligible")):
++            evidence_totals["authoritativeProspectiveEligible"] += 1
++        verification_class = evidence_summary.get("verificationClass")
++        if verification_class == "self_reported":
++            evidence_totals["selfReported"] += 1
++        if verification_class != "independently_verified":
++            evidence_totals["sourceLabelOnlyOrUnverified"] += 1
+         latest = item.get("latestResult")
+         if latest is None:
+             not_finalized += 1
+@@ -1853,6 +3604,7 @@
+             if predicted is not None and outcome is not None:
+                 single_observations.append((float(predicted), bool(outcome)))
+     total = len(decisions)
++    selection_report = decision_selection_report(decisions)
+     weekly_status_counts = {
+         "graded": status_counts["graded"],
+         "pending": status_counts["pending"],
+@@ -1902,6 +3654,39 @@
+         "scoreSourceCounts": {
+             key: score_sources.get(key, 0) for key in SOURCES
+         },
++        "evidenceClassCounts": {
++            key: evidence_class_counts.get(key, 0) for key in EVIDENCE_CLASSES
++        },
++        "evidenceTimingCounts": {
++            key: evidence_timing_counts.get(key, 0)
++            for key in EVIDENCE_TIMING_CLASSES
++        },
++        "evidenceVerificationStatusCounts": {
++            key: evidence_verification_counts.get(key, 0)
++            for key in EVIDENCE_VERIFICATION_STATUSES
++        },
++        "evidenceProvenance": {
++            "totalDecisions": total,
++            "distinctCanonicalGroups": selection_report["distinctGroups"],
++            "duplicateDecisionCount": selection_report["duplicateDecisionCount"],
++            "authoritativeVerifiedDecisions": evidence_totals["authoritativeVerified"],
++            "contemporaneousDecisions": evidence_totals["contemporaneous"],
++            "retrospectiveDecisions": evidence_totals["retrospective"],
++            "excludedDecisions": evidence_totals["excluded"],
++            "legacyUnverifiedDecisions": evidence_totals["legacyUnverified"],
++            "excludedFromEvidenceDecisions": evidence_totals["excludedFromEvidence"],
++            "prospectiveEligibleDecisions": evidence_totals["prospectiveEligible"],
++            "authoritativeProspectiveEligibleDecisions": evidence_totals[
++                "authoritativeProspectiveEligible"],
++            "selfReportedDecisions": evidence_totals["selfReported"],
++            "sourceLabelOnlyOrUnverifiedDecisions": evidence_totals[
++                "sourceLabelOnlyOrUnverified"],
++            "selectionRuleVersion": SELECTION_RULE_VERSION,
++            "note": (
++                "Self-reported source labels are never counted as authoritative "
++                "verification; A18c owns authoritative prospective sample gates."
++            ),
++        },
+         "singleGame": _beat_metrics(single_observations),
+         "weekly": _beat_metrics(weekly_observations),
+         "rule": RULE,
+@@ -1946,7 +3731,7 @@
+     query += " ORDER BY decision_at, decision_id"
+     decisions = []
+     for row in db.execute(query, args):
+-        decision = _decision_dict(row)
++        decision = _decision_with_evidence(db, _decision_dict(row))
+         history = _result_history(db, decision["decisionId"])
+         decisions.append({
+             **decision,
+@@ -1960,4 +3745,5 @@
+         "decisionId": decision_id,
+         "decisions": decisions,
+         "summary": _summary(decisions),
++        "decisionSelection": decision_selection_report(decisions),
+     }
+--- a/fantasy_projections/lock_in_migrations.py
++++ b/fantasy_projections/lock_in_migrations.py
+@@ -1,14 +1,25 @@
+-"""Idempotent schema migrations for the local Lock-In decision log (task 4).
++"""Idempotent schema migrations for the local Lock-In decision log.
+ 
+-Task 4 owns ``lock_in_decisions`` and the append-only
+-``lock_in_decision_results``. Both tables are created with ``IF NOT EXISTS`` so
+-calling :func:`migrate` repeatedly, or opening an existing database through
+-``service.connect()``, preserves all previously recorded decisions and results.
++The original task-4 tables remain unchanged so previously recorded decisions
++and append-only results stay readable and immutable.  Corrective assignment
++A18a adds two append-only evidence tables:
++
++* ``lock_in_decision_evidence`` stores the immutable evidence record attached
++  to each newly recorded decision (claimed vs actual times, canonical identity,
++  source declarations and verification, frozen selection rule).
++* ``lock_in_evidence_records`` stores imported, genuinely dated authoritative
++  evidence with a stable source identifier and source observation timestamp.
++
++All statements use ``IF NOT EXISTS`` so calling :func:`migrate` repeatedly, or
++opening an existing database through ``service.connect()``, preserves every
++previously recorded decision, result and evidence row.
+ """
+ from __future__ import annotations
+ 
+-SCHEMA_VERSION = 1
+-TABLES = ("lock_in_decisions", "lock_in_decision_results")
++SCHEMA_VERSION = 2
++DECISION_TABLES = ("lock_in_decisions", "lock_in_decision_results")
++EVIDENCE_TABLES = ("lock_in_decision_evidence", "lock_in_evidence_records")
++TABLES = DECISION_TABLES + EVIDENCE_TABLES
+ 
+ SCHEMA = """
+ CREATE TABLE IF NOT EXISTS lock_in_decisions (
+@@ -44,10 +55,53 @@
+   payload TEXT NOT NULL,
+   PRIMARY KEY(decision_id, recorded_at)
+ ) WITHOUT ROWID;
++CREATE TABLE IF NOT EXISTS lock_in_decision_evidence (
++  decision_id TEXT NOT NULL,
++  evidence_revision INTEGER NOT NULL,
++  evidence_version TEXT NOT NULL,
++  evidence_class TEXT NOT NULL,
++  verification_status TEXT NOT NULL,
++  authoritative_verified INTEGER NOT NULL,
++  excluded_from_evidence INTEGER NOT NULL,
++  group_key TEXT NOT NULL,
++  selection_rule_version TEXT NOT NULL,
++  canonical_identity TEXT NOT NULL,
++  payload TEXT NOT NULL,
++  recorded_at TEXT NOT NULL,
++  PRIMARY KEY(decision_id, evidence_revision)
++) WITHOUT ROWID;
++CREATE INDEX IF NOT EXISTS lock_in_decision_evidence_group
++  ON lock_in_decision_evidence(group_key, evidence_class);
++CREATE INDEX IF NOT EXISTS lock_in_decision_evidence_class
++  ON lock_in_decision_evidence(evidence_class);
++CREATE TABLE IF NOT EXISTS lock_in_evidence_records (
++  evidence_id TEXT PRIMARY KEY,
++  source TEXT NOT NULL,
++  source_evidence_id TEXT NOT NULL,
++  observed_at TEXT NOT NULL,
++  imported_at TEXT NOT NULL,
++  evidence_type TEXT NOT NULL,
++  payload_hash TEXT NOT NULL,
++  verified INTEGER NOT NULL,
++  payload TEXT NOT NULL,
++  UNIQUE(source, source_evidence_id)
++) WITHOUT ROWID;
++CREATE INDEX IF NOT EXISTS lock_in_evidence_records_observed
++  ON lock_in_evidence_records(observed_at);
+ """
+ 
+ 
+ def migrate(db):
+-    """Create the Lock-In tables and indexes when they are missing."""
++    """Create the Lock-In tables and indexes when they are missing.
++
++    Returns the schema version and all owned table names.  Existing rows in
++    the original decision/result tables and any prior evidence rows are never
++    rewritten.
++    """
+     db.executescript(SCHEMA)
+-    return {"schemaVersion": SCHEMA_VERSION, "tables": list(TABLES)}
++    return {
++        "schemaVersion": SCHEMA_VERSION,
++        "tables": list(TABLES),
++        "decisionTables": list(DECISION_TABLES),
++        "evidenceTables": list(EVIDENCE_TABLES),
++    }
+--- a/fantasy_projections/openapi.json
++++ b/fantasy_projections/openapi.json
+@@ -4160,6 +4160,304 @@
+             "additionalProperties": true
+           }
+         }
++      },
++      "LockInEvidenceRecord": {
++        "type": "object",
++        "description": "Imported authoritative Lock-In decision evidence (CLI contract; no HTTP route is added by A18a).",
++        "required": [
++          "evidenceId",
++          "source",
++          "sourceEvidenceId",
++          "observedAt",
++          "decisionAt",
++          "leagueId",
++          "rosterId",
++          "week",
++          "playerId",
++          "gameIds",
++          "scoreToBeat",
++          "action",
++          "verifiedFields",
++          "payloadHash",
++          "verified"
++        ],
++        "properties": {
++          "evidenceVersion": {
++            "type": "string",
++            "const": "lock-in-evidence-record-1"
++          },
++          "evidenceType": {
++            "type": "string"
++          },
++          "evidenceId": {
++            "type": "string"
++          },
++          "source": {
++            "type": "string",
++            "enum": [
++              "sleeper_verified",
++              "sleeper_matchup_calendar",
++              "sleeper_official_export",
++              "sleeper_api_archive",
++              "nba_official_record",
++              "nba_official_schedule",
++              "nba_official_final"
++            ]
++          },
++          "sourceEvidenceId": {
++            "type": "string"
++          },
++          "observedAt": {
++            "type": "string",
++            "format": "date-time"
++          },
++          "importedAt": {
++            "type": "string",
++            "format": "date-time"
++          },
++          "decisionAt": {
++            "type": "string",
++            "format": "date-time"
++          },
++          "leagueId": {
++            "type": "string"
++          },
++          "rosterId": {
++            "type": "string"
++          },
++          "season": {
++            "type": [
++              "string",
++              "null"
++            ]
++          },
++          "matchupId": {
++            "type": [
++              "string",
++              "null"
++            ]
++          },
++          "week": {
++            "type": "integer",
++            "minimum": 1
++          },
++          "playerId": {
++            "type": "string"
++          },
++          "gameIds": {
++            "type": "array",
++            "items": {
++              "type": "string"
++            }
++          },
++          "scoreToBeat": {
++            "type": "number"
++          },
++          "action": {
++            "type": "string",
++            "enum": [
++              "lock",
++              "pass",
++              "unknown"
++            ]
++          },
++          "deadline": {
++            "type": [
++              "string",
++              "null"
++            ],
++            "format": "date-time"
++          },
++          "scoreSource": {
++            "type": [
++              "string",
++              "null"
++            ],
++            "enum": [
++              "user_entered",
++              "sleeper_verified",
++              null
++            ],
++            "description": "Declared score source label captured in the imported source evidence; never authoritative on its own."
++          },
++          "eligibilitySource": {
++            "type": [
++              "string",
++              "null"
++            ],
++            "enum": [
++              "user_entered",
++              "sleeper_verified",
++              null
++            ],
++            "description": "Declared eligibility source label captured in the imported source evidence; never authoritative on its own."
++          },
++          "verifiedFields": {
++            "type": "array",
++            "items": {
++              "type": "string",
++              "enum": [
++                "score",
++                "eligibility",
++                "action",
++                "decisionTime",
++                "deadline",
++                "games"
++              ]
++            }
++          },
++          "payloadHash": {
++            "type": "string"
++          },
++          "verified": {
++            "type": "boolean"
++          },
++          "detail": {
++            "type": [
++              "object",
++              "null"
++            ],
++            "additionalProperties": true
++          }
++        }
++      },
++      "LockInDecisionEvidence": {
++        "type": "object",
++        "description": "Immutable evidence payload attached to a Lock-In decision (CLI contract; no HTTP route is added by A18a).",
++        "required": [
++          "version",
++          "decisionId",
++          "canonicalIdentity",
++          "groupKey",
++          "selectionRule",
++          "selection",
++          "claimed",
++          "forecast",
++          "actualRecord",
++          "timing",
++          "sources",
++          "verification",
++          "classification",
++          "prospectiveEligibility",
++          "evidenceRecordIds"
++        ],
++        "properties": {
++          "version": {
++            "type": "string",
++            "const": "lock-in-decision-evidence-1"
++          },
++          "decisionId": {
++            "type": "string"
++          },
++          "recordedBy": {
++            "type": "string",
++            "enum": [
++              "local_record",
++              "legacy_read_only"
++            ]
++          },
++          "evidenceAttachedAt": {
++            "type": "string",
++            "format": "date-time"
++          },
++          "canonicalIdentity": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "groupKey": {
++            "type": "string"
++          },
++          "selectionRule": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "selection": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "claimed": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "forecast": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "actualRecord": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "timing": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "sources": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "evidenceRecord": {
++            "type": [
++              "object",
++              "null"
++            ],
++            "additionalProperties": true
++          },
++          "evidenceRecords": {
++            "type": "array",
++            "items": {
++              "type": "object",
++              "additionalProperties": true
++            }
++          },
++          "evidenceRecordIds": {
++            "type": "array",
++            "items": {
++              "type": "string"
++            }
++          },
++          "verification": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "classification": {
++            "type": "object",
++            "additionalProperties": true,
++            "properties": {
++              "evidenceClass": {
++                "type": "string",
++                "enum": [
++                  "contemporaneous_local",
++                  "retrospective_local",
++                  "independently_verified_contemporaneous",
++                  "independently_verified_retrospective",
++                  "excluded_fixture",
++                  "excluded_scheduled_plan",
++                  "legacy_unverified"
++                ]
++              },
++              "timingClass": {
++                "type": "string",
++                "enum": [
++                  "contemporaneous",
++                  "retrospective",
++                  "excluded",
++                  "unknown_legacy"
++                ]
++              }
++            }
++          },
++          "prospectiveEligibility": {
++            "type": "object",
++            "additionalProperties": true
++          },
++          "gameEvidence": {
++            "type": "array",
++            "items": {
++              "type": "object",
++              "additionalProperties": true
++            }
++          }
++        }
+       }
+     }
+   }
+--- /dev/null
++++ b/fantasy_projections/test_lock_in_evidence.py
+@@ -0,0 +1,1040 @@
++"""Corrective A18a decision evidence, provenance and migration tests."""
++import json
++import sqlite3
++import subprocess
++import sys
++import unittest
++from pathlib import Path
++from tempfile import TemporaryDirectory
++
++from . import lock_in, lock_in_migrations
++from .service import _save_appearances, connect, pack
++
++ROOT = Path(__file__).resolve().parent.parent
++STAMP = "2026-12-10T10:00:00+00:00"
++TIPOFF = "2026-12-12T23:00:00+00:00"
++DECISION_AT = "2026-12-10T12:00:00+00:00"
++GAME = "0022600001"
++
++
++def game_row(game=GAME, *, week=8, day="2026-12-12", tipoff=TIPOFF,
++             forecast_id=None, draws=(10, 30), basis="assumes_playing"):
++    return {
++        "gameId": game, "date": day, "week": week, "tipoff": tipoff,
++        "forecastBasis": basis, "forecastId": forecast_id or f"f-{game}",
++        "issuedAt": STAMP, "_draws": list(draws) if draws is not None else None,
++    }
++
++
++def save_snapshot(db, forecasts, *, stamp=STAMP, league="1", roster="7",
++                  model="m1", scoring="s1", weights=None):
++    snapshot = {
++        "leagueId": league, "rosterId": roster, "issuedAt": stamp,
++        "modelVersion": model, "scoringVersion": scoring,
++        "scoringWeights": weights if weights is not None else {"pts": 1.0},
++        "scheduleVersion": "sched-1",
++        "roster": [{"playerId": player} for player in forecasts],
++        "forecasts": forecasts,
++    }
++    db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++               (str(league), str(roster), stamp, pack(snapshot)))
++    db.commit()
++
++
++def standard_snapshot(db, *, league="1", roster="7", players=("p1", "p2"),
++                      stamp=STAMP, scoring="s1"):
++    forecasts = {}
++    for index, player in enumerate(players):
++        game_id = GAME if index == 0 else f"002260000{index + 1}"
++        forecasts[player] = [game_row(
++            game_id, day="2026-12-12", tipoff=TIPOFF,
++            forecast_id=f"f-{player}")]
++    save_snapshot(db, forecasts, stamp=stamp, league=league, roster=roster,
++                  scoring=scoring)
++    return forecasts
++
++
++def evidence_payload(**overrides):
++    payload = {
++        "source": "sleeper_verified",
++        "sourceEvidenceId": "sleeper-decision-0001",
++        "observedAt": "2026-12-10T12:02:00+00:00",
++        "decisionAt": DECISION_AT,
++        "leagueId": "1",
++        "rosterId": "7",
++        "season": "2026",
++        "matchupId": "1:2026:8",
++        "week": 8,
++        "playerId": "p1",
++        "gameIds": [GAME],
++        "scoreToBeat": 20,
++        "action": "lock",
++        "deadline": None,
++        "verifiedFields": [
++            "score", "eligibility", "action", "decisionTime", "games",
++        ],
++        "detail": {"provider": "test-fixture", "note": "authoritative evidence"},
++    }
++    payload.update(overrides)
++    return payload
++
++
++def record_decision(db, player="p1", *, game_id=GAME, now="2026-12-20T12:00:00+00:00",
++                    decision_at=DECISION_AT, score=20, action="lock",
++                    score_source="user_entered", eligibility_source="user_entered",
++                    league="1", roster="7", **kwargs):
++    return lock_in.record(
++        db, league=league, roster=roster, player=player, week=8,
++        decision_at=decision_at, score_to_beat=score, game_ids=game_id,
++        action=action, score_source=score_source,
++        eligibility_source=eligibility_source, now=now, **kwargs)
++
++
++class LockInDecisionEvidenceTest(unittest.TestCase):
++    def setUp(self):
++        self._tmp = TemporaryDirectory()
++        self.tmp = Path(self._tmp.name)
++        self.db_path = self.tmp / "evidence.db"
++        self.db = connect(self.db_path)
++        standard_snapshot(self.db)
++
++    def tearDown(self):
++        self.db.close()
++        self._tmp.cleanup()
++
++    # -- Reproduction of the audit finding and core recording invariants ----
++
++    def test_post_tip_entry_with_claimed_decision_and_self_asserted_sources(self):
++        decision = record_decision(
++            self.db, now="2026-12-20T12:00:00+00:00",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified")
++        self.assertEqual(decision["decisionAt"], DECISION_AT)
++        self.assertEqual(decision["recordedAt"], "2026-12-20T12:00:00+00:00")
++        self.assertEqual(decision["forecastIssuedAt"], STAMP)
++        self.assertEqual(decision["evidenceClass"], "retrospective_local")
++        self.assertEqual(decision["timingClass"], "retrospective")
++        self.assertTrue(decision["retrospective"])
++        self.assertFalse(decision["contemporaneous"])
++        self.assertEqual(decision["verificationStatus"],
++                         "self_reported_unverified")
++        self.assertFalse(decision["authoritativeVerified"])
++        self.assertFalse(decision["authoritativeProspectiveEligible"])
++        self.assertFalse(decision["prospectiveEligible"])
++        self.assertIn("NOT_CONTEMPORANEOUS", decision["prospectiveBlockers"])
++        self.assertIn("RECORDED_AT_OR_AFTER_RELEVANT_CUTOFF",
++                      decision["prospectiveBlockers"])
++        evidence = decision["evidence"]
++        self.assertEqual(evidence["version"], lock_in.EVIDENCE_VERSION)
++        self.assertEqual(evidence["claimed"]["decisionAt"], DECISION_AT)
++        self.assertEqual(evidence["claimed"]["scoreToBeat"], 20)
++        self.assertEqual(evidence["claimed"]["action"], "lock")
++        self.assertEqual(evidence["claimed"]["eligibleGameIds"], [GAME])
++        self.assertEqual(evidence["actualRecord"]["recordedAt"],
++                         "2026-12-20T12:00:00+00:00")
++        self.assertEqual(evidence["timing"]["claimTimeStatus"], "consistent")
++        self.assertEqual(evidence["timing"]["actualRecordedAt"],
++                         "2026-12-20T12:00:00+00:00")
++        self.assertFalse(evidence["timing"]["recordedBeforeRelevantCutoff"])
++        self.assertTrue(evidence["timing"]["claimedBeforeRelevantCutoff"])
++        self.assertEqual(evidence["timing"]["relevantCutoffBasis"],
++                         "earliest_listed_game_tipoff")
++        self.assertEqual(evidence["sources"]["score"]["declared"],
++                         "sleeper_verified")
++        self.assertEqual(evidence["sources"]["score"]["verificationStatus"],
++                         "declared_label_only")
++        self.assertTrue(evidence["sources"]["score"]["sourceLabelOnly"])
++        self.assertFalse(evidence["sources"]["score"]["authoritativeVerified"])
++        self.assertEqual(evidence["sources"]["eligibility"]["verificationStatus"],
++                         "declared_label_only")
++        self.assertTrue(decision["evidencePersisted"])
++        self.assertEqual(decision["evidenceRevision"], 1)
++        self.assertEqual(decision["evidenceRevisionCount"], 1)
++        self.assertIn("SOURCES_SELF_REPORTED_UNVERIFIED",
++                      evidence["prospectiveEligibility"]["advisories"])
++        self.assertNotIn("TIMESTAMPS_LOCAL_SELF_REPORTED",
++                         evidence["prospectiveEligibility"]["advisories"])
++
++        # Persisted independently of the decision row.
++        row = self.db.execute(
++            "SELECT decision_at, recorded_at, forecast_issued_at, score_to_beat, "
++            "action, score_source, eligibility_source FROM lock_in_decisions "
++            "WHERE decision_id=?", (decision["decisionId"],)).fetchone()
++        self.assertEqual(row, (DECISION_AT, "2026-12-20T12:00:00+00:00", STAMP,
++                               20.0, "lock", "sleeper_verified",
++                               "sleeper_verified"))
++        stored = self.db.execute(
++            "SELECT evidence_class, verification_status, authoritative_verified, "
++            "excluded_from_evidence FROM lock_in_decision_evidence "
++            "WHERE decision_id=?", (decision["decisionId"],)).fetchone()
++        self.assertEqual(stored, ("retrospective_local",
++                                  "self_reported_unverified", 0, 0))
++
++    def test_honest_retrospective_and_real_pretip_contemporaneous_entry(self):
++        retro = record_decision(
++            self.db, player="p1", now="2026-12-20T12:00:00+00:00",
++            decision_at="2026-12-10T12:00:00+00:00")
++        self.assertEqual(retro["evidenceClass"], "retrospective_local")
++        self.assertEqual(retro["evidenceClass"],
++                         "retrospective_local")
++        pre = record_decision(
++            self.db, player="p2", game_id="0022600002",
++            now="2026-12-10T12:05:00+00:00",
++            decision_at="2026-12-10T12:00:00+00:00")
++        self.assertEqual(pre["evidenceClass"], "contemporaneous_local")
++        self.assertEqual(pre["timingClass"], "contemporaneous")
++        self.assertFalse(pre["retrospective"])
++        self.assertTrue(pre["contemporaneous"])
++        self.assertTrue(pre["prospectiveEligible"])
++        self.assertFalse(pre["authoritativeProspectiveEligible"])
++        self.assertFalse(pre["authoritativeVerified"])
++        self.assertEqual(pre["prospectiveBlockers"], [])
++        self.assertIn("TIMESTAMPS_LOCAL_SELF_REPORTED",
++                      pre["evidence"]["prospectiveEligibility"]["advisories"])
++
++    def test_future_claimed_decision_rejected_unless_labelled_and_excluded(self):
++        with self.assertRaises(lock_in.DecisionEvidenceError) as caught:
++            record_decision(
++                self.db, now="2026-12-20T12:00:00+00:00",
++                decision_at="2026-12-22T12:00:00+00:00")
++        self.assertEqual(caught.exception.code, "CLAIMED_DECISION_AFTER_RECORD")
++        self.assertEqual(
++            self.db.execute("SELECT COUNT(*) FROM lock_in_decisions").fetchone()[0], 0)
++        self.assertEqual(
++            self.db.execute(
++                "SELECT COUNT(*) FROM lock_in_decision_evidence").fetchone()[0], 0)
++
++        # Fixture/scheduled planning cases need an explicit label and are
++        # excluded from evidence.
++        with self.assertRaises(lock_in.DecisionEvidenceError) as missing_label:
++            record_decision(
++                self.db, now="2026-12-20T12:00:00+00:00",
++                decision_at="2026-12-22T12:00:00+00:00",
++                case_kind="fixture")
++        self.assertEqual(missing_label.exception.code, "CASE_LABEL_REQUIRED")
++
++        # Planning fixtures need a snapshot whose tipoff is after the claimed
++        # future decision time, and stay explicitly labelled and excluded.
++        future_stamp = "2026-12-10T11:00:00+00:00"
++        save_snapshot(self.db, {
++            "p1": [game_row(GAME, day="2026-12-30",
++                            tipoff="2026-12-30T23:00:00+00:00",
++                            forecast_id="f-p1-future")],
++            "p2": [game_row("0022600002", day="2026-12-30",
++                            tipoff="2026-12-30T23:00:00+00:00",
++                            forecast_id="f-p2-future")],
++        }, stamp=future_stamp)
++        fixture = record_decision(
++            self.db, now="2026-12-20T12:00:00+00:00",
++            decision_at="2026-12-22T12:00:00+00:00",
++            case_kind="fixture", case_label="TEST-ONLY future fixture")
++        self.assertEqual(fixture["evidenceClass"], "excluded_fixture")
++        self.assertEqual(fixture["timingClass"], "excluded")
++        self.assertTrue(fixture["excludedFromEvidence"])
++        self.assertEqual(fixture["exclusionReason"], "fixture")
++        self.assertFalse(fixture["prospectiveEligible"])
++        self.assertIn("EXCLUDED_FIXTURE", fixture["prospectiveBlockers"])
++        self.assertEqual(
++            fixture["evidence"]["actualRecord"]["caseLabel"],
++            "TEST-ONLY future fixture")
++        self.assertEqual(
++            fixture["evidence"]["timing"]["claimTimeStatus"],
++            "claimed_after_record")
++        self.assertTrue(fixture["evidence"]["timing"]["claimTimeExempt"])
++        self.assertNotIn("CLAIMED_DECISION_AFTER_ACTUAL_RECORD",
++                         fixture["prospectiveBlockers"])
++
++        plan = record_decision(
++            self.db, player="p2", game_id="0022600002",
++            now="2026-12-20T12:00:00+00:00",
++            decision_at="2026-12-22T12:00:00+00:00",
++            case_kind="scheduled_plan", case_label="planned lineup case")
++        self.assertEqual(plan["evidenceClass"], "excluded_scheduled_plan")
++        self.assertTrue(plan["excludedFromEvidence"])
++        self.assertFalse(plan["prospectiveEligible"])
++        self.assertIn("EXCLUDED_SCHEDULED_PLAN", plan["prospectiveBlockers"])
++
++    def test_exact_tipoff_and_deadline_are_not_contemporaneous(self):
++        with self.assertRaises(ValueError):
++            record_decision(
++                self.db, decision_at=TIPOFF,
++                now="2026-12-10T12:05:00+00:00")
++        exact_deadline = record_decision(
++            self.db, deadline="2026-12-11T12:00:00+00:00",
++            decision_at="2026-12-11T12:00:00+00:00",
++            now="2026-12-11T12:00:00+00:00")
++        self.assertEqual(exact_deadline["evidenceClass"], "retrospective_local")
++        self.assertFalse(exact_deadline["evidence"]["timing"]
++                         ["recordedBeforeRelevantCutoff"])
++        self.assertFalse(exact_deadline["evidence"]["timing"]
++                         ["claimedBeforeRelevantCutoff"])
++        self.assertIn("CLAIMED_AT_OR_AFTER_RELEVANT_CUTOFF",
++                      exact_deadline["prospectiveBlockers"])
++        self.assertIn("RECORDED_AT_OR_AFTER_RELEVANT_CUTOFF",
++                      exact_deadline["prospectiveBlockers"])
++
++    # -- Authoritative evidence import and provenance ------------------------
++
++    def test_authoritative_import_requires_stable_source_id_and_dates(self):
++        imported = lock_in.import_evidence(
++            self.db, evidence_payload(), now="2026-12-20T12:05:00+00:00")
++        self.assertEqual(imported["evidenceId"], "sleeper_verified:sleeper-decision-0001")
++        self.assertEqual(imported["importedAt"], "2026-12-20T12:05:00+00:00")
++        self.assertEqual(imported["observedAt"], "2026-12-10T12:02:00+00:00")
++        self.assertEqual(imported["source"], "sleeper_verified")
++        self.assertEqual(imported["sourceEvidenceId"], "sleeper-decision-0001")
++        self.assertTrue(imported["verified"])
++        self.assertEqual(len(imported["payloadHash"]), 64)
++        replay = lock_in.import_evidence(
++            self.db, evidence_payload(), now="2026-12-20T13:00:00+00:00")
++        self.assertTrue(replay["idempotentReplay"])
++        self.assertEqual(replay["importedAt"], imported["importedAt"])
++        self.assertEqual(replay["payloadHash"], imported["payloadHash"])
++        listed = lock_in.list_evidence(self.db)
++        self.assertEqual(listed["count"], 1)
++        self.assertEqual(listed["evidenceRecords"][0]["evidenceId"],
++                         imported["evidenceId"])
++        self.assertEqual(lock_in.list_evidence(
++            self.db, source="nba_official_record")["count"], 0)
++
++        # Same stable identifier with different content is an immutable conflict.
++        with self.assertRaises(lock_in.EvidenceRecordConflict) as conflict:
++            lock_in.import_evidence(
++                self.db, evidence_payload(scoreToBeat=21),
++                now="2026-12-20T12:06:00+00:00")
++        self.assertEqual(conflict.exception.code, "EVIDENCE_RECORD_CONFLICT")
++        with self.assertRaises(lock_in.EvidenceRecordConflict):
++            lock_in.import_evidence(
++                self.db, evidence_payload(observedAt="2026-12-10T12:03:00+00:00"),
++                now="2026-12-20T12:06:00+00:00")
++
++    def test_import_rejects_non_authoritative_future_and_predecision_records(self):
++        cases = [
++            ({"source": "user_entered"}, "EVIDENCE_SOURCE_NOT_AUTHORITATIVE"),
++            ({"sourceEvidenceId": ""}, "EVIDENCE_RECORD_INVALID"),
++            ({"observedAt": "2026-12-10T11:59:00+00:00"},
++             "EVIDENCE_OBSERVED_BEFORE_DECISION"),
++            ({"observedAt": "2026-12-21T00:00:00+00:00"},
++             "EVIDENCE_OBSERVED_IN_FUTURE"),
++            ({"verifiedFields": ["not_a_field"]}, "EVIDENCE_RECORD_INVALID"),
++        ]
++        for overrides, code in cases:
++            payload = evidence_payload(
++                sourceEvidenceId=overrides.get("sourceEvidenceId", "case-" + code),
++                **{key: value for key, value in overrides.items()
++                   if key != "sourceEvidenceId"})
++            with self.subTest(code=code):
++                with self.assertRaises(lock_in.DecisionEvidenceError) as caught:
++                    lock_in.import_evidence(
++                        self.db, payload, now="2026-12-20T12:05:00+00:00")
++                self.assertEqual(caught.exception.code, code)
++        self.assertEqual(lock_in.list_evidence(self.db)["count"], 0)
++
++    def test_independently_dated_evidence_imported_later_is_contemporaneous(self):
++        imported = lock_in.import_evidence(
++            self.db, evidence_payload(), now="2026-12-20T12:05:00+00:00")
++        decision = record_decision(
++            self.db, now="2026-12-20T12:10:00+00:00",
++            evidence_id=imported["evidenceId"],
++            score_source="user_entered", eligibility_source="user_entered")
++        self.assertEqual(decision["evidenceClass"],
++                         "independently_verified_contemporaneous")
++        self.assertEqual(decision["timingClass"], "contemporaneous")
++        self.assertTrue(decision["authoritativeVerified"])
++        self.assertEqual(decision["verificationStatus"], "independently_verified")
++        self.assertTrue(decision["prospectiveEligible"])
++        self.assertTrue(decision["authoritativeProspectiveEligible"])
++        self.assertEqual(decision["prospectiveBlockers"], [])
++        self.assertEqual(decision["evidenceRecordIds"],
++                         [imported["evidenceId"]])
++        self.assertEqual(decision["evidence"]["timing"]["actualRecordedAt"],
++                         "2026-12-20T12:10:00+00:00")
++        self.assertFalse(decision["evidence"]["timing"]
++                         ["recordedBeforeRelevantCutoff"])
++        self.assertTrue(decision["evidence"]["timing"]
++                        ["evidenceObservedBeforeRelevantCutoff"])
++        self.assertEqual(
++            decision["evidence"]["sources"]["score"]["verificationStatus"],
++            "verified_authoritative")
++        self.assertEqual(
++            decision["evidence"]["sources"]["score"]["verifiedSource"],
++            "sleeper_verified")
++        self.assertEqual(decision["evidence"]["sources"]["score"]["evidenceId"],
++                         imported["evidenceId"])
++        self.assertFalse(decision["evidence"]["verification"]["sourceLabelOnly"])
++        self.assertEqual(
++            decision["evidence"]["evidenceRecord"]["observedAt"],
++            "2026-12-10T12:02:00+00:00")
++
++    def test_authoritative_evidence_observed_after_cutoff_is_retrospective(self):
++        imported = lock_in.import_evidence(
++            self.db, evidence_payload(
++                sourceEvidenceId="sleeper-late-0002",
++                observedAt="2026-12-13T12:00:00+00:00"),
++            now="2026-12-20T12:05:00+00:00")
++        decision = record_decision(
++            self.db, now="2026-12-20T12:10:00+00:00",
++            evidence_id=imported["evidenceId"])
++        self.assertEqual(decision["evidenceClass"],
++                         "independently_verified_retrospective")
++        self.assertEqual(decision["timingClass"], "retrospective")
++        self.assertTrue(decision["authoritativeVerified"])
++        self.assertEqual(decision["verificationStatus"], "independently_verified")
++        self.assertFalse(decision["prospectiveEligible"])
++        self.assertFalse(decision["authoritativeProspectiveEligible"])
++        self.assertIn("EVIDENCE_OBSERVED_AT_OR_AFTER_RELEVANT_CUTOFF",
++                      decision["prospectiveBlockers"])
++        self.assertFalse(decision["evidence"]["timing"]
++                         ["evidenceObservedBeforeRelevantCutoff"])
++
++    def test_partial_authoritative_evidence_does_not_verify_all_sources(self):
++        imported = lock_in.import_evidence(
++            self.db, evidence_payload(
++                sourceEvidenceId="sleeper-partial-0003",
++                verifiedFields=["score"]),
++            now="2026-12-20T12:05:00+00:00")
++        decision = record_decision(
++            self.db, now="2026-12-10T12:05:00+00:00",
++            evidence_id=imported["evidenceId"],
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified")
++        self.assertEqual(decision["evidenceClass"], "contemporaneous_local")
++        self.assertEqual(decision["verificationStatus"],
++                         "partially_verified_authoritative")
++        self.assertTrue(decision["evidence"]["verification"]["scoreVerified"])
++        self.assertFalse(decision["evidence"]["verification"]
++                         ["eligibilityVerified"])
++        self.assertFalse(decision["authoritativeVerified"])
++        self.assertFalse(decision["authoritativeProspectiveEligible"])
++        self.assertEqual(
++            decision["evidence"]["sources"]["score"]["verificationStatus"],
++            "verified_authoritative")
++        self.assertEqual(
++            decision["evidence"]["sources"]["eligibility"]["verificationStatus"],
++            "declared_label_only")
++        self.assertIn("PARTIAL_AUTHORITATIVE_VERIFICATION",
++                      decision["evidence"]["prospectiveEligibility"]["advisories"])
++
++    def test_evidence_mismatch_and_missing_record_rejected(self):
++        imported = lock_in.import_evidence(
++            self.db, evidence_payload(), now="2026-12-20T12:05:00+00:00")
++        with self.assertRaises(lock_in.DecisionEvidenceError) as mismatch:
++            record_decision(
++                self.db, player="p2", game_id="0022600002",
++                now="2026-12-20T12:10:00+00:00",
++                evidence_id=imported["evidenceId"])
++        self.assertEqual(mismatch.exception.code, "EVIDENCE_RECORD_MISMATCH")
++        self.assertEqual(
++            self.db.execute("SELECT COUNT(*) FROM lock_in_decisions").fetchone()[0], 0)
++        with self.assertRaises(lock_in.EvidenceRecordNotFound) as missing:
++            record_decision(
++                self.db, now="2026-12-20T12:10:00+00:00",
++                evidence_id="sleeper_verified:unknown")
++        self.assertEqual(missing.exception.code, "EVIDENCE_RECORD_NOT_FOUND")
++
++    # -- Append-only evidence revisions and legacy migration -----------------
++
++    def test_attach_evidence_appends_revision_and_preserves_original_rows(self):
++        decision = record_decision(
++            self.db, now="2026-12-20T12:00:00+00:00",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified")
++        decision_id = decision["decisionId"]
++        self.assertEqual(decision["evidenceClass"], "retrospective_local")
++        decision_row_before = self.db.execute(
++            "SELECT * FROM lock_in_decisions WHERE decision_id=?",
++            (decision_id,)).fetchone()
++        evidence_rows_before = self.db.execute(
++            "SELECT * FROM lock_in_decision_evidence WHERE decision_id=? "
++            "ORDER BY evidence_revision", (decision_id,)).fetchall()
++        self.assertEqual(len(evidence_rows_before), 1)
++
++        imported = lock_in.import_evidence(
++            self.db, evidence_payload(), now="2026-12-20T12:05:00+00:00")
++        attached = lock_in.attach_evidence(
++            self.db, decision_id, evidence_ids=[imported["evidenceId"]],
++            now="2026-12-20T12:10:00+00:00")
++        self.assertTrue(attached["evidenceAttached"])
++        self.assertEqual(attached["evidenceRevision"], 2)
++        self.assertEqual(attached["evidenceRevisionCount"], 2)
++        self.assertEqual(attached["evidenceClass"],
++                         "independently_verified_contemporaneous")
++        self.assertTrue(attached["authoritativeVerified"])
++        self.assertEqual(attached["recordedAt"], "2026-12-20T12:00:00+00:00")
++        self.assertEqual(attached["decisionAt"], DECISION_AT)
++        self.assertEqual(
++            [item["evidenceClass"] for item in attached["evidenceHistory"]],
++            ["retrospective_local",
++             "independently_verified_contemporaneous"])
++        self.assertEqual(attached["evidenceHistory"][0]["evidenceRecordIds"], [])
++        self.assertEqual(attached["evidenceHistory"][1]["evidenceRecordIds"],
++                         [imported["evidenceId"]])
++        self.assertEqual(
++            attached["evidence"]["actualRecord"]["evidenceAttachedAt"],
++            "2026-12-20T12:10:00+00:00")
++
++        decision_row_after = self.db.execute(
++            "SELECT * FROM lock_in_decisions WHERE decision_id=?",
++            (decision_id,)).fetchone()
++        self.assertEqual(decision_row_before, decision_row_after)
++        evidence_rows_after = self.db.execute(
++            "SELECT * FROM lock_in_decision_evidence WHERE decision_id=? "
++            "ORDER BY evidence_revision", (decision_id,)).fetchall()
++        self.assertEqual(len(evidence_rows_after), 2)
++        self.assertEqual(evidence_rows_after[0], evidence_rows_before[0])
++
++        replay = lock_in.attach_evidence(
++            self.db, decision_id, evidence_ids=[imported["evidenceId"]],
++            now="2026-12-20T12:20:00+00:00")
++        self.assertTrue(replay["idempotentReplay"])
++        self.assertEqual(replay["evidenceRevision"], 2)
++        self.assertEqual(
++            self.db.execute(
++                "SELECT COUNT(*) FROM lock_in_decision_evidence "
++                "WHERE decision_id=?", (decision_id,)).fetchone()[0], 2)
++
++        # Replaying the original record call returns the original decision
++        # without duplicating rows, and attaching a new evidence ID appends.
++        replayed = record_decision(
++            self.db, now="2026-12-20T12:30:00+00:00",
++            score_source="sleeper_verified",
++            eligibility_source="sleeper_verified")
++        self.assertTrue(replayed["idempotentReplay"])
++        self.assertEqual(replayed["decisionId"], decision_id)
++        self.assertEqual(
++            self.db.execute("SELECT COUNT(*) FROM lock_in_decisions").fetchone()[0], 1)
++
++        # Finalize carries the evidence fields additively and leaves the
++        # append-only evidence rows untouched.
++        appearance = {
++            "game": GAME, "player": "p1", "date": "2026-12-12", "team": "DEN",
++            "status": "played", "min": 30.0, "pts": 25, "fgm": 7, "fga": 16,
++            "fg3m": 2, "fg3a": 5, "ftm": 4, "fta": 4, "oreb": 1, "dreb": 4,
++            "ast": 6, "stl": 1, "blk": 0, "tov": 2, "pf": 1, "tf": 0, "ff": 0,
++        }
++        _save_appearances(self.db, [appearance], "2026-12-13T06:00:00+00:00")
++        self.db.commit()
++        finalized = lock_in.finalize(
++            self.db, decision_id, now="2026-12-13T07:00:00+00:00")
++        self.assertEqual(finalized["gradeStatus"], "graded")
++        self.assertEqual(finalized["evidenceClass"],
++                         "independently_verified_contemporaneous")
++        self.assertTrue(finalized["authoritativeVerified"])
++        self.assertEqual(finalized["decision"]["evidenceRevision"], 2)
++        self.assertEqual(
++            self.db.execute(
++                "SELECT * FROM lock_in_decision_evidence WHERE decision_id=? "
++                "ORDER BY evidence_revision", (decision_id,)).fetchall(),
++            evidence_rows_after)
++
++    def test_migration_twice_preserves_legacy_rows_and_existing_evidence(self):
++        legacy_path = self.tmp / "legacy.db"
++        db = connect(legacy_path)
++        try:
++            # Simulate a task-4 baseline database with only the original tables.
++            db.executescript("""
++              DROP TABLE IF EXISTS lock_in_decision_evidence;
++              DROP TABLE IF EXISTS lock_in_evidence_records;
++              DROP TABLE IF EXISTS lock_in_decisions;
++              DROP TABLE IF EXISTS lock_in_decision_results;
++              CREATE TABLE lock_in_decisions (
++                decision_id TEXT PRIMARY KEY,
++                league_id TEXT NOT NULL,
++                roster_id TEXT NOT NULL,
++                player_id TEXT NOT NULL,
++                week INTEGER NOT NULL,
++                decision_at TEXT NOT NULL,
++                deadline TEXT,
++                score_to_beat REAL NOT NULL,
++                game_ids TEXT NOT NULL,
++                action TEXT NOT NULL,
++                score_source TEXT NOT NULL,
++                eligibility_source TEXT NOT NULL,
++                forecast_issued_at TEXT NOT NULL,
++                schedule_version TEXT,
++                model_version TEXT,
++                scoring_version TEXT NOT NULL,
++                scoring_weights TEXT NOT NULL,
++                comparison_scope TEXT NOT NULL,
++                odds TEXT NOT NULL,
++                game_inputs TEXT NOT NULL,
++                recorded_at TEXT NOT NULL
++              ) WITHOUT ROWID;
++              CREATE TABLE lock_in_decision_results (
++                decision_id TEXT NOT NULL,
++                recorded_at TEXT NOT NULL,
++                grade_status TEXT NOT NULL,
++                reason TEXT NOT NULL,
++                payload TEXT NOT NULL,
++                PRIMARY KEY(decision_id, recorded_at)
++              ) WITHOUT ROWID;
++            """)
++            odds = {
++                "scoreToBeat": 20.0, "week": 8, "scope": "assumed_eligible_if_plays",
++                "dependence": "independent_played_game_draws",
++                "rule": "FPTS > scoreToBeat",
++                "games": [{
++                    "gameId": GAME, "forecastId": "f-p1",
++                    "forecastBasis": "assumes_playing",
++                    "pBeatsScoreIfPlays": 0.5,
++                }],
++                "selectedGameIds": [GAME], "missingGameIds": [],
++                "pBeatsScoreIfPlaysSelectedGames": 0.5,
++                "weeklyBestIfPlays": None, "pathModelVersion": "weekly-lockin-independent-1",
++            }
++            game_inputs = [{
++                "gameId": GAME, "forecastId": "f-p1",
++                "forecastBasis": "assumes_playing", "week": 8,
++                "date": "2026-12-12", "tipoff": TIPOFF,
++            }]
++            db.execute(
++                "INSERT INTO lock_in_decisions VALUES (" +
++                ",".join("?" for _ in range(21)) + ")",
++                ("legacy-dec-1", "1", "7", "p1", 8, DECISION_AT, None, 20.0,
++                 json.dumps([GAME]), "lock", "sleeper_verified",
++                 "sleeper_verified", STAMP, "sched-1", "m1", "s1",
++                 json.dumps({"pts": 1.0}), lock_in.SCOPE, json.dumps(odds),
++                 json.dumps(game_inputs), "2026-12-10T12:05:00+00:00"))
++            db.execute(
++                "INSERT INTO lock_in_decision_results VALUES (?,?,?,?,?)",
++                ("legacy-dec-1", "2026-12-13T07:00:00+00:00", "graded",
++                 "graded", json.dumps({"gradeStatus": "graded"})))
++            db.commit()
++
++            first = lock_in_migrations.migrate(db)
++            self.assertEqual(first["schemaVersion"], 2)
++            second = lock_in_migrations.migrate(db)
++            self.assertEqual(second, first)
++            self.assertEqual(
++                db.execute("SELECT COUNT(*) FROM lock_in_decisions").fetchone()[0], 1)
++            self.assertEqual(
++                db.execute("SELECT COUNT(*) FROM lock_in_decision_results").fetchone()[0], 1)
++            evidence_pk = [row[1] for row in sorted(
++                (row for row in db.execute(
++                    "PRAGMA table_info(lock_in_decision_evidence)").fetchall()
++                 if row[5]), key=lambda row: row[5])]
++            self.assertEqual(evidence_pk, ["decision_id", "evidence_revision"])
++            imported_pk = [row[1] for row in sorted(
++                (row for row in db.execute(
++                    "PRAGMA table_info(lock_in_evidence_records)").fetchall()
++                 if row[5]), key=lambda row: row[5])]
++            self.assertEqual(imported_pk, ["evidence_id"])
++        finally:
++            db.close()
++
++        reopened = connect(legacy_path)
++        try:
++            standard_snapshot(reopened, players=("p1",))
++            listed = lock_in.list_decisions(reopened, league="1", roster="7")
++            self.assertEqual(len(listed["decisions"]), 1)
++            legacy = listed["decisions"][0]
++            self.assertEqual(legacy["decisionId"], "legacy-dec-1")
++            self.assertEqual(legacy["decisionAt"], DECISION_AT)
++            self.assertEqual(legacy["recordedAt"], "2026-12-10T12:05:00+00:00")
++            self.assertEqual(legacy["evidenceClass"], "legacy_unverified")
++            self.assertEqual(legacy["timingClass"], "unknown_legacy")
++            self.assertEqual(legacy["verificationStatus"], "legacy_unverified")
++            self.assertFalse(legacy["authoritativeVerified"])
++            self.assertFalse(legacy["prospectiveEligible"])
++            self.assertFalse(legacy["evidencePersisted"])
++            self.assertTrue(legacy["evidence"]["legacy"])
++            self.assertEqual(legacy["evidence"]["actualRecord"]["recordedAt"],
++                             "2026-12-10T12:05:00+00:00")
++            self.assertIn("LEGACY_UNVERIFIED_EVIDENCE",
++                          legacy["prospectiveBlockers"])
++            self.assertEqual(
++                listed["summary"]["evidenceProvenance"]
++                ["legacyUnverifiedDecisions"], 1)
++            self.assertEqual(legacy["latestResult"]["gradeStatus"], "graded")
++
++            # A new decision plus a later evidence revision survives repeated
++            # migrations without rewriting stored payloads.
++            new_decision = record_decision(
++                reopened, now="2026-12-20T12:00:00+00:00")
++            imported = lock_in.import_evidence(
++                reopened, evidence_payload(), now="2026-12-20T12:05:00+00:00")
++            lock_in.attach_evidence(
++                reopened, new_decision["decisionId"],
++                evidence_ids=[imported["evidenceId"]],
++                now="2026-12-20T12:10:00+00:00")
++            before_rows = reopened.execute(
++                "SELECT decision_id, evidence_revision, evidence_class, payload "
++                "FROM lock_in_decision_evidence ORDER BY decision_id, evidence_revision"
++            ).fetchall()
++            lock_in_migrations.migrate(reopened)
++            lock_in_migrations.migrate(reopened)
++            after_rows = reopened.execute(
++                "SELECT decision_id, evidence_revision, evidence_class, payload "
++                "FROM lock_in_decision_evidence ORDER BY decision_id, evidence_revision"
++            ).fetchall()
++            self.assertEqual(before_rows, after_rows)
++            self.assertEqual(len(after_rows), 2)
++            # Attaching authoritative evidence to the legacy row appends a new
++            # revision while leaving the original decision row untouched.
++            legacy_attached = lock_in.attach_evidence(
++                reopened, "legacy-dec-1", evidence_ids=[imported["evidenceId"]],
++                now="2026-12-20T12:15:00+00:00")
++            self.assertEqual(legacy_attached["evidenceRevision"], 1)
++            self.assertEqual(legacy_attached["evidenceRevisionCount"], 1)
++            self.assertEqual(legacy_attached["evidenceClass"],
++                             "independently_verified_contemporaneous")
++            self.assertEqual(legacy_attached["recordedAt"],
++                             "2026-12-10T12:05:00+00:00")
++        finally:
++            reopened.close()
++
++    def test_baseline_legacy_decision_id_idempotent_replay(self):
++        original = record_decision(
++            self.db, now="2026-12-10T12:05:00+00:00")
++        legacy_fields = {
++            key: original[key]
++            for key in (
++                "leagueId", "rosterId", "playerId", "week", "decisionAt",
++                "deadline", "scoreToBeat", "gameIds", "action", "scoreSource",
++                "eligibilitySource", "forecastIssuedAt", "scheduleVersion",
++                "modelVersion", "scoringVersion", "scoringWeights",
++                "comparisonScope", "odds", "gameInputs")
++        }
++        legacy_id = lock_in._decision_id(legacy_fields)
++        self.assertNotEqual(legacy_id, original["decisionId"])
++
++        legacy_path = self.tmp / "baseline-replay.db"
++        legacy_db = connect(legacy_path)
++        try:
++            standard_snapshot(legacy_db)
++            row = self.db.execute(
++                "SELECT " + ",".join(lock_in.DECISION_COLUMNS) +
++                " FROM lock_in_decisions WHERE decision_id=?",
++                (original["decisionId"],)).fetchone()
++            legacy_db.execute(
++                "INSERT INTO lock_in_decisions (" +
++                ",".join(lock_in.DECISION_COLUMNS) + ") VALUES (" +
++                ",".join("?" for _ in lock_in.DECISION_COLUMNS) + ")",
++                (legacy_id,) + tuple(row[1:]))
++            legacy_db.commit()
++
++            replayed = record_decision(
++                legacy_db, now="2026-12-21T12:00:00+00:00")
++            self.assertTrue(replayed["idempotentReplay"])
++            self.assertEqual(replayed["decisionId"], legacy_id)
++            self.assertEqual(replayed["recordedAt"],
++                             "2026-12-10T12:05:00+00:00")
++            self.assertEqual(replayed["evidenceClass"], "legacy_unverified")
++            self.assertFalse(replayed["evidencePersisted"])
++            self.assertIsNone(replayed["evidenceRevision"])
++            self.assertEqual(
++                legacy_db.execute(
++                    "SELECT COUNT(*) FROM lock_in_decisions").fetchone()[0], 1)
++            self.assertEqual(
++                legacy_db.execute(
++                    "SELECT COUNT(*) FROM lock_in_decision_evidence").fetchone()[0],
++                0)
++        finally:
++            legacy_db.close()
++
++    # -- Canonical identity and frozen duplicate selection -------------------
++
++    def test_canonical_identity_and_frozen_duplicate_selection(self):
++        first = record_decision(
++            self.db, now="2026-12-10T12:05:00+00:00")
++        revised = record_decision(
++            self.db, now="2026-12-10T12:15:00+00:00",
++            decision_at="2026-12-10T12:10:00+00:00", action="pass",
++            revision_of=first["decisionId"])
++        excluded = record_decision(
++            self.db, now="2026-12-10T12:20:00+00:00",
++            decision_at="2026-12-10T12:01:00+00:00", case_kind="fixture",
++            case_label="same group fixture")
++        self.assertEqual(first["groupKey"], revised["groupKey"])
++        self.assertEqual(first["groupKey"], excluded["groupKey"])
++        self.assertNotEqual(first["decisionId"], revised["decisionId"])
++        self.assertEqual(revised["evidence"]["selection"]["revisionOf"],
++                         first["decisionId"])
++        identity = first["evidence"]["canonicalIdentity"]
++        self.assertEqual(identity["identityVersion"],
++                         lock_in.CANONICAL_IDENTITY_VERSION)
++        self.assertEqual(identity["leagueId"], "1")
++        self.assertEqual(identity["rosterId"], "7")
++        self.assertEqual(identity["season"], "2026")
++        self.assertEqual(identity["matchupId"], "1:2026:8")
++        self.assertEqual(identity["matchupWeek"], 8)
++        self.assertEqual(identity["playerId"], "p1")
++        self.assertEqual(identity["gameIds"], [GAME])
++        self.assertIn(GAME, identity["playerGameKeys"])
++        self.assertIn(GAME, identity["eventGameKeys"])
++        self.assertEqual(len(identity["scoringConfigurationKey"]), 30)
++
++        listed = lock_in.list_decisions(self.db, league="1", roster="7")
++        self.assertEqual(len(listed["decisions"]), 3)
++        selection = listed["decisionSelection"]
++        self.assertEqual(selection["totalDecisions"], 3)
++        self.assertEqual(selection["distinctGroups"], 1)
++        self.assertEqual(selection["duplicateDecisionCount"], 2)
++        self.assertTrue(selection["selectionRule"]["frozen"])
++        group = selection["groups"][0]
++        self.assertEqual(group["representativeDecisionId"],
++                         first["decisionId"])
++        self.assertEqual(group["duplicateDecisionIds"],
++                         [revised["decisionId"], excluded["decisionId"]])
++        # Excluded rows sort last even when their claimed decision time is
++        # earlier; selection is deterministic under reversed input order.
++        forward = [listed["decisions"][0], listed["decisions"][1],
++                   listed["decisions"][2]]
++        reverse = list(reversed(forward))
++        self.assertEqual(
++            lock_in.decision_groups(forward),
++            lock_in.decision_groups(reverse))
++        self.assertEqual(
++            lock_in.select_representative_decisions(reverse)[0]["decisionId"],
++            first["decisionId"])
++
++        # Different roster, league, season, matchup and scoring configuration
++        # carry distinct canonical identities.
++        standard_snapshot(self.db, roster="8", players=("p1",))
++        other_roster = record_decision(
++            self.db, roster="8", now="2026-12-10T12:05:00+00:00")
++        self.assertNotEqual(other_roster["groupKey"], first["groupKey"])
++        standard_snapshot(self.db, league="2", roster="7", players=("p1",))
++        other_league = record_decision(
++            self.db, league="2", now="2026-12-10T12:05:00+00:00")
++        self.assertNotEqual(other_league["groupKey"], first["groupKey"])
++        other_season = record_decision(
++            self.db, now="2026-12-10T12:10:00+00:00",
++            decision_at="2026-12-10T12:06:00+00:00", season="2025")
++        self.assertNotEqual(other_season["groupKey"], first["groupKey"])
++        other_matchup = record_decision(
++            self.db, now="2026-12-10T12:10:00+00:00",
++            decision_at="2026-12-10T12:07:00+00:00",
++            matchup_id="explicit-matchup-9")
++        self.assertNotEqual(other_matchup["groupKey"], first["groupKey"])
++        self.assertEqual(
++            other_matchup["evidence"]["canonicalIdentity"]["matchupSource"],
++            "explicit_input")
++        # A different scoring configuration is visible in canonical identity.
++        scoring_stamp = "2026-12-10T11:00:00+00:00"
++        standard_snapshot(self.db, stamp=scoring_stamp, players=("p1",),
++                          scoring="s2")
++        # Decide at a later instant so the s2 snapshot is selected.
++        other_scoring = record_decision(
++            self.db, now="2026-12-10T12:35:00+00:00",
++            decision_at="2026-12-10T12:30:00+00:00")
++        self.assertNotEqual(
++            other_scoring["evidence"]["canonicalIdentity"]
++            ["scoringConfigurationKey"],
++            first["evidence"]["canonicalIdentity"]["scoringConfigurationKey"])
++        self.assertEqual(
++            other_scoring["evidence"]["canonicalIdentity"]
++            ["scoringConfiguration"]["scoringVersion"], "s2")
++        self.assertEqual(other_scoring["forecastIssuedAt"], scoring_stamp)
++        # The same underlying player-week remains one canonical group even
++        # under a scoring revision, and is reported as a duplicate.
++        self.assertEqual(other_scoring["groupKey"], first["groupKey"])
++
++    def test_list_summary_counts_evidence_classes_without_changing_legacy_keys(self):
++        record_decision(self.db, player="p1", now="2026-12-10T12:05:00+00:00")
++        record_decision(self.db, player="p1", now="2026-12-20T12:00:00+00:00",
++                        decision_at="2026-12-10T12:06:00+00:00")
++        imported = lock_in.import_evidence(
++            self.db, evidence_payload(
++                sourceEvidenceId="sleeper-contemp-0004",
++                observedAt="2026-12-10T12:02:00+00:00",
++                playerId="p2", gameIds=["0022600002"]),
++            now="2026-12-20T12:05:00+00:00")
++        record_decision(
++            self.db, player="p2", game_id="0022600002",
++            now="2026-12-20T12:10:00+00:00", decision_at="2026-12-10T12:00:00+00:00",
++            evidence_id=imported["evidenceId"])
++        listed = lock_in.list_decisions(self.db, league="1", roster="7")
++        summary = listed["summary"]
++        # Pre-existing summary keys keep their baseline shape and values.
++        self.assertEqual(summary["decisions"], 3)
++        self.assertEqual(summary["eligibilitySourceCounts"],
++                         {"user_entered": 3, "sleeper_verified": 0})
++        self.assertEqual(summary["scoreSourceCounts"],
++                         {"user_entered": 3, "sleeper_verified": 0})
++        self.assertEqual(set(summary["evidenceClassCounts"]),
++                         set(lock_in.EVIDENCE_CLASSES))
++        self.assertEqual(summary["evidenceClassCounts"]["contemporaneous_local"], 1)
++        self.assertEqual(summary["evidenceClassCounts"]["retrospective_local"], 1)
++        self.assertEqual(
++            summary["evidenceClassCounts"]
++            ["independently_verified_contemporaneous"], 1)
++        self.assertEqual(summary["evidenceTimingCounts"]["contemporaneous"], 2)
++        self.assertEqual(summary["evidenceTimingCounts"]["retrospective"], 1)
++        self.assertEqual(summary["evidenceVerificationStatusCounts"]
++                         ["independently_verified"], 1)
++        provenance = summary["evidenceProvenance"]
++        self.assertEqual(provenance["totalDecisions"], 3)
++        self.assertEqual(provenance["distinctCanonicalGroups"], 2)
++        self.assertEqual(provenance["duplicateDecisionCount"], 1)
++        self.assertEqual(provenance["authoritativeVerifiedDecisions"], 1)
++        self.assertEqual(provenance["contemporaneousDecisions"], 2)
++        self.assertEqual(provenance["retrospectiveDecisions"], 1)
++        self.assertEqual(provenance["excludedDecisions"], 0)
++        self.assertEqual(provenance["legacyUnverifiedDecisions"], 0)
++        self.assertEqual(provenance["sourceLabelOnlyOrUnverifiedDecisions"], 2)
++        self.assertEqual(provenance["selfReportedDecisions"], 2)
++        self.assertEqual(provenance["authoritativeProspectiveEligibleDecisions"], 1)
++        self.assertEqual(provenance["selectionRuleVersion"],
++                         lock_in.SELECTION_RULE_VERSION)
++
++    # -- CLI contract --------------------------------------------------------
++
++    def test_cli_import_evidence_record_attach_and_list(self):
++        cli_path = self.tmp / "cli-evidence.db"
++        db = connect(cli_path)
++        try:
++            # Use past dates so CLI actual-clock validation is deterministic.
++            stamp = "2020-01-10T10:00:00+00:00"
++            game = game_row("0022000001", week=8, day="2020-01-12",
++                            tipoff="2020-01-12T23:00:00+00:00",
++                            forecast_id="f-cli")
++            game["issuedAt"] = stamp
++            snapshot = {
++                "leagueId": "1", "rosterId": "7", "issuedAt": stamp,
++                "modelVersion": "m1", "scoringVersion": "s1",
++                "scoringWeights": {"pts": 1.0}, "scheduleVersion": "sched-1",
++                "roster": [{"playerId": "p1"}],
++                "forecasts": {"p1": [game]},
++            }
++            db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++                       ("1", "7", stamp, pack(snapshot)))
++            db.commit()
++        finally:
++            db.close()
++
++        evidence = evidence_payload(
++            sourceEvidenceId="cli-evidence-0001",
++            observedAt="2020-01-10T12:02:00+00:00",
++            decisionAt="2020-01-10T12:00:00+00:00",
++            season="2019", matchupId="1:2019:8",
++            week=8, playerId="p1", gameIds=["0022000001"])
++        evidence_file = self.tmp / "evidence.json"
++        evidence_file.write_text(json.dumps({"evidenceRecords": [evidence]}))
++        evidence_id = "sleeper_verified:cli-evidence-0001"
++
++        def run(*args):
++            return subprocess.run(
++                [sys.executable, "-m", "fantasy_projections", "--db",
++                 str(cli_path), *args],
++                cwd=str(ROOT), capture_output=True, text=True, check=False)
++
++        imported = run("lock-in", "import-evidence", "--file", str(evidence_file))
++        self.assertEqual(imported.returncode, 0, imported.stderr)
++        import_result = json.loads(imported.stdout)
++        self.assertEqual(import_result["count"], 1)
++        self.assertEqual(import_result["evidenceRecords"][0]["evidenceId"],
++                         evidence_id)
++
++        listed_evidence = run("lock-in", "list-evidence", "--source",
++                              "sleeper_verified")
++        self.assertEqual(listed_evidence.returncode, 0, listed_evidence.stderr)
++        self.assertEqual(json.loads(listed_evidence.stdout)["count"], 1)
++
++        recorded = run(
++            "lock-in", "record", "--league", "1", "--roster", "7",
++            "--player", "p1", "--week", "8",
++            "--decision-at", "2020-01-10T12:00:00+00:00",
++            "--score-to-beat", "20", "--game-ids", "0022000001",
++            "--action", "lock", "--season", "2019",
++            "--matchup-id", "1:2019:8", "--evidence-id", evidence_id)
++        self.assertEqual(recorded.returncode, 0, recorded.stderr)
++        decision = json.loads(recorded.stdout)
++        self.assertEqual(decision["evidenceClass"],
++                         "independently_verified_contemporaneous")
++        self.assertTrue(decision["authoritativeVerified"])
++        self.assertTrue(decision["prospectiveEligible"])
++        self.assertEqual(decision["evidenceRecordIds"], [evidence_id])
++        self.assertEqual(decision["evidence"]["canonicalIdentity"]["season"],
++                         "2019")
++        self.assertEqual(decision["evidence"]["canonicalIdentity"]["matchupId"],
++                         "1:2019:8")
++        decision_id = decision["decisionId"]
++
++        # Normal CLI list includes evidence fields and additive summaries.
++        listed = run("lock-in", "list", "--league", "1", "--roster", "7")
++        self.assertEqual(listed.returncode, 0, listed.stderr)
++        data = json.loads(listed.stdout)
++        self.assertEqual(data["decisions"][0]["evidenceClass"],
++                         "independently_verified_contemporaneous")
++        self.assertIn("evidenceClassCounts", data["summary"])
++        self.assertEqual(data["decisionSelection"]["distinctGroups"], 1)
++
++        # Normal CLI finalize remains available with evidence attached.
++        finalized = run("lock-in", "finalize", "--decision-id", decision_id)
++        self.assertEqual(finalized.returncode, 0, finalized.stderr)
++        final_result = json.loads(finalized.stdout)
++        self.assertEqual(final_result["gradeStatus"], "pending")
++        self.assertEqual(final_result["evidenceClass"],
++                         "independently_verified_contemporaneous")
++
++        # Label-only and future-claim errors keep the JSON error contract.
++        future_snapshot = {
++            "leagueId": "1", "rosterId": "7", "issuedAt": "2999-12-01T10:00:00+00:00",
++            "modelVersion": "m1", "scoringVersion": "s1",
++            "scoringWeights": {"pts": 1.0}, "scheduleVersion": "sched-1",
++            "roster": [{"playerId": "p_future"}],
++            "forecasts": {"p_future": [{
++                "gameId": "0022990001", "date": "2999-12-12", "week": 8,
++                "tipoff": "2999-12-12T23:00:00+00:00",
++                "forecastBasis": "assumes_playing",
++                "forecastId": "f-future",
++                "issuedAt": "2999-12-01T10:00:00+00:00",
++                "_draws": [10, 30],
++            }]},
++        }
++        db = connect(cli_path)
++        try:
++            db.execute("INSERT INTO snapshots VALUES (?,?,?,?)",
++                       ("1", "7", "2999-12-01T10:00:00+00:00", pack(future_snapshot)))
++            db.commit()
++        finally:
++            db.close()
++        future = run(
++            "lock-in", "record", "--league", "1", "--roster", "7",
++            "--player", "p_future", "--week", "8",
++            "--decision-at", "2999-12-10T12:00:00+00:00",
++            "--score-to-beat", "20", "--game-ids", "0022990001",
++            "--action", "lock")
++        self.assertNotEqual(future.returncode, 0)
++        error = json.loads(future.stderr)
++        self.assertEqual(error["code"], "CLAIMED_DECISION_AFTER_RECORD")
++
++        fixture = run(
++            "lock-in", "record", "--league", "1", "--roster", "7",
++            "--player", "p_future", "--week", "8",
++            "--decision-at", "2999-12-10T12:00:00+00:00",
++            "--score-to-beat", "20", "--game-ids", "0022990001",
++            "--action", "lock", "--case-kind", "scheduled_plan",
++            "--case-label", "CLI scheduling fixture")
++        self.assertEqual(fixture.returncode, 0, fixture.stderr)
++        excluded = json.loads(fixture.stdout)
++        self.assertEqual(excluded["evidenceClass"], "excluded_scheduled_plan")
++        self.assertFalse(excluded["prospectiveEligible"])
++
++        # Attaching evidence through the CLI also appends an immutable revision.
++        second = evidence_payload(
++            sourceEvidenceId="cli-evidence-0002",
++            observedAt="2020-01-12T23:30:00+00:00",
++            decisionAt="2020-01-10T12:00:00+00:00",
++            season="2019", matchupId="1:2019:8",
++            week=8, playerId="p1", gameIds=["0022000001"],
++            verifiedFields=["score", "eligibility", "action", "decisionTime",
++                            "games"])
++        second_file = self.tmp / "second-evidence.json"
++        second_file.write_text(json.dumps(second))
++        imported_second = run("lock-in", "import-evidence", "--file",
++                              str(second_file))
++        self.assertEqual(imported_second.returncode, 0, imported_second.stderr)
++        attached = run("lock-in", "attach-evidence", "--decision-id", decision_id,
++                       "--evidence-id", "sleeper_verified:cli-evidence-0002")
++        self.assertEqual(attached.returncode, 0, attached.stderr)
++        attached_result = json.loads(attached.stdout)
++        self.assertEqual(attached_result["evidenceRevision"], 2)
++        self.assertEqual(attached_result["evidenceClass"],
++                         "independently_verified_retrospective")
++        self.assertEqual(attached_result["recordedAt"], decision["recordedAt"])
++
++
++if __name__ == "__main__":
++    unittest.main()

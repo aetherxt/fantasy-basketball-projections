@@ -1,0 +1,1442 @@
+{
+  "ablation": "combined",
+  "allCohortCasesScored": true,
+  "arm": "independent_heads",
+  "armName": "independent_heads__combined",
+  "drawCount": 320,
+  "runReplay": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "candidateId": "boosted_components_composer",
+    "candidateVersion": "part2-task7-real-heads-1",
+    "caseCounts": {
+      "baselineUnavailableScoredCases": 0,
+      "distinctScoredOutcomes": 1268,
+      "evaluationCases": 1268,
+      "excludedPredictionCases": 0,
+      "fallbackPredictionCases": 0,
+      "fallbackScoredCases": 0,
+      "missingOutcomes": 0,
+      "outcomeExcludedNonPlayed": 0,
+      "scoreWeightSum": 422.66666666666663,
+      "scoredPlayedCases": 1268,
+      "statusOverrideCases": 0,
+      "usablePredictionCases": 1268,
+      "usableScoredCases": 1268
+    },
+    "drawCount": 320,
+    "evaluationMode": "declared_split",
+    "evaluationSplits": [
+      "development"
+    ],
+    "excludedReasons": {},
+    "fallbackReasons": {},
+    "featureVersion": "pit-ml-features-1",
+    "interface": {
+      "candidateId": "boosted_components_composer",
+      "candidateVersion": "part2-task7-real-heads-1",
+      "outputKind": "rescoreable_box",
+      "valid": true
+    },
+    "league": "1411448359499075584",
+    "metrics": {
+      "fallback": {
+        "cases": 0,
+        "metrics": null,
+        "strictBeatBrierByThreshold": {},
+        "weightSum": 0.0
+      },
+      "pooledScored": {
+        "cases": 1268,
+        "componentMetrics": {
+          "ast": {
+            "brierP1Plus": 0.16273293480136353,
+            "brierP2Plus": 0.17795001971609137,
+            "meanPredictedP1Plus": 0.7897747436908638,
+            "meanPredictedP2Plus": 0.5711750788643619
+          },
+          "blk": {
+            "brierP1Plus": 0.189194836541308,
+            "brierP2Plus": 0.08202465743296636,
+            "meanPredictedP1Plus": 0.3260868493690905,
+            "meanPredictedP2Plus": 0.10096608832807741
+          },
+          "dreb": {
+            "brierP1Plus": 0.12770651832364222,
+            "brierP2Plus": 0.18229697049980553,
+            "meanPredictedP1Plus": 0.8607526616719373,
+            "meanPredictedP2Plus": 0.6804958596214622
+          },
+          "fg3a": {
+            "brierP1Plus": 0.08741439674931127,
+            "brierP2Plus": 0.12796104840299918,
+            "meanPredictedP1Plus": 0.829320287854903,
+            "meanPredictedP2Plus": 0.6980283911672044
+          },
+          "fg3m": {
+            "brierP1Plus": 0.1830682700364774,
+            "brierP2Plus": 0.17136938245514866,
+            "meanPredictedP1Plus": 0.6182866719242993,
+            "meanPredictedP2Plus": 0.35667143138801866
+          },
+          "fga": {
+            "brierP1Plus": 0.05514306486593146,
+            "brierP2Plus": 0.0901945654450921,
+            "meanPredictedP1Plus": 0.9700118296530055,
+            "meanPredictedP2Plus": 0.9260572752366034
+          },
+          "fgm": {
+            "brierP1Plus": 0.10919783246254139,
+            "brierP2Plus": 0.16783579733093734,
+            "meanPredictedP1Plus": 0.9133083596214624,
+            "meanPredictedP2Plus": 0.7926089313880263
+          },
+          "fta": {
+            "brierP1Plus": 0.2104933951104127,
+            "brierP2Plus": 0.199387846263804,
+            "meanPredictedP1Plus": 0.6848284700315563,
+            "meanPredictedP2Plus": 0.46203174290221544
+          },
+          "ftm": {
+            "brierP1Plus": 0.2027647423969864,
+            "brierP2Plus": 0.18678554595081118,
+            "meanPredictedP1Plus": 0.6212761238170447,
+            "meanPredictedP2Plus": 0.3880693020504795
+          },
+          "oreb": {
+            "brierP1Plus": 0.2084674746155384,
+            "brierP2Plus": 0.166223783763804,
+            "meanPredictedP1Plus": 0.5435183359621529,
+            "meanPredictedP2Plus": 0.26763111198738604
+          },
+          "stl": {
+            "brierP1Plus": 0.22766918098137082,
+            "brierP2Plus": 0.1395426560651642,
+            "meanPredictedP1Plus": 0.5037435922713013,
+            "meanPredictedP2Plus": 0.19730628943217954
+          },
+          "tov": {
+            "brierP1Plus": 0.187390729741722,
+            "brierP2Plus": 0.1748857930180432,
+            "meanPredictedP1Plus": 0.6582610410094742,
+            "meanPredictedP2Plus": 0.3651838525236651
+          }
+        },
+        "distinctOutcomes": 1268,
+        "metrics": {
+          "coverage50": 0.4597791798107354,
+          "coverage80": 0.7452681388012723,
+          "crps": 3.2680320490407353,
+          "median": 11.87356072555224,
+          "medianMae": 4.587716876971679,
+          "p10Error": -5.321056782334471,
+          "p90Error": 8.829514984227277,
+          "pinballLower10": 3.730555242015043,
+          "pinballMedian": 3.193222286573391,
+          "pinballUpper90": 2.655889331131745,
+          "strictBeatBrier": 0.1091312810374376,
+          "width50": 7.561297318612097,
+          "width80": 14.150571766561752
+        },
+        "minutesMetrics": {
+          "crps": 3.804599610772558,
+          "medianMae": 5.347441524418519
+        },
+        "strictBeatBrierByThreshold": {
+          "10.6": 0.17233209748373424,
+          "16.5": 0.11551177882245663,
+          "19.95": 0.08589115949083202,
+          "22.35": 0.06279008835272082
+        },
+        "weightSum": 422.66666666666663
+      },
+      "usable": {
+        "cases": 1268,
+        "componentMetrics": {
+          "ast": {
+            "brierP1Plus": 0.16273293480136353,
+            "brierP2Plus": 0.17795001971609137,
+            "meanPredictedP1Plus": 0.7897747436908638,
+            "meanPredictedP2Plus": 0.5711750788643619
+          },
+          "blk": {
+            "brierP1Plus": 0.189194836541308,
+            "brierP2Plus": 0.08202465743296636,
+            "meanPredictedP1Plus": 0.3260868493690905,
+            "meanPredictedP2Plus": 0.10096608832807741
+          },
+          "dreb": {
+            "brierP1Plus": 0.12770651832364222,
+            "brierP2Plus": 0.18229697049980553,
+            "meanPredictedP1Plus": 0.8607526616719373,
+            "meanPredictedP2Plus": 0.6804958596214622
+          },
+          "fg3a": {
+            "brierP1Plus": 0.08741439674931127,
+            "brierP2Plus": 0.12796104840299918,
+            "meanPredictedP1Plus": 0.829320287854903,
+            "meanPredictedP2Plus": 0.6980283911672044
+          },
+          "fg3m": {
+            "brierP1Plus": 0.1830682700364774,
+            "brierP2Plus": 0.17136938245514866,
+            "meanPredictedP1Plus": 0.6182866719242993,
+            "meanPredictedP2Plus": 0.35667143138801866
+          },
+          "fga": {
+            "brierP1Plus": 0.05514306486593146,
+            "brierP2Plus": 0.0901945654450921,
+            "meanPredictedP1Plus": 0.9700118296530055,
+            "meanPredictedP2Plus": 0.9260572752366034
+          },
+          "fgm": {
+            "brierP1Plus": 0.10919783246254139,
+            "brierP2Plus": 0.16783579733093734,
+            "meanPredictedP1Plus": 0.9133083596214624,
+            "meanPredictedP2Plus": 0.7926089313880263
+          },
+          "fta": {
+            "brierP1Plus": 0.2104933951104127,
+            "brierP2Plus": 0.199387846263804,
+            "meanPredictedP1Plus": 0.6848284700315563,
+            "meanPredictedP2Plus": 0.46203174290221544
+          },
+          "ftm": {
+            "brierP1Plus": 0.2027647423969864,
+            "brierP2Plus": 0.18678554595081118,
+            "meanPredictedP1Plus": 0.6212761238170447,
+            "meanPredictedP2Plus": 0.3880693020504795
+          },
+          "oreb": {
+            "brierP1Plus": 0.2084674746155384,
+            "brierP2Plus": 0.166223783763804,
+            "meanPredictedP1Plus": 0.5435183359621529,
+            "meanPredictedP2Plus": 0.26763111198738604
+          },
+          "stl": {
+            "brierP1Plus": 0.22766918098137082,
+            "brierP2Plus": 0.1395426560651642,
+            "meanPredictedP1Plus": 0.5037435922713013,
+            "meanPredictedP2Plus": 0.19730628943217954
+          },
+          "tov": {
+            "brierP1Plus": 0.187390729741722,
+            "brierP2Plus": 0.1748857930180432,
+            "meanPredictedP1Plus": 0.6582610410094742,
+            "meanPredictedP2Plus": 0.3651838525236651
+          }
+        },
+        "distinctOutcomes": 1268,
+        "metrics": {
+          "coverage50": 0.4597791798107354,
+          "coverage80": 0.7452681388012723,
+          "crps": 3.2680320490407353,
+          "median": 11.87356072555224,
+          "medianMae": 4.587716876971679,
+          "p10Error": -5.321056782334471,
+          "p90Error": 8.829514984227277,
+          "pinballLower10": 3.730555242015043,
+          "pinballMedian": 3.193222286573391,
+          "pinballUpper90": 2.655889331131745,
+          "strictBeatBrier": 0.1091312810374376,
+          "width50": 7.561297318612097,
+          "width80": 14.150571766561752
+        },
+        "minutesMetrics": {
+          "crps": 3.804599610772558,
+          "medianMae": 5.347441524418519
+        },
+        "strictBeatBrierByThreshold": {
+          "10.6": 0.17233209748373424,
+          "16.5": 0.11551177882245663,
+          "19.95": 0.08589115949083202,
+          "22.35": 0.06279008835272082
+        },
+        "weightSum": 422.66666666666663
+      }
+    },
+    "rawStorage": {
+      "mode": "none_summary_only"
+    },
+    "replayVersion": "part2-task1-ml-replay-1",
+    "scoringVersion": "37f110a6426b573b",
+    "scoringWeights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    },
+    "seedRule": "deterministic shared seed per case via case_seed",
+    "statusCounts": {
+      "evaluationCases": 1268
+    },
+    "strata": {
+      "fallback": {
+        "historyBucket": {},
+        "leadBucket": {},
+        "roleBucket": {}
+      },
+      "pooledScored": {
+        "historyBucket": {
+          "developing_5_19": {
+            "cases": 125,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.19817914062499983,
+                "brierP2Plus": 0.19013187499999978,
+                "meanPredictedP1Plus": 0.7331249999999998,
+                "meanPredictedP2Plus": 0.5009999999999998
+              },
+              "blk": {
+                "brierP1Plus": 0.1578683593749999,
+                "brierP2Plus": 0.08143429687499998,
+                "meanPredictedP1Plus": 0.309525,
+                "meanPredictedP2Plus": 0.10092499999999995
+              },
+              "dreb": {
+                "brierP1Plus": 0.1361314062499999,
+                "brierP2Plus": 0.20662851562499995,
+                "meanPredictedP1Plus": 0.8234499999999991,
+                "meanPredictedP2Plus": 0.6260249999999998
+              },
+              "fg3a": {
+                "brierP1Plus": 0.09629570312500005,
+                "brierP2Plus": 0.11774406249999989,
+                "meanPredictedP1Plus": 0.7682749999999997,
+                "meanPredictedP2Plus": 0.6150499999999999
+              },
+              "fg3m": {
+                "brierP1Plus": 0.16822148437499987,
+                "brierP2Plus": 0.15205523437499993,
+                "meanPredictedP1Plus": 0.5519249999999997,
+                "meanPredictedP2Plus": 0.3110749999999999
+              },
+              "fga": {
+                "brierP1Plus": 0.06478945312499995,
+                "brierP2Plus": 0.11487124999999992,
+                "meanPredictedP1Plus": 0.9492250000000002,
+                "meanPredictedP2Plus": 0.8837999999999995
+              },
+              "fgm": {
+                "brierP1Plus": 0.1130971875,
+                "brierP2Plus": 0.1862066406249999,
+                "meanPredictedP1Plus": 0.8739500000000001,
+                "meanPredictedP2Plus": 0.7312749999999998
+              },
+              "fta": {
+                "brierP1Plus": 0.2314757031249999,
+                "brierP2Plus": 0.2189946093749999,
+                "meanPredictedP1Plus": 0.6532249999999997,
+                "meanPredictedP2Plus": 0.431625
+              },
+              "ftm": {
+                "brierP1Plus": 0.2124028125,
+                "brierP2Plus": 0.19280992187499985,
+                "meanPredictedP1Plus": 0.5882499999999995,
+                "meanPredictedP2Plus": 0.35672499999999985
+              },
+              "oreb": {
+                "brierP1Plus": 0.2129717187499999,
+                "brierP2Plus": 0.1744956249999999,
+                "meanPredictedP1Plus": 0.5470499999999998,
+                "meanPredictedP2Plus": 0.2857499999999999
+              },
+              "stl": {
+                "brierP1Plus": 0.21301421874999996,
+                "brierP2Plus": 0.12890101562499987,
+                "meanPredictedP1Plus": 0.4627499999999998,
+                "meanPredictedP2Plus": 0.17422499999999985
+              },
+              "tov": {
+                "brierP1Plus": 0.1884014062499999,
+                "brierP2Plus": 0.15745078124999984,
+                "meanPredictedP1Plus": 0.6410499999999998,
+                "meanPredictedP2Plus": 0.3609499999999999
+              }
+            },
+            "distinctOutcomes": 125,
+            "metrics": {
+              "coverage50": 0.4,
+              "coverage80": 0.7279999999999986,
+              "crps": 3.3154335820312495,
+              "median": 10.553199999999995,
+              "medianMae": 4.740799999999998,
+              "p10Error": -5.367839999999997,
+              "p90Error": 8.173039999999995,
+              "pinballLower10": 3.5199596249999994,
+              "pinballMedian": 3.1417281249999998,
+              "pinballUpper90": 2.7634966249999993,
+              "strictBeatBrier": 0.10559302734375,
+              "width50": 7.184799999999998,
+              "width80": 13.540879999999992
+            },
+            "minutesMetrics": {
+              "crps": 3.8929151621448113,
+              "medianMae": 5.468992449565718
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.174112578125,
+              "16.5": 0.10101398437500002,
+              "19.95": 0.081998984375,
+              "22.35": 0.0652465625
+            },
+            "weightSum": 41.666666666666664
+          },
+          "established_20_plus": {
+            "cases": 1098,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.1580437887778936,
+                "brierP2Plus": 0.17886729422814462,
+                "meanPredictedP1Plus": 0.8034181466302441,
+                "meanPredictedP2Plus": 0.5867486338797868
+              },
+              "blk": {
+                "brierP1Plus": 0.19728700620446463,
+                "brierP2Plus": 0.08480943690232287,
+                "meanPredictedP1Plus": 0.33251366120218906,
+                "meanPredictedP2Plus": 0.10324453551912671
+              },
+              "dreb": {
+                "brierP1Plus": 0.1259927673895736,
+                "brierP2Plus": 0.1803149013831989,
+                "meanPredictedP1Plus": 0.8718806921675852,
+                "meanPredictedP2Plus": 0.6956967213114817
+              },
+              "fg3a": {
+                "brierP1Plus": 0.08394711798440391,
+                "brierP2Plus": 0.12865398024817998,
+                "meanPredictedP1Plus": 0.8415841302368016,
+                "meanPredictedP2Plus": 0.7151354735883496
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1855628486452663,
+                "brierP2Plus": 0.17473253927595833,
+                "meanPredictedP1Plus": 0.632166438979968,
+                "meanPredictedP2Plus": 0.3666723588342471
+              },
+              "fga": {
+                "brierP1Plus": 0.05078533235143513,
+                "brierP2Plus": 0.08396699610086578,
+                "meanPredictedP1Plus": 0.9767617258652149,
+                "meanPredictedP2Plus": 0.9387238160291501
+              },
+              "fgm": {
+                "brierP1Plus": 0.10661182618966414,
+                "brierP2Plus": 0.1659204768613411,
+                "meanPredictedP1Plus": 0.9251138433515553,
+                "meanPredictedP2Plus": 0.8103085154827027
+              },
+              "fta": {
+                "brierP1Plus": 0.2087549539645963,
+                "brierP2Plus": 0.20006832379895453,
+                "meanPredictedP1Plus": 0.6942822176684947,
+                "meanPredictedP2Plus": 0.47156762295082366
+              },
+              "ftm": {
+                "brierP1Plus": 0.20303975089651846,
+                "brierP2Plus": 0.18887209699453777,
+                "meanPredictedP1Plus": 0.630917008196727,
+                "meanPredictedP2Plus": 0.39688069216758093
+              },
+              "oreb": {
+                "brierP1Plus": 0.20757533228028371,
+                "brierP2Plus": 0.16541603519182793,
+                "meanPredictedP1Plus": 0.5467383879781464,
+                "meanPredictedP2Plus": 0.2681893214936273
+              },
+              "stl": {
+                "brierP1Plus": 0.23086308380293868,
+                "brierP2Plus": 0.14337960887693696,
+                "meanPredictedP1Plus": 0.51319159836066,
+                "meanPredictedP2Plus": 0.2022057149362496
+              },
+              "tov": {
+                "brierP1Plus": 0.18801787162739292,
+                "brierP2Plus": 0.17846983862705135,
+                "meanPredictedP1Plus": 0.6673753415300611,
+                "meanPredictedP2Plus": 0.3711691712204039
+              }
+            },
+            "distinctOutcomes": 1098,
+            "metrics": {
+              "coverage50": 0.4726775956284211,
+              "coverage80": 0.74225865209473,
+              "crps": 3.2932090528589186,
+              "median": 12.212545537340738,
+              "medianMae": 4.599020947176727,
+              "p10Error": -5.356020036429922,
+              "p90Error": 8.971634790528327,
+              "pinballLower10": 3.790946152094754,
+              "pinballMedian": 3.2264617486339144,
+              "pinballUpper90": 2.661977345173067,
+              "strictBeatBrier": 0.11175814157843907,
+              "width50": 7.6650273224044305,
+              "width80": 14.327654826958256
+            },
+            "minutesMetrics": {
+              "crps": 3.8170401233649285,
+              "medianMae": 5.372412142975954
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.17628919591017758,
+              "16.5": 0.11953745802026411,
+              "19.95": 0.08778194017531875,
+              "22.35": 0.0634239722079918
+            },
+            "weightSum": 366.0
+          },
+          "sparse_1_4": {
+            "cases": 45,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.17868641493055545,
+                "brierP2Plus": 0.12173003472222213,
+                "meanPredictedP1Plus": 0.6142361111111108,
+                "meanPredictedP2Plus": 0.3861111111111108
+              },
+              "blk": {
+                "brierP1Plus": 0.07876388888888887,
+                "brierP2Plus": 0.015715928819444433,
+                "meanPredictedP1Plus": 0.21527777777777765,
+                "meanPredictedP2Plus": 0.04548611111111108
+              },
+              "dreb": {
+                "brierP1Plus": 0.14611957465277764,
+                "brierP2Plus": 0.16307183159722213,
+                "meanPredictedP1Plus": 0.6928472222222218,
+                "meanPredictedP2Plus": 0.46090277777777755
+              },
+              "fg3a": {
+                "brierP1Plus": 0.1473457031249999,
+                "brierP2Plus": 0.13943402777777766,
+                "meanPredictedP1Plus": 0.6996527777777776,
+                "meanPredictedP2Plus": 0.5111111111111107
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1634416232638888,
+                "brierP2Plus": 0.14295876736111102,
+                "meanPredictedP1Plus": 0.46395833333333303,
+                "meanPredictedP2Plus": 0.2393055555555554
+              },
+              "fga": {
+                "brierP1Plus": 0.13467621527777762,
+                "brierP2Plus": 0.17360091145833326,
+                "meanPredictedP1Plus": 0.8630555555555551,
+                "meanPredictedP2Plus": 0.7343749999999996
+              },
+              "fgm": {
+                "brierP1Plus": 0.1614648437499999,
+                "brierP2Plus": 0.1635394965277777,
+                "meanPredictedP1Plus": 0.7345833333333327,
+                "meanPredictedP2Plus": 0.5311111111111109
+              },
+              "fta": {
+                "brierP1Plus": 0.1946271701388888,
+                "brierP2Plus": 0.12832096354166656,
+                "meanPredictedP1Plus": 0.541944444444444,
+                "meanPredictedP2Plus": 0.31381944444444426
+              },
+              "ftm": {
+                "brierP1Plus": 0.16928211805555546,
+                "brierP2Plus": 0.11913932291666657,
+                "meanPredictedP1Plus": 0.4777777777777774,
+                "meanPredictedP2Plus": 0.2601388888888887
+              },
+              "oreb": {
+                "brierP1Plus": 0.2177239583333332,
+                "brierP2Plus": 0.16295551215277773,
+                "meanPredictedP1Plus": 0.45513888888888854,
+                "meanPredictedP2Plus": 0.20368055555555542
+              },
+              "stl": {
+                "brierP1Plus": 0.19044618055555546,
+                "brierP2Plus": 0.07548111979166655,
+                "meanPredictedP1Plus": 0.3870833333333331,
+                "meanPredictedP2Plus": 0.14187499999999983
+              },
+              "tov": {
+                "brierP1Plus": 0.16928103298611105,
+                "brierP2Plus": 0.13586566840277767,
+                "meanPredictedP1Plus": 0.4836805555555551,
+                "meanPredictedP2Plus": 0.23090277777777768
+              }
+            },
+            "distinctOutcomes": 45,
+            "metrics": {
+              "coverage50": 0.3111111111111109,
+              "coverage80": 0.8666666666666665,
+              "crps": 2.522042230902776,
+              "median": 7.269999999999995,
+              "medianMae": 3.886666666666665,
+              "p10Error": -4.337999999999998,
+              "p90Error": 7.185333333333333,
+              "pinballLower10": 2.8420048611111097,
+              "pinballMedian": 2.5252187499999965,
+              "pinballUpper90": 2.2084326388888864,
+              "strictBeatBrier": 0.05486436631944441,
+              "width50": 6.076111111111109,
+              "width80": 11.523333333333326
+            },
+            "minutesMetrics": {
+              "crps": 3.2557301274837998,
+              "medianMae": 4.400516972873786
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.07083311631944444,
+              "16.5": 0.05755685763888888,
+              "19.95": 0.050567708333333336,
+              "22.35": 0.04049978298611111
+            },
+            "weightSum": 15.0
+          }
+        },
+        "leadBucket": {
+          "lead_0_48h": {
+            "cases": 1268,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.16273293480136353,
+                "brierP2Plus": 0.17795001971609137,
+                "meanPredictedP1Plus": 0.7897747436908638,
+                "meanPredictedP2Plus": 0.5711750788643619
+              },
+              "blk": {
+                "brierP1Plus": 0.189194836541308,
+                "brierP2Plus": 0.08202465743296636,
+                "meanPredictedP1Plus": 0.3260868493690905,
+                "meanPredictedP2Plus": 0.10096608832807741
+              },
+              "dreb": {
+                "brierP1Plus": 0.12770651832364222,
+                "brierP2Plus": 0.18229697049980553,
+                "meanPredictedP1Plus": 0.8607526616719373,
+                "meanPredictedP2Plus": 0.6804958596214622
+              },
+              "fg3a": {
+                "brierP1Plus": 0.08741439674931127,
+                "brierP2Plus": 0.12796104840299918,
+                "meanPredictedP1Plus": 0.829320287854903,
+                "meanPredictedP2Plus": 0.6980283911672044
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1830682700364774,
+                "brierP2Plus": 0.17136938245514866,
+                "meanPredictedP1Plus": 0.6182866719242993,
+                "meanPredictedP2Plus": 0.35667143138801866
+              },
+              "fga": {
+                "brierP1Plus": 0.05514306486593146,
+                "brierP2Plus": 0.0901945654450921,
+                "meanPredictedP1Plus": 0.9700118296530055,
+                "meanPredictedP2Plus": 0.9260572752366034
+              },
+              "fgm": {
+                "brierP1Plus": 0.10919783246254139,
+                "brierP2Plus": 0.16783579733093734,
+                "meanPredictedP1Plus": 0.9133083596214624,
+                "meanPredictedP2Plus": 0.7926089313880263
+              },
+              "fta": {
+                "brierP1Plus": 0.2104933951104127,
+                "brierP2Plus": 0.199387846263804,
+                "meanPredictedP1Plus": 0.6848284700315563,
+                "meanPredictedP2Plus": 0.46203174290221544
+              },
+              "ftm": {
+                "brierP1Plus": 0.2027647423969864,
+                "brierP2Plus": 0.18678554595081118,
+                "meanPredictedP1Plus": 0.6212761238170447,
+                "meanPredictedP2Plus": 0.3880693020504795
+              },
+              "oreb": {
+                "brierP1Plus": 0.2084674746155384,
+                "brierP2Plus": 0.166223783763804,
+                "meanPredictedP1Plus": 0.5435183359621529,
+                "meanPredictedP2Plus": 0.26763111198738604
+              },
+              "stl": {
+                "brierP1Plus": 0.22766918098137082,
+                "brierP2Plus": 0.1395426560651642,
+                "meanPredictedP1Plus": 0.5037435922713013,
+                "meanPredictedP2Plus": 0.19730628943217954
+              },
+              "tov": {
+                "brierP1Plus": 0.187390729741722,
+                "brierP2Plus": 0.1748857930180432,
+                "meanPredictedP1Plus": 0.6582610410094742,
+                "meanPredictedP2Plus": 0.3651838525236651
+              }
+            },
+            "distinctOutcomes": 1268,
+            "metrics": {
+              "coverage50": 0.4597791798107354,
+              "coverage80": 0.7452681388012723,
+              "crps": 3.2680320490407353,
+              "median": 11.87356072555224,
+              "medianMae": 4.587716876971679,
+              "p10Error": -5.321056782334471,
+              "p90Error": 8.829514984227277,
+              "pinballLower10": 3.730555242015043,
+              "pinballMedian": 3.193222286573391,
+              "pinballUpper90": 2.655889331131745,
+              "strictBeatBrier": 0.1091312810374376,
+              "width50": 7.561297318612097,
+              "width80": 14.150571766561752
+            },
+            "minutesMetrics": {
+              "crps": 3.804599610772558,
+              "medianMae": 5.347441524418519
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.17233209748373424,
+              "16.5": 0.11551177882245663,
+              "19.95": 0.08589115949083202,
+              "22.35": 0.06279008835272082
+            },
+            "weightSum": 422.66666666666663
+          }
+        },
+        "roleBucket": {
+          "starter": {
+            "cases": 1268,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.16273293480136353,
+                "brierP2Plus": 0.17795001971609137,
+                "meanPredictedP1Plus": 0.7897747436908638,
+                "meanPredictedP2Plus": 0.5711750788643619
+              },
+              "blk": {
+                "brierP1Plus": 0.189194836541308,
+                "brierP2Plus": 0.08202465743296636,
+                "meanPredictedP1Plus": 0.3260868493690905,
+                "meanPredictedP2Plus": 0.10096608832807741
+              },
+              "dreb": {
+                "brierP1Plus": 0.12770651832364222,
+                "brierP2Plus": 0.18229697049980553,
+                "meanPredictedP1Plus": 0.8607526616719373,
+                "meanPredictedP2Plus": 0.6804958596214622
+              },
+              "fg3a": {
+                "brierP1Plus": 0.08741439674931127,
+                "brierP2Plus": 0.12796104840299918,
+                "meanPredictedP1Plus": 0.829320287854903,
+                "meanPredictedP2Plus": 0.6980283911672044
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1830682700364774,
+                "brierP2Plus": 0.17136938245514866,
+                "meanPredictedP1Plus": 0.6182866719242993,
+                "meanPredictedP2Plus": 0.35667143138801866
+              },
+              "fga": {
+                "brierP1Plus": 0.05514306486593146,
+                "brierP2Plus": 0.0901945654450921,
+                "meanPredictedP1Plus": 0.9700118296530055,
+                "meanPredictedP2Plus": 0.9260572752366034
+              },
+              "fgm": {
+                "brierP1Plus": 0.10919783246254139,
+                "brierP2Plus": 0.16783579733093734,
+                "meanPredictedP1Plus": 0.9133083596214624,
+                "meanPredictedP2Plus": 0.7926089313880263
+              },
+              "fta": {
+                "brierP1Plus": 0.2104933951104127,
+                "brierP2Plus": 0.199387846263804,
+                "meanPredictedP1Plus": 0.6848284700315563,
+                "meanPredictedP2Plus": 0.46203174290221544
+              },
+              "ftm": {
+                "brierP1Plus": 0.2027647423969864,
+                "brierP2Plus": 0.18678554595081118,
+                "meanPredictedP1Plus": 0.6212761238170447,
+                "meanPredictedP2Plus": 0.3880693020504795
+              },
+              "oreb": {
+                "brierP1Plus": 0.2084674746155384,
+                "brierP2Plus": 0.166223783763804,
+                "meanPredictedP1Plus": 0.5435183359621529,
+                "meanPredictedP2Plus": 0.26763111198738604
+              },
+              "stl": {
+                "brierP1Plus": 0.22766918098137082,
+                "brierP2Plus": 0.1395426560651642,
+                "meanPredictedP1Plus": 0.5037435922713013,
+                "meanPredictedP2Plus": 0.19730628943217954
+              },
+              "tov": {
+                "brierP1Plus": 0.187390729741722,
+                "brierP2Plus": 0.1748857930180432,
+                "meanPredictedP1Plus": 0.6582610410094742,
+                "meanPredictedP2Plus": 0.3651838525236651
+              }
+            },
+            "distinctOutcomes": 1268,
+            "metrics": {
+              "coverage50": 0.4597791798107354,
+              "coverage80": 0.7452681388012723,
+              "crps": 3.2680320490407353,
+              "median": 11.87356072555224,
+              "medianMae": 4.587716876971679,
+              "p10Error": -5.321056782334471,
+              "p90Error": 8.829514984227277,
+              "pinballLower10": 3.730555242015043,
+              "pinballMedian": 3.193222286573391,
+              "pinballUpper90": 2.655889331131745,
+              "strictBeatBrier": 0.1091312810374376,
+              "width50": 7.561297318612097,
+              "width80": 14.150571766561752
+            },
+            "minutesMetrics": {
+              "crps": 3.804599610772558,
+              "medianMae": 5.347441524418519
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.17233209748373424,
+              "16.5": 0.11551177882245663,
+              "19.95": 0.08589115949083202,
+              "22.35": 0.06279008835272082
+            },
+            "weightSum": 422.66666666666663
+          }
+        }
+      },
+      "usable": {
+        "historyBucket": {
+          "developing_5_19": {
+            "cases": 125,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.19817914062499983,
+                "brierP2Plus": 0.19013187499999978,
+                "meanPredictedP1Plus": 0.7331249999999998,
+                "meanPredictedP2Plus": 0.5009999999999998
+              },
+              "blk": {
+                "brierP1Plus": 0.1578683593749999,
+                "brierP2Plus": 0.08143429687499998,
+                "meanPredictedP1Plus": 0.309525,
+                "meanPredictedP2Plus": 0.10092499999999995
+              },
+              "dreb": {
+                "brierP1Plus": 0.1361314062499999,
+                "brierP2Plus": 0.20662851562499995,
+                "meanPredictedP1Plus": 0.8234499999999991,
+                "meanPredictedP2Plus": 0.6260249999999998
+              },
+              "fg3a": {
+                "brierP1Plus": 0.09629570312500005,
+                "brierP2Plus": 0.11774406249999989,
+                "meanPredictedP1Plus": 0.7682749999999997,
+                "meanPredictedP2Plus": 0.6150499999999999
+              },
+              "fg3m": {
+                "brierP1Plus": 0.16822148437499987,
+                "brierP2Plus": 0.15205523437499993,
+                "meanPredictedP1Plus": 0.5519249999999997,
+                "meanPredictedP2Plus": 0.3110749999999999
+              },
+              "fga": {
+                "brierP1Plus": 0.06478945312499995,
+                "brierP2Plus": 0.11487124999999992,
+                "meanPredictedP1Plus": 0.9492250000000002,
+                "meanPredictedP2Plus": 0.8837999999999995
+              },
+              "fgm": {
+                "brierP1Plus": 0.1130971875,
+                "brierP2Plus": 0.1862066406249999,
+                "meanPredictedP1Plus": 0.8739500000000001,
+                "meanPredictedP2Plus": 0.7312749999999998
+              },
+              "fta": {
+                "brierP1Plus": 0.2314757031249999,
+                "brierP2Plus": 0.2189946093749999,
+                "meanPredictedP1Plus": 0.6532249999999997,
+                "meanPredictedP2Plus": 0.431625
+              },
+              "ftm": {
+                "brierP1Plus": 0.2124028125,
+                "brierP2Plus": 0.19280992187499985,
+                "meanPredictedP1Plus": 0.5882499999999995,
+                "meanPredictedP2Plus": 0.35672499999999985
+              },
+              "oreb": {
+                "brierP1Plus": 0.2129717187499999,
+                "brierP2Plus": 0.1744956249999999,
+                "meanPredictedP1Plus": 0.5470499999999998,
+                "meanPredictedP2Plus": 0.2857499999999999
+              },
+              "stl": {
+                "brierP1Plus": 0.21301421874999996,
+                "brierP2Plus": 0.12890101562499987,
+                "meanPredictedP1Plus": 0.4627499999999998,
+                "meanPredictedP2Plus": 0.17422499999999985
+              },
+              "tov": {
+                "brierP1Plus": 0.1884014062499999,
+                "brierP2Plus": 0.15745078124999984,
+                "meanPredictedP1Plus": 0.6410499999999998,
+                "meanPredictedP2Plus": 0.3609499999999999
+              }
+            },
+            "distinctOutcomes": 125,
+            "metrics": {
+              "coverage50": 0.4,
+              "coverage80": 0.7279999999999986,
+              "crps": 3.3154335820312495,
+              "median": 10.553199999999995,
+              "medianMae": 4.740799999999998,
+              "p10Error": -5.367839999999997,
+              "p90Error": 8.173039999999995,
+              "pinballLower10": 3.5199596249999994,
+              "pinballMedian": 3.1417281249999998,
+              "pinballUpper90": 2.7634966249999993,
+              "strictBeatBrier": 0.10559302734375,
+              "width50": 7.184799999999998,
+              "width80": 13.540879999999992
+            },
+            "minutesMetrics": {
+              "crps": 3.8929151621448113,
+              "medianMae": 5.468992449565718
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.174112578125,
+              "16.5": 0.10101398437500002,
+              "19.95": 0.081998984375,
+              "22.35": 0.0652465625
+            },
+            "weightSum": 41.666666666666664
+          },
+          "established_20_plus": {
+            "cases": 1098,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.1580437887778936,
+                "brierP2Plus": 0.17886729422814462,
+                "meanPredictedP1Plus": 0.8034181466302441,
+                "meanPredictedP2Plus": 0.5867486338797868
+              },
+              "blk": {
+                "brierP1Plus": 0.19728700620446463,
+                "brierP2Plus": 0.08480943690232287,
+                "meanPredictedP1Plus": 0.33251366120218906,
+                "meanPredictedP2Plus": 0.10324453551912671
+              },
+              "dreb": {
+                "brierP1Plus": 0.1259927673895736,
+                "brierP2Plus": 0.1803149013831989,
+                "meanPredictedP1Plus": 0.8718806921675852,
+                "meanPredictedP2Plus": 0.6956967213114817
+              },
+              "fg3a": {
+                "brierP1Plus": 0.08394711798440391,
+                "brierP2Plus": 0.12865398024817998,
+                "meanPredictedP1Plus": 0.8415841302368016,
+                "meanPredictedP2Plus": 0.7151354735883496
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1855628486452663,
+                "brierP2Plus": 0.17473253927595833,
+                "meanPredictedP1Plus": 0.632166438979968,
+                "meanPredictedP2Plus": 0.3666723588342471
+              },
+              "fga": {
+                "brierP1Plus": 0.05078533235143513,
+                "brierP2Plus": 0.08396699610086578,
+                "meanPredictedP1Plus": 0.9767617258652149,
+                "meanPredictedP2Plus": 0.9387238160291501
+              },
+              "fgm": {
+                "brierP1Plus": 0.10661182618966414,
+                "brierP2Plus": 0.1659204768613411,
+                "meanPredictedP1Plus": 0.9251138433515553,
+                "meanPredictedP2Plus": 0.8103085154827027
+              },
+              "fta": {
+                "brierP1Plus": 0.2087549539645963,
+                "brierP2Plus": 0.20006832379895453,
+                "meanPredictedP1Plus": 0.6942822176684947,
+                "meanPredictedP2Plus": 0.47156762295082366
+              },
+              "ftm": {
+                "brierP1Plus": 0.20303975089651846,
+                "brierP2Plus": 0.18887209699453777,
+                "meanPredictedP1Plus": 0.630917008196727,
+                "meanPredictedP2Plus": 0.39688069216758093
+              },
+              "oreb": {
+                "brierP1Plus": 0.20757533228028371,
+                "brierP2Plus": 0.16541603519182793,
+                "meanPredictedP1Plus": 0.5467383879781464,
+                "meanPredictedP2Plus": 0.2681893214936273
+              },
+              "stl": {
+                "brierP1Plus": 0.23086308380293868,
+                "brierP2Plus": 0.14337960887693696,
+                "meanPredictedP1Plus": 0.51319159836066,
+                "meanPredictedP2Plus": 0.2022057149362496
+              },
+              "tov": {
+                "brierP1Plus": 0.18801787162739292,
+                "brierP2Plus": 0.17846983862705135,
+                "meanPredictedP1Plus": 0.6673753415300611,
+                "meanPredictedP2Plus": 0.3711691712204039
+              }
+            },
+            "distinctOutcomes": 1098,
+            "metrics": {
+              "coverage50": 0.4726775956284211,
+              "coverage80": 0.74225865209473,
+              "crps": 3.2932090528589186,
+              "median": 12.212545537340738,
+              "medianMae": 4.599020947176727,
+              "p10Error": -5.356020036429922,
+              "p90Error": 8.971634790528327,
+              "pinballLower10": 3.790946152094754,
+              "pinballMedian": 3.2264617486339144,
+              "pinballUpper90": 2.661977345173067,
+              "strictBeatBrier": 0.11175814157843907,
+              "width50": 7.6650273224044305,
+              "width80": 14.327654826958256
+            },
+            "minutesMetrics": {
+              "crps": 3.8170401233649285,
+              "medianMae": 5.372412142975954
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.17628919591017758,
+              "16.5": 0.11953745802026411,
+              "19.95": 0.08778194017531875,
+              "22.35": 0.0634239722079918
+            },
+            "weightSum": 366.0
+          },
+          "sparse_1_4": {
+            "cases": 45,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.17868641493055545,
+                "brierP2Plus": 0.12173003472222213,
+                "meanPredictedP1Plus": 0.6142361111111108,
+                "meanPredictedP2Plus": 0.3861111111111108
+              },
+              "blk": {
+                "brierP1Plus": 0.07876388888888887,
+                "brierP2Plus": 0.015715928819444433,
+                "meanPredictedP1Plus": 0.21527777777777765,
+                "meanPredictedP2Plus": 0.04548611111111108
+              },
+              "dreb": {
+                "brierP1Plus": 0.14611957465277764,
+                "brierP2Plus": 0.16307183159722213,
+                "meanPredictedP1Plus": 0.6928472222222218,
+                "meanPredictedP2Plus": 0.46090277777777755
+              },
+              "fg3a": {
+                "brierP1Plus": 0.1473457031249999,
+                "brierP2Plus": 0.13943402777777766,
+                "meanPredictedP1Plus": 0.6996527777777776,
+                "meanPredictedP2Plus": 0.5111111111111107
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1634416232638888,
+                "brierP2Plus": 0.14295876736111102,
+                "meanPredictedP1Plus": 0.46395833333333303,
+                "meanPredictedP2Plus": 0.2393055555555554
+              },
+              "fga": {
+                "brierP1Plus": 0.13467621527777762,
+                "brierP2Plus": 0.17360091145833326,
+                "meanPredictedP1Plus": 0.8630555555555551,
+                "meanPredictedP2Plus": 0.7343749999999996
+              },
+              "fgm": {
+                "brierP1Plus": 0.1614648437499999,
+                "brierP2Plus": 0.1635394965277777,
+                "meanPredictedP1Plus": 0.7345833333333327,
+                "meanPredictedP2Plus": 0.5311111111111109
+              },
+              "fta": {
+                "brierP1Plus": 0.1946271701388888,
+                "brierP2Plus": 0.12832096354166656,
+                "meanPredictedP1Plus": 0.541944444444444,
+                "meanPredictedP2Plus": 0.31381944444444426
+              },
+              "ftm": {
+                "brierP1Plus": 0.16928211805555546,
+                "brierP2Plus": 0.11913932291666657,
+                "meanPredictedP1Plus": 0.4777777777777774,
+                "meanPredictedP2Plus": 0.2601388888888887
+              },
+              "oreb": {
+                "brierP1Plus": 0.2177239583333332,
+                "brierP2Plus": 0.16295551215277773,
+                "meanPredictedP1Plus": 0.45513888888888854,
+                "meanPredictedP2Plus": 0.20368055555555542
+              },
+              "stl": {
+                "brierP1Plus": 0.19044618055555546,
+                "brierP2Plus": 0.07548111979166655,
+                "meanPredictedP1Plus": 0.3870833333333331,
+                "meanPredictedP2Plus": 0.14187499999999983
+              },
+              "tov": {
+                "brierP1Plus": 0.16928103298611105,
+                "brierP2Plus": 0.13586566840277767,
+                "meanPredictedP1Plus": 0.4836805555555551,
+                "meanPredictedP2Plus": 0.23090277777777768
+              }
+            },
+            "distinctOutcomes": 45,
+            "metrics": {
+              "coverage50": 0.3111111111111109,
+              "coverage80": 0.8666666666666665,
+              "crps": 2.522042230902776,
+              "median": 7.269999999999995,
+              "medianMae": 3.886666666666665,
+              "p10Error": -4.337999999999998,
+              "p90Error": 7.185333333333333,
+              "pinballLower10": 2.8420048611111097,
+              "pinballMedian": 2.5252187499999965,
+              "pinballUpper90": 2.2084326388888864,
+              "strictBeatBrier": 0.05486436631944441,
+              "width50": 6.076111111111109,
+              "width80": 11.523333333333326
+            },
+            "minutesMetrics": {
+              "crps": 3.2557301274837998,
+              "medianMae": 4.400516972873786
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.07083311631944444,
+              "16.5": 0.05755685763888888,
+              "19.95": 0.050567708333333336,
+              "22.35": 0.04049978298611111
+            },
+            "weightSum": 15.0
+          }
+        },
+        "leadBucket": {
+          "lead_0_48h": {
+            "cases": 1268,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.16273293480136353,
+                "brierP2Plus": 0.17795001971609137,
+                "meanPredictedP1Plus": 0.7897747436908638,
+                "meanPredictedP2Plus": 0.5711750788643619
+              },
+              "blk": {
+                "brierP1Plus": 0.189194836541308,
+                "brierP2Plus": 0.08202465743296636,
+                "meanPredictedP1Plus": 0.3260868493690905,
+                "meanPredictedP2Plus": 0.10096608832807741
+              },
+              "dreb": {
+                "brierP1Plus": 0.12770651832364222,
+                "brierP2Plus": 0.18229697049980553,
+                "meanPredictedP1Plus": 0.8607526616719373,
+                "meanPredictedP2Plus": 0.6804958596214622
+              },
+              "fg3a": {
+                "brierP1Plus": 0.08741439674931127,
+                "brierP2Plus": 0.12796104840299918,
+                "meanPredictedP1Plus": 0.829320287854903,
+                "meanPredictedP2Plus": 0.6980283911672044
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1830682700364774,
+                "brierP2Plus": 0.17136938245514866,
+                "meanPredictedP1Plus": 0.6182866719242993,
+                "meanPredictedP2Plus": 0.35667143138801866
+              },
+              "fga": {
+                "brierP1Plus": 0.05514306486593146,
+                "brierP2Plus": 0.0901945654450921,
+                "meanPredictedP1Plus": 0.9700118296530055,
+                "meanPredictedP2Plus": 0.9260572752366034
+              },
+              "fgm": {
+                "brierP1Plus": 0.10919783246254139,
+                "brierP2Plus": 0.16783579733093734,
+                "meanPredictedP1Plus": 0.9133083596214624,
+                "meanPredictedP2Plus": 0.7926089313880263
+              },
+              "fta": {
+                "brierP1Plus": 0.2104933951104127,
+                "brierP2Plus": 0.199387846263804,
+                "meanPredictedP1Plus": 0.6848284700315563,
+                "meanPredictedP2Plus": 0.46203174290221544
+              },
+              "ftm": {
+                "brierP1Plus": 0.2027647423969864,
+                "brierP2Plus": 0.18678554595081118,
+                "meanPredictedP1Plus": 0.6212761238170447,
+                "meanPredictedP2Plus": 0.3880693020504795
+              },
+              "oreb": {
+                "brierP1Plus": 0.2084674746155384,
+                "brierP2Plus": 0.166223783763804,
+                "meanPredictedP1Plus": 0.5435183359621529,
+                "meanPredictedP2Plus": 0.26763111198738604
+              },
+              "stl": {
+                "brierP1Plus": 0.22766918098137082,
+                "brierP2Plus": 0.1395426560651642,
+                "meanPredictedP1Plus": 0.5037435922713013,
+                "meanPredictedP2Plus": 0.19730628943217954
+              },
+              "tov": {
+                "brierP1Plus": 0.187390729741722,
+                "brierP2Plus": 0.1748857930180432,
+                "meanPredictedP1Plus": 0.6582610410094742,
+                "meanPredictedP2Plus": 0.3651838525236651
+              }
+            },
+            "distinctOutcomes": 1268,
+            "metrics": {
+              "coverage50": 0.4597791798107354,
+              "coverage80": 0.7452681388012723,
+              "crps": 3.2680320490407353,
+              "median": 11.87356072555224,
+              "medianMae": 4.587716876971679,
+              "p10Error": -5.321056782334471,
+              "p90Error": 8.829514984227277,
+              "pinballLower10": 3.730555242015043,
+              "pinballMedian": 3.193222286573391,
+              "pinballUpper90": 2.655889331131745,
+              "strictBeatBrier": 0.1091312810374376,
+              "width50": 7.561297318612097,
+              "width80": 14.150571766561752
+            },
+            "minutesMetrics": {
+              "crps": 3.804599610772558,
+              "medianMae": 5.347441524418519
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.17233209748373424,
+              "16.5": 0.11551177882245663,
+              "19.95": 0.08589115949083202,
+              "22.35": 0.06279008835272082
+            },
+            "weightSum": 422.66666666666663
+          }
+        },
+        "roleBucket": {
+          "starter": {
+            "cases": 1268,
+            "componentMetrics": {
+              "ast": {
+                "brierP1Plus": 0.16273293480136353,
+                "brierP2Plus": 0.17795001971609137,
+                "meanPredictedP1Plus": 0.7897747436908638,
+                "meanPredictedP2Plus": 0.5711750788643619
+              },
+              "blk": {
+                "brierP1Plus": 0.189194836541308,
+                "brierP2Plus": 0.08202465743296636,
+                "meanPredictedP1Plus": 0.3260868493690905,
+                "meanPredictedP2Plus": 0.10096608832807741
+              },
+              "dreb": {
+                "brierP1Plus": 0.12770651832364222,
+                "brierP2Plus": 0.18229697049980553,
+                "meanPredictedP1Plus": 0.8607526616719373,
+                "meanPredictedP2Plus": 0.6804958596214622
+              },
+              "fg3a": {
+                "brierP1Plus": 0.08741439674931127,
+                "brierP2Plus": 0.12796104840299918,
+                "meanPredictedP1Plus": 0.829320287854903,
+                "meanPredictedP2Plus": 0.6980283911672044
+              },
+              "fg3m": {
+                "brierP1Plus": 0.1830682700364774,
+                "brierP2Plus": 0.17136938245514866,
+                "meanPredictedP1Plus": 0.6182866719242993,
+                "meanPredictedP2Plus": 0.35667143138801866
+              },
+              "fga": {
+                "brierP1Plus": 0.05514306486593146,
+                "brierP2Plus": 0.0901945654450921,
+                "meanPredictedP1Plus": 0.9700118296530055,
+                "meanPredictedP2Plus": 0.9260572752366034
+              },
+              "fgm": {
+                "brierP1Plus": 0.10919783246254139,
+                "brierP2Plus": 0.16783579733093734,
+                "meanPredictedP1Plus": 0.9133083596214624,
+                "meanPredictedP2Plus": 0.7926089313880263
+              },
+              "fta": {
+                "brierP1Plus": 0.2104933951104127,
+                "brierP2Plus": 0.199387846263804,
+                "meanPredictedP1Plus": 0.6848284700315563,
+                "meanPredictedP2Plus": 0.46203174290221544
+              },
+              "ftm": {
+                "brierP1Plus": 0.2027647423969864,
+                "brierP2Plus": 0.18678554595081118,
+                "meanPredictedP1Plus": 0.6212761238170447,
+                "meanPredictedP2Plus": 0.3880693020504795
+              },
+              "oreb": {
+                "brierP1Plus": 0.2084674746155384,
+                "brierP2Plus": 0.166223783763804,
+                "meanPredictedP1Plus": 0.5435183359621529,
+                "meanPredictedP2Plus": 0.26763111198738604
+              },
+              "stl": {
+                "brierP1Plus": 0.22766918098137082,
+                "brierP2Plus": 0.1395426560651642,
+                "meanPredictedP1Plus": 0.5037435922713013,
+                "meanPredictedP2Plus": 0.19730628943217954
+              },
+              "tov": {
+                "brierP1Plus": 0.187390729741722,
+                "brierP2Plus": 0.1748857930180432,
+                "meanPredictedP1Plus": 0.6582610410094742,
+                "meanPredictedP2Plus": 0.3651838525236651
+              }
+            },
+            "distinctOutcomes": 1268,
+            "metrics": {
+              "coverage50": 0.4597791798107354,
+              "coverage80": 0.7452681388012723,
+              "crps": 3.2680320490407353,
+              "median": 11.87356072555224,
+              "medianMae": 4.587716876971679,
+              "p10Error": -5.321056782334471,
+              "p90Error": 8.829514984227277,
+              "pinballLower10": 3.730555242015043,
+              "pinballMedian": 3.193222286573391,
+              "pinballUpper90": 2.655889331131745,
+              "strictBeatBrier": 0.1091312810374376,
+              "width50": 7.561297318612097,
+              "width80": 14.150571766561752
+            },
+            "minutesMetrics": {
+              "crps": 3.804599610772558,
+              "medianMae": 5.347441524418519
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.17233209748373424,
+              "16.5": 0.11551177882245663,
+              "19.95": 0.08589115949083202,
+              "22.35": 0.06279008835272082
+            },
+            "weightSum": 422.66666666666663
+          }
+        }
+      }
+    },
+    "thresholdProvenance": {
+      "source": "caller_frozen"
+    },
+    "thresholds": [
+      10.6,
+      16.5,
+      19.95,
+      22.35
+    ],
+    "trainingCutoff": null,
+    "trainingSplit": "training"
+  },
+  "runner": {
+    "ablation": "combined",
+    "allCohortCasesScored": true,
+    "arm": "independent_heads",
+    "capturedDraws": 1268,
+    "caseMetaCounts": {
+      "coverageStatuses": {
+        "usable": 1268
+      },
+      "dependenceApplied": 0,
+      "dependenceAvailable": 0,
+      "forecastBases": {
+        "boosted_components_combined": 1268
+      },
+      "hasBoxScoreDraws": 1268,
+      "sourceVersionsSample": {
+        "baselineExposureProvider": "part2-task4-minutes-comparator-1",
+        "componentContractVersion": "shared-component-1",
+        "composerVersion": "part2-task7-components-1",
+        "countsArtifactManifestSha256": "5ad644e32910fe5fe5bb851ab637f72a4fd213cceacda9344b848efcdc0740a2",
+        "countsHead": "part2-task6-counts-1",
+        "countsTrainingCutoff": "2026-04-12",
+        "currentSimulatorHead": "unavailable",
+        "dependenceContract": "part2-task7-dependence-1",
+        "donorPolicy": "training_split_played_outcomes_strictly_before_origin_donor_pool",
+        "donorSource": "strictly_earlier_played_outcomes",
+        "evidenceKind": "real",
+        "exposureContractVersion": "shared-exposure-1",
+        "featureVersion": "pit-ml-features-1",
+        "headAdapterContract": "part2-task7-head-adapter-1",
+        "headImplementation": "task4_task5_task6_real_fitted_heads",
+        "integrationModuleVersion": "part2-task7-real-heads-1",
+        "minutesHead": "part2-task4-minutes-1",
+        "minutesTrainingCutoff": "2026-09-30",
+        "outputContractVersion": "part2-task1-candidate-output-1",
+        "realHeadsPendingIntegration": "false",
+        "realHeadsPresent": "true",
+        "replayVersion": "part2-task1-ml-replay-1",
+        "shootingHead": "part2-task5-shooting-1",
+        "shootingTrainingCutoff": "2026-04-12"
+      },
+      "trainingCutoffs": {
+        "2026-09-30": 1268
+      }
+    },
+    "drawCount": 320,
+    "elapsedSeconds": 42.089,
+    "predictCalls": 1268,
+    "scoredCases": 1268,
+    "summaryVerification": {
+      "caseCountMatches": true,
+      "differences": {
+        "coverage50": 0.0,
+        "coverage80": 0.0,
+        "crps": 0.0,
+        "median": 0.0,
+        "medianMae": 0.0,
+        "p10Error": 0.0,
+        "p90Error": 0.0,
+        "pinballLower10": 0.0,
+        "pinballMedian": 0.0,
+        "pinballUpper90": 0.0,
+        "strictBeatBrier": 0.0,
+        "weightSum": 0.0,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "matches": true,
+      "maxAbsDiff": 0.0,
+      "metricMaxAbsDiff": 0.0,
+      "thresholdDifferences": {
+        "10.6": 0.0,
+        "16.5": 0.0,
+        "19.95": 0.0,
+        "22.35": 0.0
+      }
+    }
+  },
+  "scoredCaseIds": []
+}

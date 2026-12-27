@@ -1,0 +1,62 @@
+{
+  "criteriaVersion": "task6-weekly-path-gate-1",
+  "frozenAt": "2026-12-19T11:14:58Z",
+  "frozenAtRunStamp": "20261219-111458",
+  "timezone": "UTC",
+  "dataCutoff": "2026-12-15",
+  "publishedModelVersion": "quarter-role-closing-6",
+  "scope": "Task 6 shared-role weekly path challenger gate; frozen before opening the historical holdout.",
+  "pathModels": {
+    "default": "independent",
+    "challenger": "shared_role",
+    "roleCorrelation": 0.40,
+    "weeklyPathDraws": 5000,
+    "perGameForecastDraws": 320,
+    "seedRule": "Deterministic SHA-256 keys over week, ordered game IDs, and game index; matched idiosyncratic draws across arms.",
+    "assumption": "Weekly odds are conditional on the player appearing in every selected game. Missed games and DNP rows are outside the selected played-game set and reported as coverage gaps rather than treated as non-appearances.",
+    "scheduleGrouping": "Provisional NBA weekNumber grouping from the saved schedule input; task 5 verified matchup boundaries are not merged in this track and are required for integrated rerun."
+  },
+  "cohort": {
+    "unit": "player-week",
+    "minPriorPlayedAppearancesBeforeWeekStart": 8,
+    "selectedGames": "All played appearances by the player in the week; 1 to 4 selected games required; every selected game must have a usable assumes_playing point-in-time forecast.",
+    "priorAndForecastCutoff": "Week start date, 00:00 UTC. Only appearance rows strictly before the week start and known by that cutoff are used.",
+    "deterministicCapPerWeek": 240,
+    "selectionHash": "Smallest SHA-256(playerId:week) values per week, then sorted by week, date, game, player.",
+    "developmentWeeks": [1, 2, 3, 4, 5, 6, 7],
+    "developmentDates": {"from": "2026-10-20", "to": "2026-12-06"},
+    "holdoutWeeks": [8, 9],
+    "holdoutDates": {"from": "2026-12-07", "to": "2026-12-15"},
+    "holdoutNote": "Week 9 is incomplete in the saved data through 2026-12-15; week blocks are kept intact and provisional schedule grouping is labelled.",
+    "excludeWeeksWithZeroPlayedGames": true
+  },
+  "minimumCoverage": {
+    "developmentCases": 500,
+    "holdoutCases": 200,
+    "holdoutWeekBlocks": 2,
+    "minCasesPerHoldoutWeek": 50,
+    "minUsableCaseFraction": 0.95,
+    "minimumSelectedGamesPerCase": 1
+  },
+  "metricsAndGate": {
+    "primaryWeeklyStrictBeatBrier": "Mean over paired player-week cases and frozen thresholds of (P(max FPTS > threshold) - 1(actual max FPTS > threshold))^2; ties never beat.",
+    "thresholdQuantiles": [0.50, 0.75, 0.85, 0.90],
+    "referenceScoreToBeat": 22.0,
+    "thresholdSource": "All played-game actual FPTS from appearance rows strictly before development start 2026-10-20, plus reference 22.0.",
+    "weeklyBestCrps": "CRPS of the simulated weekly best remaining score distribution against the realized maximum FPTS among the selected played games.",
+    "intervalCoverage": "Observed coverage and width for the 50% and 80% predictive intervals of the weekly best score.",
+    "meaningfulBrierImprovementAbsolute": 0.002,
+    "intervalConfidenceLevel": 0.95,
+    "pairedWeekBlockBootstrapResamples": 2000,
+    "pairedWeekBlockBootstrapSeed": 20261219,
+    "pairedIntervalRule": "Lower bound of the 95% paired week-block bootstrap percentile interval for (independent Brier - shared_role Brier) must be strictly greater than 0, and the point estimate must be at least the meaningful absolute improvement margin.",
+    "crpsWorseningTolerance": 0.005,
+    "crpsRule": "Shared-role mean weeklyBestCrps minus independent mean weeklyBestCrps must be at most the predeclared tolerance.",
+    "gateRule": "Promote shared-role weekly paths only if minimum holdout coverage is met, Brier improves by at least the predeclared margin, the paired week-block interval supports the gain, and weekly-best CRPS does not worsen beyond tolerance. Otherwise independent played-game paths remain the default and the challenger stays experimental.",
+    "onGateFailure": "Keep independent_played_game_draws as the published default; retain the shared-role challenger as experimental replay/evaluation output only."
+  },
+  "comparators": {
+    "publishedForecastComparator": "Latest saved snapshot forecasts are retained for prospective comparison where outcomes become available; retrospective replay uses point-in-time re-forecasts from the published forecast function and saved calibration cache because saved forecast dates begin 2026-12-17 after the 2026-12-15 appearance cutoff.",
+    "fixtureDecisions": "Task 6 decisions fixture validates task 4 saved-odds contract and unresolved-final handling; it is regression-only and not graded in the historical gate."
+  }
+}

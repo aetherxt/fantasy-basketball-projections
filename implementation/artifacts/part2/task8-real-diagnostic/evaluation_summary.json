@@ -1,0 +1,2275 @@
+{
+  "diagnosticVersion": "part2-task8-real-component-diagnostic-1",
+  "diagnosticKind": "ad_hoc_non_gate_real_development_only",
+  "createdUtc": "2026-12-20T18:51:13Z",
+  "command": [
+    "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python",
+    "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/scripts/eval_task8_real_components.py",
+    "--output-dir",
+    "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic"
+  ],
+  "cwd": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300",
+  "seconds": 11.748,
+  "predeclarationVersion": "part2-task8-ensemble-1",
+  "predeclarationSha256": "97f5b31af1226dfee78d30b408fbfa1ff88f268cc808ff8267ddedcf7ee33ccc",
+  "scoringVersion": "37f110a6426b573b",
+  "leagueId": "1411448359499075584",
+  "scoringWeights": {
+    "ast": 0.75,
+    "blk": 1.5,
+    "bonus_ast_15p": 3.0,
+    "bonus_pt_40p": 2.5,
+    "bonus_pt_50p": 5.0,
+    "bonus_reb_20p": 3.0,
+    "dd": 1.25,
+    "dreb": 0.5,
+    "ff": -1.0,
+    "fga": 0.15,
+    "fgmi": -0.2,
+    "oreb": 0.7,
+    "pts": 0.5,
+    "reb": 0.0,
+    "stl": 1.5,
+    "td": 2.5,
+    "tf": -0.5,
+    "to": -0.5,
+    "tpm": 0.4
+  },
+  "drawCount": 320,
+  "thresholds": [
+    10.6,
+    16.5,
+    19.95,
+    22.35
+  ],
+  "bootstrapReplicates": 2000,
+  "bootstrapSeed": 20261220,
+  "lambdaMultipliers": [
+    0.0,
+    0.01,
+    0.05,
+    0.1
+  ],
+  "cohort": {
+    "definition": "exact canonical case-ID intersection of task 2 dev-draws, task 3 task8-export, task 7 real-head development export and task 1 shared RecentEmpiricalBaseline score-only reference on the 2026-10-01..2026-11-30 development block",
+    "cases": 1268,
+    "distinctOutcomes": 1268,
+    "distinctWeekBlocks": 7,
+    "weekBlocks": [
+      "2026-W43",
+      "2026-W44",
+      "2026-W45",
+      "2026-W46",
+      "2026-W47",
+      "2026-W48",
+      "2026-W49"
+    ],
+    "folds": {
+      "5": 263,
+      "6": 1005
+    },
+    "foldCounts": {
+      "5": 263,
+      "6": 1005
+    },
+    "targetDateMin": "2026-10-20",
+    "targetDateMax": "2026-11-30",
+    "componentIds": [
+      "task2_direct_score",
+      "task3_forest_box",
+      "task7_boosted_coherent",
+      "released_baseline"
+    ],
+    "counts": {
+      "matchedCases": 1268,
+      "eligiblePlayedCases": 1268,
+      "ineligibleCases": 0,
+      "distinctEligibleOutcomes": 1268,
+      "distinctEligibleWeeks": 7,
+      "officialZeroOverrideCases": 0,
+      "componentAvailableCases": {
+        "task2_direct_score": 1268,
+        "task3_forest_box": 1268,
+        "task7_boosted_coherent": 1268,
+        "released_baseline": 1268
+      },
+      "componentStatusCounts": {
+        "released_baseline:usable": 1268,
+        "task2_direct_score:usable": 1268,
+        "task3_forest_box:usable": 1268,
+        "task7_boosted_coherent:usable": 1268
+      },
+      "explicitFallbackCases": {}
+    },
+    "componentSummaries": {
+      "task2_direct_score": {
+        "componentVersion": "part2-task2-direct-quantile-1",
+        "componentRole": "direct_score_only_task2",
+        "caseCount": 1268,
+        "trainingCutoff": "2026-10-28"
+      },
+      "task3_forest_box": {
+        "componentVersion": "part2-task3-forest-weighted-box-lines-1",
+        "componentRole": "forest_weighted_box_rescoreable_task3",
+        "caseCount": 1268,
+        "trainingCutoff": "2026-10-28"
+      },
+      "task7_boosted_coherent": {
+        "componentVersion": "part2-task7-real-heads-dev-1",
+        "componentRole": "boosted_coherent_box_rescoreable_task7",
+        "caseCount": 1268,
+        "trainingCutoff": "2026-09-30"
+      },
+      "released_baseline": {
+        "componentVersion": "part2-task1-baseline-1",
+        "componentRole": "released_baseline_score_only_comparator",
+        "caseCount": 1268,
+        "trainingCutoff": "2026-11-29"
+      }
+    }
+  },
+  "sourceCoverage": {
+    "task2DevelopmentRows": 25047,
+    "task2CalibratedStatusCounts": {
+      "usable": 24147,
+      "fallback": 900
+    },
+    "task2PlayedVerifiedRows": 20184,
+    "task3DevelopmentRows": 25047,
+    "task3PlayedVerifiedRows": 20184,
+    "task7RealHeadCohortRows": 1268,
+    "task7StatusCounts": {
+      "usable": 1268
+    },
+    "matchedIntersectionCases": 1268,
+    "matchedDistinctOutcomes": 1268,
+    "matchedDistinctWeekBlocks": 7,
+    "matchedWeekBlocks": [
+      "2026-W43",
+      "2026-W44",
+      "2026-W45",
+      "2026-W46",
+      "2026-W47",
+      "2026-W48",
+      "2026-W49"
+    ],
+    "matchedFoldCounts": {
+      "5": 263,
+      "6": 1005
+    },
+    "matchedTargetDateMin": "2026-10-20",
+    "matchedTargetDateMax": "2026-11-30",
+    "matchedDateCounts": {
+      "2026-10-20": 63,
+      "2026-10-23": 100,
+      "2026-10-26": 100,
+      "2026-10-29": 65,
+      "2026-11-01": 88,
+      "2026-11-05": 52,
+      "2026-11-08": 100,
+      "2026-11-11": 100,
+      "2026-11-14": 100,
+      "2026-11-17": 100,
+      "2026-11-20": 100,
+      "2026-11-23": 100,
+      "2026-11-27": 100,
+      "2026-11-30": 100
+    },
+    "unmatchedDevelopmentCasesLackingTask7RealHeads": 23779,
+    "task2FallbackPlayedRowsExcludedFromMatchedCohort": 408,
+    "allMatchedComponentsUsable": true,
+    "reservedDiagnosticComponentCoverage": {
+      "status": "unavailable_for_matched_component_diagnostic",
+      "note": "shared reserved diagnostic 2026-12-01..2026-12-15 block has only the task 1 baseline replay aggregate report; no task 2, task 3 or task 7 reserved-split OOF component distributions were exported and the split is diagnostic-only, not holdout",
+      "sharedBaselineReplayReport": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-p2-shared-20261220-073300/reports/baseline_replay_reserved_diagnostic.json",
+      "sharedBaselineReplayReportSha256": "90cb9b1fe40d013373e489ec3fa3f810e412188caab19214e768ba43133ecd50"
+    },
+    "futureConfirmationAndHoldout": {
+      "confirmation": "2026-12-16..2027-01-31 pending unobserved future block",
+      "untouchedHoldout": "2027-02-01..2027-03-31 pending unobserved future block",
+      "databaseCutoff": "2026-12-15"
+    }
+  },
+  "componentValidation": {
+    "released_baseline": {
+      "componentVersion": "part2-task1-baseline-1",
+      "componentRole": "released_baseline_score_only_comparator",
+      "caseCount": 1268,
+      "outputKindCounts": {
+        "score_only": 1268
+      },
+      "statusCounts": {
+        "usable": 1268
+      },
+      "casesWithBoxFields": 0,
+      "coherentBoxDrawsValidated": 0,
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeightsHash": "9099e87522c9c2e15b29645fcdfe960a1095c51dc80a8250e25ee0e885e96121",
+      "sourceVersions": {
+        "baselineImplementation": "ml_replay.RecentEmpiricalBaseline",
+        "baselineCandidateId": "empirical_recent_scores_baseline",
+        "baselineCandidateVersion": "part2-task1-baseline-1",
+        "replayVersion": "part2-task1-ml-replay-1"
+      },
+      "provenance": {
+        "source": "ml_replay.RecentEmpiricalBaseline",
+        "drawKind": "score_only",
+        "strictPointInTime": true,
+        "representationNote": "score-only comparator accepted by predeclaration when scoringVersion matches; unchanged production released simulator has no complete 16-field box draws in the shared replay artifacts"
+      }
+    },
+    "task2_direct_score": {
+      "componentVersion": "part2-task2-direct-quantile-1",
+      "componentRole": "direct_score_only_task2",
+      "caseCount": 1268,
+      "outputKindCounts": {
+        "score_only": 1268
+      },
+      "statusCounts": {
+        "usable": 1268
+      },
+      "casesWithBoxFields": 0,
+      "coherentBoxDrawsValidated": 0,
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeightsHash": "9099e87522c9c2e15b29645fcdfe960a1095c51dc80a8250e25ee0e885e96121",
+      "sourceVersions": {
+        "task2CandidateId": "direct_gbdt_score_quantile",
+        "task2CandidateVersion": "part2-task2-direct-quantile-1",
+        "exportVersion": "part2-task2-development-score-draws-1",
+        "sourceVersion": "part2-task2-development-score-draws-1"
+      },
+      "provenance": {
+        "source": "task2_dev_draws",
+        "drawKind": "direct_score_only",
+        "calibrated": true
+      }
+    },
+    "task3_forest_box": {
+      "componentVersion": "part2-task3-forest-weighted-box-lines-1",
+      "componentRole": "forest_weighted_box_rescoreable_task3",
+      "caseCount": 1268,
+      "outputKindCounts": {
+        "rescoreable_box": 1268
+      },
+      "statusCounts": {
+        "usable": 1268
+      },
+      "casesWithBoxFields": 1268,
+      "coherentBoxDrawsValidated": 405760,
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeightsHash": "9099e87522c9c2e15b29645fcdfe960a1095c51dc80a8250e25ee0e885e96121",
+      "sourceVersions": {
+        "task3CandidateId": "forest_historical_box_score_simulator",
+        "task3CandidateVersion": "part2-task3-forest-weighted-box-lines-1",
+        "exportVersion": "part2-task3-development-lines-export-1",
+        "manifestSha256": "7495692335c96749992fd55410b929f7f613892c3c4184c58479c581946997e5"
+      },
+      "provenance": {
+        "source": "task3_task8_export",
+        "drawKind": "rescoreable_box",
+        "lineTableCount": 27975
+      }
+    },
+    "task7_boosted_coherent": {
+      "componentVersion": "part2-task7-real-heads-dev-1",
+      "componentRole": "boosted_coherent_box_rescoreable_task7",
+      "caseCount": 1268,
+      "outputKindCounts": {
+        "rescoreable_box": 1268
+      },
+      "statusCounts": {
+        "usable": 1268
+      },
+      "casesWithBoxFields": 1268,
+      "coherentBoxDrawsValidated": 405760,
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeightsHash": "9099e87522c9c2e15b29645fcdfe960a1095c51dc80a8250e25ee0e885e96121",
+      "sourceVersions": {
+        "task7CandidateId": "boosted_components_composer",
+        "task7CandidateVersion": "part2-task7-real-heads-dev-1",
+        "predictionsContractVersion": "part2-task7-real-head-predictions-1",
+        "realHeadsCutoff": "2026-09-30"
+      },
+      "provenance": {
+        "source": "task7_real_heads_dev_export",
+        "drawKind": "rescoreable_box",
+        "exportedArm": "independent_heads__combined",
+        "replacesFixturePlaceholder": true
+      }
+    }
+  },
+  "identityChecks": {
+    "canonicalIdentityMismatches": {},
+    "task2PlayedRows": 20184,
+    "matchedAllPlayedVerified": true,
+    "matchedSeedsEqualAcrossComponents": true,
+    "matchedCaseWeightsEqualAcrossComponents": true,
+    "matchedScoringVersion": "37f110a6426b573b",
+    "actualScoreCentsMaxAbsDiff": 0.0
+  },
+  "coherenceChecks": {
+    "task3LineTable": {
+      "rows": 27975,
+      "fields": [
+        "pts",
+        "fgm",
+        "fga",
+        "fg3m",
+        "fg3a",
+        "ftm",
+        "fta",
+        "oreb",
+        "dreb",
+        "ast",
+        "stl",
+        "blk",
+        "tov",
+        "pf",
+        "tf",
+        "ff"
+      ],
+      "nonnegRows": 27975,
+      "ptsIdentityRows": 27975,
+      "fgmLeFgaRows": 27975,
+      "fg3mLeFg3aRows": 27975,
+      "ftmLeFtaRows": 27975,
+      "fg3mLeFgmRows": 27975,
+      "fg3aLeFgaRows": 27975,
+      "allCoherent": true,
+      "lineScoresPrimaryMaxAbsDiff": 0.0,
+      "drawLineIndexMin": 97,
+      "drawLineIndexMax": 27974,
+      "drawLineIndexInBounds": true,
+      "matchedDrawLines": 405760
+    },
+    "task7LineTable": {
+      "rows": 377300,
+      "fields": [
+        "pts",
+        "fgm",
+        "fga",
+        "fg3m",
+        "fg3a",
+        "ftm",
+        "fta",
+        "oreb",
+        "dreb",
+        "ast",
+        "stl",
+        "blk",
+        "tov",
+        "pf",
+        "tf",
+        "ff"
+      ],
+      "nonnegRows": 377300,
+      "ptsIdentityRows": 377300,
+      "fgmLeFgaRows": 377300,
+      "fg3mLeFg3aRows": 377300,
+      "ftmLeFtaRows": 377300,
+      "fg3mLeFgmRows": 377300,
+      "fg3aLeFgaRows": 377300,
+      "allCoherent": true,
+      "scoreDrawsVsLineTableMaxAbsDiff": 0.0,
+      "drawLineIndexMin": 0,
+      "drawLineIndexMax": 377299,
+      "drawLineIndexInBounds": true,
+      "uniqueLineRowsUsed": 377300,
+      "matchedDrawLines": 405760,
+      "coherentWholeLinesPerDraw": true
+    },
+    "sharedObservedOutcomes": {
+      "outcomes": 1268,
+      "nonneg": 1268,
+      "ptsIdentity": 1268,
+      "fgmLeFga": 1268,
+      "fg3mLeFg3a": 1268,
+      "ftmLeFta": 1268
+    },
+    "componentBoxLinesValidated": 811520
+  },
+  "baseline": {
+    "componentId": "released_baseline",
+    "implementation": "ml_replay.RecentEmpiricalBaseline",
+    "candidateId": "empirical_recent_scores_baseline",
+    "candidateVersion": "part2-task1-baseline-1",
+    "representation": "score_only comparator",
+    "sourcePool": "shared outcomes strictly before each case knownDateBound",
+    "baselineSources": {
+      "player_recent_scores": 1268
+    },
+    "artifactBlocker": "production current released simulator does not expose 16-field complete boxScoreDraws in saved replay artifacts; rescoreable_box released_baseline unavailable"
+  },
+  "frozenPipelineAttempts": [
+    {
+      "attempt": "frozen_predeclared_earlier_folds_1_4",
+      "earlierFoldNumbers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "succeeded": false,
+      "errorType": "ValueError",
+      "errorMessage": "package has no cases for earlier fit fold 1"
+    },
+    {
+      "attempt": "available_fold_numbers_5_6",
+      "earlierFoldNumbers": [
+        5,
+        6
+      ],
+      "succeeded": false,
+      "errorType": "ValueError",
+      "errorMessage": "fit cutoff leakage: earlier fold cases must end strictly before development scale cases (2026-11-30 >= 2026-10-20)"
+    }
+  ],
+  "predeclarationDeviations": [
+    "genuine frozen pipeline blocked: real component exports contain only development folds 5/6, no earlier folds 1-4 component OOF distributions; folds 1-4 would overlap head training data",
+    "ad-hoc non-gate diagnostic uses pseudo chronological folds ad_hoc_early (2026-10-20..2026-10-26, 263 cases) and ad_hoc_mid (2026-10-29..2026-11-11, 405 cases), with ad_hoc_late (2026-11-14..2026-11-30, 600 cases) for lambda scale and pseudo CV; this is NOT a predeclared-fold fit and is not eligible for activation",
+    "development matched cohort has 7 week blocks (<8 predeclared minimum) and restricted to 1268-case task 7 intersection",
+    "reserved diagnostic 2026-12-01..2026-12-15 lacks matched task 2/3/7 component distributions; excluded from ensemble diagnostics",
+    "released_baseline represented as score-only task 1 shared recent empirical baseline comparator; production released simulator box draws are unavailable",
+    "rescoreable_box diagnostic uses task3_forest_box + task7_boosted_coherent only and task3_forest_box as comparator; predeclared released_baseline box comparator unavailable"
+  ],
+  "pseudoSplit": {
+    "ad_hoc_early": {
+      "cases": 263,
+      "distinctOutcomes": 263,
+      "weekBlocks": 2,
+      "targetDateMin": "2026-10-20",
+      "targetDateMax": "2026-10-26",
+      "folds": [
+        5
+      ]
+    },
+    "ad_hoc_mid": {
+      "cases": 405,
+      "distinctOutcomes": 405,
+      "weekBlocks": 3,
+      "targetDateMin": "2026-10-29",
+      "targetDateMax": "2026-11-11",
+      "folds": [
+        6
+      ]
+    },
+    "ad_hoc_late": {
+      "cases": 600,
+      "distinctOutcomes": 600,
+      "weekBlocks": 4,
+      "targetDateMin": "2026-11-14",
+      "targetDateMax": "2026-11-30",
+      "folds": [
+        6
+      ]
+    }
+  },
+  "adHocWeightFit": {
+    "weights": {
+      "released_baseline": 0.09317510550196423,
+      "task2_direct_score": 0.9068248944980357,
+      "task3_forest_box": 1.4907779871675686e-19,
+      "task7_boosted_coherent": 4.472333961502706e-19
+    },
+    "equalWeights": {
+      "released_baseline": 0.25,
+      "task2_direct_score": 0.25,
+      "task3_forest_box": 0.25,
+      "task7_boosted_coherent": 0.25
+    },
+    "penalty": {
+      "form": "mean_crps + lambda * ||w - w_equal||^2",
+      "lambdaScale": 3.242003002115864,
+      "lambdaScaleSource": {
+        "baselineComponentId": "released_baseline",
+        "developmentBaselineCrps": 3.242003002115864,
+        "developmentCases": 600,
+        "developmentDistinctOutcomes": 600,
+        "developmentWeeks": 4,
+        "developmentTargetDateMin": "2026-11-14",
+        "developmentTargetDateMax": "2026-11-30",
+        "note": "only development baseline draws are used to scale lambda; weights fit on earlier folds only"
+      },
+      "selection": {
+        "lambdaMultipliers": [
+          0.0,
+          0.01,
+          0.05,
+          0.1
+        ],
+        "lambdaScale": 3.242003002115864,
+        "candidates": [
+          {
+            "multiplier": 0.0,
+            "lambda": 0.0,
+            "folds": [
+              {
+                "validationFold": "ad_hoc_mid",
+                "trainingFolds": [
+                  "ad_hoc_early"
+                ],
+                "weights": {
+                  "released_baseline": 0.2077561131890431,
+                  "task2_direct_score": 0.444662557931967,
+                  "task3_forest_box": 0.1472254005106791,
+                  "task7_boosted_coherent": 0.20035592836831081
+                },
+                "validationCrpsMean": 3.1294080497835184,
+                "validationCaseWeightSum": 134.99999999999946,
+                "optimizerSuccess": true,
+                "optimizerMethod": "scipy_slsqp",
+                "optimizerIterations": 12
+              }
+            ],
+            "weightedValidationSum": 422.4700867207733,
+            "validationWeightSum": 134.99999999999946,
+            "validationCrpsMean": 3.1294080497835184
+          },
+          {
+            "multiplier": 0.01,
+            "lambda": 0.03242003002115864,
+            "folds": [
+              {
+                "validationFold": "ad_hoc_mid",
+                "trainingFolds": [
+                  "ad_hoc_early"
+                ],
+                "weights": {
+                  "released_baseline": 0.20746251608956592,
+                  "task2_direct_score": 0.3685221025769837,
+                  "task3_forest_box": 0.18453549200685482,
+                  "task7_boosted_coherent": 0.23947988932659556
+                },
+                "validationCrpsMean": 3.1395187245439105,
+                "validationCaseWeightSum": 134.99999999999946,
+                "optimizerSuccess": true,
+                "optimizerMethod": "scipy_slsqp",
+                "optimizerIterations": 11
+              }
+            ],
+            "weightedValidationSum": 423.8350278134262,
+            "validationWeightSum": 134.99999999999946,
+            "validationCrpsMean": 3.1395187245439105
+          },
+          {
+            "multiplier": 0.05,
+            "lambda": 0.1621001501057932,
+            "folds": [
+              {
+                "validationFold": "ad_hoc_mid",
+                "trainingFolds": [
+                  "ad_hoc_early"
+                ],
+                "weights": {
+                  "released_baseline": 0.21635515551702098,
+                  "task2_direct_score": 0.3016375968593522,
+                  "task3_forest_box": 0.22279654572503277,
+                  "task7_boosted_coherent": 0.25921070189859413
+                },
+                "validationCrpsMean": 3.149313608095133,
+                "validationCaseWeightSum": 134.99999999999946,
+                "optimizerSuccess": true,
+                "optimizerMethod": "scipy_slsqp",
+                "optimizerIterations": 8
+              }
+            ],
+            "weightedValidationSum": 425.15733709284126,
+            "validationWeightSum": 134.99999999999946,
+            "validationCrpsMean": 3.149313608095133
+          },
+          {
+            "multiplier": 0.1,
+            "lambda": 0.3242003002115864,
+            "folds": [
+              {
+                "validationFold": "ad_hoc_mid",
+                "trainingFolds": [
+                  "ad_hoc_early"
+                ],
+                "weights": {
+                  "released_baseline": 0.22448471460749597,
+                  "task2_direct_score": 0.28182478086222906,
+                  "task3_forest_box": 0.23446825755831735,
+                  "task7_boosted_coherent": 0.2592222469719576
+                },
+                "validationCrpsMean": 3.152605758079231,
+                "validationCaseWeightSum": 134.99999999999946,
+                "optimizerSuccess": true,
+                "optimizerMethod": "scipy_slsqp",
+                "optimizerIterations": 6
+              }
+            ],
+            "weightedValidationSum": 425.60177734069447,
+            "validationWeightSum": 134.99999999999946,
+            "validationCrpsMean": 3.152605758079231
+          }
+        ],
+        "selectedMultiplier": 0.0,
+        "selectedLambda": 0.0,
+        "selectionMetric": "weighted mean validation CRPS across earlier folds",
+        "tieRule": "within 1e-6 relative of best validation CRPS choose smaller lambda",
+        "validationFolds": [
+          "ad_hoc_mid"
+        ],
+        "trainingSchedule": "expanding chronological folds: fit on all earlier folds"
+      }
+    },
+    "finalFit": {
+      "lambda": 0.0,
+      "selectedLambdaMultiplier": 0.0,
+      "objective": 3.2179683680764124,
+      "meanCrpsAtWeights": 3.2179683680764124,
+      "meanCrpsEqualWeights": 3.26004653313004,
+      "trainingCases": 668,
+      "trainingComponentCrps": {
+        "released_baseline": 3.5059683603983554,
+        "task2_direct_score": 3.2210088707838356,
+        "task3_forest_box": 3.331608275636237,
+        "task7_boosted_coherent": 3.35873141461219
+      },
+      "bestSingleComponentOnTraining": "task2_direct_score",
+      "bestSingleOnTrainingCrps": 3.2210088707838356,
+      "foldSummary": {
+        "ad_hoc_early": {
+          "fold": 5,
+          "targetDateMin": "2026-10-20",
+          "targetDateMax": "2026-10-26",
+          "trainingCases": 263,
+          "distinctOutcomes": 263,
+          "weeks": 2,
+          "weightSum": 87.6666666666665
+        },
+        "ad_hoc_mid": {
+          "fold": 6,
+          "targetDateMin": "2026-10-29",
+          "targetDateMax": "2026-11-11",
+          "trainingCases": 405,
+          "distinctOutcomes": 405,
+          "weeks": 3,
+          "weightSum": 134.99999999999946
+        }
+      },
+      "fitTargetDateMin": "2026-10-20",
+      "fitTargetDateMax": "2026-11-11",
+      "fitTrainingCutoffMax": "2026-10-28",
+      "fitOutOfFoldOnly": true,
+      "learnedVsEqualTrainingCrpsDifference": -0.042078165053627714
+    }
+  },
+  "evaluations": {
+    "fullCohortLearned": {
+      "weights": {
+        "released_baseline": 0.09317510550196423,
+        "task2_direct_score": 0.9068248944980357,
+        "task3_forest_box": 1.4907779871675686e-19,
+        "task7_boosted_coherent": 4.472333961502706e-19
+      },
+      "cohort": {
+        "matchedEligibleCases": 1268,
+        "scoredCases": 1268,
+        "pairedScoredCases": 1268,
+        "excludedCases": 0,
+        "pairedDistinctOutcomes": 1268,
+        "pairedDistinctWeeks": 7,
+        "weeks": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49"
+        ],
+        "officialZeroOverrideCases": 0,
+        "fallbackCounts": {},
+        "missingComponentCounts": {},
+        "coverageStatusCounts": {
+          "usable": 1268
+        },
+        "componentEffectiveWeightCases": {
+          "released_baseline": 1268,
+          "task2_direct_score": 1268,
+          "task3_forest_box": 1268,
+          "task7_boosted_coherent": 1268
+        }
+      },
+      "fallbackAccounting": {
+        "policy": "renormalize",
+        "fallbackCases": 0,
+        "renormalizedCases": 0,
+        "baselineFallbackCases": 0,
+        "explicitComponentFallbackCases": 0,
+        "missingComponentCounts": {},
+        "byReason": {}
+      },
+      "metrics": {
+        "learned": {
+          "crps": 3.169672310175995,
+          "strictBeatBrier": 0.10707135193459054,
+          "medianMae": 4.462911443887213,
+          "pinballLower10": 3.3671496499240385,
+          "pinballUpper90": 2.9834088681098123,
+          "pinballMedian": 3.1752792590169228,
+          "coverage50": 0.4984227129337655,
+          "width50": 7.756006880188821,
+          "coverage80": 0.796529968454267,
+          "width80": 14.73560424102798,
+          "median": 11.02779573319661
+        },
+        "equalWeights": {
+          "crps": 3.1896382266361014,
+          "strictBeatBrier": 0.10692348564461002,
+          "medianMae": 4.485453470031602,
+          "pinballLower10": 3.5289061230777334,
+          "pinballUpper90": 2.866724360459432,
+          "pinballMedian": 3.197815241768588,
+          "coverage50": 0.49132492113565795,
+          "width50": 7.71260646687728,
+          "coverage80": 0.7917981072555291,
+          "width80": 14.621829652997768,
+          "median": 11.340902996845536
+        },
+        "baseline": {
+          "crps": 3.3810636167316193,
+          "strictBeatBrier": 0.1123494106737992,
+          "medianMae": 4.6912066246057424,
+          "pinballLower10": 3.4111549191640917,
+          "pinballUpper90": 2.791488515378594,
+          "pinballMedian": 3.1013217172713414,
+          "coverage50": 0.4408517350157819,
+          "width50": 7.072348186119986,
+          "coverage80": 0.7318611987381815,
+          "width80": 13.217235804416585,
+          "median": 11.462342271293556
+        },
+        "components": {
+          "released_baseline": {
+            "crps": 3.3810636167316193,
+            "strictBeatBrier": 0.1123494106737992,
+            "medianMae": 4.6912066246057424,
+            "pinballLower10": 3.4111549191640917,
+            "pinballUpper90": 2.791488515378594,
+            "pinballMedian": 3.1013217172713414,
+            "coverage50": 0.4408517350157819,
+            "width50": 7.072348186119986,
+            "coverage80": 0.7318611987381815,
+            "width80": 13.217235804416585,
+            "median": 11.462342271293556
+          },
+          "task2_direct_score": {
+            "crps": 3.1757369171431913,
+            "strictBeatBrier": 0.10745174564397839,
+            "medianMae": 4.470764984227197,
+            "pinballLower10": 3.3626281644322193,
+            "pinballUpper90": 3.003128440457464,
+            "pinballMedian": 3.182878302444845,
+            "coverage50": 0.4960567823343963,
+            "width50": 7.753775630914935,
+            "coverage80": 0.7917981072555291,
+            "width80": 14.725791798107469,
+            "median": 11.001853312303014
+          },
+          "task3_forest_box": {
+            "crps": 3.2720963935732215,
+            "strictBeatBrier": 0.11043782231183623,
+            "medianMae": 4.614491324921213,
+            "pinballLower10": 3.611286166699583,
+            "pinballUpper90": 3.0163911548699223,
+            "pinballMedian": 3.313838660784754,
+            "coverage50": 0.4976340694006424,
+            "width50": 8.02418178233452,
+            "coverage80": 0.7988958990536361,
+            "width80": 15.19941246056804,
+            "median": 11.261888801262023
+          },
+          "task7_boosted_coherent": {
+            "crps": 3.2680320490407353,
+            "strictBeatBrier": 0.1091312810374376,
+            "medianMae": 4.587716876971679,
+            "pinballLower10": 3.730555242015043,
+            "pinballUpper90": 2.655889331131745,
+            "pinballMedian": 3.193222286573391,
+            "coverage50": 0.4597791798107354,
+            "width50": 7.561297318612097,
+            "coverage80": 0.7452681388012723,
+            "width80": 14.150571766561752,
+            "median": 11.87356072555224
+          }
+        },
+        "bestSingleObservedComponent": "task2_direct_score",
+        "bestSingleObservedMetrics": {
+          "crps": 3.1757369171431913,
+          "strictBeatBrier": 0.10745174564397839,
+          "medianMae": 4.470764984227197,
+          "pinballLower10": 3.3626281644322193,
+          "pinballUpper90": 3.003128440457464,
+          "pinballMedian": 3.182878302444845,
+          "coverage50": 0.4960567823343963,
+          "width50": 7.753775630914935,
+          "coverage80": 0.7917981072555291,
+          "width80": 14.725791798107469,
+          "median": 11.001853312303014
+        },
+        "bestSingleSelectedOnFitComponent": "task2_direct_score",
+        "bestSingleSelectedOnFitMetrics": {
+          "crps": 3.1757369171431913,
+          "strictBeatBrier": 0.10745174564397839,
+          "medianMae": 4.470764984227197,
+          "pinballLower10": 3.3626281644322193,
+          "pinballUpper90": 3.003128440457464,
+          "pinballMedian": 3.182878302444845,
+          "coverage50": 0.4960567823343963,
+          "width50": 7.753775630914935,
+          "coverage80": 0.7917981072555291,
+          "width80": 14.725791798107469,
+          "median": 11.001853312303014
+        },
+        "learnedMinusEqualCrps": -0.01996591646010648,
+        "learnedMinusBestObservedCrps": -0.006064606967196351,
+        "learnedMinusBaselineCrps": -0.21139130655562433
+      },
+      "comparisons": {
+        "bestSingleObservedComponent": "task2_direct_score",
+        "bestSingleObservedSelection": "lowest observed cohort CRPS comparator (in-sample descriptive; not used for activation gate)",
+        "bestSingleSelectedOnFitComponent": "task2_direct_score",
+        "bestSingleSelectedOnFit": {
+          "cases": 1268,
+          "distinctOutcomes": 1268,
+          "metrics": {
+            "crps": 3.1757369171431913,
+            "medianMae": 4.470764984227197,
+            "p10Error": -6.451037066246153,
+            "p90Error": 8.274754731861323,
+            "coverage50": 0.4960567823343963,
+            "width50": 7.753775630914935,
+            "coverage80": 0.7917981072555291,
+            "width80": 14.725791798107469,
+            "strictBeatBrier": 0.10745174564397839,
+            "pinballLower10": 3.3626281644322193,
+            "pinballUpper90": 3.003128440457464,
+            "pinballMedian": 3.182878302444845,
+            "median": 11.001853312303014
+          },
+          "componentMetrics": {},
+          "lockInOdds": {
+            "rule": "FPTS > threshold (strict; ties do not beat)",
+            "thresholds": [
+              10.6,
+              16.5,
+              19.95,
+              22.35
+            ],
+            "probabilities": {
+              "10.6": 0.49867902208202686,
+              "16.5": 0.2557398462145155,
+              "19.95": 0.1544188682965322,
+              "22.35": 0.10128647476340844
+            },
+            "observedBeatRates": {
+              "10.6": 0.46372239747635075,
+              "16.5": 0.23817034700315745,
+              "19.95": 0.14116719242902462,
+              "22.35": 0.09700315457413404
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.16780385880816248,
+              "16.5": 0.11509359750837934,
+              "19.95": 0.08423152694942823,
+              "22.35": 0.06267799930993691
+            },
+            "meanStrictBeatBrier": 0.10745174564397839,
+            "calibrationErrorByThreshold": {
+              "10.6": 0.03495662460567611,
+              "16.5": 0.01756949921135806,
+              "19.95": 0.013251675867507584,
+              "22.35": 0.004283320189274395
+            },
+            "meanCalibrationError": 0.017515279968454037
+          }
+        },
+        "learnedVsBestObservedCrpsDifference": -0.006064606967196351,
+        "learnedVsEqualCrpsDifference": -0.01996591646010648,
+        "crpsDifferenceEnsembleMinusBaseline": -0.21139130655561553,
+        "crpsImprovementRelative": 0.06252213223954706,
+        "strictBeatBrierDeterioration": -0.005278058739208655,
+        "medianMaeDeterioration": -0.22829518071852917,
+        "pinballRelativeDeterioration": 0.023847104069761697,
+        "coverage": {
+          "50": {
+            "nominal": 0.5,
+            "ensembleCoverage": 0.4984227129337655,
+            "baselineCoverage": 0.4408517350157819,
+            "ensembleAbsError": 0.0015772870662345007,
+            "baselineAbsError": 0.0591482649842181,
+            "errorDeterioration": -0.0575709779179836,
+            "widthEnsemble": 7.756006880188821,
+            "widthBaseline": 7.072348186119986
+          },
+          "80": {
+            "nominal": 0.8,
+            "ensembleCoverage": 0.796529968454267,
+            "baselineCoverage": 0.7318611987381815,
+            "ensembleAbsError": 0.003470031545732999,
+            "baselineAbsError": 0.0681388012618186,
+            "errorDeterioration": -0.0646687697160856,
+            "widthEnsemble": 14.73560424102798,
+            "widthBaseline": 13.217235804416585
+          }
+        },
+        "perThresholdStrictBrierDeterioration": {
+          "10.6": -0.007723887925897344,
+          "16.5": -0.006107490533642804,
+          "19.95": -0.004646981725426685,
+          "22.35": -0.00263387477186669
+        },
+        "lockInOddsBrierDeterioration": -0.005278058739208655,
+        "lockInOddsMeanCalibrationErrorDeterioration": -0.005843093667846282
+      },
+      "bootstrapWeekBlockCrps": {
+        "observed": -0.21139130655561245,
+        "bootstrapMean": -0.20959960327663318,
+        "ciLower95": -0.26374057849391425,
+        "ciUpper95": -0.14521415188958747,
+        "replicates": 2000
+      },
+      "checks": {
+        "minDistinctOutcomes": {
+          "pass": true,
+          "observed": 1268,
+          "required": 500
+        },
+        "minWeeks": {
+          "pass": false,
+          "observed": 7,
+          "required": 8
+        },
+        "crpsImprovementAtLeast1pct": {
+          "pass": true,
+          "observedRelativeImprovement": 0.06252213223954706,
+          "requiredRelativeImprovement": 0.01
+        },
+        "strictBrierDeteriorationAtMost0.001": {
+          "pass": true,
+          "observedDeterioration": -0.005278058739208655,
+          "maxDeterioration": 0.001
+        },
+        "coverage50ErrorDeteriorationAtMost0.02": {
+          "pass": true,
+          "observedDeterioration": -0.0575709779179836,
+          "maxDeterioration": 0.02
+        },
+        "coverage80ErrorDeteriorationAtMost0.02": {
+          "pass": true,
+          "observedDeterioration": -0.0646687697160856,
+          "maxDeterioration": 0.02
+        },
+        "bootstrapWeekBlockCrpsUpper95BelowZero": {
+          "pass": true,
+          "observedUpper95": -0.14521415188958747,
+          "required": "< 0",
+          "blocks": 7,
+          "replicates": 2000
+        }
+      },
+      "secondaryChecks": {
+        "medianMaeDeteriorationAtMostTolerance": {
+          "pass": true,
+          "observedDeterioration": -0.22829518071852917,
+          "maxDeterioration": 0.1
+        },
+        "pinballRelativeDeteriorationAtMostTolerance": {
+          "pass": false,
+          "observedRelativeDeterioration": 0.023847104069761697,
+          "maxRelativeDeterioration": 0.005
+        },
+        "perThresholdStrictBrierDeterioration": {
+          "pass": true,
+          "observedMaxDeterioration": -0.00263387477186669,
+          "maxDeterioration": 0.002,
+          "byThreshold": {
+            "10.6": -0.007723887925897344,
+            "16.5": -0.006107490533642804,
+            "19.95": -0.004646981725426685,
+            "22.35": -0.00263387477186669
+          }
+        },
+        "lockInOddsBrierDeterioration": {
+          "pass": true,
+          "observedDeterioration": -0.005278058739208655,
+          "maxDeterioration": 0.001
+        },
+        "lockInOddsMeanCalibrationErrorDeterioration": {
+          "pass": true,
+          "observedDeterioration": -0.005843093667846282,
+          "maxDeterioration": 0.01
+        }
+      },
+      "primaryGatePass": false,
+      "secondaryGatePass": false,
+      "launchGatePass": false,
+      "blockRequirements": {
+        "minDistinctOutcomes": 500,
+        "minWeeks": 8
+      },
+      "subgroups": {
+        "minDistinctOutcomesForClaims": 50,
+        "minWeeksForClaims": 4,
+        "worstSubgroup": {
+          "field": "historyBucket",
+          "group": "developing_5_19",
+          "crpsDifference": -0.1376426594902287,
+          "cases": 125,
+          "distinctOutcomes": 125,
+          "weeks": 7,
+          "claimEligible": true,
+          "reportingStatus": "eligible_claim"
+        },
+        "worstClaimEligibleSubgroup": {
+          "field": "historyBucket",
+          "group": "developing_5_19",
+          "crpsDifference": -0.1376426594902287,
+          "cases": 125,
+          "distinctOutcomes": 125,
+          "weeks": 7,
+          "claimEligible": true,
+          "reportingStatus": "eligible_claim"
+        },
+        "groups": [
+          {
+            "field": "roleBucket",
+            "group": "starter",
+            "cases": 1268,
+            "distinctOutcomes": 1268,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.21139130655561988,
+            "crpsImprovementRelative": 0.06252213223954833
+          },
+          {
+            "field": "historyBucket",
+            "group": "developing_5_19",
+            "cases": 125,
+            "distinctOutcomes": 125,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.1376426594902287,
+            "crpsImprovementRelative": 0.04159164224490059
+          },
+          {
+            "field": "historyBucket",
+            "group": "established_20_plus",
+            "cases": 1098,
+            "distinctOutcomes": 1098,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.18197658542078932,
+            "crpsImprovementRelative": 0.05390689025242727
+          },
+          {
+            "field": "historyBucket",
+            "group": "sparse_1_4",
+            "cases": 45,
+            "distinctOutcomes": 45,
+            "weeks": 6,
+            "claimEligible": false,
+            "reportingStatus": "descriptive_only_insufficient_cohort",
+            "crpsDifference": -1.1339678552049492,
+            "crpsImprovementRelative": 0.30568069115686136
+          },
+          {
+            "field": "leadBucket",
+            "group": "lead_0_48h",
+            "cases": 1268,
+            "distinctOutcomes": 1268,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.21139130655561988,
+            "crpsImprovementRelative": 0.06252213223954833
+          }
+        ]
+      }
+    },
+    "pseudoLateLearned": {
+      "weights": {
+        "released_baseline": 0.09317510550196423,
+        "task2_direct_score": 0.9068248944980357,
+        "task3_forest_box": 1.4907779871675686e-19,
+        "task7_boosted_coherent": 4.472333961502706e-19
+      },
+      "cohort": {
+        "matchedEligibleCases": 600,
+        "scoredCases": 600,
+        "pairedScoredCases": 600,
+        "excludedCases": 0,
+        "pairedDistinctOutcomes": 600,
+        "pairedDistinctWeeks": 4,
+        "weeks": [
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49"
+        ],
+        "officialZeroOverrideCases": 0,
+        "fallbackCounts": {},
+        "missingComponentCounts": {},
+        "coverageStatusCounts": {
+          "usable": 600
+        },
+        "componentEffectiveWeightCases": {
+          "released_baseline": 600,
+          "task2_direct_score": 600,
+          "task3_forest_box": 600,
+          "task7_boosted_coherent": 600
+        }
+      },
+      "fallbackAccounting": {
+        "policy": "renormalize",
+        "fallbackCases": 0,
+        "renormalizedCases": 0,
+        "baselineFallbackCases": 0,
+        "explicitComponentFallbackCases": 0,
+        "missingComponentCounts": {},
+        "byReason": {}
+      },
+      "metrics": {
+        "learned": {
+          "crps": 3.115902699046771,
+          "strictBeatBrier": 0.10889975134226872,
+          "medianMae": 4.338759043049099,
+          "pinballLower10": 3.0134410034564922,
+          "pinballUpper90": 3.211713252774322,
+          "pinballMedian": 3.1125771281154075,
+          "coverage50": 0.5166666666666614,
+          "width50": 7.558772201128536,
+          "coverage80": 0.7999999999999956,
+          "width80": 14.4209869787013,
+          "median": 10.800357334561117
+        },
+        "equalWeights": {
+          "crps": 3.111250312072734,
+          "strictBeatBrier": 0.10810977783203052,
+          "medianMae": 4.324324999999968,
+          "pinballLower10": 3.205174302083315,
+          "pinballUpper90": 3.0805221562499803,
+          "pinballMedian": 3.1428482291666477,
+          "coverage50": 0.5149999999999947,
+          "width50": 7.618375000000133,
+          "coverage80": 0.7933333333333288,
+          "width80": 14.504291666667324,
+          "median": 11.148791666666538
+        },
+        "baseline": {
+          "crps": 3.242003002115864,
+          "strictBeatBrier": 0.11103214925130138,
+          "medianMae": 4.510499999999972,
+          "pinballLower10": 3.060988411458313,
+          "pinballUpper90": 3.0196936197916497,
+          "pinballMedian": 3.04034101562498,
+          "coverage50": 0.468333333333329,
+          "width50": 7.030604166666622,
+          "coverage80": 0.7566666666666614,
+          "width80": 13.276441666666592,
+          "median": 11.190083333333252
+        },
+        "components": {
+          "released_baseline": {
+            "crps": 3.242003002115864,
+            "strictBeatBrier": 0.11103214925130138,
+            "medianMae": 4.510499999999972,
+            "pinballLower10": 3.060988411458313,
+            "pinballUpper90": 3.0196936197916497,
+            "pinballMedian": 3.04034101562498,
+            "coverage50": 0.468333333333329,
+            "width50": 7.030604166666622,
+            "coverage80": 0.7566666666666614,
+            "width80": 13.276441666666592,
+            "median": 11.190083333333252
+          },
+          "task2_direct_score": {
+            "crps": 3.1253341420898226,
+            "strictBeatBrier": 0.10939337565104089,
+            "medianMae": 4.357366666666639,
+            "pinballLower10": 3.008555567708315,
+            "pinballUpper90": 3.2314430260416467,
+            "pinballMedian": 3.119999296874974,
+            "coverage50": 0.5133333333333281,
+            "width50": 7.5574708333332845,
+            "coverage80": 0.7983333333333289,
+            "width80": 14.40034999999993,
+            "median": 10.790583333333261
+          },
+          "task3_forest_box": {
+            "crps": 3.205839831542947,
+            "strictBeatBrier": 0.11283478597005145,
+            "medianMae": 4.453374999999974,
+            "pinballLower10": 3.327577317708314,
+            "pinballUpper90": 3.2432916927083144,
+            "pinballMedian": 3.2854345052083107,
+            "coverage50": 0.5166666666666614,
+            "width50": 8.057437499999953,
+            "coverage80": 0.803333333333329,
+            "width80": 15.235174999999922,
+            "median": 11.108374999999931
+          },
+          "task7_boosted_coherent": {
+            "crps": 3.167053422037744,
+            "strictBeatBrier": 0.10900827636718663,
+            "medianMae": 4.428916666666637,
+            "pinballLower10": 3.423575911458308,
+            "pinballUpper90": 2.8276602864583142,
+            "pinballMedian": 3.125618098958311,
+            "coverage50": 0.4899999999999952,
+            "width50": 7.4660833333332866,
+            "coverage80": 0.7516666666666613,
+            "width80": 14.009241666666577,
+            "median": 11.773916666666592
+          }
+        },
+        "bestSingleObservedComponent": "task2_direct_score",
+        "bestSingleObservedMetrics": {
+          "crps": 3.1253341420898226,
+          "strictBeatBrier": 0.10939337565104089,
+          "medianMae": 4.357366666666639,
+          "pinballLower10": 3.008555567708315,
+          "pinballUpper90": 3.2314430260416467,
+          "pinballMedian": 3.119999296874974,
+          "coverage50": 0.5133333333333281,
+          "width50": 7.5574708333332845,
+          "coverage80": 0.7983333333333289,
+          "width80": 14.40034999999993,
+          "median": 10.790583333333261
+        },
+        "bestSingleSelectedOnFitComponent": "task2_direct_score",
+        "bestSingleSelectedOnFitMetrics": {
+          "crps": 3.1253341420898226,
+          "strictBeatBrier": 0.10939337565104089,
+          "medianMae": 4.357366666666639,
+          "pinballLower10": 3.008555567708315,
+          "pinballUpper90": 3.2314430260416467,
+          "pinballMedian": 3.119999296874974,
+          "coverage50": 0.5133333333333281,
+          "width50": 7.5574708333332845,
+          "coverage80": 0.7983333333333289,
+          "width80": 14.40034999999993,
+          "median": 10.790583333333261
+        },
+        "learnedMinusEqualCrps": 0.004652386974036915,
+        "learnedMinusBestObservedCrps": -0.009431443043051768,
+        "learnedMinusBaselineCrps": -0.12610030306909303
+      },
+      "comparisons": {
+        "bestSingleObservedComponent": "task2_direct_score",
+        "bestSingleObservedSelection": "lowest observed cohort CRPS comparator (in-sample descriptive; not used for activation gate)",
+        "bestSingleSelectedOnFitComponent": "task2_direct_score",
+        "bestSingleSelectedOnFit": {
+          "cases": 600,
+          "distinctOutcomes": 600,
+          "metrics": {
+            "crps": 3.1253341420898226,
+            "medianMae": 4.357366666666639,
+            "p10Error": -7.042221666666622,
+            "p90Error": 7.358128333333285,
+            "coverage50": 0.5133333333333281,
+            "width50": 7.5574708333332845,
+            "coverage80": 0.7983333333333289,
+            "width80": 14.40034999999993,
+            "strictBeatBrier": 0.10939337565104089,
+            "pinballLower10": 3.008555567708315,
+            "pinballUpper90": 3.2314430260416467,
+            "pinballMedian": 3.119999296874974,
+            "median": 10.790583333333261
+          },
+          "componentMetrics": {},
+          "lockInOdds": {
+            "rule": "FPTS > threshold (strict; ties do not beat)",
+            "thresholds": [
+              10.6,
+              16.5,
+              19.95,
+              22.35
+            ],
+            "probabilities": {
+              "10.6": 0.48361458333333013,
+              "16.5": 0.24368749999999817,
+              "19.95": 0.14695833333333216,
+              "22.35": 0.09586458333333273
+            },
+            "observedBeatRates": {
+              "10.6": 0.4949999999999951,
+              "16.5": 0.24499999999999875,
+              "19.95": 0.15499999999999878,
+              "22.35": 0.10833333333333257
+            },
+            "strictBeatBrierByThreshold": {
+              "10.6": 0.16782561848958333,
+              "16.5": 0.11798369140625,
+              "19.95": 0.08616591796874999,
+              "22.35": 0.06559827473958334
+            },
+            "meanStrictBeatBrier": 0.10939337565104089,
+            "calibrationErrorByThreshold": {
+              "10.6": 0.011385416666664983,
+              "16.5": 0.001312500000000577,
+              "19.95": 0.008041666666666614,
+              "22.35": 0.012468749999999848
+            },
+            "meanCalibrationError": 0.008302083333333005
+          }
+        },
+        "learnedVsBestObservedCrpsDifference": -0.009431443043051768,
+        "learnedVsEqualCrpsDifference": 0.004652386974036915,
+        "crpsDifferenceEnsembleMinusBaseline": -0.12610030306909603,
+        "crpsImprovementRelative": 0.03889580083263273,
+        "strictBeatBrierDeterioration": -0.002132397909032663,
+        "medianMaeDeterioration": -0.171740956950873,
+        "pinballRelativeDeterioration": 0.023759213890543755,
+        "coverage": {
+          "50": {
+            "nominal": 0.5,
+            "ensembleCoverage": 0.5166666666666614,
+            "baselineCoverage": 0.468333333333329,
+            "ensembleAbsError": 0.01666666666666139,
+            "baselineAbsError": 0.031666666666671006,
+            "errorDeterioration": -0.015000000000009617,
+            "widthEnsemble": 7.558772201128536,
+            "widthBaseline": 7.030604166666622
+          },
+          "80": {
+            "nominal": 0.8,
+            "ensembleCoverage": 0.7999999999999956,
+            "baselineCoverage": 0.7566666666666614,
+            "ensembleAbsError": 4.440892098500626e-15,
+            "baselineAbsError": 0.043333333333338664,
+            "errorDeterioration": -0.04333333333333422,
+            "widthEnsemble": 14.4209869787013,
+            "widthBaseline": 13.276441666666592
+          }
+        },
+        "perThresholdStrictBrierDeterioration": {
+          "10.6": -0.002149455089299812,
+          "16.5": -0.0020734800578107865,
+          "19.95": -0.0033704082070417224,
+          "22.35": -0.0009362482819786633
+        },
+        "lockInOddsBrierDeterioration": -0.002132397909032663,
+        "lockInOddsMeanCalibrationErrorDeterioration": 0.0009182784616968975
+      },
+      "bootstrapWeekBlockCrps": {
+        "observed": -0.12610030306909661,
+        "bootstrapMean": -0.11965848937038275,
+        "ciLower95": -0.18847833571480963,
+        "ciUpper95": -0.01020419151723736,
+        "replicates": 2000
+      },
+      "checks": {
+        "minDistinctOutcomes": {
+          "pass": true,
+          "observed": 600,
+          "required": 500
+        },
+        "minWeeks": {
+          "pass": false,
+          "observed": 4,
+          "required": 8
+        },
+        "crpsImprovementAtLeast1pct": {
+          "pass": true,
+          "observedRelativeImprovement": 0.03889580083263273,
+          "requiredRelativeImprovement": 0.01
+        },
+        "strictBrierDeteriorationAtMost0.001": {
+          "pass": true,
+          "observedDeterioration": -0.002132397909032663,
+          "maxDeterioration": 0.001
+        },
+        "coverage50ErrorDeteriorationAtMost0.02": {
+          "pass": true,
+          "observedDeterioration": -0.015000000000009617,
+          "maxDeterioration": 0.02
+        },
+        "coverage80ErrorDeteriorationAtMost0.02": {
+          "pass": true,
+          "observedDeterioration": -0.04333333333333422,
+          "maxDeterioration": 0.02
+        },
+        "bootstrapWeekBlockCrpsUpper95BelowZero": {
+          "pass": true,
+          "observedUpper95": -0.01020419151723736,
+          "required": "< 0",
+          "blocks": 4,
+          "replicates": 2000
+        }
+      },
+      "secondaryChecks": {
+        "medianMaeDeteriorationAtMostTolerance": {
+          "pass": true,
+          "observedDeterioration": -0.171740956950873,
+          "maxDeterioration": 0.1
+        },
+        "pinballRelativeDeteriorationAtMostTolerance": {
+          "pass": false,
+          "observedRelativeDeterioration": 0.023759213890543755,
+          "maxRelativeDeterioration": 0.005
+        },
+        "perThresholdStrictBrierDeterioration": {
+          "pass": true,
+          "observedMaxDeterioration": -0.0009362482819786633,
+          "maxDeterioration": 0.002,
+          "byThreshold": {
+            "10.6": -0.002149455089299812,
+            "16.5": -0.0020734800578107865,
+            "19.95": -0.0033704082070417224,
+            "22.35": -0.0009362482819786633
+          }
+        },
+        "lockInOddsBrierDeterioration": {
+          "pass": true,
+          "observedDeterioration": -0.002132397909032663,
+          "maxDeterioration": 0.001
+        },
+        "lockInOddsMeanCalibrationErrorDeterioration": {
+          "pass": true,
+          "observedDeterioration": 0.0009182784616968975,
+          "maxDeterioration": 0.01
+        }
+      },
+      "primaryGatePass": false,
+      "secondaryGatePass": false,
+      "launchGatePass": false,
+      "blockRequirements": {
+        "minDistinctOutcomes": 500,
+        "minWeeks": 8
+      },
+      "subgroups": {
+        "minDistinctOutcomesForClaims": 50,
+        "minWeeksForClaims": 4,
+        "worstSubgroup": {
+          "field": "historyBucket",
+          "group": "developing_5_19",
+          "crpsDifference": -0.09958192198866334,
+          "cases": 73,
+          "distinctOutcomes": 73,
+          "weeks": 4,
+          "claimEligible": true,
+          "reportingStatus": "eligible_claim"
+        },
+        "worstClaimEligibleSubgroup": {
+          "field": "historyBucket",
+          "group": "developing_5_19",
+          "crpsDifference": -0.09958192198866334,
+          "cases": 73,
+          "distinctOutcomes": 73,
+          "weeks": 4,
+          "claimEligible": true,
+          "reportingStatus": "eligible_claim"
+        },
+        "groups": [
+          {
+            "field": "roleBucket",
+            "group": "starter",
+            "cases": 600,
+            "distinctOutcomes": 600,
+            "weeks": 4,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.12610030306908948,
+            "crpsImprovementRelative": 0.038895800832630764
+          },
+          {
+            "field": "historyBucket",
+            "group": "developing_5_19",
+            "cases": 73,
+            "distinctOutcomes": 73,
+            "weeks": 4,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.09958192198866334,
+            "crpsImprovementRelative": 0.03277785978536628
+          },
+          {
+            "field": "historyBucket",
+            "group": "established_20_plus",
+            "cases": 523,
+            "distinctOutcomes": 523,
+            "weeks": 4,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.12679477247569704,
+            "crpsImprovementRelative": 0.03866565965202603
+          },
+          {
+            "field": "historyBucket",
+            "group": "sparse_1_4",
+            "cases": 4,
+            "distinctOutcomes": 4,
+            "weeks": 3,
+            "claimEligible": false,
+            "reportingStatus": "descriptive_only_insufficient_cohort",
+            "crpsDifference": -0.5192588828737938,
+            "crpsImprovementRelative": 0.24820186925317797
+          },
+          {
+            "field": "leadBucket",
+            "group": "lead_0_48h",
+            "cases": 600,
+            "distinctOutcomes": 600,
+            "weeks": 4,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.12610030306908948,
+            "crpsImprovementRelative": 0.038895800832630764
+          }
+        ]
+      }
+    },
+    "evaluatedOnAllEligibleFull": {
+      "bestSingleObservedComponent": "task2_direct_score",
+      "bestSingleObservedSelection": "lowest observed cohort CRPS comparator (in-sample descriptive; not used for activation gate)",
+      "bestSingleSelectedOnFitComponent": "task2_direct_score",
+      "bestSingleSelectedOnFit": {
+        "cases": 1268,
+        "distinctOutcomes": 1268,
+        "metrics": {
+          "crps": 3.1757369171431913,
+          "medianMae": 4.470764984227197,
+          "p10Error": -6.451037066246153,
+          "p90Error": 8.274754731861323,
+          "coverage50": 0.4960567823343963,
+          "width50": 7.753775630914935,
+          "coverage80": 0.7917981072555291,
+          "width80": 14.725791798107469,
+          "strictBeatBrier": 0.10745174564397839,
+          "pinballLower10": 3.3626281644322193,
+          "pinballUpper90": 3.003128440457464,
+          "pinballMedian": 3.182878302444845,
+          "median": 11.001853312303014
+        },
+        "componentMetrics": {},
+        "lockInOdds": {
+          "rule": "FPTS > threshold (strict; ties do not beat)",
+          "thresholds": [
+            10.6,
+            16.5,
+            19.95,
+            22.35
+          ],
+          "probabilities": {
+            "10.6": 0.49867902208202686,
+            "16.5": 0.2557398462145155,
+            "19.95": 0.1544188682965322,
+            "22.35": 0.10128647476340844
+          },
+          "observedBeatRates": {
+            "10.6": 0.46372239747635075,
+            "16.5": 0.23817034700315745,
+            "19.95": 0.14116719242902462,
+            "22.35": 0.09700315457413404
+          },
+          "strictBeatBrierByThreshold": {
+            "10.6": 0.16780385880816248,
+            "16.5": 0.11509359750837934,
+            "19.95": 0.08423152694942823,
+            "22.35": 0.06267799930993691
+          },
+          "meanStrictBeatBrier": 0.10745174564397839,
+          "calibrationErrorByThreshold": {
+            "10.6": 0.03495662460567611,
+            "16.5": 0.01756949921135806,
+            "19.95": 0.013251675867507584,
+            "22.35": 0.004283320189274395
+          },
+          "meanCalibrationError": 0.017515279968454037
+        }
+      },
+      "learnedVsBestObservedCrpsDifference": -0.006064606967196351,
+      "learnedVsEqualCrpsDifference": -0.01996591646010648,
+      "crpsDifferenceEnsembleMinusBaseline": -0.21139130655561553,
+      "crpsImprovementRelative": 0.06252213223954706,
+      "strictBeatBrierDeterioration": -0.005278058739208655,
+      "medianMaeDeterioration": -0.22829518071852917,
+      "pinballRelativeDeterioration": 0.023847104069761697,
+      "coverage": {
+        "50": {
+          "nominal": 0.5,
+          "ensembleCoverage": 0.4984227129337655,
+          "baselineCoverage": 0.4408517350157819,
+          "ensembleAbsError": 0.0015772870662345007,
+          "baselineAbsError": 0.0591482649842181,
+          "errorDeterioration": -0.0575709779179836,
+          "widthEnsemble": 7.756006880188821,
+          "widthBaseline": 7.072348186119986
+        },
+        "80": {
+          "nominal": 0.8,
+          "ensembleCoverage": 0.796529968454267,
+          "baselineCoverage": 0.7318611987381815,
+          "ensembleAbsError": 0.003470031545732999,
+          "baselineAbsError": 0.0681388012618186,
+          "errorDeterioration": -0.0646687697160856,
+          "widthEnsemble": 14.73560424102798,
+          "widthBaseline": 13.217235804416585
+        }
+      },
+      "perThresholdStrictBrierDeterioration": {
+        "10.6": -0.007723887925897344,
+        "16.5": -0.006107490533642804,
+        "19.95": -0.004646981725426685,
+        "22.35": -0.00263387477186669
+      },
+      "lockInOddsBrierDeterioration": -0.005278058739208655,
+      "lockInOddsMeanCalibrationErrorDeterioration": -0.005843093667846282
+    }
+  },
+  "evaluationsNotes": {
+    "fullCohort": "ad-hoc learned weights evaluated descriptively on all 1268 matched development cases, of which 668 cases (ad_hoc_early + ad_hoc_mid) were used to fit the final weights, so full-cohort learned metrics are partially in-sample and descriptive only; gate minimum weeks 8 unmet (7); non-gate and development-only",
+    "pseudoLate": "ad-hoc pseudo-late 600-case subset (targetDate 2026-11-14..2026-11-30) is strictly after the 2026-11-11 fit end and was used only to scale lambda, not to fit weights; learned metrics here are the cleanest out-of-sample diagnostic but still descriptive, non-gate and only 4 week blocks"
+  },
+  "activationGate": {
+    "evidenceKind": "real",
+    "weights": {
+      "released_baseline": 0.09317510550196423,
+      "task2_direct_score": 0.9068248944980357,
+      "task3_forest_box": 1.4907779871675686e-19,
+      "task7_boosted_coherent": 4.472333961502706e-19
+    },
+    "developmentGatePass": false,
+    "confirmationGatePass": false,
+    "untouchedHoldoutGatePass": null,
+    "activationAllowed": false,
+    "activationStatus": "experimental_failed_development_gate",
+    "activationReason": "development gate did not pass on all required cohorts",
+    "defaultModelUnchanged": true,
+    "realConfirmationPending": false,
+    "untouchedHoldoutPending": true,
+    "blockGateSummary": {
+      "development": {
+        "common_matched": {
+          "launchGatePass": false,
+          "primaryGatePass": false,
+          "secondaryGatePass": false,
+          "pairedScoredCases": 1268,
+          "pairedDistinctOutcomes": 1268,
+          "pairedDistinctWeeks": 7,
+          "fallbackCases": 0,
+          "excludedCases": 0
+        },
+        "all_eligible": {
+          "launchGatePass": false,
+          "primaryGatePass": false,
+          "secondaryGatePass": false,
+          "pairedScoredCases": 1268,
+          "pairedDistinctOutcomes": 1268,
+          "pairedDistinctWeeks": 7,
+          "fallbackCases": 0,
+          "excludedCases": 0
+        }
+      },
+      "confirmation": {
+        "common_matched": {
+          "launchGatePass": false,
+          "primaryGatePass": false,
+          "secondaryGatePass": false,
+          "pairedScoredCases": 0,
+          "pairedDistinctOutcomes": 0,
+          "pairedDistinctWeeks": 0,
+          "fallbackCases": 0,
+          "excludedCases": 0
+        },
+        "all_eligible": {
+          "launchGatePass": false,
+          "primaryGatePass": false,
+          "secondaryGatePass": false,
+          "pairedScoredCases": 0,
+          "pairedDistinctOutcomes": 0,
+          "pairedDistinctWeeks": 0,
+          "fallbackCases": 0,
+          "excludedCases": 0
+        }
+      }
+    },
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220
+  },
+  "rescoreableBoxDiagnostic": {
+    "status": "ad_hoc_representation_limited_non_gate",
+    "componentIds": [
+      "task3_forest_box",
+      "task7_boosted_coherent"
+    ],
+    "baselineComponentIdUsed": "task3_forest_box",
+    "baselineOmissionNote": "predeclared released_baseline has no complete rescoreable box draws; task3_forest_box used as comparator only for this diagnostic",
+    "negativeValidation": {
+      "rescoreable_rejects_task2_direct": {
+        "rejected": true,
+        "errorType": "ValueError",
+        "errorMessage": "direct score-only component task2_direct_score cannot enter a rescoreable box ensemble"
+      },
+      "rescoreable_rejects_released_baseline_score_only": {
+        "rejected": true,
+        "errorType": "ValueError",
+        "errorMessage": "direct score-only component released_baseline cannot enter a rescoreable box ensemble"
+      },
+      "rescoreable_rejects_all_four": {
+        "rejected": true,
+        "errorType": "ValueError",
+        "errorMessage": "direct score-only component task2_direct_score cannot enter a rescoreable box ensemble"
+      }
+    },
+    "equalWeights": {
+      "task3_forest_box": 0.5,
+      "task7_boosted_coherent": 0.5
+    },
+    "evaluationBrief": {
+      "weights": {
+        "task3_forest_box": 0.5,
+        "task7_boosted_coherent": 0.5
+      },
+      "cohort": {
+        "matchedEligibleCases": 1268,
+        "scoredCases": 1268,
+        "pairedScoredCases": 1268,
+        "excludedCases": 0,
+        "pairedDistinctOutcomes": 1268,
+        "pairedDistinctWeeks": 7,
+        "weeks": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49"
+        ],
+        "officialZeroOverrideCases": 0,
+        "fallbackCounts": {},
+        "missingComponentCounts": {},
+        "coverageStatusCounts": {
+          "usable": 1268
+        },
+        "componentEffectiveWeightCases": {
+          "task3_forest_box": 1268,
+          "task7_boosted_coherent": 1268
+        }
+      },
+      "fallbackAccounting": {
+        "policy": "renormalize",
+        "fallbackCases": 0,
+        "renormalizedCases": 0,
+        "baselineFallbackCases": 0,
+        "explicitComponentFallbackCases": 0,
+        "missingComponentCounts": {},
+        "byReason": {}
+      },
+      "metrics": {
+        "learned": {
+          "crps": 3.2239305061798094,
+          "strictBeatBrier": 0.10797225037583984,
+          "medianMae": 4.53728312302845,
+          "pinballLower10": 3.6709207043573113,
+          "pinballUpper90": 2.836140243000829,
+          "pinballMedian": 3.2535304736790738,
+          "coverage50": 0.4889589905362888,
+          "width50": 7.862697160883255,
+          "coverage80": 0.7870662460567911,
+          "width80": 14.907649842271164,
+          "median": 11.546825709779316
+        },
+        "equalWeights": {
+          "crps": 3.2239305061798094,
+          "strictBeatBrier": 0.10797225037583984,
+          "medianMae": 4.53728312302845,
+          "pinballLower10": 3.6709207043573113,
+          "pinballUpper90": 2.836140243000829,
+          "pinballMedian": 3.2535304736790738,
+          "coverage50": 0.4889589905362888,
+          "width50": 7.862697160883255,
+          "coverage80": 0.7870662460567911,
+          "width80": 14.907649842271164,
+          "median": 11.546825709779316
+        },
+        "baseline": {
+          "crps": 3.2720963935732215,
+          "strictBeatBrier": 0.11043782231183623,
+          "medianMae": 4.614491324921213,
+          "pinballLower10": 3.611286166699583,
+          "pinballUpper90": 3.0163911548699223,
+          "pinballMedian": 3.313838660784754,
+          "coverage50": 0.4976340694006424,
+          "width50": 8.02418178233452,
+          "coverage80": 0.7988958990536361,
+          "width80": 15.19941246056804,
+          "median": 11.261888801262023
+        },
+        "components": {
+          "task3_forest_box": {
+            "crps": 3.2720963935732215,
+            "strictBeatBrier": 0.11043782231183623,
+            "medianMae": 4.614491324921213,
+            "pinballLower10": 3.611286166699583,
+            "pinballUpper90": 3.0163911548699223,
+            "pinballMedian": 3.313838660784754,
+            "coverage50": 0.4976340694006424,
+            "width50": 8.02418178233452,
+            "coverage80": 0.7988958990536361,
+            "width80": 15.19941246056804,
+            "median": 11.261888801262023
+          },
+          "task7_boosted_coherent": {
+            "crps": 3.2680320490407353,
+            "strictBeatBrier": 0.1091312810374376,
+            "medianMae": 4.587716876971679,
+            "pinballLower10": 3.730555242015043,
+            "pinballUpper90": 2.655889331131745,
+            "pinballMedian": 3.193222286573391,
+            "coverage50": 0.4597791798107354,
+            "width50": 7.561297318612097,
+            "coverage80": 0.7452681388012723,
+            "width80": 14.150571766561752,
+            "median": 11.87356072555224
+          }
+        },
+        "bestSingleObservedComponent": "task7_boosted_coherent",
+        "bestSingleObservedMetrics": {
+          "crps": 3.2680320490407353,
+          "strictBeatBrier": 0.1091312810374376,
+          "medianMae": 4.587716876971679,
+          "pinballLower10": 3.730555242015043,
+          "pinballUpper90": 2.655889331131745,
+          "pinballMedian": 3.193222286573391,
+          "coverage50": 0.4597791798107354,
+          "width50": 7.561297318612097,
+          "coverage80": 0.7452681388012723,
+          "width80": 14.150571766561752,
+          "median": 11.87356072555224
+        },
+        "bestSingleSelectedOnFitComponent": null,
+        "bestSingleSelectedOnFitMetrics": null,
+        "learnedMinusEqualCrps": 0.0,
+        "learnedMinusBestObservedCrps": -0.044101542860925935,
+        "learnedMinusBaselineCrps": -0.0481658873934121
+      },
+      "comparisons": {
+        "bestSingleObservedComponent": "task7_boosted_coherent",
+        "bestSingleObservedSelection": "lowest observed cohort CRPS comparator (in-sample descriptive; not used for activation gate)",
+        "bestSingleSelectedOnFitComponent": null,
+        "bestSingleSelectedOnFit": null,
+        "learnedVsBestObservedCrpsDifference": -0.044101542860925935,
+        "learnedVsEqualCrpsDifference": 0.0,
+        "crpsDifferenceEnsembleMinusBaseline": -0.04816588739341044,
+        "crpsImprovementRelative": 0.014720192072584981,
+        "strictBeatBrierDeterioration": -0.0024655719359963912,
+        "medianMaeDeterioration": -0.07720820189276267,
+        "pinballRelativeDeterioration": -0.01819889055534178,
+        "coverage": {
+          "50": {
+            "nominal": 0.5,
+            "ensembleCoverage": 0.4889589905362888,
+            "baselineCoverage": 0.4976340694006424,
+            "ensembleAbsError": 0.011041009463711227,
+            "baselineAbsError": 0.0023659305993575797,
+            "errorDeterioration": 0.008675078864353647,
+            "widthEnsemble": 7.862697160883255,
+            "widthBaseline": 8.02418178233452
+          },
+          "80": {
+            "nominal": 0.8,
+            "ensembleCoverage": 0.7870662460567911,
+            "baselineCoverage": 0.7988958990536361,
+            "ensembleAbsError": 0.012933753943208948,
+            "baselineAbsError": 0.0011041009463639284,
+            "errorDeterioration": 0.01182965299684502,
+            "widthEnsemble": 14.907649842271164,
+            "widthBaseline": 15.19941246056804
+          }
+        },
+        "perThresholdStrictBrierDeterioration": {
+          "10.6": -0.002680492701966658,
+          "16.5": -0.0034035359572160973,
+          "19.95": -0.0015163943895406262,
+          "22.35": -0.0022618646952632104
+        },
+        "lockInOddsBrierDeterioration": -0.0024655719359963912,
+        "lockInOddsMeanCalibrationErrorDeterioration": 0.006969021096214417
+      },
+      "bootstrapWeekBlockCrps": {
+        "observed": -0.04816588739340968,
+        "bootstrapMean": -0.04895546004668687,
+        "ciLower95": -0.07650190145106388,
+        "ciUpper95": -0.024384844401994087,
+        "replicates": 2000
+      },
+      "checks": {
+        "minDistinctOutcomes": {
+          "pass": true,
+          "observed": 1268,
+          "required": 500
+        },
+        "minWeeks": {
+          "pass": false,
+          "observed": 7,
+          "required": 8
+        },
+        "crpsImprovementAtLeast1pct": {
+          "pass": true,
+          "observedRelativeImprovement": 0.014720192072584981,
+          "requiredRelativeImprovement": 0.01
+        },
+        "strictBrierDeteriorationAtMost0.001": {
+          "pass": true,
+          "observedDeterioration": -0.0024655719359963912,
+          "maxDeterioration": 0.001
+        },
+        "coverage50ErrorDeteriorationAtMost0.02": {
+          "pass": true,
+          "observedDeterioration": 0.008675078864353647,
+          "maxDeterioration": 0.02
+        },
+        "coverage80ErrorDeteriorationAtMost0.02": {
+          "pass": true,
+          "observedDeterioration": 0.01182965299684502,
+          "maxDeterioration": 0.02
+        },
+        "bootstrapWeekBlockCrpsUpper95BelowZero": {
+          "pass": true,
+          "observedUpper95": -0.024384844401994087,
+          "required": "< 0",
+          "blocks": 7,
+          "replicates": 2000
+        }
+      },
+      "secondaryChecks": {
+        "medianMaeDeteriorationAtMostTolerance": {
+          "pass": true,
+          "observedDeterioration": -0.07720820189276267,
+          "maxDeterioration": 0.1
+        },
+        "pinballRelativeDeteriorationAtMostTolerance": {
+          "pass": true,
+          "observedRelativeDeterioration": -0.01819889055534178,
+          "maxRelativeDeterioration": 0.005
+        },
+        "perThresholdStrictBrierDeterioration": {
+          "pass": true,
+          "observedMaxDeterioration": -0.0015163943895406262,
+          "maxDeterioration": 0.002,
+          "byThreshold": {
+            "10.6": -0.002680492701966658,
+            "16.5": -0.0034035359572160973,
+            "19.95": -0.0015163943895406262,
+            "22.35": -0.0022618646952632104
+          }
+        },
+        "lockInOddsBrierDeterioration": {
+          "pass": true,
+          "observedDeterioration": -0.0024655719359963912,
+          "maxDeterioration": 0.001
+        },
+        "lockInOddsMeanCalibrationErrorDeterioration": {
+          "pass": true,
+          "observedDeterioration": 0.006969021096214417,
+          "maxDeterioration": 0.01
+        }
+      },
+      "primaryGatePass": false,
+      "secondaryGatePass": true,
+      "launchGatePass": false,
+      "blockRequirements": {
+        "minDistinctOutcomes": 500,
+        "minWeeks": 8
+      },
+      "subgroups": {
+        "minDistinctOutcomesForClaims": 50,
+        "minWeeksForClaims": 4,
+        "worstSubgroup": {
+          "field": "historyBucket",
+          "group": "developing_5_19",
+          "crpsDifference": -0.037536314453124664,
+          "cases": 125,
+          "distinctOutcomes": 125,
+          "weeks": 7,
+          "claimEligible": true,
+          "reportingStatus": "eligible_claim"
+        },
+        "worstClaimEligibleSubgroup": {
+          "field": "historyBucket",
+          "group": "developing_5_19",
+          "crpsDifference": -0.037536314453124664,
+          "cases": 125,
+          "distinctOutcomes": 125,
+          "weeks": 7,
+          "claimEligible": true,
+          "reportingStatus": "eligible_claim"
+        },
+        "groups": [
+          {
+            "field": "roleBucket",
+            "group": "starter",
+            "cases": 1268,
+            "distinctOutcomes": 1268,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.04816588739341299,
+            "crpsImprovementRelative": 0.01472019207258575
+          },
+          {
+            "field": "historyBucket",
+            "group": "developing_5_19",
+            "cases": 125,
+            "distinctOutcomes": 125,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.037536314453124664,
+            "crpsImprovementRelative": 0.011363681610440166
+          },
+          {
+            "field": "historyBucket",
+            "group": "established_20_plus",
+            "cases": 1098,
+            "distinctOutcomes": 1098,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.04823518246509284,
+            "crpsImprovementRelative": 0.014633699831623563
+          },
+          {
+            "field": "historyBucket",
+            "group": "sparse_1_4",
+            "cases": 45,
+            "distinctOutcomes": 45,
+            "weeks": 6,
+            "claimEligible": false,
+            "reportingStatus": "descriptive_only_insufficient_cohort",
+            "crpsDifference": -0.0760016791449658,
+            "crpsImprovementRelative": 0.02925035412782085
+          },
+          {
+            "field": "leadBucket",
+            "group": "lead_0_48h",
+            "cases": 1268,
+            "distinctOutcomes": 1268,
+            "weeks": 7,
+            "claimEligible": true,
+            "reportingStatus": "eligible_claim",
+            "crpsDifference": -0.04816588739341299,
+            "crpsImprovementRelative": 0.01472019207258575
+          }
+        ]
+      }
+    },
+    "coherentBoxDrawsValidated": 811520
+  },
+  "samplerChecks": {
+    "caseId": "2026-10-19T12:00:00+00:00|2026-10-20|1628369|0022600001",
+    "rescoreableBox": {
+      "drawCount": 320,
+      "hasBoxScoreDraws": true,
+      "boxFieldCount": 16,
+      "scoreVsRescoredBoxMaxAbsDiff": 0.0,
+      "deterministic": true,
+      "forecastBasis": "ensemble_rescoreable_box",
+      "coverageStatus": "usable",
+      "componentDrawCounts": {
+        "task3_forest_box": 320,
+        "task7_boosted_coherent": 320
+      },
+      "sampledComponentCounts": {
+        "task3_forest_box": 174,
+        "task7_boosted_coherent": 146
+      }
+    },
+    "scoreOnly": {
+      "drawCount": 320,
+      "hasBoxScoreDraws": false,
+      "hasMinutesDraws": false,
+      "deterministic": true,
+      "forecastBasis": "ensemble_score_only",
+      "coverageStatus": "usable",
+      "componentRescoring": {
+        "ensembleKind": "score_only",
+        "scoringVersion": "37f110a6426b573b",
+        "rescoredComponents": [
+          "task3_forest_box",
+          "task7_boosted_coherent"
+        ],
+        "directScoreComponents": [
+          "released_baseline",
+          "task2_direct_score"
+        ],
+        "boxScoreDrawsExposed": false
+      },
+      "componentDrawCounts": {
+        "released_baseline": 320,
+        "task2_direct_score": 320,
+        "task3_forest_box": 320,
+        "task7_boosted_coherent": 320
+      },
+      "sampledComponentCounts": {
+        "released_baseline": 28,
+        "task2_direct_score": 292,
+        "task3_forest_box": 0,
+        "task7_boosted_coherent": 0
+      }
+    },
+    "rescoreableRejectsScoreOnlyPredictions": {
+      "rejected": true,
+      "errorType": "ValueError",
+      "errorMessage": "direct score-only component released_baseline cannot enter rescoreable box ensemble"
+    },
+    "negativeComponentValidation": {
+      "rescoreable_rejects_task2_direct": {
+        "rejected": true,
+        "errorType": "ValueError",
+        "errorMessage": "direct score-only component task2_direct_score cannot enter a rescoreable box ensemble"
+      },
+      "rescoreable_rejects_released_baseline_score_only": {
+        "rejected": true,
+        "errorType": "ValueError",
+        "errorMessage": "direct score-only component released_baseline cannot enter a rescoreable box ensemble"
+      },
+      "rescoreable_rejects_all_four": {
+        "rejected": true,
+        "errorType": "ValueError",
+        "errorMessage": "direct score-only component task2_direct_score cannot enter a rescoreable box ensemble"
+      }
+    }
+  },
+  "fallbackPolicyCheck": {
+    "note": "in-memory policy-behavior check on a copy of a real matched case with baseline marked unavailable; not separate predictive evidence; matched real cohort itself has zero fallbacks",
+    "renormalize": {
+      "fallbackUsed": true,
+      "renormalized": true,
+      "effectiveWeights": {
+        "task2_direct_score": 1.0,
+        "task3_forest_box": 1.6439535308443143e-19,
+        "task7_boosted_coherent": 4.931860592532943e-19
+      },
+      "reason": "missing_component_renormalized"
+    },
+    "baseline_fallback": {
+      "fallbackUsed": true,
+      "renormalized": false,
+      "baselineFallback": true,
+      "effectiveWeights": {},
+      "reason": "missing_component_and_baseline_unavailable"
+    }
+  },
+  "metadata": {
+    "artifact": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/metadata",
+    "manifest": {
+      "artifactContractVersion": "part2-task1-artifact-1",
+      "candidateId": "part2-task8_distribution_ensemble",
+      "candidateVersion": "part2-task8-ensemble-1",
+      "featureVersion": "pit-ml-features-1",
+      "trainingCutoff": "2026-10-28",
+      "scoringVersion": "37f110a6426b573b",
+      "sourceVersions": {
+        "ensemble": "part2-task8-ensemble-1",
+        "weightMetadata": "part2-task8-ensemble-weights-1",
+        "calibrationMetadata": "part2-task8-calibration-1",
+        "inputContract": "part2-task8-ensemble-input-1",
+        "featureVersion": "pit-ml-features-1",
+        "replayVersion": "part2-task1-ml-replay-1",
+        "originVersion": "origin-evidence-1",
+        "evidenceKind": "real"
+      },
+      "payloadFile": "payload.json",
+      "arrayFile": null,
+      "files": {
+        "payload.json": "3ce13b9f12607a9b53e664c9a12b978aad7da95035b5bbee2b6a89d3d3ad3963"
+      },
+      "manifestSha256": "49a4047812c23d341f38a9b188768882b89f598417e9878c520755000324da57"
+    },
+    "loadedManifestSha256": "49a4047812c23d341f38a9b188768882b89f598417e9878c520755000324da57",
+    "loadedPayloadSummary": {
+      "weightMetadataVersion": "part2-task8-ensemble-weights-1",
+      "calibrationMetadataVersion": "part2-task8-calibration-1",
+      "ensembleVersion": null,
+      "activationStatus": "experimental_failed_development_gate",
+      "activationAllowed": false,
+      "defaultModelUnchanged": true,
+      "evidenceKind": "real",
+      "componentIds": [
+        "released_baseline",
+        "task2_direct_score",
+        "task3_forest_box",
+        "task7_boosted_coherent"
+      ],
+      "scoringVersion": "37f110a6426b573b",
+      "rawPredictiveDrawsRetained": false
+    },
+    "verified": true
+  },
+  "metadataCli": {
+    "command": [
+      "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python",
+      "-m",
+      "fantasy_projections",
+      "ml",
+      "ensemble-validate-metadata",
+      "--artifact",
+      "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/metadata"
+    ],
+    "cwd": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300",
+    "returncode": 0,
+    "seconds": 0.112,
+    "output": {
+      "action": "ensemble-validate-metadata",
+      "artifact": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/metadata",
+      "weightMetadataVersion": "part2-task8-ensemble-weights-1",
+      "calibrationMetadataVersion": "part2-task8-calibration-1",
+      "ensembleVersion": "part2-task8-ensemble-1",
+      "activationStatus": "experimental_failed_development_gate",
+      "activationAllowed": false,
+      "defaultModelUnchanged": true,
+      "evidenceKind": "real",
+      "componentIds": [
+        "released_baseline",
+        "task2_direct_score",
+        "task3_forest_box",
+        "task7_boosted_coherent"
+      ],
+      "scoringVersion": "37f110a6426b573b",
+      "rawPredictiveDrawsRetained": false,
+      "manifestSha256": "49a4047812c23d341f38a9b188768882b89f598417e9878c520755000324da57",
+      "files": {
+        "payload.json": "3ce13b9f12607a9b53e664c9a12b978aad7da95035b5bbee2b6a89d3d3ad3963"
+      }
+    },
+    "stderr": "",
+    "passed": true
+  },
+  "metadataArtifactDir": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/metadata",
+  "artifacts": {
+    "evaluationSummary": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/evaluation_summary.json",
+    "frozenPipelineBlocker": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/frozen_pipeline_blocker.json",
+    "weightsFitSummary": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/weights_fit_summary.json",
+    "sourceHashes": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/source_hashes.json",
+    "arms": {
+      "activationGateResult": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/arms/activation_gate_result.json",
+      "fullCohortLearnedBlock": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/arms/full_cohort_learned_block.json",
+      "pseudoLateLearnedBlock": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/arms/pseudo_late_learned_block.json",
+      "rescoreableBoxEqualBlock": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/arms/rescoreable_box_equal_block.json"
+    },
+    "metadata": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/metadata",
+    "metadataCliValidation": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-20261220-073300/implementation/artifacts/part2/task8-real-diagnostic/metadata_validation_cli.json"
+  },
+  "activationStatus": "experimental_inactive_development_diagnostic_only",
+  "activationAllowed": false,
+  "defaultForecastChanged": false,
+  "defaultModelUnchanged": true,
+  "remainingBlockers": [
+    "no genuine earlier-fold 1-4 component OOF distributions for lambda CV and final weight fit (frozen predeclaration unmodified)",
+    "no untouched confirmation block (2026-12-16..2027-01-31) outcomes",
+    "no untouched holdout block (2027-02-01..2027-03-31) outcomes",
+    "no matched task 2/3/7 reserved_diagnostic component exports",
+    "no production released simulator complete 16-field box draws for rescoreable_box baseline; task 1 shared baseline available score-only",
+    "task 7 real-head cohort spans 7 ISO week blocks (<8 predeclared min)"
+  ]
+}

@@ -1,0 +1,2725 @@
+--- a/fantasy_projections/closing.py
++++ b/fantasy_projections/closing.py
+@@ -34,6 +34,18 @@
+ CLOSING_USAGE_SIMILARITY_SCALE = 0.35
+ CLOSING_USAGE_RELIABILITY_MINUTES = 2.0
+ 
++# Structural event-integrity reasons that also invalidate quarter/period
++# extraction. Score progression, box-score agreement and closing-window
++# coverage reasons are intentionally excluded: reconciled period data survives
++# a closing-only failure (for example a wrong event score or an unreconciled
++# rotation flag).
++PERIOD_INTEGRITY_REASONS = frozenset({
++    "invalid_period", "missing_event_time", "invalid_event_time",
++    "event_time_out_of_bounds", "invalid_action_number", "duplicate_events",
++    "out_of_order_events", "make_result_mismatch", "invalid_shot_value",
++    "points_mismatch", "made_points_mismatch", "missing_player_on_shot",
++    "missing_period_4", "event_team_mismatch",
++})
+ 
+ 
+ def is_usable_closing(feature):
+@@ -424,6 +436,24 @@
+             reasons.add("missing_window_start_score")
+         return reasons
+ 
++    def period_integrity_reasons(self, game):
++        """Structural event reasons relevant to period extraction.
++
++        Missing events are reported explicitly rather than inferred as zero
++        production. Closing-only score/window/box reasons are excluded so a
++        closing rejection does not discard independently reconciled period
++        exposure, shooting and count data.
++        """
++        info = self.games.get(str(game))
++        if info is None or not info.get("events"):
++            return ["missing_events"]
++        reasons = {str(reason) for reason in (info.get("reasons") or ())
++                   if reason in PERIOD_INTEGRITY_REASONS}
++        periods_seen = info.get("periodsSeen") or set()
++        if 4 not in periods_seen:
++            reasons.add("missing_period_4")
++        return sorted(reasons)
++
+     def timeline(self, game):
+         info = self.games.get(str(game))
+         if not info:
+--- a/fantasy_projections/__main__.py
++++ b/fantasy_projections/__main__.py
+@@ -9,7 +9,7 @@
+ import sqlite3
+ import sys
+ from contextlib import closing
+-from datetime import date
++from datetime import date, datetime
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ from pathlib import Path
+ from urllib.parse import parse_qs, quote, urlsplit
+@@ -82,6 +82,18 @@
+     return result
+ 
+ 
++def aware_now(value):
++    if value is None:
++        return None
++    text = str(value).strip()
++    if text.endswith(("Z", "z")):
++        text = text[:-1] + "+00:00"
++    parsed = datetime.fromisoformat(text)
++    if parsed.tzinfo is None:
++        raise ValueError("--now must include a timezone offset")
++    return parsed
++
++
+ def schedule_command(db, options):
+     action = options.schedule_action
+     if action == "migrate":
+@@ -338,6 +350,32 @@
+     closing_audit = sub.add_parser(
+         "closing-audit", help="Audit closing-feature coverage, versions and rejections")
+     closing_audit.add_argument("--feature-version")
++    sub.add_parser(
++        "period-audit",
++        help="Audit quarter/period coverage across current, revision and archive data")
++    period_backfill = sub.add_parser(
++        "period-backfill",
++        help="Append reconciled quarter/period evidence as observation-time revisions")
++    period_backfill.add_argument(
++        "--season", action="append", type=int, default=None,
++        help="Archive season to backfill; repeatable (default: stored archive seasons)")
++    period_backfill.add_argument(
++        "--archive-dir", type=Path,
++        help="Local fantasy-{table}-{season}.parquet files")
++    period_backfill.add_argument(
++        "--now", help="Observation timestamp with timezone (default: current UTC)")
++    period_backfill.add_argument(
++        "--offline", action="store_true",
++        help="Do not fetch archive partitions; requires --archive-dir")
++    period_backfill.add_argument(
++        "--replace-period-fields", action="store_true",
++        help="Drop existing period groups when incoming evidence is missing or unreconciled")
++    period_backfill.add_argument(
++        "--include-missing", action="store_true",
++        help="Also record rows whose incoming period evidence is missing or rejected")
++    period_backfill.add_argument(
++        "--dry-run", action="store_true",
++        help="Report would-patch counts without writing rows or revisions")
+     event = sub.add_parser("role-event", help="Record a documented dated role change for future refreshes")
+     event.add_argument("--player", required=True, help="NBA player ID")
+     event.add_argument("--type", required=True, choices=sorted(service.ROLE_EVENT_TYPES))
+@@ -809,6 +847,16 @@
+     elif options.action == "closing-audit":
+         with closing(service.connect(options.db)) as db:
+             result = service.closing_audit(db, feature_version=options.feature_version)
++    elif options.action == "period-audit":
++        with closing(service.connect(options.db)) as db:
++            result = service.period_audit(db)
++    elif options.action == "period-backfill":
++        with closing(service.connect(options.db)) as db:
++            result = service.backfill_period_evidence(
++                db, seasons=options.season, archive_dir=options.archive_dir,
++                now=aware_now(options.now), offline=options.offline,
++                replace_period_fields=options.replace_period_fields,
++                include_missing=options.include_missing, dry_run=options.dry_run)
+     elif options.action == "role-event":
+         with closing(service.connect(options.db)) as db:
+             result = service.add_role_event(
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -8,12 +8,14 @@
+ import subprocess
+ from concurrent.futures import ThreadPoolExecutor
+ from collections import defaultdict
++from contextlib import contextmanager
+ from datetime import date, datetime, timedelta, timezone
+ from pathlib import Path
+ 
+ from . import closing as closing_model
+ from . import form as form_model
+ from . import lead_calibration as lead_calibration_model
++from . import periods as period_model
+ from . import player_schedule
+ from . import schedule as schedule_model
+ from . import sources
+@@ -314,41 +316,75 @@
+     return merged
+ 
+ 
+-def _save_appearances(db, rows, issued):
++@contextmanager
++def _savepoint(db, name):
++    """Nest a transaction savepoint so a failed write leaves no partial rows."""
++    db.execute(f"SAVEPOINT {name}")
++    try:
++        yield
++    except BaseException:
++        try:
++            db.execute(f"ROLLBACK TO SAVEPOINT {name}")
++            db.execute(f"RELEASE SAVEPOINT {name}")
++        except sqlite3.Error:
++            pass
++        raise
++    else:
++        db.execute(f"RELEASE SAVEPOINT {name}")
++
++
++def _save_appearances(db, rows, issued, *, merge_periods=True):
+     # Snapshot histories must see the played-game line known on their issue date,
+     # even when a provider later republishes a correction or adds quarter coverage.
+-    current = {(game, player): (body, known_from, day) for game, player, body, known_from, day
+-               in db.execute("SELECT game,player,body,known_from,date FROM appearances")}
+-    coverage = {(game, player): first for game, player, first
+-                in db.execute("SELECT game,player,first_known_from FROM appearance_coverage")}
+-    pending = []
+-    previous = []
+-    new_coverage = []
+-    for row in rows:
+-        key = row["game"], row["player"]
+-        body = pack(row)
+-        old = current.get(key)
+-        if old and old[0] == body:
+-            continue
+-        if key not in coverage:
++    with _savepoint(db, "save_appearances"):
++        current = {(game, player): (body, known_from, day) for game, player, body, known_from, day
++                   in db.execute("SELECT game,player,body,known_from,date FROM appearances")}
++        coverage = {(game, player): first for game, player, first
++                    in db.execute("SELECT game,player,first_known_from FROM appearance_coverage")}
++        pending = []
++        previous = []
++        new_coverage = []
++        for row in rows:
++            key = row["game"], row["player"]
++            old = current.get(key)
+             if old:
+-                earliest = db.execute("""SELECT MIN(known_from) FROM (
+-                    SELECT known_from FROM appearances WHERE game=? AND player=?
+-                    UNION ALL
+-                    SELECT known_from FROM appearance_revisions WHERE game=? AND player=?)""",
+-                                      (*key, *key)).fetchone()[0]
+-                first = earliest or old[1] or issued
++                old_body = old[0]
++                body = pack(row)
++                if old_body == body:
++                    continue
++                if merge_periods:
++                    try:
++                        old_row = unpack(old_body)
++                    except Exception:
++                        old_row = None
++                    if isinstance(old_row, dict) and (
++                            period_model.row_has_period_evidence(row)
++                            or period_model.row_has_period_evidence(old_row)):
++                        row = period_model.merge_archive_row(old_row, row)
++                body = pack(row)
++                if old_body == body:
++                    continue
+             else:
+-                first = issued
+-            coverage[key] = first
+-            new_coverage.append((*key, first))
+-        if old and old[1] < issued:
+-            previous.append((*key, old[2], old[1], issued, old[0]))
+-        pending.append((*key, row["date"], body, issued))
+-    db.executemany("INSERT OR IGNORE INTO appearance_revisions VALUES (?,?,?,?,?,?)", previous)
+-    db.executemany("INSERT OR REPLACE INTO appearances(game,player,date,body,known_from) VALUES (?,?,?,?,?)",
+-                   pending)
+-    db.executemany("INSERT OR IGNORE INTO appearance_coverage VALUES (?,?,?)", new_coverage)
++                body = pack(row)
++            if key not in coverage:
++                if old:
++                    earliest = db.execute("""SELECT MIN(known_from) FROM (
++                        SELECT known_from FROM appearances WHERE game=? AND player=?
++                        UNION ALL
++                        SELECT known_from FROM appearance_revisions WHERE game=? AND player=?)""",
++                                          (*key, *key)).fetchone()[0]
++                    first = earliest or old[1] or issued
++                else:
++                    first = issued
++                coverage[key] = first
++                new_coverage.append((*key, first))
++            if old and old[1] < issued:
++                previous.append((*key, old[2], old[1], issued, old[0]))
++            pending.append((*key, row["date"], body, issued))
++        db.executemany("INSERT OR IGNORE INTO appearance_revisions VALUES (?,?,?,?,?,?)", previous)
++        db.executemany("INSERT OR REPLACE INTO appearances(game,player,date,body,known_from) VALUES (?,?,?,?,?)",
++                       pending)
++        db.executemany("INSERT OR IGNORE INTO appearance_coverage VALUES (?,?,?)", new_coverage)
+ 
+ 
+ def _save_team_games(db, rows, issued):
+@@ -405,6 +441,11 @@
+                    new_availability)
+ 
+ 
++def _period_archive_complete(imported):
++    """Return true only for current-version, complete period archive metadata."""
++    return period_model.period_archive_complete(imported)
++
++
+ def _closing_archive_complete(imported):
+     """Return true only for current-version, non-empty, complete closing metadata."""
+     if not isinstance(imported, dict):
+@@ -466,7 +507,8 @@
+             continue
+         imported = _get(db, f"archive:{season}")
+         if (archive_dir is None and season != max(seasons) and imported and imported.get("teamRows")
+-                and imported.get("periodCountRows") and _closing_archive_complete(imported)):
++                and imported.get("periodCountRows") and _closing_archive_complete(imported)
++                and _period_archive_complete(imported)):
+             states.append({**imported, "status": "saved"})
+             continue
+         try:
+@@ -485,23 +527,29 @@
+                     closing_evidence = []
+                 if not rows:
+                     raise ValueError("Archive contained no completed regular-season rows")
+-            _save_appearances(db, rows, issued)
+-            _save_team_games(db, team_rows, issued)
+-            _save_closing_evidence(db, closing_evidence, issued)
+-            reports = _latest_reports(reports, season_reports)
+-            coverage = closing_model.coverage_summary(closing_evidence)
+-            coverage["availableFrom"] = issued
+-            imported = _source("ok", season=season, rows=len(rows),
+-                               quarterRows=sum("quarter" in r for r in rows),
+-                               periodCountRows=sum("periodCounts" in r for r in rows),
+-                               closingRows=sum("closing" in r for r in rows),
+-                               closingVersion=closing_model.CLOSING_VERSION,
+-                               closingFeatureVersion=closing_model.CLOSING_FEATURE_VERSION,
+-                               closingSource=closing_model.CLOSING_SOURCE,
+-                               closingCoverage=coverage,
+-                               teamRows=len(team_rows), through=max(r["date"] for r in rows))
+-            _put(db, f"archive:{season}", imported)
++            with _savepoint(db, f"archive_import_{season}"):
++                _save_appearances(db, rows, issued)
++                _save_team_games(db, team_rows, issued)
++                _save_closing_evidence(db, closing_evidence, issued)
++                coverage = closing_model.coverage_summary(closing_evidence)
++                coverage["availableFrom"] = issued
++                period_coverage = period_model.period_coverage_summary(rows)
++                period_coverage["availableFrom"] = issued
++                imported = _source("ok", season=season, rows=len(rows),
++                                   quarterRows=sum("quarter" in r for r in rows),
++                                   periodCountRows=sum("periodCounts" in r for r in rows),
++                                   closingRows=sum("closing" in r for r in rows),
++                                   closingVersion=closing_model.CLOSING_VERSION,
++                                   closingFeatureVersion=closing_model.CLOSING_FEATURE_VERSION,
++                                   closingSource=closing_model.CLOSING_SOURCE,
++                                   closingCoverage=coverage,
++                                   periodFeatureVersion=period_model.PERIOD_FEATURE_VERSION,
++                                   periodSource=period_model.PERIOD_SOURCE,
++                                   periodCoverage=period_coverage,
++                                   teamRows=len(team_rows), through=max(r["date"] for r in rows))
++                _put(db, f"archive:{season}", imported)
+             db.commit()
++            reports = _latest_reports(reports, season_reports)
+             states.append(imported)
+         except (OSError, ValueError, ImportError) as error:
+             states.append(_source("unavailable", season=season, error=str(error)))
+@@ -1190,6 +1238,173 @@
+ 
+ 
+ 
++def period_audit(db):
++    """Read-only coverage, provenance and rejection diagnostics for periods."""
++    return period_model.period_audit(db)
++
++
++def backfill_period_evidence(db, *, seasons=None, archive_dir=None, now=None,
++                             offline=False, replace_period_fields=False,
++                             include_missing=False, dry_run=False):
++    """Append observation-time revisions carrying reconciled period evidence.
++
++    Unlike a full archive import this period-only repair preserves unrelated
++    row fields (closing, starter, team and box-line values) and only touches
++    rows whose source box totals still match the current appearance row. Every
++    changed row is written through the same appearance revision writer as a
++    full import with ``known_from`` equal to the observation time; earlier
++    origins continue to resolve the prior body and never see period evidence
++    backdated to the game date.
++    """
++    if now is None:
++        now = utc()
++    elif isinstance(now, str):
++        now = ts(now)
++    if not isinstance(now, datetime):
++        raise ValueError("now must be an ISO timestamp with timezone")
++    if now.tzinfo is None:
++        raise ValueError("now must include a timezone offset")
++    observed = now.astimezone(timezone.utc)
++    issued = observed.isoformat()
++    if seasons:
++        selected = sorted({int(season) for season in seasons})
++    else:
++        selected = []
++        for (name,) in db.execute(
++                "SELECT name FROM inputs WHERE name LIKE 'archive:%' ORDER BY name"):
++            try:
++                selected.append(int(name.split(":", 1)[1]))
++            except (TypeError, ValueError):
++                continue
++        selected = sorted(set(selected))
++    if not selected:
++        raise ValueError("No archive seasons found; pass --season")
++    if offline and archive_dir is None:
++        raise ValueError("period backfill requires --archive-dir when offline")
++    current_index = {
++        (game, player): (body, known_from)
++        for game, player, body, known_from in db.execute(
++            "SELECT game,player,body,known_from FROM appearances")
++    }
++    entries = []
++    count_keys = (
++        "archiveRows", "playedRows", "matchedRows", "wouldPatchRows", "patchedRows",
++        "unchangedRows", "skippedMissingExisting", "skippedBoxLineMismatch",
++        "skippedUnreadable", "skippedMissingEvidence", "skippedOutOfOrder",
++        "verifiedQuarterRows", "verifiedPeriodCountRows", "partialPeriodCountRows",
++        "missingQuarterRows", "missingPeriodCountRows", "rejectedQuarterRows",
++        "rejectedPeriodCountRows",
++    )
++    for season in selected:
++        entry = {"season": season, "status": "ok",
++                 **{key: 0 for key in count_keys}}
++        try:
++            with sources.archive_files(season, archive_dir) as paths:
++                if not paths.get("player_game_logs"):
++                    raise ValueError("Archive contained no player game logs")
++                try:
++                    loaded = sources.load_archive(
++                        paths, now, set(), return_evidence=True)
++                except TypeError:
++                    loaded = sources.load_archive(paths, now, set())
++                if len(loaded) == 4:
++                    rows, season_reports, team_rows, closing_evidence = loaded
++                else:
++                    rows, season_reports, team_rows = loaded
++                    closing_evidence = []
++        except (OSError, ValueError, ImportError) as error:
++            entry["status"] = "unavailable"
++            entry["error"] = str(error)
++            entries.append(entry)
++            continue
++        entry["archiveRows"] = len(rows)
++        patch_rows = []
++        for incoming in rows:
++            if not isinstance(incoming, dict):
++                continue
++            if float(incoming.get("min") or 0) <= 0:
++                continue
++            entry["playedRows"] += 1
++            key = (incoming.get("game"), incoming.get("player"))
++            current = current_index.get(key)
++            if current is None:
++                entry["skippedMissingExisting"] += 1
++                continue
++            entry["matchedRows"] += 1
++            try:
++                old = unpack(current[0])
++            except Exception:
++                old = None
++            if not isinstance(old, dict):
++                entry["skippedUnreadable"] += 1
++                continue
++            if current[1]:
++                try:
++                    if ts(str(current[1])) > observed:
++                        entry["skippedOutOfOrder"] += 1
++                        continue
++                except (TypeError, ValueError):
++                    pass
++            if not period_model.box_line_matches(old, incoming):
++                entry["skippedBoxLineMismatch"] += 1
++                continue
++            evidence_in = incoming.get("periodEvidence") or {}
++            incoming_verified = (
++                (evidence_in.get("quarter") or {}).get("status") == "verified"
++                or (evidence_in.get("periodCounts") or {}).get("status")
++                in {"verified", "partial"}
++            )
++            if not include_missing and not incoming_verified:
++                entry["skippedMissingEvidence"] += 1
++                continue
++            merged = period_model.merge_period_patch(
++                old, incoming, replace=replace_period_fields)
++            if merged == old or pack(merged) == current[0]:
++                entry["unchangedRows"] += 1
++                continue
++            patch_rows.append(merged)
++            evidence = merged.get("periodEvidence") or {}
++            quarter_status = (evidence.get("quarter") or {}).get("status")
++            counts_status = (evidence.get("periodCounts") or {}).get("status")
++            if quarter_status == "verified":
++                entry["verifiedQuarterRows"] += 1
++            elif quarter_status == "missing":
++                entry["missingQuarterRows"] += 1
++            elif quarter_status == "rejected":
++                entry["rejectedQuarterRows"] += 1
++            if counts_status == "verified":
++                entry["verifiedPeriodCountRows"] += 1
++            elif counts_status == "partial":
++                entry["partialPeriodCountRows"] += 1
++            elif counts_status == "missing":
++                entry["missingPeriodCountRows"] += 1
++            elif counts_status == "rejected":
++                entry["rejectedPeriodCountRows"] += 1
++        entry["wouldPatchRows"] = len(patch_rows)
++        if patch_rows and not dry_run:
++            _save_appearances(db, patch_rows, issued, merge_periods=False)
++            db.commit()
++            entry["patchedRows"] = len(patch_rows)
++            for merged in patch_rows:
++                current_index[(merged.get("game"), merged.get("player"))] = (
++                    pack(merged), issued)
++        entries.append(entry)
++    return {
++        "status": "ok",
++        "issued": issued,
++        "dryRun": bool(dry_run),
++        "replacePeriodFields": bool(replace_period_fields),
++        "includeMissing": bool(include_missing),
++        "featureVersion": period_model.PERIOD_FEATURE_VERSION,
++        "source": period_model.PERIOD_SOURCE,
++        "seasons": entries,
++        "totals": {
++            key: sum(int(entry.get(key) or 0) for entry in entries)
++            for key in count_keys
++        },
++    }
++
++
+ def closing_audit(db, *, feature_version=None):
+     """Read-only coverage, version and rejection diagnostics for closing data."""
+     version = feature_version or closing_model.CLOSING_FEATURE_VERSION
+@@ -1362,6 +1577,7 @@
+             "fit": fit,
+         },
+         "forecastApplication": forecast_application,
++        "periods": period_audit(db),
+     }
+ 
+ def public_meta(value):
+--- a/fantasy_projections/sources.py
++++ b/fantasy_projections/sources.py
+@@ -15,6 +15,7 @@
+ from zoneinfo import ZoneInfo
+ 
+ from . import closing as closing_features
++from . import periods as period_features
+ from .model import COUNTS, PERIOD_COUNTS
+ 
+ PROJECT_ROOT = Path(__file__).resolve().parents[1]
+@@ -350,48 +351,142 @@
+ 
+     valid_stints = {}
+     for key, row in rows.items():
+-        game = key[0]
++        game, player = key
+         row["disciplineVerified"] = game in has_events and game not in technical_uncertain
+         intervals = stints.get(key, ())
++        integrity = closing_accumulator.period_integrity_reasons(game)
+         ordered, reason = closing_features.validate_stints(intervals, row.get("min"))
+         if reason:
+-            closing_accumulator.note_rejection(game, key[1], reason)
++            closing_accumulator.note_rejection(game, player, reason)
+             # Closing validation is strict, but reconciled quarter/box data
+             # must survive a closing-only failure. Derive period blocks from
+-            # structurally valid, box-duration-matching stints; the quarter
+-            # totals check below still requires shot/minutes to match the box.
+-            ordered = closing_features.validate_stints(
+-                intervals, row.get("min"), require_reconciled=False)[0]
++            # structurally valid, box-duration-matching stints; the period
++            # checks below still require shots/minutes to match the box.
++            ordered, structural_reason = closing_features.validate_stints(
++                intervals, row.get("min"), require_reconciled=False)
+             if ordered is None:
++                failure = structural_reason or reason
++                status = "missing" if failure == "missing_rotation_stints" else "rejected"
++                row["periodEvidence"] = {
++                    "featureVersion": period_features.PERIOD_FEATURE_VERSION,
++                    "source": period_features.PERIOD_SOURCE,
++                    "quarter": {"status": status, "reasons": [failure]},
++                    "periodCounts": {"status": status, "stats": [],
++                                     "reasons": [failure]},
++                }
+                 continue
+         else:
+             valid_stints[key] = ordered
+         seconds = [0.] * periods[game]
++        if len(seconds) < 4:
++            seconds.extend([0.] * (4 - len(seconds)))
+         for start, end in ordered:
+             for period, duration in enumerate(split_stint(start, end, len(seconds))):
+                 seconds[period] += duration
+         shots = shot_stats.get(key, {})
+-        q = [{"seconds": round(seconds[i], 1), "attempts": shots.get(i + 1, [[0]*3, [0]*3])[0],
+-              "makes": shots.get(i + 1, [[0]*3, [0]*3])[1]} for i in range(len(seconds))]
+-        totals = lambda field: [sum(p[field][i] for p in q) for i in range(3)]
+-        if totals("attempts") == [row["fga"] - row["fg3a"], row["fg3a"], row["fta"]] and (
+-            totals("makes") == [row["fgm"] - row["fg3m"], row["fg3m"], row["ftm"]]
+-        ):
+-            row["quarter"] = q[:4] + [{"seconds": round(sum(p["seconds"] for p in q[4:]), 1),
+-                **{field: [sum(p[field][i] for p in q[4:]) for i in range(3)] for field in ("attempts", "makes")}}]
+-            credits = period_counts.get(key, {})
+-            invalid_rebounds = any(counts.get("invalidRebounds") for counts in credits.values())
+-            verified = {}
+-            for stat in PERIOD_COUNTS:
+-                values = [credits.get(i + 1, {}).get(stat, 0) for i in range(len(seconds))]
+-                if (game in has_events and sum(values) == row[stat]
+-                        and all(not v or exposure > 0 for v, exposure in zip(values, seconds))
+-                        and not (invalid_rebounds and stat in {"oreb", "dreb"})):
+-                    verified[stat] = values[:4] + [sum(values[4:])]
+-            if verified:
+-                row["periodCounts"] = verified
++
++        def _cells(index):
++            attempts, makes = shots.get(index + 1, [[0, 0, 0], [0, 0, 0]])
++            return {"seconds": round(seconds[index], 1),
++                    "attempts": list(attempts), "makes": list(makes)}
++
++        raw_cells = [_cells(index) for index in range(len(seconds))]
++        overtime = raw_cells[4:]
++        quarter_candidate = raw_cells[:4] + [{
++            "seconds": round(sum(cell["seconds"] for cell in overtime), 1),
++            "attempts": [sum(cell["attempts"][i] for cell in overtime) for i in range(3)],
++            "makes": [sum(cell["makes"][i] for cell in overtime) for i in range(3)],
++        }]
++
++        if game in has_events:
++            quarter_valid, quarter_reason = period_features.validate_quarter(
++                row, quarter_candidate)
++            if not quarter_valid and quarter_reason in {
++                    "quarter_shot_totals_mismatch", "quarter_makes_exceed_attempts"}:
++                closing_accumulator.note_rejection(
++                    game, player, "quarter_shot_totals_mismatch")
++        else:
++            # With no event stream there is no quarter breakdown to compare;
++            # report missing events rather than a false shooting mismatch.
++            quarter_valid, quarter_reason = False, None
++        quarter_reasons = list(integrity)
++        if game not in has_events and "missing_events" not in quarter_reasons:
++            quarter_reasons.append("missing_events")
++        if not quarter_valid and quarter_reason:
++            quarter_reasons.append(quarter_reason)
++        quarter_reasons = sorted(set(quarter_reasons))
++        if not quarter_reasons:
++            quarter_status = "verified"
++            row["quarter"] = quarter_candidate
++        elif all(reason in {"missing_events", "missing_period_4"}
++                 for reason in quarter_reasons):
++            quarter_status = "missing"
+         else:
+-            closing_accumulator.note_rejection(game, key[1], "quarter_shot_totals_mismatch")
++            quarter_status = "rejected"
++
++        credits = period_counts.get(key, {})
++        invalid_rebounds = any(counts.get("invalidRebounds")
++                               for counts in credits.values())
++        if game not in has_events:
++            counts_group = {"status": "missing", "stats": [],
++                            "reasons": ["missing_events"]}
++        elif integrity:
++            missing_only = all(value in {"missing_events", "missing_period_4"}
++                               for value in integrity)
++            counts_group = {
++                "status": "missing" if missing_only else "rejected",
++                "stats": [], "reasons": list(integrity),
++            }
++        else:
++            verified_counts = {}
++            stat_reasons = {}
++            for stat in PERIOD_COUNTS:
++                values = [credits.get(index + 1, {}).get(stat, 0)
++                          for index in range(len(seconds))]
++                if invalid_rebounds and stat in {"oreb", "dreb"}:
++                    stat_reasons[stat] = "invalid_rebound_credit"
++                    continue
++                box_value = row.get(stat)
++                if not isinstance(box_value, (int, float)) or isinstance(box_value, bool) \
++                        or box_value < 0:
++                    stat_reasons[stat] = "invalid_box_stat"
++                    continue
++                if int(box_value) != sum(values):
++                    stat_reasons[stat] = "period_count_total_mismatch"
++                    continue
++                if not all(not value or exposure > 0
++                           for value, exposure in zip(values, seconds)):
++                    stat_reasons[stat] = "period_count_without_exposure"
++                    continue
++                verified_counts[stat] = values[:4] + [sum(values[4:])]
++            if verified_counts:
++                row["periodCounts"] = {
++                    stat: verified_counts[stat] for stat in PERIOD_COUNTS
++                    if stat in verified_counts}
++            if len(verified_counts) == len(PERIOD_COUNTS):
++                counts_status = "verified"
++            elif verified_counts:
++                counts_status = "partial"
++            else:
++                counts_status = "rejected"
++            counts_group = {
++                "status": counts_status,
++                "stats": [stat for stat in PERIOD_COUNTS if stat in verified_counts],
++            }
++            if stat_reasons:
++                counts_group["statReasons"] = {
++                    stat: stat_reasons[stat] for stat in PERIOD_COUNTS
++                    if stat in stat_reasons}
++
++        quarter_group = {"status": quarter_status}
++        if quarter_reasons:
++            quarter_group["reasons"] = quarter_reasons
++        row["periodEvidence"] = {
++            "featureVersion": period_features.PERIOD_FEATURE_VERSION,
++            "source": period_features.PERIOD_SOURCE,
++            "quarter": quarter_group,
++            "periodCounts": counts_group,
++        }
+ 
+     # Reconcile full-game event totals/players/periods against the box rows
+     # before attaching any closing feature, so a bad event stream cannot
+--- /dev/null
++++ b/fantasy_projections/periods.py
+@@ -0,0 +1,873 @@
++"""Reconciled quarter/period evidence, additive persistence merge and audit.
++
++This module is the task-owned additive seam for assignment A02a.  It does not
++change the baseline appearance schema: period features live in the existing
++row body (``quarter`` exposure/shooting cells and ``periodCounts`` non-shot
++counts) and are accompanied by static ``periodEvidence`` provenance metadata.
++The persistence boundary is :func:`merge_archive_row` for full archive
++observations and :func:`merge_period_patch` for a targeted period backfill.
++A13a's durable appearance revision writer should call the same merge helper
++before writing a current row and its superseded revision body so that period
++evidence is never dropped or rewritten in place.
++"""
++from __future__ import annotations
++
++import copy
++import gzip
++import json
++import math
++from collections import defaultdict
++
++from . import closing as closing_model
++
++PERIOD_FEATURE_VERSION = "quarter-period-1"
++PERIOD_SOURCE = "billmill-nba-archive:game_events+game_rotations+player_game_logs"
++PERIOD_COUNTS = ("oreb", "dreb", "ast", "stl", "blk", "tov")
++QUARTER_CELLS = 5
++EXPOSURE_TOLERANCE_SECONDS = 2.0
++LEGACY_FEATURE_VERSION = "legacy-unversioned"
++LEGACY_SOURCE = "existing-appearance-row"
++
++# Reasons that explicitly contradict a period group (as opposed to a missing
++# archive table or rotation feed).  Kept here for diagnostics/audit.
++MISSING_PERIOD_REASONS = {
++    "missing_events", "missing_rotation_stints", "missing_period_count_stat",
++    "missing_quarter", "missing_period_evidence",
++}
++
++
++def _unpack(value):
++    return json.loads(gzip.decompress(value))
++
++
++def _dict(value):
++    return value if isinstance(value, dict) else {}
++
++
++def _list(value):
++    return list(value) if isinstance(value, (list, tuple)) else []
++
++
++def _int(value):
++    if isinstance(value, bool) or value is None:
++        return None
++    try:
++        number = float(value)
++        if not math.isfinite(number) or number != int(number):
++            return None
++        return int(number)
++    except (TypeError, ValueError, OverflowError):
++        return None
++
++
++def _float(value):
++    if isinstance(value, bool) or value is None:
++        return None
++    try:
++        number = float(value)
++        if not math.isfinite(number):
++            return None
++        return number
++    except (TypeError, ValueError, OverflowError):
++        return None
++
++
++def _sorted_strings(values):
++    return sorted({str(value) for value in (values or ()) if value is not None})
++
++
++def _played(row):
++    return _float(row.get("min")) is not None and float(row.get("min")) > 0
++
++
++def _seconds_for(row):
++    minutes = _float(row.get("min"))
++    return None if minutes is None else minutes * 60.0
++
++
++def _box_shooting(row):
++    fields = ("fgm", "fga", "fg3m", "fg3a", "ftm", "fta")
++    values = [_int(row.get(field)) for field in fields]
++    if any(value is None for value in values):
++        return None
++    fgm, fga, fg3m, fg3a, ftm, fta = values
++    if any(value < 0 for value in values):
++        return None
++    return fga - fg3a, fg3a, fta, fgm - fg3m, fg3m, ftm
++
++
++def validate_quarter(row, quarter=None):
++    """Return ``(valid, reason)`` for a five-cell quarter feature vs its box row."""
++    if quarter is None:
++        quarter = row.get("quarter")
++    if quarter is None:
++        return False, "missing_quarter"
++    if not isinstance(quarter, list) or len(quarter) != QUARTER_CELLS:
++        return False, "invalid_quarter_shape"
++    seconds = []
++    attempts = []
++    makes = []
++    for cell in quarter:
++        if not isinstance(cell, dict):
++            return False, "invalid_quarter_cell"
++        value = _float(cell.get("seconds"))
++        if value is None or value < 0:
++            return False, "invalid_quarter_seconds"
++        att = cell.get("attempts")
++        mak = cell.get("makes")
++        if (not isinstance(att, list) or not isinstance(mak, list)
++                or len(att) != 3 or len(mak) != 3):
++            return False, "invalid_quarter_shots"
++        att_values = [_int(item) for item in att]
++        mak_values = [_int(item) for item in mak]
++        if any(item is None or item < 0 for item in att_values + mak_values):
++            return False, "invalid_quarter_shots"
++        if any(mak_values[i] > att_values[i] for i in range(3)):
++            return False, "quarter_makes_exceed_attempts"
++        seconds.append(value)
++        attempts.append(att_values)
++        makes.append(mak_values)
++    expected = _box_shooting(row)
++    if expected is None:
++        return False, "quarter_shot_totals_mismatch"
++    expected_attempts = list(expected[:3])
++    expected_makes = list(expected[3:])
++    totals_attempts = [sum(cell[i] for cell in attempts) for i in range(3)]
++    totals_makes = [sum(cell[i] for cell in makes) for i in range(3)]
++    if totals_attempts != expected_attempts or totals_makes != expected_makes:
++        return False, "quarter_shot_totals_mismatch"
++    expected_seconds = _seconds_for(row)
++    if expected_seconds is None or abs(sum(seconds) - expected_seconds) > EXPOSURE_TOLERANCE_SECONDS:
++        return False, "quarter_exposure_mismatch"
++    return True, None
++
++
++def quarter_exposure(row, quarter=None):
++    """Return the five period exposures in seconds when structurally readable."""
++    if quarter is None:
++        quarter = row.get("quarter")
++    if not isinstance(quarter, list) or len(quarter) != QUARTER_CELLS:
++        return None
++    seconds = []
++    for cell in quarter:
++        if not isinstance(cell, dict):
++            return None
++        value = _float(cell.get("seconds"))
++        if value is None or value < 0:
++            return None
++        seconds.append(value)
++    return seconds
++
++
++def validate_period_stat(row, stat, values, exposure=None):
++    """Validate one five-cell period count vector against its box row."""
++    if not isinstance(values, list) or len(values) != QUARTER_CELLS:
++        return False, "invalid_period_count_shape"
++    parsed = [_int(item) for item in values]
++    if any(item is None or item < 0 for item in parsed):
++        return False, "invalid_period_count_values"
++    box = _int(row.get(stat))
++    if box is None or box < 0 or sum(parsed) != box:
++        return False, "period_count_total_mismatch"
++    if exposure is not None:
++        for count, seconds in zip(parsed, exposure):
++            if count > 0 and seconds <= 0:
++                return False, "period_count_without_exposure"
++    return True, None
++
++
++def quarter_status(row):
++    """Validate an existing row's quarter feature without relying on provenance."""
++    valid, reason = validate_quarter(row)
++    return ("verified", []) if valid else (
++        "missing" if reason in {"missing_quarter"} else "rejected", [reason])
++
++
++def period_counts_status(row):
++    """Validate existing periodCounts and return ``(status, stats, reasons, stat_reasons)``."""
++    values = row.get("periodCounts")
++    exposure = quarter_exposure(row)
++    stats = []
++    stat_reasons = {}
++    if not isinstance(values, dict):
++        return "missing", stats, ["missing_period_counts"], stat_reasons
++    for stat in PERIOD_COUNTS:
++        if stat not in values:
++            stat_reasons[stat] = "missing_period_count_stat"
++            continue
++        valid, reason = validate_period_stat(row, stat, values[stat], exposure)
++        if valid:
++            stats.append(stat)
++        else:
++            stat_reasons[stat] = reason or "invalid_period_count"
++    if len(stats) == len(PERIOD_COUNTS):
++        status = "verified"
++    elif stats:
++        status = "partial"
++    else:
++        status = "rejected"
++    return status, stats, [], stat_reasons
++
++
++def _evidence(row):
++    value = row.get("periodEvidence") if isinstance(row, dict) else None
++    return value if isinstance(value, dict) else None
++
++
++def _group_provenance(row, group):
++    evidence = _evidence(row) or {}
++    group_evidence = _dict(evidence.get(group))
++    preserved = _dict(group_evidence.get("preservedFrom"))
++    if preserved.get("featureVersion"):
++        return {
++            "featureVersion": str(preserved.get("featureVersion")),
++            "source": str(preserved.get("source") or LEGACY_SOURCE),
++        }
++    return {
++        "featureVersion": str(evidence.get("featureVersion") or LEGACY_FEATURE_VERSION),
++        "source": str(evidence.get("source") or LEGACY_SOURCE),
++    }
++
++
++def _incoming_quarter(row):
++    """Return (actual_valid, actual_reason, evidence_status, evidence_reasons)."""
++    valid, actual_reason = validate_quarter(row)
++    evidence = _evidence(row)
++    if evidence is None:
++        return valid, actual_reason, ("verified" if valid else "missing"), (
++            [] if valid else ["missing_period_evidence"])
++    group = _dict(evidence.get("quarter"))
++    status = group.get("status")
++    reasons = _sorted_strings(group.get("reasons") or ())
++    if valid:
++        return True, None, "verified", []
++    if status == "rejected":
++        normal = "rejected"
++    elif status == "missing" or (not group and actual_reason == "missing_quarter"):
++        normal = "missing"
++    else:
++        normal = "missing" if actual_reason in MISSING_PERIOD_REASONS else "rejected"
++    return False, actual_reason, normal, reasons or ([actual_reason] if actual_reason else [])
++
++
++def _incoming_counts(row):
++    """Return validated incoming count vectors and extraction evidence status."""
++    evidence = _evidence(row)
++    group = _dict((evidence or {}).get("periodCounts"))
++    raw_values = row.get("periodCounts") if isinstance(row.get("periodCounts"), dict) else {}
++    exposure = quarter_exposure(row)
++    verified = {}
++    validation_reasons = {}
++    for stat in PERIOD_COUNTS:
++        if stat not in raw_values:
++            continue
++        valid, reason = validate_period_stat(row, stat, raw_values[stat], exposure)
++        if valid:
++            verified[stat] = list(raw_values[stat])
++        else:
++            validation_reasons[stat] = reason or "invalid_period_count"
++    evidence_reasons = _sorted_strings(group.get("reasons") or ())
++    evidence_stat_reasons = {
++        stat: str(reason)
++        for stat, reason in _dict(group.get("statReasons")).items()
++        if stat in PERIOD_COUNTS and reason is not None
++    }
++    if len(verified) == len(PERIOD_COUNTS):
++        status = "verified"
++    elif verified:
++        status = "partial"
++    else:
++        status = group.get("status") if group.get("status") in {"missing", "rejected"} else (
++            "missing" if not raw_values else "rejected")
++    stat_reasons = {}
++    for stat in PERIOD_COUNTS:
++        if stat in verified:
++            continue
++        stat_reasons[stat] = (
++            evidence_stat_reasons.get(stat)
++            or validation_reasons.get(stat)
++            or ("missing_period_count_stat" if stat not in raw_values
++                else "invalid_period_count"))
++    if not raw_values and not group:
++        evidence_reasons = ["missing_period_evidence"]
++    elif (not raw_values and not evidence_reasons
++          and group.get("status") == "missing"):
++        evidence_reasons = ["missing_period_counts"]
++    return verified, status, evidence_reasons, stat_reasons
++
++
++def _compatible_quarter(row, candidate):
++    """True when candidate quarter is structurally valid for row's box totals."""
++    valid, _ = validate_quarter(row, candidate)
++    return valid
++
++
++def _compatible_stat(row, stat, values, exposure):
++    valid, reason = validate_period_stat(row, stat, values, exposure)
++    return valid, reason
++
++
++def _with_period_fields(row, quarter, counts):
++    probe = dict(row)
++    probe.pop("quarter", None)
++    probe.pop("periodCounts", None)
++    if quarter is not None:
++        probe["quarter"] = quarter
++    if counts is not None:
++        probe["periodCounts"] = counts
++    return probe
++
++
++def _merge_periods(old, incoming, *, base, replace=False):
++    """Shared additive merge for archive rows and targeted period patches."""
++    result = copy.deepcopy(base)
++    evidence_in = _evidence(incoming)
++    evidence_old = _evidence(old) if isinstance(old, dict) else None
++    if evidence_in is None and evidence_old is None:
++        return copy.deepcopy(incoming) if base is incoming else copy.deepcopy(old)
++
++    incoming_q_valid, incoming_q_reason, incoming_q_status, incoming_q_reasons = (
++        _incoming_quarter(incoming))
++    old_q_valid = bool(isinstance(old, dict) and validate_quarter(old)[0])
++    old_quarter = copy.deepcopy(old.get("quarter")) if old_q_valid else None
++
++    # Decide final quarter first; the result row's box totals drive validation.
++    base_without_periods = _with_period_fields(result, None, None)
++    # Incoming quarter must reconcile to the final target row's box totals.
++    incoming_quarter_applied = False
++    final_quarter = None
++    if incoming_q_valid:
++        if _compatible_quarter(base_without_periods, incoming.get("quarter")):
++            final_quarter = copy.deepcopy(incoming.get("quarter"))
++            incoming_quarter_applied = True
++        else:
++            incoming_q_valid = False
++            incoming_q_reason = "quarter_box_score_mismatch"
++            incoming_q_status = "rejected"
++            incoming_q_reasons = _sorted_strings([*incoming_q_reasons, incoming_q_reason])
++
++    preserved_quarter = False
++    old_quarter_compatible = (
++        old_quarter is not None
++        and _compatible_quarter(base_without_periods, old_quarter))
++    if final_quarter is None and not replace and old_quarter_compatible:
++        final_quarter = copy.deepcopy(old_quarter)
++        preserved_quarter = True
++
++    exposure = quarter_exposure({"quarter": final_quarter}) if final_quarter is not None else None
++    # Validate the final row base with the chosen quarter before count checks.
++    final_base = _with_period_fields(base_without_periods, final_quarter, None)
++
++    incoming_counts, incoming_pc_status, incoming_pc_reasons, incoming_stat_reasons = (
++        _incoming_counts(incoming))
++    old_values = old.get("periodCounts") if isinstance(old, dict) and isinstance(
++        old.get("periodCounts"), dict) else {}
++    old_exposure = quarter_exposure(old) if isinstance(old, dict) else None
++
++    final_counts = {}
++    preserved_stats = []
++    stat_reasons = {}
++    for stat in PERIOD_COUNTS:
++        applied = False
++        if stat in incoming_counts:
++            valid, reason = _compatible_stat(final_base, stat, incoming_counts[stat], exposure)
++            if valid:
++                final_counts[stat] = list(incoming_counts[stat])
++                applied = True
++            else:
++                stat_reasons[stat] = reason or "period_count_box_score_mismatch"
++        if applied:
++            continue
++        preserved = False
++        if (not replace and stat in old_values
++                and (old_quarter is None or old_quarter_compatible)):
++            old_valid, _ = validate_period_stat(old, stat, old_values[stat], old_exposure)
++            if old_valid:
++                target_valid, target_reason = _compatible_stat(
++                    final_base, stat, old_values[stat], exposure)
++                if target_valid:
++                    final_counts[stat] = list(old_values[stat])
++                    preserved_stats.append(stat)
++                    preserved = True
++                else:
++                    stat_reasons[stat] = target_reason or "period_count_box_score_mismatch"
++        if preserved:
++            continue
++        if stat not in stat_reasons:
++            stat_reasons[stat] = incoming_stat_reasons.get(
++                stat, "missing_period_count_stat" if stat not in incoming_counts
++                else "invalid_period_count")
++
++    ordered_counts = None
++    if final_counts:
++        ordered_counts = {stat: final_counts[stat] for stat in PERIOD_COUNTS if stat in final_counts}
++        result["periodCounts"] = ordered_counts
++    else:
++        result.pop("periodCounts", None)
++
++    if final_quarter is not None:
++        result["quarter"] = final_quarter
++    else:
++        result.pop("quarter", None)
++
++    if len(final_counts) == len(PERIOD_COUNTS):
++        final_pc_status = "verified"
++    elif final_counts:
++        final_pc_status = "partial"
++    else:
++        final_pc_status = incoming_pc_status if incoming_pc_status in {"missing", "rejected"} else "rejected"
++        if incoming_pc_status in {"verified", "partial"}:
++            final_pc_status = "rejected"
++
++    # Build deterministic static periodEvidence metadata.
++    include_evidence = (
++        evidence_in is not None or evidence_old is not None
++        or final_quarter is not None or final_counts)
++    if include_evidence:
++        top_version = ((evidence_in or {}).get("featureVersion")
++                       or (evidence_old or {}).get("featureVersion")
++                       or PERIOD_FEATURE_VERSION)
++        top_source = ((evidence_in or {}).get("source")
++                      or (evidence_old or {}).get("source")
++                      or PERIOD_SOURCE)
++        metadata = {
++            "featureVersion": str(top_version),
++            "source": str(top_source),
++        }
++        if final_quarter is None:
++            metadata["quarter"] = {
++                "status": incoming_q_status,
++                "reasons": _sorted_strings(incoming_q_reasons or (
++                    [incoming_q_reason] if incoming_q_reason else [])),
++            }
++        elif preserved_quarter:
++            group = {
++                "status": "verified",
++                "preserved": True,
++                "preservedFrom": _group_provenance(old, "quarter"),
++                "incomingStatus": incoming_q_status,
++            }
++            if incoming_q_reasons:
++                group["incomingReasons"] = _sorted_strings(incoming_q_reasons)
++            metadata["quarter"] = group
++        else:
++            metadata["quarter"] = {"status": "verified"}
++
++        pc_group = {
++            "status": final_pc_status,
++            "stats": [stat for stat in PERIOD_COUNTS if stat in final_counts],
++        }
++        if not final_counts:
++            group_reasons = list(incoming_pc_reasons)
++            if not group_reasons:
++                group_reasons = sorted(set(stat_reasons.values()))
++            if group_reasons:
++                pc_group["reasons"] = _sorted_strings(group_reasons)
++        if stat_reasons:
++            pc_group["statReasons"] = {
++                stat: str(stat_reasons[stat]) for stat in PERIOD_COUNTS
++                if stat in stat_reasons and stat not in final_counts
++            }
++        if preserved_stats:
++            pc_group["preservedStats"] = [
++                stat for stat in PERIOD_COUNTS if stat in preserved_stats]
++            pc_group["preservedFrom"] = _group_provenance(old, "periodCounts")
++            pc_group["incomingStatus"] = incoming_pc_status
++            if incoming_pc_reasons:
++                pc_group["incomingReasons"] = _sorted_strings(incoming_pc_reasons)
++        metadata["periodCounts"] = pc_group
++        result["periodEvidence"] = metadata
++    else:
++        result.pop("periodEvidence", None)
++    return result
++
++
++def row_has_period_evidence(row):
++    """True when a row carries additive period provenance metadata."""
++    return isinstance(row, dict) and row.get("periodEvidence") is not None
++
++
++BOX_IDENTITY_FIELDS = ("fgm", "fga", "fg3m", "fg3a", "ftm", "fta",
++                       "oreb", "dreb", "ast", "stl", "blk", "tov")
++
++
++def box_line_matches(old, incoming):
++    """True when the source box totals used by period validation agree.
++
++    Targeted period backfill must not rewrite a changed box line or closing
++    line; those corrections belong to the full archive import/refresh path.
++    """
++    if not isinstance(old, dict) or not isinstance(incoming, dict):
++        return False
++    if str(old.get("date") or "")[:10] != str(incoming.get("date") or "")[:10]:
++        return False
++    old_min, new_min = _float(old.get("min")), _float(incoming.get("min"))
++    if old_min is None or new_min is None or abs(old_min - new_min) > 1e-6:
++        return False
++    for field in BOX_IDENTITY_FIELDS:
++        left, right = _int(old.get(field)), _int(incoming.get(field))
++        if left is None or right is None or left != right:
++            return False
++    return True
++
++
++def merge_archive_row(old, incoming, *, replace=False):
++    """Merge an archive observation with its previous current row.
++
++    The incoming archive row provides the box line, team/status fields and any
++    verified period groups.  Verified period groups already present on ``old``
++    are preserved when the incoming row has missing/unreconciled groups *and*
++    the target box totals still reconcile to the old period feature.  Changed
++    box totals or ``replace=True`` explicitly drop the stale group; the old
++    body remains preserved in the revision caller's history.
++    """
++    if old is None:
++        return copy.deepcopy(incoming)
++    if not isinstance(old, dict) or not isinstance(incoming, dict):
++        return copy.deepcopy(incoming)
++    if _evidence(old) is None and _evidence(incoming) is None:
++        # Legacy/non-period rows keep byte-identical replacement semantics.
++        return copy.deepcopy(incoming)
++    return _merge_periods(old, incoming, base=incoming, replace=replace)
++
++
++def merge_period_patch(old, incoming, *, replace=False):
++    """Apply only period evidence from ``incoming`` onto existing ``old`` row.
++
++    Unrelated fields on ``old`` (closing, starter, team, status, etc.) are
++    preserved byte-for-byte in value.  Incoming period groups are used only
++    when they reconcile to the existing final box totals; otherwise verified
++    groups already on ``old`` are retained unless ``replace=True``.
++    """
++    if not isinstance(old, dict):
++        return copy.deepcopy(incoming)
++    if not isinstance(incoming, dict):
++        return copy.deepcopy(old)
++    if _evidence(incoming) is None and not any(
++            key in incoming for key in ("quarter", "periodCounts")):
++        # Not a period observation (for example a DNP/status-only row).
++        return copy.deepcopy(old)
++    return _merge_periods(old, incoming, base=old, replace=replace)
++
++
++def period_coverage_summary(rows):
++    """Compact coverage/rejection metadata for archive imports and diagnostics."""
++    rows = list(rows or ())
++    total = len(rows)
++    played = 0
++    quarter_rows = 0
++    period_count_rows = 0
++    quarter_status = defaultdict(int)
++    period_count_status = defaultdict(int)
++    stat_rows = {stat: 0 for stat in PERIOD_COUNTS}
++    quarter_games = set()
++    period_count_games = set()
++    overtime_rows = 0
++    overtime_games = set()
++    evidence_rows = 0
++    current_feature_rows = 0
++    preserved_rows = 0
++    reason_counts = defaultdict(int)
++    dates = []
++    for row in rows:
++        if not isinstance(row, dict):
++            continue
++        day = str(row.get("date") or "")[:10]
++        if day:
++            dates.append(day)
++        if "quarter" in row:
++            quarter_rows += 1
++        if "periodCounts" in row:
++            period_count_rows += 1
++        if not _played(row):
++            continue
++        played += 1
++        evidence = _evidence(row)
++        if evidence is not None:
++            evidence_rows += 1
++            if evidence.get("featureVersion") == PERIOD_FEATURE_VERSION:
++                current_feature_rows += 1
++                if any(_dict(evidence.get(group)).get("preserved")
++                       for group in ("quarter", "periodCounts")) or _dict(
++                           evidence.get("periodCounts")).get("preservedStats"):
++                    preserved_rows += 1
++            for group_name in ("quarter", "periodCounts"):
++                group = _dict(evidence.get(group_name))
++                for reason in group.get("reasons") or ():
++                    reason_counts[str(reason)] += 1
++                for reason in _dict(group.get("statReasons")).values():
++                    reason_counts[str(reason)] += 1
++                for reason in group.get("incomingReasons") or ():
++                    reason_counts[str(reason)] += 1
++        q_status = None
++        if evidence is not None:
++            group = _dict(evidence.get("quarter"))
++            q_status = group.get("status")
++        if q_status not in {"verified", "missing", "rejected"}:
++            q_status, _ = quarter_status(row)
++        if "quarter" in row:
++            quarter_status[q_status] += 1
++            quarter_games.add(str(row.get("game")))
++            exposure = quarter_exposure(row)
++            if exposure is not None and exposure[4] > 0:
++                overtime_rows += 1
++                overtime_games.add(str(row.get("game")))
++        else:
++            quarter_status[q_status if q_status in {"missing", "rejected"} else "missing"] += 1
++        pc_status = None
++        if evidence is not None:
++            group = _dict(evidence.get("periodCounts"))
++            pc_status = group.get("status")
++        if pc_status not in {"verified", "partial", "missing", "rejected"}:
++            pc_status, _, _, _ = period_counts_status(row)
++        if isinstance(row.get("periodCounts"), dict) and row["periodCounts"]:
++            for stat in PERIOD_COUNTS:
++                if stat in row["periodCounts"]:
++                    stat_rows[stat] += 1
++            period_count_status[pc_status] += 1
++            period_count_games.add(str(row.get("game")))
++        else:
++            period_count_status[pc_status if pc_status in {"partial", "missing", "rejected"}
++                                 else "missing"] += 1
++    return {
++        "featureVersion": PERIOD_FEATURE_VERSION,
++        "source": PERIOD_SOURCE,
++        "totalRows": total,
++        "playedRows": played,
++        "quarterRows": quarter_rows,
++        "periodCountRows": period_count_rows,
++        "quarterStatusCounts": dict(sorted(quarter_status.items())),
++        "periodCountStatusCounts": dict(sorted(period_count_status.items())),
++        "statRows": dict(sorted(stat_rows.items())),
++        "quarterGames": len(quarter_games),
++        "periodCountGames": len(period_count_games),
++        "overtimeRows": overtime_rows,
++        "overtimeGames": len(overtime_games),
++        "evidenceRows": evidence_rows,
++        "currentFeatureRows": current_feature_rows,
++        "preservedRows": preserved_rows,
++        "reasonCounts": dict(sorted(reason_counts.items())),
++        "dateRange": ({"from": min(dates), "to": max(dates)} if dates else None),
++    }
++
++
++def period_archive_complete(metadata):
++    """True only for current-version, non-empty, complete period metadata."""
++    if not isinstance(metadata, dict):
++        return False
++    if metadata.get("periodFeatureVersion") != PERIOD_FEATURE_VERSION:
++        return False
++    if metadata.get("periodSource") != PERIOD_SOURCE:
++        return False
++    coverage = metadata.get("periodCoverage")
++    if not isinstance(coverage, dict):
++        return False
++    if coverage.get("featureVersion") != PERIOD_FEATURE_VERSION:
++        return False
++    if coverage.get("source") != PERIOD_SOURCE:
++        return False
++    quarter_rows = metadata.get("quarterRows")
++    period_count_rows = metadata.get("periodCountRows")
++    if not isinstance(quarter_rows, int) or isinstance(quarter_rows, bool) or quarter_rows < 0:
++        return False
++    if (not isinstance(period_count_rows, int) or isinstance(period_count_rows, bool)
++            or period_count_rows < 0):
++        return False
++    if coverage.get("quarterRows") != quarter_rows:
++        return False
++    if coverage.get("periodCountRows") != period_count_rows:
++        return False
++    played = coverage.get("playedRows")
++    if not isinstance(played, int) or isinstance(played, bool) or played < 0:
++        return False
++    if played > 0 and (quarter_rows <= 0 or period_count_rows <= 0):
++        return False
++    return True
++
++
++def _scan_table(db, table, *, revisions=False):
++    if revisions:
++        rows = db.execute(
++            f"SELECT body, known_from FROM {table} ORDER BY date,game,player,known_from")
++    else:
++        rows = db.execute(
++            f"SELECT body, known_from FROM {table} ORDER BY date,game,player")
++    stats = {
++        "rows": 0,
++        "playedRows": 0,
++        "quarterRows": 0,
++        "periodCountRows": 0,
++        "quarterGames": set(),
++        "periodCountGames": set(),
++        "overtimeRows": 0,
++        "overtimeGames": set(),
++        "statRows": {stat: 0 for stat in PERIOD_COUNTS},
++        "quarterStatusCounts": defaultdict(int),
++        "periodCountStatusCounts": defaultdict(int),
++        "evidenceRows": 0,
++        "legacyEvidenceRows": 0,
++        "currentFeatureRows": 0,
++        "preservedRows": 0,
++        "reasonCounts": defaultdict(int),
++        "dates": [],
++        "known_from": [],
++    }
++    for body, known_from in rows:
++        if known_from is not None:
++            stats["known_from"].append(str(known_from))
++        try:
++            row = _unpack(body)
++        except Exception:
++            continue
++        if not isinstance(row, dict):
++            continue
++        stats["rows"] += 1
++        day = str(row.get("date") or "")[:10]
++        if day:
++            stats["dates"].append(day)
++        has_quarter = "quarter" in row
++        has_counts = bool(isinstance(row.get("periodCounts"), dict)
++                          and row["periodCounts"])
++        if has_quarter:
++            stats["quarterRows"] += 1
++        if has_counts:
++            stats["periodCountRows"] += 1
++        evidence = _evidence(row)
++        if evidence is not None:
++            stats["evidenceRows"] += 1
++            if evidence.get("featureVersion") == PERIOD_FEATURE_VERSION:
++                stats["currentFeatureRows"] += 1
++            else:
++                stats["legacyEvidenceRows"] += 1
++            if any(_dict(evidence.get(group)).get("preserved")
++                   for group in ("quarter", "periodCounts")) or _dict(
++                       evidence.get("periodCounts")).get("preservedStats"):
++                stats["preservedRows"] += 1
++            for group_name in ("quarter", "periodCounts"):
++                group = _dict(evidence.get(group_name))
++                for reason in group.get("reasons") or ():
++                    stats["reasonCounts"][str(reason)] += 1
++                for reason in _dict(group.get("statReasons")).values():
++                    stats["reasonCounts"][str(reason)] += 1
++                for reason in group.get("incomingReasons") or ():
++                    stats["reasonCounts"][str(reason)] += 1
++        if not _played(row):
++            continue
++        stats["playedRows"] += 1
++        game = str(row.get("game"))
++        if has_quarter:
++            stats["quarterGames"].add(game)
++            exposure = quarter_exposure(row)
++            if exposure is not None and exposure[4] > 0:
++                stats["overtimeRows"] += 1
++                stats["overtimeGames"].add(game)
++        if evidence is not None:
++            q_status = _dict(evidence.get("quarter")).get("status")
++            pc_status = _dict(evidence.get("periodCounts")).get("status")
++        else:
++            q_status = pc_status = None
++        if q_status in {"verified", "missing", "rejected"}:
++            stats["quarterStatusCounts"][q_status] += 1
++        else:
++            valid, reason = validate_quarter(row) if has_quarter else (
++                False, "missing_quarter")
++            if valid:
++                stats["quarterStatusCounts"]["verified"] += 1
++            else:
++                stats["quarterStatusCounts"][
++                    "missing" if reason in MISSING_PERIOD_REASONS else "rejected"] += 1
++        if has_counts:
++            stats["periodCountGames"].add(game)
++            for stat in PERIOD_COUNTS:
++                if stat in row["periodCounts"]:
++                    stats["statRows"][stat] += 1
++        if pc_status in {"verified", "partial", "missing", "rejected"} and (
++                has_counts or pc_status in {"missing", "rejected"}):
++            stats["periodCountStatusCounts"][pc_status] += 1
++        else:
++            pc_status, _, _, _ = period_counts_status(row)
++            stats["periodCountStatusCounts"][pc_status] += 1
++    dates = stats.pop("dates")
++    known = stats.pop("known_from")
++    return {
++        **{key: value for key, value in stats.items()
++           if key not in {"quarterGames", "periodCountGames", "overtimeGames",
++                          "statRows", "quarterStatusCounts", "periodCountStatusCounts",
++                          "reasonCounts"}},
++        "quarterGames": len(stats["quarterGames"]),
++        "periodCountGames": len(stats["periodCountGames"]),
++        "overtimeGames": len(stats["overtimeGames"]),
++        "statRows": dict(sorted(stats["statRows"].items())),
++        "quarterStatusCounts": dict(sorted(stats["quarterStatusCounts"].items())),
++        "periodCountStatusCounts": dict(sorted(stats["periodCountStatusCounts"].items())),
++        "reasonCounts": dict(sorted(stats["reasonCounts"].items())),
++        "dateRange": ({"from": min(dates), "to": max(dates)} if dates else None),
++        "knownFromRange": ({"from": min(known), "to": max(known)} if known else None),
++    }
++
++
++def period_audit(db):
++    """Read-only current/revision/archive coverage for period features."""
++    current = _scan_table(db, "appearances")
++    revisions = _scan_table(db, "appearance_revisions", revisions=True)
++    revisions["distinctRevisions"] = db.execute(
++        "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0]
++    revisions["rowsWithQuarter"] = revisions.pop("quarterRows")
++    revisions["rowsWithPeriodCounts"] = revisions.pop("periodCountRows")
++    archives = []
++    try:
++        input_rows = db.execute(
++            "SELECT name, body FROM inputs WHERE name LIKE 'archive:%' ORDER BY name")
++    except Exception:
++        input_rows = ()
++    for name, body in input_rows:
++        try:
++            meta = _unpack(body)
++        except Exception:
++            continue
++        if not isinstance(meta, dict):
++            continue
++        archives.append({
++            "name": name,
++            "status": meta.get("status"),
++            "season": meta.get("season"),
++            "rows": meta.get("rows"),
++            "quarterRows": meta.get("quarterRows"),
++            "periodCountRows": meta.get("periodCountRows"),
++            "periodFeatureVersion": meta.get("periodFeatureVersion"),
++            "periodSource": meta.get("periodSource"),
++            "periodCoverage": meta.get("periodCoverage"),
++            "periodArchiveComplete": period_archive_complete(meta),
++            "through": meta.get("through"),
++        })
++    return {
++        "featureVersion": PERIOD_FEATURE_VERSION,
++        "source": PERIOD_SOURCE,
++        "units": {
++            "quarterCells": "4 regulation periods + separate overtime aggregate",
++            "attempts": "[2-point FGA, 3-point FGA, FTA]",
++            "makes": "[2-point FGM, 3-point FGM, FTM]",
++            "exposure": "seconds",
++        },
++        "current": current,
++        "revisions": revisions,
++        "archives": archives,
++    }
++
++
++# Explicit additive integration hook for A13a/A01.  A13a should invoke
++# merge_archive_row (or merge_period_patch for a period-only repair) on the
++# incoming observation before writing its current row and superseded revision
++# bytes against the existing appearances/appearance_revisions schema.  A01
++# reads row["quarter"], row["periodCounts"] and row["periodEvidence"] from
++# origin-resolved EvidenceIndex rows; rows without the fields are missing
++# coverage, while zero-valued arrays/cells are observed zero production.
++PERSISTENCE_HOOK = {
++    "version": PERIOD_FEATURE_VERSION,
++    "rowFields": ("quarter", "periodCounts", "periodEvidence"),
++    "mergeArchiveRow": "periods.merge_archive_row(old_row, incoming_row, replace=False)",
++    "mergePeriodPatch": "periods.merge_period_patch(old_row, incoming_row, replace=False)",
++    "revisionTables": ("appearances", "appearance_revisions", "appearance_coverage"),
++    "writerBoundary": "call merge before packing current/revision body; never rewrite prior bytes",
++    "asOfResolver": "replay_origin.EvidenceIndex active appearance resolver",
++}
+--- /dev/null
++++ b/fantasy_projections/test_periods.py
+@@ -0,0 +1,1167 @@
++"""Audit tests for reconciled quarter/period persistence (assignment A02a)."""
++from __future__ import annotations
++
++import copy
++import importlib
++import io
++import json
++import sqlite3
++import sys
++import unittest
++from contextlib import contextmanager, redirect_stdout
++from datetime import date, datetime, timedelta, timezone
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++from unittest.mock import patch
++
++import pyarrow as pa
++import pyarrow.parquet as pq
++
++from fantasy_projections import closing, model, periods, replay_origin, service, sources
++from fantasy_projections.service import connect, pack, unpack
++
++BOX_FIELDS = ("tov", "pts", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta",
++              "oreb", "dreb", "ast", "stl", "blk", "pf")
++P1_DEFAULT = {"tov": 0, "pts": 2, "fgm": 1, "fga": 1, "fg3m": 0, "fg3a": 0,
++              "ftm": 0, "fta": 0, "oreb": 1, "dreb": 0, "ast": 0, "stl": 0,
++              "blk": 0, "pf": 0}
++P2_DEFAULT = {key: 0 for key in BOX_FIELDS}
++
++
++def event(game_id, action_number, period, time, action_type, *, teams=("1", "2"),
++          home_score=0, away_score=0, person_id=None, shot_value=None,
++          is_field_goal=False, shot_result=None, pts=0, description="",
++          sub_type=None):
++    return {
++        "game_id": game_id, "home_team_id": teams[0], "away_team_id": teams[1],
++        "matches_box_score": True, "description": description, "sub_type": sub_type,
++        "is_field_goal": is_field_goal, "shot_value": shot_value,
++        "person_id": person_id, "shot_result": shot_result, "pts": pts,
++        "action_id": action_number, "action_number": action_number,
++        "period": period, "time": float(time), "home_score": home_score,
++        "away_score": away_score, "action_type": action_type,
++    }
++
++
++def renumber(events):
++    ordered = sorted(events, key=lambda item: (float(item["time"]), item["action_number"]))
++    result = []
++    for index, item in enumerate(ordered, 1):
++        result.append({**item, "action_number": index, "action_id": index})
++    return result
++
++
++def default_events(game_id, teams=("1", "2"), home_score=2):
++    return [
++        event(game_id, 1, 1, 0.0, "period", teams=teams),
++        event(game_id, 2, 1, 10.0, "Rebound", teams=teams, person_id="p1",
++              description="REBOUND (Off:1 Def:0)"),
++        event(game_id, 3, 2, 720.0, "period", teams=teams),
++        event(game_id, 4, 3, 1440.0, "period", teams=teams),
++        event(game_id, 5, 4, 2160.0, "period", teams=teams),
++        event(game_id, 6, 4, 2600.0, "Made Shot", teams=teams, home_score=home_score,
++              person_id="p1", shot_result="Made", shot_value=2, pts=2,
++              is_field_goal=True),
++        event(game_id, 7, 4, 2880.0, "period", teams=teams, home_score=home_score),
++    ]
++
++
++SYNTHETIC_NAMES = {"p1": "Player One", "p2": "Player Two", "p3": "Player Three"}
++
++
++def add_full_count_game(builder, game_id, day):
++    """Add a game whose home player p1 has all six verified period counts."""
++    events = renumber([
++        event(game_id, 1, 1, 0.0, "period"),
++        event(game_id, 2, 1, 10.0, "Rebound", person_id="p1",
++              description="REBOUND (Off:1 Def:0)"),
++        event(game_id, 3, 1, 20.0, "Rebound", person_id="p1",
++              description="REBOUND (Off:1 Def:1)"),
++        event(game_id, 4, 1, 30.0, "", person_id="p1",
++              description="Player One STEAL (1 STL)"),
++        event(game_id, 5, 1, 40.0, "", person_id="p1",
++              description="Player One BLOCK (1 BLK)"),
++        event(game_id, 6, 1, 50.0, "Turnover", person_id="p1",
++              description="Player One Turnover"),
++        event(game_id, 7, 2, 720.0, "period"),
++        event(game_id, 8, 2, 800.0, "Made Shot", home_score=2,
++              person_id="p3", shot_result="Made", shot_value=2, pts=2,
++              is_field_goal=True,
++              description="Player Three Made Shot (Player One 1 AST)"),
++        event(game_id, 9, 3, 1440.0, "period"),
++        event(game_id, 10, 4, 2160.0, "period"),
++        event(game_id, 11, 4, 2600.0, "Made Shot", home_score=4,
++              person_id="p1", shot_result="Made", shot_value=2, pts=2,
++              is_field_goal=True),
++        event(game_id, 12, 4, 2880.0, "period", home_score=4),
++    ])
++    day_value = date.fromisoformat(day)
++    teammate = {"game_id": game_id, "player_id": "p3", "team_id": "1",
++                "game_date": day_value, "opp_team_id": "2", "min": 48.0,
++                "tov": 0, "pts": 2, "fgm": 1, "fga": 1, "fg3m": 0, "fg3a": 0,
++                "ftm": 0, "fta": 0, "oreb": 0, "dreb": 0, "ast": 0, "stl": 0,
++                "blk": 0, "pf": 0}
++    builder.add_game(
++        game_id, day, p1_box={"oreb": 1, "dreb": 1, "ast": 1, "stl": 1,
++                              "blk": 1, "tov": 1},
++        rotations={"p1": [(0.0, 2880.0, True)],
++                   "p2": [(0.0, 2580.0, True)],
++                   "p3": [(0.0, 2880.0, True)]},
++        events=events, extra_player_rows=[teammate])
++    return builder
++
++
++class ArchiveBuilder:
++    """Small multi-game synthetic archive writer for period audit tests."""
++
++    def __init__(self):
++        self.tables = {table: [] for table in sources.TABLES}
++
++    def add_game(self, game_id, day, *, teams=("1", "2"), p1_box=None, p2_box=None,
++                 p1_min=48.0, p2_min=43.0, rotations="default", events=None,
++                 include_events=True, include_rotations=True, home_score=2,
++                 include_team_logs=True, extra_player_rows=()):
++        day_value = date.fromisoformat(day)
++        p1 = {**P1_DEFAULT, **(p1_box or {})}
++        p2 = {**P2_DEFAULT, **(p2_box or {})}
++        self.tables["player_game_logs"].extend([
++            {"game_id": game_id, "player_id": "p1", "team_id": teams[0],
++             "game_date": day_value, "opp_team_id": teams[1], "min": float(p1_min), **p1},
++            {"game_id": game_id, "player_id": "p2", "team_id": teams[1],
++             "game_date": day_value, "opp_team_id": teams[0], "min": float(p2_min), **p2},
++            *extra_player_rows,
++        ])
++        if include_events:
++            self.tables["game_events"].extend(
++                events if events is not None else default_events(game_id, teams, home_score))
++        if include_rotations:
++            if rotations == "default":
++                rotations = {
++                    "p1": [(0.0, p1_min * 60.0, True)],
++                    "p2": [(0.0, p2_min * 60.0, True)],
++                }
++            for player_id, stints in rotations.items():
++                for start, end, matches in stints:
++                    self.tables["game_rotations"].append({
++                        "game_id": game_id, "player_id": player_id,
++                        "in_time": float(start), "out_time": float(end),
++                        "matches_box_score": bool(matches),
++                    })
++        if include_team_logs:
++            for team, opponent, off, dfn in ((teams[0], teams[1], 110.0, 108.0),
++                                             (teams[1], teams[0], 108.0, 110.0)):
++                self.tables["team_game_logs"].append({
++                    "game_id": game_id, "team_id": team, "opp_team_id": opponent,
++                    "game_date": day_value, "pace": 100.0, "off_rating": off,
++                    "def_rating": dfn, "poss": 100.0, "fga": 45.0, "fgm": 20.0,
++                    "fta": 10.0, "tov": 12.0,
++                })
++        return self
++
++    def write(self, directory, season):
++        directory = Path(directory)
++        directory.mkdir(parents=True, exist_ok=True)
++        for table in sources.TABLES:
++            target = directory / f"fantasy-{table}-{season}.parquet"
++            rows = self.tables[table]
++            if rows:
++                pq.write_table(pa.Table.from_pylist(rows), target)
++            elif target.exists():
++                target.unlink()
++        return directory
++
++
++def archive_paths(directory, season):
++    directory = Path(directory)
++    return {table: directory / f"fantasy-{table}-{season}.parquet"
++            for table in sources.TABLES
++            if (directory / f"fantasy-{table}-{season}.parquet").is_file()}
++
++
++def load_rows(directory, season, now, same_day_finals=()):
++    return sources.load_archive(archive_paths(directory, season), now,
++                                set(same_day_finals), return_evidence=True)
++
++
++def strip_periods(row):
++    old = copy.deepcopy(row)
++    for key in ("quarter", "periodCounts", "periodEvidence", "closing",
++                "disciplineVerified", "starter"):
++        old.pop(key, None)
++    old.pop("teamGame", None)
++    return old
++
++
++def old_played_rows(rows):
++    return [strip_periods(row) for row in rows if float(row.get("min") or 0) > 0]
++
++
++def resolved_histories(db, origin, target_date):
++    index = replay_origin.EvidenceIndex(db)
++    evidence = index.evidence(
++        origin, target_date=target_date, policy="strict",
++        scoring_weights={"pts": 1.0}, scoring_provenance="test_explicit",
++        calibration_mode="none", include_team=False, include_role_events=False,
++        include_injuries=False, include_schedule=False)
++    return evidence["histories"], evidence
++
++
++class PeriodEvidenceTest(unittest.TestCase):
++    def test_old_snapshot_import_asof_boundary_and_model_inputs(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            builder = ArchiveBuilder()
++            for index in range(10):
++                day = (date(2026, 12, 1) + timedelta(days=index)).isoformat()
++                add_full_count_game(builder, f"00226000{index + 1:02d}", day)
++            builder.write(archive, 2027)
++            old_issued = datetime(2026, 12, 11, 10, 0, tzinfo=timezone.utc)
++            import_now = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
++            db = connect(tmp / "periods.sqlite3")
++            try:
++                with patch.object(sources, "player_directory",
++                                  return_value=SYNTHETIC_NAMES):
++                    archive_rows, _, _, _ = load_rows(archive, 2027, import_now)
++                    old_rows = old_played_rows(archive_rows)
++                    self.assertEqual(len(old_rows), 30)
++                    service._save_appearances(db, old_rows, old_issued.isoformat())
++                    db.commit()
++                    reports, states = service._import_archive(
++                        db, (2027,), import_now, archive, False, set())
++                state = states[0]
++                self.assertEqual(state["status"], "ok")
++                self.assertEqual(state["periodFeatureVersion"], periods.PERIOD_FEATURE_VERSION)
++                self.assertEqual(state["periodSource"], periods.PERIOD_SOURCE)
++                self.assertTrue(service._period_archive_complete(state))
++                coverage = state["periodCoverage"]
++                self.assertEqual(coverage["playedRows"], 30)
++                self.assertEqual(coverage["quarterRows"], 30)
++                self.assertEqual(coverage["periodCountRows"], 30)
++                self.assertEqual(coverage["availableFrom"], import_now.isoformat())
++                self.assertEqual(coverage["quarterStatusCounts"], {"verified": 30})
++                self.assertEqual(coverage["periodCountStatusCounts"], {"verified": 30})
++                self.assertEqual(coverage["overtimeRows"], 0)
++
++                current = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game='0022600001' AND player='p1'"
++                ).fetchone()[0])
++                self.assertEqual(len(current["quarter"]), 5)
++                self.assertEqual(set(current["periodCounts"]), set(periods.PERIOD_COUNTS))
++                self.assertEqual(current["periodEvidence"]["featureVersion"],
++                                 periods.PERIOD_FEATURE_VERSION)
++                self.assertEqual(current["periodEvidence"]["quarter"], {"status": "verified"})
++                self.assertEqual(current["periodEvidence"]["periodCounts"]["status"], "verified")
++                history = db.execute(
++                    "SELECT known_from, known_until, body FROM appearance_revisions "
++                    "WHERE game='0022600001' AND player='p1'").fetchall()
++                self.assertEqual(len(history), 1)
++                self.assertEqual(history[0][0], old_issued.isoformat())
++                self.assertEqual(history[0][1], import_now.isoformat())
++                old_body = unpack(history[0][2])
++                self.assertNotIn("quarter", old_body)
++                self.assertNotIn("periodCounts", old_body)
++                self.assertNotIn("periodEvidence", old_body)
++                self.assertEqual(old_body["date"], "2026-12-01")
++                first = db.execute(
++                    "SELECT first_known_from FROM appearance_coverage "
++                    "WHERE game='0022600001' AND player='p1'").fetchone()[0]
++                self.assertEqual(first, old_issued.isoformat())
++
++                # An origin strictly before the observation cannot see the new
++                # period feature revision; the exact observation instant can.
++                before = datetime(2026, 12, 12, 11, 59, 59, tzinfo=timezone.utc)
++                histories_before, evidence_before = resolved_histories(
++                    db, before, "2026-12-13")
++                self.assertEqual(len(histories_before["p1"]), 10)
++                for row in histories_before["p1"]:
++                    self.assertNotIn("quarter", row)
++                    self.assertNotIn("periodCounts", row)
++                    self.assertNotIn("periodEvidence", row)
++                profiles_before = model.make_profile(
++                    histories_before["p1"], "1", date(2026, 12, 13))
++                self.assertNotIn("rates", profiles_before)
++                self.assertEqual(profiles_before.get("quarterGames"), 0)
++                self.assertFalse(profiles_before.get("countParameters"))
++                self.assertEqual(
++                    evidence_before["appearanceProvenance"]["revisionRowsSelected"], 30)
++                self.assertEqual(
++                    evidence_before["appearanceProvenance"]["currentRowsSelected"], 0)
++
++                histories_after, evidence_after = resolved_histories(
++                    db, import_now, "2026-12-13")
++                self.assertEqual(len(histories_after["p1"]), 10)
++                for row in histories_after["p1"]:
++                    self.assertEqual(len(row["quarter"]), 5)
++                    self.assertEqual(set(row["periodCounts"]), set(periods.PERIOD_COUNTS))
++                    self.assertEqual(row["periodEvidence"]["quarter"]["status"], "verified")
++                self.assertEqual(
++                    evidence_after["appearanceProvenance"]["currentRowsSelected"], 30)
++                self.assertEqual(
++                    evidence_after["appearanceProvenance"]["revisionRowsSelected"], 0)
++                profile = model.make_profile(histories_after["p1"], "1", date(2026, 12, 13))
++                self.assertEqual(profile["quarterGames"], 10)
++                self.assertEqual(set(profile["countParameters"]), set(periods.PERIOD_COUNTS))
++                self.assertEqual(profile["countGames"], {
++                    stat: 10 for stat in periods.PERIOD_COUNTS})
++                # Resolved new-origin rows reach the actual quarter/joint model inputs.
++                weights = {"pts": 1.0, "reb": 1.0, "ast": 1.0, "stl": 1.5,
++                           "blk": 1.5, "to": -1.0, "fg3m": 0.5}
++                game = {"id": "target", "date": "2026-12-13", "home": "1",
++                        "away": "2", "tipoff": "2026-12-13T00:00:00Z", "week": 10}
++                player = {"id": "p1", "team": "1", "nbaTeamId": "1"}
++                results = model.forecast(
++                    player, game, histories_after["p1"], weights, None, n=32,
++                    calibration={"boxScoreCountStats": list(periods.PERIOD_COUNTS)},
++                    joint_config={"enabled": True, "mode": "joint",
++                                  "countStats": list(periods.PERIOD_COUNTS)})
++                self.assertTrue(results["jointSimulator"]["appliedToProjection"])
++                self.assertEqual(results["jointSimulator"]["reason"],
++                                 "JOINT_RANK_REORDER_APPLIED")
++            finally:
++                db.close()
++
++    def test_repeat_import_static_preserved_metadata_and_idempotence(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            game = "0022600001"
++            ArchiveBuilder().add_game(game, "2026-12-01").write(archive, 2027)
++            db = connect(tmp / "repeat.sqlite3")
++            try:
++                first = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
++                _, states = service._import_archive(db, (2027,), first, archive, False, set())
++                self.assertEqual(states[0]["status"], "ok")
++                body1 = db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0]
++                revisions1 = db.execute("SELECT COUNT(*) FROM appearance_revisions").fetchone()[0]
++                self.assertEqual(revisions1, 0)
++                closing_observed = db.execute(
++                    "SELECT observed_at FROM closing_evidence WHERE game=?", (game,)).fetchone()[0]
++                meta1 = service._get(db, "archive:2027")
++
++                # Byte-identical repeat import at the same observation time.
++                _, states = service._import_archive(db, (2027,), first, archive, False, set())
++                self.assertEqual(states[0]["status"], "ok")
++                self.assertEqual(db.execute("SELECT COUNT(*) FROM appearance_revisions").fetchone()[0],
++                                 revisions1)
++                self.assertEqual(db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0], body1)
++                self.assertEqual(service._get(db, "archive:2027"), meta1)
++
++                # A later observation of the same unchanged archive appends no
++                # duplicate appearance revision.
++                later = first + timedelta(minutes=10)
++                _, states = service._import_archive(db, (2027,), later, archive, False, set())
++                self.assertEqual(states[0]["status"], "ok")
++                self.assertEqual(db.execute("SELECT COUNT(*) FROM appearance_revisions").fetchone()[0],
++                                 revisions1)
++                self.assertEqual(db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0], body1)
++                self.assertEqual(db.execute(
++                    "SELECT observed_at FROM closing_evidence WHERE game=?",
++                    (game,)).fetchone()[0], closing_observed)
++
++                # A correction whose event stream is missing must not erase
++                # verified period groups; preserved metadata is static so a
++                # repeat observation produces no new revision.
++                ArchiveBuilder().add_game(
++                    game, "2026-12-01", include_events=False).write(archive, 2027)
++                third = later + timedelta(minutes=10)
++                _, states = service._import_archive(db, (2027,), third, archive, False, set())
++                self.assertEqual(states[0]["status"], "ok")
++                current = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0])
++                self.assertEqual(len(current["quarter"]), 5)
++                self.assertEqual(set(current["periodCounts"]), set(periods.PERIOD_COUNTS))
++                evidence = current["periodEvidence"]
++                self.assertTrue(evidence["quarter"]["preserved"])
++                self.assertEqual(evidence["quarter"]["preservedFrom"],
++                                 {"featureVersion": periods.PERIOD_FEATURE_VERSION,
++                                  "source": periods.PERIOD_SOURCE})
++                self.assertEqual(evidence["quarter"]["incomingStatus"], "missing")
++                self.assertEqual(evidence["quarter"]["incomingReasons"], ["missing_events"])
++                self.assertTrue(evidence["periodCounts"]["preservedStats"])
++                self.assertEqual(evidence["periodCounts"]["preservedStats"],
++                                 list(periods.PERIOD_COUNTS))
++                self.assertEqual(evidence["periodCounts"]["incomingStatus"], "missing")
++                # Incoming archive metadata is honest about the missing groups.
++                self.assertEqual(states[0]["quarterRows"], 0)
++                self.assertEqual(states[0]["periodCountRows"], 0)
++                self.assertFalse(service._period_archive_complete(states[0]))
++                revisions2 = db.execute("SELECT COUNT(*) FROM appearance_revisions").fetchone()[0]
++                self.assertEqual(revisions2, 2)
++                old_body = unpack(db.execute(
++                    "SELECT body FROM appearance_revisions WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0])
++                self.assertEqual(old_body, unpack(body1))
++
++                fourth = third + timedelta(minutes=10)
++                _, states = service._import_archive(db, (2027,), fourth, archive, False, set())
++                self.assertEqual(states[0]["status"], "ok")
++                self.assertEqual(db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0], revisions2)
++                again = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0])
++                self.assertEqual(again, current)
++            finally:
++                db.close()
++
++    def test_corrected_game_revision_chain_and_incompatible_box_drop(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            game = "0022600001"
++            ArchiveBuilder().add_game(game, "2026-12-01").write(archive, 2027)
++            db = connect(tmp / "corrected.sqlite3")
++            try:
++                first = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
++                service._import_archive(db, (2027,), first, archive, False, set())
++                original = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0])
++                self.assertAlmostEqual(sum(cell["seconds"] for cell in original["quarter"]),
++                                       2880.0)
++                self.assertEqual(original["periodCounts"]["tov"], [0, 0, 0, 0, 0])
++
++                # Corrected box: 46 minutes and one turnover in period 2.
++                corrected_events = [
++                    *default_events(game),
++                    event(game, 8, 2, 900.0, "Turnover", person_id="p1",
++                          description="Turnover"),
++                ]
++                ArchiveBuilder().add_game(
++                    game, "2026-12-01", p1_box={"tov": 1}, p1_min=46.0,
++                    rotations={"p1": [(0.0, 2760.0, True)],
++                               "p2": [(0.0, 2580.0, True)]},
++                    events=renumber(corrected_events)).write(archive, 2027)
++                second = first + timedelta(minutes=10)
++                _, states = service._import_archive(db, (2027,), second, archive, False, set())
++                self.assertEqual(states[0]["status"], "ok")
++                corrected = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0])
++                self.assertEqual(corrected["tov"], 1)
++                self.assertAlmostEqual(corrected["min"], 46.0)
++                self.assertAlmostEqual(sum(cell["seconds"] for cell in corrected["quarter"]),
++                                       2760.0)
++                self.assertEqual(corrected["periodCounts"]["tov"], [0, 1, 0, 0, 0])
++                self.assertEqual(corrected["periodEvidence"]["quarter"], {"status": "verified"})
++                self.assertEqual(corrected["periodEvidence"]["periodCounts"]["status"], "verified")
++                self.assertIn("closing", corrected)
++                history = db.execute(
++                    "SELECT known_from, known_until, body FROM appearance_revisions "
++                    "WHERE game=? AND player='p1' ORDER BY known_from", (game,)).fetchall()
++                self.assertEqual(len(history), 1)
++                old_row = unpack(history[0][2])
++                self.assertEqual(old_row, original)
++                self.assertEqual((history[0][0], history[0][1]),
++                                 (first.isoformat(), second.isoformat()))
++                # Old origin resolves the corrected revision; the prior origin
++                # resolves the original pre-correction body.
++                histories_old, _ = resolved_histories(
++                    db, second - timedelta(seconds=1), "2026-12-03")
++                self.assertEqual(histories_old["p1"][0]["tov"], 0)
++                self.assertAlmostEqual(
++                    sum(cell["seconds"] for cell in histories_old["p1"][0]["quarter"]),
++                    2880.0)
++                histories_new, _ = resolved_histories(db, second, "2026-12-03")
++                self.assertEqual(histories_new["p1"][0]["tov"], 1)
++                self.assertEqual(histories_new["p1"][0]["periodCounts"]["tov"],
++                                 [0, 1, 0, 0, 0])
++
++                # A later missing-period correction with an incompatible box
++                # line must not preserve the stale 46-minute period groups.
++                ArchiveBuilder().add_game(
++                    game, "2026-12-01", p1_box={"tov": 1}, p1_min=40.0,
++                    include_events=False, include_rotations=False).write(archive, 2027)
++                third = second + timedelta(minutes=10)
++                _, states = service._import_archive(db, (2027,), third, archive, False, set())
++                self.assertEqual(states[0]["status"], "ok")
++                dropped = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0])
++                self.assertNotIn("quarter", dropped)
++                self.assertNotIn("periodCounts", dropped)
++                self.assertEqual(dropped["periodEvidence"]["quarter"]["status"], "missing")
++                self.assertEqual(dropped["periodEvidence"]["quarter"]["reasons"],
++                                 ["missing_rotation_stints"])
++                revisions = db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions WHERE game=? AND player='p1'",
++                    (game,)).fetchone()[0]
++                self.assertEqual(revisions, 2)
++            finally:
++                db.close()
++
++    def test_missing_vs_observed_zero_and_overtime_aggregation(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            builder = ArchiveBuilder()
++            builder.add_game("0022600001", "2026-12-01")  # observed zero p2
++            builder.add_game("0022600002", "2026-12-02", include_events=False)
++            builder.add_game("0022600003", "2026-12-03", include_events=False,
++                             include_rotations=False)
++            ot_events = renumber([
++                event("0022600004", 1, 1, 0.0, "period"),
++                event("0022600004", 2, 1, 10.0, "Rebound", person_id="p1",
++                      description="REBOUND (Off:1 Def:0)"),
++                event("0022600004", 3, 2, 720.0, "period"),
++                event("0022600004", 4, 3, 1440.0, "period"),
++                event("0022600004", 5, 4, 2160.0, "period"),
++                event("0022600004", 6, 4, 2600.0, "Made Shot", home_score=2,
++                      person_id="p1", shot_result="Made", shot_value=2,
++                      pts=2, is_field_goal=True),
++                event("0022600004", 7, 5, 2880.0, "period", home_score=2),
++                event("0022600004", 8, 5, 3000.0, "Made Shot", home_score=4,
++                      person_id="p1", shot_result="Made", shot_value=2,
++                      pts=2, is_field_goal=True),
++                event("0022600004", 9, 5, 3180.0, "period", home_score=4),
++            ])
++            builder.add_game(
++                "0022600004", "2026-12-04", p1_box={"pts": 4, "fgm": 2, "fga": 2},
++                p1_min=53.0, p2_min=48.0,
++                rotations={"p1": [(0.0, 3180.0, True)],
++                           "p2": [(0.0, 2880.0, True)]},
++                events=ot_events)
++            builder.write(archive, 2027)
++            rows, _, _, _ = load_rows(
++                archive, 2027, datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))
++            by_key = {(row["game"], row["player"]): row for row in rows}
++
++            # Observed zero: valid events/stints and all-zero box -> verified zero arrays.
++            zero = by_key[("0022600001", "p2")]
++            self.assertEqual(zero["periodEvidence"]["quarter"], {"status": "verified"})
++            self.assertEqual(zero["periodEvidence"]["periodCounts"],
++                             {"status": "verified", "stats": list(periods.PERIOD_COUNTS)})
++            self.assertEqual(len(zero["quarter"]), 5)
++            self.assertTrue(all(cell["seconds"] > 0 for cell in zero["quarter"][:4]))
++            self.assertEqual(zero["quarter"][4]["seconds"], 0.0)
++            self.assertTrue(all(cell["attempts"] == [0, 0, 0]
++                                and cell["makes"] == [0, 0, 0] for cell in zero["quarter"]))
++            self.assertEqual(set(zero["periodCounts"]), set(periods.PERIOD_COUNTS))
++            for stat in periods.PERIOD_COUNTS:
++                self.assertEqual(zero["periodCounts"][stat], [0, 0, 0, 0, 0])
++
++            # Missing events: no period arrays are fabricated as zeros.
++            missing = by_key[("0022600002", "p1")]
++            self.assertNotIn("quarter", missing)
++            self.assertNotIn("periodCounts", missing)
++            self.assertEqual(missing["periodEvidence"]["quarter"],
++                             {"status": "missing", "reasons": ["missing_events"]})
++            self.assertEqual(missing["periodEvidence"]["periodCounts"],
++                             {"status": "missing", "stats": [],
++                              "reasons": ["missing_events"]})
++            missing_stints = by_key[("0022600003", "p1")]
++            self.assertNotIn("quarter", missing_stints)
++            self.assertNotIn("periodCounts", missing_stints)
++            self.assertEqual(missing_stints["periodEvidence"]["quarter"],
++                             {"status": "missing", "reasons": ["missing_rotation_stints"]})
++
++            # Overtime exposure/shots/counts aggregate into cell index 4.
++            overtime = by_key[("0022600004", "p1")]
++            quarter = overtime["quarter"]
++            self.assertEqual(len(quarter), 5)
++            self.assertEqual([cell["seconds"] for cell in quarter],
++                             [720.0, 720.0, 720.0, 720.0, 300.0])
++            self.assertEqual(quarter[3]["attempts"], [1, 0, 0])
++            self.assertEqual(quarter[4]["attempts"], [1, 0, 0])
++            self.assertEqual(quarter[4]["makes"], [1, 0, 0])
++            self.assertEqual(overtime["periodCounts"]["oreb"], [1, 0, 0, 0, 0])
++            self.assertEqual(overtime["periodCounts"]["tov"], [0, 0, 0, 0, 0])
++            self.assertEqual(overtime["periodEvidence"]["quarter"], {"status": "verified"})
++            self.assertEqual(overtime["periodEvidence"]["periodCounts"]["status"], "verified")
++            self.assertIn("closing", overtime)
++            summary = periods.period_coverage_summary(rows)
++            self.assertEqual(summary["overtimeRows"], 1)
++            self.assertEqual(summary["overtimeGames"], 1)
++
++    def test_partial_counts_rejected_stints_and_trade_preservation(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            builder = ArchiveBuilder()
++            # Box assist without an event assist: counts partial, quarter survives
++            # even though closing is rejected for event/box reconciliation.
++            builder.add_game("0022600001", "2026-12-01", p1_box={"ast": 1})
++            # Missing p1 stints.
++            builder.add_game(
++                "0022600002", "2026-12-02",
++                rotations={"p2": [(0.0, 2580.0, True)]})
++            # Overlapping stints reject p1 without dropping p2.
++            builder.add_game(
++                "0022600003", "2026-12-03",
++                rotations={"p1": [(0.0, 2880.0, True), (100.0, 200.0, True)],
++                           "p2": [(0.0, 2580.0, True)]})
++            # Reconciliation-flag failure: structural fallback preserves periods
++            # for p1 while closing is withheld only from p1.
++            builder.add_game(
++                "0022600004", "2026-12-04",
++                rotations={"p1": [(0.0, 2880.0, False)],
++                           "p2": [(0.0, 2580.0, True)]})
++            builder.write(archive, 2027)
++            rows, _, _, evidence = load_rows(
++                archive, 2027, datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))
++            by_key = {(row["game"], row["player"]): row for row in rows}
++            evidence_by_game = {item["game"]: item for item in evidence}
++
++            partial = by_key[("0022600001", "p1")]
++            self.assertEqual(partial["periodEvidence"]["quarter"], {"status": "verified"})
++            self.assertIn("quarter", partial)
++            group = partial["periodEvidence"]["periodCounts"]
++            self.assertEqual(group["status"], "partial")
++            self.assertEqual(group["stats"], ["oreb", "dreb", "stl", "blk", "tov"])
++            self.assertEqual(group["statReasons"], {"ast": "period_count_total_mismatch"})
++            self.assertEqual(set(partial["periodCounts"]),
++                             {"oreb", "dreb", "stl", "blk", "tov"})
++            self.assertNotIn("ast", partial["periodCounts"])
++            # A non-shot box mismatch does not fabricate closing or period zeros;
++            # the verified quarter and partial counts remain independently usable.
++            self.assertEqual(evidence_by_game["0022600001"]["status"], "reconciled")
++            self.assertEqual(by_key[("0022600001", "p2")]["periodEvidence"]
++                             ["periodCounts"]["status"], "verified")
++
++            missing_stint = by_key[("0022600002", "p1")]
++            self.assertNotIn("quarter", missing_stint)
++            self.assertEqual(missing_stint["periodEvidence"]["quarter"],
++                             {"status": "missing", "reasons": ["missing_rotation_stints"]})
++            self.assertEqual(by_key[("0022600002", "p2")]["periodEvidence"]["quarter"],
++                             {"status": "verified"})
++            self.assertIn("closing", by_key[("0022600002", "p2")])
++
++            overlap = by_key[("0022600003", "p1")]
++            self.assertNotIn("quarter", overlap)
++            self.assertNotIn("periodCounts", overlap)
++            self.assertEqual(overlap["periodEvidence"]["quarter"],
++                             {"status": "rejected", "reasons": ["overlapping_stints"]})
++            self.assertEqual(by_key[("0022600003", "p2")]["periodEvidence"]["quarter"],
++                             {"status": "verified"})
++
++            fallback = by_key[("0022600004", "p1")]
++            self.assertIn("quarter", fallback)
++            self.assertEqual(fallback["periodEvidence"]["quarter"]["status"], "verified")
++            self.assertEqual(fallback["periodEvidence"]["periodCounts"]["status"], "verified")
++            self.assertNotIn("closing", fallback)
++            self.assertIn("closing", by_key[("0022600004", "p2")])
++
++            # Trade/team correction on an incoming observation that lacks
++            # period evidence preserves old verified groups and records provenance.
++            old = copy.deepcopy(by_key[("0022600002", "p2")])
++            incoming = copy.deepcopy(old)
++            incoming["team"], incoming["opponent"] = "9", "4"
++            for key in ("quarter", "periodCounts", "periodEvidence", "closing"):
++                incoming.pop(key, None)
++            merged = periods.merge_archive_row(old, incoming)
++            self.assertEqual((merged["team"], merged["opponent"]), ("9", "4"))
++            self.assertEqual(merged["quarter"], old["quarter"])
++            self.assertEqual(merged["periodCounts"], old["periodCounts"])
++            evidence_out = merged["periodEvidence"]
++            self.assertEqual(evidence_out["featureVersion"], periods.PERIOD_FEATURE_VERSION)
++            self.assertTrue(evidence_out["quarter"]["preserved"])
++            self.assertEqual(evidence_out["quarter"]["preservedFrom"],
++                             {"featureVersion": periods.PERIOD_FEATURE_VERSION,
++                              "source": periods.PERIOD_SOURCE})
++            self.assertEqual(evidence_out["quarter"]["incomingStatus"], "missing")
++            self.assertEqual(evidence_out["periodCounts"]["incomingStatus"], "missing")
++            self.assertEqual(evidence_out["periodCounts"]["preservedStats"],
++                             list(periods.PERIOD_COUNTS))
++            # The old row itself remains untouched (revision safety).
++            self.assertIn("periodEvidence", old)
++            self.assertEqual(old["team"], "2")
++
++    def test_backfill_dry_run_repeat_include_missing_replace_and_unrelated_fields(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            builder = ArchiveBuilder()
++            builder.add_game("0022600001", "2026-12-01")
++            builder.add_game("0022600002", "2026-12-02")
++            # Game 3 has a missing event stream so its incoming period evidence
++            # is missing/rejected for exercise of include-missing/replace.
++            builder.add_game("0022600003", "2026-12-03", include_events=False)
++            builder.write(archive, 2027)
++            first = datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc)
++            archive_rows, _, _, _ = load_rows(archive, 2027, first)
++            by_key = {(row["game"], row["player"]): row for row in archive_rows}
++            old_issued = datetime(2026, 12, 3, 10, 0, tzinfo=timezone.utc)
++            old_rows = old_played_rows(archive_rows)
++            for row in old_rows:
++                row["starter"] = False
++                row["closing"] = {"marker": "keep-me"}
++                row["customTag"] = "preserve-unrelated"
++            # Game 1 copy supplies verified legacy period arrays for game 3 p1
++            # (identical box line) to exercise preserve vs replace.
++            legacy_source = copy.deepcopy(by_key[("0022600001", "p1")])
++            for row in old_rows:
++                if row["game"] == "0022600003" and row["player"] == "p1":
++                    row["quarter"] = copy.deepcopy(legacy_source["quarter"])
++                    row["periodCounts"] = copy.deepcopy(legacy_source["periodCounts"])
++                if row["game"] == "0022600002" and row["player"] == "p2":
++                    row["min"] = 40.0  # box-line mismatch guard
++            db = connect(tmp / "backfill.sqlite3")
++            try:
++                service._save_appearances(db, old_rows, old_issued.isoformat())
++                service._put(db, "archive:2027", {"marker": "unchanged"})
++                db.commit()
++                bodies_before = {key: body for key, body in db.execute(
++                    "SELECT game||':'||player, body FROM appearances")}
++                revisions_before = db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0]
++
++                dry = service.backfill_period_evidence(
++                    db, seasons=[2027], archive_dir=archive, now=first,
++                    offline=True, dry_run=True)
++                self.assertTrue(dry["dryRun"])
++                self.assertEqual(dry["issued"], first.isoformat())
++                self.assertEqual(dry["totals"]["wouldPatchRows"], 3)
++                self.assertEqual(dry["totals"]["patchedRows"], 0)
++                self.assertEqual(dry["totals"]["matchedRows"], 6)
++                self.assertEqual(dry["totals"]["skippedBoxLineMismatch"], 1)
++                self.assertEqual(dry["totals"]["skippedMissingExisting"], 0)
++                self.assertEqual(dry["totals"]["skippedMissingEvidence"], 2)
++                self.assertEqual(
++                    {key: body for key, body in db.execute(
++                        "SELECT game||':'||player, body FROM appearances")}, bodies_before)
++                self.assertEqual(db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0],
++                    revisions_before)
++                self.assertEqual(service._get(db, "archive:2027"), {"marker": "unchanged"})
++
++                # Real targeted backfill at first: only verified box-matching rows,
++                # preserving unrelated fields and legacy period evidence on skipped rows.
++                result = service.backfill_period_evidence(
++                    db, seasons=[2027], archive_dir=archive, now=first, offline=True)
++                self.assertEqual(result["issued"], first.isoformat())
++                self.assertFalse(result["dryRun"])
++                entry = result["seasons"][0]
++                self.assertEqual(entry["status"], "ok")
++                self.assertEqual(entry["archiveRows"], 6)
++                self.assertEqual(entry["playedRows"], 6)
++                self.assertEqual(entry["matchedRows"], 6)
++                self.assertEqual(entry["skippedBoxLineMismatch"], 1)
++                # Missing evidence: game 2? verified; game 3 p1 missing but legacy; p2?
++                # game 3 p2 incoming has periodEvidence missing (blocked by box match yes)
++                # so skippedMissingEvidence counts those without include-missing.
++                self.assertEqual(entry["skippedMissingEvidence"], 2)
++                self.assertEqual(entry["wouldPatchRows"], 3)
++                self.assertEqual(entry["patchedRows"], 3)
++                self.assertEqual(entry["verifiedQuarterRows"], 3)
++                self.assertEqual(entry["verifiedPeriodCountRows"], 3)
++                for key in ("0022600001:p1", "0022600001:p2", "0022600002:p1"):
++                    row = unpack(db.execute(
++                        "SELECT body FROM appearances WHERE game||':'||player=?",
++                        (key,)).fetchone()[0])
++                    self.assertIn("quarter", row)
++                    self.assertEqual(row["periodEvidence"]["featureVersion"],
++                                     periods.PERIOD_FEATURE_VERSION)
++                    self.assertEqual(row["starter"], False)
++                    self.assertEqual(row["closing"], {"marker": "keep-me"})
++                    self.assertEqual(row["customTag"], "preserve-unrelated")
++                    self.assertEqual(row["min"], unpack(bodies_before[key])["min"])
++                # Legacy game 3 p1 kept its existing verified arrays untouched; only
++                # game 2 p2 got skipped for mismatch, game 3 p2 skipped missing.
++                legacy_untouched = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game='0022600003' AND player='p1'"
++                ).fetchone()[0])
++                self.assertEqual(legacy_untouched["quarter"], legacy_source["quarter"])
++                self.assertEqual(legacy_untouched["periodCounts"], legacy_source["periodCounts"])
++                self.assertNotIn("periodEvidence", legacy_untouched)
++                # Archive metadata input is not modified by targeted backfill.
++                self.assertEqual(service._get(db, "archive:2027"), {"marker": "unchanged"})
++                revisions_after_first = db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0]
++                self.assertEqual(revisions_after_first, revisions_before + 3)
++                coverage = db.execute(
++                    "SELECT first_known_from FROM appearance_coverage "
++                    "WHERE game='0022600001' AND player='p1'").fetchone()[0]
++                self.assertEqual(coverage, old_issued.isoformat())
++
++                # Repeating at a later observation is idempotent: no duplicate
++                # revision and deterministic evidence metadata.
++                second = first + timedelta(minutes=10)
++                bodies_after = {key: body for key, body in db.execute(
++                    "SELECT game||':'||player, body FROM appearances")}
++                repeat = service.backfill_period_evidence(
++                    db, seasons=[2027], archive_dir=archive, now=second, offline=True)
++                entry2 = repeat["seasons"][0]
++                self.assertEqual(entry2["patchedRows"], 0)
++                self.assertEqual(entry2["wouldPatchRows"], 0)
++                self.assertEqual(entry2["unchangedRows"], 3)
++                self.assertEqual(db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0],
++                    revisions_after_first)
++                self.assertEqual({key: body for key, body in db.execute(
++                    "SELECT game||':'||player, body FROM appearances")}, bodies_after)
++
++                # include_missing merges provenance for the missing row while
++                # preserving its verified legacy period groups.
++                third = second + timedelta(minutes=10)
++                included = service.backfill_period_evidence(
++                    db, seasons=[2027], archive_dir=archive, now=third,
++                    offline=True, include_missing=True)
++                entry3 = included["seasons"][0]
++                self.assertEqual(entry3["patchedRows"], 2)
++                merged = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game='0022600003' AND player='p1'"
++                ).fetchone()[0])
++                self.assertEqual(merged["quarter"], legacy_source["quarter"])
++                self.assertEqual(merged["periodCounts"], legacy_source["periodCounts"])
++                self.assertEqual(merged["starter"], False)
++                self.assertEqual(merged["closing"], {"marker": "keep-me"})
++                evidence_out = merged["periodEvidence"]
++                self.assertTrue(evidence_out["quarter"]["preserved"])
++                self.assertEqual(evidence_out["quarter"]["preservedFrom"],
++                                 {"featureVersion": "legacy-unversioned",
++                                  "source": "existing-appearance-row"})
++                self.assertEqual(evidence_out["quarter"]["incomingStatus"], "missing")
++                self.assertEqual(evidence_out["periodCounts"]["incomingStatus"], "missing")
++                self.assertEqual(merged["closing"], {"marker": "keep-me"})
++
++                # replace_period_fields explicitly drops stale period groups when
++                # incoming evidence is missing/unreconciled.
++                fourth = third + timedelta(minutes=10)
++                replaced = service.backfill_period_evidence(
++                    db, seasons=[2027], archive_dir=archive, now=fourth,
++                    offline=True, include_missing=True, replace_period_fields=True)
++                entry4 = replaced["seasons"][0]
++                self.assertEqual(entry4["patchedRows"], 1)
++                dropped = unpack(db.execute(
++                    "SELECT body FROM appearances WHERE game='0022600003' AND player='p1'"
++                ).fetchone()[0])
++                self.assertNotIn("quarter", dropped)
++                self.assertNotIn("periodCounts", dropped)
++                self.assertEqual(dropped["periodEvidence"]["quarter"]["status"], "missing")
++                self.assertEqual(dropped["periodEvidence"]["periodCounts"]["status"], "missing")
++                self.assertEqual(dropped["closing"], {"marker": "keep-me"})
++
++                # Naive timestamps and offline without archive fail loudly.
++                with self.assertRaises(ValueError):
++                    service.backfill_period_evidence(
++                        db, seasons=[2027], archive_dir=archive,
++                        now=datetime(2026, 12, 4, 12, 0), offline=True)
++                with self.assertRaises(ValueError):
++                    service.backfill_period_evidence(
++                        db, seasons=[2027], now=first, offline=True)
++            finally:
++                db.close()
++
++    def test_savepoint_and_archive_import_rollback(self):
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            ArchiveBuilder().add_game("0022600001", "2026-12-01").write(archive, 2027)
++            now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
++            archive_rows, _, _, _ = load_rows(archive, 2027, now)
++            old = old_played_rows(archive_rows)
++            db = connect(tmp / "savepoint.sqlite3")
++            try:
++                issued = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
++                service._save_appearances(db, old, issued.isoformat())
++                db.commit()
++                db.execute(
++                    "CREATE TRIGGER fail_bad BEFORE INSERT ON appearances "
++                    "WHEN NEW.player='bad' BEGIN SELECT RAISE(ABORT,'boom'); END")
++                db.commit()
++                good = dict(old[0], status="changed")
++                bad = dict(old[0], player="bad", status="changed")
++                before_current = list(db.execute(
++                    "SELECT game,player,body,known_from FROM appearances ORDER BY player"))
++                before_revisions = db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0]
++                before_coverage = list(db.execute(
++                    "SELECT * FROM appearance_coverage ORDER BY player"))
++                with self.assertRaises(sqlite3.IntegrityError):
++                    service._save_appearances(
++                        db, [good, bad], (issued + timedelta(minutes=5)).isoformat())
++                self.assertEqual(list(db.execute(
++                    "SELECT game,player,body,known_from FROM appearances ORDER BY player")),
++                    before_current)
++                self.assertEqual(db.execute(
++                    "SELECT COUNT(*) FROM appearance_revisions").fetchone()[0],
++                    before_revisions)
++                self.assertEqual(list(db.execute(
++                    "SELECT * FROM appearance_coverage ORDER BY player")),
++                    before_coverage)
++                # No open savepoint remains and the connection is still usable.
++                self.assertEqual(db.execute("SELECT 1").fetchone()[0], 1)
++                db.rollback()
++            finally:
++                db.close()
++
++            # Archive import rollback: a closing-evidence failure rolls back
++            # appearances, team games, closing evidence and archive metadata.
++            db = connect(tmp / "archive-rollback.sqlite3")
++            try:
++                with patch.object(service, "_save_closing_evidence",
++                                  side_effect=ValueError("boom")):
++                    _, states = service._import_archive(
++                        db, (2027,), now, archive, False, set())
++                self.assertEqual(states[0]["status"], "unavailable")
++                self.assertIn("boom", states[0]["error"])
++                for table in ("appearances", "appearance_revisions",
++                              "appearance_coverage", "team_games", "closing_evidence"):
++                    self.assertEqual(db.execute(
++                        f"SELECT COUNT(*) FROM {table}").fetchone()[0], 0, table)
++                self.assertIsNone(service._get(db, "archive:2027"))
++            finally:
++                db.close()
++
++    def test_archive_metadata_completeness_audit_refresh_and_cli(self):
++        legacy = {"status": "ok", "season": 2026, "rows": 10,
++                  "quarterRows": 8, "periodCountRows": 8, "teamRows": 2,
++                  "through": "2026-04-12"}
++        self.assertFalse(periods.period_archive_complete(legacy))
++        coverage = periods.period_coverage_summary([{
++            "game": "g1", "player": "p1", "date": "2026-12-01", "min": 48.0,
++            "quarter": [*[{"seconds": 720.0, "attempts": [0, 0, 0], "makes": [0, 0, 0]}
++                          for _ in range(4)],
++                        {"seconds": 0.0, "attempts": [0, 0, 0], "makes": [0, 0, 0]}],
++            "periodCounts": {stat: [0, 0, 0, 0, 0] for stat in periods.PERIOD_COUNTS},
++            "periodEvidence": {"featureVersion": periods.PERIOD_FEATURE_VERSION,
++                               "source": periods.PERIOD_SOURCE,
++                               "quarter": {"status": "verified"},
++                               "periodCounts": {"status": "verified",
++                                                "stats": list(periods.PERIOD_COUNTS)}},
++        }])
++        complete_meta = {"periodFeatureVersion": periods.PERIOD_FEATURE_VERSION,
++                         "periodSource": periods.PERIOD_SOURCE,
++                         "quarterRows": coverage["quarterRows"],
++                         "periodCountRows": coverage["periodCountRows"],
++                         "periodCoverage": coverage}
++        self.assertTrue(periods.period_archive_complete(complete_meta))
++        self.assertFalse(periods.period_archive_complete(
++            {**complete_meta, "quarterRows": 0}))
++        self.assertFalse(periods.period_archive_complete(
++            {**complete_meta, "periodFeatureVersion": "old"}))
++        self.assertFalse(periods.period_archive_complete(
++            {**complete_meta, "periodCoverage": {**coverage, "periodCountRows": 9}}))
++        empty_ok = {**complete_meta, "quarterRows": 0, "periodCountRows": 0,
++                    "periodCoverage": {**coverage, "playedRows": 0,
++                                       "quarterRows": 0, "periodCountRows": 0}}
++        self.assertTrue(periods.period_archive_complete(empty_ok))
++        self.assertFalse(periods.period_archive_complete(
++            {**empty_ok, "periodCoverage": {**empty_ok["periodCoverage"],
++                                           "playedRows": 1}}))
++
++        with TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            archive = tmp / "archive"
++            ArchiveBuilder().add_game("0022500001", "2026-01-01").write(archive, 2026)
++            ArchiveBuilder().add_game("0022600001", "2026-12-01").write(archive, 2027)
++            db = connect(tmp / "audit.sqlite3")
++            try:
++                now = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
++                _, states = service._import_archive(
++                    db, (2026, 2027), now, archive, False, set())
++                self.assertTrue(service._period_archive_complete(states[0]))
++                self.assertTrue(service._period_archive_complete(states[1]))
++                meta = service._get(db, "archive:2026")
++                self.assertTrue(meta["periodCoverage"]["quarterRows"] > 0)
++                self.assertEqual(meta["periodCoverage"]["availableFrom"], now.isoformat())
++
++                audit = service.period_audit(db)
++                self.assertEqual(audit["featureVersion"], periods.PERIOD_FEATURE_VERSION)
++                self.assertEqual(audit["current"]["playedRows"], 4)
++                self.assertEqual(audit["current"]["quarterRows"], 4)
++                self.assertEqual(audit["current"]["periodCountRows"], 4)
++                self.assertEqual(audit["current"]["quarterGames"], 2)
++                self.assertEqual(audit["current"]["periodCountGames"], 2)
++                self.assertEqual(audit["current"]["quarterStatusCounts"], {"verified": 4})
++                self.assertEqual(audit["current"]["periodCountStatusCounts"], {"verified": 4})
++                self.assertEqual(audit["current"]["evidenceRows"], 4)
++                self.assertEqual(audit["current"]["currentFeatureRows"], 4)
++                self.assertEqual(audit["current"]["knownFromRange"],
++                                 {"from": now.isoformat(), "to": now.isoformat()})
++                self.assertEqual(audit["revisions"]["rows"], 0)
++                self.assertEqual(audit["revisions"]["rowsWithQuarter"], 0)
++                self.assertEqual(len(audit["archives"]), 2)
++                self.assertTrue(all(item["periodArchiveComplete"]
++                                    for item in audit["archives"]))
++                self.assertEqual(audit["archives"][0]["periodCoverage"]["playedRows"], 2)
++
++                # Same additive diagnostics are exposed by closing_audit.
++                closing_result = service.closing_audit(db)
++                self.assertEqual(closing_result["periods"], audit)
++
++                # Refresh-path staleness: legacy period metadata for the
++                # non-current season forces a requested reimport; complete
++                # current metadata is skipped as saved.
++                tampered = {key: value for key, value in meta.items()
++                            if key not in {"periodFeatureVersion", "periodSource",
++                                           "periodCoverage"}}
++                service._put(db, "archive:2026", tampered)
++                db.commit()
++                self.assertFalse(service._period_archive_complete(tampered))
++                calls = []
++
++                @contextmanager
++                def fake_archive_files(season, supplied):
++                    calls.append(season)
++                    yield archive_paths(archive, season)
++
++                with patch.object(service.sources, "archive_files", fake_archive_files):
++                    _, refreshed = service._import_archive(
++                        db, (2026, 2027), now + timedelta(minutes=5), None, False, set())
++                self.assertIn(2026, calls)
++                self.assertEqual(refreshed[0]["status"], "ok")
++                self.assertEqual(refreshed[1]["status"], "ok")
++                self.assertTrue(service._period_archive_complete(
++                    service._get(db, "archive:2026")))
++                calls.clear()
++                with patch.object(service.sources, "archive_files", fake_archive_files):
++                    _, refreshed = service._import_archive(
++                        db, (2026, 2027), now + timedelta(minutes=10), None, False, set())
++                self.assertEqual(calls, [2027])
++                self.assertEqual(refreshed[0]["status"], "saved")
++                self.assertEqual(refreshed[1]["status"], "ok")
++
++                # CLI JSON surface for period-audit and dry-run period-backfill.
++                db_path = tmp / "cli.sqlite3"
++                cli_db = connect(db_path)
++                try:
++                    service._save_appearances(
++                        cli_db, old_played_rows(load_rows(
++                            archive, 2027, now)[0]), now.isoformat())
++                    cli_db.commit()
++                finally:
++                    cli_db.close()
++                cli_main = importlib.import_module("fantasy_projections.__main__")
++                with mock.patch.object(sys, "argv", [
++                        "fantasy_projections", "--db", str(db_path), "period-audit"]):
++                    buffer = io.StringIO()
++                    with redirect_stdout(buffer):
++                        cli_main.cli()
++                    cli_audit = json.loads(buffer.getvalue())
++                self.assertEqual(cli_audit["current"]["playedRows"], 2)
++                self.assertEqual(cli_audit["current"]["quarterRows"], 0)
++                self.assertEqual(cli_audit["revisions"]["rowsWithQuarter"], 0)
++                with mock.patch.object(sys, "argv", [
++                        "fantasy_projections", "--db", str(db_path), "period-backfill",
++                        "--season", "2027", "--archive-dir", str(archive),
++                        "--now", "2026-12-02T12:00:00+00:00", "--offline",
++                        "--dry-run"]):
++                    buffer = io.StringIO()
++                    with redirect_stdout(buffer):
++                        cli_main.cli()
++                    backfill = json.loads(buffer.getvalue())
++                self.assertTrue(backfill["dryRun"])
++                self.assertEqual(backfill["seasons"][0]["wouldPatchRows"], 2)
++                with mock.patch.object(sys, "argv", [
++                        "fantasy_projections", "--db", str(db_path), "period-backfill",
++                        "--season", "2027", "--archive-dir", str(archive),
++                        "--now", "2026-12-02T12:00:00", "--offline"]):
++                    with self.assertRaises(ValueError):
++                        cli_main.cli()
++            finally:
++                db.close()
++
++    def test_validation_helpers_and_merge_period_patch_edges(self):
++        row = {
++            "date": "2026-12-01", "game": "g", "player": "p", "team": "1",
++            "min": 32.0, "fgm": 4, "fga": 8, "fg3m": 1, "fg3a": 3,
++            "ftm": 2, "fta": 2, "oreb": 2, "dreb": 3, "ast": 4, "stl": 1,
++            "blk": 1, "tov": 2,
++        }
++        cell = {"seconds": 480.0, "attempts": [2, 1, 0], "makes": [1, 0, 0]}
++        row["quarter"] = [
++            copy.deepcopy(cell),
++            {"seconds": 480.0, "attempts": [2, 1, 1], "makes": [1, 1, 1]},
++            {"seconds": 480.0, "attempts": [1, 1, 1], "makes": [1, 0, 1]},
++            {"seconds": 480.0, "attempts": [0, 0, 0], "makes": [0, 0, 0]},
++            {"seconds": 0.0, "attempts": [0, 0, 0], "makes": [0, 0, 0]},
++        ]
++        self.assertEqual(periods.validate_quarter(row), (True, None))
++        bad_total = copy.deepcopy(row)
++        bad_total["quarter"][0]["attempts"][0] += 1
++        self.assertEqual(periods.validate_quarter(bad_total),
++                         (False, "quarter_shot_totals_mismatch"))
++        bad_makes = copy.deepcopy(row)
++        bad_makes["quarter"][1]["makes"][0] = 3
++        self.assertEqual(periods.validate_quarter(bad_makes),
++                         (False, "quarter_makes_exceed_attempts"))
++        bad_exposure = copy.deepcopy(row)
++        bad_exposure["quarter"][0]["seconds"] += 5.0
++        self.assertEqual(periods.validate_quarter(bad_exposure),
++                         (False, "quarter_exposure_mismatch"))
++        self.assertEqual(periods.validate_quarter({**row, "quarter": None}),
++                         (False, "missing_quarter"))
++        row["periodCounts"] = {
++            "oreb": [2, 0, 0, 0, 0], "dreb": [0, 3, 0, 0, 0],
++            "ast": [0, 0, 4, 0, 0], "stl": [0, 0, 0, 1, 0],
++            "blk": [0, 0, 1, 0, 0], "tov": [0, 0, 0, 0, 1],
++        }
++        status, stats, reasons, stat_reasons = periods.period_counts_status(row)
++        self.assertEqual(status, "partial")
++        self.assertEqual(stats, ["oreb", "dreb", "ast", "stl", "blk"])
++        self.assertEqual(stat_reasons, {"tov": "period_count_total_mismatch"})
++        row["periodCounts"]["tov"] = [0, 0, 0, 2, 0]
++        status, stats, _, _ = periods.period_counts_status(row)
++        self.assertEqual(status, "verified")
++        self.assertEqual(stats, list(periods.PERIOD_COUNTS))
++        zero_exposure = {**row, "quarter": [
++            {"seconds": 0.0, "attempts": [0, 0, 0], "makes": [0, 0, 0]}
++            for _ in range(5)]}
++        zero_exposure["periodCounts"] = {
++            "oreb": [1, 0, 0, 0, 0], "dreb": [0, 0, 0, 0, 0],
++            "ast": [0, 0, 0, 0, 0], "stl": [0, 0, 0, 0, 0],
++            "blk": [0, 0, 0, 0, 0], "tov": [0, 0, 0, 0, 0],
++        }
++        self.assertEqual(periods.validate_period_stat(
++            zero_exposure, "oreb", [2, 0, 0, 0, 0], [0, 0, 0, 0, 0]),
++            (False, "period_count_without_exposure"))
++        rejected = copy.deepcopy(row)
++        rejected["periodCounts"] = {
++            stat: [0, 0, 0, 0, 0] for stat in periods.PERIOD_COUNTS}
++        status, stats, _, stat_reasons = periods.period_counts_status(rejected)
++        self.assertEqual(status, "rejected")
++        self.assertEqual(stats, [])
++        self.assertEqual(set(stat_reasons.values()), {"period_count_total_mismatch"})
++        missing = copy.deepcopy(row)
++        missing.pop("periodCounts")
++        self.assertEqual(periods.period_counts_status(missing)[0], "missing")
++
++        # box_line_matches rejects date/min/shooting/count changes and accepts exact copies.
++        incoming = {key: row[key] for key in (
++            "date", "min", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta",
++            "oreb", "dreb", "ast", "stl", "blk", "tov")}
++        self.assertTrue(periods.box_line_matches(row, incoming))
++        self.assertFalse(periods.box_line_matches(row, {**incoming, "ast": 5}))
++        self.assertFalse(periods.box_line_matches(row, {**incoming, "min": 31.0}))
++        self.assertFalse(periods.box_line_matches(row, {**incoming, "date": "2026-12-02"}))
++        # Targeted patch preserves unrelated fields even when incoming differs.
++        old = {"game": "g", "player": "p", "date": "2026-12-01", "min": 32.0,
++               "fgm": 4, "fga": 8, "fg3m": 1, "fg3a": 3, "ftm": 2, "fta": 2,
++               "oreb": 2, "dreb": 3, "ast": 4, "stl": 1, "blk": 1, "tov": 2,
++               "starter": False, "closing": {"marker": 1}, "team": "old"}
++        fresh = {key: old[key] for key in old if key not in {
++            "starter", "closing", "team"}}
++        fresh["quarter"] = copy.deepcopy(row["quarter"])
++        fresh["periodCounts"] = copy.deepcopy(row["periodCounts"])
++        fresh["periodEvidence"] = {
++            "featureVersion": periods.PERIOD_FEATURE_VERSION,
++            "source": periods.PERIOD_SOURCE,
++            "quarter": {"status": "verified"},
++            "periodCounts": {"status": "verified",
++                             "stats": list(periods.PERIOD_COUNTS)},
++        }
++        fresh["team"] = "incoming-ignored"
++        merged = periods.merge_period_patch(old, fresh)
++        self.assertEqual(merged["team"], "old")
++        self.assertEqual(merged["starter"], False)
++        self.assertEqual(merged["closing"], {"marker": 1})
++        self.assertEqual(merged["quarter"], fresh["quarter"])
++        self.assertEqual(merged["periodEvidence"]["quarter"], {"status": "verified"})
++        # Non-period payload leaves the row untouched.
++        self.assertEqual(periods.merge_period_patch(old, {"status": "dnp"}), old)
++        # Legacy rows without evidence metadata keep plain archive replacement semantics.
++        self.assertEqual(periods.merge_archive_row({"a": 1}, {"a": 2}), {"a": 2})
++
++
++if __name__ == "__main__":
++    unittest.main()

@@ -1,0 +1,102 @@
+{
+  "artifact": {
+    "candidateId": "forest_historical_box_score_simulator",
+    "candidateVersion": "part2-task3-forest-weighted-box-lines-1",
+    "files": {
+      "arrays.npz": {
+        "bytes": 9008203,
+        "sha256": "6f8259fff3769069a987f55e4ae4c70807edd5bfa715a205c4780125f7786465"
+      },
+      "artifact_manifest.json": {
+        "bytes": 1124,
+        "sha256": "15dda9e44608c1a31859af9cb7f6833bd92523779e44a8741e073e355ce45a85"
+      },
+      "payload.json": {
+        "bytes": 12807,
+        "sha256": "b56517d661c7709c0fa6289c5ec9aa7e0817234c966e78f47f818887cd988275"
+      }
+    },
+    "fitId": "7127dca90b161d1aa8accb03f3808b14",
+    "manifestSha256": "c814fe8e6eb9a02ae11f4763eb4cb8e6d40df609787bbf8724ede23a10abb09a",
+    "path": "implementation/artifacts/part-2-task-3-forest-weighted-box-scores-20261220-144814/artifacts/fold6",
+    "totalBytes": 9022134,
+    "trainingCutoff": "2026-10-28"
+  },
+  "candidateId": "forest_historical_box_score_simulator",
+  "candidateVersion": "part2-task3-forest-weighted-box-lines-1",
+  "config": {
+    "maxDepth": 12,
+    "maxFeatures": 0.75,
+    "minSamplesLeaf": 25,
+    "nEstimators": 200,
+    "nJobs": 2,
+    "randomState": 20261220
+  },
+  "fitId": "7127dca90b161d1aa8accb03f3808b14",
+  "fitSeconds": 284.119420162,
+  "fitVersion": "part2-task3-forest-fit-cli-1",
+  "trainingCaseCount": 103161,
+  "trainingCutoff": "2026-10-28",
+  "trainingOutcomeCount": 34387,
+  "trainingPartition": {
+    "donorDateCount": 35,
+    "donorDateRange": [
+      "2026-03-17",
+      "2026-10-28"
+    ],
+    "donorLeaf": {
+      "leafEntryCount": 2155396,
+      "nodeCount": 321644,
+      "treeCount": 200,
+      "uniqueLeafCount": 144023
+    },
+    "donorOriginRowCount": 17779,
+    "donorOutcomeCount": 6003,
+    "eligibleDates": 171,
+    "eligibleRowWeightSum": 27507.0,
+    "featurePreprocessing": {
+      "fitOn": "tree_growth_rows_only",
+      "medianImputation": true,
+      "missingFlagColumns": 48,
+      "selectedRawFeatures": 283,
+      "transformedFeatureCount": 331
+    },
+    "growthDateCount": 136,
+    "growthDateRange": [
+      "2025-10-23",
+      "2026-03-16"
+    ],
+    "growthOutcomeCount": 21504,
+    "growthOutcomeWeightSum": 21503.999999999996,
+    "growthRowCount": 62636,
+    "originWeightRule": "each outcome total weight 1 distributed across its eligible origin rows; repeated origins do not multiply weight",
+    "poolInvalidReasons": {},
+    "rejections": {
+      "non_played_outcome": 18621,
+      "not_usable_for_played_modeling": 4125
+    },
+    "responseStandardization": {
+      "fitOn": "tree_growth_rows_only",
+      "means": [
+        22.445037358707012,
+        10.732214700811035,
+        4.085813270323776,
+        2.4751580560699917,
+        0.7836228367073249,
+        0.4543393575579539,
+        1.2829044000255445
+      ],
+      "minimumScale": 1.0,
+      "scales": [
+        10.217626462197751,
+        8.693029929358541,
+        3.3212469490011176,
+        2.554459348594389,
+        1.0,
+        1.0,
+        1.3923750626936442
+      ]
+    },
+    "rule": "earlier_80_percent_of_eligible_training_dates_grow_trees;remaining_20_percent_supply_leaf_donors"
+  }
+}

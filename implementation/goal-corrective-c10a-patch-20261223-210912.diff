@@ -1,0 +1,3850 @@
+--- a/fantasy_projections/calibration.py
++++ b/fantasy_projections/calibration.py
+@@ -4,15 +4,19 @@
+ independently of their component stats, and it cannot extrapolate beyond the
+ simulated support.
+ """
+-from collections import defaultdict
++from collections import Counter, defaultdict
++import copy
+ from dataclasses import dataclass
+-from datetime import date, timedelta
++from datetime import date, datetime, timedelta, timezone
+ import hashlib
++import math
++import sqlite3
+ 
+ import numpy as np
+ 
+-from . import replay_origin
+-from .model import PERIOD_COUNTS, make_profile, samples, score
++from . import grading_evidence, replay_origin, revision_store
++from .model import (PERIOD_COUNTS, VERSION, make_profile, samples, score,
++                    scoring_version)
+ 
+ GRID = np.linspace(0, 1, 21)
+ MIN_TRAIN = 150
+@@ -20,6 +24,33 @@
+ DRAWS = 96
+ SCORE_GRID_QUANTILES = (.50, .75, .85, .90)
+ 
++# C10a — immutable case/target-label contract shared with C10b and downstream
++# calibration consumers.  Versioned metadata lets stale caches/artifacts be
++# rejected or labelled rather than silently reused.
++CASE_LABEL_CONTRACT_VERSION = "c10a-case-label-1"
++TARGET_LABEL_CONTRACT_VERSION = "c10a-target-label-1"
++FIT_METADATA_VERSION = "c10a-fit-metadata-1"
++DEFAULT_MIN_PRIOR_GAMES = 14
++
++LABEL_AUTHORITATIVE = "authoritative"
++LABEL_PROVISIONAL = "provisional"
++LABEL_LEGACY_DIAGNOSTIC = "legacy_diagnostic"
++LABEL_PENDING = "pending"
++LABEL_EXCLUDED_NONAPPEARANCE = "excluded_nonappearance"
++LABEL_UNAVAILABLE = "unavailable"
++
++_LABEL_STATUSES = (
++    LABEL_AUTHORITATIVE, LABEL_PROVISIONAL, LABEL_LEGACY_DIAGNOSTIC,
++    LABEL_PENDING, LABEL_EXCLUDED_NONAPPEARANCE, LABEL_UNAVAILABLE,
++)
++_UNSET = object()
++_LABEL_META_KEYS = frozenset({
++    "_known_from", "_known_until", "known_from", "knownFrom",
++    "known_until", "knownUntil", "_current", "current",
++    "sourceTable", "revisionSource", "revisionId", "revision_id",
++    "bodySha256", "body_sha256", "_sourceTable",
++})
++
+ 
+ def score_thresholds(scores, quantiles=SCORE_GRID_QUANTILES):
+     """League-scaled threshold candidates from strictly earlier outcomes."""
+@@ -46,6 +77,15 @@
+     pit_jitter: float
+     count_trials: dict
+     provenance: dict | None = None
++    label: dict | None = None
++
++
++class CaseList(list):
++    """List of released-compatible cases with separately reported diagnostics."""
++
++    def __init__(self, iterable=(), **attributes):
++        super().__init__(iterable)
++        self.__dict__.update(attributes)
+ 
+ 
+ def seed_for(text):
+@@ -64,18 +104,1385 @@
+     return True
+ 
+ 
++# ---------------------------------------------------------------------------
++# Shared target-label timing, revision and scoring-evidence contract
++
++
++def _strip_label_meta(row):
++    if not isinstance(row, dict):
++        return {}
++    return {key: value for key, value in row.items()
++            if key not in _LABEL_META_KEYS}
++
++
++def _parse_label_timestamp(value):
++    if value is None or (isinstance(value, str) and not value.strip()):
++        return None
++    if isinstance(value, datetime):
++        dt = value
++        if dt.tzinfo is None:
++            dt = dt.replace(tzinfo=timezone.utc)
++        return dt.astimezone(timezone.utc)
++    try:
++        if replay_origin._is_date_only_cutoff(value):
++            resolved = replay_origin.resolve_cutoff(value, label="timestamp")
++            return replay_origin.parse_timestamp(resolved["boundary"])
++        return replay_origin.parse_timestamp(value)
++    except (TypeError, ValueError):
++        return None
++
++
++def _row_availability(row, *, known_from=_UNSET, known_until=_UNSET,
++                      legacy_blank=_UNSET):
++    """Describe when a source revision was actually available.
++
++    Blank legacy ``known_from`` is never backdated to the game date or treated
++    as a recorded observation.  Date-only availability is conservatively the
++    last representable instant of that UTC day and remains diagnostic.
++    """
++    raw_known = (known_from if known_from is not _UNSET else
++                 row.get("_known_from", row.get("known_from",
++                                                 row.get("knownFrom"))))
++    if isinstance(raw_known, datetime):
++        raw_known = raw_known.astimezone(timezone.utc).isoformat()
++    raw_until = (known_until if known_until is not _UNSET else
++                 row.get("_known_until", row.get("known_until",
++                                                 row.get("knownUntil"))))
++    if isinstance(raw_until, datetime):
++        raw_until = raw_until.astimezone(timezone.utc).isoformat()
++    force_blank = legacy_blank is True
++    blank = bool(force_blank or raw_known is None
++                 or (isinstance(raw_known, str) and not raw_known.strip()))
++    known_until_value = None
++    if raw_until is not None and not (
++            isinstance(raw_until, str) and not raw_until.strip()):
++        if replay_origin._is_date_only_cutoff(raw_until):
++            resolved_until = replay_origin.resolve_cutoff(
++                raw_until, label="label known_until")
++            known_until_value = resolved_until["boundary"]
++        else:
++            try:
++                known_until_value = replay_origin.canonical_timestamp(
++                    raw_until, label="label known_until")
++            except (TypeError, ValueError):
++                known_until_value = None
++    result = {
++        "rawKnownFrom": None if blank else str(raw_known),
++        "rawKnownUntil": None if raw_until in (None, "") else str(raw_until),
++        "availableAt": None,
++        "knownFrom": None,
++        "knownUntil": known_until_value,
++        "dateOnly": False,
++        "evidenceQuality": "blank",
++        "authoritative": False,
++        "diagnosticOnly": True,
++        "approximationLabels": ["LEGACY_BLANK_KNOWN_FROM"],
++    }
++    if blank:
++        return result
++    if replay_origin._is_date_only_cutoff(raw_known):
++        resolved = replay_origin.resolve_cutoff(raw_known,
++                                                label="label known_from")
++        result.update({
++            "availableAt": resolved["latestAllowedInputAvailability"],
++            "knownFrom": resolved["latestAllowedInputAvailability"],
++            "dateOnly": True,
++            "evidenceQuality": "date_level_approximation",
++            "approximationLabels": [
++                "DATE_LEVEL_AVAILABILITY_APPROXIMATION",
++                "DIAGNOSTIC_COHORT_ONLY",
++            ],
++        })
++        return result
++    try:
++        canonical = replay_origin.canonical_timestamp(
++            raw_known, label="label known_from")
++    except (TypeError, ValueError):
++        result.update({
++            "evidenceQuality": "invalid",
++            "approximationLabels": ["INVALID_LABEL_KNOWN_FROM"],
++        })
++        return result
++    result.update({
++        "availableAt": canonical,
++        "knownFrom": canonical,
++        "dateOnly": False,
++        "evidenceQuality": "recorded_observation",
++        "authoritative": True,
++        "diagnosticOnly": False,
++        "approximationLabels": [],
++    })
++    return result
++
++
++def _derive_revision_identity(source, game, player, target_date,
++                              known_from_raw, known_until_raw, body_sha):
++    payload = {
++        "source": str(source),
++        "game": str(game),
++        "player": str(player),
++        "targetDate": str(target_date)[:10],
++        "knownFrom": (None if known_from_raw in (None, "")
++                      else str(known_from_raw)),
++        "knownUntil": (None if known_until_raw in (None, "")
++                       else str(known_until_raw)),
++        "bodySha256": str(body_sha),
++    }
++    return f"{source}:{replay_origin.canonical_sha256(payload)}"
++
++
++def _descriptor_from_row(row, *, source=None, record_known_from=_UNSET,
++                         record_known_until=_UNSET, record_legacy_blank=_UNSET,
++                         record_current=None, record_body_sha=None,
++                         record_revision_id=None, default_player=None,
++                         default_game=None, default_date=None):
++    if not isinstance(row, dict):
++        return None
++    body = _strip_label_meta(row)
++    game = str(row.get("game") or row.get("gameId") or default_game or "")
++    player = str(row.get("player") or row.get("playerId")
++                 or default_player or "")
++    target_date = str(row.get("date") or row.get("targetDate")
++                      or default_date or "")[:10]
++    if not game or not player or not target_date:
++        return None
++    availability = _row_availability(
++        row, known_from=record_known_from, known_until=record_known_until,
++        legacy_blank=record_legacy_blank)
++    if record_current is not None:
++        current_value = record_current
++    elif "_current" in row or "current" in row:
++        current_value = row.get("_current", row.get("current"))
++    else:
++        current_value = not bool(
++            row.get("_known_until", row.get("known_until",
++                                           row.get("knownUntil"))))
++    source_table = str(
++        source or row.get("sourceTable") or row.get("revisionSource")
++        or ("appearances" if current_value else "appearance_revisions"))
++    body_sha = (record_body_sha or row.get("bodySha256")
++                or row.get("body_sha256")
++                or replay_origin.canonical_sha256(body))
++    revision_id = (
++        record_revision_id or row.get("revisionId") or row.get("revision_id")
++        or _derive_revision_identity(
++            source_table, game, player, target_date,
++            availability.get("rawKnownFrom"),
++            availability.get("rawKnownUntil"), body_sha))
++    return {
++        "game": game,
++        "player": player,
++        "targetDate": target_date,
++        "source": source_table,
++        "current": bool(current_value),
++        "revisionId": str(revision_id),
++        "bodySha256": str(body_sha),
++        "body": body,
++        "availability": availability,
++        "knownUntil": availability.get("knownUntil"),
++    }
++
++
++def _label_revision_sort_key(descriptor):
++    availability = descriptor.get("availability") or {}
++    available = _parse_label_timestamp(availability.get("availableAt"))
++    if available is None:
++        available = datetime.min.replace(tzinfo=timezone.utc)
++    return (
++        available,
++        1 if descriptor.get("current") else 0,
++        1 if descriptor.get("source") == "appearances" else 0,
++        str(descriptor.get("revisionId") or ""),
++    )
++
++
++def _resolve_revision_descriptors(descriptors, cutoff_meta, target_date):
++    """Resolve the actual outcome revision known by the fit cutoff.
++
++    Later corrections unknown at the cutoff are excluded while a retained
++    earlier revision remains eligible.  A superseded/expired revision with no
++    other eligible version is explicitly unavailable.
++    """
++    descriptors = [item for item in (descriptors or ()) if item]
++    allowed_dt = replay_origin.parse_timestamp(
++        cutoff_meta["latestAllowedInputAvailability"])
++    target_day = str(target_date)[:10]
++    cutoff_date_only = bool(cutoff_meta["dateOnly"])
++    cutoff_latest_day = str(cutoff_meta["latestIncludedDate"])
++    cutoff_boundary_day = str(cutoff_meta["boundaryDate"])
++    eligible_explicit = []
++    eligible_diagnostic = []
++    future_ids = []
++    superseded_ids = []
++    diagnostic_ids = []
++    legacy_excluded = []
++    for descriptor in descriptors:
++        availability = descriptor.get("availability") or {}
++        revision_id = descriptor.get("revisionId")
++        available_dt = _parse_label_timestamp(availability.get("availableAt"))
++        known_until_dt = _parse_label_timestamp(descriptor.get("knownUntil"))
++        if known_until_dt is not None and known_until_dt <= allowed_dt:
++            superseded_ids.append(revision_id)
++            continue
++        if availability.get("authoritative") and available_dt is not None:
++            if available_dt > allowed_dt:
++                future_ids.append(revision_id)
++                continue
++            eligible_explicit.append(descriptor)
++            continue
++        if availability.get("dateOnly") and available_dt is not None:
++            if available_dt > allowed_dt:
++                future_ids.append(revision_id)
++                continue
++            eligible_diagnostic.append(descriptor)
++            diagnostic_ids.append(revision_id)
++            continue
++        if (availability.get("evidenceQuality") in {"blank", "unknown"}
++                or availability.get("rawKnownFrom") in (None, "")):
++            if cutoff_date_only:
++                legacy_eligible = target_day <= cutoff_latest_day
++            else:
++                legacy_eligible = target_day < cutoff_boundary_day
++            if not legacy_eligible:
++                legacy_excluded.append(revision_id)
++                continue
++            eligible_diagnostic.append(descriptor)
++            diagnostic_ids.append(revision_id)
++            continue
++        legacy_excluded.append(revision_id)
++
++    selected = None
++    basis = "none"
++    if eligible_explicit:
++        selected = max(eligible_explicit, key=_label_revision_sort_key)
++        basis = "recorded_observation"
++    elif eligible_diagnostic:
++        selected = max(eligible_diagnostic, key=_label_revision_sort_key)
++        basis = ("date_level_approximation"
++                 if selected["availability"].get("dateOnly")
++                 else "legacy_blank_known_from")
++
++    if selected is not None:
++        status = "resolved"
++    elif superseded_ids and not future_ids:
++        status = "expired_unavailable"
++    elif superseded_ids and future_ids:
++        # A gap between an expired earlier revision and a correction not yet
++        # known at the cutoff is an explicitly unavailable historical revision.
++        status = "expired_unavailable"
++    elif future_ids:
++        status = "future_unknown"
++    elif legacy_excluded:
++        status = "legacy_blank_not_eligible"
++    else:
++        status = "missing_final"
++
++    selected_availability = (selected.get("availability") or {}
++                             if selected is not None else {})
++    resolution = {
++        "status": status,
++        "selectedRevisionId": (selected.get("revisionId")
++                               if selected is not None else None),
++        "selectedRevisionHash": (selected.get("bodySha256")
++                                 if selected is not None else None),
++        "selectedRevisionSource": (selected.get("source")
++                                   if selected is not None else None),
++        "selectionBasis": basis,
++        "labelAvailableAt": (selected_availability.get("availableAt")
++                             if selected is not None else None),
++        "labelKnownUntil": selected.get("knownUntil") if selected else None,
++        "labelAvailabilityQuality": (
++            selected_availability.get("evidenceQuality")
++            if selected is not None else None),
++        "labelAvailabilityAuthoritative": bool(
++            selected_availability.get("authoritative")
++            if selected is not None else False),
++        "labelAvailabilityDateOnly": bool(
++            selected_availability.get("dateOnly")
++            if selected is not None else False),
++        "candidateCount": len(descriptors),
++        "eligibleRevisionIds": sorted({
++            item.get("revisionId") for item in eligible_explicit
++        } | {
++            item.get("revisionId") for item in eligible_diagnostic
++        }),
++        "excludedFutureRevisionIds": sorted(
++            {str(item) for item in future_ids if item is not None}),
++        "excludedSupersededRevisionIds": sorted(
++            {str(item) for item in superseded_ids if item is not None}),
++        "excludedLegacyBlankRevisionIds": sorted(
++            {str(item) for item in legacy_excluded if item is not None}),
++        "diagnosticCandidateRevisionIds": sorted(
++            {str(item) for item in diagnostic_ids if item is not None}),
++        "futureBeyondFitCutoff": bool(future_ids) and selected is None,
++        "laterCorrectionExcluded": bool(future_ids),
++        "preservesEarlierRevision": bool(selected is not None and future_ids),
++        "expiredRevisionUnavailable": status == "expired_unavailable",
++        "missingFinal": status == "missing_final",
++        "legacyBlankNotEligible": status == "legacy_blank_not_eligible",
++        "approximationLabels": (
++            list(selected_availability.get("approximationLabels") or [])
++            if selected is not None else []),
++    }
++    return selected, resolution
++
++
++def _normalize_fit_cutoff(through, fit_information_cutoff=None,
++                          fit_cutoff_source=None):
++    if fit_information_cutoff is None or (
++            isinstance(fit_information_cutoff, str)
++            and not fit_information_cutoff.strip()):
++        raw = through
++        source = fit_cutoff_source or "legacy_through_date_only"
++        explicit = False
++    else:
++        raw = fit_information_cutoff
++        source = fit_cutoff_source or "explicit_fit_information_cutoff"
++        explicit = True
++    resolved = replay_origin.resolve_cutoff(
++        raw, label="fit_information_cutoff")
++    authoritative = bool(explicit and not resolved["dateOnly"])
++    return {
++        "raw": resolved["raw"],
++        "value": resolved["value"],
++        "boundary": resolved["boundary"],
++        "boundaryDate": resolved["boundaryDate"],
++        "semantics": resolved["semantics"],
++        "dateOnly": bool(resolved["dateOnly"]),
++        "latestIncludedDate": resolved["latestIncludedDate"],
++        "latestAllowedInputAvailability": (
++            resolved["latestAllowedInputAvailability"]),
++        "source": source,
++        "explicit": explicit,
++        "authoritativeCutoff": authoritative,
++        "approximationLabels": (
++            [] if authoritative else (
++                ["LEGACY_DATE_ONLY_FIT_CUTOFF"]
++                if resolved["dateOnly"]
++                else ["LEGACY_IMPLICIT_DIAGNOSTIC_CUTOFF"])),
++        "cutoffContractVersion": replay_origin.CUTOFF_CONTRACT_VERSION,
++    }
++
++
++def _normalize_completion_result(raw, *, as_of=None, source=None):
++    base = {
++        "checked": False,
++        "present": False,
++        "verifiedFinal": None,
++        "blocksScoring": False,
++        "reason": None,
++        "finalKnownFrom": None,
++        "finalSource": None,
++        "finalRevision": None,
++        "coverageStatus": None,
++        "playerCoverage": None,
++        "legacy": None,
++        "knownAtCutoff": None,
++        "futureKnown": None,
++        "completionSource": source,
++        "asOf": as_of,
++    }
++    if raw is None:
++        return base
++    if isinstance(raw, bool):
++        base.update({
++            "checked": True, "present": True, "verifiedFinal": bool(raw),
++            "blocksScoring": not bool(raw),
++            "reason": (None if raw else "FINAL_COMPLETION_NOT_VERIFIED"),
++        })
++        return base
++    if isinstance(raw, dict):
++        result = dict(base)
++        result.update(copy.deepcopy(raw))
++        blocks = bool(result.get("blocksScoring"))
++        checked = bool(result.get("checked", True))
++        present = bool(result.get("present", True))
++        verified = result.get("verifiedFinal")
++        legacy = result.get("legacy")
++        if (not blocks and checked and present
++                and verified is False and not legacy):
++            blocks = True
++        result["checked"] = checked
++        result["present"] = present
++        result["blocksScoring"] = blocks
++        if result.get("reason") is None and blocks:
++            result["reason"] = "FINAL_COMPLETION_NOT_VERIFIED"
++        result["completionSource"] = result.get("completionSource") or source
++        result["asOf"] = result.get("asOf") or as_of
++        return result
++    base.update({
++        "checked": False, "reason": "INVALID_COMPLETION_CHECK_RESULT",
++        "completionSource": source,
++    })
++    return base
++
++
++def _compact_label_record(label):
++    if not isinstance(label, dict):
++        return None
++    keys = (
++        "labelContractVersion", "caseId", "gameId", "playerId",
++        "targetDate", "predictionOrigin", "scoringVersion", "modelVersion",
++        "labelStatus", "labelEligibility", "labelAvailableAt",
++        "labelRevisionId", "labelRevisionHash", "labelRevisionSource",
++        "labelValue", "authoritativeFpts", "provisionalFpts", "computedFpts",
++        "authoritative", "diagnosticOnly", "provisional", "pending",
++        "excludedNonappearance", "resultState", "gradeAvailability",
++        "scoringEvidenceStatus", "scoringReason", "reasons",
++        "approximationLabels",
++    )
++    return {key: copy.deepcopy(label.get(key)) for key in keys if key in label}
++
++
++class _TargetLabelResolver:
++    """Resolve actual outcome revisions known at ``fitInformationCutoff``."""
++
++    def __init__(self, label_source, histories, *, cutoff_meta, scoring,
++                 scoring_version_value, model_version, completion_check=None):
++        self.label_source = label_source
++        self.cutoff_meta = cutoff_meta
++        self.scoring = scoring
++        self.scoring_version = scoring_version_value
++        self.model_version = model_version
++        self.completion_check = completion_check
++        self._db = None
++        self._revision_resolver = None
++        self._outcome_store = None
++        self._db_cache = {}
++        self._row_index_cache = None
++        self._row_index_source = None
++        self._history_rows = histories
++        source = label_source
++        if isinstance(source, sqlite3.Connection) or (
++                source is not None and hasattr(source, "execute")
++                and not hasattr(source, "resolve_as_of")
++                and not hasattr(source, "appearance_records")):
++            self._db = source
++            self.source_kind = "database_label_source"
++        elif source is not None and hasattr(source, "resolve_as_of"):
++            self._outcome_store = source
++            self.source_kind = "outcome_revision_store"
++        elif source is not None and hasattr(source, "appearance_records"):
++            if getattr(source, "db", None) is not None:
++                self._db = source.db
++                self.source_kind = "database_label_source"
++            else:
++                self._row_index_source = source
++                self.source_kind = "evidence_index_records"
++        elif source is not None:
++            self._row_index_source = source
++            self.source_kind = "supplied_label_rows"
++        elif source is None and histories is not None:
++            self._row_index_source = histories
++            self.source_kind = "histories_actual_revisions"
++        else:
++            self.source_kind = "missing_label_source"
++
++    # -- source helpers -------------------------------------------------
++    def _db_resolver(self):
++        if self._revision_resolver is None:
++            self._revision_resolver = revision_store.RevisionResolver(
++                self._db, kinds=(revision_store.APPEARANCE,))
++        return self._revision_resolver
++
++    def _build_row_index_from_histories(self):
++        index = defaultdict(list)
++        for pid, rows in (self._history_rows or {}).items():
++            for row in rows or ():
++                if not isinstance(row, dict):
++                    continue
++                descriptor = _descriptor_from_row(
++                    row, default_player=str(pid),
++                    default_game=str(row.get("game")),
++                    default_date=str(row.get("date", ""))[:10])
++                if descriptor is not None:
++                    key = (descriptor["targetDate"], descriptor["game"],
++                           descriptor["player"])
++                    index[key].append(descriptor)
++        return index
++
++    def _build_row_index_from_source(self, source):
++        index = defaultdict(list)
++        if hasattr(source, "appearance_records"):
++            for record in source.appearance_records or ():
++                row = dict(record.get("row") or {})
++                known_from = record.get("knownFrom")
++                if known_from is None:
++                    known_from = record.get("knownFromRaw")
++                if isinstance(known_from, datetime):
++                    known_from = known_from.astimezone(
++                        timezone.utc).isoformat()
++                known_until = record.get("knownUntil")
++                if known_until is None:
++                    known_until = record.get("knownUntilRaw")
++                if isinstance(known_until, datetime):
++                    known_until = known_until.astimezone(
++                        timezone.utc).isoformat()
++                descriptor = _descriptor_from_row(
++                    row, source=record.get("sourceTable"),
++                    record_known_from=(known_from if known_from not in (None, "")
++                                       else _UNSET),
++                    record_known_until=(known_until
++                                        if known_until not in (None, "")
++                                        else _UNSET),
++                    record_current=record.get("current"),
++                    record_body_sha=(record.get("bodySha256")
++                                     or record.get("digest")),
++                    record_revision_id=record.get("revisionId"),
++                    default_player=str(record.get("player", row.get("player", ""))),
++                    default_game=str(record.get("game", row.get("game", ""))),
++                    default_date=str(record.get("date", row.get("date", ""))[:10]))
++                if descriptor is not None:
++                    index[(descriptor["targetDate"], descriptor["game"],
++                           descriptor["player"])].append(descriptor)
++            return index
++        raw_rows = []
++        if isinstance(source, dict):
++            if "appearances" in source or "appearance_revisions" in source:
++                for row in source.get("appearances") or ():
++                    raw_rows.append((row, "appearances",
++                                     bool(row.get("current",
++                                                  row.get("_current", True)))))
++                for row in source.get("appearance_revisions") or ():
++                    raw_rows.append((row, "appearance_revisions", False))
++            elif "rows" in source:
++                raw_rows.extend((row, None, None)
++                                for row in source.get("rows") or ())
++            else:
++                raw_rows.append((source, None, None))
++        elif isinstance(source, (list, tuple)):
++            raw_rows.extend((row, None, None) for row in source)
++        for row, source_table, current in raw_rows:
++            if not isinstance(row, dict):
++                continue
++            descriptor = _descriptor_from_row(
++                row, source=source_table, record_current=current)
++            if descriptor is not None:
++                index[(descriptor["targetDate"], descriptor["game"],
++                       descriptor["player"])].append(descriptor)
++        return index
++
++    def _load_row_index(self):
++        if self._row_index_cache is None:
++            source = self._row_index_source
++            if source is not None:
++                if isinstance(source, dict):
++                    use_source = any(
++                        key in source for key in (
++                            "rows", "appearances", "appearance_revisions",
++                            "game", "player", "gameId", "playerId"))
++                else:
++                    use_source = True
++            else:
++                use_source = False
++            if use_source:
++                self._row_index_cache = self._build_row_index_from_source(
++                    self._row_index_source)
++            else:
++                self._row_index_cache = self._build_row_index_from_histories()
++        return self._row_index_cache
++
++    def _resolve_completion(self, game, player):
++        as_of = self.cutoff_meta["latestAllowedInputAvailability"]
++        if self.completion_check is not None:
++            try:
++                raw = self.completion_check(game, player, as_of)
++            except TypeError:
++                try:
++                    raw = self.completion_check(game, player)
++                except Exception as error:  # pragma: no cover - defensive
++                    raw = {"checked": False,
++                           "reason": f"COMPLETION_CHECK_ERROR:{type(error).__name__}"}
++            except Exception as error:  # pragma: no cover - defensive
++                raw = {"checked": False,
++                       "reason": f"COMPLETION_CHECK_ERROR:{type(error).__name__}"}
++            return _normalize_completion_result(
++                raw, as_of=as_of, source="supplied_completion_check")
++        if self._db is not None:
++            try:
++                from . import final_resolution
++                raw = final_resolution.final_completion_at(
++                    self._db, game, player, as_of)
++                return _normalize_completion_result(
++                    raw, as_of=as_of, source="final_resolution.final_completion_at")
++            except Exception as error:  # pragma: no cover - defensive
++                return _normalize_completion_result(
++                    {"checked": False,
++                     "reason": f"COMPLETION_CHECK_ERROR:{type(error).__name__}"},
++                    as_of=as_of, source="final_resolution.final_completion_at")
++        return _normalize_completion_result(
++            None, as_of=as_of, source="not_available_in_memory_label_source")
++
++    # -- resolution paths ----------------------------------------------
++    def _resolve_from_database(self, game, player, target_date):
++        cache_key = (target_date, game, player)
++        if cache_key in self._db_cache:
++            return self._db_cache[cache_key]
++        from . import final_resolution
++        allowed = self.cutoff_meta["latestAllowedInputAvailability"]
++        resolver = self._db_resolver()
++        resolved = final_resolution.resolve_appearance_at(
++            self._db, [game], player, allowed, resolver=resolver)
++        history_entries = []
++        try:
++            history_entries = resolver.history(
++                revision_store.APPEARANCE, game, player)
++        except Exception:  # pragma: no cover - defensive
++            history_entries = []
++        future_ids = []
++        superseded_ids = []
++        legacy_ids = []
++        allowed_dt = replay_origin.parse_timestamp(allowed)
++        for entry in history_entries:
++            rid = entry.get("revisionId")
++            known_from = _parse_label_timestamp(entry.get("knownFrom"))
++            known_until = _parse_label_timestamp(entry.get("knownUntil"))
++            if known_from is not None and known_from > allowed_dt:
++                future_ids.append(rid)
++            elif known_until is not None and known_until <= allowed_dt:
++                superseded_ids.append(rid)
++            if entry.get("legacyBlank") or not entry.get("knownFrom"):
++                legacy_ids.append(rid)
++        expired_history = list(resolved.get("expiredHistory") or [])
++        expired_ids = [entry.get("bodySha256") or entry.get("knownFrom")
++                       for entry in expired_history
++                       if isinstance(entry, dict)]
++        selected = None
++        resolution = None
++        if resolved.get("status") == "available":
++            selected = _descriptor_from_row(
++                resolved.get("appearance") or {},
++                source=resolved.get("source") or "appearances",
++                record_known_from=(resolved.get("knownFrom")
++                                   if resolved.get("knownFrom") is not None
++                                   else _UNSET),
++                record_known_until=(resolved.get("knownUntil")
++                                    if resolved.get("knownUntil") is not None
++                                    else _UNSET),
++                record_legacy_blank=bool(resolved.get("legacyBlank", False)),
++                record_current=bool(resolved.get("current", False)),
++                record_body_sha=resolved.get("bodySha256"),
++                record_revision_id=resolved.get("revisionId"),
++                default_player=str(player), default_game=str(game),
++                default_date=str(resolved.get("date") or target_date)[:10])
++            if selected is not None:
++                availability = selected["availability"]
++                available_dt = _parse_label_timestamp(
++                    availability.get("availableAt"))
++                allowed_dt = replay_origin.parse_timestamp(allowed)
++                target_day = str(target_date)[:10]
++                legacy_blank_ok = True
++                if availability.get("evidenceQuality") in {"blank", "invalid"}:
++                    if self.cutoff_meta["dateOnly"]:
++                        legacy_blank_ok = (
++                            target_day <= self.cutoff_meta["latestIncludedDate"])
++                    else:
++                        legacy_blank_ok = (
++                            target_day < self.cutoff_meta["boundaryDate"])
++                if (available_dt is not None and available_dt > allowed_dt
++                        and not availability.get("evidenceQuality") == "blank"):
++                    selected = None
++                    future_ids.append(
++                        resolved.get("revisionId")
++                        or resolved.get("bodySha256"))
++                elif not legacy_blank_ok:
++                    selected = None
++                    legacy_ids.append(
++                        resolved.get("revisionId")
++                        or resolved.get("bodySha256"))
++            if selected is not None:
++                availability = selected["availability"]
++                basis = ("recorded_observation"
++                         if availability.get("authoritative")
++                         else ("date_level_approximation"
++                               if availability.get("dateOnly")
++                               else "legacy_blank_known_from"))
++                resolution = {
++                    "status": "resolved",
++                    "selectedRevisionId": selected.get("revisionId"),
++                    "selectedRevisionHash": selected.get("bodySha256"),
++                    "selectedRevisionSource": selected.get("source"),
++                    "selectionBasis": basis,
++                    "labelAvailableAt": availability.get("availableAt"),
++                    "labelKnownUntil": selected.get("knownUntil"),
++                    "labelAvailabilityQuality": availability.get(
++                        "evidenceQuality"),
++                    "labelAvailabilityAuthoritative": bool(
++                        availability.get("authoritative")),
++                    "labelAvailabilityDateOnly": bool(
++                        availability.get("dateOnly")),
++                    "candidateCount": len(history_entries) or 1,
++                    "eligibleRevisionIds": [selected.get("revisionId")],
++                    "excludedFutureRevisionIds": sorted(
++                        {str(item) for item in future_ids if item is not None}),
++                    "excludedSupersededRevisionIds": sorted(
++                        {str(item) for item in superseded_ids
++                         if item is not None}),
++                    "excludedLegacyBlankRevisionIds": sorted(
++                        {str(item) for item in legacy_ids
++                         if item is not None
++                         and item != selected.get("revisionId")}),
++                    "diagnosticCandidateRevisionIds": (
++                        [selected.get("revisionId")]
++                        if not availability.get("authoritative") else []),
++                    "futureBeyondFitCutoff": False,
++                    "laterCorrectionExcluded": bool(future_ids),
++                    "preservesEarlierRevision": bool(future_ids),
++                    "expiredRevisionUnavailable": False,
++                    "missingFinal": False,
++                    "legacyBlankNotEligible": False,
++                    "approximationLabels": list(
++                        availability.get("approximationLabels") or []),
++                }
++        if selected is None:
++            resolution_status = (resolved.get("resolutionStatus")
++                                 or resolved.get("status"))
++            reason = resolved.get("resolutionReason")
++            if resolved.get("status") == "corrupt" or resolution_status == "corrupt":
++                status = "corrupt_unavailable"
++            elif resolved.get("futureUnknown") or reason in {
++                    revision_store.REASON_FIRST_KNOWN_AFTER_CUTOFF}:
++                status = "future_unknown"
++            elif (resolved.get("expired") or expired_ids
++                  or resolution_status == revision_store.STATUS_EXPIRED
++                  or reason == revision_store.REASON_HISTORICAL_REVISION_EXPIRED):
++                status = "expired_unavailable"
++            elif future_ids and not superseded_ids:
++                status = "future_unknown"
++            elif superseded_ids and not future_ids:
++                status = "expired_unavailable"
++            elif legacy_ids:
++                status = "legacy_blank_not_eligible"
++            else:
++                status = "missing_final"
++            resolution = {
++                "status": status,
++                "selectedRevisionId": None,
++                "selectedRevisionHash": None,
++                "selectedRevisionSource": None,
++                "selectionBasis": "none",
++                "labelAvailableAt": None,
++                "labelKnownUntil": None,
++                "labelAvailabilityQuality": None,
++                "labelAvailabilityAuthoritative": False,
++                "labelAvailabilityDateOnly": False,
++                "candidateCount": len(history_entries) or len(expired_history),
++                "eligibleRevisionIds": [],
++                "excludedFutureRevisionIds": sorted(
++                    {str(item) for item in future_ids if item is not None}),
++                "excludedSupersededRevisionIds": sorted(
++                    {str(item) for item in superseded_ids
++                     if item is not None}),
++                "excludedLegacyBlankRevisionIds": sorted(
++                    {str(item) for item in legacy_ids
++                     if item is not None}),
++                "diagnosticCandidateRevisionIds": [],
++                "futureBeyondFitCutoff": status == "future_unknown",
++                "laterCorrectionExcluded": bool(future_ids),
++                "preservesEarlierRevision": False,
++                "expiredRevisionUnavailable": status == "expired_unavailable",
++                "missingFinal": status == "missing_final",
++                "legacyBlankNotEligible": status == "legacy_blank_not_eligible",
++                "reason": reason,
++                "expiredRevisionIds": sorted(
++                    {str(item) for item in expired_ids if item is not None}),
++                "approximationLabels": [],
++            }
++        completion = self._resolve_completion(game, player)
++        result = (selected, resolution, completion)
++        self._db_cache[cache_key] = result
++        return result
++
++    def _resolve_from_outcome_store(self, game, player, target_date):
++        store = self._outcome_store
++        cutoff_input = self.cutoff_meta["value"]
++        try:
++            resolved = store.resolve_as_of(
++                game, player, target_date, cutoff_input,
++                include_diagnostic=True, require_authoritative=False)
++        except TypeError:
++            resolved = store.resolve_as_of(
++                game, player, target_date, cutoff_input)
++        selected = None
++        resolution = None
++        if resolved.get("status") == "resolved" and resolved.get("outcome"):
++            outcome = resolved["outcome"]
++            selected_summary = resolved.get("selectedRevision") or {}
++            outcome_availability = {
++                "availableAt": outcome.get("revisionAvailableAt"),
++                "dateOnly": bool(
++                    (outcome.get("revisionProvenance") or {}).get("dateOnly")),
++                "evidenceQuality": (
++                    (outcome.get("revisionProvenance") or {}).get(
++                        "evidenceQuality")),
++                "authoritative": bool(outcome.get("authoritative")),
++                "diagnosticOnly": bool(outcome.get("diagnosticOnly")),
++                "approximationLabels": list(
++                    outcome.get("approximationLabels") or []),
++                "rawKnownFrom": outcome.get("revisionKnownFrom"),
++                "rawKnownUntil": (selected_summary.get("knownUntil")
++                                  or outcome.get("revisionKnownUntil")),
++                "knownUntil": selected_summary.get("knownUntil"),
++                "knownFrom": outcome.get("revisionAvailableAt"),
++            }
++            selected = {
++                "game": game, "player": player,
++                "targetDate": str(target_date)[:10],
++                "source": outcome.get("revisionSource")
++                or selected_summary.get("source") or "appearance_revisions",
++                "current": bool(selected_summary.get("current", False)),
++                "revisionId": (outcome.get("revisionId")
++                               or selected_summary.get("revisionId")),
++                "bodySha256": (selected_summary.get("bodySha256")
++                               or outcome.get("revisionProvenance", {}).get(
++                                   "bodySha256")),
++                "body": outcome,
++                "availability": outcome_availability,
++                "knownUntil": outcome_availability.get("knownUntil"),
++                "outcomeRecord": True,
++            }
++            basis = ("recorded_observation"
++                     if outcome_availability.get("authoritative")
++                     else ("date_level_approximation"
++                           if outcome_availability.get("dateOnly")
++                           else "legacy_blank_known_from"))
++            resolution = {
++                "status": "resolved",
++                "selectedRevisionId": selected.get("revisionId"),
++                "selectedRevisionHash": selected.get("bodySha256"),
++                "selectedRevisionSource": selected.get("source"),
++                "selectionBasis": basis,
++                "labelAvailableAt": outcome_availability.get("availableAt"),
++                "labelKnownUntil": outcome_availability.get("knownUntil"),
++                "labelAvailabilityQuality": outcome_availability.get(
++                    "evidenceQuality"),
++                "labelAvailabilityAuthoritative": bool(
++                    outcome_availability.get("authoritative")),
++                "labelAvailabilityDateOnly": bool(
++                    outcome_availability.get("dateOnly")),
++                "candidateCount": resolved.get("candidateCount", 0),
++                "eligibleRevisionIds": list(
++                    resolved.get("eligibleRevisionIds") or []),
++                "excludedFutureRevisionIds": list(
++                    resolved.get("excludedFutureRevisionIds") or []),
++                "excludedSupersededRevisionIds": list(
++                    resolved.get("excludedSupersededRevisionIds") or []),
++                "excludedLegacyBlankRevisionIds": list(
++                    resolved.get("excludedNonAuthoritativeRevisionIds") or []),
++                "diagnosticCandidateRevisionIds": list(
++                    resolved.get("diagnosticCandidateRevisionIds") or []),
++                "futureBeyondFitCutoff": False,
++                "laterCorrectionExcluded": bool(
++                    resolved.get("laterCorrectionExcluded")),
++                "preservesEarlierRevision": bool(
++                    resolved.get("laterCorrectionExcluded")),
++                "expiredRevisionUnavailable": False,
++                "missingFinal": False,
++                "legacyBlankNotEligible": False,
++                "approximationLabels": list(
++                    outcome_availability.get("approximationLabels") or []),
++            }
++        else:
++            future_ids = list(resolved.get("excludedFutureRevisionIds") or [])
++            superseded = list(resolved.get("excludedSupersededRevisionIds") or [])
++            if future_ids and not superseded:
++                status = "future_unknown"
++            elif superseded and not future_ids:
++                status = "expired_unavailable"
++            elif resolved.get("laterCorrectionExcluded") and superseded:
++                status = "expired_unavailable"
++            else:
++                status = "missing_final"
++            resolution = {
++                "status": status,
++                "selectedRevisionId": None, "selectedRevisionHash": None,
++                "selectedRevisionSource": None, "selectionBasis": "none",
++                "labelAvailableAt": None, "labelKnownUntil": None,
++                "labelAvailabilityQuality": None,
++                "labelAvailabilityAuthoritative": False,
++                "labelAvailabilityDateOnly": False,
++                "candidateCount": resolved.get("candidateCount", 0),
++                "eligibleRevisionIds": list(
++                    resolved.get("eligibleRevisionIds") or []),
++                "excludedFutureRevisionIds": sorted(future_ids),
++                "excludedSupersededRevisionIds": sorted(superseded),
++                "excludedLegacyBlankRevisionIds": list(
++                    resolved.get("excludedNonAuthoritativeRevisionIds") or []),
++                "diagnosticCandidateRevisionIds": [],
++                "futureBeyondFitCutoff": status == "future_unknown",
++                "laterCorrectionExcluded": bool(future_ids),
++                "preservesEarlierRevision": False,
++                "expiredRevisionUnavailable": status == "expired_unavailable",
++                "missingFinal": status == "missing_final",
++                "legacyBlankNotEligible": False,
++                "reason": resolved.get("status"),
++                "approximationLabels": [],
++            }
++        completion = self._resolve_completion(game, player)
++        return selected, resolution, completion
++
++    def resolve(self, *, case_meta, opportunity=None):
++        target_day = case_meta["targetDate"]
++        game = case_meta["gameId"]
++        player = case_meta["playerId"]
++        preclassified = None
++        if self._db is not None:
++            selected, resolution, completion = self._resolve_from_database(
++                game, player, target_day)
++        elif self._outcome_store is not None:
++            selected, resolution, completion = self._resolve_from_outcome_store(
++                game, player, target_day)
++        else:
++            descriptors = self._load_row_index().get(
++                (str(target_day)[:10], str(game), str(player)), [])
++            selected, resolution = _resolve_revision_descriptors(
++                descriptors, self.cutoff_meta, target_day)
++            if selected is not None and selected.get("outcomeRecord"):
++                preclassified = grading_evidence.ml_outcome_classification(
++                    selected["body"], self.scoring)
++            completion = self._resolve_completion(game, player)
++        label = _build_label_record(
++            case_meta=case_meta, selected=selected,
++            resolution=resolution, cutoff_meta=self.cutoff_meta,
++            scoring=self.scoring,
++            scoring_version_value=self.scoring_version,
++            model_version=self.model_version, completion=completion,
++            preclassified=preclassified, opportunity=opportunity,
++            label_source_kind=self.source_kind)
++        return label
++
++
++def _label_approximation_labels(selected, resolution, cutoff_meta):
++    labels = []
++    if not cutoff_meta.get("authoritativeCutoff"):
++        labels.extend(cutoff_meta.get("approximationLabels") or [])
++    labels.extend(resolution.get("approximationLabels") or [])
++    if selected is not None:
++        labels.extend(selected["availability"].get("approximationLabels") or [])
++    return list(dict.fromkeys(label for label in labels if label))
++
++
++def _build_label_record(*, case_meta, selected, resolution, cutoff_meta,
++                        scoring, scoring_version_value, model_version,
++                        completion, preclassified=None, opportunity=None,
++                        label_source_kind="histories_actual_revisions"):
++    label = {
++        "labelContractVersion": TARGET_LABEL_CONTRACT_VERSION,
++        "caseLabelContractVersion": CASE_LABEL_CONTRACT_VERSION,
++        "caseId": case_meta["caseId"],
++        "gameId": case_meta["gameId"],
++        "playerId": case_meta["playerId"],
++        "targetDate": case_meta["targetDate"],
++        "predictionOrigin": case_meta["predictionOrigin"],
++        "scoringVersion": scoring_version_value,
++        "modelVersion": model_version,
++        "fitInformationCutoff": cutoff_meta["value"],
++        "fitInformationCutoffBoundary": cutoff_meta["boundary"],
++        "fitInformationCutoffDateOnly": bool(cutoff_meta["dateOnly"]),
++        "fitInformationCutoffSemantics": cutoff_meta["semantics"],
++        "fitInformationCutoffSource": cutoff_meta["source"],
++        "fitInformationCutoffAuthoritative": bool(
++            cutoff_meta["authoritativeCutoff"]),
++        "labelAvailableAt": resolution.get("labelAvailableAt"),
++        "labelRevisionId": resolution.get("selectedRevisionId"),
++        "labelRevisionHash": resolution.get("selectedRevisionHash"),
++        "labelRevisionSource": resolution.get("selectedRevisionSource"),
++        "labelKnownUntil": resolution.get("labelKnownUntil"),
++        "labelStatus": LABEL_UNAVAILABLE,
++        "labelEligibility": "unavailable",
++        "labelAuthority": "unavailable",
++        "authoritative": False,
++        "diagnosticOnly": True,
++        "provisional": False,
++        "pending": False,
++        "excludedNonappearance": False,
++        "authoritativeFpts": None,
++        "provisionalFpts": None,
++        "computedFpts": None,
++        "labelValue": None,
++        "resultState": None,
++        "gradeAvailability": None,
++        "gradeStatus": None,
++        "scoringEvidenceStatus": None,
++        "scoringReason": None,
++        "reasons": [],
++        "evidenceFingerprint": None,
++        "evidenceKey": None,
++        "evidence": None,
++        "boxCountEvidence": None,
++        "minutes": None,
++        "minutesEvidence": None,
++        "verifiedPlayed": False,
++        "verifiedDnp": False,
++        "disciplineRequired": False,
++        "disciplineVerified": None,
++        "requiredInputs": [],
++        "missingInputs": [],
++        "invalidInputs": [],
++        "postedTotalEvidence": None,
++        "completionCheck": completion,
++        "revisionResolution": resolution,
++        "labelSourceKind": label_source_kind,
++        "opportunitySource": (
++            opportunity.get("opportunitySource") if opportunity else None),
++        "opportunityFixedPregame": bool(
++            opportunity.get("fixedPregame") if opportunity else False),
++        "opportunityDiagnosticOnly": bool(
++            opportunity.get("diagnosticOnly") if opportunity else True),
++        "opportunityAuthoritative": bool(
++            opportunity.get("authoritative") if opportunity else False),
++        "opportunityApproximationLabels": list(
++            (opportunity or {}).get("approximationLabels") or []),
++        "approximationLabels": _label_approximation_labels(
++            selected, resolution, cutoff_meta),
++        "note": None,
++    }
++    if selected is None:
++        status = resolution.get("status")
++        if status == "future_unknown":
++            label.update({
++                "labelStatus": LABEL_UNAVAILABLE,
++                "labelEligibility": "future_after_fit_cutoff",
++                "labelAuthority": "unavailable_future",
++                "pending": False,
++                "diagnosticOnly": True,
++                "reasons": ["LABEL_KNOWN_AFTER_FIT_CUTOFF"],
++                "scoringReason": "LABEL_KNOWN_AFTER_FIT_CUTOFF",
++                "note": ("Actual outcome revision was not known by "
++                         "fitInformationCutoff; no label was backdated."),
++            })
++        elif status == "expired_unavailable":
++            label.update({
++                "labelStatus": LABEL_UNAVAILABLE,
++                "labelEligibility": "unavailable_expired_revision",
++                "labelAuthority": "unavailable_expired",
++                "pending": False,
++                "diagnosticOnly": True,
++                "reasons": ["LABEL_REVISION_EXPIRED_UNAVAILABLE"],
++                "scoringReason": "LABEL_REVISION_EXPIRED_UNAVAILABLE",
++                "note": ("Earlier actual outcome revision expired/superseded "
++                         "with no eligible version known at fit cutoff."),
++            })
++        elif status == "legacy_blank_not_eligible":
++            label.update({
++                "labelStatus": LABEL_UNAVAILABLE,
++                "labelEligibility": "unavailable_legacy_blank",
++                "labelAuthority": "unavailable_legacy",
++                "pending": False,
++                "diagnosticOnly": True,
++                "reasons": ["LEGACY_BLANK_KNOWN_FROM_NOT_ELIGIBLE_AT_CUTOFF"],
++                "scoringReason": "LEGACY_BLANK_KNOWN_FROM_NOT_ELIGIBLE_AT_CUTOFF",
++                "note": ("Legacy blank known_from cannot be conservatively "
++                         "placed before a same-day exact cutoff."),
++            })
++        elif status == "corrupt_unavailable":
++            label.update({
++                "labelStatus": LABEL_UNAVAILABLE,
++                "labelEligibility": "unavailable_corrupt",
++                "labelAuthority": "unavailable_corrupt",
++                "reasons": [resolution.get("reason")
++                            or "FINAL_BODY_DECODE_FAILED"],
++                "scoringReason": (resolution.get("reason")
++                                  or "FINAL_BODY_DECODE_FAILED"),
++            })
++        else:
++            label.update({
++                "labelStatus": LABEL_PENDING,
++                "labelEligibility": "pending_missing_final",
++                "labelAuthority": "pending",
++                "pending": True,
++                "diagnosticOnly": True,
++                "reasons": ["MISSING_FINAL"],
++                "scoringReason": "MISSING_FINAL",
++                "note": "No actual final revision known by fit cutoff.",
++            })
++        return label
++
++    body = selected.get("body") or {}
++    source = (selected.get("source")
++              or body.get("statusSource") or body.get("boxSource")
++              or "appearance")
++    if preclassified is not None:
++        classification = preclassified
++    else:
++        availability = selected["availability"]
++        known_for_classifier = (
++            availability.get("availableAt")
++            if availability.get("evidenceQuality") not in {"blank", "invalid"}
++            and availability.get("availableAt") else None)
++        # Keep explicit/date-only conservative availability; blank stays None.
++        if availability.get("evidenceQuality") in {"blank", "invalid"}:
++            known_for_classifier = None
++        classification = grading_evidence.classify(
++            body, scoring_weights=scoring, source=source,
++            known_from=known_for_classifier,
++            known_until=selected.get("knownUntil"))
++    summary = grading_evidence.evidence_summary(classification)
++    label.update({
++        "resultState": summary.get("resultState"),
++        "gradeAvailability": summary.get("gradeAvailability"),
++        "gradeStatus": summary.get("gradeStatus"),
++        "scoringEvidenceStatus": summary.get("scoringEvidenceStatus"),
++        "scoringReason": summary.get("scoringReason"),
++        "reasons": list(summary.get("reasons") or []),
++        "evidenceFingerprint": summary.get("evidenceFingerprint"),
++        "evidenceKey": summary.get("evidenceKey"),
++        "evidence": summary,
++        "boxCountEvidence": copy.deepcopy(
++            classification.get("countEvidence") or {}),
++        "minutes": summary.get("minutes"),
++        "minutesEvidence": summary.get("minutesEvidence"),
++        "verifiedPlayed": bool(summary.get("verifiedPlayed")),
++        "verifiedDnp": bool(summary.get("verifiedDnp")),
++        "disciplineRequired": bool(summary.get("disciplineRequired")),
++        "disciplineVerified": summary.get("disciplineVerified"),
++        "requiredInputs": list(summary.get("requiredInputs") or []),
++        "missingInputs": list(summary.get("missingInputs") or []),
++        "invalidInputs": list(summary.get("invalidInputs") or []),
++        "postedTotalEvidence": copy.deepcopy(
++            summary.get("postedTotalEvidence")),
++        "authoritativeFpts": summary.get("authoritativeFpts"),
++        "provisionalFpts": summary.get("provisionalFpts"),
++        "computedFpts": summary.get("computedFpts"),
++    })
++    availability = selected["availability"]
++    availability_authoritative = bool(availability.get("authoritative"))
++    result_state = classification.get("resultState")
++    scoring_status = (classification.get("scoring") or {}).get("status")
++    grade = classification.get("grade") or {}
++    completion_blocked = bool((completion or {}).get("blocksScoring"))
++    authoritative_played = grading_evidence.is_authoritative_played(
++        classification)
++    provisional_played = grading_evidence.is_provisional_played(classification)
++    approximation_labels = list(label["approximationLabels"])
++
++    if completion_blocked:
++        reason = ((completion or {}).get("reason")
++                  or "FINAL_COMPLETION_PENDING")
++        label.update({
++            "labelStatus": LABEL_PENDING,
++            "labelEligibility": "pending_final_completion",
++            "labelAuthority": "pending",
++            "pending": True,
++            "diagnosticOnly": True,
++            "reasons": list(dict.fromkeys([reason] + label["reasons"])),
++            "scoringReason": reason,
++            "note": ("Verified final completion is pending/unavailable at "
++                     "fit cutoff; outcome remains pending."),
++        })
++    elif result_state == "verified_dnp":
++        label.update({
++            "labelStatus": LABEL_EXCLUDED_NONAPPEARANCE,
++            "labelEligibility": "excluded_nonappearance",
++            "labelAuthority": "excluded",
++            "excludedNonappearance": True,
++            "pending": False,
++            "diagnosticOnly": False,
++            "authoritative": False,
++            "provisional": False,
++            "labelValue": None,
++            "note": "Documented DNP/nonappearance is excluded from scoring labels.",
++        })
++    elif result_state in {"unknown_incomplete", "missing_final"}:
++        reason = (label["scoringReason"] or (label["reasons"][0]
++                                             if label["reasons"] else None)
++                  or "OUTCOME_PENDING_INCOMPLETE")
++        label.update({
++            "labelStatus": LABEL_PENDING,
++            "labelEligibility": "pending_unknown_incomplete",
++            "labelAuthority": "pending",
++            "pending": True,
++            "diagnosticOnly": True,
++            "reasons": list(dict.fromkeys([reason] + label["reasons"])),
++            "scoringReason": reason,
++            "note": "Unavailable/partial outcome evidence remains pending.",
++        })
++    elif result_state == "corrupt_contradictory":
++        reason = (label["scoringReason"] or (label["reasons"][0]
++                                             if label["reasons"] else None)
++                  or "OUTCOME_CORRUPT_CONTRADICTORY")
++        label.update({
++            "labelStatus": LABEL_UNAVAILABLE,
++            "labelEligibility": "unavailable_corrupt_contradictory",
++            "labelAuthority": "unavailable_corrupt",
++            "pending": False,
++            "diagnosticOnly": True,
++            "reasons": list(dict.fromkeys([reason] + label["reasons"])),
++            "scoringReason": reason,
++        })
++    elif result_state == "verified_played":
++        if provisional_played or scoring_status == (
++                "provisional_unverified_discipline"):
++            approximation_labels.append(
++                "PROVISIONAL_UNVERIFIED_DISCIPLINE_SCORING")
++            label.update({
++                "labelStatus": LABEL_PROVISIONAL,
++                "labelEligibility": "provisional_diagnostic",
++                "labelAuthority": "provisional_diagnostic_only",
++                "provisional": True,
++                "authoritative": False,
++                "diagnosticOnly": True,
++                "pending": False,
++                "labelValue": None,
++                "note": ("Verified played outcome but required discipline "
++                         "evidence is unverified; kept in the separately "
++                         "reported provisional diagnostic set."),
++            })
++        elif authoritative_played:
++            value = summary.get("authoritativeFpts")
++            if value is None or not math.isfinite(float(value)):
++                label.update({
++                    "labelStatus": LABEL_UNAVAILABLE,
++                    "labelEligibility": "unavailable_scoring_evidence",
++                    "labelAuthority": "unavailable",
++                    "diagnosticOnly": True,
++                    "reasons": ["AUTHORITATIVE_FPTS_UNAVAILABLE"],
++                    "scoringReason": "AUTHORITATIVE_FPTS_UNAVAILABLE",
++                })
++            elif availability_authoritative:
++                label.update({
++                    "labelStatus": LABEL_AUTHORITATIVE,
++                    "labelEligibility": "authoritative",
++                    "labelAuthority": "authoritative",
++                    "authoritative": True,
++                    "diagnosticOnly": False,
++                    "labelValue": float(value),
++                    "note": ("Verified played outcome with complete scoring "
++                             "evidence and recorded revision availability at "
++                             "or before fitInformationCutoff."),
++                })
++            else:
++                approximation_labels.append("LEGACY_DIAGNOSTIC_TARGET_LABEL")
++                label.update({
++                    "labelStatus": LABEL_LEGACY_DIAGNOSTIC,
++                    "labelEligibility": "legacy_diagnostic",
++                    "labelAuthority": "legacy_diagnostic_only",
++                    "authoritative": False,
++                    "diagnosticOnly": True,
++                    "labelValue": float(value),
++                    "note": ("Released-compatible legacy/diagnostic label: "
++                             "revision availability is blank or date-only; "
++                             "never counted as authoritative."),
++                })
++        else:
++            reason = (label["scoringReason"]
++                      or (label["reasons"][0] if label["reasons"] else None)
++                      or "SCORING_EVIDENCE_UNAVAILABLE")
++            label.update({
++                "labelStatus": LABEL_UNAVAILABLE,
++                "labelEligibility": "unavailable_scoring_evidence",
++                "labelAuthority": "unavailable_scoring",
++                "diagnosticOnly": True,
++                "reasons": list(dict.fromkeys([reason] + label["reasons"])),
++                "scoringReason": reason,
++            })
++    else:
++        label.update({
++            "labelStatus": LABEL_UNAVAILABLE,
++            "labelEligibility": "unavailable_no_result_state",
++            "labelAuthority": "unavailable",
++            "diagnosticOnly": True,
++        })
++    label["approximationLabels"] = list(dict.fromkeys(
++        label for label in approximation_labels if label))
++    return label
++
++
++# ---------------------------------------------------------------------------
++# Revision-aware active-row slicing for pregame inputs
++
++
++def _active_revision_rows(rows, *, origin_dt=None, before_day=None,
++                          min_minutes_positive=False):
++    stats = {
++        "receivedRows": 0,
++        "futureDatedRowsExcluded": 0,
++        "futureKnownRowsExcluded": 0,
++        "legacyBlankRowsSelected": 0,
++        "revisionRowsSelected": 0,
++    }
++    grouped = defaultdict(list)
++    for row in rows or ():
++        if not isinstance(row, dict):
++            continue
++        stats["receivedRows"] += 1
++        day_text = str(row.get("date", ""))[:10]
++        if before_day is not None and day_text >= str(before_day)[:10]:
++            stats["futureDatedRowsExcluded"] += 1
++            continue
++        if origin_dt is not None and not _row_known(row, origin_dt):
++            stats["futureKnownRowsExcluded"] += 1
++            continue
++        key = (str(row.get("player", "")), str(row.get("game", "")),
++               day_text)
++        grouped[key].append(row)
++    selected = []
++    for items in grouped.values():
++        def rank(item):
++            known = replay_origin._optional_timestamp(
++                item.get("_known_from", item.get("known_from",
++                                                 item.get("knownFrom"))))
++            if known is None:
++                known = datetime.min.replace(tzinfo=timezone.utc)
++            current = 1 if item.get("_current", item.get("current", False)) else 0
++            return (known, current)
++        chosen = max(items, key=rank)
++        if min_minutes_positive:
++            try:
++                if float(chosen.get("min", chosen.get("minutes", 0)) or 0) <= 0:
++                    continue
++            except (TypeError, ValueError):
++                continue
++        selected.append(chosen)
++        if chosen.get("_known_from", chosen.get("known_from",
++                                                chosen.get("knownFrom"))) in (None, ""):
++            stats["legacyBlankRowsSelected"] += 1
++        else:
++            stats["revisionRowsSelected"] += 1
++    selected.sort(key=lambda row: (str(row.get("date", ""))[:10],
++                                   str(row.get("game", "")),
++                                   str(row.get("player", ""))))
++    return selected, stats
++
++
++def _active_team_rows(rows, *, origin_dt=None, before_day=None):
++    grouped = defaultdict(list)
++    for row in rows or ():
++        if not isinstance(row, dict):
++            continue
++        day_text = str(row.get("date", ""))[:10]
++        if before_day is not None and day_text >= str(before_day)[:10]:
++            continue
++        if origin_dt is not None and not _row_known(row, origin_dt):
++            continue
++        key = (str(row.get("game", "")), str(row.get("team", "")), day_text)
++        grouped[key].append(row)
++    selected = []
++    for items in grouped.values():
++        def rank(item):
++            known = replay_origin._optional_timestamp(
++                item.get("_known_from", item.get("known_from",
++                                                 item.get("knownFrom"))))
++            if known is None:
++                known = datetime.min.replace(tzinfo=timezone.utc)
++            current = 1 if item.get("_current", item.get("current", False)) else 0
++            return (known, current)
++        selected.append(max(items, key=rank))
++    selected.sort(key=lambda row: (str(row.get("date", ""))[:10],
++                                   str(row.get("game", "")),
++                                   str(row.get("team", ""))))
++    return selected
++
++
+ def _team_rows_at(team_history, day_text, origin_dt=None):
+     by_team = getattr(team_history, "by_team", None)
+     if not by_team:
+         return team_history
+-    rows = []
++    all_rows = []
+     for items in by_team.values():
+-        for item in items:
+-            if str(item.get("date", ""))[:10] >= day_text:
+-                continue
+-            if origin_dt is not None and not _row_known(item, origin_dt):
+-                continue
+-            rows.append(item)
++        all_rows.extend(items)
++    rows = _active_team_rows(
++        all_rows, origin_dt=origin_dt, before_day=day_text)
+     from .context import TeamHistory
+     return TeamHistory(rows)
+ 
+@@ -97,21 +1504,19 @@
+     origin_dt = replay_origin.parse_timestamp(block_origin)
+     prefix_histories = {}
+     for pid, rows in histories.items():
+-        kept = [row for row in rows
+-                if str(row.get("date", ""))[:10] < block_day.isoformat()
+-                and _row_known(row, origin_dt)]
++        kept, _ = _active_revision_rows(
++            rows, origin_dt=origin_dt, before_day=block_day.isoformat())
+         if kept:
+             prefix_histories[str(pid)] = kept
+     prefix_team_rows = []
+     by_team = getattr(team_history, "by_team", None)
+     if by_team:
++        all_team_rows = []
+         for items in by_team.values():
+-            for row in items:
+-                if str(row.get("date", ""))[:10] >= block_day.isoformat():
+-                    continue
+-                if not _row_known(row, origin_dt):
+-                    continue
+-                prefix_team_rows.append(row)
++            all_team_rows.extend(items)
++        prefix_team_rows = _active_team_rows(
++            all_team_rows, origin_dt=origin_dt,
++            before_day=block_day.isoformat())
+     from .context import TeamHistory
+     prefix_team_history = TeamHistory(prefix_team_rows)
+     prefix_pace = {}
+@@ -138,6 +1543,7 @@
+             "strictProspective": False,
+             "retrospective": True,
+             "approximationLabels": ["RETROSPECTIVE_BLOCK_START_PREFIX_FIT"],
++            "contractVersion": CASE_LABEL_CONTRACT_VERSION,
+         },
+         "unavailable": [],
+     }
+@@ -170,75 +1576,572 @@
+     return result
+ 
+ 
+-def replay_cases(histories, team_history, scoring, through, max_cases=720, focus=None,
+-                 count_stats=None, *, origin=None, point_in_time=True,
+-                 matchup_by_case=None, production=True, block_days=30,
+-                 role_events=None, pace_by_game=None, model_cache=None):
+-    """Spread the sample over dates and players; each profile contains earlier games only.
++# ---------------------------------------------------------------------------
++# Case enumeration, opportunity normalization and report
+ 
+-    By default each target game is replayed at its chronological target-date
+-    origin (12:00 UTC): prior rows are filtered by appearance ``known_from``
+-    when present, so a later correction/revision cannot change an earlier
+-    case.  Legacy rows without ``known_from`` remain governed by the strict
+-    date cutoff.  Passing an explicit ``origin`` applies that single origin to
+-    every case (for bounded fixtures); production chronological replay should
+-    leave it unset.
+ 
+-    When ``production`` is true (the default), each case uses the same
+-    context as the deployment path: origin-known matchup context, a role-HMM
+-    fitted only from rows known strictly before the date block (passing a
+-    shared model cache avoids refitting the same block), and the pregame
+-    closing probability with closing-aware sampling.  Missing/degenerate
+-    prefix fits are left absent and labelled rather than substituted from
+-    later rows.
++def _representative_rank(row):
++    known = replay_origin._optional_timestamp(
++        row.get("_known_from", row.get("known_from", row.get("knownFrom"))))
++    if known is None:
++        known = datetime.min.replace(tzinfo=timezone.utc)
++    try:
++        minutes = float(row.get("min", 0) or 0)
++    except (TypeError, ValueError):
++        minutes = 0.0
++    return (known, 0 if str(row.get("status", "played")).casefold() == "played"
++            else 1, -minutes, str(row.get("game", "")))
++
++
++def _normalize_opportunity(opportunity, *, default_origin=None):
++    if not isinstance(opportunity, dict):
++        return None, "OPPORTUNITY_NOT_A_MAPPING"
++    base_row = {}
++    if isinstance(opportunity.get("row"), dict):
++        base_row.update(opportunity["row"])
++    if isinstance(opportunity.get("contextRow"), dict):
++        base_row.update(opportunity["contextRow"])
++    game = str(opportunity.get("gameId") or opportunity.get("game")
++               or base_row.get("game") or base_row.get("gameId") or "")
++    player = str(opportunity.get("playerId") or opportunity.get("player")
++                 or opportunity.get("pid") or base_row.get("player") or "")
++    target_day = str(opportunity.get("targetDate")
++                     or opportunity.get("date") or base_row.get("date")
++                     or "")[:10]
++    if not game or not player or not target_day:
++        return None, "OPPORTUNITY_MISSING_IDENTITY"
++    origin_raw = (opportunity.get("predictionOrigin")
++                  or opportunity.get("origin") or default_origin)
++    if origin_raw in (None, ""):
++        origin_raw = replay_origin.origin_for_day(target_day)
++    try:
++        origin_iso = replay_origin.iso_timestamp(origin_raw)
++    except (TypeError, ValueError):
++        return None, "OPPORTUNITY_INVALID_PREDICTION_ORIGIN"
++    context_row = dict(base_row)
++    context_row.update({
++        "game": game, "player": player, "date": target_day,
++    })
++    for key in ("team", "opponent", "home", "away", "tipoff"):
++        value = opportunity.get(key)
++        if value is None and key in base_row:
++            value = base_row.get(key)
++        if value is not None:
++            context_row[key] = value
++            context_row.setdefault(key, value)
++    opportunity_source = str(
++        opportunity.get("opportunitySource")
++        or "pregame_opportunity")
++    fixed_pregame = bool(opportunity.get("fixedPregame", True))
++    diagnostic_only = bool(opportunity.get(
++        "diagnosticOnly", opportunity_source == "legacy_outcome_row_retrospective"))
++    authoritative = bool(opportunity.get(
++        "authoritative", not diagnostic_only))
++    approximation_labels = list(opportunity.get("approximationLabels") or [])
++    if opportunity_source == "legacy_outcome_row_retrospective":
++        for label in ("OPPORTUNITY_FROM_LEGACY_OUTCOME_ROW_RETROSPECTIVE",
++                      "DIAGNOSTIC_COHORT_ONLY"):
++            if label not in approximation_labels:
++                approximation_labels.append(label)
++    normalized = {
++        "caseId": opportunity.get("caseId") or replay_origin.case_id(
++            origin_iso, target_day, player, game),
++        "gameId": game,
++        "playerId": player,
++        "targetDate": target_day,
++        "predictionOrigin": origin_iso,
++        "team": context_row.get("team"),
++        "opponent": context_row.get("opponent"),
++        "home": context_row.get("home"),
++        "away": context_row.get("away"),
++        "tipoff": opportunity.get("tipoff") or context_row.get("tipoff"),
++        "opportunitySource": opportunity_source,
++        "opportunityEvidence": copy.deepcopy(
++            opportunity.get("opportunityEvidence")),
++        "fixedPregame": fixed_pregame,
++        "authoritative": authoritative,
++        "diagnosticOnly": diagnostic_only,
++        "approximationLabels": list(dict.fromkeys(approximation_labels)),
++        "contextRow": context_row,
++        "raw": copy.deepcopy(opportunity),
++    }
++    return normalized, None
++
++
++def _legacy_row_opportunity(pid, row):
++    day = str(row.get("date", ""))[:10]
++    game = str(row.get("game", ""))
++    origin = replay_origin.origin_for_day(day)
++    context_row = dict(row)
++    context_row.setdefault("player", str(pid))
++    context_row.setdefault("game", game)
++    context_row.setdefault("date", day)
++    opportunity = {
++        "caseId": replay_origin.case_id(origin, day, str(pid), game),
++        "gameId": game,
++        "playerId": str(pid),
++        "targetDate": day,
++        "predictionOrigin": origin,
++        "team": context_row.get("team"),
++        "opponent": context_row.get("opponent"),
++        "home": context_row.get("home"),
++        "away": context_row.get("away"),
++        "tipoff": context_row.get("tipoff"),
++        "opportunitySource": "legacy_outcome_row_retrospective",
++        "opportunityEvidence": {
++            "source": "legacy_target_outcome_row",
++            "retrospective": True,
++            "note": ("C10a compatibility fallback for direct callers without "
++                     "C10b pregame opportunities; actual team/opponent may "
++                     "include postgame context and is diagnostic only."),
++        },
++        "fixedPregame": False,
++        "authoritative": False,
++        "diagnosticOnly": True,
++        "approximationLabels": [
++            "OPPORTUNITY_FROM_LEGACY_OUTCOME_ROW_RETROSPECTIVE",
++            "DIAGNOSTIC_COHORT_ONLY",
++        ],
++        "contextRow": context_row,
++    }
++    return opportunity
++
++
++def _history_source_counts(histories, cutoff_meta):
++    counts = Counter()
++    players = set()
++    keys = set()
++    allowed_dt = replay_origin.parse_timestamp(
++        cutoff_meta["latestAllowedInputAvailability"])
++    for pid, rows in (histories or {}).items():
++        players.add(str(pid))
++        for row in rows or ():
++            if not isinstance(row, dict):
++                continue
++            counts["rows"] += 1
++            availability = _row_availability(row)
++            quality = availability["evidenceQuality"]
++            if quality == "recorded_observation":
++                counts["rowsWithExplicitTimestamp"] += 1
++                if replay_origin.parse_timestamp(
++                        availability["availableAt"]) > allowed_dt:
++                    counts["rowsKnownAfterFitCutoff"] += 1
++                else:
++                    counts["rowsKnownAtOrBeforeFitCutoff"] += 1
++            elif quality == "date_level_approximation":
++                counts["rowsWithDateOnlyTimestamp"] += 1
++            elif quality == "blank":
++                counts["rowsWithBlankTimestamp"] += 1
++            else:
++                counts["rowsWithInvalidTimestamp"] += 1
++            try:
++                minutes = float(row.get("min", row.get("minutes", 0)) or 0)
++            except (TypeError, ValueError):
++                minutes = 0.0
++            if minutes > 0:
++                counts["rowsPlayed"] += 1
++            else:
++                counts["rowsNonPlayed"] += 1
++            day = str(row.get("date", ""))[:10]
++            game = str(row.get("game", ""))
++            player = str(row.get("player", pid))
++            if game and day and player:
++                keys.add((player, game, day))
++    result = dict(counts)
++    result["players"] = len(players)
++    result["uniqueGamePlayerDateKeys"] = len(keys)
++    result["scoringVersions"] = {}
++    result["opportunitySourceCounts"] = {}
++    result["labelRevisionSourceCounts"] = {}
++    result["labelRevisionResolutionStatusCounts"] = {}
++    return result
++
++
++def _empty_report(cutoff_meta, scoring_version_value, model_version,
++                  source_kind):
++    counts = {status: 0 for status in _LABEL_STATUSES}
++    counts.update({
++        "authoritative": 0,
++        "provisional": 0,
++        "legacyDiagnostic": 0,
++        "pending": 0,
++        "excludedNonappearance": 0,
++        "unavailable": 0,
++        "futureAfterFitCutoff": 0,
++        "expiredRevisionUnavailable": 0,
++        "legacyBlankNotEligible": 0,
++        "corruptUnavailable": 0,
++        "missingFinal": 0,
++        "candidateOpportunities": 0,
++        "possibleDates": 0,
++        "selectedCandidates": 0,
++        "inputEligibleCandidates": 0,
++        "priorInsufficient": 0,
++        "profileUnavailable": 0,
++        "authoritativeCases": 0,
++        "legacyDiagnosticCases": 0,
++        "provisionalCases": 0,
++        "casesReturned": 0,
++    })
++    return {
++        "contractVersion": CASE_LABEL_CONTRACT_VERSION,
++        "targetLabelContractVersion": TARGET_LABEL_CONTRACT_VERSION,
++        "fitInformationCutoff": copy.deepcopy(cutoff_meta),
++        "scoringVersion": scoring_version_value,
++        "modelVersion": model_version,
++        "labelSourceKind": source_kind,
++        "cases": [],
++        "authoritativeCases": [],
++        "legacyDiagnosticCases": [],
++        "provisionalCases": [],
++        "provisionalLabels": [],
++        "pendingLabels": [],
++        "excludedLabels": [],
++        "unavailableLabels": [],
++        "counts": counts,
++        "labelCounts": counts,
++        "labelStatusCounts": {status: 0 for status in _LABEL_STATUSES},
++        "labelEligibilityCounts": {},
++        "sourceCounts": {},
++        "originEvidenceCounts": {},
++        "provenance": {
++            "caseLabelContractVersion": CASE_LABEL_CONTRACT_VERSION,
++            "targetLabelContractVersion": TARGET_LABEL_CONTRACT_VERSION,
++            "fitInformationCutoff": copy.deepcopy(cutoff_meta),
++            "scoringVersion": scoring_version_value,
++            "modelVersion": model_version,
++            "labelSourceKind": source_kind,
++        },
++    }
++
++
++def _bump_label_counts(report, label):
++    counts = report["counts"]
++    status = label.get("labelStatus") or LABEL_UNAVAILABLE
++    eligibility = label.get("labelEligibility") or "unavailable"
++    counts[status] = counts.get(status, 0) + 1
++    status_aliases = {
++        LABEL_AUTHORITATIVE: "authoritative",
++        LABEL_PROVISIONAL: "provisional",
++        LABEL_LEGACY_DIAGNOSTIC: "legacyDiagnostic",
++        LABEL_PENDING: "pending",
++        LABEL_EXCLUDED_NONAPPEARANCE: "excludedNonappearance",
++        LABEL_UNAVAILABLE: "unavailable",
++    }
++    alias = status_aliases.get(status)
++    if alias and alias != status:
++        counts[alias] = counts.get(alias, 0) + 1
++    report["labelStatusCounts"][status] = (
++        report["labelStatusCounts"].get(status, 0) + 1)
++    report["labelEligibilityCounts"][eligibility] = (
++        report["labelEligibilityCounts"].get(eligibility, 0) + 1)
++    if eligibility == "future_after_fit_cutoff":
++        counts["futureAfterFitCutoff"] += 1
++    if eligibility == "unavailable_expired_revision":
++        counts["expiredRevisionUnavailable"] += 1
++    if eligibility == "unavailable_legacy_blank":
++        counts["legacyBlankNotEligible"] += 1
++    if eligibility == "unavailable_corrupt" or (
++            eligibility == "unavailable_corrupt_contradictory"):
++        counts["corruptUnavailable"] += 1
++    if eligibility == "pending_missing_final":
++        counts["missingFinal"] += 1
++    source_counts = report["sourceCounts"]
++    resolution = label.get("revisionResolution") or {}
++    res_status = resolution.get("status") or "unknown"
++    label_res = source_counts.setdefault(
++        "labelRevisionResolutionStatusCounts", {})
++    label_res[res_status] = label_res.get(res_status, 0) + 1
++    rev_source = (resolution.get("selectedRevisionSource")
++                  or label.get("labelRevisionSource") or "none")
++    src_counts = source_counts.setdefault("labelRevisionSourceCounts", {})
++    src_counts[rev_source] = src_counts.get(rev_source, 0) + 1
++    opp_source = label.get("opportunitySource") or "none"
++    opp_counts = source_counts.setdefault("opportunitySourceCounts", {})
++    opp_counts[opp_source] = opp_counts.get(opp_source, 0) + 1
++    if label.get("opportunityFixedPregame"):
++        source_counts["opportunityFixedPregameCount"] = (
++            source_counts.get("opportunityFixedPregameCount", 0) + 1)
++    if label.get("opportunityDiagnosticOnly"):
++        source_counts["opportunityDiagnosticOnlyCount"] = (
++            source_counts.get("opportunityDiagnosticOnlyCount", 0) + 1)
++    if label.get("opportunityAuthoritative"):
++        source_counts["opportunityAuthoritativeCount"] = (
++            source_counts.get("opportunityAuthoritativeCount", 0) + 1)
++    for approximation in label.get("opportunityApproximationLabels") or ():
++        opp_labels = source_counts.setdefault(
++            "opportunityApproximationLabels", {})
++        opp_labels[approximation] = opp_labels.get(approximation, 0) + 1
++
++
++def replay_cases_report(histories, team_history, scoring, through,
++                        max_cases=720, focus=None, count_stats=None, *,
++                        origin=None, point_in_time=True,
++                        matchup_by_case=None, production=True, block_days=30,
++                        role_events=None, pace_by_game=None, model_cache=None,
++                        fit_information_cutoff=None, fit_cutoff=None,
++                        fit_cutoff_source=None, label_source=None,
++                        completion_check=None, opportunities=None,
++                        min_prior_games=DEFAULT_MIN_PRIOR_GAMES,
++                        model_version=None, include_label_records=True,
++                        include_provisional_cases=False,
++                        include_legacy_diagnostic=True,
++                        legacy_label_source=None):
++    """Return cases and full label/origin evidence counts.
++
++    ``predictionOrigin`` filters only pregame inputs.  ``fitInformationCutoff``
++    separately bounds target-label availability; a label observed after its
++    prediction origin is eligible when its actual revision (and verified
++    completion) is known by the fit cutoff.  A legacy date-only cutoff (the
++    omitted-cutoff compatibility path) is conservative and diagnostic.
+     """
+     from . import closing as closing_features
+     from . import form as form_features
+-    cutoff = date.fromisoformat(through)
+-    oldest = (cutoff - timedelta(days=155)).isoformat()
++    cutoff_meta = _normalize_fit_cutoff(
++        through,
++        fit_information_cutoff if fit_information_cutoff is not None
++        else fit_cutoff,
++        fit_cutoff_source)
++    if legacy_label_source is not None and label_source is None:
++        label_source = legacy_label_source
++    try:
++        score_version = scoring_version(scoring)
++    except (TypeError, ValueError):
++        score_version = None
++    model_version_value = model_version or VERSION
++    model_cache_value = model_cache if model_cache is not None else {}
++    focus_set = {str(pid) for pid in focus} if focus else None
++    source_kind_probe = _TargetLabelResolver(
++        label_source, histories, cutoff_meta=cutoff_meta, scoring=scoring,
++        scoring_version_value=score_version,
++        model_version=model_version_value,
++        completion_check=completion_check)
++    report = _empty_report(
++        cutoff_meta, score_version, model_version_value,
++        source_kind_probe.source_kind)
++    report["sourceCounts"] = _history_source_counts(histories, cutoff_meta)
++    report["sourceCounts"]["scoringVersions"] = {str(score_version): 1}
++    report["sourceCounts"]["labelSourceKind"] = source_kind_probe.source_kind
++    report["originEvidenceCounts"] = report["sourceCounts"]
++
++    cutoff_day = date.fromisoformat(str(through)[:10])
++    oldest = (cutoff_day - timedelta(days=155)).isoformat()
+     possible = defaultdict(list)
+-    for pid, history in histories.items():
+-        if focus and pid not in focus:
+-            continue
+-        played = [r for r in history if r["min"] > 0 and r["date"] <= through]
+-        for i in range(14, len(played)):
+-            row = played[i]
+-            if row["date"] >= oldest:
+-                if point_in_time:
+-                    target_origin = (origin if origin is not None
+-                                     else replay_origin.origin_for_day(row["date"]))
+-                    if not _row_known(row, replay_origin.parse_timestamp(target_origin)):
+-                        continue
+-                possible[row["date"]].append((seed_for(pid + ":" + row["game"]), pid, row, played, i))
++    opportunity_errors = Counter()
++    if opportunities is not None:
++        for raw_opportunity in opportunities:
++            normalized, error = _normalize_opportunity(
++                raw_opportunity, default_origin=origin)
++            if normalized is None:
++                opportunity_errors[error] += 1
++                continue
++            if focus_set and normalized["playerId"] not in focus_set:
++                continue
++            day = normalized["targetDate"]
++            if day > str(through)[:10] or day < oldest:
++                continue
++            seed = seed_for(
++                normalized["playerId"] + ":" + normalized["gameId"])
++            possible[day].append({
++                "seed": seed,
++                "pid": normalized["playerId"],
++                "game": normalized["gameId"],
++                "target_day": day,
++                "row": normalized["contextRow"],
++                "opportunity": normalized,
++                "opportunity_error": None,
++            })
++    else:
++        for pid, history in histories.items():
++            if focus_set and str(pid) not in focus_set:
++                continue
++            rows = []
++            for raw_row in history or ():
++                if not isinstance(raw_row, dict):
++                    continue
++                row = dict(raw_row)
++                row.setdefault("player", str(pid))
++                day = str(row.get("date", ""))[:10]
++                if not day or day > str(through)[:10]:
++                    continue
++                try:
++                    minutes = float(row.get("min", 0) or 0)
++                except (TypeError, ValueError):
++                    minutes = 0.0
++                if minutes <= 0:
++                    continue
++                rows.append(row)
++            representative_by_key = {}
++            for row in rows:
++                key = (str(row.get("game", "")), str(row.get("date", ""))[:10])
++                previous = representative_by_key.get(key)
++                if (previous is None
++                        or _representative_rank(row) < _representative_rank(previous)):
++                    representative_by_key[key] = row
++            ordered = sorted(
++                representative_by_key.values(),
++                key=lambda row: (str(row.get("date", ""))[:10],
++                                 str(row.get("game", ""))))
++            for index in range(int(min_prior_games), len(ordered)):
++                row = ordered[index]
++                day = str(row.get("date", ""))[:10]
++                if day < oldest:
++                    continue
++                opportunity = _legacy_row_opportunity(str(pid), row)
++                normalized, error = _normalize_opportunity(
++                    opportunity, default_origin=origin)
++                if normalized is None:
++                    opportunity_errors[error] += 1
++                    continue
++                seed = seed_for(str(pid) + ":" + str(row.get("game", "")))
++                possible[day].append({
++                    "seed": seed,
++                    "pid": str(pid),
++                    "game": str(row.get("game", "")),
++                    "target_day": day,
++                    "row": row,
++                    "opportunity": normalized,
++                    "opportunity_error": None,
++                })
++    report["counts"]["candidateOpportunities"] = sum(
++        len(items) for items in possible.values())
++    report["counts"]["opportunityErrors"] = sum(opportunity_errors.values())
++    if opportunity_errors:
++        report["sourceCounts"]["opportunityErrors"] = dict(opportunity_errors)
++    report["counts"]["possibleDates"] = len(possible)
+     if not possible:
+-        return []
+-    per_day = max(2, max_cases // len(possible))
+-    selected = [entry for day in sorted(possible) for entry in sorted(possible[day], key=lambda item: item[0])[:per_day]]
+-    cache = model_cache if model_cache is not None else {}
++        report["provenance"]["selection"] = {
++            "candidateOpportunities": 0,
++            "possibleDates": 0,
++            "maxCases": int(max_cases),
++        }
++        return report
++    per_day = max(2, int(max_cases) // len(possible)) if possible else 0
++    ordered_days = sorted(possible)
++    selected = [
++        entry for day in ordered_days
++        for entry in sorted(possible[day], key=lambda item: item["seed"])[:per_day]
++    ]
++    report["counts"]["selectedCandidates"] = len(selected)
++    report["provenance"]["selection"] = {
++        "candidateOpportunities": report["counts"]["candidateOpportunities"],
++        "possibleDates": len(possible),
++        "perDayCap": per_day,
++        "selectedCandidates": len(selected),
++        "maxCases": int(max_cases),
++        "minPriorGames": int(min_prior_games),
++    }
+     cache_scope = (id(histories), id(team_history), id(role_events), block_days)
+     events_map = role_events or {}
+-    output = []
+-    for seed, pid, row, played, i in selected:
+-        target_day = date.fromisoformat(row["date"])
+-        case_origin = (replay_origin.iso_timestamp(origin) if origin is not None
+-                       else replay_origin.origin_for_day(target_day))
++    resolver = _TargetLabelResolver(
++        label_source, histories, cutoff_meta=cutoff_meta, scoring=scoring,
++        scoring_version_value=score_version,
++        model_version=model_version_value,
++        completion_check=completion_check)
++
++    def store_label_list(report_key, label):
++        if include_label_records:
++            report[report_key].append(label)
++        else:
++            report[report_key].append(_compact_label_record(label))
++
++    for entry in selected:
++        pid = entry["pid"]
++        game = entry["game"]
++        target_day_text = str(entry["target_day"])[:10]
++        target_day = date.fromisoformat(target_day_text)
++        opportunity = entry.get("opportunity")
++        if origin is not None and opportunities is None:
++            case_origin = replay_origin.iso_timestamp(origin)
++        elif opportunity and opportunity.get("predictionOrigin"):
++            case_origin = opportunity["predictionOrigin"]
++        else:
++            case_origin = replay_origin.origin_for_day(target_day)
+         origin_dt = replay_origin.parse_timestamp(case_origin)
+-        if point_in_time and not _row_known(row, origin_dt):
++        # Validate pregame tipoff when an explicit verified tipoff is supplied.
++        tipoff_raw = (opportunity or {}).get("tipoff")
++        if tipoff_raw not in (None, ""):
++            try:
++                tipoff_dt = replay_origin.parse_timestamp(tipoff_raw)
++            except (TypeError, ValueError):
++                tipoff_dt = None
++            if tipoff_dt is not None and origin_dt >= tipoff_dt:
++                report["counts"]["opportunityErrors"] = (
++                    report["counts"].get("opportunityErrors", 0) + 1)
++                report["sourceCounts"]["opportunityErrors"] = {
++                    **report["sourceCounts"].get("opportunityErrors", {}),
++                    "PREDICTION_ORIGIN_NOT_BEFORE_TIPOFF": (
++                        report["sourceCounts"].get(
++                            "opportunityErrors", {}).get(
++                                "PREDICTION_ORIGIN_NOT_BEFORE_TIPOFF", 0) + 1)}
++                continue
++        history_rows = (histories or {}).get(pid, [])
++        prior_rows, prior_stats = _active_revision_rows(
++            history_rows,
++            origin_dt=origin_dt if point_in_time else None,
++            before_day=target_day_text,
++            min_minutes_positive=True)
++        source_counts = report["sourceCounts"]
++        prior_agg = source_counts.setdefault(
++            "priorSlices", Counter())
++        prior_agg["candidates"] += 1
++        prior_agg["receivedRows"] += prior_stats["receivedRows"]
++        prior_agg["futureKnownRowsExcluded"] += prior_stats[
++            "futureKnownRowsExcluded"]
++        prior_agg["futureDatedRowsExcluded"] += prior_stats[
++            "futureDatedRowsExcluded"]
++        prior_agg["legacyBlankRowsSelected"] += prior_stats[
++            "legacyBlankRowsSelected"]
++        prior_agg["revisionRowsSelected"] += prior_stats[
++            "revisionRowsSelected"]
++        prior_agg["playedPriorRowsUsed"] += len(prior_rows)
++        if len(prior_rows) < int(min_prior_games):
++            report["counts"]["priorInsufficient"] += 1
+             continue
+-        prior = played[:i]
+-        if point_in_time:
+-            filtered = []
+-            for item in prior:
+-                if not _row_known(item, origin_dt):
+-                    continue
+-                if str(item.get("date", ""))[:10] >= target_day.isoformat():
+-                    continue
+-                filtered.append(item)
+-            prior = filtered
+-            if len(prior) < 14:
++        report["counts"]["inputEligibleCandidates"] += 1
++        case_meta = {
++            "caseId": replay_origin.case_id(
++                case_origin, target_day_text, pid, game),
++            "gameId": game,
++            "playerId": pid,
++            "targetDate": target_day_text,
++            "predictionOrigin": case_origin,
++        }
++        label = resolver.resolve(
++            case_meta=case_meta, opportunity=opportunity)
++        _bump_label_counts(report, label)
++        status = label.get("labelStatus")
++        if status == LABEL_AUTHORITATIVE:
++            report["counts"]["authoritativeCases"] = (
++                report["counts"].get("authoritativeCases", 0))
++        if status == LABEL_PROVISIONAL:
++            store_label_list("provisionalLabels", label)
++            if not include_provisional_cases:
+                 continue
+-        role_context = None
++        elif status == LABEL_PENDING:
++            store_label_list("pendingLabels", label)
++            continue
++        elif status == LABEL_EXCLUDED_NONAPPEARANCE:
++            store_label_list("excludedLabels", label)
++            continue
++        elif status == LABEL_UNAVAILABLE:
++            store_label_list("unavailableLabels", label)
++            continue
++        actual = (label.get("provisionalFpts")
++                  if status == LABEL_PROVISIONAL
++                  else label.get("labelValue"))
++        if actual is None or not math.isfinite(float(actual)):
++            if include_label_records:
++                report["unavailableLabels"].append(label)
++            continue
++        context_row = dict(opportunity["contextRow"]) if opportunity else dict(entry["row"])
++        context_row.setdefault("game", game)
++        context_row.setdefault("player", pid)
++        context_row.setdefault("date", target_day_text)
++        context_row.setdefault("team", entry["row"].get("team"))
++        context_row.setdefault("opponent", entry["row"].get("opponent"))
+         block_provenance = None
++        role_context = None
+         if production:
+             if origin is not None:
+                 block_day = replay_origin._date(replay_origin.known_date_bound(
+@@ -247,13 +2150,15 @@
+                     block_day = target_day
+                 block_origin = replay_origin.origin_for_day(block_day)
+             else:
+-                block_index = max(0, (target_day - date.fromisoformat(oldest)).days // max(1, int(block_days)))
++                block_index = max(
++                    0, (target_day - date.fromisoformat(oldest)).days
++                    // max(1, int(block_days)))
+                 block_day = date.fromisoformat(oldest) + timedelta(
+                     days=block_index * max(1, int(block_days)))
+                 block_origin = replay_origin.origin_for_day(block_day)
+             block_models = _calibration_prefix_models(
+                 histories, team_history, block_origin, block_day,
+-                pace_by_game, events_map, cache, cache_scope)
++                pace_by_game, events_map, model_cache_value, cache_scope)
+             block_provenance = {
+                 "blockOrigin": block_origin,
+                 "blockStart": block_day.isoformat(),
+@@ -267,7 +2172,8 @@
+             if block_models.get("hmm") is not None:
+                 events = []
+                 if isinstance(events_map, dict):
+-                    raw_events = events_map.get(str(pid)) or events_map.get(pid) or []
++                    raw_events = (events_map.get(str(pid))
++                                  or events_map.get(pid) or [])
+                     for event in raw_events:
+                         known = replay_origin._optional_timestamp(
+                             event.get("knownFrom"))
+@@ -276,32 +2182,36 @@
+                         events.append(event)
+                 player_obj = {
+                     "id": str(pid),
+-                    "team": row.get("team"),
+-                    "nbaTeamId": row.get("team"),
++                    "team": context_row.get("team"),
++                    "nbaTeamId": context_row.get("team"),
+                 }
+                 try:
+                     role_context = form_features.role_forecast_context(
+-                        prior, player_obj, as_of=case_origin,
++                        prior_rows, player_obj, as_of=case_origin,
+                         hmm_params=block_models["hmm"],
+                         cutoff_date=target_day, target_date=target_day,
+                         pace_by_game=pace_by_game or {}, events=events)
+                 except Exception:
+                     role_context = None
+-        profile = make_profile(prior, row["team"], target_day,
++        profile = make_profile(prior_rows, context_row.get("team"), target_day,
+                                role_context=role_context)
+         if profile is None:
++            report["counts"]["profileUnavailable"] += 1
+             continue
+         ctx_history = _team_rows_at(
+             team_history, target_day.isoformat(),
+             origin_dt if point_in_time else None)
+         if matchup_by_case is not None:
+-            ctx = matchup_by_case(row, pid)
++            ctx = matchup_by_case(context_row, pid)
+         else:
+-            ctx = ctx_history.context(row["team"], row.get("opponent"), row["date"])
++            ctx = ctx_history.context(
++                context_row.get("team"), context_row.get("opponent"),
++                context_row.get("date", target_day.isoformat()))
+         closing_probability = None
+-        if production and block_models.get("closing") is not None and profile.get("closingModel", {}).get("available"):
+-            home = row.get("home") or row.get("team")
+-            away = row.get("away") or row.get("opponent")
++        if (production and block_models.get("closing") is not None
++                and profile.get("closingModel", {}).get("available")):
++            home = context_row.get("home") or context_row.get("team")
++            away = context_row.get("away") or context_row.get("opponent")
+             try:
+                 closing_probability = closing_features.pregame_close_probability(
+                     block_models["closing"], ctx_history,
+@@ -310,12 +2220,15 @@
+                     target_day.isoformat())
+             except Exception:
+                 closing_probability = None
++        seed = entry["seed"]
+         baseline_lines = samples(
+-            profile, seed, DRAWS, mode="quarter", count_stats=count_stats or (),
++            profile, seed, DRAWS, mode="quarter",
++            count_stats=count_stats or (),
+             closing_probability=closing_probability)
+         base = np.sort([score(draw, scoring) for draw in baseline_lines])
+         matchup = (np.sort([score(draw, scoring) for draw in
+-                            samples(profile, seed, DRAWS, mode="quarter", matchup=ctx,
++                            samples(profile, seed, DRAWS, mode="quarter",
++                                    matchup=ctx,
+                                     count_stats=count_stats or (),
+                                     closing_probability=closing_probability)])
+                    if ctx is not None else None)
+@@ -324,12 +2237,16 @@
+         trials = {}
+         if count_stats is None and (available := profile.get("countParameters")):
+             trial_lines = samples(
+-                profile, seed, DRAWS, mode="quarter", count_stats=available,
++                profile, seed, DRAWS, mode="quarter",
++                count_stats=available,
+                 closing_probability=closing_probability)
+             for stat in available:
+-                trials[stat] = [count_quality(lines, stat, row[stat]) for lines in (baseline_lines, trial_lines)]
++                trials[stat] = [
++                    count_quality(lines, stat, context_row.get(stat, 0))
++                    for lines in (baseline_lines, trial_lines)]
+         case_provenance = {
+             "origin": case_origin,
++            "predictionOrigin": case_origin,
+             "knownDateBound": replay_origin.known_date_bound(
+                 case_origin, target_day, policy="strict"),
+             "productionEquivalent": bool(production),
+@@ -343,14 +2260,183 @@
+                 "source": "uncalibrated_during_fit",
+                 "matchupEnabledInFit": bool(ctx is not None),
+             },
++            "caseId": case_meta["caseId"],
++            "gameId": game,
++            "playerId": pid,
++            "targetDate": target_day_text,
++            "scoringVersion": score_version,
++            "modelVersion": model_version_value,
++            "fitInformationCutoff": cutoff_meta["value"],
++            "fitInformationCutoffBoundary": cutoff_meta["boundary"],
++            "fitInformationCutoffDateOnly": bool(cutoff_meta["dateOnly"]),
++            "fitInformationCutoffSource": cutoff_meta["source"],
++            "fitInformationCutoffAuthoritative": bool(
++                cutoff_meta["authoritativeCutoff"]),
++            "labelAvailableAt": label.get("labelAvailableAt"),
++            "labelRevisionId": label.get("labelRevisionId"),
++            "labelRevisionHash": label.get("labelRevisionHash"),
++            "labelStatus": status,
++            "labelEligibility": label.get("labelEligibility"),
++            "labelAuthority": label.get("labelAuthority"),
++            "approximationLabels": list(dict.fromkeys(
++                list(cutoff_meta.get("approximationLabels") or [])
++                + list(label.get("approximationLabels") or [])
++                + list((opportunity or {}).get("approximationLabels") or []))),
+         }
++        if opportunity is not None:
++            opportunity_summary = {
++                key: copy.deepcopy(opportunity.get(key))
++                for key in ("caseId", "gameId", "playerId", "targetDate",
++                            "predictionOrigin", "team", "opponent", "home",
++                            "away", "tipoff", "opportunitySource",
++                            "opportunityEvidence", "fixedPregame",
++                            "authoritative", "diagnosticOnly",
++                            "approximationLabels")
++            }
++            case_provenance["opportunity"] = opportunity_summary
++            case_provenance["opportunitySource"] = opportunity.get(
++                "opportunitySource")
++        case_provenance["targetLabel"] = label
+         if block_provenance is not None:
+             case_provenance["blockModels"] = block_provenance
+-        output.append(Case(
+-            row["date"], pid, row["game"], score(row, scoring), base, matchup,
++        case = Case(
++            target_day_text, pid, game, float(actual), base, matchup,
+             empirical, np.random.default_rng(seed).random(), trials,
+-            provenance=case_provenance))
+-    return output
++            provenance=case_provenance, label=label)
++        if status == LABEL_AUTHORITATIVE:
++            report["authoritativeCases"].append(case)
++            report["counts"]["authoritativeCases"] += 1
++            report["cases"].append(case)
++            report["counts"]["casesReturned"] += 1
++        elif status == LABEL_LEGACY_DIAGNOSTIC:
++            report["legacyDiagnosticCases"].append(case)
++            report["counts"]["legacyDiagnosticCases"] += 1
++            if include_legacy_diagnostic:
++                report["cases"].append(case)
++                report["counts"]["casesReturned"] += 1
++        elif status == LABEL_PROVISIONAL:
++            report["provisionalCases"].append(case)
++            report["counts"]["provisionalCases"] += 1
++    # Convert Counter source counters to plain JSON-safe dictionaries.
++    for key, value in list(report["sourceCounts"].items()):
++        if isinstance(value, Counter):
++            report["sourceCounts"][key] = dict(value)
++    report["originEvidenceCounts"] = report["sourceCounts"]
++    report["labelCounts"] = dict(report["counts"])
++    report["provenance"]["caseCounts"] = dict(report["counts"])
++    report["provenance"]["labelStatusCounts"] = dict(
++        report["labelStatusCounts"])
++    report["provenance"]["sourceCounts"] = copy.deepcopy(
++        report["sourceCounts"])
++    return report
++
++
++def replay_cases(histories, team_history, scoring, through, max_cases=720,
++                 focus=None, count_stats=None, *, origin=None,
++                 point_in_time=True, matchup_by_case=None, production=True,
++                 block_days=30, role_events=None, pace_by_game=None,
++                 model_cache=None, fit_information_cutoff=None, fit_cutoff=None,
++                 fit_cutoff_source=None, label_source=None,
++                 completion_check=None, opportunities=None,
++                 min_prior_games=DEFAULT_MIN_PRIOR_GAMES, model_version=None,
++                 include_legacy_diagnostic=True, include_provisional_cases=False,
++                 diagnostics=None, legacy_label_source=None):
++    """Spread the sample over dates and players; each profile contains earlier games only.
++
++    By default each target game is replayed at its chronological target-date
++    origin (12:00 UTC): prior rows are filtered by appearance ``known_from``
++    when present, so a later correction/revision cannot change an earlier
++    case.  Legacy rows without ``known_from`` remain governed by the strict
++    date cutoff.  Passing an explicit ``origin`` applies that single origin to
++    every case (for bounded fixtures); production chronological replay should
++    leave it unset.
++
++    The target outcome is resolved separately as-of
++    ``fit_information_cutoff`` (or a conservative date-only ``through`` for
++    legacy direct callers).  Postgame targets observed after the prediction
++    origin are admitted when their verified actual revision/completion was
++    known by the fit cutoff.  Provisional scoring labels are returned only as
++    a separately reported diagnostic set, never in the default case list.
++
++    When ``production`` is true (the default), each case uses the same
++    context as the deployment path: origin-known matchup context, a role-HMM
++    fitted only from rows known strictly before the date block (passing a
++    shared model cache avoids refitting the same block), and the pregame
++    closing probability with closing-aware sampling.  Missing/degenerate
++    prefix fits are left absent and labelled rather than substituted from
++    later rows.
++    """
++    report = replay_cases_report(
++        histories, team_history, scoring, through, max_cases=max_cases,
++        focus=focus, count_stats=count_stats, origin=origin,
++        point_in_time=point_in_time, matchup_by_case=matchup_by_case,
++        production=production, block_days=block_days,
++        role_events=role_events, pace_by_game=pace_by_game,
++        model_cache=model_cache,
++        fit_information_cutoff=fit_information_cutoff,
++        fit_cutoff=fit_cutoff, fit_cutoff_source=fit_cutoff_source,
++        label_source=label_source, completion_check=completion_check,
++        opportunities=opportunities, min_prior_games=min_prior_games,
++        model_version=model_version,
++        include_label_records=bool(diagnostics is None),
++        include_provisional_cases=include_provisional_cases,
++        include_legacy_diagnostic=include_legacy_diagnostic,
++        legacy_label_source=legacy_label_source)
++    if diagnostics is not None:
++        compact = _fit_diagnostics_from_report(
++            report, cutoff_meta=report["fitInformationCutoff"],
++            scoring=scoring)
++        diagnostics.clear()
++        diagnostics.update(compact)
++    return CaseList(
++        report["cases"],
++        report=report,
++        authoritativeCases=report["authoritativeCases"],
++        legacyDiagnosticCases=report["legacyDiagnosticCases"],
++        provisionalCases=report["provisionalCases"],
++        provisionalLabels=report["provisionalLabels"],
++        pendingLabels=report["pendingLabels"],
++        excludedLabels=report["excludedLabels"],
++        unavailableLabels=report["unavailableLabels"],
++        counts=report["counts"],
++        labelStatusCounts=report["labelStatusCounts"],
++        labelEligibilityCounts=report["labelEligibilityCounts"],
++        sourceCounts=report["sourceCounts"],
++        fitInformationCutoff=report["fitInformationCutoff"])
++
++
++def _fit_diagnostics_from_report(report, *, cutoff_meta, scoring):
++    counts = dict(report.get("counts") or {})
++    source_counts = copy.deepcopy(report.get("sourceCounts") or {})
++    for key, value in list(source_counts.items()):
++        if isinstance(value, Counter):
++            source_counts[key] = dict(value)
++    try:
++        score_version = scoring_version(scoring)
++    except (TypeError, ValueError):
++        score_version = None
++    return {
++        "fitMetadataVersion": FIT_METADATA_VERSION,
++        "caseLabelContractVersion": CASE_LABEL_CONTRACT_VERSION,
++        "targetLabelContractVersion": TARGET_LABEL_CONTRACT_VERSION,
++        "fitInformationCutoff": copy.deepcopy(cutoff_meta),
++        "fitInformationCutoffValue": cutoff_meta.get("value"),
++        "fitInformationCutoffBoundary": cutoff_meta.get("boundary"),
++        "fitInformationCutoffDateOnly": bool(cutoff_meta.get("dateOnly")),
++        "fitInformationCutoffSource": cutoff_meta.get("source"),
++        "authoritativeCutoff": bool(cutoff_meta.get("authoritativeCutoff")),
++        "scoringVersion": score_version,
++        "counts": counts,
++        "labelCounts": counts,
++        "labelStatusCounts": dict(report.get("labelStatusCounts") or {}),
++        "labelEligibilityCounts": dict(
++            report.get("labelEligibilityCounts") or {}),
++        "sourceCounts": source_counts,
++        "labelPolicy": "authoritative_only_for_authoritative_fit",
++        "legacyDiagnosticPolicy": (
++            "released_compatible_diagnostic_only_when_date_only_cutoff"),
++    }
++
+ 
+ def count_quality(lines, stat, actual):
+     draws = np.sort([line[stat] for line in lines])
+@@ -365,7 +2451,34 @@
+     return (dates[int(len(dates) * .58)], dates[int(len(dates) * .78)]) if len(dates) >= 21 else None
+ 
+ 
+-def choose_count_stats(cases):
++def _case_label_status(case):
++    label = getattr(case, "label", None)
++    if isinstance(label, dict) and label.get("labelStatus"):
++        return label.get("labelStatus")
++    provenance = getattr(case, "provenance", None)
++    if isinstance(provenance, dict):
++        if provenance.get("labelStatus"):
++            return provenance["labelStatus"]
++        target = provenance.get("targetLabel")
++        if isinstance(target, dict) and target.get("labelStatus"):
++            return target["labelStatus"]
++    return None
++
++
++def _case_allowed(case, *, allow_diagnostic=False):
++    status = _case_label_status(case)
++    if status is None:
++        return True
++    if status == LABEL_AUTHORITATIVE:
++        return True
++    if allow_diagnostic and status == LABEL_LEGACY_DIAGNOSTIC:
++        return True
++    return False
++
++
++def choose_count_stats(cases, *, allow_diagnostic=False):
++    cases = [case for case in cases if _case_allowed(
++        case, allow_diagnostic=allow_diagnostic)]
+     bounds = date_boundaries(cases)
+     if bounds is None:
+         return [], {}
+@@ -387,60 +2500,250 @@
+ 
+ 
+ def fit_release(histories, team_history, scoring, through, *, role_events=None,
+-                pace_by_game=None, production=True):
+-    model_cache = {}
++                pace_by_game=None, production=True, fit_information_cutoff=None,
++                fit_cutoff=None, fit_cutoff_source=None, label_source=None,
++                completion_check=None, opportunities=None, focus=None,
++                max_cases=720, model_cache=None, model_version=None,
++                min_prior_games=DEFAULT_MIN_PRIOR_GAMES, diagnostics=None,
++                include_legacy_diagnostic=True):
++    """Fit the released calibration with explicit label timing/evidence rules.
++
++    An exact UTC ``fit_information_cutoff`` (online refresh ``issued`` or
++    replay origin) enables an authoritative fit using only authoritative
++    verified-played/complete-scoring target labels known by that cutoff.  A
++    historical date-only legacy call uses the conservative end-of-day boundary
++    and returns a clearly labelled diagnostic fit; an authoritative fit with
++    insufficient authoritative labels returns ``None`` so callers retain the
++    existing released default/fallback rather than training on provisional or
++    legacy labels.
++    """
++    cutoff_value = (fit_information_cutoff if fit_information_cutoff is not None
++                    else fit_cutoff)
++    cutoff_meta = _normalize_fit_cutoff(
++        through, cutoff_value, fit_cutoff_source)
++    model_cache_value = model_cache if model_cache is not None else {}
+     replay_kwargs = {
+         "role_events": role_events,
+         "pace_by_game": pace_by_game,
+-        "model_cache": model_cache,
++        "model_cache": model_cache_value,
+         "production": production,
++        "fit_information_cutoff": cutoff_value,
++        "fit_cutoff_source": fit_cutoff_source,
++        "label_source": label_source,
++        "completion_check": completion_check,
++        "opportunities": opportunities,
++        "focus": focus,
++        "max_cases": max_cases,
++        "model_version": model_version,
++        "min_prior_games": min_prior_games,
++        "include_legacy_diagnostic": include_legacy_diagnostic,
++        "include_provisional_cases": False,
+     }
+-    baseline = replay_cases(
++    baseline_report = replay_cases_report(
+         histories, team_history, scoring, through, **replay_kwargs)
+-    stat_selection, metrics = choose_count_stats(baseline)
+-    chosen = stat_selection
+-    result = fit(baseline, through)
++    diagnostics_payload = _fit_diagnostics_from_report(
++        baseline_report, cutoff_meta=cutoff_meta, scoring=scoring)
++    authoritative_cutoff = bool(cutoff_meta["authoritativeCutoff"])
++    authoritative_cases = baseline_report["authoritativeCases"]
++    released_cases = baseline_report["cases"]
++    if authoritative_cutoff:
++        fit_cases = authoritative_cases
++        allow_diagnostic = False
++    else:
++        fit_cases = released_cases
++        allow_diagnostic = True
++    status_reason = None
++    if not fit_cases:
++        if authoritative_cutoff:
++            status_reason = (
++                "UNAVAILABLE_NO_AUTHORITATIVE_VERIFIED_LABELS")
++        else:
++            status_reason = "UNAVAILABLE_NO_RELEASED_COMPATIBLE_LABELS"
++    elif date_boundaries(fit_cases) is None:
++        status_reason = "UNAVAILABLE_INSUFFICIENT_LABEL_DATE_BLOCKS"
++    stat_selection = []
++    metrics = {}
++    chosen = []
++    result = None
+     combined = None
+-    if chosen and result:
+-        trial = fit(replay_cases(
+-            histories, team_history, scoring, through, count_stats=chosen,
+-            **replay_kwargs), through)
+-        original, candidate = result["holdout"]["released"], trial["holdout"]["released"]
+-        combined = {key: [original[key], candidate[key]] for key in ("crps", "thresholdBrier", "iqrCoverage")}
+-        if candidate["crps"] <= original["crps"] and candidate["thresholdBrier"] <= original["thresholdBrier"]:
+-            result = trial
+-        else:
+-            chosen = []
+-    if result:
+-        result.update(countStats=chosen, boxScoreCountStats=stat_selection,
+-                      countTrials=metrics, combinedCountHoldout=combined,
+-                      replayProvenance={
+-                          "mode": "chronological_case_origins",
+-                          "originRule": "target date 12:00 UTC unless explicit origin",
+-                          "pointInTimeKnownFromFilter": True,
+-                          "knownFromFilterApproximation": (
+-                              "legacy rows without known_from use date cutoff; "
+-                              "unversioned snapshots/configurations are not selected here"),
+-                          "productionEquivalentPath": bool(production),
+-                          "roleContext": (
+-                              "origin-known block-start prefix HMM fit; "
+-                              "role_HMM state applied via production make_profile"
+-                              if production else "ablated_deliberate"),
+-                          "closingProbability": (
+-                              "origin-known block-start prefix closing model and "
+-                              "closing-aware sampling; unavailable when not reconciled"
+-                              if production else "ablated_deliberate"),
+-                          "matchupContext": (
+-                              "origin-known team history strictly before target"
+-                              if production else "ablated_deliberate"),
+-                          "roleEvents": ("origin-known role events"
+-                                         if role_events is not None else
+-                                         "not_supplied_no_manual_events"),
+-                          "approximationLabels": (
+-                              ["RETROSPECTIVE_BLOCK_START_PREFIX_FIT"]
+-                              if production else []),
+-                          "fitCutoff": through,
+-                      })
++    if status_reason is None:
++        stat_selection, metrics = choose_count_stats(
++            fit_cases, allow_diagnostic=allow_diagnostic)
++        chosen = stat_selection
++        result = fit(fit_cases, through,
++                     allow_diagnostic=allow_diagnostic)
++        if result is None:
++            status_reason = "UNAVAILABLE_INSUFFICIENT_LABEL_SAMPLE"
++        elif chosen:
++            trial_report = replay_cases_report(
++                histories, team_history, scoring, through,
++                count_stats=chosen, **replay_kwargs)
++            trial_cases = (trial_report["authoritativeCases"]
++                           if authoritative_cutoff
++                           else trial_report["cases"])
++            trial = fit(trial_cases, through,
++                        allow_diagnostic=allow_diagnostic)
++            if trial is not None:
++                original = result["holdout"]["released"]
++                candidate = trial["holdout"]["released"]
++                combined = {
++                    key: [original[key], candidate[key]]
++                    for key in ("crps", "thresholdBrier", "iqrCoverage")}
++                if (candidate["crps"] <= original["crps"]
++                        and candidate["thresholdBrier"] <= original["thresholdBrier"]):
++                    result = trial
++                else:
++                    chosen = []
++    if result is not None:
++        diagnostic_only = not authoritative_cutoff
++        authoritative_labels_used = sum(
++            1 for case in fit_cases
++            if _case_label_status(case) in (None, LABEL_AUTHORITATIVE))
++        legacy_labels_used = len(fit_cases) - authoritative_labels_used
++        source_counts = copy.deepcopy(baseline_report["sourceCounts"])
++        origin_source_counts = source_counts.get(
++            "opportunitySourceCounts") or {}
++        origin_approximation_labels = sorted(
++            (source_counts.get("opportunityApproximationLabels") or {}).keys())
++        origin_evidence_authoritative = bool(
++            source_counts.get("opportunityDiagnosticOnlyCount", 0) == 0
++            and not origin_approximation_labels
++            and source_counts.get("opportunityFixedPregameCount", 0) > 0)
++        fit_approximation_labels = list(dict.fromkeys(
++            list(cutoff_meta.get("approximationLabels") or [])
++            + origin_approximation_labels))
++        fit_metadata = {
++            "version": FIT_METADATA_VERSION,
++            "caseLabelContractVersion": CASE_LABEL_CONTRACT_VERSION,
++            "targetLabelContractVersion": TARGET_LABEL_CONTRACT_VERSION,
++            "fitStatus": ("diagnostic_date_only_cutoff"
++                          if diagnostic_only else "fit_authoritative_labels"),
++            "authoritativeFitEligible": bool(not diagnostic_only),
++            "diagnosticOnly": bool(diagnostic_only),
++            "fitInformationCutoff": cutoff_meta["value"],
++            "fitInformationCutoffBoundary": cutoff_meta["boundary"],
++            "fitInformationCutoffSemantics": cutoff_meta["semantics"],
++            "fitInformationCutoffDateOnly": bool(cutoff_meta["dateOnly"]),
++            "fitInformationCutoffSource": cutoff_meta["source"],
++            "latestAllowedInputAvailability": cutoff_meta[
++                "latestAllowedInputAvailability"],
++            "through": through,
++            "scoringVersion": diagnostics_payload.get("scoringVersion"),
++            "modelVersion": model_version or VERSION,
++            "labelCounts": dict(baseline_report["counts"]),
++            "counts": dict(baseline_report["counts"]),
++            "labelStatusCounts": dict(baseline_report["labelStatusCounts"]),
++            "labelEligibilityCounts": dict(
++                baseline_report["labelEligibilityCounts"]),
++            "sourceCounts": copy.deepcopy(baseline_report["sourceCounts"]),
++            "originEvidenceCounts": copy.deepcopy(origin_source_counts),
++            "originEvidenceAuthoritative": origin_evidence_authoritative,
++            "originApproximationLabels": origin_approximation_labels,
++            "approximationLabels": fit_approximation_labels,
++            "authoritativeCandidates": len(authoritative_cases),
++            "legacyDiagnosticCandidates": len(
++                baseline_report["legacyDiagnosticCases"]),
++            "provisionalDiagnosticCandidates": len(
++                baseline_report["provisionalLabels"]),
++            "fitCasesUsed": len(fit_cases),
++            "authoritativeFitLabelsUsed": authoritative_labels_used,
++            "legacyDiagnosticLabelsUsed": legacy_labels_used,
++        }
++        result.update(
++            countStats=chosen, boxScoreCountStats=stat_selection,
++            countTrials=metrics, combinedCountHoldout=combined,
++            fitMetadata=fit_metadata,
++            replayProvenance={
++                "mode": "chronological_case_origins",
++                "originRule": (
++                    "explicit pregame opportunity origin or target date "
++                    "12:00 UTC"),
++                "pointInTimeKnownFromFilter": True,
++                "knownFromFilterApproximation": (
++                    "legacy rows without known_from use date cutoff; "
++                    "unversioned snapshots/configurations are not selected here"),
++                "productionEquivalentPath": bool(production),
++                "roleContext": (
++                    "origin-known block-start prefix HMM fit; "
++                    "role_HMM state applied via production make_profile"
++                    if production else "ablated_deliberate"),
++                "closingProbability": (
++                    "origin-known block-start prefix closing model and "
++                    "closing-aware sampling; unavailable when not reconciled"
++                    if production else "ablated_deliberate"),
++                "matchupContext": (
++                    "origin-known team history strictly before target"
++                    if production else "ablated_deliberate"),
++                "roleEvents": ("origin-known role events"
++                               if role_events is not None else
++                               "not_supplied_no_manual_events"),
++                "approximationLabels": (
++                    ["RETROSPECTIVE_BLOCK_START_PREFIX_FIT"]
++                    if production else [])
++                + list(fit_metadata["approximationLabels"]),
++                "fitCutoff": through,
++                "fitInformationCutoff": cutoff_meta["value"],
++                "fitInformationCutoffBoundary": cutoff_meta["boundary"],
++                "fitInformationCutoffDateOnly": bool(cutoff_meta["dateOnly"]),
++                "fitInformationCutoffSource": cutoff_meta["source"],
++                "fitInformationCutoffAuthoritative": authoritative_cutoff,
++                "labelContractVersion": CASE_LABEL_CONTRACT_VERSION,
++                "targetLabelContractVersion": TARGET_LABEL_CONTRACT_VERSION,
++                "fitMetadataVersion": FIT_METADATA_VERSION,
++                "labelStatusCounts": dict(baseline_report["labelStatusCounts"]),
++                "labelEligibilityCounts": dict(
++                    baseline_report["labelEligibilityCounts"]),
++                "labelsUsedAuthoritative": fit_metadata[
++                    "authoritativeFitLabelsUsed"],
++                "labelsUsedLegacyDiagnostic": fit_metadata[
++                    "legacyDiagnosticLabelsUsed"],
++                "provisionalLabelsExcluded": len(
++                    baseline_report["provisionalLabels"]),
++                "originEvidenceAuthoritative": fit_metadata[
++                    "originEvidenceAuthoritative"],
++                "originApproximationLabels": fit_metadata[
++                    "originApproximationLabels"],
++            })
++        diagnostics_payload.update({
++            "fitStatus": fit_metadata["fitStatus"],
++            "fitResultAvailable": True,
++            "authoritativeFitEligible": bool(not diagnostic_only),
++            "diagnosticOnly": bool(diagnostic_only),
++            "fitCasesUsed": len(fit_cases),
++            "authoritativeCasesUsed": fit_metadata[
++                "authoritativeFitLabelsUsed"],
++            "legacyDiagnosticCasesUsed": fit_metadata[
++                "legacyDiagnosticLabelsUsed"],
++            "provisionalLabelsExcluded": len(
++                baseline_report["provisionalLabels"]),
++            "approximationLabels": fit_metadata["approximationLabels"],
++            "originEvidenceAuthoritative": fit_metadata[
++                "originEvidenceAuthoritative"],
++            "originApproximationLabels": fit_metadata[
++                "originApproximationLabels"],
++            "originEvidenceCounts": copy.deepcopy(origin_source_counts),
++            "fitReasons": [],
++        })
++    else:
++        diagnostics_payload.update({
++            "fitStatus": status_reason or "UNAVAILABLE_CALIBRATION_FIT",
++            "fitResultAvailable": False,
++            "authoritativeFitEligible": False,
++            "diagnosticOnly": True,
++            "fitCasesUsed": len(fit_cases),
++            "authoritativeCasesUsed": (
++                len(authoritative_cases) if authoritative_cutoff else 0),
++            "legacyDiagnosticCasesUsed": 0,
++            "provisionalLabelsExcluded": len(
++                baseline_report["provisionalLabels"]),
++            "approximationLabels": list(cutoff_meta.get(
++                "approximationLabels") or []),
++            "fitReasons": [status_reason or "UNAVAILABLE_CALIBRATION_FIT"],
++            "releasedFallbackRetained": True,
++        })
++    if diagnostics is not None:
++        diagnostics.clear()
++        diagnostics.update(diagnostics_payload)
+     return result
+ 
+ 
+@@ -512,9 +2815,11 @@
+                     for case in cases])
+ 
+ 
+-def fit(cases, through):
++def fit(cases, through, *, allow_diagnostic=False):
+     from .model import VERSION
+ 
++    cases = [case for case in cases if _case_allowed(
++        case, allow_diagnostic=allow_diagnostic)]
+     # Candidate choices use development/validation only. The final dates stay
+     # untouched until after selection and before the deployment fit.
+     bounds = date_boundaries(cases)
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -2038,19 +2038,42 @@
+         ).date().isoformat()))
+     if stale and coverage:
+         from .calibration import fit_release
++        calibration_fit_diagnostics = {}
+         fitted_validation = fit_release(
+             histories, team_history, weights, coverage,
+             role_events=evidence.get("roleEvents"),
+-            pace_by_game=pace_by_game)
++            pace_by_game=pace_by_game,
++            fit_information_cutoff=issued,
++            fit_cutoff_source="refresh_issued",
++            label_source=db,
++            diagnostics=calibration_fit_diagnostics)
+         if fitted_validation:
+             fitted_validation = dict(fitted_validation)
+             fitted_validation["source"] = "refresh_fit_at_origin"
++            if (not isinstance(fitted_validation.get("fitMetadata"), dict)
++                    and calibration_fit_diagnostics):
++                fitted_validation["fitMetadata"] = {
++                    "version": "c10a-fit-metadata-1",
++                    "fitStatus": "caller_supplied_fit_no_c10a_metadata",
++                    "fitInformationCutoff": issued,
++                    "fitInformationCutoffSource": "refresh_issued",
++                    "authoritativeFitEligible": False,
++                    "diagnosticOnly": True,
++                    "approximationLabels": [
++                        "CALLER_SUPPLIED_FIT_WITHOUT_C10A_METADATA"],
++                }
++            fit_metadata = fitted_validation.get("fitMetadata") or {}
++            artifact_approximation_labels = list(
++                fit_metadata.get("approximationLabels") or [])
++            artifact_strict = bool(
++                fit_metadata.get("authoritativeFitEligible", True)
++                and not artifact_approximation_labels)
+             artifact_available = issued
+             replay_origin.store_artifact(
+                 db, "calibration", fitted_validation, fit_cutoff=coverage,
+                 available_at=artifact_available, model_version=VERSION,
+                 scoring_version_value=score_version, version=VERSION,
+-                source="refresh", strict_prospective=True,
++                source="refresh", strict_prospective=artifact_strict,
+                 legacy_key=f"validation:{score_version}:{VERSION}",
+                 legacy_payload=fitted_validation)
+             fitted_validation["_artifact"] = {
+@@ -2058,13 +2081,35 @@
+                     "calibration", fitted_validation, fit_cutoff=coverage,
+                     available_at=artifact_available, model_version=VERSION,
+                     scoring_version_value=score_version, version=VERSION,
+-                    source="refresh", strict_prospective=True)),
++                    source="refresh", strict_prospective=artifact_strict)),
+                 "fitCutoff": coverage, "availableAt": artifact_available,
+-                "legacy": False, "strictProspective": True,
+-                "approximationLabels": [],
++                "legacy": False, "strictProspective": artifact_strict,
++                "approximationLabels": artifact_approximation_labels,
+             }
+             validation = fitted_validation
+             evidence["calibration"] = validation
++        else:
++            attempt = dict(calibration_fit_diagnostics or {})
++            if not attempt:
++                attempt = {
++                    "fitMetadataVersion": "c10a-fit-metadata-1",
++                    "fitStatus": "UNAVAILABLE_CALIBRATION_FIT_RETURNED_NONE",
++                    "fitResultAvailable": False,
++                    "authoritativeFitEligible": False,
++                    "diagnosticOnly": True,
++                    "fitInformationCutoff": issued,
++                    "fitInformationCutoffSource": "refresh_issued",
++                    "releasedFallbackRetained": True,
++                    "fitReasons": ["CALIBRATION_FIT_RETURNED_NONE"],
++                }
++            evidence["calibrationFitAttempt"] = attempt
++            if isinstance(validation, dict):
++                validation = dict(validation)
++                validation["fitAttempt"] = attempt
++                validation["fitStatus"] = attempt.get("fitStatus")
++                validation["refitPending"] = True
++                validation["refitPendingReason"] = attempt.get("fitStatus")
++                evidence["calibration"] = validation
+     elif isinstance(validation, dict) and selected_payload is not None:
+         # Ensure the legacy unversioned cache is also present as a versioned
+         # artifact keyed by model/scoring/fit cutoff/availability.
+--- a/fantasy_projections/replay_origin.py
++++ b/fantasy_projections/replay_origin.py
+@@ -2912,28 +2912,50 @@
+                 through = max((str(row.get("date", ""))[:10]
+                                for rows in histories.values() for row in rows), default=None)
+                 fitted = None
++                prefix_fit_attempt = {}
+                 if through and scoring:
++                    from .calibration import CASE_LABEL_CONTRACT_VERSION
+                     cache_key = ("prefix_calibration", score_version, model_version,
+-                                 through, scoring_version(scoring))
++                                 through, scoring_version(scoring), origin_iso,
++                                 CASE_LABEL_CONTRACT_VERSION)
+                     if cache_key not in self.cache:
+                         from .calibration import fit_release
+                         try:
++                            fit_diagnostics = {}
+                             self.cache[cache_key] = fit_release(
+                                 histories, team_history, scoring, through,
+                                 role_events=role_events,
+-                                pace_by_game=(pace_by_game or None))
++                                pace_by_game=(pace_by_game or None),
++                                fit_information_cutoff=origin_iso,
++                                fit_cutoff_source="replay_origin",
++                                label_source=self.db,
++                                diagnostics=fit_diagnostics)
++                            self.cache[("prefix_calibration_diagnostics",
++                                        cache_key)] = fit_diagnostics
+                         except Exception as error:
+                             self.cache[cache_key] = None
++                            self.cache[("prefix_calibration_diagnostics",
++                                        cache_key)] = {
++                                "fitStatus": "UNAVAILABLE_PREFIX_FIT_ERROR",
++                                "fitResultAvailable": False,
++                                "fitReasons": [str(error)],
++                            }
+                             unavailable.append({"evidence": "calibration_prefix_fit",
+                                                 "reason": str(error)})
+                     fitted = self.cache[cache_key]
++                    prefix_fit_attempt = self.cache.get(
++                        ("prefix_calibration_diagnostics", cache_key)) or {}
+                 if fitted:
+                     calibration = dict(fitted)
++                    fit_metadata = calibration.get("fitMetadata")
++                    fit_labels = (list(fit_metadata.get("approximationLabels") or [])
++                                  if isinstance(fit_metadata, dict) else [])
+                     calibration["_artifact"] = {
+                         "key": None, "fitCutoff": through, "availableAt": None,
+                         "source": "retrospective_prefix_fit",
+                         "strictProspective": False, "retrospective": True,
+-                        "approximationLabels": ["RETROSPECTIVE_PREFIX_FIT"],
++                        "approximationLabels": list(dict.fromkeys(
++                            ["RETROSPECTIVE_PREFIX_FIT"] + fit_labels)),
+                     }
+                     calibration["source"] = "retrospective_prefix_fit"
+                     approximations.append("RETROSPECTIVE_PREFIX_FIT_CALIBRATION")
+@@ -2941,6 +2963,7 @@
+                     calibration_selection = {
+                         **(calibration_selection or {}), "available": False,
+                         "reason": "PREFIX_FIT_UNAVAILABLE",
++                        "fitAttempt": dict(prefix_fit_attempt),
+                     }
+                     calibration = uncalibrated_config(
+                         model_version=model_version,
+@@ -2950,6 +2973,7 @@
+                     unavailable.append({
+                         "evidence": "calibration_artifact",
+                         "reason": "NO_ELIGIBLE_ARTIFACT_AND_PREFIX_FIT_UNAVAILABLE",
++                        "fitAttempt": dict(prefix_fit_attempt),
+                     })
+             else:
+                 calibration = uncalibrated_config(
+--- a/fantasy_projections/form_replay.py
++++ b/fantasy_projections/form_replay.py
+@@ -333,7 +333,7 @@
+             key = (rec["game"], rec["player"])
+             previous = chosen.get(key)
+             if previous is None or known_from >= previous[0]:
+-                chosen[key] = (known_from, rec["row"])
++                chosen[key] = (known_from, known_until, rec["row"])
+         # Current rows known at the issue time; never future revisions.
+         for rec in self.current_rows:
+             if rec["date"] >= day_text:
+@@ -344,11 +344,16 @@
+             key = (rec["game"], rec["player"])
+             previous = chosen.get(key)
+             if previous is None or known_from >= previous[0]:
+-                chosen[key] = (known_from, rec["row"])
++                chosen[key] = (known_from, "", rec["row"])
+         histories = defaultdict(list)
+         played_count = 0
+         dnp_count = 0
+-        for _, row in chosen.values():
++        for known_from, known_until, source_row in chosen.values():
++            row = dict(source_row)
++            # Preserve observed availability for C10a label resolution without
++            # changing the feature row fields consumed by make_profile.
++            row["_known_from"] = known_from or None
++            row["_known_until"] = known_until or None
+             histories[str(row["player"])].append(row)
+             if float(row.get("min", 0) or 0) > 0:
+                 played_count += 1
+@@ -485,10 +490,26 @@
+     if closing_fit is None:
+         reasons.append("CLOSING_HISTORY_INSUFFICIENT_OR_UNAVAILABLE")
+     through = (_date(day) - timedelta(days=1)).isoformat()
++    issue_time = (origin.get("issueTime")
++                  or (origin.get("provenance") or {}).get("issueTime")
++                  or origin.get("origin"))
++    calibration_fit_diagnostics = {}
+     try:
+-        cal = calibration.fit_release(histories, team_history, weights, through)
++        cal = calibration.fit_release(
++            histories, team_history, weights, through,
++            fit_information_cutoff=issue_time,
++            fit_cutoff_source=("replay_origin" if issue_time else
++                               "legacy_through_date_only"),
++            label_source=origin.get("calibrationLabelSource"),
++            completion_check=origin.get("calibrationCompletionCheck"),
++            diagnostics=calibration_fit_diagnostics)
+     except (ValueError, KeyError, TypeError, ZeroDivisionError, IndexError) as error:
+         cal = None
++        calibration_fit_diagnostics = {
++            "fitStatus": "CALIBRATION_FIT_ERROR",
++            "fitResultAvailable": False,
++            "fitReasons": [f"{type(error).__name__}: {error}"],
++        }
+         reasons.append(f"CALIBRATION_FIT_ERROR:{type(error).__name__}")
+     if cal is None:
+         reasons.append("CALIBRATION_ARTIFACT_UNAVAILABLE_UNCALIBRATED_FALLBACK")
+@@ -498,6 +519,7 @@
+         "closingFit": closing_fit,
+         "calibration": cal,
+         "calibrationThrough": through,
++        "calibrationFitAttempt": calibration_fit_diagnostics,
+         "artifactReasons": reasons,
+         "artifactsFitted": True,
+     })
+@@ -508,6 +530,16 @@
+         "closingFitAvailable": closing_fit is not None,
+         "calibrationAvailable": cal is not None,
+         "calibrationFitThrough": through,
++        "calibrationFitInformationCutoff": (
++            ((cal or {}).get("fitMetadata") or {}).get("fitInformationCutoff")
++            or calibration_fit_diagnostics.get("fitInformationCutoffValue")
++            or issue_time),
++        "calibrationFitStatus": (
++            ((cal or {}).get("fitMetadata") or {}).get("fitStatus")
++            or calibration_fit_diagnostics.get("fitStatus")),
++        "calibrationAuthoritativeFitEligible": bool(
++            ((cal or {}).get("fitMetadata") or {}).get(
++                "authoritativeFitEligible")),
+         "calibrationMethod": (cal or {}).get("method"),
+         "calibrationModelVersion": (cal or {}).get("modelVersion"),
+         "calibrationMatchupEnabled": (cal or {}).get("matchupEnabled"),
+--- a/fantasy_projections/test_form_replay.py
++++ b/fantasy_projections/test_form_replay.py
+@@ -439,6 +439,10 @@
+                 self.assertEqual([row["game"] for row in p1_rows], ["rev-game"])
+                 self.assertEqual(p1_rows[0]["pts"], 10)
+                 self.assertEqual(p1_rows[0]["ast"], 1)
++                self.assertEqual(p1_rows[0]["_known_from"],
++                                 "2026-11-01T06:00:00.000000+00:00")
++                self.assertEqual(p1_rows[0]["_known_until"],
++                                 "2026-12-05T06:00:00.000000+00:00")
+                 self.assertNotIn("target-game", {r["game"] for r in p1_rows})
+                 self.assertNotIn("future-game", {r["game"] for r in p1_rows})
+                 self.assertTrue(all(row["date"] < "2026-12-01"
+@@ -487,8 +491,10 @@
+             calls["closing"] = as_date(day)
+             return None
+ 
+-        def fake_calibration(histories, team_history, weights, through):
++        def fake_calibration(histories, team_history, weights, through, **kwargs):
+             calls["calibration"] = through
++            calls["calibration_fit_information_cutoff"] = kwargs.get(
++                "fit_information_cutoff")
+             return {"modelVersion": "cal", "through": through, "method": "test"}
+ 
+         with mock.patch.object(form, "fit_hmm", side_effect=fake_hmm), \
+@@ -502,6 +508,8 @@
+         self.assertEqual(calls["priors"], date(2026, 12, 8))
+         self.assertEqual(calls["closing"], date(2026, 12, 8))
+         self.assertEqual(calls["calibration"], "2026-12-07")
++        self.assertEqual(calls["calibration_fit_information_cutoff"],
++                         "2026-12-08T00:00:00+00:00")
+         self.assertEqual(origin["calibrationThrough"], "2026-12-07")
+         self.assertIn("CLOSING_HISTORY_INSUFFICIENT_OR_UNAVAILABLE",
+                       origin["artifactReasons"])
+--- a/fantasy_projections/test_calibration_target_labels.py
++++ b/fantasy_projections/test_calibration_target_labels.py
+@@ -0,0 +1,791 @@
++"""C10a target-label timing, evidence classification and source-count tests."""
++from __future__ import annotations
++
++import copy
++import json
++import unittest
++from datetime import date, timedelta
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++import numpy as np
++
++from . import calibration, replay_origin, service, sources
++from .context import TeamHistory
++from .model import score, scoring_version
++from .test_replay_origin import (
++    STANDARD_WEIGHTS, build_refresh_fixture, make_row, team_fixture_rows,
++)
++
++
++def _fixture(n=20, *, start=date(2026, 10, 1), daily=False, known=True,
++             player="p0", discipline=None):
++    rows = []
++    team_rows = []
++    for index in range(n):
++        day = (start + timedelta(days=index * (1 if daily else 2)))
++        game = f"g{index}"
++        row = make_row(day.isoformat(), game=game, player=player,
++                       team="DEN", opponent="LAL")
++        if known:
++            row["_known_from"] = (
++                (day + timedelta(days=1)).isoformat() + "T05:00:00+00:00")
++        if discipline is not None:
++            row["disciplineVerified"] = discipline
++        rows.append(row)
++        team_rows.extend(team_fixture_rows(game, day.isoformat()))
++    return {"p0": rows}, TeamHistory(team_rows), rows
++
++
++def _fit_fixture(days=45, players=10, *, known=True):
++    start = date(2026, 9, 1)
++    histories = {f"p{i}": [] for i in range(players)}
++    team_rows = []
++    for day_index in range(days):
++        day = start + timedelta(days=day_index)
++        game = f"g{day_index}"
++        team_rows.extend(team_fixture_rows(game, day.isoformat()))
++        for player_index, pid in enumerate(histories):
++            row = make_row(
++                day.isoformat(), game=game, player=pid, team="DEN",
++                opponent="LAL", fgm=6 + (player_index % 3), fga=15)
++            if known:
++                row["_known_from"] = (
++                    (day + timedelta(days=1)).isoformat()
++                    + "T05:00:00+00:00")
++            histories[pid].append(row)
++    return histories, TeamHistory(team_rows)
++
++
++def _target_opportunities(start=date(2026, 10, 1), n=20, players=("p0",),
++                          min_index=14, *, daily=False):
++    opportunities = []
++    for index in range(min_index, n):
++        day = (start + timedelta(days=index * (1 if daily else 2))).isoformat()
++        for pid in players:
++            opportunities.append({
++                "caseId": f"{day}|{pid}|g{index}",
++                "gameId": f"g{index}", "playerId": pid, "targetDate": day,
++                "predictionOrigin": day + "T12:00:00+00:00",
++                "team": "DEN", "opponent": "LAL",
++                "home": "DEN", "away": "LAL",
++                "tipoff": day + "T23:00:00+00:00",
++                "opportunitySource": "pregame_origin_schedule_roster_revision",
++                "opportunityEvidence": {
++                    "revisionId": f"schedule-{index}",
++                    "availableAt": day + "T10:00:00+00:00",
++                },
++                "fixedPregame": True, "authoritative": True,
++                "diagnosticOnly": False, "approximationLabels": [],
++            })
++    return opportunities
++
++
++class TargetLabelTimingTest(unittest.TestCase):
++    def test_reproduces_20_game_fixture_six_dated_targets_and_legacy_diagnostics(self):
++        through = "2026-11-08"
++        legacy_histories, legacy_team, _ = _fixture(20, known=False)
++        legacy_cases = calibration.replay_cases(
++            legacy_histories, legacy_team, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False)
++        self.assertEqual(len(legacy_cases), 6)
++        self.assertTrue(all(
++            case.provenance["labelStatus"] == "legacy_diagnostic"
++            and case.provenance["targetLabel"]["authoritative"] is False
++            and "LEGACY_BLANK_KNOWN_FROM"
++            in case.provenance["targetLabel"]["approximationLabels"]
++            for case in legacy_cases))
++
++        histories, team_history, rows = _fixture(20, known=True)
++        cutoff = "2026-11-09T12:00:00+00:00"
++        report = calibration.replay_cases_report(
++            histories, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(
++            report["counts"]["authoritative"], 6)
++        self.assertEqual(
++            report["counts"]["legacy_diagnostic"], 0)
++        self.assertEqual(len(report["authoritativeCases"]), 6)
++        self.assertEqual(
++            [case.day for case in report["authoritativeCases"]],
++            ["2026-10-29", "2026-10-31", "2026-11-02",
++             "2026-11-04", "2026-11-06", "2026-11-08"])
++        self.assertEqual(report["sourceCounts"]["rows"], 20)
++        for case, row in zip(report["authoritativeCases"], rows[14:]):
++            label = case.label
++            self.assertEqual(label["labelStatus"], "authoritative")
++            self.assertTrue(label["authoritative"])
++            self.assertEqual(label["predictionOrigin"],
++                             case.day + "T12:00:00+00:00")
++            self.assertEqual(label["labelAvailableAt"], row["_known_from"])
++            self.assertEqual(label["fitInformationCutoff"], cutoff)
++            self.assertEqual(label["scoringVersion"],
++                             scoring_version(STANDARD_WEIGHTS))
++            self.assertTrue(label["labelRevisionId"])
++            self.assertTrue(label["labelRevisionHash"])
++            self.assertAlmostEqual(
++                case.actual, score(row, STANDARD_WEIGHTS), places=6)
++            self.assertEqual(case.provenance["labelStatus"], "authoritative")
++            self.assertEqual(case.provenance["fitInformationCutoff"], cutoff)
++            self.assertEqual(
++                case.provenance["opportunitySource"],
++                "legacy_outcome_row_retrospective")
++        cases = calibration.replay_cases(
++            histories, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(len(cases), 6)
++        self.assertEqual(len(cases.authoritativeCases), 6)
++        self.assertEqual(cases.counts["authoritative"], 6)
++
++        # A prior row observed only after the target prediction origin never
++        # enters its profile; mutating that future row's box score cannot change
++        # any returned distribution.
++        future_a = copy.deepcopy(rows)
++        future_b = copy.deepcopy(rows)
++        future_a[12]["_known_from"] = "2026-11-15T05:00:00+00:00"
++        future_b[12]["_known_from"] = "2026-11-15T05:00:00+00:00"
++        future_a[12].update({"fgm": 0, "fga": 1, "pts": 0})
++        future_b[12].update({
++            "fgm": 15, "fga": 30, "fg3m": 6, "fg3a": 12,
++            "pts": 40, "ast": 12, "reb": 15,
++        })
++        report_a = calibration.replay_cases_report(
++            {"p0": future_a}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        report_b = calibration.replay_cases_report(
++            {"p0": future_b}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(
++            [case.day for case in report_a["authoritativeCases"]],
++            [case.day for case in report_b["authoritativeCases"]])
++        self.assertTrue(report_a["authoritativeCases"])
++        for left, right in zip(
++                report_a["authoritativeCases"],
++                report_b["authoritativeCases"]):
++            self.assertEqual(list(left.base), list(right.base))
++        self.assertGreater(
++            report_a["sourceCounts"]["priorSlices"]["futureKnownRowsExcluded"],
++            0)
++
++    def test_label_and_feature_cutoff_equality_and_future_exclusion(self):
++        histories, team_history, rows = _fixture(20, known=True)
++        cutoff = "2026-11-09T12:00:00+00:00"
++        equal_rows = copy.deepcopy(rows)
++        equal_rows[-1]["_known_from"] = cutoff
++        equal = calibration.replay_cases_report(
++            {"p0": equal_rows}, team_history, STANDARD_WEIGHTS,
++            "2026-11-08", max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(equal["counts"]["authoritative"], 6)
++        self.assertEqual(equal["counts"]["futureAfterFitCutoff"], 0)
++        after_rows = copy.deepcopy(rows)
++        after_rows[-1]["_known_from"] = "2026-11-09T12:00:00.000001+00:00"
++        after = calibration.replay_cases_report(
++            {"p0": after_rows}, team_history, STANDARD_WEIGHTS,
++            "2026-11-08", max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(after["counts"]["authoritative"], 5)
++        self.assertEqual(after["counts"]["futureAfterFitCutoff"], 1)
++        self.assertIn("future_after_fit_cutoff",
++                      after["labelEligibilityCounts"])
++        self.assertEqual(len(after["unavailableLabels"]), 1)
++        self.assertEqual(
++            after["unavailableLabels"][0]["reasons"],
++            ["LABEL_KNOWN_AFTER_FIT_CUTOFF"])
++
++        # Feature cutoff equality: a prior row known exactly at the target
++        # prediction origin is eligible; one microsecond later is excluded.
++        feature_histories, feature_team, feature_rows = _fixture(15)
++        origin = "2026-10-29T12:00:00+00:00"
++        exact_rows = copy.deepcopy(feature_rows)
++        exact_rows[-2]["_known_from"] = origin
++        exact = calibration.replay_cases_report(
++            {"p0": exact_rows}, feature_team, STANDARD_WEIGHTS,
++            "2026-10-29", max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(exact["counts"]["authoritative"], 1)
++        later_rows = copy.deepcopy(feature_rows)
++        later_rows[-2]["_known_from"] = "2026-10-29T12:00:00.000001+00:00"
++        later = calibration.replay_cases_report(
++            {"p0": later_rows}, feature_team, STANDARD_WEIGHTS,
++            "2026-10-29", max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(later["counts"]["authoritative"], 0)
++        self.assertEqual(later["counts"]["priorInsufficient"], 1)
++
++    def test_target_correction_retains_earlier_revision_and_resolves_dnp_unknown(self):
++        histories, team_history, rows = _fixture(20, known=True)
++        through = "2026-11-08"
++        earlier = copy.deepcopy(rows[-1])
++        later = copy.deepcopy(rows[-1])
++        later["pts"] = 99
++        later["fgm"] = 14
++        later["fga"] = 25
++        later["_known_from"] = "2026-11-10T10:00:00+00:00"
++        later["_known_until"] = None
++        earlier["_known_from"] = "2026-11-09T05:00:00+00:00"
++        earlier["_known_until"] = "2026-11-10T10:00:00+00:00"
++        revised = copy.deepcopy(rows[:-1]) + [earlier, later]
++        # Fit cutoff before the correction: the earlier actual revision wins.
++        before = calibration.replay_cases_report(
++            {"p0": revised}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff="2026-11-09T12:00:00+00:00")
++        self.assertEqual(before["counts"]["authoritative"], 6)
++        last = before["authoritativeCases"][-1]
++        self.assertAlmostEqual(
++            last.actual, score(earlier, STANDARD_WEIGHTS), places=6)
++        self.assertTrue(
++            last.label["revisionResolution"]["laterCorrectionExcluded"])
++        self.assertTrue(
++            last.label["revisionResolution"]["preservesEarlierRevision"])
++        self.assertEqual(
++            last.label["labelRevisionId"],
++            calibration._descriptor_from_row(earlier)["revisionId"])
++        # Fit cutoff after the correction: the corrected revision is used.
++        after = calibration.replay_cases_report(
++            {"p0": revised}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff="2026-11-10T12:00:00+00:00")
++        last_after = after["authoritativeCases"][-1]
++        self.assertAlmostEqual(
++            last_after.actual, score(later, STANDARD_WEIGHTS), places=6)
++        self.assertFalse(
++            last_after.label["revisionResolution"]["laterCorrectionExcluded"])
++
++        # Corrected DNP known by the cutoff is excluded, not scored as zero.
++        dnp_later = copy.deepcopy(later)
++        dnp_later.update({
++            "status": "dnp", "min": 0, "pts": 0, "fgm": 0, "fga": 0,
++            "fg3m": 0, "fg3a": 0, "ftm": 0, "fta": 0, "oreb": 0,
++            "dreb": 0, "ast": 0, "stl": 0, "blk": 0, "tov": 0, "pf": 0,
++        })
++        dnp_revised = copy.deepcopy(rows[:-1]) + [earlier, dnp_later]
++        dnp = calibration.replay_cases_report(
++            {"p0": dnp_revised}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff="2026-11-10T12:00:00+00:00")
++        self.assertEqual(dnp["counts"]["authoritative"], 5)
++        self.assertEqual(dnp["counts"]["excluded_nonappearance"], 1)
++        self.assertEqual(
++            dnp["excludedLabels"][0]["labelStatus"],
++            "excluded_nonappearance")
++        dnp_after = calibration.replay_cases_report(
++            {"p0": dnp_revised}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff="2026-11-09T12:00:00+00:00")
++        self.assertEqual(dnp_after["counts"]["authoritative"], 6)
++        self.assertAlmostEqual(
++            dnp_after["authoritativeCases"][-1].actual,
++            score(earlier, STANDARD_WEIGHTS), places=6)
++
++        # Corrected unknown status known by the cutoff remains pending.
++        unknown_later = copy.deepcopy(later)
++        unknown_later["status"] = "unknown"
++        unknown_revised = copy.deepcopy(rows[:-1]) + [earlier, unknown_later]
++        unknown = calibration.replay_cases_report(
++            {"p0": unknown_revised}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff="2026-11-10T12:00:00+00:00")
++        self.assertEqual(unknown["counts"]["authoritative"], 5)
++        self.assertEqual(unknown["counts"]["pending"], 1)
++        self.assertEqual(
++            unknown["pendingLabels"][0]["labelStatus"], "pending")
++
++        # Expired earlier revision is explicitly unavailable.
++        expired_rows = copy.deepcopy(rows[:-1]) + [{
++            **rows[-1],
++            "_known_from": "2026-11-09T05:00:00+00:00",
++            "_known_until": "2026-11-09T06:00:00+00:00",
++        }]
++        expired = calibration.replay_cases_report(
++            {"p0": expired_rows}, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff="2026-11-09T12:00:00+00:00")
++        self.assertEqual(expired["counts"]["authoritative"], 5)
++        self.assertEqual(expired["counts"]["expiredRevisionUnavailable"], 1)
++        self.assertEqual(
++            expired["labelEligibilityCounts"]["unavailable_expired_revision"],
++            1)
++
++
++class TargetLabelEvidenceTest(unittest.TestCase):
++    def test_missing_discipline_is_provisional_diagnostic_only(self):
++        weights = {**STANDARD_WEIGHTS, "tf": -0.5, "ff": -1.0}
++        through = "2026-11-08"
++        cutoff = "2026-11-09T12:00:00+00:00"
++        histories, team_history, rows = _fixture(
++            20, known=False, discipline=False)
++        report = calibration.replay_cases_report(
++            histories, team_history, weights, through, max_cases=20,
++            production=False, fit_information_cutoff=cutoff)
++        self.assertEqual(report["counts"]["authoritative"], 0)
++        self.assertEqual(report["counts"]["provisional"], 6)
++        self.assertEqual(len(report["provisionalLabels"]), 6)
++        self.assertTrue(all(
++            label["labelStatus"] == "provisional"
++            and label["provisional"] and not label["authoritative"]
++            and label["labelValue"] is None
++            and "PROVISIONAL_UNVERIFIED_DISCIPLINE_SCORING"
++            in label["approximationLabels"]
++            for label in report["provisionalLabels"]))
++        # The six old provisional cases are not returned as usable cases.
++        cases = calibration.replay_cases(
++            histories, team_history, weights, through, max_cases=20,
++            production=False, fit_information_cutoff=cutoff)
++        self.assertEqual(len(cases), 0)
++        diagnostics = {}
++        fitted = calibration.fit_release(
++            histories, team_history, weights, through, production=False,
++            fit_information_cutoff=cutoff, diagnostics=diagnostics)
++        self.assertIsNone(fitted)
++        self.assertEqual(diagnostics["fitStatus"],
++                         "UNAVAILABLE_NO_AUTHORITATIVE_VERIFIED_LABELS")
++        self.assertEqual(diagnostics["counts"]["authoritative"], 0)
++        self.assertEqual(diagnostics["counts"]["provisional"], 6)
++        self.assertEqual(diagnostics["provisionalLabelsExcluded"], 6)
++        self.assertTrue(diagnostics["releasedFallbackRetained"])
++
++        # Verified discipline makes the same targets authoritative.
++        verified_histories, verified_team, _ = _fixture(
++            20, known=True, discipline=True)
++        verified = calibration.replay_cases_report(
++            verified_histories, verified_team, weights, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(verified["counts"]["authoritative"], 6)
++        self.assertEqual(verified["counts"]["provisional"], 0)
++
++        # Missing required discipline fields remain pending, not provisional.
++        missing_histories, missing_team, missing_rows = _fixture(
++            20, known=True, discipline=True)
++        for row in missing_rows:
++            row.pop("tf", None)
++            row.pop("ff", None)
++        missing = calibration.replay_cases_report(
++            missing_histories, missing_team, weights, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(missing["counts"]["authoritative"], 0)
++        self.assertEqual(missing["counts"]["pending"], 6)
++        self.assertTrue(all(
++            "tf" in label["missingInputs"]
++            and "ff" in label["missingInputs"]
++            for label in missing["pendingLabels"]))
++
++    def test_zero_discipline_weights_and_multiple_scoring_versions(self):
++        through = "2026-11-08"
++        cutoff = "2026-11-09T12:00:00+00:00"
++        zero_weights = {**STANDARD_WEIGHTS, "tf": 0.0, "ff": 0.0}
++        histories, team_history, rows = _fixture(
++            20, known=True, discipline=False)
++        zero = calibration.replay_cases_report(
++            histories, team_history, zero_weights, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(zero["counts"]["authoritative"], 6)
++        self.assertFalse(
++            zero["authoritativeCases"][0].label["disciplineRequired"])
++        self.assertNotEqual(
++            scoring_version(zero_weights),
++            scoring_version(STANDARD_WEIGHTS))
++
++        standard = calibration.replay_cases_report(
++            histories, team_history, STANDARD_WEIGHTS, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        bonus_weights = {
++            **STANDARD_WEIGHTS, "tf": -0.5, "ff": -1.0,
++            "bonus_pt_40p": 3.0,
++        }
++        bonus_histories, bonus_team, bonus_rows = _fixture(
++            20, known=True, discipline=True)
++        for row in bonus_rows:
++            row.update({
++                "pts": 41, "fgm": 14, "fga": 25, "fg3m": 4, "fg3a": 8,
++                "ftm": 9, "fta": 10,
++            })
++        bonus = calibration.replay_cases_report(
++            bonus_histories, bonus_team, bonus_weights, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(bonus["counts"]["authoritative"], 6)
++        self.assertNotEqual(
++            bonus["authoritativeCases"][0].label["scoringVersion"],
++            standard["authoritativeCases"][0].label["scoringVersion"])
++        self.assertAlmostEqual(
++            bonus["authoritativeCases"][-1].actual,
++            score(bonus_rows[-1], bonus_weights), places=6)
++        self.assertIn(
++            "pts", bonus["authoritativeCases"][0].label[
++                "evidence"]["requiredInputs"])
++        self.assertTrue(
++            bonus["authoritativeCases"][0].label["disciplineRequired"])
++        self.assertAlmostEqual(
++            bonus["authoritativeCases"][-1].actual,
++            score(bonus_rows[-1], bonus_weights), places=6)
++        self.assertNotAlmostEqual(
++            score(bonus_rows[-1], bonus_weights),
++            score(bonus_rows[-1], STANDARD_WEIGHTS), places=6)
++
++        # Verified posted total evidence with matching scoring version is used.
++        posted_histories, posted_team, posted_rows = _fixture(
++            20, known=True, discipline=True)
++        scoring = {str(key): float(value) for key, value in
++                   bonus_weights.items()}
++        posted_rows[-1].update({
++            "postedTotal": 88.5,
++            "postedScoringVersion": scoring_version(scoring),
++            "postedTotalVerified": True,
++        })
++        posted = calibration.replay_cases_report(
++            posted_histories, posted_team, bonus_weights, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        posted_last = posted["authoritativeCases"][-1]
++        self.assertAlmostEqual(posted_last.actual, 88.5, places=6)
++        self.assertEqual(
++            posted_last.label["authoritativeFpts"], 88.5)
++        self.assertTrue(
++            posted_last.label["postedTotalEvidence"]["authoritativeUsable"])
++
++        # Historical box counts remain valid forecast inputs even when earlier
++        # rows are provisional under scoring; only target labels are filtered.
++        mixed_histories, mixed_team, mixed_rows = _fixture(
++            20, known=True, discipline=True)
++        for row in mixed_rows[:14]:
++            row["disciplineVerified"] = False
++        mixed = calibration.replay_cases_report(
++            mixed_histories, mixed_team, bonus_weights, through,
++            max_cases=20, production=False,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(mixed["counts"]["authoritative"], 6)
++        for left, right in zip(
++                bonus["authoritativeCases"], mixed["authoritativeCases"]):
++            self.assertEqual(list(left.base), list(right.base))
++
++    def test_legacy_blank_diagnostics_and_authoritative_fit_metadata(self):
++        through = "2026-10-15"
++        cutoff = "2026-10-17T12:00:00+00:00"
++        legacy_histories, legacy_team = _fit_fixture(45, 10, known=False)
++        legacy_report = calibration.replay_cases_report(
++            legacy_histories, legacy_team, STANDARD_WEIGHTS, through,
++            production=False, fit_information_cutoff=cutoff)
++        self.assertEqual(legacy_report["counts"]["authoritative"], 0)
++        self.assertEqual(
++            legacy_report["counts"]["legacy_diagnostic"], 310)
++        legacy_case = legacy_report["legacyDiagnosticCases"][0]
++        self.assertEqual(legacy_case.label["labelStatus"],
++                         "legacy_diagnostic")
++        self.assertFalse(legacy_case.label["authoritative"])
++        self.assertIn("LEGACY_BLANK_KNOWN_FROM",
++                      legacy_case.label["approximationLabels"])
++        explicit = {}
++        fitted = calibration.fit_release(
++            legacy_histories, legacy_team, STANDARD_WEIGHTS, through,
++            production=False, fit_information_cutoff=cutoff,
++            diagnostics=explicit)
++        self.assertIsNone(fitted)
++        self.assertEqual(explicit["counts"]["authoritative"], 0)
++        self.assertEqual(explicit["counts"]["legacy_diagnostic"], 310)
++        self.assertTrue(explicit["releasedFallbackRetained"])
++
++        legacy_diag = {}
++        legacy_fit = calibration.fit_release(
++            legacy_histories, legacy_team, STANDARD_WEIGHTS, through,
++            production=False, diagnostics=legacy_diag)
++        self.assertIsNotNone(legacy_fit)
++        metadata = legacy_fit["fitMetadata"]
++        self.assertEqual(metadata["fitStatus"],
++                         "diagnostic_date_only_cutoff")
++        self.assertFalse(metadata["authoritativeFitEligible"])
++        self.assertTrue(metadata["diagnosticOnly"])
++        self.assertTrue(metadata["fitInformationCutoffDateOnly"])
++        self.assertEqual(metadata["authoritativeFitLabelsUsed"], 0)
++        self.assertEqual(metadata["legacyDiagnosticLabelsUsed"], 310)
++        self.assertIn("LEGACY_DATE_ONLY_FIT_CUTOFF",
++                      metadata["approximationLabels"])
++        self.assertEqual(legacy_diag["fitStatus"],
++                         "diagnostic_date_only_cutoff")
++        json.dumps(metadata)
++        json.dumps(legacy_diag)
++
++        dated_histories, dated_team = _fit_fixture(45, 10, known=True)
++        diagnostics = {}
++        fitted = calibration.fit_release(
++            dated_histories, dated_team, STANDARD_WEIGHTS, through,
++            production=False, fit_information_cutoff=cutoff,
++            diagnostics=diagnostics)
++        self.assertIsNotNone(fitted)
++        metadata = fitted["fitMetadata"]
++        self.assertEqual(metadata["version"], calibration.FIT_METADATA_VERSION)
++        self.assertEqual(metadata["fitStatus"], "fit_authoritative_labels")
++        self.assertTrue(metadata["authoritativeFitEligible"])
++        self.assertFalse(metadata["diagnosticOnly"])
++        self.assertEqual(metadata["fitInformationCutoff"], cutoff)
++        self.assertEqual(metadata["authoritativeFitLabelsUsed"], 310)
++        self.assertEqual(metadata["counts"]["authoritative"], 310)
++        self.assertEqual(metadata["sourceCounts"]["rows"], 450)
++        # Direct legacy-row opportunities are labelled non-pregame evidence;
++        # C10b can replace them with authoritative pregame opportunities.
++        self.assertFalse(metadata["originEvidenceAuthoritative"])
++        self.assertIn(
++            "OPPORTUNITY_FROM_LEGACY_OUTCOME_ROW_RETROSPECTIVE",
++            metadata["approximationLabels"])
++        self.assertEqual(
++            fitted["replayProvenance"]["fitInformationCutoff"], cutoff)
++        self.assertEqual(
++            fitted["replayProvenance"]["labelContractVersion"],
++            calibration.CASE_LABEL_CONTRACT_VERSION)
++        json.dumps(fitted["fitMetadata"])
++        json.dumps(diagnostics)
++
++        # C10b pregame opportunity seam: fixed opportunities make origin
++        # evidence authoritative and leave prediction context unchanged.
++        opportunities = []
++        for pid, rows in dated_histories.items():
++            for index in range(14, len(rows)):
++                day = rows[index]["date"]
++                opportunities.append({
++                    "caseId": f"{day}|{pid}|g{index}",
++                    "gameId": f"g{index}", "playerId": pid,
++                    "targetDate": day,
++                    "predictionOrigin": day + "T12:00:00+00:00",
++                    "team": "DEN", "opponent": "LAL",
++                    "home": "DEN", "away": "LAL",
++                    "tipoff": day + "T23:00:00+00:00",
++                    "opportunitySource": (
++                        "pregame_origin_schedule_roster_revision"),
++                    "fixedPregame": True, "authoritative": True,
++                    "diagnosticOnly": False, "approximationLabels": [],
++                })
++        origin_diag = {}
++        origin_fit = calibration.fit_release(
++            dated_histories, dated_team, STANDARD_WEIGHTS, through,
++            production=False, fit_information_cutoff=cutoff,
++            opportunities=opportunities, diagnostics=origin_diag)
++        self.assertIsNotNone(origin_fit)
++        self.assertTrue(
++            origin_fit["fitMetadata"]["originEvidenceAuthoritative"])
++        self.assertEqual(
++            origin_fit["fitMetadata"]["approximationLabels"], [])
++        self.assertEqual(
++            origin_fit["fitMetadata"]["originEvidenceCounts"][
++                "pregame_origin_schedule_roster_revision"], 310)
++        self.assertTrue(origin_diag["originEvidenceAuthoritative"])
++
++
++class TargetLabelRevisionSourceTest(unittest.TestCase):
++    def _seed_db(self, path):
++        db = service.connect(path)
++        start = date(2026, 10, 1)
++        rows = []
++        for index in range(20):
++            day = start + timedelta(days=index * 2)
++            row = make_row(day.isoformat(), game=f"g{index}", player="p0",
++                           team="DEN", opponent="LAL")
++            issued = ((day + timedelta(days=1)).isoformat()
++                      + "T05:00:00+00:00")
++            service._save_appearances(db, [row], issued)
++            service._save_team_games(
++                db, team_fixture_rows(f"g{index}", day.isoformat()), issued)
++            row["_known_from"] = issued
++            rows.append(row)
++        db.commit()
++        return db, rows
++
++    def test_database_revision_correction_completion_and_prefix_counts(self):
++        with TemporaryDirectory() as tmp:
++            db, rows = self._seed_db(Path(tmp) / "labels.db")
++            try:
++                team_history = TeamHistory([
++                    item for row in rows
++                    for item in team_fixture_rows(row["game"], row["date"])])
++                through = "2026-11-08"
++                before = calibration.replay_cases_report(
++                    {"p0": rows}, team_history, STANDARD_WEIGHTS, through,
++                    max_cases=20, production=False,
++                    fit_information_cutoff="2026-11-09T12:00:00+00:00",
++                    label_source=db)
++                self.assertEqual(before["counts"]["authoritative"], 6)
++                self.assertTrue(all(
++                    case.label["completionCheck"]["asOf"] ==
++                    "2026-11-09T12:00:00+00:00"
++                    for case in before["authoritativeCases"]))
++
++                corrected = dict(rows[-1])
++                corrected.update({"pts": 99, "fgm": 14, "fga": 25})
++                service._save_appearances(
++                    db, [corrected], "2026-11-10T10:00:00+00:00")
++                db.commit()
++                earlier = calibration.replay_cases_report(
++                    {"p0": rows}, team_history, STANDARD_WEIGHTS, through,
++                    max_cases=20, production=False,
++                    fit_information_cutoff="2026-11-09T12:00:00+00:00",
++                    label_source=db)
++                last = earlier["authoritativeCases"][-1]
++                self.assertAlmostEqual(
++                    last.actual, score(rows[-1], STANDARD_WEIGHTS), places=6)
++                self.assertTrue(
++                    last.label["revisionResolution"]["laterCorrectionExcluded"])
++                self.assertTrue(
++                    last.label["revisionResolution"]["preservesEarlierRevision"])
++                later = calibration.replay_cases_report(
++                    {"p0": rows}, team_history, STANDARD_WEIGHTS, through,
++                    max_cases=20, production=False,
++                    fit_information_cutoff="2026-11-10T12:00:00+00:00",
++                    label_source=db)
++                last_later = later["authoritativeCases"][-1]
++                self.assertAlmostEqual(
++                    last_later.actual, score(corrected, STANDARD_WEIGHTS),
++                    places=6)
++                self.assertFalse(
++                    last_later.label["revisionResolution"][
++                        "laterCorrectionExcluded"])
++
++                blocked = calibration.replay_cases_report(
++                    {"p0": rows}, team_history, STANDARD_WEIGHTS, through,
++                    max_cases=20, production=False,
++                    fit_information_cutoff="2026-11-09T12:00:00+00:00",
++                    label_source=db,
++                    completion_check=lambda game, player, as_of: (
++                        {"checked": True, "present": True,
++                         "verifiedFinal": False, "blocksScoring": True,
++                         "reason": "verified_final_missing_player_status"}
++                        if game == "g19" else
++                        {"checked": True, "present": True,
++                         "verifiedFinal": True, "blocksScoring": False}))
++                self.assertEqual(blocked["counts"]["authoritative"], 5)
++                self.assertEqual(blocked["counts"]["pending"], 1)
++                self.assertEqual(
++                    blocked["labelEligibilityCounts"][
++                        "pending_final_completion"], 1)
++
++                index = replay_origin.EvidenceIndex(db)
++                evidence = index.evidence(
++                    "2026-11-10T12:00:00+00:00",
++                    target_date="2026-11-11", policy="strict",
++                    scoring_weights=STANDARD_WEIGHTS,
++                    scoring_provenance="test", calibration_mode="prefix",
++                    include_team=True, include_role_events=False,
++                    include_injuries=False, include_schedule=False)
++                self.assertEqual(
++                    evidence["calibration"]["source"], "uncalibrated_fallback")
++                attempt = evidence["calibrationSelection"]["fitAttempt"]
++                self.assertEqual(attempt["counts"]["authoritative"], 6)
++                self.assertEqual(attempt["labelStatusCounts"]["authoritative"], 6)
++                self.assertEqual(
++                    attempt["fitInformationCutoffSource"], "replay_origin")
++                self.assertEqual(
++                    attempt["fitInformationCutoffValue"],
++                    "2026-11-10T12:00:00+00:00")
++                unavail = [item for item in evidence["unavailable"]
++                           if item.get("evidence") == "calibration_artifact"]
++                self.assertTrue(unavail)
++                self.assertEqual(
++                    unavail[0]["fitAttempt"]["counts"]["authoritative"], 6)
++            finally:
++                db.close()
++
++    def test_normal_refresh_records_fit_attempt_source_counts(self):
++        with TemporaryDirectory() as tmp:
++            db = service.connect(Path(tmp) / "refresh.db")
++            try:
++                fixture = build_refresh_fixture(db)
++                with mock.patch.object(
++                        sources, "league_inputs",
++                        return_value=(fixture["settings"], fixture["rosters"],
++                                      fixture["directory"], "owner1")), \
++                        mock.patch.object(
++                            sources, "player_directory",
++                            return_value={"12345": "Test Player"}), \
++                        mock.patch.object(
++                            sources, "build_identity",
++                            return_value=(fixture["people"],
++                                          fixture["bySleeper"])):
++                    service._refresh(
++                        db, "L", "tester", offline=True, archive_dir=None,
++                        pdf=None, roster="7",
++                        now=service.ts(fixture["issued"]),
++                        retention_days=None)
++                row = db.execute(
++                    "SELECT body FROM snapshots WHERE league='L' AND roster='7' "
++                    "AND issued=?", (fixture["issued"],)).fetchone()
++                snapshot = service.unpack(row[0])
++                validation = snapshot["validation"]
++                self.assertEqual(validation["source"], "uncalibrated_fallback")
++                attempt = validation["fitAttempt"]
++                self.assertEqual(
++                    attempt["fitInformationCutoffValue"], fixture["issued"])
++                self.assertEqual(
++                    attempt["fitInformationCutoffSource"], "refresh_issued")
++                self.assertEqual(attempt["counts"]["authoritative"], 1)
++                self.assertEqual(attempt["sourceCounts"]["rows"], 16)
++                self.assertFalse(attempt["fitResultAvailable"])
++                self.assertTrue(attempt["releasedFallbackRetained"])
++                artifacts = [record for record in
++                             replay_origin.list_artifact_records(db)
++                             if record["kind"] == "calibration"]
++                self.assertEqual(artifacts, [])
++            finally:
++                db.close()
++
++
++class SharedOpportunityContractTest(unittest.TestCase):
++    def test_pregame_opportunity_team_mutation_preserves_forecast(self):
++        start = date(2026, 10, 1)
++        through = "2026-11-08"
++        cutoff = "2026-11-09T12:00:00+00:00"
++        opportunities = _target_opportunities(start=start)
++
++        def build(mutate_actual_team=False):
++            histories = {}
++            team_rows = []
++            rows = []
++            for index in range(20):
++                day = start + timedelta(days=index * 2)
++                mutate = mutate_actual_team and index == 19
++                row = make_row(
++                    day.isoformat(), game=f"g{index}", player="p0",
++                    team="LAL" if mutate else "DEN",
++                    opponent="DEN" if mutate else "LAL")
++                row["_known_from"] = (
++                    (day + timedelta(days=1)).isoformat()
++                    + "T05:00:00+00:00")
++                rows.append(row)
++                team_rows.extend(
++                    team_fixture_rows(f"g{index}", day.isoformat()))
++            histories["p0"] = rows
++            return histories, TeamHistory(team_rows)
++
++        first = calibration.replay_cases_report(
++            *build(False), STANDARD_WEIGHTS, through, max_cases=20,
++            production=False, opportunities=opportunities,
++            fit_information_cutoff=cutoff)
++        second = calibration.replay_cases_report(
++            *build(True), STANDARD_WEIGHTS, through, max_cases=20,
++            production=False, opportunities=opportunities,
++            fit_information_cutoff=cutoff)
++        self.assertEqual(len(first["authoritativeCases"]), 6)
++        self.assertEqual(len(second["authoritativeCases"]), 6)
++        for left, right in zip(
++                first["authoritativeCases"], second["authoritativeCases"]):
++            self.assertEqual(list(left.base), list(right.base))
++            self.assertEqual(left.label["labelStatus"], "authoritative")
++            self.assertEqual(
++                left.provenance["opportunitySource"],
++                "pregame_origin_schedule_roster_revision")
++            self.assertEqual(left.provenance["approximationLabels"], [])
++        self.assertFalse(
++            first["sourceCounts"].get("opportunityDiagnosticOnlyCount", 0))
++        self.assertEqual(
++            first["sourceCounts"]["opportunityFixedPregameCount"], 6)
++
++
++if __name__ == "__main__":
++    unittest.main()

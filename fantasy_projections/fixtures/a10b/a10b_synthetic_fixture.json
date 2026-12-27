@@ -1,0 +1,84 @@
+{
+  "fixtureVersion": "a10b-synthetic-fixture-1",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "note": "Synthetic contract fixture for A10b optimizer, coherent sampler, gate and saved weekly Lock-In grading. Never real evidence; never import into a production database or count toward a release gate.",
+  "handMixture": {
+    "componentDraws": {"A": [0.0, 10.0], "B": [6.0, 6.0]},
+    "mixtureWeights": {"A": 0.5, "B": 0.5},
+    "actual": 5.0,
+    "strictThresholds": [5.0, 6.0],
+    "expectedCrps": 1.125,
+    "strictBeatProbabilities": {"5.0": 0.75, "6.0": 0.25},
+    "strictBeatBrier": 0.3125
+  },
+  "tieExample": {
+    "draws": [5.0, 5.0, 10.0],
+    "threshold": 5.0,
+    "actual": 5.0,
+    "strictBeatProbability": 0.3333333333333333,
+    "nonStrictProbability": 1.0
+  },
+  "weightsExample": {
+    "componentDraws": {"zero_model": [0.0, 0.0], "ten_model": [10.0, 10.0]},
+    "actual": 5.0,
+    "expectedOptimalWeights": {"zero_model": 0.5, "ten_model": 0.5},
+    "expectedOptimalCrps": 2.5,
+    "allWeightOnOneComponentActual": 10.0
+  },
+  "savedWeeklyLockInEvents": [
+    {
+      "decisionId": "synthetic-li-week8-multi",
+      "season": "2026",
+      "week": 8,
+      "periodVerified": true,
+      "groupKey": "synthetic-group-week8-p1",
+      "savedEligibleGameIds": ["synthetic_game_1", "synthetic_game_2"],
+      "gradedGameIds": ["synthetic_game_1", "synthetic_game_2"],
+      "gameSetVerified": true,
+      "scoreToBeat": 20.0,
+      "actualWeeklyBest": 25.0,
+      "verifiedFinal": true,
+      "pBeatsScoreIfPlaysSelectedGames": 0.8,
+      "baselinePBeatsScoreIfPlaysSelectedGames": 0.5,
+      "pathModelVersion": "weekly-lockin-independent-2",
+      "evidenceType": "saved_lock_in_decision"
+    },
+    {
+      "decisionId": "synthetic-li-week9-single",
+      "season": "2026",
+      "week": 9,
+      "periodVerified": true,
+      "groupKey": "synthetic-group-week9-p2",
+      "savedEligibleGameIds": ["synthetic_game_3"],
+      "gradedGameIds": ["synthetic_game_3"],
+      "gameSetVerified": true,
+      "scoreToBeat": 20.0,
+      "actualWeeklyBest": 20.0,
+      "verifiedFinal": true,
+      "pBeatsScoreIfPlaysSelectedGames": 0.1,
+      "baselinePBeatsScoreIfPlaysSelectedGames": 0.5,
+      "pathModelVersion": "weekly-lockin-independent-2",
+      "evidenceType": "saved_lock_in_decision"
+    },
+    {
+      "decisionId": "synthetic-li-week10-multi",
+      "season": "2026",
+      "week": 10,
+      "periodVerified": true,
+      "groupKey": "synthetic-group-week10-p3",
+      "savedEligibleGameIds": ["synthetic_game_4", "synthetic_game_5"],
+      "gradedGameIds": ["synthetic_game_4", "synthetic_game_5"],
+      "gameSetVerified": true,
+      "scoreToBeat": 15.5,
+      "actualWeeklyBest": 18.0,
+      "verifiedFinal": true,
+      "pBeatsScoreIfPlaysSelectedGames": 0.75,
+      "baselinePBeatsScoreIfPlaysSelectedGames": 0.4,
+      "pathModelVersion": "weekly-lockin-independent-2",
+      "evidenceType": "saved_lock_in_decision"
+    }
+  ],
+  "predeclaredThresholds": [10.6, 16.5, 19.95, 22.35],
+  "bootstrap": {"replicates": 2000, "seed": 20261220}
+}

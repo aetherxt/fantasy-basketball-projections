@@ -1,0 +1,202 @@
+{
+  "absenceGradeProvisional": {
+    "authoritativeFptsRows": 0,
+    "diagnosticNonAuthoritativeRows": 1,
+    "gradeableRows": 1,
+    "rowActualFpts": null,
+    "rowAuthoritativeFptsEligible": false,
+    "rowProvisionalFpts": 16.6,
+    "rowTargetLabelStatus": "provisional"
+  },
+  "absenceProvisionalLineMetrics": {
+    "assistRateMae": 0.0,
+    "fptsAuthoritative": false,
+    "fptsCrps": null,
+    "fptsMedianMae": null,
+    "fptsUnavailableReason": "DISCIPLINE_UNVERIFIED_REQUIRED",
+    "meanStrictBeatBrier": null,
+    "minutesMedianMae": 0.0,
+    "rawActualFpts": 16.6,
+    "targetLabelStatus": "provisional",
+    "usageRateMae": 0.0
+  },
+  "absenceThresholds": {
+    "authority": "authoritative_label_cohort",
+    "coverageBlocker": null,
+    "diagnosticSample": [
+      {
+        "caseId": "absence-threshold:p_prov:prov",
+        "completionBlocked": false,
+        "date": "2026-11-05",
+        "diagnosticFpts": 16.6,
+        "gameId": "prov",
+        "labelAvailableAt": "2026-11-06T12:00:00+00:00",
+        "labelRevisionId": null,
+        "labelStatus": "provisional",
+        "playerId": "p_prov",
+        "provisionalFpts": 16.6,
+        "reason": "DISCIPLINE_UNVERIFIED_REQUIRED"
+      },
+      {
+        "caseId": "absence-threshold:p_blank:blank",
+        "completionBlocked": false,
+        "date": "2026-11-06",
+        "diagnosticFpts": 16.6,
+        "gameId": "blank",
+        "labelAvailableAt": null,
+        "labelRevisionId": null,
+        "labelStatus": "legacy_diagnostic",
+        "playerId": "p_blank",
+        "provisionalFpts": 16.6,
+        "reason": "LEGACY_BLANK_AVAILABILITY_DIAGNOSTIC"
+      },
+      {
+        "caseId": "absence-threshold:p_future:future",
+        "completionBlocked": false,
+        "date": "2026-11-07",
+        "diagnosticFpts": null,
+        "gameId": "future",
+        "labelAvailableAt": "2026-12-05T12:00:00+00:00",
+        "labelRevisionId": null,
+        "labelStatus": "unavailable",
+        "playerId": "p_future",
+        "provisionalFpts": 16.6,
+        "reason": "LABEL_KNOWN_AFTER_FIT_CUTOFF"
+      },
+      {
+        "caseId": "absence-threshold:p_expired:expired",
+        "completionBlocked": false,
+        "date": "2026-11-08",
+        "diagnosticFpts": null,
+        "gameId": "expired",
+        "labelAvailableAt": "2026-11-09T12:00:00+00:00",
+        "labelRevisionId": null,
+        "labelStatus": "unavailable",
+        "playerId": "p_expired",
+        "provisionalFpts": 16.6,
+        "reason": "REVISION_EXPIRED_BEFORE_CUTOFF"
+      }
+    ],
+    "eligibleTrainingGames": 4,
+    "excludedTrainingRows": 4,
+    "exclusionReasons": {
+      "DISCIPLINE_UNVERIFIED_REQUIRED": 1,
+      "LABEL_KNOWN_AFTER_FIT_CUTOFF": 1,
+      "LEGACY_BLANK_AVAILABILITY_DIAGNOSTIC": 1,
+      "REVISION_EXPIRED_BEFORE_CUTOFF": 1
+    },
+    "labelCounts": {
+      "authoritative": 4,
+      "legacy_diagnostic": 1,
+      "provisional": 1,
+      "unavailable": 2
+    },
+    "trainingGames": 4,
+    "values": [
+      16.6,
+      22.0
+    ]
+  },
+  "adapterAvailable": true,
+  "adapterVersion": "c16-replay-label-adapter-1",
+  "advancedThresholds": {
+    "canonicalExcludedRows": 4,
+    "canonicalExclusionReasons": {
+      "DISCIPLINE_UNVERIFIED_REQUIRED": 1,
+      "LABEL_KNOWN_AFTER_FIT_CUTOFF": 1,
+      "LEGACY_BLANK_AVAILABILITY_DIAGNOSTIC": 1,
+      "REVISION_EXPIRED_BEFORE_CUTOFF": 1
+    },
+    "canonicalLabelCounts": {
+      "authoritative": 4,
+      "legacy_diagnostic": 1,
+      "provisional": 1,
+      "unavailable": 2
+    },
+    "canonicalThresholds": [
+      16.6,
+      22.0
+    ],
+    "canonicalTrainingGames": 4,
+    "rawJointThresholds": [
+      16.6,
+      22.0
+    ],
+    "rawJointTrainingGames": 8
+  },
+  "afterCutoffCorrection": {
+    "afterCutoffAuthoritativeFpts": 25.1,
+    "afterCutoffRevisionId": "rev-f235aa65ab004a05f7d1e03b",
+    "afterCutoffStatus": "authoritative",
+    "beforeCutoffAuthoritativeFpts": 16.6,
+    "beforeCutoffRevisionId": "rev-fe937ee87f83d6e4a49298cc",
+    "beforeCutoffStatus": "authoritative",
+    "correctedRawFpts": 25.1,
+    "initialRawFpts": 16.6
+  },
+  "closingValidation": {
+    "fixtureAllOk": true,
+    "hasFptsScoringConsumer": false,
+    "missingQuarterMismatches": [
+      "missing_quarter"
+    ]
+  },
+  "expiredEvidence": {
+    "labelEligibility": "unavailable_expired_revision",
+    "labelStatus": "unavailable",
+    "reason": "historical_revision_expired"
+  },
+  "missingFullScoreStatTarget": {
+    "authoritativeFpts": null,
+    "labelStatus": "pending",
+    "promotesFullFantasyScore": false,
+    "rawComponentActualAst": 4.0,
+    "statTargetAstAuthority": "authoritative_stat_target",
+    "statTargetAstValid": true,
+    "statTargetAstValue": 4.0
+  },
+  "missingOpportunitySource": {
+    "casesByStat": {
+      "blk": 4,
+      "stl": 4
+    },
+    "coverageBlockers": [
+      "2 opportunity feature rows had missing/invalid source/version/availability identity; unavailable paths were labelled and no zero-fill was invented."
+    ],
+    "featureRowsValidSource": 10
+  },
+  "opportunityAvailability": {
+    "candidatePlayerGamesWithOpponentRollingHistory": 4,
+    "casesByStat": {
+      "blk": 4,
+      "stl": 4
+    },
+    "eligibleCandidatePlayerGames": 4,
+    "exclusionReasons": {},
+    "targetEvidenceFields": [
+      "adapterVersion",
+      "candidateActivationAllowed",
+      "coverageBlockers",
+      "evidenceClassification",
+      "excludedTargetSample",
+      "fullFantasyScorePromotedFromStatTargets",
+      "labelContractVersion",
+      "labelCutoff",
+      "outcomesGradingOnly",
+      "realEvidenceBound",
+      "targetExclusionReasons",
+      "targetLabelStatusCounts",
+      "targetStatAuthorityCounts",
+      "targetStatCounts",
+      "targetUnits"
+    ]
+  },
+  "provisionalClassification": {
+    "authoritativeFpts": null,
+    "gradeAvailability": "provisional_summary_only",
+    "provisionalFpts": 16.6,
+    "rawComputedFpts": 16.6,
+    "resultState": "verified_played",
+    "scoringStatus": "provisional_unverified_discipline"
+  }
+}

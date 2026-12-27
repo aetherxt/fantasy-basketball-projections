@@ -1,0 +1,245 @@
+{
+  "exportVersion": "released-comparator-export-1",
+  "fixtureFileSha256": "940bcbfebdfcc72d17a4c5edc9d8ef85a82fa6350ef4cc5ca90b98ff6e71cb1f",
+  "fixtureProviderDescription": {
+    "authoritative": false,
+    "capabilities": {
+      "alternateScoringWeights": true,
+      "completeLines": true,
+      "coveragePolicy": true,
+      "deterministicSeed": true,
+      "disciplineEvidence": true,
+      "minutes": true,
+      "officialStatusZero": true,
+      "originAware": false,
+      "productionEquivalent": false,
+      "rescoreableView": true,
+      "scoreOnlyView": true,
+      "stub": true
+    },
+    "contractVersion": "released-comparator-provider-1",
+    "fixtureSha256": "7639d70a9d8bf26406b7c8b3005c248b80ffd8d810fd6f7bdc21ae60e782cdd5",
+    "note": "Stub/fixture provider published at checkpoint 0; not production authority.",
+    "productionEquivalent": false,
+    "providerId": "fixture_released_comparator_stub",
+    "providerKind": "fixture_stub",
+    "providerVersion": "a03b-fixture-provider-1",
+    "sourceFingerprint": "6bd3fc3d7519559a02392d7d1208da42aacf0871f4ff1138445daa703fd6d346",
+    "sourceFitManifestSha256": "43c1b27c11e69badf82d7a662436141cc444880de48d0132fc277855631213b3",
+    "stub": true
+  },
+  "fixtureProviderValidation": {
+    "authoritative": false,
+    "capabilities": {
+      "alternateScoringWeights": true,
+      "completeLines": true,
+      "coveragePolicy": true,
+      "deterministicSeed": true,
+      "disciplineEvidence": true,
+      "minutes": true,
+      "officialStatusZero": true,
+      "originAware": false,
+      "productionEquivalent": false,
+      "rescoreableView": true,
+      "scoreOnlyView": true,
+      "stub": true
+    },
+    "contractVersion": "released-comparator-provider-1",
+    "predictSignature": "(case, draw_count=320, seed=None, scoring_weights=None, metadata=None)",
+    "productionEquivalent": false,
+    "providerId": "fixture_released_comparator_stub",
+    "providerKind": "fixture_stub",
+    "providerVersion": "a03b-fixture-provider-1",
+    "sourceFitManifestSha256": "43c1b27c11e69badf82d7a662436141cc444880de48d0132fc277855631213b3",
+    "valid": true
+  },
+  "fixtureSha256": "7639d70a9d8bf26406b7c8b3005c248b80ffd8d810fd6f7bdc21ae60e782cdd5",
+  "gateRules": {
+    "completeLinesMustInclude16CountsAlignedMinutesAndDisciplineEvidence": true,
+    "empiricalRecentScoresBaselineNeverPasses": true,
+    "fixtureStubNeverPasses": true,
+    "historicalReferenceRequiresExplicitLabelAndAllowFlag": true,
+    "uncalibratedDiagnosticNeverPasses": true
+  },
+  "productionProviderDescription": null,
+  "providerClasses": {
+    "fixtureStub": {
+      "authoritative": false,
+      "capabilities": {
+        "alternateScoringWeights": true,
+        "completeLines": true,
+        "coveragePolicy": true,
+        "deterministicSeed": true,
+        "disciplineEvidence": true,
+        "minutes": true,
+        "officialStatusZero": true,
+        "originAware": false,
+        "productionEquivalent": false,
+        "rescoreableView": true,
+        "scoreOnlyView": true,
+        "stub": true
+      },
+      "className": "FixtureReleasedComparatorProvider",
+      "productionEquivalent": false,
+      "providerId": "fixture_released_comparator_stub",
+      "providerKind": "fixture_stub",
+      "providerVersion": "a03b-fixture-provider-1"
+    },
+    "production": {
+      "authoritative": true,
+      "capabilities": {
+        "alternateScoringWeights": true,
+        "completeLines": true,
+        "coveragePolicy": true,
+        "deterministicSeed": true,
+        "disciplineEvidence": true,
+        "minutes": true,
+        "officialStatusZero": true,
+        "originAware": true,
+        "productionEquivalent": true,
+        "rescoreableView": true,
+        "scoreOnlyView": true,
+        "stub": false
+      },
+      "className": "ReleasedProductionComparatorProvider",
+      "note": "Provider class capability announcement; per-case classification still reports verified_production_reference, historically_reconstructable_reference or non_authoritative_uncalibrated_diagnostic and the gate requires eligible production-equivalent cases.",
+      "productionEquivalent": true,
+      "providerId": "released_production_comparator",
+      "providerKind": "production",
+      "providerVersion": "a03b-released-comparator-1"
+    }
+  },
+  "providerContractVersion": "released-comparator-provider-1",
+  "providerInterface": {
+    "completeLineContract": {
+      "countColumns": [
+        "pts",
+        "fgm",
+        "fga",
+        "fg3m",
+        "fg3a",
+        "ftm",
+        "fta",
+        "oreb",
+        "dreb",
+        "ast",
+        "stl",
+        "blk",
+        "tov",
+        "pf",
+        "tf",
+        "ff"
+      ],
+      "disciplineMetadata": "per-draw disciplineVerified preserved; never fabricated",
+      "minutesField": "minutesDraws aligned by draw index; rescore adds min",
+      "order": "final calibrated draw order (same as model forecast draws)"
+    },
+    "configurationClasses": [
+      "verified_production_reference",
+      "historically_reconstructable_reference",
+      "non_authoritative_uncalibrated_diagnostic"
+    ],
+    "contractVersion": "released-comparator-provider-1",
+    "coverageStatuses": [
+      "usable",
+      "fallback",
+      "unavailable",
+      "excluded"
+    ],
+    "exportKeyFields": [
+      "caseId",
+      "scoringVersion",
+      "drawCount",
+      "sourceFitManifestSha256",
+      "seedManifest"
+    ],
+    "exportVersion": "released-comparator-export-1",
+    "request": {
+      "caseFields": [
+        "caseId",
+        "outcomeId",
+        "origin",
+        "targetDate",
+        "gameId",
+        "playerId",
+        "team",
+        "opponent",
+        "homeAway",
+        "league",
+        "featureVersion",
+        "scoringVersion",
+        "seed"
+      ],
+      "scoringWeights": "dict; active league scoring configuration",
+      "seed": "int; shared per-case replay seed"
+    },
+    "requiredAttributes": {
+      "authoritative": "boolean (provider-level production authority)",
+      "capabilities": [
+        "completeLines",
+        "minutes",
+        "disciplineEvidence",
+        "officialStatusZero",
+        "coveragePolicy",
+        "scoreOnlyView",
+        "rescoreableView",
+        "alternateScoringWeights",
+        "deterministicSeed",
+        "originAware"
+      ],
+      "productionEquivalent": "boolean",
+      "providerId": "nonempty string",
+      "providerKind": [
+        "production",
+        "fixture_stub"
+      ],
+      "providerVersion": "nonempty string"
+    },
+    "requiredMethods": {
+      "describe()": "provider identity/capabilities signature dict",
+      "predict(case, draw_count=320, seed=None, scoring_weights=None, metadata=None)": "case-keyed provider output dict",
+      "source_fit_manifest()": "canonical source/fit manifest dict"
+    },
+    "responseOptionalFields": [
+      "boxScoreDraws",
+      "minutesDraws",
+      "scoreDraws",
+      "lineEvidence",
+      "externalZeroOverride",
+      "overrideApplied",
+      "scoringWeights",
+      "lineDrawCount",
+      "rescoreVerification",
+      "modelVersion"
+    ],
+    "responseRequiredFields": [
+      "contractVersion",
+      "providerId",
+      "providerVersion",
+      "providerKind",
+      "caseId",
+      "playerId",
+      "gameId",
+      "origin",
+      "scoringVersion",
+      "forecastBasis",
+      "coverage",
+      "seed",
+      "drawCount",
+      "scenarioIds",
+      "trainingCutoff",
+      "sourceVersions",
+      "configuration",
+      "flags",
+      "provenance"
+    ],
+    "scoreLineContractVersion": "released-score-lines-1",
+    "views": {
+      "rescoreable": "complete boxScoreDraws/minutesDraws + metadata",
+      "score_only": "scoreDraws + metadata only; no line arrays"
+    }
+  },
+  "requiredProviderInterface": null,
+  "signatureVersion": "a03b-provider-signature-1",
+  "status": "checkpoint_0_stub_non_production"
+}

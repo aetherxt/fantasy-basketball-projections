@@ -1,0 +1,151 @@
+{
+  "criteriaVersion": "part1-task5-origin-replay-rolling-audit-1",
+  "dataSnapshotSha256": "c4e07da2315916bfa9169c382cbb3a67411bc08c8cdb41103fc13c65f0c4571e",
+  "dataThrough": "2026-12-15",
+  "frozenAt": "2026-12-20T04:36:07Z",
+  "gate": {
+    "joint": "Unchanged JOINT_GATE: strictly lower mean CRPS and mean strict beat Brier than current on identical cases.",
+    "promotionEligible": false,
+    "roleAndForm": "No promotion gate passed by this retrospective audit; remain experimental unless a future untouched predeclared gate passes.",
+    "rule": "No default forecast, weekly path, joint simulator, role/closing feature, odds, or candidate status may change from this retrospective replay. Prior failed/inconclusive gates remain inactive. Promotion requires a future, correctly predeclared untouched prospective evaluation passing the unchanged established gate.",
+    "weekly": "Unchanged Task 6 frozen criteria: Brier gain >= 0.002, paired week-block bootstrap lower bound > 0 and point estimate >= 0.002, CRPS worsening <= 0.005, all coverage checks."
+  },
+  "leadOrigins": {
+    "form_validation": "Per target date chronological origin; block-start prefix fit for tune/confirmation/holdout models; production baseline uses production_forecast.",
+    "joint_validation": "Per target date chronological origin; production models fitted on origin-known prefix strictly before that date.",
+    "leadDays": [
+      0,
+      1
+    ],
+    "role_validation": "Block-start origin for shared role/closing prefix fits; per target date origin for evidence/context/scoring/calibration.",
+    "rule": "Noon UTC rule: origin_for_day(day) = dayT12:00:00Z; strict known-date bound is origin UTC date for origins >=12:00, else previous UTC date; target-date cap always excludes target day and later.",
+    "weekly_validation": "Week-start chronological origin selected from origin-known schedule/boundary revisions; calibration fit cutoff strictly before origin known-date bound."
+  },
+  "metrics": {
+    "audit": [
+      "futureRevisionInvariance",
+      "artifactCutoffEligibility",
+      "deploymentReplayParity"
+    ],
+    "form_validation": [
+      "rateAndEfficiencyLogScore",
+      "rolePersistenceAuc",
+      "usagePersistenceAuc",
+      "fptsCrps",
+      "minutesMae",
+      "beatBrier",
+      "coverage"
+    ],
+    "joint_validation": [
+      "crps",
+      "meanStrictBeatBrier",
+      "referenceStrictBeatBrier",
+      "coverage50",
+      "width50",
+      "coverage80",
+      "width80"
+    ],
+    "role_validation": [
+      "crps",
+      "upperTailLoss90",
+      "beatBrier",
+      "medianMae",
+      "coverage80"
+    ],
+    "weekly_validation": [
+      "weeklyBestCrps",
+      "strictBeatBrier",
+      "coverage",
+      "width",
+      "pairedWeekBlockBootstrap"
+    ]
+  },
+  "moduleSeedRules": {
+    "backtest": "Deterministic per-case seeds shared across modes and lead origins",
+    "calibration": "replay_origin.deployment_seed and paired case IDs",
+    "form_validation": "Production forecast deterministic deployment seed per player/case; shared across compared baselines",
+    "joint_validation": "replay_origin.deployment_seed(playerId), shared across all arms",
+    "role_validation": "replay_origin.deployment_seed(playerId), shared across all arms",
+    "weekly_validation": "Frozen Task 6 deterministic SHA-256 seeds and paired bootstrap seed 20261219"
+  },
+  "moduleSplits": {
+    "form_validation": {
+      "burnInEnd": "2025-12-31",
+      "burnInStart": "2025-10-21",
+      "confirmationEnd": "2026-11-30",
+      "confirmationStart": "2026-10-01",
+      "holdoutEnd": "2026-12-15",
+      "holdoutStart": "2026-12-01",
+      "note": "Pre-existing frozen form_validation.SPLITS unchanged; production-equivalent baseline uses origin evidence.",
+      "tuneEnd": "2026-04-30",
+      "tuneStart": "2026-01-01"
+    },
+    "joint_validation": {
+      "evaluationEnd": "2026-12-15",
+      "evaluationStart": "2026-12-07",
+      "note": "Subwindow of the holdout block; frozen joint gate constants unchanged."
+    },
+    "role_validation": {
+      "evaluationEnd": "2026-12-15",
+      "evaluationStart": "2026-12-07",
+      "note": "Subwindow of the holdout block; block-start prefix fits use only earlier origin-known evidence."
+    },
+    "weekly_validation": {
+      "developmentDates": {
+        "from": "2026-10-20",
+        "to": "2026-12-06"
+      },
+      "developmentWeeks": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "holdoutDates": {
+        "from": "2026-12-07",
+        "to": "2026-12-15"
+      },
+      "holdoutWeeks": [
+        8,
+        9
+      ],
+      "note": "Existing frozen Task 6 criteria artifact and constants unchanged; holdout subwindow is Dec 7-15."
+    }
+  },
+  "plannedCommands": [
+    "python3 -m fantasy_projections.joint_validation --db /tmp/opencode/p1-t5-replay/db.sqlite3 --start 2026-12-07 --end 2026-12-15 --draws 96 --max-cases 720 > /tmp/opencode/p1-t5-replay/joint.json",
+    "python3 -m fantasy_projections.weekly_validation --db /tmp/opencode/p1-t5-replay/db.sqlite3 > /tmp/opencode/p1-t5-replay/weekly.json",
+    "python3 -m fantasy_projections.role_validation --db /tmp/opencode/p1-t5-replay/db.sqlite3 --start 2026-12-07 --end 2026-12-15 --max-cases 120 --draws 120 --focus-player 1627750 > /tmp/opencode/p1-t5-replay/role.json",
+    "python3 -m fantasy_projections.form_validation --db /tmp/opencode/p1-t5-replay/db.sqlite3 --output /tmp/opencode/p1-t5-replay/form.json --quiet"
+  ],
+  "priorHoldoutStatus": "Dec 2026 outcomes through 2026-12-15 were already present in the saved track database and were inspected by the original Task 2/3/6/Form reports. This manifest freezes a corrected rolling replication before re-running the fixed harness, but it is not new untouched data and cannot promote any candidate or change defaults. Original failed/inconclusive gates remain inactive; a future promotion requires the unchanged established gate on a new untouched prospective holdout.",
+  "promotionEligible": false,
+  "sampling": {
+    "caseIdRule": "replay_origin.case_id(origin, targetDate, playerId, gameId) with SHA-256-derived deterministic per-day sampling",
+    "form_validation": "Frozen task form validation sampled cohorts and matched player-games; sampleScale=1.0; tuning enabled using development block only.",
+    "joint_validation": "Played outcomes in Dec 7-15; deterministic per-day SHA-256(playerId:game) cap maxCases=720; >=14 prior origin-known played rows; matched arm IDs.",
+    "opportunity_validation": "No stored opportunity_features rows in the track DB; unavailable rather than reconstructed.",
+    "role_validation": "Played outcomes in Dec 7-15; date-round-robin deterministic cap maxCases=120 plus focus player 1627750; >=10 prior played rows for candidates, >=8 at forecast; matched arms.",
+    "weekly_validation": "Frozen Task 6 per-week cap 240 by SHA-256(playerId:week), >=8 prior played appearances before week-start origin, requires usable point-in-time forecast."
+  },
+  "seed": 20261220,
+  "splits": {
+    "development": {
+      "from": "2026-10-01",
+      "to": "2026-11-30"
+    },
+    "holdout": {
+      "from": "2026-12-01",
+      "to": "2026-12-15"
+    },
+    "train": {
+      "from": "2025-10-21",
+      "to": "2026-09-30"
+    }
+  },
+  "task": "Part I Task 5 \u2014 corrected point-in-time replay audit (retrospective rolling replication)",
+  "trackCopy": "/home/aether/Documents/fantasy/fantasy-projections-track-p1-t5-20261219-173500"
+}

@@ -1,0 +1,1 @@
+../tests/test_d12_publication_availability.py

@@ -1,0 +1,3295 @@
+--- a/fantasy_projections/fixtures/pit_revision/SHA256SUMS
++++ b/fantasy_projections/fixtures/pit_revision/SHA256SUMS
+@@ -1,4 +1,4 @@
+ fbb50a71a3bb50d560d5ac1cf97ffd303c190a723acef762c5ad59d9b17419cc  README.md
+ d5094d949340621e165ba4df99cf3178272389a220be4d54a276fc69d310ec68  contract.json
+ 44d0b9cb767cc65b7ddc246b500522070542d9f4a24edfa47e68b55a27399195  fixtures.json
+-1d9e03c37b66ac2d58a454569a590f9998fd09e09007503a9a962f197144bb23  test_contract.py
++fb48961e6bcde62090128e4850546dcdbe924e55f62482c2e736dcc1e0217707  test_contract.py
+--- a/fantasy_projections/fixtures/pit_revision/test_contract.py
++++ b/fantasy_projections/fixtures/pit_revision/test_contract.py
+@@ -225,7 +225,7 @@
+ 
+     def test_revision_as_of_cases_and_grading_final(self):
+         for case in self.fixtures["revisionCases"]:
+-            store = mf.OutcomeRevisionStore({"rows": case["rows"]})
++            store = mf._c25_engineering_sqlite_fixture_store(case["rows"])
+             for expectation in case["cutoffs"]:
+                 resolved = store.resolve_as_of(
+                     case["gameId"], case["playerId"], case["targetDate"],
+@@ -440,7 +440,7 @@
+                         leak, revision=f"leak:{day}:{origin}")]
+                 cases.append(_case(day, origin, game, player, entries=entries,
+                                    offset=offset))
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = mf._c25_engineering_sqlite_fixture_store(rows)
+         manifest = mr.build_corrected_split_manifest(
+             cases, outcomes, store=store, require_authoritative=True,
+             include_membership_entries=True, include_outcome_ids=True,
+--- a/fantasy_projections/ml_composer_evidence.py
++++ b/fantasy_projections/ml_composer_evidence.py
+@@ -1050,7 +1050,8 @@
+     game = identity.get("gameId") or identity.get("game")
+     player = identity.get("playerId") or identity.get("player")
+     if not target_day or game in (None, "") or player in (None, ""):
+-        return None, {"resolved": False, "reason": "missing_outcome_identity"}
++        return None, {"resolved": False, "reason": "missing_outcome_identity",
++                      "authoritative": False, "externalVerified": False}
+     # Accept OutcomeRevisionStore or raw row/DB sources.
+     outcome_store = store
+     if not hasattr(outcome_store, "resolve_as_of"):
+@@ -1058,7 +1059,8 @@
+             outcome_store = mf.OutcomeRevisionStore(store)
+         except Exception as error:
+             return None, {"resolved": False,
+-                          "reason": f"revision_store_invalid:{type(error).__name__}"}
++                          "reason": f"revision_store_invalid:{type(error).__name__}",
++                          "authoritative": False, "externalVerified": False}
+     try:
+         resolved = outcome_store.resolve_as_of(
+             str(game), str(player), target_day, cutoff,
+@@ -1068,7 +1070,13 @@
+     except Exception as error:
+         return None, {"resolved": False,
+                       "reason": f"revision_resolution_error:{type(error).__name__}",
+-                      "detail": str(error)}
++                      "detail": str(error),
++                      "authoritative": False, "externalVerified": False}
++    store_external_verified = bool(
++        getattr(outcome_store, "authority_eligible", False)
++        and not getattr(outcome_store, "source_fixture_markers", None))
++    store_authority_reasons = list(
++        getattr(outcome_store, "authority_reasons", None) or [])
+     if not isinstance(resolved, dict) or resolved.get("status") != "resolved" or \
+             not isinstance(resolved.get("outcome"), dict):
+         return None, {
+@@ -1077,18 +1085,46 @@
+                           or "revision_unavailable"),
+             "diagnosticOnly": bool((resolved or {}).get("diagnosticOnly")),
+             "authoritative": bool((resolved or {}).get("authoritative")),
++            "externalVerified": False,
++            "authorityReasons": store_authority_reasons,
+         }
+     outcome = copy.deepcopy(resolved["outcome"])
+     selected = resolved.get("selectedRevision") or {}
++    resolved_authoritative = bool(
++        resolved.get("authoritative") and not resolved.get("diagnosticOnly")
++        and store_external_verified)
+     if require_authoritative:
+-        if not resolved.get("authoritative") or resolved.get("diagnosticOnly"):
+-            return None, {"resolved": False,
+-                          "reason": "non_authoritative_revision_selected"}
++        if not resolved_authoritative:
++            return None, {
++                "resolved": False,
++                "reason": "non_authoritative_revision_selected",
++                "authoritative": False,
++                "diagnosticOnly": True,
++                "externalVerified": False,
++                "authorityReasons": sorted(set(
++                    store_authority_reasons
++                    + list(resolved.get("authorityReasons") or [])
++                    + list(outcome.get("authorityReasons") or [])
++                    + ["revision_not_externally_verified"]))
++                or ["revision_not_externally_verified"],
++            }
+         if selected.get("dateOnly") or not selected.get("availableAt"):
+-            return None, {"resolved": False,
+-                          "reason": "date_only_or_missing_revision_availability"}
++            return None, {
++                "resolved": False,
++                "reason": "date_only_or_missing_revision_availability",
++                "authoritative": False,
++                "diagnosticOnly": True,
++                "externalVerified": False,
++            }
+     return outcome, {
+         "resolved": True,
++        "authoritative": bool(resolved_authoritative),
++        "diagnosticOnly": bool(not resolved_authoritative),
++        "externalVerified": bool(store_external_verified),
++        "externalVerification": copy.deepcopy(
++            getattr(outcome_store, "external_verification", None)),
++        "sourceBasis": getattr(outcome_store, "source_basis", None),
++        "authorityReasons": store_authority_reasons,
+         "resolutionSource": "frozen_outcome_revision_store_as_of_cutoff",
+         "selectionBasis": resolved.get("selectionBasis"),
+         "cutoff": resolved.get("cutoff"),
+--- a/fantasy_projections/ml_counts_oof.py
++++ b/fantasy_projections/ml_counts_oof.py
+@@ -916,6 +916,33 @@
+         cutoff_res = replay.resolve_cutoff(cutoff, label="count fit cutoff")
+         allowed = cutoff_res["latestAllowedInputAvailability"]
+         raw_known = outcome.get("revisionKnownFrom")
++        if raw_known in (None, "") and not require_authoritative \
++                and outcome.get("diagnosticOnly") is True:
++            # D02: fixture-downgraded snapshots keep the recorded row
++            # availability in revisionAvailableAt while withholding
++            # recorded-observation authority.  Diagnostic-only synthetic
++            # fixture fits may use that availability to enforce the fold
++            # cutoff; blank/date-only rows and authoritative fits never take
++            # this branch.
++            labels = {str(item) for item in
++                      (outcome.get("approximationLabels") or [])}
++            provenance = outcome.get("revisionProvenance") or {}
++            source_issues = [str(item) for item in
++                             (provenance.get("sourceIssues") or [])]
++            fixture_only_downgrade = bool(
++                "C02_FIXTURE_SOURCE_DIAGNOSTIC_ONLY" in labels
++                and not any(
++                    label.startswith(("SOURCE_VALIDATION:",
++                                      "SOURCE_BINDING_INVALID"))
++                    or label in (
++                        "LEGACY_BLANK_KNOWN_FROM_DATE_LEVEL_APPROXIMATION",
++                        "DATE_ONLY_OUTCOME_REVISION_APPROXIMATION",
++                        "DIAGNOSTIC_COHORT_ONLY")
++                    for label in labels)
++                and all(issue.startswith("fixture")
++                        for issue in source_issues))
++            if fixture_only_downgrade:
++                raw_known = outcome.get("revisionAvailableAt")
+         if raw_known in (None, ""):
+             result["reason"] = "missing_revision_known_from_timestamp"
+             return result
+@@ -3597,6 +3624,8 @@
+     fit_manifest = mr.build_corrected_fit_manifest(
+         fit_cutoff=cutoff_value, training_label_snapshot=fit_snapshot,
+         training_cases=included_cases,
++        label_source=revision_store,
++        source_verifier=source_verifier,
+         model_version=CANDIDATE_VERSION,
+         calibration_version=DISPERSION_PROTOCOL_VERSION,
+         preprocessing_version=DEFAULT_PREPROCESSING_VERSION,
+@@ -6535,7 +6564,7 @@
+                 cases.append(case)
+                 exposure_fixtures[case_id] = build_a09c_synthetic_exposure(
+                     case, draw_count=draw_count, seed=case["seed"])
+-    revision_store = mf.OutcomeRevisionStore({"rows": revision_rows})
++    revision_store = mf._c25_engineering_sqlite_fixture_store(revision_rows)
+     metadata = {
+         "fixtureVersion": SYNTHETIC_FIXTURE_VERSION,
+         "syntheticOnly": True,
+@@ -6700,15 +6729,30 @@
+         metadata.setdefault("inputVersion", payload.get("inputVersion"))
+     revision_store = None
+     if revision_rows is not None:
+-        revision_store = mf.OutcomeRevisionStore({"rows": revision_rows})
++        payload_store = {"rows": revision_rows}
++        metadata_kind = str(metadata.get("evidenceKind") or "").casefold()
++        if (metadata.get("syntheticOnly") or metadata.get("notRealEvidence")
++                or metadata.get("notRealOof")
++                or any(token in metadata_kind for token in
++                       ("synthetic", "fixture", "diagnostic"))):
++            payload_store.update({
++                "syntheticOnly": True,
++                "notRealEvidence": True,
++                "evidenceKind": (
++                    metadata.get("evidenceKind") or "synthetic_fixture"),
++            })
++        revision_store = mf.OutcomeRevisionStore(payload_store)
+     if db_path not in (None, ""):
+         db_path = Path(db_path)
+         uri = "file:" + str(db_path.resolve()) + "?mode=ro"
+         conn = sqlite3.connect(uri, uri=True)
+         try:
++            # D02: the store keeps the read-only connection open so external
++            # verification can re-resolve retained rows on validation.
+             revision_store = mf.OutcomeRevisionStore(conn)
+-        finally:
++        except Exception:
+             conn.close()
++            raise
+     return {
+         "cases": cases,
+         "outcomes": outcomes,
+--- a/fantasy_projections/ml_features.py
++++ b/fantasy_projections/ml_features.py
+@@ -16,6 +16,7 @@
+ 
+ import copy
+ import gzip
++import hashlib
+ import json
+ import math
+ import sqlite3
+@@ -4642,6 +4643,8 @@
+ TRAINING_LABEL_SOURCE_CONTRACT_VERSION = "c25-training-label-source-1"
+ TRAINING_LABEL_SOURCE_MANIFEST_VERSION = "c25-training-label-source-manifest-1"
+ TRAINING_LABEL_OUTCOME_DIGEST_VERSION = "c25-outcome-payload-digest-1"
++TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION = (
++    "d02-training-label-external-verification-1")
+ AUTHORITATIVE_TRAINING_LABEL_SOURCE_TABLES = (
+     "appearance_revisions", "appearances")
+ TRAINING_LABEL_SOURCE_TABLES = AUTHORITATIVE_TRAINING_LABEL_SOURCE_TABLES
+@@ -5270,6 +5273,8 @@
+         "sourceIssues": list(rev.get("sourceIssues") or []),
+         "rowFixtureMarkers": list(rev.get("rowFixtureMarkers") or []),
+     }
++    if rev.get("sourceRowBytesSha256") is not None:
++        entry["sourceRowBytesSha256"] = rev.get("sourceRowBytesSha256")
+     if computed_label is not None:
+         entry.update(computed_label)
+     return entry
+@@ -5286,12 +5291,138 @@
+         for item in (entries or ())))
+ 
+ 
++_C25_SOURCE_COMPARE_KEYS = (
++    "sourceTable", "revisionId", "sourceObservationId",
++    "revisionBodySha256", "sourceRowBytesSha256", "gameId", "playerId",
++    "targetDate", "knownFromRaw", "knownUntilRaw", "knownFrom",
++    "availableAt", "knownUntil", "dateOnly", "evidenceQuality",
++    "authoritative", "diagnosticOnly", "current", "status",
++    "playedVerified", "outcomeId",
++)
++
++
++def _c25_independent_source_entries(source):
++    """Resolve fresh entries from an independent retained SQLite source.
++
++    Returns ``(entries_by_revision, basis, reasons)``.  Caller mappings,
++    serialized manifests, in-memory row stores and non-SQLite adapters are
++    never independent: they return no entries with an explicit reason.
++    """
++    if isinstance(source, OutcomeRevisionStore):
++        if isinstance(getattr(source, "retained_connection", None),
++                      sqlite3.Connection):
++            return _c25_independent_source_entries(source.retained_connection)
++        retained = getattr(source, "retained_source", None)
++        if isinstance(retained, OutcomeRevisionStore):
++            retained = getattr(retained, "retained_connection", None)
++        if isinstance(retained, sqlite3.Connection):
++            return _c25_independent_source_entries(retained)
++        basis = str(getattr(source, "source_basis", "") or "unbound_source_store")
++        return None, None, [f"source_not_independent:{basis}"]
++    if isinstance(source, sqlite3.Connection):
++        try:
++            table_rows = source.execute(
++                "SELECT name FROM sqlite_master WHERE type IN ('table','view')"
++            ).fetchall()
++            tables = {str(row[0]) for row in table_rows}
++        except Exception as error:
++            return None, None, [
++                f"source_unavailable:retained_database_unreadable:{str(error)[:200]}"]
++        if not ({"appearances", "appearance_revisions"} & tables):
++            return None, None, [
++                "source_unavailable:retained_database_tables_missing"]
++        try:
++            revisions = collect_outcome_revisions(source)
++        except Exception as error:
++            return None, None, [
++                f"source_unavailable:retained_database_read_error:{str(error)[:200]}"]
++        entries = {
++            str(rev["revisionId"]): _c25_revision_source_entry(rev)
++            for rev in revisions}
++        return entries, "retained_sqlite_database", []
++    if isinstance(source, dict):
++        if source.get("manifestVersion") == TRAINING_LABEL_SOURCE_MANIFEST_VERSION:
++            return None, None, ["source_not_independent:caller_supplied_manifest"]
++        return None, None, ["source_not_independent:caller_mapping"]
++    if isinstance(source, (list, tuple)):
++        return None, None, ["source_not_independent:caller_rows"]
++    return None, None, [
++        f"source_not_independent:unsupported_source_type:{type(source).__name__}"]
++
++
++def _c25_compare_source_entries(expected_entries, actual_entries,
++                                *, missing_code, mismatch_code,
++                                context):
++    """Compare frozen entries against freshly resolved retained entries."""
++    issues = []
++    for entry in expected_entries:
++        revision_id = str(entry.get("revisionId"))
++        actual = actual_entries.get(revision_id)
++        if actual is None:
++            issues.append((missing_code, {
++                "revisionId": revision_id,
++                "message": f"{context}: revision {revision_id} not found in "
++                           "retained source"}))
++            continue
++        for key in _C25_SOURCE_COMPARE_KEYS:
++            if key not in actual:
++                continue
++            if key == "sourceRowBytesSha256" and actual.get(key) in (None, ""):
++                continue
++            if key == "sourceRowBytesSha256" and entry.get(key) in (None, ""):
++                # Historical snapshots before D02 lacked raw-byte digests;
++                # canonical body hash still binds the row content.
++                continue
++            if actual.get(key) != entry.get(key):
++                issues.append((mismatch_code, {
++                    "revisionId": revision_id, "key": key,
++                    "message": f"{context}: revision {revision_id} {key} "
++                               f"disagrees with retained source"}))
++    return issues
++
++
++def _c25_source_verifier_outcome(verdict):
++    """Normalize a trusted verifier verdict into (verified_bool, reason)."""
++    if isinstance(verdict, dict):
++        if "verified" not in verdict:
++            return False, "verifier_verdict_missing_verified_flag"
++        verified = verdict.get("verified")
++        if isinstance(verified, bool):
++            return verified, (None if verified else str(
++                verdict.get("reason") or "source verifier rejected record"))
++        return False, "verifier_verdict_verified_not_boolean"
++    if isinstance(verdict, bool):
++        return verdict, (None if verdict else "source verifier rejected record")
++    return False, "verifier_verdict_invalid"
++
++
++def _c25_authority_reasons_for_store(store):
++    reasons = list(getattr(store, "authority_reasons", None) or [])
++    if not getattr(store, "authority_eligible", False) and not reasons:
++        reasons = ["unbound_or_unverified_source"]
++    return sorted(set(reasons))
++
++
+ def build_training_label_source_manifest(source=None, *, verified=True,
+                                          evidence_kind=None,
+                                          generated_at_utc=None):
+-    """Build a compact frozen source manifest from a durable revision store."""
+-    store = source if isinstance(source, OutcomeRevisionStore) else (
+-        OutcomeRevisionStore(source))
++    """Build a compact frozen source manifest from a revision store.
++
++    Structural validation is independent of authority.  A manifest built from
++    a retained SQLite revision database records that verification basis; a
++    manifest built from caller mappings/in-memory rows records
++    ``verification.verified=False`` and ``authorityBasis=unbound_structural_only``
++    regardless of the caller's ``verified`` argument.
++    """
++    if isinstance(source, sqlite3.Connection):
++        store = OutcomeRevisionStore(source)
++    elif isinstance(source, OutcomeRevisionStore):
++        store = source
++    elif isinstance(source, dict) and source.get(
++            "manifestVersion") == TRAINING_LABEL_SOURCE_MANIFEST_VERSION:
++        store = OutcomeRevisionStore(source)
++    else:
++        store = OutcomeRevisionStore(source)
+     entries = []
+     for rev in sorted(store.all_revisions(), key=lambda item: (
+             item["targetDate"], item["gameId"], item["playerId"],
+@@ -5300,18 +5431,55 @@
+     markers = sorted(set(store.source_fixture_markers) | {
+         marker for rev in store.all_revisions()
+         for marker in (rev.get("rowFixtureMarkers") or [])})
++    retained_database_basis = bool(
++        isinstance(getattr(store, "retained_connection", None),
++                   sqlite3.Connection)
++        and store.source_basis == "retained_sqlite_database")
+     manifest_evidence_kind = (
+         evidence_kind or store.source_evidence_kind
+-        or ("synthetic_fixture" if markers else "real"))
++        or ("synthetic_fixture" if markers else
++            ("real" if retained_database_basis else
++             "unverified_unbound_source")))
++    fixture_kind = bool(
++        markers or manifest_evidence_kind in (
++            "synthetic_fixture", "contract_fixture", "diagnostic_fixture",
++            "diagnostic"))
++    external_verified = bool(
++        verified and retained_database_basis and not fixture_kind
++        and not store.source_fixture_markers)
++    authority_basis = (
++        "retained_sqlite_source_verified" if external_verified else
++        ("fixture_structural_only" if fixture_kind
++         else "unbound_structural_only"))
++    verification = {
++        "verified": external_verified,
++        "method": (
++            "direct_retained_outcome_revision_database"
++            if external_verified else "unbound_structural_manifest_only"),
++        "sourceContractVersion": TRAINING_LABEL_SOURCE_CONTRACT_VERSION,
++        "externalVerificationVersion":
++            TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION,
++        "sourceBasis": (
++            "retained_sqlite_database" if retained_database_basis
++            else getattr(store, "source_basis", "unbound_in_memory_source")),
++        "externalVerified": bool(external_verified),
++        "storeDigest": store.digest,
++    }
++    if not external_verified:
++        verification["callerClaimedVerified"] = bool(verified)
++        verification["reasons"] = sorted(set(
++            ["fixture_source_manifest_diagnostic_only"] if fixture_kind
++            else _c25_authority_reasons_for_store(store) or [
++                "unbound_in_memory_source"]))
+     manifest = {
+         "manifestVersion": TRAINING_LABEL_SOURCE_MANIFEST_VERSION,
+         "sourceContractVersion": TRAINING_LABEL_SOURCE_CONTRACT_VERSION,
+         "sourceKind": "frozen_training_label_source_manifest",
+         "evidenceKind": manifest_evidence_kind,
+-        "syntheticOnly": bool(markers or manifest_evidence_kind in (
+-            "synthetic_fixture", "contract_fixture", "diagnostic_fixture")),
+-        "notRealEvidence": bool(markers or manifest_evidence_kind in (
+-            "synthetic_fixture", "contract_fixture", "diagnostic_fixture")),
++        "authorityBasis": authority_basis,
++        "diagnosticOnly": bool(not external_verified),
++        "syntheticOnly": bool(fixture_kind),
++        "notRealEvidence": bool(fixture_kind),
+         "contractFixtureOnly": bool(
+             manifest_evidence_kind == "contract_fixture"),
+         "fixtureMarkers": markers,
+@@ -5319,13 +5487,7 @@
+         "storeDigest": store.digest,
+         "sourceObservationCount": len(entries),
+         "entries": entries,
+-        "verification": {
+-            "verified": bool(verified),
+-            "method": ("direct_retained_outcome_revision_store"
+-                       if verified else "unverified"),
+-            "sourceContractVersion": TRAINING_LABEL_SOURCE_CONTRACT_VERSION,
+-            "storeDigest": store.digest,
+-        },
++        "verification": verification,
+     }
+     manifest["sourceManifestSha256"] = replay.canonical_sha256({
+         key: value for key, value in manifest.items()
+@@ -5336,22 +5498,43 @@
+ def validate_training_label_source_manifest(manifest, *, source=None,
+                                             verifier=None,
+                                             require_verified=True):
+-    """Validate a frozen training-label source manifest independently."""
+-    issues = []
++    """Validate a frozen training-label source manifest.
++
++    Structural validation (version, hash, entry identities, duplicates) is
++    reported separately from authority.  Authority additionally requires an
++    independent retained SQLite source or a trusted verifier that checks the
++    retained record; a caller mapping, its own ``verification.verified`` field
++    and a comparison against itself, a clone or duplicate content are never
++    sufficient.  Strict mode always returns an explicit failed/successful
++    ``externalVerification`` outcome.
++    """
++    structural_issues = []
++    verification_issues = []
+     if not isinstance(manifest, dict):
+         return {
+-            "valid": False, "authoritative": False,
++            "valid": False, "structuralValid": False,
++            "authoritative": False, "diagnosticOnly": True,
+             "issues": [{"code": "source_manifest_not_mapping",
+                         "message": "source manifest must be a mapping"}],
+-            "reasons": ["source_manifest_not_mapping"], "entries": [],
++            "reasons": ["source_manifest_not_mapping"],
++            "authorityReasons": ["source_manifest_not_mapping"],
++            "entries": [], "entryCount": 0,
++            "externalVerified": False,
++            "externalVerification": {
++                "version": TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION,
++                "required": bool(require_verified),
++                "performed": False, "verified": False,
++                "outcome": "failed" if require_verified else "not_performed",
++                "method": None,
++                "reasons": ["source_manifest_not_mapping"]},
+         }
+     if manifest.get("manifestVersion") != TRAINING_LABEL_SOURCE_MANIFEST_VERSION:
+-        issues.append({
++        structural_issues.append({
+             "code": "incompatible_source_manifest_version",
+             "message": f"unsupported source manifest version "
+                        f"{manifest.get('manifestVersion')!r}"})
+     if manifest.get("sourceContractVersion") != TRAINING_LABEL_SOURCE_CONTRACT_VERSION:
+-        issues.append({
++        structural_issues.append({
+             "code": "incompatible_source_contract_version",
+             "message": "source manifest contract version mismatch"})
+     supplied_sha = manifest.get("sourceManifestSha256")
+@@ -5359,17 +5542,17 @@
+         key: value for key, value in manifest.items()
+         if key != "sourceManifestSha256"})
+     if supplied_sha != recomputed_sha:
+-        issues.append({
++        structural_issues.append({
+             "code": "source_manifest_hash_mismatch",
+             "message": "source manifest hash disagrees with its canonical body"})
+     entries = manifest.get("entries")
+     if not isinstance(entries, list):
+-        issues.append({
++        structural_issues.append({
+             "code": "source_manifest_entries_missing",
+             "message": "source manifest entries must be a list"})
+         entries = []
+     if int(manifest.get("sourceObservationCount", -1)) != len(entries):
+-        issues.append({
++        structural_issues.append({
+             "code": "source_manifest_observation_count_mismatch",
+             "message": "sourceObservationCount disagrees with entries"})
+     seen_revision_ids = set()
+@@ -5378,13 +5561,13 @@
+     validated_entries = []
+     for index, raw in enumerate(entries):
+         if not isinstance(raw, dict):
+-            issues.append({
++            structural_issues.append({
+                 "code": "source_manifest_entry_malformed",
+                 "message": f"entry {index} is not a mapping"})
+             continue
+         row_body = raw.get("rowBody")
+         if not isinstance(row_body, dict):
+-            issues.append({
++            structural_issues.append({
+                 "code": "source_manifest_row_body_missing",
+                 "message": f"entry {index} lacks rowBody"})
+             row_body = {}
+@@ -5396,7 +5579,7 @@
+             game_id=raw.get("gameId"), player_id=raw.get("playerId"),
+             target_date=raw.get("targetDate"))
+         if validation["issues"]:
+-            issues.append({
++            structural_issues.append({
+                 "code": "source_manifest_entry_invalid",
+                 "message": f"entry {index} ({raw.get('revisionId')}) invalid: "
+                            f"{','.join(validation['issues'])}",
+@@ -5407,35 +5590,35 @@
+                  "sourceObservationId"),
+                 ("bodySha256", "revisionBodySha256", "bodySha256")):
+             if raw.get(raw_key) != validation[canonical_key]:
+-                issues.append({
++                structural_issues.append({
+                     "code": f"source_manifest_{field}_mismatch",
+                     "message": f"entry {index} {raw_key} disagrees with "
+                                f"canonical row/metadata identity"})
+         if raw.get("outcomeId") != outcome_id(
+                 validation["targetDate"], validation["gameId"],
+                 validation["playerId"]):
+-            issues.append({
++            structural_issues.append({
+                 "code": "source_manifest_outcome_identity_mismatch",
+                 "message": f"entry {index} outcomeId disagrees with key"})
+         if validation["revisionId"] in seen_revision_ids:
+-            issues.append({
++            structural_issues.append({
+                 "code": "duplicate_source_manifest_revision",
+                 "message": f"duplicate revisionId {validation['revisionId']}"})
+         seen_revision_ids.add(validation["revisionId"])
+         if validation["sourceObservationId"] in seen_observation_ids:
+-            issues.append({
++            structural_issues.append({
+                 "code": "duplicate_source_observation",
+                 "message": f"duplicate sourceObservationId "
+                            f"{validation['sourceObservationId']}"})
+         seen_observation_ids.add(validation["sourceObservationId"])
+         if raw.get("outcomeId") in seen_outcome_ids:
+-            issues.append({
++            structural_issues.append({
+                 "code": "duplicate_source_manifest_outcome",
+                 "message": f"duplicate outcomeId {raw.get('outcomeId')}"})
+         seen_outcome_ids.add(raw.get("outcomeId"))
+         if raw.get("authoritative") is True and (
+                 validation["issues"] or not validation["authoritative"]):
+-            issues.append({
++            structural_issues.append({
+                 "code": "source_manifest_authority_inconsistent",
+                 "message": f"entry {index} claims authority without valid "
+                            "recorded source metadata"})
+@@ -5451,51 +5634,118 @@
+          tuple(item.get("sourceIssues") or ()))
+         for item in validated_entries))
+     verification = manifest.get("verification") or {}
+-    external_verified = None
++    if verification.get("sourceContractVersion") not in (
++            None, TRAINING_LABEL_SOURCE_CONTRACT_VERSION):
++        structural_issues.append({
++            "code": "source_manifest_verification_contract_mismatch",
++            "message": "source manifest verification contract mismatch"})
++    if verification.get("storeDigest") not in (None, ""):
++        if verification.get("storeDigest") != manifest.get("storeDigest"):
++            structural_issues.append({
++                "code": "source_manifest_store_digest_mismatch",
++                "message": "source manifest verification storeDigest "
++                           "disagrees with manifest"})
++    if manifest.get("storeDigest") not in (None, "", recomputed_store_digest):
++        if source is not None:
++            structural_issues.append({
++                "code": "source_manifest_store_digest_mismatch",
++                "message": "manifest storeDigest disagrees with entries"})
++    markers = list(manifest.get("fixtureMarkers") or []) + (
++        c25_collect_fixture_markers(manifest, root_label="sourceManifest")
++        if manifest.get("evidenceKind") in (None, "real") else [])
++    evidence_kind = str(manifest.get("evidenceKind") or "unspecified").casefold()
++    unbound_kind = bool(evidence_kind in (
++        "diagnostic_unbound_source", "unverified_unbound_source",
++        "unverified_source", "unbound_source"))
++    fixture_kind = bool(
++        markers or manifest.get("syntheticOnly") or manifest.get("notRealEvidence")
++        or manifest.get("contractFixtureOnly")
++        or evidence_kind in ("synthetic_fixture", "contract_fixture",
++                             "diagnostic_fixture", "diagnostic"))
++    authority_reasons = []
++    if fixture_kind:
++        verification_issues.append({
++            "code": "fixture_source_manifest_diagnostic_only",
++            "message": "fixture/diagnostic source manifest cannot confer real "
++                       "training-label authority"})
++        authority_reasons.append("fixture_source_manifest_diagnostic_only")
++    if unbound_kind:
++        authority_reasons.append("source_manifest_unbound_source")
++    authority_basis = str(manifest.get("authorityBasis") or "")
++    if authority_basis == "unbound_structural_only":
++        authority_reasons.append("source_manifest_unbound_structural_only")
++    if not bool(verification.get("verified")):
++        authority_reasons.append("source_manifest_verification_flag_false")
++
++    # ------------------------------------------------------------------
++    # Independent external verification (separate from structural checks).
++    external_verified = False
++    external_performed = False
++    external_methods = []
++    external_reasons = []
++    source_hard_failure = False
++    source_ok = False
++    verifier_ok = False
++    verifier_failed = False
+     if source is not None:
++        external_performed = True
+         if isinstance(source, dict) and source.get(
+                 "manifestVersion") == TRAINING_LABEL_SOURCE_MANIFEST_VERSION:
+-            source_entries = {
+-                str(item.get("revisionId")): item
+-                for item in (source.get("entries") or [])
+-                if isinstance(item, dict)}
++            same_content = bool(
++                source is manifest
++                or source.get("sourceManifestSha256") == manifest.get(
++                    "sourceManifestSha256")
++                or source.get("entries") == entries)
++            code = ("source_manifest_comparison_not_independent"
++                    if same_content else
++                    "source_manifest_source_not_independent")
++            external_reasons.append(code)
++            if verifier is None:
++                verification_issues.append({
++                    "code": code,
++                    "message": ("source manifest cannot be verified by comparing "
++                                "it against itself or duplicate manifest content")
++                    if same_content else
++                    ("caller-supplied source manifest is not an independent "
++                     "retained source")})
+         else:
+-            try:
+-                source_store = source if isinstance(
+-                    source, OutcomeRevisionStore) else OutcomeRevisionStore(source)
+-                source_entries = {
+-                    str(rev["revisionId"]): _c25_revision_source_entry(rev)
+-                    for rev in source_store.all_revisions()}
+-            except Exception as error:
+-                source_entries = {}
+-                issues.append({
+-                    "code": "source_verification_source_unavailable",
+-                    "message": str(error)[:500]})
+-        for entry in validated_entries:
+-            actual = source_entries.get(str(entry.get("revisionId")))
+-            if actual is None:
+-                issues.append({
+-                    "code": "source_manifest_revision_missing_in_retained_source",
+-                    "message": f"revision {entry.get('revisionId')} not found in "
+-                               "retained source"})
+-                continue
+-            for key in ("sourceTable", "revisionBodySha256", "gameId",
+-                        "playerId", "targetDate", "knownFromRaw",
+-                        "knownUntilRaw"):
+-                if actual.get(key) != entry.get(key):
+-                    issues.append({
+-                        "code": "source_manifest_conflicts_with_retained_source",
+-                        "message": f"revision {entry.get('revisionId')} {key} "
+-                                   "disagrees with retained source"})
+-        external_verified = not any(
+-            item["code"].startswith("source_manifest_")
+-            or item["code"] == "source_verification_source_unavailable"
+-            for item in issues)
++            source_entries, basis, source_reasons = (
++                _c25_independent_source_entries(source))
++            if source_entries is None:
++                external_reasons.extend(source_reasons)
++                if any(str(item).startswith("source_unavailable:")
++                       for item in source_reasons):
++                    source_hard_failure = True
++                    verification_issues.append({
++                        "code": "source_verification_source_unavailable",
++                        "message": "; ".join(source_reasons)[:500]})
++                # Non-independent sources (caller mappings/stores) are
++                # insufficient without a trusted verifier; not structural.
++            else:
++                compare_issues = _c25_compare_source_entries(
++                    validated_entries, source_entries,
++                    missing_code="source_manifest_revision_missing_in_retained_source",
++                    mismatch_code="source_manifest_conflicts_with_retained_source",
++                    context="source manifest")
++                if compare_issues:
++                    source_hard_failure = True
++                    for code, details in compare_issues:
++                        verification_issues.append({
++                            "code": code,
++                            "message": details["message"]})
++                    external_reasons.append(
++                        "source_manifest_conflicts_with_retained_source")
++                else:
++                    source_ok = True
++                    external_methods.append(basis)
+     if verifier is not None:
++        external_performed = True
+         if not callable(verifier):
+-            issues.append({
++            verifier_failed = True
++            verification_issues.append({
+                 "code": "source_verifier_not_callable",
+                 "message": "source verifier must be callable"})
++            external_reasons.append("source_verifier_not_callable")
+         else:
+             try:
+                 try:
+@@ -5504,73 +5754,81 @@
+                         source=source)
+                 except TypeError:
+                     verdict = verifier(manifest)
+-                verified_flag = (
+-                    verdict.get("verified") if isinstance(verdict, dict)
+-                    else bool(verdict))
++                verified_flag, rejection_reason = _c25_source_verifier_outcome(
++                    verdict)
+                 if not verified_flag:
+-                    issues.append({
++                    verifier_failed = True
++                    verification_issues.append({
+                         "code": "source_verifier_rejected",
+-                        "message": str(
+-                            (verdict or {}).get("reason")
+-                            if isinstance(verdict, dict) else
+-                            "source verifier rejected manifest")})
++                        "message": str(rejection_reason)[:500]})
++                    external_reasons.append("source_verifier_rejected")
+                 else:
+-                    external_verified = True
++                    verifier_ok = True
++                    external_methods.append("trusted_source_verifier")
+             except Exception as error:
+-                issues.append({
++                verifier_failed = True
++                verification_issues.append({
+                     "code": "source_verifier_error",
+                     "message": str(error)[:500]})
+-    markers = list(manifest.get("fixtureMarkers") or []) + (
+-        c25_collect_fixture_markers(manifest, root_label="sourceManifest")
+-        if manifest.get("evidenceKind") in (None, "real") else [])
+-    evidence_kind = str(manifest.get("evidenceKind") or "unspecified").casefold()
+-    fixture_kind = bool(
+-        markers or manifest.get("syntheticOnly") or manifest.get("notRealEvidence")
+-        or manifest.get("contractFixtureOnly")
+-        or evidence_kind in ("synthetic_fixture", "contract_fixture",
+-                             "diagnostic_fixture", "diagnostic"))
+-    if fixture_kind:
+-        issues.append({
+-            "code": "fixture_source_manifest_diagnostic_only",
+-            "message": "fixture/diagnostic source manifest cannot confer real "
+-                       "training-label authority"})
+-    if require_verified:
+-        if not bool(verification.get("verified")):
+-            issues.append({
+-                "code": "source_manifest_unverified",
+-                "message": "source manifest lacks explicit verification"})
+-        if verification.get("sourceContractVersion") not in (
+-                None, TRAINING_LABEL_SOURCE_CONTRACT_VERSION):
+-            issues.append({
+-                "code": "source_manifest_verification_contract_mismatch",
+-                "message": "source manifest verification contract mismatch"})
+-        if verification.get("storeDigest") not in (None, ""):
+-            if verification.get("storeDigest") != manifest.get("storeDigest"):
+-                issues.append({
+-                    "code": "source_manifest_store_digest_mismatch",
+-                    "message": "source manifest verification storeDigest "
+-                               "disagrees with manifest"})
+-        if manifest.get("storeDigest") not in (None, "", recomputed_store_digest):
+-            # Historical store summaries may include extra fields; only flag
+-            # if a retained store was supplied (recomputed digest is canonical
+-            # for manifest entries and checked above).
+-            if source is not None:
+-                issues.append({
+-                    "code": "source_manifest_store_digest_mismatch",
+-                    "message": "manifest storeDigest disagrees with entries"})
++                external_reasons.append("source_verifier_error")
++    external_verified = bool(
++        (source_ok or verifier_ok)
++        and not source_hard_failure and not verifier_failed
++        and not fixture_kind)
++    if not external_verified and not external_reasons:
++        external_reasons.append(
++            "source_manifest_external_verification_not_established")
++    if require_verified and not external_verified:
++        if not external_performed:
++            verification_issues.append({
++                "code": "source_manifest_external_verification_missing",
++                "message": "source manifest lacks independent external "
++                           "verification (retained DB or trusted verifier)"})
++        elif not any(item["code"] in (
++                "source_verifier_not_callable", "source_verifier_rejected",
++                "source_verifier_error", "source_verification_source_unavailable",
++                "source_manifest_conflicts_with_retained_source",
++                "source_manifest_revision_missing_in_retained_source",
++                "fixture_source_manifest_diagnostic_only")
++                for item in verification_issues):
++            verification_issues.append({
++                "code": "source_manifest_external_verification_failed",
++                "message": "source manifest external verification did not "
++                           "verify an independent retained record"})
++    issues = list(structural_issues) + list(verification_issues)
+     valid = not issues
++    structural_valid = not structural_issues
+     authoritative = bool(
+-        valid and not fixture_kind
++        valid and structural_valid and not fixture_kind and not unbound_kind
++        and external_verified
++        and authority_basis != "unbound_structural_only"
+         and all(
+             item.get("authoritative") is True
+             and not item.get("dateOnly")
+             and item.get("evidenceQuality") in
+             replay.AUTHORITATIVE_INPUT_EVIDENCE_QUALITIES
+-            for item in validated_entries)
+-        and (external_verified is not False))
++            for item in validated_entries))
++    if not authoritative and external_verified is False:
++        authority_reasons.extend(external_reasons)
++    if not authoritative:
++        authority_reasons.append("source_manifest_not_authoritative")
++    external_outcome = (
++        "verified" if external_verified else
++        ("failed" if (external_performed or require_verified or bool(
++            verification.get("verified") is True)) else "not_performed"))
++    external_verification = {
++        "version": TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION,
++        "required": bool(require_verified),
++        "performed": bool(external_performed),
++        "verified": bool(external_verified),
++        "outcome": external_outcome,
++        "method": "+".join(external_methods) if external_methods else None,
++        "reasons": sorted(set(external_reasons)),
++    }
+     reasons = sorted({item["code"] for item in issues})
+     return {
+         "valid": valid,
++        "structuralValid": structural_valid,
+         "authoritative": authoritative,
+         "diagnosticOnly": not authoritative,
+         "evidenceKind": ("contract_fixture" if manifest.get("contractFixtureOnly")
+@@ -5581,9 +5839,13 @@
+         "storeDigest": manifest.get("storeDigest"),
+         "entries": validated_entries,
+         "entryCount": len(validated_entries),
+-        "externalVerified": external_verified,
++        "externalVerified": bool(external_verified),
++        "externalVerification": external_verification,
++        "structuralIssues": structural_issues,
++        "verificationIssues": verification_issues,
+         "issues": issues,
+         "reasons": reasons,
++        "authorityReasons": sorted(set(authority_reasons)),
+     }
+ 
+ 
+@@ -5816,10 +6078,14 @@
+         source_kind in (
+             "diagnostic_unbound_outcomes", "diagnostic_fallback_outcomes",
+             "diagnostic_fixture_source", "contract_fixture_source",
+-            "unbound_outcome_dict")
++            "unbound_outcome_dict", "diagnostic_unverified_source",
++            "diagnostic_unbound_source",
++            "unverified_frozen_label_source_manifest")
+         or snapshot.get("sourceEvidenceKind") in (
+             "synthetic_fixture", "contract_fixture", "diagnostic_fixture",
+-            "diagnostic")
++            "diagnostic", "diagnostic_unbound_source",
++            "diagnostic_unverified_source",
++            "unverified_unbound_source")
+         or fixture_markers)
+     unbound_diagnostic = source_kind in (
+         "diagnostic_unbound_outcomes", "diagnostic_fallback_outcomes",
+@@ -6332,15 +6598,6 @@
+                 f"{context}: authoritative validation requires exact scoring "
+                 "weights matching the snapshot")
+     computed_authoritative = bool(entries_authoritative)
+-    if snapshot.get("authoritative") is True and not computed_authoritative:
+-        add("training_label_authority_not_supported_by_consumed_evidence",
+-            f"{context}: authoritative=True contradicts consumed source "
+-            "evidence")
+-    if snapshot.get("authoritative") is False and computed_authoritative and (
+-            snapshot.get("diagnosticOnly") is not True):
+-        add("training_label_authority_flag_inconsistent",
+-            f"{context}: authoritative=False with fully authoritative source "
+-            "evidence")
+     if fixture_markers and snapshot.get("authoritative") is True:
+         add("training_label_fixture_claims_authority",
+             f"{context}: fixture-marked labels cannot claim real authority")
+@@ -6395,48 +6652,78 @@
+     # Outcomes without an eligible training case remain unused labels; the
+     # fit artifact binds the exact subset of training case IDs consumed while
+     # still binding the full selected label membership/source manifest.
+-    # Optional external source/verifier seam: compare actual retained records.
++    # External verification: authority requires an independent retained
++    # SQLite record source or a trusted verifier that checks the retained
++    # record.  Caller mappings, in-memory row stores, self comparisons and
++    # duplicate manifest content are never independent proof.
++    external_verified = False
++    external_performed = False
++    external_methods = []
++    external_reasons = []
++    source_hard_failure = False
++    source_ok = False
++    verifier_ok = False
++    verifier_failed = False
+     if source is not None and not unbound_diagnostic:
++        external_performed = True
+         if isinstance(source, dict) and source.get(
+                 "manifestVersion") == TRAINING_LABEL_SOURCE_MANIFEST_VERSION:
+-            source_validation = validate_training_label_source_manifest(
+-                source, verifier=None, require_verified=True)
+-            source_entries = {
+-                str(item.get("revisionId")): item
+-                for item in source_validation.get("entries") or []}
+-            for item in source_validation.get("issues") or []:
+-                add(item["code"],
+-                    f"{context}: {item.get('message')}",
+-                    sourceManifest=True)
++            same_content = bool(
++                source is snapshot
++                or source.get("sourceManifestSha256") == binding.get(
++                    "sourceManifestSha256")
++                or source.get("entries") == binding.get("entries"))
++            code = ("training_label_source_comparison_not_independent"
++                    if same_content else
++                    "training_label_source_mapping_not_independent")
++            external_reasons.append(code)
++        elif isinstance(source, dict) and (
++                "appearances" in source or "appearance_revisions" in source
++                or "rows" in source):
++            external_reasons.append(
++                "training_label_source_mapping_not_independent")
+         else:
+-            try:
+-                source_store = source if isinstance(
+-                    source, OutcomeRevisionStore) else OutcomeRevisionStore(source)
+-                source_entries = {
+-                    str(rev["revisionId"]): _c25_revision_source_entry(rev)
+-                    for rev in source_store.all_revisions()}
+-            except Exception as error:
+-                add("training_label_source_unavailable",
+-                    f"{context}: source unavailable: {error}")
+-                source_entries = {}
+-        for oid, entry in all_entries_by_oid.items():
+-            actual = source_entries.get(str(entry.get("revisionId")))
+-            if actual is None:
+-                add("training_label_source_revision_missing",
+-                    f"{context}: revision {entry.get('revisionId')} for "
+-                    f"{oid} not found in retained source")
+-                continue
+-            for key in ("sourceTable", "revisionBodySha256", "gameId",
+-                        "playerId", "targetDate", "knownFromRaw",
+-                        "knownUntilRaw", "availableAt"):
+-                if actual.get(key) != entry.get(key):
+-                    add("training_label_source_binding_mismatch",
+-                        f"{context}: outcome {oid} {key} disagrees with "
+-                        "retained source revision")
+-    if verifier is not None:
++            source_entries, basis, source_reasons = (
++                _c25_independent_source_entries(source))
++            if source_entries is None:
++                external_reasons.extend(source_reasons)
++                if any(str(item).startswith("source_unavailable:")
++                       for item in source_reasons):
++                    source_hard_failure = True
++                    add("training_label_source_unavailable",
++                        f"{context}: source unavailable: "
++                        f"{'; '.join(source_reasons)[:400]}")
++            else:
++                compare_issues = _c25_compare_source_entries(
++                    list(all_entries_by_oid.values()), source_entries,
++                    missing_code="training_label_source_revision_missing",
++                    mismatch_code="training_label_source_binding_mismatch",
++                    context=f"{context} snapshot")
++                for oid, entry in all_entries_by_oid.items():
++                    actual = source_entries.get(str(entry.get("revisionId")))
++                    if actual is None:
++                        source_hard_failure = True
++                        add("training_label_source_revision_missing",
++                            f"{context}: revision {entry.get('revisionId')} for "
++                            f"{oid} not found in retained source")
++                for code, details in compare_issues:
++                    if code == "training_label_source_revision_missing":
++                        continue
++                    source_hard_failure = True
++                    add(code, details["message"])
++                if not any(
++                        details.get("revisionId") == str(entry.get("revisionId"))
++                        for entry in all_entries_by_oid.values()
++                        for code, details in compare_issues):
++                    source_ok = True
++                    external_methods.append(basis)
++    if verifier is not None and not unbound_diagnostic:
++        external_performed = True
+         if not callable(verifier):
++            verifier_failed = True
+             add("training_label_source_verifier_not_callable",
+                 f"{context}: source verifier must be callable")
++            external_reasons.append("training_label_source_verifier_not_callable")
+         else:
+             try:
+                 try:
+@@ -6445,16 +6732,75 @@
+                         sources=all_entries_by_oid, source=source)
+                 except TypeError:
+                     verdict = verifier(snapshot)
+-                verified_flag = (
+-                    verdict.get("verified") if isinstance(verdict, dict)
+-                    else bool(verdict))
++                verified_flag, rejection_reason = _c25_source_verifier_outcome(
++                    verdict)
+                 if not verified_flag:
++                    verifier_failed = True
+                     add("training_label_source_verifier_rejected",
+                         f"{context}: source verifier rejected snapshot: "
+-                        f"{(verdict or {}).get('reason') if isinstance(verdict, dict) else ''}")
++                        f"{rejection_reason}")
++                    external_reasons.append(
++                        "training_label_source_verifier_rejected")
++                else:
++                    verifier_ok = True
++                    external_methods.append("trusted_source_verifier")
+             except Exception as error:
++                verifier_failed = True
+                 add("training_label_source_verifier_error",
+                     f"{context}: source verifier error: {error}")
++                external_reasons.append(
++                    "training_label_source_verifier_error")
++    authority_blocked = bool(
++        diagnostic_source or fixture_markers or unbound_diagnostic)
++    if (verifier_ok or source_ok) and authority_blocked:
++        external_reasons.append("fixture_or_diagnostic_source_blocks_authority")
++    external_verified = bool(
++        (source_ok or verifier_ok)
++        and not source_hard_failure and not verifier_failed
++        and not authority_blocked)
++    computed_authoritative = bool(entries_authoritative and external_verified)
++    snapshot_authority_reasons = list(
++        (snapshot.get("sourceBinding") or {}).get("authorityReasons")
++        or snapshot.get("authorityReasons") or [])
++    authority_reasons = list(snapshot_authority_reasons) + list(external_reasons)
++    downgraded_to_diagnostic = False
++    if snapshot.get("authoritative") is True and not computed_authoritative:
++        if diagnostic_source or fixture_markers or source_hard_failure \
++                or verifier_failed:
++            add("training_label_authority_not_supported_by_consumed_evidence",
++                f"{context}: authoritative=True contradicts consumed source "
++                "evidence")
++        else:
++            downgraded_to_diagnostic = True
++            if not authority_reasons:
++                authority_reasons.append(
++                    "training_label_external_verification_not_established")
++    elif snapshot.get("authoritative") is not True:
++        if not authority_reasons and (
++                not external_verified or
++                snapshot.get("sourceKind") in (
++                    "diagnostic_unbound_outcomes",
++                    "diagnostic_fallback_outcomes",
++                    "unbound_outcome_dict")):
++            if not external_performed:
++                authority_reasons.append(
++                    "training_label_external_verification_not_established")
++    if snapshot.get("authoritative") is False and computed_authoritative and (
++            snapshot.get("diagnosticOnly") is not True):
++        add("training_label_authority_flag_inconsistent",
++            f"{context}: authoritative=False with fully authoritative source "
++            "evidence")
++    strict_required = bool(
++        require_authoritative or snapshot.get("authoritative") is True)
++    if require_authoritative and not computed_authoritative:
++        authority_reasons.append(
++            "training_label_external_verification_not_established")
++        if not any(item["code"] == "training_label_external_verification_failed"
++                   for item in issues):
++            add("training_label_external_verification_failed",
++                f"{context}: external verification failed or was not "
++                f"established (reasons="
++                f"{','.join(sorted(set(authority_reasons))) or 'none'})")
+     diagnostic_issue_codes = {
+         "training_label_date_only_source_revision",
+         "training_label_unknown_source_quality",
+@@ -6478,6 +6824,20 @@
+         and not fixture_markers
+         and not diagnostic_issues)
+     reasons = sorted({item["code"] for item in fatal_issues})
++    external_outcome = (
++        "verified" if external_verified else
++        ("failed" if (external_performed or strict_required
++                      or source_hard_failure or verifier_failed) else
++         "not_performed"))
++    external_verification = {
++        "version": TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION,
++        "required": bool(strict_required or require_authoritative),
++        "performed": bool(external_performed),
++        "verified": bool(external_verified),
++        "outcome": external_outcome,
++        "method": "+".join(external_methods) if external_methods else None,
++        "reasons": sorted(set(external_reasons)),
++    }
+     member_outcome_ids = sorted(current_ids)
+     revision_membership = sorted(
+         (oid, str((outcome_entries.get(oid) or {}).get("revisionId")),
+@@ -6490,9 +6850,15 @@
+         "valid": valid,
+         "authoritative": authoritative,
+         "diagnosticOnly": not authoritative,
+-        "structuralValidationOnly": bool(diagnostic_source or fixture_markers),
+-        "sourceBindingVerified": bool(valid and not diagnostic_source
+-                                      and not fixture_markers),
++        "structuralValidationOnly": bool(
++            diagnostic_source or fixture_markers or not external_verified),
++        "sourceBindingVerified": bool(
++            valid and computed_authoritative and not diagnostic_source
++            and not fixture_markers),
++        "externalVerified": bool(external_verified),
++        "externalVerification": external_verification,
++        "authorityReasons": sorted(set(authority_reasons)),
++        "downgradedToDiagnostic": bool(downgraded_to_diagnostic),
+         "sourceKind": source_kind,
+         "sourceEvidenceKind": snapshot.get("sourceEvidenceKind"),
+         "fixtureMarkers": fixture_markers,
+@@ -6543,7 +6909,8 @@
+     if require_authoritative and not authoritative:
+         message = (
+             f"{context}: training label snapshot is not authoritative source-"
+-            f"bound evidence (reasons={','.join(reasons) or 'non_authoritative'})")
++            f"bound evidence (reasons="
++            f"{','.join(reasons or authority_reasons or ['non_authoritative'])})")
+         error = ValueError(message)
+         error.training_label_validation = result
+         raise error
+@@ -6606,12 +6973,16 @@
+                 row = _decode_feature_body(body)
+             except Exception:
+                 continue
++            raw_bytes_sha = hashlib.sha256(
++                body if isinstance(body, (bytes, bytearray))
++                else str(body).encode("utf-8")).hexdigest()
+             row["player"] = str(row.get("player", player))
+             row["game"] = str(row.get("game", game))
+             row["date"] = str(row.get("date", date_text))[:10]
+             raw_records.append({
+                 "row": row, "sourceTable": "appearances", "current": True,
+                 "knownFromRaw": known_from, "knownUntilRaw": None,
++                "sourceRowBytesSha256": raw_bytes_sha,
+                 "gameId": str(game), "playerId": str(player),
+                 "targetDate": str(date_text)[:10],
+             })
+@@ -6626,12 +6997,16 @@
+                 row = _decode_feature_body(body)
+             except Exception:
+                 continue
++            raw_bytes_sha = hashlib.sha256(
++                body if isinstance(body, (bytes, bytearray))
++                else str(body).encode("utf-8")).hexdigest()
+             row["player"] = str(row.get("player", player))
+             row["game"] = str(row.get("game", game))
+             row["date"] = str(row.get("date", date_text))[:10]
+             raw_records.append({
+                 "row": row, "sourceTable": "appearance_revisions", "current": False,
+                 "knownFromRaw": known_from, "knownUntilRaw": known_until,
++                "sourceRowBytesSha256": raw_bytes_sha,
+                 "gameId": str(game), "playerId": str(player),
+                 "targetDate": str(date_text)[:10],
+             })
+@@ -6792,6 +7167,7 @@
+             "availability": availability,
+             "body": body,
+             "bodySha256": body_sha,
++            "sourceRowBytesSha256": raw.get("sourceRowBytesSha256"),
+             "sourceIssues": sorted(set(source_issues)),
+             "rowFixtureMarkers": row_markers,
+             "status": status,
+@@ -6917,14 +7293,20 @@
+ 
+ def _c25_descriptors_from_source_manifest(manifest, *,
+                                           verifier=None,
+-                                          retained_source=None):
+-    validation = validate_training_label_source_manifest(
+-        manifest, source=retained_source, verifier=verifier,
+-        require_verified=True)
+-    if not validation["valid"]:
++                                          retained_source=None,
++                                          validation=None):
++    if validation is None:
++        validation = validate_training_label_source_manifest(
++            manifest, source=retained_source, verifier=verifier,
++            require_verified=True)
++    structural_valid = validation.get("structuralValid", validation.get("valid"))
++    if not structural_valid:
+         raise ValueError(
+-            "frozen training label source manifest is invalid: "
++            "frozen training label source manifest is structurally invalid: "
+             + ",".join(validation.get("reasons") or ["unknown"]))
++    external_ok = bool(
++        validation.get("externalVerified") is True
++        and not validation.get("fixtureMarkers"))
+     descriptors = []
+     markers = list(validation.get("fixtureMarkers") or [])
+     for raw in validation.get("entries") or []:
+@@ -6939,6 +7321,9 @@
+         source_issues = list(canonical["issues"])
+         if markers:
+             source_issues.append("fixture_source_manifest_diagnostic")
++        if not external_ok:
++            source_issues.append(
++                "source_manifest_external_verification_not_established")
+         availability = {
+             "source": source_table,
+             "revisionId": canonical["revisionId"],
+@@ -6947,17 +7332,17 @@
+             "dateOnly": bool(canonical["dateOnly"]),
+             "evidenceQuality": canonical["evidenceQuality"],
+             "authoritative": bool(
+-                canonical["authoritative"] and not markers
++                canonical["authoritative"] and not markers and external_ok
+                 and raw.get("authoritative") is True),
+             "diagnosticOnly": bool(
+-                not canonical["authoritative"] or markers
++                not canonical["authoritative"] or markers or not external_ok
+                 or raw.get("diagnosticOnly") is True),
+             "approximationLabels": list(
+                 raw.get("approximationLabels") or []),
+             "cohortTag": raw.get("cohortTag"),
+             "sourceIssues": source_issues,
+         }
+-        if markers or source_issues:
++        if markers or source_issues or not external_ok:
+             availability["authoritative"] = False
+             availability["diagnosticOnly"] = True
+             availability["dateOnly"] = True
+@@ -6970,7 +7355,7 @@
+             availability["approximationLabels"] = labels
+             availability.setdefault(
+                 "cohortTag", "diagnostic_fixture_source_manifest"
+-                if markers else "diagnostic_source_binding_invalid")
++                if markers else "diagnostic_unverified_source_manifest")
+         status = str(row_body.get("status") or "unknown").casefold()
+         minutes = _num(row_body.get("min", row_body.get("minutes")))
+         played = bool(status == "played" and minutes is not None and minutes > 0)
+@@ -6994,6 +7379,7 @@
+             "availability": availability,
+             "body": row_body,
+             "bodySha256": canonical["bodySha256"],
++            "sourceRowBytesSha256": raw.get("sourceRowBytesSha256"),
+             "sourceIssues": sorted(set(source_issues)),
+             "rowFixtureMarkers": list(raw.get("rowFixtureMarkers") or []),
+             "status": status,
+@@ -7012,23 +7398,62 @@
+ class OutcomeRevisionStore:
+     """Index of appearance/appearance_revision rows with as-of resolution."""
+ 
+-    def __init__(self, source=None, *, rows=None):
++    def __init__(self, source=None, *, rows=None, source_verifier=None,
++                 retained_source=None):
+         if rows is not None:
+             source = {"rows": list(rows)}
+         self.connection = source if isinstance(source, sqlite3.Connection) else None
++        self.retained_connection = self.connection
+         self.source_fixture_markers = []
+         self.source_evidence_kind = "unspecified"
+         self.source_kind = "outcome_revision_rows"
+         self.source_manifest_validation = None
+-        if isinstance(source, dict) and source.get(
++        self.source_basis = "unbound_in_memory_source"
++        self.authority_eligible = False
++        self.authority_reasons = []
++        self.external_verification = None
++        self.retained_source = None
++        if isinstance(source, OutcomeRevisionStore):
++            self.retained_connection = getattr(
++                source, "retained_connection", None)
++            self.retained_source = getattr(source, "retained_source", None)
++            self.source_kind = getattr(
++                source, "source_kind", "outcome_revision_store")
++            self.source_basis = getattr(
++                source, "source_basis", "unbound_in_memory_source")
++            self.authority_eligible = bool(
++                getattr(source, "authority_eligible", False))
++            self.authority_reasons = list(
++                getattr(source, "authority_reasons", []) or [])
++            self.external_verification = copy.deepcopy(
++                getattr(source, "external_verification", None))
++            self.source_manifest_validation = copy.deepcopy(
++                getattr(source, "source_manifest_validation", None))
++            self.source_fixture_markers = list(
++                getattr(source, "source_fixture_markers", []) or [])
++            self.source_evidence_kind = getattr(
++                source, "source_evidence_kind", "unspecified")
++            self.revisions = copy.deepcopy(list(source.all_revisions()))
++        elif isinstance(source, dict) and source.get(
+                 "manifestVersion") == TRAINING_LABEL_SOURCE_MANIFEST_VERSION:
+             self.source_kind = "frozen_training_label_source_manifest"
++            if isinstance(retained_source, (sqlite3.Connection,
++                                           OutcomeRevisionStore)):
++                self.retained_source = retained_source
++            manifest_validation = validate_training_label_source_manifest(
++                source, source=retained_source, verifier=source_verifier,
++                require_verified=True)
+             descriptors, validation = _c25_descriptors_from_source_manifest(
+-                source)
++                source, validation=manifest_validation)
+             self.revisions = descriptors
+             self.source_manifest_validation = validation
++            self.external_verification = copy.deepcopy(
++                validation.get("externalVerification"))
+             self.source_fixture_markers = list(
+                 validation.get("fixtureMarkers") or [])
++            external_ok = bool(
++                validation.get("externalVerified") is True
++                and not self.source_fixture_markers)
+             if validation.get("evidenceKind") == "contract_fixture" or \
+                     source.get("contractFixtureOnly"):
+                 self.source_evidence_kind = "contract_fixture"
+@@ -7037,8 +7462,21 @@
+                 self.source_evidence_kind = "synthetic_fixture"
+             elif self.source_fixture_markers:
+                 self.source_evidence_kind = "diagnostic_fixture"
++            elif not external_ok:
++                self.source_evidence_kind = "diagnostic_unverified_source"
+             else:
+                 self.source_evidence_kind = "real"
++            if external_ok and not self.source_fixture_markers:
++                self.source_basis = "externally_verified_frozen_label_source_manifest"
++                self.authority_eligible = True
++                self.authority_reasons = []
++            else:
++                self.source_basis = "unverified_frozen_label_source_manifest"
++                self.authority_eligible = False
++                reasons = list(validation.get("authorityReasons") or [])
++                if not reasons:
++                    reasons = ["source_manifest_external_verification_not_established"]
++                self.authority_reasons = sorted(set(reasons))
+         else:
+             if isinstance(source, dict):
+                 # Scan only container-level marker metadata, not every row
+@@ -7055,12 +7493,20 @@
+             self.revisions = collect_outcome_revisions(source)
+             if isinstance(source, sqlite3.Connection):
+                 self.source_kind = "sqlite_connection"
++                self.source_basis = "retained_sqlite_database"
++                self.authority_eligible = True
++                self.authority_reasons = []
+             elif isinstance(source, dict) and (
+                     "appearances" in source
+                     or "appearance_revisions" in source):
+                 self.source_kind = "serialized_outcome_source"
+-            elif isinstance(source, OutcomeRevisionStore):
+-                self.source_kind = "outcome_revision_store"
++                self.source_basis = "unbound_in_memory_source"
++            elif isinstance(source, dict):
++                self.source_kind = "serialized_outcome_source"
++                self.source_basis = "unbound_in_memory_source"
++            else:
++                self.source_kind = "outcome_revision_rows"
++                self.source_basis = "unbound_in_memory_source"
+             row_markers = sorted({
+                 marker for rev in self.revisions
+                 for marker in (rev.get("rowFixtureMarkers") or [])})
+@@ -7074,6 +7520,8 @@
+                         "_", "").replace("-", "")
+                         for marker in merged_markers)
+                     else "diagnostic_fixture")
++                self.authority_eligible = False
++                self.authority_reasons = ["fixture_source_diagnostic"]
+                 for rev in self.revisions:
+                     if rev.get("sourceIssues") or rev.get("rowFixtureMarkers"):
+                         continue
+@@ -7095,8 +7543,54 @@
+                             "fixture_source_diagnostic")
+                         rev.setdefault("rowFixtureMarkers", []).append(
+                             "C02_FIXTURE_SOURCE_DIAGNOSTIC_ONLY")
++            elif self.source_basis == "retained_sqlite_database":
++                self.source_evidence_kind = "real"
++                self.authority_eligible = True
++                self.authority_reasons = []
+             else:
+-                self.source_evidence_kind = "real"
++                # D02: caller mappings / in-memory row stores (and adapters
++                # wrapping them) are structurally readable but diagnostic only
++                # until an independent retained source or trusted verifier
++                # resolves the exact records.
++                self.source_evidence_kind = "diagnostic_unbound_source"
++                self.authority_eligible = False
++                self.authority_reasons = ["unbound_in_memory_source"]
++                for rev in self.revisions:
++                    avail = rev["availability"]
++                    avail["sourceRecordAuthoritative"] = bool(
++                        avail.get("authoritative"))
++                    avail["sourceRecordDiagnosticOnly"] = bool(
++                        avail.get("diagnosticOnly"))
++                    avail["sourceRecordCohortTag"] = avail.get("cohortTag")
++                    avail["sourceRecordLabels"] = list(
++                        avail.get("approximationLabels") or [])
++                    avail["authoritative"] = False
++                    avail["diagnosticOnly"] = True
++                    labels = list(avail.get("approximationLabels") or [])
++                    for label in ("C25_UNVERIFIED_SOURCE_DIAGNOSTIC_ONLY",
++                                  "C25_NO_INDEPENDENT_RETAINED_SOURCE"):
++                        if label not in labels:
++                            labels.append(label)
++                    avail["approximationLabels"] = labels
++                    avail.setdefault("cohortTag",
++                                     "diagnostic_unverified_source")
++                    issues = list(rev.get("sourceIssues") or [])
++                    if "unbound_in_memory_source" not in issues:
++                        issues.append("unbound_in_memory_source")
++                    rev["sourceIssues"] = issues
++        self._c25_rebuild_index()
++
++    def __deepcopy__(self, memo):
++        clone = self.__class__.__new__(self.__class__)
++        memo[id(self)] = clone
++        for key, value in self.__dict__.items():
++            if key in ("connection", "retained_connection", "_test_connection"):
++                setattr(clone, key, value)
++            else:
++                setattr(clone, key, copy.deepcopy(value, memo))
++        return clone
++
++    def _c25_rebuild_index(self):
+         self.by_key = defaultdict(list)
+         for descriptor in self.revisions:
+             self.by_key[tuple(descriptor["key"])].append(descriptor)
+@@ -7131,7 +7625,42 @@
+             if rev["availability"].get("authoritative"))
+         self.source_validation_issue_counts = Counter(
+             issue for rev in self.revisions
+-            for issue in (rev.get("sourceIssues") or []))
++            for issue in (rev.get("sourceIssues") or ()))
++
++    def _c25_with_trusted_verifier(self, verification):
++        clone = copy.copy(self)
++        clone.revisions = copy.deepcopy(self.revisions)
++        for rev in clone.revisions:
++            avail = rev["availability"]
++            if "sourceRecordAuthoritative" in avail:
++                avail["authoritative"] = bool(
++                    avail.pop("sourceRecordAuthoritative"))
++                avail["diagnosticOnly"] = bool(
++                    avail.pop("sourceRecordDiagnosticOnly"))
++                prior_tag = avail.pop("sourceRecordCohortTag", None)
++                if prior_tag is None:
++                    avail.pop("cohortTag", None)
++                else:
++                    avail["cohortTag"] = prior_tag
++                prior_labels = avail.pop("sourceRecordLabels", None)
++                if prior_labels is not None:
++                    avail["approximationLabels"] = list(prior_labels)
++                else:
++                    avail["approximationLabels"] = [
++                        label for label in (avail.get("approximationLabels") or [])
++                        if label not in (
++                            "C25_UNVERIFIED_SOURCE_DIAGNOSTIC_ONLY",
++                            "C25_NO_INDEPENDENT_RETAINED_SOURCE")]
++            rev["sourceIssues"] = [
++                item for item in (rev.get("sourceIssues") or [])
++                if item != "unbound_in_memory_source"]
++        clone.authority_eligible = True
++        clone.authority_reasons = []
++        clone.source_basis = "trusted_source_verifier"
++        clone.source_evidence_kind = "real"
++        clone.external_verification = copy.deepcopy(verification)
++        clone._c25_rebuild_index()
++        return clone
+ 
+     def all_revisions(self):
+         return self.revisions
+@@ -7229,6 +7758,10 @@
+             "cohortTag": availability.get("cohortTag"),
+             "approximationLabels": list(availability.get("approximationLabels") or []),
+         })
++        if not self.authority_eligible:
++            reasons = list(self.authority_reasons or ["unbound_or_unverified_source"])
++            outcome["authorityReasons"] = reasons
++            outcome["diagnosticReasons"] = reasons
+         if grading:
+             outcome["source"] = "current_appearances_final_rows_grading_only"
+             outcome["gradingFinal"] = {
+@@ -7438,29 +7971,117 @@
+     data.  Fixture or diagnostic evidence kinds are always marked
+     non-authoritative and can never be relabeled real.
+     """
++    requested_evidence_kind = (
++        str(evidence_kind).strip().casefold() if evidence_kind else None)
++    manifest_source = bool(
++        store is None and isinstance(source, dict) and source.get(
++            "manifestVersion") == TRAINING_LABEL_SOURCE_MANIFEST_VERSION)
++    manifest_validation = None
+     if store is not None:
+         revision_store = store if isinstance(store, OutcomeRevisionStore) else (
+             OutcomeRevisionStore(store))
+-    elif isinstance(source, dict) and source.get(
+-            "manifestVersion") == TRAINING_LABEL_SOURCE_MANIFEST_VERSION:
++    elif manifest_source:
+         manifest_validation = validate_training_label_source_manifest(
+             source, source=retained_source, verifier=source_verifier,
+             require_verified=True)
+-        if not manifest_validation["valid"]:
++        if not manifest_validation.get(
++                "structuralValid", manifest_validation.get("valid")):
+             raise ValueError(
+-                "frozen training label source manifest rejected: "
++                "frozen training label source manifest structurally rejected: "
+                 + ",".join(manifest_validation.get("reasons") or ["unknown"]))
+-        revision_store = OutcomeRevisionStore(source)
++        revision_store = OutcomeRevisionStore(
++            source, source_verifier=source_verifier,
++            retained_source=retained_source)
+     else:
+         revision_store = source if isinstance(source, OutcomeRevisionStore) else (
+             OutcomeRevisionStore(source))
+-    requested_evidence_kind = (
+-        str(evidence_kind).strip().casefold() if evidence_kind else None)
+     fixture_evidence = bool(
+         requested_evidence_kind in (
+             "synthetic_fixture", "synthetic", "contract_fixture",
+             "diagnostic_fixture", "diagnostic")
+         or revision_store.source_fixture_markers)
++    external_verified = False
++    external_performed = False
++    external_methods = []
++    external_reasons = []
++    if manifest_source:
++        ext = (manifest_validation or {}).get("externalVerification") or {}
++        external_performed = bool(ext.get("performed"))
++        external_verified = bool(
++            (manifest_validation or {}).get("externalVerified") is True
++            and revision_store.authority_eligible
++            and not fixture_evidence)
++        external_reasons.extend(ext.get("reasons") or [])
++        if ext.get("method"):
++            external_methods.append(str(ext.get("method")))
++        if not external_verified:
++            external_reasons.extend(
++                (manifest_validation or {}).get("authorityReasons") or [])
++    elif revision_store.authority_eligible and not fixture_evidence:
++        external_performed = True
++        external_verified = True
++        external_methods.append(revision_store.source_basis)
++        if isinstance(revision_store.external_verification, dict):
++            external_reasons.extend(
++                revision_store.external_verification.get("reasons") or [])
++    elif source_verifier is not None and not fixture_evidence:
++        external_performed = True
++        try:
++            structural_manifest = build_training_label_source_manifest(
++                revision_store)
++            structural_entries = structural_manifest.get("entries") or []
++            try:
++                verdict = source_verifier(
++                    manifest=structural_manifest, entries=structural_entries,
++                    source=retained_source)
++            except TypeError:
++                verdict = source_verifier(structural_manifest)
++            verified_flag, rejection_reason = _c25_source_verifier_outcome(
++                verdict)
++            if verified_flag and not revision_store.source_fixture_markers:
++                verification = {
++                    "version": TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION,
++                    "required": bool(require_authoritative),
++                    "performed": True,
++                    "verified": True,
++                    "outcome": "verified",
++                    "method": "trusted_source_verifier",
++                    "reasons": [],
++                }
++                revision_store = revision_store._c25_with_trusted_verifier(
++                    verification)
++                external_verified = True
++                external_methods.append("trusted_source_verifier")
++            else:
++                external_reasons.append("source_verifier_rejected")
++        except Exception as error:
++            external_reasons.append("source_verifier_error")
++    if not external_verified:
++        external_reasons.extend(_c25_authority_reasons_for_store(revision_store))
++        if not external_reasons:
++            external_reasons.append(
++                "source_manifest_external_verification_not_established")
++        if fixture_evidence:
++            external_reasons.append("fixture_evidence_kind")
++    strict_external = bool(
++        require_authoritative or external_performed or manifest_source
++        or not revision_store.authority_eligible)
++    external_outcome = (
++        "verified" if external_verified else
++        ("failed" if (external_performed or require_authoritative
++                      or not revision_store.authority_eligible
++                      or (manifest_validation or {}).get("externalVerification", {})
++                      .get("outcome") == "failed") else "not_performed"))
++    snapshot_external_verification = {
++        "version": TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION,
++        "required": bool(strict_external),
++        "performed": bool(external_performed),
++        "verified": bool(external_verified),
++        "outcome": external_outcome,
++        "method": "+".join(external_methods) if external_methods else None,
++        "basis": revision_store.source_basis,
++        "reasons": sorted(set(external_reasons)),
++    }
+     if date_range is not None:
+         if isinstance(date_range, dict):
+             start = date_range.get("from", date_range.get("start"))
+@@ -7566,6 +8187,8 @@
+         })
+         if is_diagnostic:
+             counts["diagnosticRevisionsResolved"] += 1
++            if not revision_store.authority_eligible and not fixture_evidence:
++                counts["unverifiedSourceDiagnosticResolved"] += 1
+             if regular_season_only and not outcome_regular:
+                 counts["diagnosticNonRegularSeasonExcluded"] += 1
+                 continue
+@@ -7625,7 +8248,8 @@
+     if include_diagnostic_cohort and not fixture_evidence:
+         for oid, outcome in diagnostic_outcomes.items():
+             merged = dict(outcome)
+-            merged["cohortTag"] = "diagnostic_date_level_approximation"
++            if not merged.get("cohortTag"):
++                merged["cohortTag"] = "diagnostic_date_level_approximation"
+             merged["diagnosticOnly"] = True
+             merged["authoritative"] = False
+             primary_outcomes[oid] = merged
+@@ -7661,6 +8285,9 @@
+             "contract_fixture" if requested_evidence_kind == "contract_fixture"
+             or revision_store.source_evidence_kind == "contract_fixture"
+             else "synthetic_fixture")
++    elif not external_verified or not revision_store.authority_eligible:
++        # D02: synthetic relabeling cannot promote an unbound source to real.
++        source_evidence_kind = "diagnostic_unverified_source"
+     source_fixture_markers = sorted(set(
+         revision_store.source_fixture_markers) | {
+         marker for outcome in primary_outcomes.values()
+@@ -7773,15 +8400,23 @@
+             (entry for entry in source_binding_entries
+              if str(entry.get("outcomeId")) == str(oid)), {})]))
+     inputs_sha = replay.canonical_sha256(input_entries)
++    if fixture_evidence and revision_store.source_fixture_markers:
++        snapshot_source_kind = "diagnostic_fixture_source"
++    elif not external_verified or not revision_store.authority_eligible:
++        snapshot_source_kind = (
++            "unverified_frozen_label_source_manifest"
++            if revision_store.source_kind ==
++            "frozen_training_label_source_manifest"
++            else "diagnostic_unverified_source")
++    elif revision_store.source_kind == "frozen_training_label_source_manifest":
++        snapshot_source_kind = "frozen_label_source_manifest"
++    else:
++        snapshot_source_kind = "verified_revision_store"
+     source_binding = {
+         "contractVersion": TRAINING_LABEL_SOURCE_CONTRACT_VERSION,
+-        "sourceKind": (
+-            "diagnostic_fixture_source" if fixture_evidence and
+-            revision_store.source_fixture_markers else (
+-                "frozen_label_source_manifest"
+-                if revision_store.source_kind ==
+-                "frozen_training_label_source_manifest"
+-                else "verified_revision_store")),
++        "sourceKind": snapshot_source_kind,
++        "sourceBasis": revision_store.source_basis,
++        "externalVerification": copy.deepcopy(snapshot_external_verification),
+         "sourceManifestVersion": TRAINING_LABEL_SOURCE_MANIFEST_VERSION,
+         "sourceManifestSha256": source_manifest_sha,
+         "sourceStoreDigest": revision_store.digest,
+@@ -7798,6 +8433,7 @@
+     }
+     authoritative = bool(
+         primary_outcomes and not fixture_evidence
++        and external_verified and revision_store.authority_eligible
+         and all(bool(outcome.get("authoritative"))
+                 and not outcome.get("diagnosticOnly")
+                 for outcome in primary_outcomes.values())
+@@ -7813,9 +8449,19 @@
+                     and entry.get("labelValue") is not None
+                     for entry in source_binding_entries)))
+     if authoritative is False:
+-        source_binding["authorityReasons"] = sorted(set(
+-            ["fixture_evidence_kind"] if fixture_evidence else
+-            ["missing_or_diagnostic_label_source_evidence"]))
++        authority_reasons = []
++        if fixture_evidence:
++            authority_reasons.append("fixture_evidence_kind")
++        if not external_verified:
++            authority_reasons.extend(
++                snapshot_external_verification.get("reasons") or [])
++        if not revision_store.authority_eligible:
++            authority_reasons.extend(_c25_authority_reasons_for_store(
++                revision_store))
++        if not authority_reasons:
++            authority_reasons.append(
++                "missing_or_diagnostic_label_source_evidence")
++        source_binding["authorityReasons"] = sorted(set(authority_reasons))
+     primary_date_range = {
+         "from": min(included_dates) if included_dates else None,
+         "to": max(included_dates) if included_dates else None,
+@@ -7838,6 +8484,9 @@
+         "sourceKind": source_binding["sourceKind"],
+         "sourceEvidenceKind": source_evidence_kind,
+         "sourceFixtureMarkers": source_fixture_markers,
++        "externalVerification": copy.deepcopy(snapshot_external_verification),
++        "authorityReasons": list(source_binding.get("authorityReasons") or []),
++        "downgradedToDiagnostic": bool(not authoritative),
+         "scoringVersion": scoring_identity["scoringVersion"],
+         "scoringWeights": (
+             copy.deepcopy(scoring_identity["scoringWeights"])
+@@ -7873,8 +8522,15 @@
+             "outcomeCount": len(diagnostic_outcomes),
+             "outcomeIds": sorted(diagnostic_outcomes),
+             "outcomes": diagnostic_outcomes,
++            "reasons": {
++                oid: list(outcome.get("diagnosticReasons")
++                          or source_binding.get("authorityReasons") or [])
++                for oid, outcome in diagnostic_outcomes.items()},
++            "sourceAuthorityReasons": list(
++                source_binding.get("authorityReasons") or []),
+             "excludedFromPrimary": not include_diagnostic_cohort,
+-            "note": ("date-only, blank known-from or fixture-marked revisions "
++            "note": ("date-only, blank known-from, unverified source or fixture-"
++                     "marked revisions "
+                      "are conservative non-authoritative approximations; never "
+                      "qualify for an authoritative point-in-time gate"),
+         },
+@@ -7922,6 +8578,11 @@
+         "resolvedRevisionSources": dict(resolved_source_tables),
+         "revisionStoreSummary": revision_store.summary(),
+     }
++    if not revision_store.authority_eligible and not fixture_evidence:
++        snapshot["counts"]["unverifiedSourceResolvedCount"] = counts.get(
++            "unverifiedSourceDiagnosticResolved", 0)
++        snapshot["counts"]["unverifiedSourceExcludedFromPrimary"] = len(
++            diagnostic_outcomes)
+     snapshot_sha = c25_snapshot_sha256(snapshot)
+     snapshot["snapshotSha256"] = snapshot_sha
+     snapshot["snapshotId"] = snapshot_id or (
+@@ -7931,11 +8592,82 @@
+     return snapshot
+ 
+ 
++def _c25_engineering_sqlite_fixture_store(rows=None, *, payload=None):
++    """Materialize engineering fixture rows into an in-memory retained DB.
++
++    Used only by deterministic synthetic fixture builders/tests to exercise
++    the independent retained-record path; never used by production loaders.
++    """
++    rows = list(rows or ())
++    payload = dict(payload or {})
++    appearance_rows = list(payload.get("appearances") or ())
++    revision_rows = list(payload.get("appearance_revisions") or ())
++    conn = sqlite3.connect(":memory:")
++    conn.execute(
++        "CREATE TABLE appearances (game TEXT NOT NULL, player TEXT NOT NULL, "
++        "date TEXT NOT NULL, body BLOB NOT NULL, known_from TEXT)")
++    conn.execute(
++        "CREATE TABLE appearance_revisions (game TEXT NOT NULL, "
++        "player TEXT NOT NULL, date TEXT NOT NULL, known_from TEXT, "
++        "known_until TEXT, body BLOB NOT NULL)")
++
++    def _pack_row(row):
++        body = {
++            key: value for key, value in row.items()
++            if key not in ("known_from", "known_until", "current",
++                           "knownFrom", "knownUntil", "sourceTable")}
++        return replay.pack(body)
++
++    for row in rows:
++        if not isinstance(row, dict):
++            continue
++        known_from = row.get("known_from", row.get("knownFrom"))
++        known_until = row.get("known_until", row.get("knownUntil"))
++        current = bool(row.get("current", True))
++        if current and known_until in (None, ""):
++            conn.execute(
++                "INSERT INTO appearances VALUES (?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], _pack_row(row), known_from))
++        else:
++            conn.execute(
++                "INSERT INTO appearance_revisions VALUES (?,?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], known_from, known_until,
++                 _pack_row(row)))
++    for row in appearance_rows:
++        if not isinstance(row, dict):
++            continue
++        known_from = row.get("known_from", row.get("knownFrom"))
++        conn.execute(
++            "INSERT INTO appearances VALUES (?,?,?,?,?)",
++            (str(row.get("game")), str(row.get("player")),
++             str(row.get("date"))[:10], _pack_row(row), known_from))
++    for row in revision_rows:
++        if not isinstance(row, dict):
++            continue
++        known_from = row.get("known_from", row.get("knownFrom"))
++        known_until = row.get("known_until", row.get("knownUntil"))
++        conn.execute(
++            "INSERT INTO appearance_revisions VALUES (?,?,?,?,?,?)",
++            (str(row.get("game")), str(row.get("player")),
++             str(row.get("date"))[:10], known_from, known_until,
++             _pack_row(row)))
++    conn.commit()
++    return OutcomeRevisionStore(conn)
++
++
+ def build_fixture_revision_store(package):
+-    """Build an OutcomeRevisionStore from a fixture package appearance rows."""
++    """Build an OutcomeRevisionStore from a fixture package appearance rows.
++
++    The rows are materialized into an in-memory retained SQLite revision
++    fixture (``appearances`` + ``appearance_revisions`` tables) so contract
++    tests exercise the independent retained-record resolution path rather
++    than a caller mapping.  This is engineering fixture evidence only.
++    """
+     data = package.get("data", package) if isinstance(package, dict) else package
+     rows = list(data.get("appearances") or ())
+-    return OutcomeRevisionStore({"rows": rows})
++    return _c25_engineering_sqlite_fixture_store(rows)
+ 
+ 
+ def _appearance_history_member(row):
+--- a/fantasy_projections/ml_forest_oof.py
++++ b/fantasy_projections/ml_forest_oof.py
+@@ -1022,7 +1022,7 @@
+ def _prepare_training_snapshot(descriptor, outcomes, *, revision_store=None,
+                                require_authoritative=False,
+                                include_diagnostic=False,
+-                               scoring_weights=None):
++                               scoring_weights=None, source_verifier=None):
+     cutoff = replay.resolve_cutoff(
+         descriptor["fitCutoff"], label=f"{descriptor['blockId']} fitCutoff")
+     training_ids = _block_training_outcome_ids(descriptor)
+@@ -1039,7 +1039,8 @@
+             date_range=date_range, outcome_ids=sorted(wanted),
+             include_diagnostic_cohort=bool(include_diagnostic),
+             require_authoritative=bool(require_authoritative),
+-            scoring_weights=scoring_weights)
++            scoring_weights=scoring_weights,
++            source_verifier=source_verifier)
+         snapshot["snapshotSource"] = "appearance_revisions_as_of_fit_cutoff"
+     else:
+         filtered = {oid: outcomes[oid] for oid in sorted(wanted)
+@@ -1804,7 +1805,7 @@
+                                membership_index_available=False,
+                                evidence_kind=None, synthetic_only=False,
+                                strict_evidence=None, source_verifier=None,
+-                               tuning_selection=None):
++                               label_source=None, tuning_selection=None):
+     if strict_evidence is None:
+         strict_evidence = bool(
+             evidence_kind not in (None, "")
+@@ -1945,6 +1946,8 @@
+             fit_cutoff=expected_cutoff,
+             training_label_snapshot=subset,
+             training_cases=case_list,
++            label_source=label_source,
++            source_verifier=source_verifier,
+             model_version=ff.FOREST_CANDIDATE_VERSION,
+             calibration_version="none",
+             preprocessing_version=FOREST_COMPONENT_PREPROCESSING_VERSION,
+@@ -2024,7 +2027,8 @@
+             descriptor, outcomes, revision_store=revision_store,
+             require_authoritative=require_authoritative,
+             include_diagnostic=include_diagnostic,
+-            scoring_weights=scoring_weights)
++            scoring_weights=scoring_weights,
++            source_verifier=source_verifier)
+     training_cases, exclusions, eligibility_report = \
+         _select_training_cases_detailed(
+             descriptor, cases, snapshot_outcomes, cutoff,
+@@ -2095,6 +2099,7 @@
+         synthetic_only=bool(context.get("syntheticOnly", False)),
+         strict_evidence=bool(context.get("strictEvidence", False)),
+         source_verifier=context.get("sourceVerifier"),
++        label_source=context.get("revisionStore"),
+         tuning_selection=tuning_selection)
+     candidate = _make_candidate(config)
+     candidate.fit(
+@@ -7971,9 +7976,12 @@
+         raise FileNotFoundError(db_path)
+     conn = sqlite3.connect("file:" + str(db_path) + "?mode=ro", uri=True)
+     try:
++        # D02: the store keeps the read-only connection open so external
++        # verification can re-resolve retained rows on validation.
+         return mf.OutcomeRevisionStore(conn)
+-    finally:
++    except Exception:
+         conn.close()
++        raise
+ 
+ 
+ def cli_command(options):
+--- a/fantasy_projections/ml_minutes_oof.py
++++ b/fantasy_projections/ml_minutes_oof.py
+@@ -2510,7 +2510,7 @@
+                     "scoringVersion": case.get("scoringVersion"),
+                 }
+                 cases.append(case)
+-    store = mf.OutcomeRevisionStore({"rows": rows})
++    store = mf._c25_engineering_sqlite_fixture_store(rows)
+     manifest = mr.build_corrected_split_manifest(
+         cases, outcomes, store=store,
+         scoring_weights=dict(mr.PRIMARY_WEIGHTS),
+--- a/fantasy_projections/ml_replay.py
++++ b/fantasy_projections/ml_replay.py
+@@ -8366,6 +8366,16 @@
+         "diagnosticOnly": True,
+         "realTrainingAuthority": False,
+         "realOofValidation": False,
++        "externalVerification": {
++            "version": mf.TRAINING_LABEL_EXTERNAL_VERIFICATION_VERSION,
++            "required": bool(require_authoritative),
++            "performed": False,
++            "verified": False,
++            "outcome": ("failed" if require_authoritative
++                        else "not_performed"),
++            "method": None,
++            "reasons": ["unbound_outcome_dict_no_retained_source_binding"],
++        },
+         "inputs": input_entries,
+         "counts": dict(counts),
+         "correctionTransitionsObserved": 0,
+@@ -8442,6 +8452,22 @@
+     entries = _aggregate_fit_inputs(training_label_snapshot, training_cases)
+     if extra_inputs:
+         entries.extend(extra_inputs)
++    if snapshot_validation.get("authoritative") is not True:
++        # D02: a diagnostic or downgraded label snapshot cannot donate
++        # authoritative input provenance to the fit manifest.
++        downgraded_entries = []
++        for entry in entries:
++            if not isinstance(entry, dict):
++                continue
++            item = dict(entry)
++            if item.get("authoritative") is not False or str(
++                    item.get("evidenceQuality") or "") in (
++                    replay.AUTHORITATIVE_INPUT_EVIDENCE_QUALITIES):
++                item["evidenceQuality"] = "date_level_approximation"
++                item["authoritative"] = False
++                item["diagnosticOnly"] = True
++            downgraded_entries.append(item)
++        entries = downgraded_entries
+     model_version = model_version or DEFAULT_CORRECTED_MODEL_VERSION
+     calibration_version = (calibration_version
+                            or DEFAULT_CORRECTED_CALIBRATION_VERSION)
+@@ -8468,6 +8494,16 @@
+         "sourceEvidenceKind": snapshot_validation.get("sourceEvidenceKind"),
+         "sourceBindingVerified": bool(
+             snapshot_validation.get("sourceBindingVerified")),
++        "externalVerified": bool(
++            snapshot_validation.get("externalVerified")),
++        "externalVerification": copy.deepcopy(
++            snapshot_validation.get("externalVerification")),
++        "authorityReasons": list(
++            snapshot_validation.get("authorityReasons") or []),
++        "sourceBasis": (training_label_snapshot.get("sourceBinding") or {})
++        .get("sourceBasis"),
++        "downgradedToDiagnostic": bool(
++            snapshot_validation.get("downgradedToDiagnostic")),
+         "sourceManifestSha256": source_binding.get("sourceManifestSha256"),
+         "revisionMembershipSha256":
+             snapshot_validation.get("revisionMembershipSha256"),
+@@ -8550,6 +8586,14 @@
+         "authoritative": bool(snapshot_validation.get("authoritative")),
+         "sourceBindingVerified": bool(
+             snapshot_validation.get("sourceBindingVerified")),
++        "externalVerified": bool(
++            snapshot_validation.get("externalVerified")),
++        "externalVerification": copy.deepcopy(
++            snapshot_validation.get("externalVerification")),
++        "authorityReasons": list(
++            snapshot_validation.get("authorityReasons") or []),
++        "downgradedToDiagnostic": bool(
++            snapshot_validation.get("downgradedToDiagnostic")),
+         "structuralValidationOnly": bool(
+             snapshot_validation.get("structuralValidationOnly")),
+         "subsetView": bool(snapshot_validation.get("subsetView")),
+@@ -8604,6 +8648,13 @@
+                     "code": "fit_manifest_training_labels_not_source_bound",
+                     "message": "authoritative fit manifest requires verified "
+                                "source-bound training labels"})
++            elif binding.get("externalVerified") is not True or (
++                    (binding.get("externalVerification") or {}).get("verified")
++                    is not True):
++                issues.append({
++                    "code": "fit_manifest_training_labels_external_verification_missing",
++                    "message": "authoritative fit manifest requires an explicit "
++                               "successful external source verification outcome"})
+         manifest_ids = sorted(map(str, manifest.get("trainingOutcomeIds") or []))
+         bound_ids = sorted(map(str, binding.get("trainingOutcomeIds") or []))
+         if manifest_ids != bound_ids:
+@@ -8726,7 +8777,13 @@
+         "authoritative": bool(
+             not issues and isinstance(binding, dict)
+             and binding.get("authoritative") is True
+-            and binding.get("sourceBindingVerified") is True),
++            and binding.get("sourceBindingVerified") is True
++            and binding.get("externalVerified") is True
++            and (binding.get("externalVerification") or {}).get("verified")
++            is True),
++        "externalVerified": bool(
++            isinstance(binding, dict)
++            and binding.get("externalVerified") is True),
+         "binding": copy.deepcopy(binding) if isinstance(binding, dict) else None,
+     }
+     if issues:
+--- a/fantasy_projections/ml_shooting.py
++++ b/fantasy_projections/ml_shooting.py
+@@ -5283,6 +5283,7 @@
+                 corrected_fit_manifest = mr.build_corrected_fit_manifest(
+                     fit_cutoff=cutoff_res["value"],
+                     training_label_snapshot=snapshot,
++                    label_source=store,
+                     training_cases=[case for _index, case in training_case_items],
+                     model_version=FOLD_MODEL_VERSION,
+                     calibration_version=FOLD_CALIBRATION_VERSION,
+@@ -6315,9 +6316,12 @@
+             conn = sqlite3.connect(
+                 "file:" + str(resolved) + "?mode=ro", uri=True)
+             try:
++                # D02: the store keeps the read-only connection open so
++                # external verification can re-resolve retained rows.
+                 store = mf.OutcomeRevisionStore(conn)
+-            finally:
++            except Exception:
+                 conn.close()
++                raise
+         split_manifest = None
+         if getattr(options, "split_manifest", None):
+             split_manifest = json.loads(
+--- a/fantasy_projections/test_c25_training_label_source_binding.py
++++ b/fantasy_projections/test_c25_training_label_source_binding.py
+@@ -37,10 +37,43 @@
+ 
+ 
+ def _store(rows, *, markers=None):
+-    payload = {"rows": list(rows)}
+     if markers:
++        payload = {"rows": list(rows)}
+         payload.update(markers)
+-    return mf.OutcomeRevisionStore(payload)
++        return mf.OutcomeRevisionStore(payload)
++    # Engineering retained SQLite revision fixture (D02 positive source
++    # authority requires an independent retained record source).
++    import sqlite3
++    conn = sqlite3.connect(":memory:")
++    conn.execute(
++        "CREATE TABLE appearances (game TEXT NOT NULL, player TEXT NOT NULL, "
++        "date TEXT NOT NULL, body BLOB NOT NULL, known_from TEXT)")
++    conn.execute(
++        "CREATE TABLE appearance_revisions (game TEXT NOT NULL, "
++        "player TEXT NOT NULL, date TEXT NOT NULL, known_from TEXT, "
++        "known_until TEXT, body BLOB NOT NULL)")
++    for row in rows:
++        body = {key: value for key, value in row.items()
++                if key not in ("known_from", "known_until", "current")}
++        known_from = row.get("known_from", row.get("knownFrom"))
++        known_until = row.get("known_until", row.get("knownUntil"))
++        current = bool(row.get("current", True))
++        if current and known_until in (None, ""):
++            conn.execute(
++                "INSERT INTO appearances VALUES (?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], replay.pack(body),
++                 known_from))
++        else:
++            conn.execute(
++                "INSERT INTO appearance_revisions VALUES (?,?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], known_from, known_until,
++                 replay.pack(body)))
++    conn.commit()
++    store = mf.OutcomeRevisionStore(conn)
++    store._test_connection = conn
++    return store
+ 
+ 
+ def _case(day, pid, game, *, origin=None, outcome_id=None, scoring_weights=None):
+@@ -231,6 +264,7 @@
+             fit_cutoff=self.cutoff, training_label_snapshot=self.snapshot,
+             training_cases=cases, scoring_weights=mr.PRIMARY_WEIGHTS,
+             require_authoritative=True,
++            label_source=self.store,
+             validate_origin="2026-10-30T12:00:00+00:00",
+             evaluated_outcome_ids=[])
+         self.assertTrue(manifest["authoritative"])
+@@ -390,7 +424,7 @@
+             training_cases=[_case("2026-10-15", "p1", "0022601001"),
+                             _case("2026-10-17", "p2", "0022601002")],
+             scoring_weights=mr.PRIMARY_WEIGHTS,
+-            require_authoritative=True)
++            require_authoritative=True, label_source=self.store)
+         with self.assertRaises(ValueError):
+             mr.validate_fit_manifest_label_binding(
+                 manifest, snapshot=self.snapshot, fit_cutoff=self.cutoff,
+@@ -557,7 +591,7 @@
+                 training_label_snapshot=self.snapshot,
+                 training_cases=[unknown_case],
+                 scoring_weights=mr.PRIMARY_WEIGHTS,
+-                require_authoritative=True)
++                require_authoritative=True, label_source=self.store)
+         wrong_identity = copy.deepcopy(self.cases[0])
+         wrong_identity["playerId"] = "other"
+         with self.assertRaises(ValueError):
+@@ -566,7 +600,7 @@
+                 training_label_snapshot=self.snapshot,
+                 training_cases=[wrong_identity, self.cases[1]],
+                 scoring_weights=mr.PRIMARY_WEIGHTS,
+-                require_authoritative=True)
++                require_authoritative=True, label_source=self.store)
+         # Legacy/unversioned snapshot rejected with explicit reason.
+         legacy = copy.deepcopy(self.snapshot)
+         legacy.pop("sourceContractVersion", None)
+@@ -590,7 +624,7 @@
+             fit_cutoff=self.cutoff, training_label_snapshot=self.snapshot,
+             training_cases=self.cases,
+             scoring_weights=mr.PRIMARY_WEIGHTS,
+-            require_authoritative=True)
++            require_authoritative=True, label_source=self.store)
+         legacy_manifest.pop("trainingLabelBinding", None)
+         legacy_manifest.pop("trainingLabelSourceContractVersion", None)
+         with self.assertRaises(ValueError) as ctx:
+@@ -612,13 +646,18 @@
+         snapshot = mf.build_training_label_snapshot(
+             source=manifest, fit_cutoff=self.cutoff,
+             date_range=("2025-10-21", "2026-10-28"),
+-            scoring_weights=mr.PRIMARY_WEIGHTS)
++            scoring_weights=mr.PRIMARY_WEIGHTS,
++            retained_source=self.store)
+         self.assertTrue(snapshot["authoritative"])
+         self.assertEqual(snapshot["sourceKind"], "frozen_label_source_manifest")
+         self.assertTrue(mf.validate_training_label_snapshot(
+             snapshot, fit_cutoff=self.cutoff,
+             scoring_weights=mr.PRIMARY_WEIGHTS,
+-            source=manifest)["valid"])
++            source=self.store)["authoritative"])
++        self.assertFalse(mf.validate_training_label_snapshot(
++            snapshot, fit_cutoff=self.cutoff,
++            scoring_weights=mr.PRIMARY_WEIGHTS,
++            source=manifest)["authoritative"])
+         # Tampered manifest row body rejected.
+         tampered = copy.deepcopy(manifest)
+         tampered["entries"][0]["rowBody"]["pts"] = 44
+@@ -784,7 +823,10 @@
+                 training_label_snapshot=None,
+                 scoring_weights=mr.PRIMARY_WEIGHTS,
+                 require_authoritative=True)
+-        self.assertIn("source_binding_required", str(ctx.exception))
++        self.assertTrue(
++            "source_binding_required" in str(ctx.exception)
++            or "non-authoritative" in str(ctx.exception)
++            or "not authoritative" in str(ctx.exception))
+         # Shooting real path refuses unbound labels (no synthetic diagnostic
+         # compatibility flag active) and blocks the fold.
+         from . import ml_shooting as shooting
+--- /dev/null
++++ b/fantasy_projections/test_d02_authoritative_training_source.py
+@@ -0,0 +1,619 @@
++"""D02 regression tests: bind authoritative training outcomes to source evidence.
++
++All fixtures are synthetic/engineering contract data (in-memory or temporary
++SQLite revision fixtures).  They verify authority/source-binding behavior only
++and never claim real player/game evidence, real OOF validation or activation.
++"""
++from __future__ import annotations
++
++import copy
++import json
++import sqlite3
++import tempfile
++import unittest
++from pathlib import Path
++
++from . import ml_composer_evidence as mce
++from . import ml_counts_oof as counts_oof
++from . import ml_direct_oof as direct_oof
++from . import ml_features as mf
++from . import ml_forest_oof as forest_oof
++from . import ml_replay as mr
++from . import replay_origin as replay
++from .test_c25_training_label_source_binding import _case, _outcome
++
++CUTOFF = "2026-10-28T12:00:00+00:00"
++DATE_RANGE = ("2025-10-21", "2026-10-28")
++
++
++def _unbound_store(rows, *, markers=None):
++    """Caller-supplied in-memory row mapping store (unbound source)."""
++    payload = {"rows": list(rows)}
++    if markers:
++        payload.update(markers)
++    return mf.OutcomeRevisionStore(payload)
++
++
++def _retained_sqlite_fixture(rows):
++    """Create a temporary file-backed retained SQLite revision fixture."""
++    tmpdir = tempfile.TemporaryDirectory(prefix="d02-sqlite-")
++    db_path = Path(tmpdir.name) / "revisions.sqlite3"
++    conn = sqlite3.connect(db_path)
++    conn.execute(
++        "CREATE TABLE appearances (game TEXT NOT NULL, player TEXT NOT NULL, "
++        "date TEXT NOT NULL, body BLOB NOT NULL, known_from TEXT)")
++    conn.execute(
++        "CREATE TABLE appearance_revisions (game TEXT NOT NULL, "
++        "player TEXT NOT NULL, date TEXT NOT NULL, known_from TEXT, "
++        "known_until TEXT, body BLOB NOT NULL)")
++    for row in rows:
++        body = {key: value for key, value in row.items()
++                if key not in ("known_from", "known_until", "current",
++                               "knownFrom", "knownUntil")}
++        known_from = row.get("known_from", row.get("knownFrom"))
++        known_until = row.get("known_until", row.get("knownUntil"))
++        current = bool(row.get("current", True))
++        if current and known_until in (None, ""):
++            conn.execute(
++                "INSERT INTO appearances VALUES (?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], replay.pack(body), known_from))
++        else:
++            conn.execute(
++                "INSERT INTO appearance_revisions VALUES (?,?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], known_from, known_until,
++                 replay.pack(body)))
++    conn.commit()
++    return conn, tmpdir
++
++
++class InMemoryAuthorityDefectTests(unittest.TestCase):
++    def setUp(self):
++        self.row = _outcome(
++            "1", "2025-11-01", game="0022500001",
++            known_from="2025-11-02T01:00:00Z")
++        self.oid = mf.outcome_id("2025-11-01", "0022500001", "1")
++        self.in_memory_store = _unbound_store([self.row])
++        self.manifest = mf.build_training_label_source_manifest(
++            self.in_memory_store)
++
++    def test_audit_probe_in_memory_row_and_manifest_default_diagnostic(self):
++        # Manifest built from a caller mapping must not self-certify.
++        self.assertFalse(self.manifest["verification"]["verified"])
++        self.assertTrue(
++            self.manifest["verification"]["callerClaimedVerified"])
++        self.assertEqual(self.manifest["authorityBasis"],
++                         "unbound_structural_only")
++        no_source = mf.validate_training_label_source_manifest(self.manifest)
++        self.assertFalse(no_source["valid"])
++        self.assertFalse(no_source["authoritative"])
++        self.assertFalse(no_source["externalVerified"])
++        self.assertEqual(no_source["externalVerification"]["outcome"],
++                         "failed")
++        self.assertIn("source_manifest_external_verification_missing",
++                      no_source["reasons"])
++        # Strict default: raw in-memory store and its manifest are diagnostic.
++        for label, source in (("store", self.in_memory_store),
++                              ("manifest", self.manifest)):
++            snapshot = mf.build_training_label_snapshot(
++                source=source, fit_cutoff="2025-12-20T12:00:00Z",
++                require_authoritative=True, scoring_weights={"pts": 1})
++            self.assertFalse(snapshot["authoritative"], label)
++            self.assertTrue(snapshot["diagnosticOnly"], label)
++            self.assertEqual(snapshot["outcomeIds"], [], label)
++            self.assertEqual(snapshot["trainingOutcomeIds"], [], label)
++            self.assertFalse(snapshot["externalVerification"]["verified"],
++                             label)
++            self.assertEqual(snapshot["externalVerification"]["outcome"],
++                             "failed", label)
++            self.assertTrue(snapshot["sourceBinding"]["authorityReasons"],
++                            label)
++            # Readable diagnostic snapshot retains the rejected row/reason.
++            self.assertEqual(snapshot["diagnosticCohort"]["outcomeCount"], 1)
++            self.assertIn(self.oid,
++                          snapshot["diagnosticCohort"]["outcomeIds"])
++            self.assertTrue(snapshot["diagnosticCohort"]["reasons"][self.oid])
++        # Default non-strict snapshot is diagnostic with the row readable in
++        # the diagnostic cohort and excluded from authoritative primary.
++        default_snapshot = mf.build_training_label_snapshot(
++            store=self.in_memory_store, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1})
++        self.assertFalse(default_snapshot["authoritative"])
++        self.assertTrue(default_snapshot["diagnosticOnly"])
++        self.assertEqual(default_snapshot["outcomeIds"], [])
++        self.assertEqual(default_snapshot["diagnosticCohort"]["outcomeCount"], 1)
++        self.assertIn("unbound_in_memory_source",
++                      default_snapshot["sourceBinding"]["authorityReasons"])
++        validated = mf.validate_training_label_snapshot(
++            default_snapshot, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1})
++        self.assertTrue(validated["valid"])
++        self.assertFalse(validated["authoritative"])
++        self.assertFalse(validated["sourceBindingVerified"])
++        self.assertEqual(validated["externalVerification"]["outcome"],
++                         "not_performed")
++        with self.assertRaises(ValueError) as ctx:
++            mf.validate_training_label_snapshot(
++                default_snapshot, fit_cutoff="2025-12-20T12:00:00Z",
++                scoring_weights={"pts": 1}, require_authoritative=True)
++        self.assertIn("training_label_external_verification_failed",
++                      str(ctx.exception))
++
++    def test_raw_dictionary_and_self_cloned_manifest_comparisons_insufficient(self):
++        raw_snapshot = mf.build_training_label_snapshot(
++            source={"rows": [self.row]}, fit_cutoff="2025-12-20T12:00:00Z",
++            require_authoritative=True, scoring_weights={"pts": 1})
++        self.assertFalse(raw_snapshot["authoritative"])
++        self.assertEqual(raw_snapshot["outcomeIds"], [])
++        self.assertEqual(raw_snapshot["sourceBinding"]["sourceKind"],
++                         "diagnostic_unverified_source")
++        for label, source in (
++                ("self", self.manifest),
++                ("clone", copy.deepcopy(self.manifest)),
++                ("unbound_store", self.in_memory_store),
++                ("raw_mapping", {"rows": [self.row]})):
++            validation = mf.validate_training_label_source_manifest(
++                self.manifest, source=source)
++            self.assertFalse(validation["valid"], label)
++            self.assertFalse(validation["authoritative"], label)
++            self.assertFalse(validation["externalVerified"], label)
++            self.assertEqual(validation["externalVerification"]["outcome"],
++                             "failed", label)
++        self_validation = mf.validate_training_label_source_manifest(
++            self.manifest, source=self.manifest)
++        self.assertIn("source_manifest_comparison_not_independent",
++                      self_validation["reasons"])
++        clone_validation = mf.validate_training_label_source_manifest(
++            self.manifest, source=copy.deepcopy(self.manifest))
++        self.assertIn("source_manifest_comparison_not_independent",
++                      clone_validation["reasons"])
++        # Snapshot comparison against an in-memory mapping is also
++        # insufficient when any authority is claimed.
++        verified_snapshot = mf.build_training_label_snapshot(
++            store=self.in_memory_store, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1}, source_verifier=lambda **kwargs: {
++                "verified": True})
++        self.assertTrue(verified_snapshot["authoritative"])
++        self.assertEqual(
++            verified_snapshot["externalVerification"]["method"],
++            "trusted_source_verifier")
++        against_store = mf.validate_training_label_snapshot(
++            verified_snapshot, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1}, source=self.in_memory_store)
++        self.assertTrue(against_store["valid"])
++        self.assertFalse(against_store["authoritative"])
++        self.assertTrue(against_store["downgradedToDiagnostic"])
++        self.assertEqual(against_store["externalVerification"]["outcome"],
++                         "failed")
++        self.assertTrue(any(
++            "not_independent" in reason or "unbound_in_memory_source" in reason
++            for reason in against_store["authorityReasons"]))
++        against_manifest = mf.validate_training_label_snapshot(
++            verified_snapshot, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1}, source=self.manifest)
++        self.assertFalse(against_manifest["authoritative"])
++        self.assertTrue(against_manifest["externalVerification"]["reasons"])
++
++    def test_synthetic_relabeling_and_verifier_refusal_or_exception(self):
++        # Explicit real relabeling of an unbound store cannot promote rows.
++        relabeled = mf.build_training_label_snapshot(
++            store=self.in_memory_store, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1}, evidence_kind="real",
++            require_authoritative=True)
++        self.assertFalse(relabeled["authoritative"])
++        self.assertEqual(relabeled["outcomeIds"], [])
++        self.assertEqual(relabeled["sourceEvidenceKind"],
++                         "diagnostic_unverified_source")
++        # Fixture markers remain diagnostic even when a verifier accepts.
++        fixture_store = _unbound_store(
++            [self.row], markers={"contractFixtureOnly": True})
++        fixture_snapshot = mf.build_training_label_snapshot(
++            store=fixture_store, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1},
++            source_verifier=lambda **kwargs: {"verified": True})
++        self.assertFalse(fixture_snapshot["authoritative"])
++        self.assertFalse(fixture_snapshot["externalVerification"]["verified"])
++        fixture_manifest = mf.build_training_label_source_manifest(fixture_store)
++        fixture_validation = mf.validate_training_label_source_manifest(
++            fixture_manifest,
++            verifier=lambda **kwargs: {"verified": True})
++        self.assertFalse(fixture_validation["authoritative"])
++        self.assertFalse(fixture_validation["externalVerified"])
++        self.assertIn("fixture_source_manifest_diagnostic_only",
++                      fixture_validation["reasons"])
++        # Verifier refusal.
++        refused_manifest = mf.validate_training_label_source_manifest(
++            self.manifest,
++            verifier=lambda **kwargs: {"verified": False, "reason": "nope"})
++        self.assertFalse(refused_manifest["valid"])
++        self.assertFalse(refused_manifest["externalVerified"])
++        self.assertEqual(refused_manifest["externalVerification"]["outcome"],
++                         "failed")
++        self.assertIn("source_verifier_rejected", refused_manifest["reasons"])
++        # Verifier exception.
++        def _boom(**kwargs):
++            raise RuntimeError("verifier unavailable")
++        errored_manifest = mf.validate_training_label_source_manifest(
++            self.manifest, verifier=_boom)
++        self.assertFalse(errored_manifest["valid"])
++        self.assertFalse(errored_manifest["externalVerified"])
++        self.assertEqual(errored_manifest["externalVerification"]["outcome"],
++                         "failed")
++        self.assertIn("source_verifier_error", errored_manifest["reasons"])
++        refused_snapshot = mf.build_training_label_snapshot(
++            store=self.in_memory_store, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1}, require_authoritative=True,
++            source_verifier=lambda **kwargs: {
++                "verified": False, "reason": "refused"})
++        self.assertFalse(refused_snapshot["authoritative"])
++        self.assertEqual(refused_snapshot["outcomeIds"], [])
++        self.assertIn("source_verifier_rejected",
++                      refused_snapshot["externalVerification"]["reasons"])
++        errored_snapshot = mf.build_training_label_snapshot(
++            store=self.in_memory_store, fit_cutoff="2025-12-20T12:00:00Z",
++            scoring_weights={"pts": 1}, require_authoritative=True,
++            source_verifier=_boom)
++        self.assertFalse(errored_snapshot["authoritative"])
++        self.assertTrue(any(
++            "source_verifier_error" in reason
++            for reason in errored_snapshot["externalVerification"]["reasons"]))
++
++
++class RetainedSqlitePositiveControlTests(unittest.TestCase):
++    def setUp(self):
++        self.rows = [
++            _outcome("p1", "2026-10-15", game="0022601001", pts=20,
++                     known_from="2026-10-16T12:00:00+00:00"),
++            _outcome("p2", "2026-10-17", game="0022601002", pts=14,
++                     known_from="2026-10-18T12:00:00+00:00"),
++        ]
++        self.conn, self.tmpdir = _retained_sqlite_fixture(self.rows)
++        self.store = mf.OutcomeRevisionStore(self.conn)
++        self.snapshot = mf.build_training_label_snapshot(
++            store=self.store, fit_cutoff=CUTOFF, date_range=DATE_RANGE,
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.cases = [
++            _case("2026-10-15", "p1", "0022601001"),
++            _case("2026-10-17", "p2", "0022601002"),
++        ]
++
++    def tearDown(self):
++        self.conn.close()
++        self.tmpdir.cleanup()
++
++    def test_retained_sqlite_positive_snapshot_manifest_and_fit_binding(self):
++        self.assertEqual(self.store.source_basis, "retained_sqlite_database")
++        self.assertTrue(self.store.authority_eligible)
++        self.assertTrue(self.snapshot["authoritative"])
++        self.assertEqual(len(self.snapshot["outcomeIds"]), 2)
++        self.assertEqual(self.snapshot["externalVerification"]["outcome"],
++                         "verified")
++        self.assertTrue(self.snapshot["externalVerification"]["verified"])
++        validation = mf.validate_training_label_snapshot(
++            self.snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS, source=self.conn)
++        self.assertTrue(validation["valid"])
++        self.assertTrue(validation["authoritative"])
++        self.assertTrue(validation["externalVerified"])
++        self.assertEqual(validation["externalVerification"]["outcome"],
++                         "verified")
++        # Snapshot self-claim alone is insufficient without external source.
++        unverified = mf.validate_training_label_snapshot(
++            self.snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertTrue(unverified["valid"])
++        self.assertFalse(unverified["authoritative"])
++        self.assertTrue(unverified["downgradedToDiagnostic"])
++        self.assertFalse(unverified["externalVerified"])
++        self.assertEqual(unverified["externalVerification"]["outcome"],
++                         "failed")
++        self.assertIn("training_label_external_verification_not_established",
++                      unverified["authorityReasons"])
++        with self.assertRaises(ValueError) as ctx:
++            mf.validate_training_label_snapshot(
++                self.snapshot, fit_cutoff=CUTOFF,
++                scoring_weights=mr.PRIMARY_WEIGHTS,
++                require_authoritative=True)
++        self.assertIn("training_label_external_verification_failed",
++                      str(ctx.exception))
++        # Manifest built from retained DB is verified; self/clone comparisons
++        # and no-source validation remain insufficient.
++        manifest = mf.build_training_label_source_manifest(self.store)
++        self.assertTrue(manifest["verification"]["verified"])
++        self.assertEqual(manifest["authorityBasis"],
++                         "retained_sqlite_source_verified")
++        manifest_validation = mf.validate_training_label_source_manifest(
++            manifest, source=self.conn)
++        self.assertTrue(manifest_validation["valid"])
++        self.assertTrue(manifest_validation["authoritative"])
++        self.assertTrue(manifest_validation["externalVerified"])
++        for label, source in (("self", manifest),
++                              ("clone", copy.deepcopy(manifest))):
++            rejected = mf.validate_training_label_source_manifest(
++                manifest, source=source)
++            self.assertFalse(rejected["valid"], label)
++            self.assertFalse(rejected["authoritative"], label)
++            self.assertIn("source_manifest_comparison_not_independent",
++                          rejected["reasons"], label)
++        no_source = mf.validate_training_label_source_manifest(manifest)
++        self.assertFalse(no_source["valid"])
++        self.assertFalse(no_source["authoritative"])
++        self.assertEqual(no_source["externalVerification"]["outcome"],
++                         "failed")
++        # Frozen manifest built from retained source resolves authoritatively
++        # only when retained source/verifier is supplied.
++        manifest_snapshot = mf.build_training_label_snapshot(
++            source=manifest, fit_cutoff=CUTOFF, date_range=DATE_RANGE,
++            scoring_weights=mr.PRIMARY_WEIGHTS, retained_source=self.conn)
++        self.assertTrue(manifest_snapshot["authoritative"])
++        self.assertTrue(mf.validate_training_label_snapshot(
++            manifest_snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS,
++            source=self.conn)["authoritative"])
++        manifest_no_source_snapshot = mf.build_training_label_snapshot(
++            source=manifest, fit_cutoff=CUTOFF, date_range=DATE_RANGE,
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertFalse(manifest_no_source_snapshot["authoritative"])
++        self.assertEqual(manifest_no_source_snapshot["outcomeIds"], [])
++        # A manifest-backed store that retains its verified connection can
++        # itself be independently re-resolved during snapshot validation.
++        manifest_store = mf.OutcomeRevisionStore(
++            manifest, retained_source=self.conn)
++        self.assertTrue(manifest_store.authority_eligible)
++        manifest_store_snapshot = mf.build_training_label_snapshot(
++            store=manifest_store, fit_cutoff=CUTOFF, date_range=DATE_RANGE,
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertTrue(manifest_store_snapshot["authoritative"])
++        store_source_validation = mf.validate_training_label_snapshot(
++            manifest_store_snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS, source=manifest_store)
++        self.assertTrue(store_source_validation["valid"])
++        self.assertTrue(store_source_validation["authoritative"])
++        self.assertTrue(store_source_validation["externalVerified"])
++        # Subset projection remains bound to the same verified source.
++        subset = mf.filter_training_label_snapshot_subset(
++            self.snapshot, [self.snapshot["outcomeIds"][0]])
++        subset_validation = mf.validate_training_label_snapshot(
++            subset, fit_cutoff=CUTOFF, scoring_weights=mr.PRIMARY_WEIGHTS,
++            source=self.conn)
++        self.assertTrue(subset_validation["valid"])
++        self.assertTrue(subset_validation["authoritative"])
++        self.assertTrue(subset_validation["subsetView"])
++
++    def test_retained_sqlite_changed_row_bytes_and_content_rejected(self):
++        # Raw BLOB bytes changed while canonical decoded body is identical.
++        original = {key: value for key, value in self.rows[0].items()
++                    if key not in ("known_from", "known_until", "current")}
++        altered_encoding = json.dumps(original).encode("utf-8")
++        self.conn.execute(
++            "UPDATE appearances SET body=? WHERE player='p1'",
++            (altered_encoding,))
++        self.conn.commit()
++        changed_bytes = mf.validate_training_label_snapshot(
++            self.snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS, source=self.conn)
++        self.assertFalse(changed_bytes["valid"])
++        self.assertFalse(changed_bytes["authoritative"])
++        self.assertTrue(any(
++            code in changed_bytes["reasons"]
++            for code in ("training_label_source_binding_mismatch",
++                         "training_label_source_revision_missing")))
++        # Restore and change logical row content -> revision/body mismatch.
++        self.conn.execute(
++            "UPDATE appearances SET body=? WHERE player='p1'",
++            (replay.pack({**original, "pts": 44}),))
++        self.conn.commit()
++        changed_content = mf.validate_training_label_snapshot(
++            self.snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS, source=self.conn)
++        self.assertFalse(changed_content["valid"])
++        self.assertFalse(changed_content["authoritative"])
++        self.assertIn("training_label_source_revision_missing",
++                      changed_content["reasons"])
++        # Manifest validation against changed retained rows also fails.
++        other_conn, other_tmpdir = _retained_sqlite_fixture(self.rows)
++        try:
++            manifest = mf.build_training_label_source_manifest(other_conn)
++            changed_manifest = mf.validate_training_label_source_manifest(
++                manifest, source=self.conn)
++        finally:
++            other_conn.close()
++            other_tmpdir.cleanup()
++        self.assertFalse(changed_manifest["valid"])
++        self.assertFalse(changed_manifest["authoritative"])
++
++    def test_old_unbound_snapshot_and_manifest_claims_downgrade_to_diagnostic(self):
++        # Simulate a pre-D02 C25 snapshot artifact: authoritative claim and
++        # source binding but no external verification outcome.
++        legacy_snapshot = copy.deepcopy(self.snapshot)
++        for key in ("externalVerification", "authorityReasons",
++                    "downgradedToDiagnostic"):
++            legacy_snapshot.pop(key, None)
++        legacy_binding = legacy_snapshot["sourceBinding"]
++        for key in ("externalVerification", "sourceBasis", "authorityReasons"):
++            legacy_binding.pop(key, None)
++        validation = mf.validate_training_label_snapshot(
++            legacy_snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertTrue(validation["valid"])
++        self.assertFalse(validation["authoritative"])
++        self.assertTrue(validation["downgradedToDiagnostic"])
++        self.assertFalse(validation["externalVerified"])
++        self.assertEqual(validation["externalVerification"]["outcome"],
++                         "failed")
++        self.assertIn("training_label_external_verification_not_established",
++                      validation["authorityReasons"])
++        with self.assertRaises(ValueError) as ctx:
++            mf.validate_training_label_snapshot(
++                legacy_snapshot, fit_cutoff=CUTOFF,
++                scoring_weights=mr.PRIMARY_WEIGHTS,
++                require_authoritative=True)
++        self.assertIn("training_label_external_verification_failed",
++                      str(ctx.exception))
++        # A fit manifest built from the downgraded snapshot without an
++        # independent source stays diagnostic at every level.
++        downgraded_manifest = mr.build_corrected_fit_manifest(
++            fit_cutoff=CUTOFF, training_label_snapshot=legacy_snapshot,
++            training_cases=self.cases, scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertFalse(downgraded_manifest["authoritative"])
++        label_validation = downgraded_manifest["trainingLabelValidation"]
++        self.assertFalse(label_validation["authoritative"])
++        self.assertTrue(label_validation["downgradedToDiagnostic"])
++        binding = downgraded_manifest["trainingLabelBinding"]
++        self.assertFalse(binding["authoritative"])
++        self.assertFalse(binding["externalVerified"])
++        self.assertFalse(binding["sourceBindingVerified"])
++        self.assertEqual(binding["externalVerification"]["outcome"], "failed")
++        binding_check = mr.validate_fit_manifest_label_binding(
++            downgraded_manifest, snapshot=legacy_snapshot,
++            fit_cutoff=CUTOFF, scoring_weights=mr.PRIMARY_WEIGHTS,
++            training_cases=self.cases)
++        self.assertTrue(binding_check["valid"])
++        self.assertFalse(binding_check["authoritative"])
++        self.assertFalse(binding_check["externalVerified"])
++        with self.assertRaises(ValueError) as ctx:
++            mr.validate_fit_manifest_label_binding(
++                downgraded_manifest, snapshot=legacy_snapshot,
++                fit_cutoff=CUTOFF, scoring_weights=mr.PRIMARY_WEIGHTS,
++                training_cases=self.cases, require_authoritative=True)
++        self.assertIn("training_label_external_verification_failed",
++                      str(ctx.exception))
++        # Even a forged old-style binding that claims authority and verified
++        # source binding without an external verification outcome is refused.
++        forged = copy.deepcopy(downgraded_manifest)
++        forged["trainingLabelBinding"]["authoritative"] = True
++        forged["trainingLabelBinding"]["sourceBindingVerified"] = True
++        with self.assertRaises(ValueError) as ctx:
++            mr.validate_fit_manifest_label_binding(
++                forged, require_authoritative=True)
++        self.assertIn("external_verification_missing", str(ctx.exception))
++        # Pre-D02 frozen manifest (verified flag only, no external evidence)
++        # reloads as a diagnostic store, never authoritative.
++        legacy_manifest = mf.build_training_label_source_manifest(self.store)
++        legacy_manifest.pop("authorityBasis", None)
++        legacy_manifest.pop("diagnosticOnly", None)
++        legacy_manifest["verification"] = {
++            "verified": True,
++            "method": "direct_retained_outcome_revision_store",
++            "sourceContractVersion": mf.TRAINING_LABEL_SOURCE_CONTRACT_VERSION,
++            "storeDigest": legacy_manifest["storeDigest"],
++        }
++        for entry in legacy_manifest.get("entries") or []:
++            entry.pop("sourceRowBytesSha256", None)
++        legacy_manifest["sourceManifestSha256"] = replay.canonical_sha256({
++            key: value for key, value in legacy_manifest.items()
++            if key != "sourceManifestSha256"})
++        self.assertTrue(legacy_manifest["verification"]["verified"])
++        legacy_validation = mf.validate_training_label_source_manifest(
++            legacy_manifest)
++        self.assertFalse(legacy_validation["externalVerified"])
++        self.assertFalse(legacy_validation["authoritative"])
++        self.assertIn("source_manifest_external_verification_missing",
++                      legacy_validation["reasons"])
++        # Supplying the matching independent retained database at reload
++        # re-verifies the legacy record content.
++        rechecked = mf.validate_training_label_source_manifest(
++            legacy_manifest, source=self.conn)
++        self.assertTrue(rechecked["externalVerified"])
++        self.assertTrue(rechecked["authoritative"])
++        reloaded_store = mf.OutcomeRevisionStore(legacy_manifest)
++        self.assertFalse(reloaded_store.authority_eligible)
++        self.assertEqual(reloaded_store.source_basis,
++                         "unverified_frozen_label_source_manifest")
++        self.assertEqual(reloaded_store.source_evidence_kind,
++                         "diagnostic_unverified_source")
++        reloaded_snapshot = mf.build_training_label_snapshot(
++            source=legacy_manifest, fit_cutoff=CUTOFF,
++            date_range=DATE_RANGE, scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertFalse(reloaded_snapshot["authoritative"])
++        self.assertTrue(reloaded_snapshot["diagnosticOnly"])
++        self.assertEqual(reloaded_snapshot["outcomeIds"], [])
++        self.assertEqual(
++            reloaded_snapshot["sourceBinding"]["sourceKind"],
++            "unverified_frozen_label_source_manifest")
++        self.assertEqual(
++            reloaded_snapshot["externalVerification"]["outcome"], "failed")
++
++    def test_positive_fit_manifest_and_real_mode_consumer_entry_points(self):
++        manifest = mr.build_corrected_fit_manifest(
++            fit_cutoff=CUTOFF, training_label_snapshot=self.snapshot,
++            training_cases=self.cases, scoring_weights=mr.PRIMARY_WEIGHTS,
++            require_authoritative=True, label_source=self.conn,
++            validate_origin="2026-10-30T12:00:00+00:00",
++            evaluated_outcome_ids=[])
++        self.assertTrue(manifest["authoritative"])
++        binding = manifest["trainingLabelBinding"]
++        self.assertTrue(binding["sourceBindingVerified"])
++        self.assertTrue(binding["externalVerified"])
++        self.assertEqual(binding["externalVerification"]["outcome"],
++                         "verified")
++        verified = mr.validate_fit_manifest_label_binding(
++            manifest, snapshot=self.snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS, training_cases=self.cases,
++            source=self.conn, require_authoritative=True)
++        self.assertTrue(verified["valid"])
++        # Without external source, an old self-claimed manifest binding is not
++        # accepted as authoritative.
++        without_source = mr.validate_training_label_snapshot(
++            self.snapshot, fit_cutoff=CUTOFF,
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertFalse(without_source["authoritative"])
++        # Representative real-mode consumers resolve the same retained rows.
++        direct_snapshot = direct_oof._snapshot_for_block(
++            {"blockId": "fold_1", "fitCutoff": CUTOFF},
++            outcomes={}, revision_store=self.store,
++            weights=mr.PRIMARY_WEIGHTS, require_authoritative=True)
++        self.assertTrue(direct_snapshot["authoritative"])
++        self.assertEqual(sorted(direct_snapshot["outcomeIds"]),
++                         sorted(self.snapshot["outcomeIds"]))
++        oid = self.snapshot["outcomeIds"][0]
++        forest_snapshot = forest_oof._prepare_training_snapshot(
++            {"blockId": "fold_1", "fitCutoff": CUTOFF,
++             "manifestBlock": {
++                 "fitManifest": {"trainingOutcomeIds": [oid]},
++                 "training": {"outcomeIds": [oid]}}},
++            outcomes={}, revision_store=self.store,
++            require_authoritative=True,
++            scoring_weights=mr.PRIMARY_WEIGHTS)[0]
++        self.assertTrue(forest_snapshot["authoritative"])
++        self.assertEqual(forest_snapshot["outcomeIds"], [oid])
++        counts_snapshot = counts_oof.resolve_training_label_snapshot(
++            {}, cutoff=CUTOFF, revision_store=self.store,
++            scoring_weights=mr.PRIMARY_WEIGHTS,
++            require_authoritative=True)
++        self.assertTrue(counts_snapshot["authoritative"])
++        self.assertEqual(sorted(counts_snapshot["outcomeIds"]),
++                         sorted(self.snapshot["outcomeIds"]))
++        resolved_outcome, resolution = mce.resolve_outcome_from_revision_store(
++            self.store,
++            {"gameId": "0022601001", "playerId": "p1",
++             "targetDate": "2026-10-15"},
++            cutoff=CUTOFF, league="test-league", season="2026",
++            require_authoritative=True)
++        self.assertIsNotNone(resolved_outcome)
++        self.assertTrue(resolution["authoritative"])
++        # Counts/forest unbound in-memory store refuses authoritative rows.
++        in_memory = _unbound_store(self.rows)
++        refused_counts = counts_oof.resolve_training_label_snapshot(
++            {}, cutoff=CUTOFF, revision_store=in_memory,
++            scoring_weights=mr.PRIMARY_WEIGHTS,
++            require_authoritative=True)
++        self.assertFalse(refused_counts["authoritative"])
++        self.assertEqual(refused_counts["outcomeIds"], [])
++        refused_outcome, refused_resolution = (
++            mce.resolve_outcome_from_revision_store(
++                in_memory,
++                {"gameId": "0022601001", "playerId": "p1",
++                 "targetDate": "2026-10-15"},
++                cutoff=CUTOFF, league="test-league", season="2026",
++                require_authoritative=True))
++        self.assertIsNone(refused_outcome)
++        self.assertFalse(refused_resolution["authoritative"])
++        self.assertIn(refused_resolution["reason"], (
++            "no_authoritative_revision_known_at_cutoff",
++            "non_authoritative_revision_selected"))
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_grading_consumers.py
++++ b/fantasy_projections/test_grading_consumers.py
+@@ -725,7 +725,7 @@
+             outcomes[mf.outcome_id(day, row["game"], row["player"])] = (
+                 mf.build_outcome_record(row))
+         snapshot = mf.build_training_label_snapshot(
+-            mf.OutcomeRevisionStore({"rows": rows}),
++            mf._c25_engineering_sqlite_fixture_store(rows),
+             fit_cutoff="2026-10-20T00:00:00+00:00",
+             scoring_weights=SELECTED_WEIGHTS)
+         included = set(snapshot["trainingOutcomeIds"])
+@@ -744,7 +744,7 @@
+         # Zero-discipline scoring weights admit the unverified discipline rows
+         # to authoritative training labels while DNP/unknown/corrupt remain out.
+         zero_snapshot = mf.build_training_label_snapshot(
+-            mf.OutcomeRevisionStore({"rows": rows}),
++            mf._c25_engineering_sqlite_fixture_store(rows),
+             fit_cutoff="2026-10-20T00:00:00+00:00",
+             scoring_weights=ZERO_DISCIPLINE_WEIGHTS)
+         self.assertEqual(len(zero_snapshot["trainingOutcomeIds"]), 3)
+--- a/fantasy_projections/test_ml_c23a_composer_donor_evidence.py
++++ b/fantasy_projections/test_ml_c23a_composer_donor_evidence.py
+@@ -449,7 +449,7 @@
+             "fgm": 8, "fg3m": 3, "ftm": 2, "pts": 21,
+             "known_from": "2025-12-28T12:00:00+00:00",
+         })
+-        store = mf.OutcomeRevisionStore({
++        store = mf._c25_engineering_sqlite_fixture_store(payload={
+             "appearance_revisions": [dict(
+                 early_row, current=False,
+                 sourceTable="appearance_revisions")],
+@@ -775,7 +775,7 @@
+             "disciplineVerified": True, "starter": True,
+             "known_from": clean["revisionKnownFrom"],
+         }
+-        store = mf.OutcomeRevisionStore({"rows": [row]})
++        store = mf._c25_engineering_sqlite_fixture_store([row])
+         block_entry, block_def = _mock_block({
+             kind: [oid] for kind in ("minutes", "shooting", "counts")})
+         pool, identity = a09d.build_fold_donor_pool(
+--- a/fantasy_projections/test_ml_corrected_dataset.py
++++ b/fantasy_projections/test_ml_corrected_dataset.py
+@@ -134,6 +134,41 @@
+     }
+     return {"team": team, "opponent": opponent,
+             "caseUniverse": universe, "coverage": coverage}
++
++
++def _retained_sqlite_store(rows):
++    """Engineering retained SQLite revision fixture for D02 source authority."""
++    import sqlite3
++    conn = sqlite3.connect(":memory:")
++    conn.execute(
++        "CREATE TABLE appearances (game TEXT NOT NULL, player TEXT NOT NULL, "
++        "date TEXT NOT NULL, body BLOB NOT NULL, known_from TEXT)")
++    conn.execute(
++        "CREATE TABLE appearance_revisions (game TEXT NOT NULL, "
++        "player TEXT NOT NULL, date TEXT NOT NULL, known_from TEXT, "
++        "known_until TEXT, body BLOB NOT NULL)")
++    for row in rows:
++        body = {key: value for key, value in row.items()
++                if key not in ("known_from", "known_until", "current",
++                               "knownFrom", "knownUntil")}
++        known_from = row.get("known_from", row.get("knownFrom"))
++        known_until = row.get("known_until", row.get("knownUntil"))
++        current = bool(row.get("current", True))
++        if current and known_until in (None, ""):
++            conn.execute(
++                "INSERT INTO appearances VALUES (?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], replay.pack(body), known_from))
++        else:
++            conn.execute(
++                "INSERT INTO appearance_revisions VALUES (?,?,?,?,?,?)",
++                (str(row.get("game")), str(row.get("player")),
++                 str(row.get("date"))[:10], known_from, known_until,
++                 replay.pack(body)))
++    conn.commit()
++    store = mf.OutcomeRevisionStore(conn)
++    store._test_connection = conn
++    return store
+ 
+ 
+ def make_case(day, origin, game, player, provenance_entries=None, *,
+@@ -229,7 +264,7 @@
+                                    split=("training"
+                                           if day < "2026-10-01"
+                                           else "evaluation")))
+-    store = mf.OutcomeRevisionStore({"rows": rows})
++    store = _retained_sqlite_store(rows)
+     return {"cases": cases, "outcomes": outcomes, "store": store, "rows": rows}
+ 
+ 
+@@ -283,10 +318,12 @@
+                       preprocessing_version="test-pre-1",
+                       calibration_cutoff=None, inputs=None,
+                       training_cases=(), training_outcome_ids=None,
+-                      execution_timestamp="2026-12-21T00:00:00+00:00"):
++                      execution_timestamp="2026-12-21T00:00:00+00:00",
++                      label_source=None):
+     return mr.build_corrected_fit_manifest(
+         fit_cutoff=fit_cutoff, training_label_snapshot=snapshot,
+         training_cases=list(training_cases),
++        label_source=label_source,
+         model_version=model_version,
+         calibration_version="test-cal-1",
+         preprocessing_version=preprocessing_version,
+@@ -375,7 +412,7 @@
+             played_row("p4", "2026-10-29", game="0042600004", pts=22,
+                        known_from="2026-10-29T18:00:00+00:00", current=True),
+         ]
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = _retained_sqlite_store(rows)
+         early = store.resolve_as_of(
+             "0022600001", "p1", "2026-10-29", "2026-10-29T20:00:00+00:00")
+         self.assertEqual(early["outcome"]["status"], "played")
+@@ -786,8 +823,7 @@
+         training_row = played_row(
+             "p0", "2026-10-15", game="0022600999",
+             known_from="2026-10-16T12:00:00+00:00")
+-        training_store = mf.OutcomeRevisionStore(
+-            {"rows": [training_row]})
++        training_store = _retained_sqlite_store([training_row])
+         snapshot = mf.build_training_label_snapshot(
+             store=training_store,
+             fit_cutoff="2026-10-28T12:00:00+00:00",
+@@ -796,7 +832,8 @@
+             "2026-10-28T12:00:00+00:00", snapshot,
+             training_cases=[make_case(
+                 "2026-10-15", "2026-10-14T12:00:00+00:00",
+-                "0022600999", "p0")])
++                "0022600999", "p0")],
++            label_source=training_store)
+         accepted = mr.validate_corrected_case_artifacts(
+             case=case, fit_manifest=fit, require_authoritative=True)
+         self.assertTrue(accepted["valid"])
+@@ -832,7 +869,7 @@
+             self.player, self.target_day, game=self.game, pts=25,
+             known_from="2026-10-30T12:00:00+00:00")
+         self.outcome = outcome_from_row(self.outcome_row)
+-        self.store = mf.OutcomeRevisionStore({"rows": [self.outcome_row]})
++        self.store = _retained_sqlite_store([self.outcome_row])
+ 
+     def _snapshot(self, cutoff="2026-10-28T12:00:00+00:00"):
+         return mf.build_training_label_snapshot(
+@@ -1341,7 +1378,7 @@
+             played_row("p2", "2026-10-29", game="0022600202", pts=30,
+                        known_from="2026-10-30T12:00:00+00:00", current=True),
+         ]
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = _retained_sqlite_store(rows)
+         outcomes = {
+             "2026-10-15|0022600201|p1": outcome_from_row(rows[1]),
+             "2026-10-29|0022600202|p2": outcome_from_row(rows[2]),
+@@ -1375,7 +1412,8 @@
+         training_cases = [case for case in cases
+                           if case["outcomeId"] == "2026-10-15|0022600201|p1"]
+         fit = make_fit_manifest(cutoff, snapshot,
+-                                training_cases=training_cases)
++                                training_cases=training_cases,
++                                label_source=store)
+         return {"cases": cases, "outcomes": outcomes, "store": store,
+                 "snapshot": snapshot, "fit": fit, "rows": rows}
+ 
+@@ -1425,6 +1463,7 @@
+             evaluation_split="fixture_eval", training_split="training",
+             fit_manifest=fixture["fit"],
+             training_label_snapshot=fixture["snapshot"],
++            revision_store=fixture["store"],
+             draw_count=8, bootstrap_replicates=5,
+             include_case_lists=True, corrected=True,
+             require_authoritative=True)
+@@ -1493,6 +1532,7 @@
+             evaluation_split="fixture_eval", fit_manifest=fixture["fit"],
+             calibration_manifest=calibration_after,
+             training_label_snapshot=fixture["snapshot"],
++            revision_store=fixture["store"],
+             draw_count=8, bootstrap_replicates=5, corrected=True)
+         self.assertEqual(result["caseCounts"]["correctedAcceptedEvaluationCases"], 0)
+         self.assertEqual(result["caseCounts"]["correctedRejectedEvaluationCases"], 3)
+@@ -1538,6 +1578,7 @@
+             outcomes=fixture["outcomes"], evaluation_split="fixture_eval",
+             fit_manifest=fixture["fit"],
+             training_label_snapshot=fixture["snapshot"],
++            revision_store=fixture["store"],
+             draw_count=8, bootstrap_replicates=5, corrected=True)
+         mutated_outcomes = copy.deepcopy(fixture["outcomes"])
+         mutated_outcomes["2026-10-15|0022600201|p1"]["boxScore"]["pts"] = 99
+@@ -1554,6 +1595,7 @@
+             outcomes=mutated_outcomes, evaluation_split="fixture_eval",
+             fit_manifest=fixture["fit"],
+             training_label_snapshot=fixture["snapshot"],
++            revision_store=fixture["store"],
+             draw_count=8, bootstrap_replicates=5, corrected=True)
+         self.assertEqual(candidate_before.seeds, candidate_after.seeds)
+         self.assertEqual(result_before["caseCounts"]["evaluationCases"],
+--- a/fantasy_projections/test_ml_counts_case_eligibility.py
++++ b/fantasy_projections/test_ml_counts_case_eligibility.py
+@@ -904,7 +904,7 @@
+         for row in rows:
+             row.pop("known_from", None)
+             row.pop("knownFrom", None)
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = mf._c25_engineering_sqlite_fixture_store(rows)
+         fixture = dict(self.fixture)
+         fixture["revisionStore"] = store
+         with self.assertRaises(mo.CountOOFBlockerError) as ctx:
+--- a/fantasy_projections/test_ml_counts_oof.py
++++ b/fantasy_projections/test_ml_counts_oof.py
+@@ -407,7 +407,7 @@
+         provisional_row["game"] = target["game"] + "P"
+         provisional_row["player"] = target["player"] + "P"
+         rows.append(provisional_row)
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = mf._c25_engineering_sqlite_fixture_store(rows)
+         snapshot = mo.resolve_training_label_snapshot(
+             fixture["outcomes"], cutoff="2025-12-25T11:59:59.999999+00:00",
+             revision_store=store, scoring_weights=mr.PRIMARY_WEIGHTS,
+@@ -426,7 +426,7 @@
+         later_row["sourceTable"] = "appearance_revisions"
+         later_row["current"] = False
+         rows.append(later_row)
+-        store2 = mf.OutcomeRevisionStore({"rows": rows})
++        store2 = mf._c25_engineering_sqlite_fixture_store(rows)
+         snapshot2 = mo.resolve_training_label_snapshot(
+             fixture["outcomes"], cutoff="2025-12-25T11:59:59.999999+00:00",
+             revision_store=store2, scoring_weights=mr.PRIMARY_WEIGHTS,
+@@ -735,7 +735,7 @@
+         late["known_from"] = "2026-02-01T12:00:00+00:00"
+         late["ast"] = 25
+         mutated_rows.append(late)
+-        mutated_store = mf.OutcomeRevisionStore({"rows": mutated_rows})
++        mutated_store = mf._c25_engineering_sqlite_fixture_store(mutated_rows)
+         mutated = dict(fixture)
+         mutated["outcomes"] = mutated_outcomes
+         mutated["revisionRows"] = mutated_rows
+--- a/fantasy_projections/test_ml_direct_label_cutoffs.py
++++ b/fantasy_projections/test_ml_direct_label_cutoffs.py
+@@ -52,7 +52,7 @@
+ 
+ 
+ def _store(rows):
+-    return mf.OutcomeRevisionStore({"rows": rows})
++    return mf._c25_engineering_sqlite_fixture_store(rows)
+ 
+ 
+ def _prediction_record(day="2026-10-10", origin="2026-10-09T12:00:00+00:00",
+--- a/fantasy_projections/test_ml_direct_oof.py
++++ b/fantasy_projections/test_ml_direct_oof.py
+@@ -293,7 +293,7 @@
+             "provenance": "fixture"},
+         scoring_weights=weights)
+     cases.append(official_case)
+-    store = mf.OutcomeRevisionStore({"rows": rows})
++    store = mf._c25_engineering_sqlite_fixture_store(rows)
+     manifest = mr.build_corrected_split_manifest(
+         cases, outcomes, store=store, scoring_weights=weights,
+         league="fixture-league-primary",
+--- a/fantasy_projections/test_ml_ensemble_evidence.py
++++ b/fantasy_projections/test_ml_ensemble_evidence.py
+@@ -259,7 +259,7 @@
+         }
+         row.update(copy.deepcopy(outcome.get("boxScore") or {}))
+         source_rows.append(row)
+-    source_store = mf.OutcomeRevisionStore({"rows": source_rows})
++    source_store = mf._c25_engineering_sqlite_fixture_store(source_rows)
+     split_manifest = mr.build_corrected_split_manifest(
+         manifest_cases, outcomes, store=source_store,
+         scoring_weights=scoring_weights,
+--- a/fantasy_projections/test_ml_ensemble_fit_ledger.py
++++ b/fantasy_projections/test_ml_ensemble_fit_ledger.py
+@@ -175,7 +175,7 @@
+         }
+         row.update(copy.deepcopy(outcome.get("boxScore") or {}))
+         source_rows.append(row)
+-    source_store = mf.OutcomeRevisionStore({"rows": source_rows})
++    source_store = mf._c25_engineering_sqlite_fixture_store(source_rows)
+     split_manifest = mr.build_corrected_split_manifest(
+         copy.deepcopy(manifest_cases), copy.deepcopy(outcomes),
+         store=source_store,
+--- a/fantasy_projections/test_ml_forest_oof.py
++++ b/fantasy_projections/test_ml_forest_oof.py
+@@ -11,6 +11,7 @@
+ import json
+ import os
+ import shutil
++import sqlite3
+ import subprocess
+ import sys
+ import tempfile
+@@ -85,6 +86,44 @@
+     if known_from is not None:
+         row["known_from"] = known_from
+     return row
++
++
++
++def _write_retained_revision_db(path, rows):
++    """Write a temporary retained SQLite revision fixture (D02)."""
++    conn = sqlite3.connect(str(path))
++    try:
++        conn.execute(
++            "CREATE TABLE appearances (game TEXT NOT NULL, "
++            "player TEXT NOT NULL, date TEXT NOT NULL, body BLOB NOT NULL, "
++            "known_from TEXT)")
++        conn.execute(
++            "CREATE TABLE appearance_revisions (game TEXT NOT NULL, "
++            "player TEXT NOT NULL, date TEXT NOT NULL, known_from TEXT, "
++            "known_until TEXT, body BLOB NOT NULL)")
++        for row in rows:
++            body = {key: value for key, value in row.items()
++                    if key not in ("known_from", "known_until", "current",
++                                   "knownFrom", "knownUntil")}
++            known_from = row.get("known_from", row.get("knownFrom"))
++            known_until = row.get("known_until", row.get("knownUntil"))
++            current = bool(row.get("current", True))
++            if current and known_until in (None, ""):
++                conn.execute(
++                    "INSERT INTO appearances VALUES (?,?,?,?,?)",
++                    (str(row.get("game")), str(row.get("player")),
++                     str(row.get("date"))[:10], replay.pack(body),
++                     known_from))
++            else:
++                conn.execute(
++                    "INSERT INTO appearance_revisions VALUES (?,?,?,?,?,?)",
++                    (str(row.get("game")), str(row.get("player")),
++                     str(row.get("date"))[:10], known_from, known_until,
++                     replay.pack(body)))
++        conn.commit()
++    finally:
++        conn.close()
++    return path
+ 
+ 
+ def _outcome_from_row(row, *, league="test-league"):
+@@ -212,7 +251,7 @@
+                     },
+                 }
+                 cases.append(case)
+-    store = mf.OutcomeRevisionStore({"rows": rows})
++    store = mf._c25_engineering_sqlite_fixture_store(rows)
+     manifest = mr.build_corrected_split_manifest(
+         copy.deepcopy(cases), outcomes, store=store,
+         require_authoritative=True, include_membership_entries=True,
+@@ -1079,12 +1118,10 @@
+     def test_cli_entry_point_bounded_fixture_run(self):
+         dataset_dir = self.tmp / "cli_dataset"
+         manifest_path = self.tmp / "cli_corrected_manifest.json"
+-        rows_path = self.tmp / "cli_revision_rows.json"
++        rows_path = _write_retained_revision_db(
++            self.tmp / "cli_revision_rows.sqlite3", self.fixture["rows"])
+         manifest_path.write_text(
+             json.dumps(self.manifest, sort_keys=True) + "\n",
+-            encoding="utf-8")
+-        rows_path.write_text(
+-            json.dumps({"rows": self.fixture["rows"]}) + "\n",
+             encoding="utf-8")
+         # Write a compact feature dataset dir (features required by loader).
+         # Use current-schema fixture builder contract writer manually.
+@@ -1123,7 +1160,7 @@
+             sys.executable, "-m", "fantasy_projections", "ml", "forest-oof",
+             "--input", str(dataset_dir),
+             "--corrected-manifest", str(manifest_path),
+-            "--revision-store-rows", str(rows_path),
++            "--revision-db", str(rows_path),
+             "--artifact-dir", str(out_root / "artifacts"),
+             "--output-dir", str(out_root / "export"),
+             "--run-manifest", str(out_root / "run-manifest.json"),
+--- a/fantasy_projections/test_ml_forest_tuning_cutoffs.py
++++ b/fantasy_projections/test_ml_forest_tuning_cutoffs.py
+@@ -199,7 +199,7 @@
+             new_rows.append(correction)
+         else:
+             new_rows.append(row)
+-    store = mf.OutcomeRevisionStore({"rows": new_rows})
++    store = mf._c25_engineering_sqlite_fixture_store(new_rows)
+     outcomes[oid] = _outcome_from_row(correction)
+     manifest = mr.build_corrected_split_manifest(
+         copy.deepcopy(cases), outcomes, store=store,
+@@ -623,7 +623,7 @@
+         # Blank known_from -> date-level diagnostic, never authoritative.
+         blank_row = _row("p1", "2026-01-05", "g1", 16, known_from=None)
+         blank_row.pop("known_from", None)
+-        blank_store = mf.OutcomeRevisionStore({"rows": [blank_row]})
++        blank_store = mf._c25_engineering_sqlite_fixture_store([blank_row])
+         resolved = fo.resolve_forest_tuning_labels_for_cases(
+             rows, cutoff=cutoff, revision_store=blank_store,
+             scoring_weights=mr.PRIMARY_WEIGHTS,
+@@ -658,7 +658,7 @@
+         unverified_row = _row("p1", "2026-01-05", "g1", 16,
+                               known_from="2026-01-06T12:00:00+00:00",
+                               discipline_verified=False)
+-        unverified_store = mf.OutcomeRevisionStore({"rows": [unverified_row]})
++        unverified_store = mf._c25_engineering_sqlite_fixture_store([unverified_row])
+         unverified = fo.resolve_forest_tuning_labels_for_cases(
+             rows, cutoff=cutoff, revision_store=unverified_store,
+             scoring_weights=mr.PRIMARY_WEIGHTS,
+@@ -673,7 +673,7 @@
+         # Completion-blocked label excluded with C09-style reason.
+         good_row = _row("p1", "2026-01-05", "g1", 16,
+                         known_from="2026-01-06T12:00:00+00:00")
+-        good_store = mf.OutcomeRevisionStore({"rows": [good_row]})
++        good_store = mf._c25_engineering_sqlite_fixture_store([good_row])
+         blocked = fo.resolve_forest_tuning_labels_for_cases(
+             rows, cutoff=cutoff, revision_store=good_store,
+             scoring_weights=mr.PRIMARY_WEIGHTS,
+@@ -699,7 +699,7 @@
+         ]
+         late_only_row = _row("p1", "2026-01-05", "g1", 16,
+                              known_from="2026-02-01T12:00:00+00:00")
+-        late_store = mf.OutcomeRevisionStore({"rows": [late_only_row]})
++        late_store = mf._c25_engineering_sqlite_fixture_store([late_only_row])
+         tuning = _engineered_tuning(
+             configs, {1: {fo._config_key(config): [dict(rows[0])]
+                           for config in configs}},
+@@ -902,7 +902,7 @@
+                     row["pts"] = 9
+                     row["fgm"], row["fga"], row["fg3m"], row["fg3a"], \
+                         row["ftm"], row["fta"] = _coherent_counts(9)
+-            late_store = mf.OutcomeRevisionStore({"rows": late_only})
++            late_store = mf._c25_engineering_sqlite_fixture_store(late_only)
+             third = fo.select_frozen_config_for_block(
+                 tuning, revision_store=late_store, **kwargs)
+             self.assertEqual(first["tuningEvidenceSha256"],
+@@ -918,7 +918,7 @@
+                     row["pts"] = 8
+                     row["fgm"], row["fga"], row["fg3m"], row["fg3a"], \
+                         row["ftm"], row["fta"] = _coherent_counts(8)
+-            early_store = mf.OutcomeRevisionStore({"rows": early_mutated})
++            early_store = mf._c25_engineering_sqlite_fixture_store(early_mutated)
+             before_miss = tuning["_cacheStats"]["gradeCacheMisses"]
+             fourth = fo.select_frozen_config_for_block(
+                 tuning, revision_store=early_store, **kwargs)
+--- a/fantasy_projections/test_ml_release_gates_b05.py
++++ b/fantasy_projections/test_ml_release_gates_b05.py
+@@ -84,7 +84,7 @@
+                 add_day(day, 2)
+     for day, count in groups:
+         add_day(day, count)
+-    return cases, outcomes, mf.OutcomeRevisionStore({"rows": rows})
++    return cases, outcomes, mf._c25_engineering_sqlite_fixture_store(rows)
+ 
+ 
+ def _build_real_gate_dataset(*, folds=False, development_weeks=8,
+--- a/fantasy_projections/test_ml_shooting_oof.py
++++ b/fantasy_projections/test_ml_shooting_oof.py
+@@ -205,7 +205,7 @@
+             "split": spec["split"],
+             "fold": spec.get("fold"),
+         })
+-    store = mf.OutcomeRevisionStore({"rows": rows})
++    store = mf._c25_engineering_sqlite_fixture_store(rows)
+     return {
+         "cases": cases, "outcomes": outcomes, "store": store, "rows": rows,
+         "fixture": fixture,
+@@ -504,7 +504,7 @@
+         corrected["fg3a"] = 10
+         corrected["fta"] = 10
+         rows.append(corrected)
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = mf._c25_engineering_sqlite_fixture_store(rows)
+         mutated = build_dataset_from_fixture()
+         mutated["rows"] = rows
+         mutated["store"] = store
+@@ -570,7 +570,7 @@
+         rows = copy.deepcopy(self.dataset["rows"])
+         for row in rows:
+             row.pop("known_from", None)
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = mf._c25_engineering_sqlite_fixture_store(rows)
+         blocked = ms.fit_shooting_folds(
+             self.dataset["cases"], self.dataset["outcomes"], folds=[1, 2],
+             store=store, scoring_weights=mr.PRIMARY_WEIGHTS,
+@@ -1190,7 +1190,7 @@
+         corrected["ftm"] = 8
+         corrected["fta"] = 8
+         rows.append(corrected)
+-        store = mf.OutcomeRevisionStore({"rows": rows})
++        store = mf._c25_engineering_sqlite_fixture_store(rows)
+         dataset = build_dataset_from_fixture()
+         dataset["rows"] = rows
+         dataset["store"] = store

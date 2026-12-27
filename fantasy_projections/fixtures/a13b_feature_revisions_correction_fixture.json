@@ -1,0 +1,162 @@
+{
+  "fixtureVersion": "a13b-feature-revisions-fixture-1",
+  "contractVersion": "a13b-feature-revisions-1",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "description": "Deterministic synthetic correction fixtures for A13b durable closing/opportunity/advanced feature revisions. All rows are synthetic test data and never real evidence or baseline fixture imports.",
+  "availabilityLabels": {
+    "proxy": {
+      "availableBasis": "next_day_default_proxy",
+      "evidenceQuality": "date_level_approximation",
+      "legacyEvidence": false,
+      "retrospectiveApproximation": true
+    },
+    "legacy": {
+      "evidenceQuality": "date_level_approximation",
+      "legacyEvidence": true,
+      "retrospectiveApproximation": true
+    },
+    "observed": {
+      "availableBasis": "explicit_revision_availability",
+      "evidenceQuality": "recorded_observation",
+      "legacyEvidence": false,
+      "retrospectiveApproximation": false
+    },
+    "verifiedBackdated": {
+      "availableBasis": "verified_source_vintage",
+      "evidenceQuality": "verified_source_artifact",
+      "verifiedBackdated": true
+    }
+  },
+  "cases": {
+    "opportunityCorrection": {
+      "kind": "opportunity",
+      "game": "g1",
+      "subject": "LAL",
+      "featureVersion": "opportunity-events-1",
+      "source": "billmill-nba-archive:game_events+team_game_logs+player_game_logs",
+      "v1": {
+        "availableFrom": "2026-12-02T12:00:00+00:00",
+        "liveBallTurnoversCommittedPer100": 10.0,
+        "label": "proxy"
+      },
+      "v2": {
+        "availableFrom": "2026-12-05T12:00:00+00:00",
+        "liveBallTurnoversCommittedPer100": 30.0,
+        "label": "observed"
+      },
+      "asOf": [
+        {
+          "at": "2026-12-03T00:00:00+00:00",
+          "expectedGame": "g1",
+          "expectedLiveBallTurnoversCommittedPer100": 10.0
+        },
+        {
+          "at": "2026-12-06T00:00:00+00:00",
+          "expectedGame": "g1",
+          "expectedLiveBallTurnoversCommittedPer100": 30.0
+        }
+      ],
+      "expectedHistoryIntervals": [
+        [
+          "2026-12-02T12:00:00+00:00",
+          "2026-12-05T12:00:00+00:00"
+        ],
+        [
+          "2026-12-05T12:00:00+00:00",
+          null
+        ]
+      ]
+    },
+    "advancedUsageCorrection": {
+      "kind": "advanced_player",
+      "game": "ag1",
+      "subject": "p1",
+      "featureVersion": "advanced-box-pbp-1",
+      "source": "llimllib-nba-stats-parquet+ramirobentes-nba-data",
+      "v1": {
+        "availableFrom": "2026-12-11T12:00:00+00:00",
+        "observedAt": "2026-12-11T12:00:00+00:00",
+        "usgPct": 15.0,
+        "label": "proxy"
+      },
+      "v2": {
+        "availableFrom": "2026-12-13T12:00:00+00:00",
+        "observedAt": "2026-12-13T12:00:00+00:00",
+        "usgPct": 30.0,
+        "label": "observed"
+      },
+      "asOf": [
+        {
+          "at": "2026-12-12T00:00:00+00:00",
+          "expectedUsgPct": 15.0
+        },
+        {
+          "at": "2026-12-14T00:00:00+00:00",
+          "expectedUsgPct": 30.0
+        }
+      ]
+    },
+    "lateClosingCorrection": {
+      "kind": "closing",
+      "game": "0022600001",
+      "subject": "",
+      "featureVersion": "closing-features-3",
+      "source": "billmill-nba-archive:game_events+game_rotations+player_game_logs",
+      "versions": [
+        {
+          "availableFrom": "2026-12-02T02:15:00+00:00",
+          "status": "reconciled",
+          "label": "observed"
+        },
+        {
+          "availableFrom": "2026-12-03T02:15:00+00:00",
+          "status": "rejected",
+          "label": "observed"
+        },
+        {
+          "availableFrom": "2026-12-04T02:15:00+00:00",
+          "status": "reconciled",
+          "label": "observed"
+        }
+      ],
+      "asOf": [
+        {
+          "at": "2026-12-02T12:00:00+00:00",
+          "expectedStatus": "reconciled"
+        },
+        {
+          "at": "2026-12-03T12:00:00+00:00",
+          "expectedStatus": "rejected"
+        },
+        {
+          "at": "2026-12-04T12:00:00+00:00",
+          "expectedStatus": "reconciled"
+        }
+      ]
+    },
+    "backdatedAndConflict": {
+      "untouchedUnverified": {
+        "kind": "opportunity",
+        "newerAvailableFrom": "2026-12-05T12:00:00+00:00",
+        "olderAvailableFrom": "2026-12-02T12:00:00+00:00",
+        "expectedAuditTable": "feature_revision_rejections"
+      },
+      "verifiedBackdated": {
+        "kind": "opportunity",
+        "newerAvailableFrom": "2026-12-05T12:00:00+00:00",
+        "olderAvailableFrom": "2026-12-02T12:00:00+00:00",
+        "expectedOlderVisibleAt": "2026-12-03T00:00:00+00:00",
+        "expectedNewerVisibleAt": "2026-12-06T00:00:00+00:00",
+        "label": "verifiedBackdated"
+      },
+      "sameTimestampConflict": {
+        "kind": "advanced_player",
+        "availableFrom": "2026-12-11T12:00:00+00:00",
+        "observedAt": "2026-12-11T12:00:00+00:00",
+        "equivalentUtcSpelling": "2026-12-11T07:00:00-05:00",
+        "expectedAuditTable": "feature_revision_conflicts"
+      }
+    }
+  }
+}

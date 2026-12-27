@@ -1,0 +1,2538 @@
+--- a/fantasy_projections/service.py
++++ b/fantasy_projections/service.py
+@@ -382,6 +382,917 @@
+     return merged
+ 
+ 
++# ---------------------------------------------------------------------------
++# D15 refresh injury assembly: durable-edition precedence, legacy metadata
++# validation, observation/publication cutoff separation and team attribution.
++
++INJURY_REFRESH_SELECTION_POLICY = "d15-durable-injury-edition-selection-1"
++
++
++def _injury_parse_time(value, label="injury timestamp"):
++    """Parse an explicit timezone-aware timestamp into UTC; raise otherwise."""
++    if isinstance(value, datetime):
++        dt = value
++    else:
++        text = str(value).strip() if value is not None else ""
++        if not text:
++            raise ValueError(f"{label} is missing")
++        if text.endswith(("Z", "z")):
++            text = text[:-1] + "+00:00"
++        dt = datetime.fromisoformat(text)
++    if dt.tzinfo is None or dt.utcoffset() is None:
++        raise ValueError(f"{label} needs an explicit timezone")
++    return dt.astimezone(timezone.utc)
++
++
++def _injury_optional_time(value, label="injury timestamp"):
++    if value in (None, ""):
++        return None
++    return _injury_parse_time(value, label)
++
++
++def _injury_team_attribution(entry, *, game, person, team_ids, legacy=False):
++    """Apply D15 verified game-side and effective-player-team eligibility.
++
++    Missing team attribution is accepted only with explicit fallback
++    provenance for backwards compatibility with legacy cached/archive rows.
++    A present team attribution is rejected when it is not a verified side of
++    the game or disagrees with the verified effective player team.
++    """
++    injury = entry if isinstance(entry, dict) else {}
++    raw_team = injury.get("team")
++    raw_text = (str(raw_team).strip()
++                if raw_team is not None and str(raw_team).strip() else None)
++    game = game if isinstance(game, dict) else {}
++    sides = sorted({
++        str(game.get(side) or "").strip().upper()
++        for side in ("home", "away")
++        if str(game.get(side) or "").strip()
++    })
++    id_to_abbr = {}
++    for abbr, team_id in (team_ids or {}).items():
++        if team_id in (None, ""):
++            continue
++        id_to_abbr[str(team_id).strip()] = str(abbr).strip().upper()
++
++    def resolve(value):
++        if value in (None, ""):
++            return None
++        text = str(value).strip()
++        upper = text.upper()
++        if upper in sides:
++            return upper
++        if text in id_to_abbr:
++            return id_to_abbr[text]
++        return upper
++
++    resolved_report = resolve(raw_text)
++    person = person if isinstance(person, dict) else {}
++    player_raw = person.get("team")
++    resolved_player = resolve(player_raw)
++    player_source = (person.get("teamSource")
++                     or ("person_team" if resolved_player else None))
++    base = {
++        "reportTeam": raw_text,
++        "resolvedReportTeam": resolved_report,
++        "playerTeam": resolved_player,
++        "playerTeamRaw": player_raw,
++        "playerTeamSource": player_source,
++        "gameSides": sides,
++        "gameId": (str(game.get("id") or game.get("gameId"))
++                   if (game.get("id") or game.get("gameId")) is not None
++                   else None),
++    }
++    if raw_text is None:
++        return {
++            **base, "eligible": True,
++            "attribution": "missing_fallback",
++            "reason": ("legacy_row_without_team_attribution_fallback"
++                       if legacy else
++                       "report_row_without_team_attribution_fallback"),
++            "detail": ("missing team attribution accepted with explicit "
++                       "fallback provenance"),
++        }
++    if sides and resolved_report not in sides:
++        return {
++            **base, "eligible": False,
++            "attribution": "mismatch",
++            "reason": "team_not_in_game_sides",
++            "detail": (f"report team {raw_text!r} is not a verified side of "
++                       f"game {base['gameId']!r} sides {sides!r}"),
++        }
++    if resolved_player and resolved_report != resolved_player:
++        return {
++            **base, "eligible": False,
++            "attribution": "mismatch",
++            "reason": "team_mismatch_effective_player_team",
++            "detail": (f"report team {raw_text!r} disagrees with verified "
++                       f"player team {player_raw!r} ({player_source})"),
++        }
++    if sides and resolved_player:
++        return {
++            **base, "eligible": True,
++            "attribution": "verified_game_side_and_player_team",
++            "reason": None, "detail": None,
++        }
++    if sides:
++        return {
++            **base, "eligible": True,
++            "attribution": "verified_game_side_only",
++            "reason": "player_team_unavailable_game_side_verified",
++            "detail": ("player team identity unavailable; verified game "
++                       "side attribution used"),
++        }
++    if resolved_player:
++        return {
++            **base, "eligible": True,
++            "attribution": "verified_player_team_only",
++            "reason": "game_sides_unavailable_player_team_verified",
++            "detail": ("game sides unavailable; verified player team "
++                       "attribution used"),
++        }
++    return {
++        **base, "eligible": True,
++        "attribution": "unverified_fallback",
++        "reason": "game_sides_and_player_team_unavailable_fallback",
++        "detail": ("neither game sides nor player team available; "
++                   "explicit fallback provenance"),
++    }
++
++
++def _legacy_cache_entries(saved):
++    entries = []
++    malformed = []
++    if not isinstance(saved, list):
++        if saved not in (None, []):
++            malformed.append({
++                "source": "future_injuries_cache", "reason": "malformed_cache_payload",
++                "detail": f"cached future_injuries payload is {type(saved).__name__}"})
++        return entries, malformed
++    for index, item in enumerate(saved):
++        if (not isinstance(item, (list, tuple)) or len(item) < 3
++                or not isinstance(item[2], dict)):
++            malformed.append({
++                "source": "future_injuries_cache", "reason": "malformed_legacy_row",
++                "index": index, "detail": "row must be [game, player, injury_dict]"})
++            continue
++        entries.append(((str(item[0]), str(item[1])), dict(item[2])))
++    return entries, malformed
++
++
++def _prepare_legacy_injury_rows(entries, *, source_label, now, games_by_id,
++                                team_ids, people, default_status_source,
++                                malformed=None):
++    """Validate cached/archived legacy rows before any merge or selection."""
++    excluded = list(malformed or ())
++    excluded_by_reason = defaultdict(int)
++    for item in excluded:
++        excluded_by_reason[item.get("reason") or "malformed_legacy_row"] += 1
++    rows_known = len(entries) + len(excluded)
++    accepted = {}
++
++    def put_latest(key, entry):
++        existing = accepted.get(key)
++        if existing is None:
++            accepted[key] = entry
++            return
++        try:
++            existing_dt = _injury_parse_time(
++                existing.get("statusPublishedAt"), "existing publication")
++            new_dt = _injury_parse_time(
++                entry.get("statusPublishedAt"), "candidate publication")
++        except (TypeError, ValueError):
++            accepted[key] = entry
++            return
++        if new_dt >= existing_dt:
++            accepted[key] = entry
++
++    for key, injury in entries:
++        game_id, player_id = key
++
++        def reject(reason, **details):
++            excluded.append({
++                "gameId": game_id, "playerId": player_id,
++                "source": source_label, "reason": reason, **details})
++            excluded_by_reason[reason] += 1
++
++        publication_fields = [
++            field for field in ("statusPublishedAt", "publishedAt")
++            if field in injury and injury.get(field) not in (None, "")]
++        if not publication_fields:
++            reject("missing_publication_time")
++            continue
++        publication_values = []
++        invalid = False
++        for field in publication_fields:
++            try:
++                publication_values.append(_injury_parse_time(
++                    injury.get(field), f"{source_label} {field}"))
++            except (TypeError, ValueError) as error:
++                reject("malformed_publication_time", field=field,
++                       value=str(injury.get(field)), error=str(error))
++                invalid = True
++                break
++        if invalid:
++            continue
++        published_dt = max(publication_values)
++        published_text = published_dt.isoformat()
++
++        observed_values = []
++        availability_values = []
++        invalid = False
++        for field in ("observedAt", "observed_at"):
++            if field in injury and injury.get(field) not in (None, ""):
++                try:
++                    parsed = _injury_parse_time(
++                        injury.get(field), f"{source_label} {field}")
++                except (TypeError, ValueError) as error:
++                    reject("malformed_observation_time", field=field,
++                           value=str(injury.get(field)), error=str(error))
++                    invalid = True
++                    break
++                if parsed > now:
++                    reject("observed_after_cutoff", field=field,
++                           value=parsed.isoformat(),
++                           cutoff=now.isoformat())
++                    invalid = True
++                    break
++                observed_values.append(parsed)
++        if invalid:
++            continue
++        for field in ("selectedAvailability", "selected_availability"):
++            if field in injury and injury.get(field) not in (None, ""):
++                try:
++                    parsed = _injury_parse_time(
++                        injury.get(field), f"{source_label} {field}")
++                except (TypeError, ValueError) as error:
++                    reject("malformed_selected_availability", field=field,
++                           value=str(injury.get(field)), error=str(error))
++                    invalid = True
++                    break
++                if parsed > now:
++                    reject("selected_availability_after_cutoff", field=field,
++                           value=parsed.isoformat(),
++                           cutoff=now.isoformat())
++                    invalid = True
++                    break
++                availability_values.append(parsed)
++        if invalid:
++            continue
++        if published_dt > now:
++            reject("future_publication", value=published_text,
++                   cutoff=now.isoformat())
++            continue
++
++        raw_status = (injury.get("rawStatus")
++                      if injury.get("rawStatus") not in (None, "")
++                      else injury.get("status"))
++        if raw_status is None or not str(raw_status).strip():
++            reject("missing_status")
++            continue
++
++        attribution = _injury_team_attribution(
++            injury, game=games_by_id.get(game_id),
++            person=people.get(player_id) or {}, team_ids=team_ids,
++            legacy=True)
++        if not attribution["eligible"]:
++            reject("team_attribution_mismatch",
++                   attribution=attribution["attribution"],
++                   attributionReason=attribution["reason"],
++                   team=injury.get("team"),
++                   playerTeam=attribution.get("playerTeam"),
++                   playerTeamSource=attribution.get("playerTeamSource"),
++                   gameSides=attribution.get("gameSides"),
++                   detail=attribution.get("detail"))
++            continue
++
++        entry = dict(injury)
++        entry["status"] = (injury.get("status")
++                           if injury.get("status") not in (None, "")
++                           else raw_status)
++        if not entry.get("rawStatus"):
++            entry["rawStatus"] = str(raw_status)
++        entry["statusPublishedAt"] = published_text
++        entry["publishedAt"] = published_text
++        if observed_values:
++            entry["observedAt"] = max(observed_values).isoformat()
++        all_availability = [published_dt] + observed_values + availability_values
++        if observed_values or availability_values:
++            entry["selectedAvailability"] = max(all_availability).isoformat()
++        entry["statusSource"] = (injury.get("statusSource")
++                                 or default_status_source)
++        entry["legacy"] = True
++        entry["legacySource"] = source_label
++        entry.setdefault(
++            "provenance",
++            ("legacy_cached_status_observed_at_declared"
++             if observed_values else
++             "legacy_cached_status_published_only_fallback"))
++        entry["teamAttribution"] = attribution["attribution"]
++        entry["teamAttributionProvenance"] = (
++            attribution["reason"] or attribution["attribution"])
++        if attribution.get("detail"):
++            entry["teamAttributionDetail"] = attribution["detail"]
++        if attribution.get("playerTeamSource"):
++            entry["playerTeamSource"] = attribution["playerTeamSource"]
++        put_latest(key, entry)
++
++    info = {
++        "source": source_label,
++        "rowsKnown": rows_known,
++        "rowsEligible": len(accepted),
++        "rowsExcluded": len(excluded),
++        "excludedByReason": dict(sorted(excluded_by_reason.items())),
++        "excludedRows": excluded,
++    }
++    return accepted, info
++
++
++def _resolve_durable_refresh_injuries(db, now, *, games_by_id, team_ids,
++                                      people):
++    """Resolve cutoff-visible durable editions with D15 team eligibility."""
++    origin_iso = now.astimezone(timezone.utc).isoformat()
++    snapshot = injury_report_history.status_as_of(
++        db, origin_iso, availability="strict", include_legacy=False)
++    replay_map, replay_provenance = injury_report_history.replay_injuries_at(
++        db, origin_iso, availability="strict", include_legacy=False)
++    raw_status_by_key = {
++        (str(item.get("gameId")), str(item.get("playerId"))):
++            item.get("rawStatus") or item.get("normalizedStatus")
++            or item.get("status")
++        for item in snapshot.get("statuses") or ()
++        if isinstance(item, dict)
++    }
++    selected = {}
++    excluded = []
++    excluded_by_reason = defaultdict(int)
++    keys = set()
++    for key, entry in (replay_map or {}).items():
++        key = (str(key[0]), str(key[1]))
++        keys.add(key)
++        if not isinstance(entry, dict):
++            excluded.append({
++                "gameId": key[0], "playerId": key[1],
++                "source": "durable_edition", "reason": "malformed_durable_entry"})
++            excluded_by_reason["malformed_durable_entry"] += 1
++            continue
++        item = dict(entry)
++        if not item.get("ambiguous") and not item.get("cleared"):
++            raw_status = raw_status_by_key.get(key)
++            if raw_status not in (None, ""):
++                item["status"] = raw_status
++            attribution = _injury_team_attribution(
++                item, game=games_by_id.get(key[0]),
++                person=people.get(key[1]) or {}, team_ids=team_ids,
++                legacy=False)
++            if not attribution["eligible"]:
++                excluded.append({
++                    "gameId": key[0], "playerId": key[1],
++                    "source": "durable_edition",
++                    "reason": "team_attribution_mismatch",
++                    "attribution": attribution["attribution"],
++                    "attributionReason": attribution["reason"],
++                    "team": item.get("team"),
++                    "playerTeam": attribution.get("playerTeam"),
++                    "playerTeamSource": attribution.get("playerTeamSource"),
++                    "gameSides": attribution.get("gameSides"),
++                    "detail": attribution.get("detail"),
++                })
++                excluded_by_reason["team_attribution_mismatch"] += 1
++                continue
++            item["teamAttribution"] = attribution["attribution"]
++            item["teamAttributionProvenance"] = (
++                attribution["reason"] or attribution["attribution"])
++            if attribution.get("detail"):
++                item["teamAttributionDetail"] = attribution["detail"]
++            if attribution.get("playerTeamSource"):
++                item["playerTeamSource"] = attribution["playerTeamSource"]
++        elif item.get("ambiguous"):
++            item["teamAttribution"] = "canonical_ambiguity"
++        else:
++            item["teamAttribution"] = "canonical_clear"
++        item["durableSelection"] = True
++        selected[key] = item
++    provenance = snapshot.get("provenance") or {}
++    info = {
++        "source": "durable_edition_ledger",
++        "available": bool(replay_map or provenance.get("editionsAvailableAtOrigin")),
++        "status": provenance.get("status"),
++        "strictPointInTime": bool(provenance.get("strictPointInTime")),
++        "editionsKnown": provenance.get("editionsKnown", 0),
++        "editionsAvailableAtOrigin": provenance.get(
++            "editionsAvailableAtOrigin", 0),
++        "editionsUsed": provenance.get("editionsUsed", 0),
++        "rowsAvailable": len(replay_map or {}),
++        "rowsSelected": len(selected),
++        "rowsExcluded": len(excluded),
++        "excludedByReason": dict(sorted(excluded_by_reason.items())),
++        "excludedRows": excluded,
++        "selectedKeys": [[game_id, player_id]
++                         for game_id, player_id in sorted(selected)],
++        "replayProvenance": {
++            key: replay_provenance.get(key)
++            for key in ("policyVersion", "policy", "mode", "origin",
++                        "availability", "status", "strictPointInTime",
++                        "authoritative", "legacyInputsIgnored",
++                        "latestOnlyInputsUsed", "liveStatusUsed",
++                        "rowsKnown", "ambiguousRows", "clearRows")
++            if key in (replay_provenance or {})
++        },
++    }
++    return selected, keys, info
++
++
++def _merge_refresh_injury_layers(durable_selected, durable_keys,
++                                 legacy_maps):
++    """Merge durable selection with validated legacy fallback per game/player."""
++    merged = dict(durable_selected)
++    superseded = {}
++    legacy_selected = {}
++    for source_label, legacy_map in legacy_maps:
++        superseded.setdefault(source_label, [])
++        for key, entry in (legacy_map or {}).items():
++            if key in durable_keys:
++                superseded[source_label].append({
++                    "gameId": key[0], "playerId": key[1],
++                    "source": source_label,
++                    "reason": "superseded_by_durable_edition",
++                    "status": entry.get("status"),
++                    "statusPublishedAt": entry.get("statusPublishedAt"),
++                    "durableStatus": (durable_selected.get(key) or {}).get(
++                        "status"),
++                    "durablePublishedAt": (durable_selected.get(key) or {}).get(
++                        "publishedAt"),
++                })
++                continue
++            existing = legacy_selected.get(key)
++            if existing is None:
++                legacy_selected[key] = entry
++                continue
++            try:
++                existing_dt = _injury_parse_time(
++                    existing.get("statusPublishedAt"), "existing legacy")
++                new_dt = _injury_parse_time(
++                    entry.get("statusPublishedAt"), "candidate legacy")
++            except (TypeError, ValueError):
++                legacy_selected[key] = entry
++                continue
++            if new_dt >= existing_dt:
++                legacy_selected[key] = entry
++    merged.update(legacy_selected)
++    return merged, legacy_selected, superseded
++
++
++def _canonical_live_injury_entry(row, view, *, now):
++    published_dt = _injury_parse_time(
++        row.get("statusPublishedAt") or view.get("publishedAt"),
++        "canonical injury publication")
++    observed_raw = view.get("observedAt")
++    observed_dt = _injury_optional_time(observed_raw, "canonical observation")
++    entry = {
++        "status": row.get("status"),
++        "rawStatus": row.get("status"),
++        "statusSource": (row.get("statusSource")
++                         or view.get("source") or "NBA_INJURY_REPORT"),
++        "statusPublishedAt": published_dt.isoformat(),
++        "publishedAt": published_dt.isoformat(),
++        "team": row.get("team"),
++        "detail": row.get("detail"),
++        "editionId": view.get("editionId"),
++        "source": view.get("source"),
++        "observedAt": observed_dt.isoformat() if observed_dt else None,
++        "selectedAvailability": (
++            max(published_dt, observed_dt).isoformat()
++            if observed_dt else published_dt.isoformat()),
++        "provenance": "report_edition_listing_canonical_live_view",
++        "legacy": False,
++        "cleared": False,
++        "derived": False,
++        "ambiguous": False,
++    }
++    if observed_dt is None:
++        entry.pop("observedAt", None)
++    return entry
++
++
++def _assemble_refresh_injuries(*, now, durable_selected, durable_keys,
++                               durable_info, cache_map, cache_info,
++                               archive_map, archive_info, games_by_id,
++                               team_ids, people, canonical_view=None,
++                               live_official=None, live_submitted=None,
++                               live_report_dt=None, live_source="NBA_INJURY_REPORT",
++                               live_provenance=(
++                                   "live_only_official_report_persistence_failed")):
++    """Combine durable selection, validated legacy fallback and live reports.
++
++    Durable ledger selections supersede cached/archive rows per game/player.
++    Cached/archive rows are considered only when no cutoff-visible durable
++    selection exists for that key. A freshly fetched official report may gate
++    the requested forecast with explicit live-only provenance when persistence
++    fails and it is genuinely newer than the selected evidence.
++    """
++    merged, legacy_selected, superseded = _merge_refresh_injury_layers(
++        durable_selected, durable_keys,
++        [("future_injuries_cache", cache_map),
++         ("archive_reports", archive_map)])
++    previous = dict(merged)
++    live_stats = {
++        "applied": False,
++        "canonicalEditionView": False,
++        "liveOnly": False,
++        "rowsApplied": 0,
++        "derivedClears": 0,
++        "publishedAt": None,
++        "excludedByReason": {},
++        "excludedRows": [],
++    }
++
++    def reject_live(key, reason, **details):
++        record = {
++            "gameId": key[0], "playerId": key[1],
++            "source": "live_official_report", "reason": reason, **details,
++        }
++        live_stats["excludedRows"].append(record)
++        counts = live_stats["excludedByReason"]
++        counts[reason] = counts.get(reason, 0) + 1
++
++    if canonical_view is not None:
++        view = canonical_view.get("view") or {}
++        edition_id = canonical_view.get("editionId")
++        try:
++            published_dt = _injury_parse_time(
++                canonical_view.get("publishedAt")
++                or view.get("publishedAt"), "canonical publication")
++        except (TypeError, ValueError):
++            published_dt = now.astimezone(timezone.utc)
++        published_text = published_dt.isoformat()
++        official = {}
++        for raw_key, row in (canonical_view.get("official") or {}).items():
++            key = (str(raw_key[0]), str(raw_key[1]))
++            if not isinstance(row, dict):
++                reject_live(key, "malformed_canonical_live_row")
++                continue
++            attribution = _injury_team_attribution(
++                row, game=games_by_id.get(key[0]),
++                person=people.get(key[1]) or {}, team_ids=team_ids,
++                legacy=False)
++            if not attribution["eligible"]:
++                reject_live(
++                    key, "team_attribution_mismatch",
++                    attribution=attribution["attribution"],
++                    attributionReason=attribution["reason"],
++                    detail=attribution.get("detail"))
++                continue
++            entry = _canonical_live_injury_entry(row, view, now=now)
++            published_dt_row = _injury_parse_time(
++                entry.get("statusPublishedAt"), "canonical row publication")
++            existing = merged.get(key)
++            if existing is not None:
++                existing_dt = _injury_optional_time(
++                    existing.get("statusPublishedAt")
++                    or existing.get("publishedAt"), "existing publication")
++                if existing_dt is not None and published_dt_row < existing_dt:
++                    reject_live(
++                        key, "canonical_edition_older_than_existing_selection",
++                        canonicalPublishedAt=published_dt_row.isoformat(),
++                        existingPublishedAt=existing_dt.isoformat())
++                    continue
++            entry["teamAttribution"] = attribution["attribution"]
++            entry["teamAttributionProvenance"] = (
++                attribution["reason"] or attribution["attribution"])
++            if attribution.get("detail"):
++                entry["teamAttributionDetail"] = attribution["detail"]
++            if attribution.get("playerTeamSource"):
++                entry["playerTeamSource"] = attribution["playerTeamSource"]
++            entry["canonicalLiveSelection"] = True
++            entry["durableSelection"] = True
++            official[key] = entry
++        submitted_raw = canonical_view.get("submitted") or set()
++        # Submitted pairs are (game, team); match team abbreviations by case.
++        submitted_pairs = {(str(value[0]), str(value[1]))
++                           for value in submitted_raw}
++        for key, old in previous.items():
++            game, pid = key
++            if key in official:
++                continue
++            old_status = str(old.get("rawStatus") or old.get("status") or "")
++            if old_status.strip().casefold() == injury_report_history.CLEAR_STATUS:
++                continue
++            old_dt = _injury_optional_time(
++                old.get("statusPublishedAt") or old.get("publishedAt"),
++                "existing publication")
++            if old_dt is None or old_dt >= published_dt:
++                continue
++            team = old.get("team") or (people.get(pid) or {}).get("team")
++            if not team:
++                continue
++            pair = None
++            for cand in (str(team), str(team).upper()):
++                if (game, cand) in submitted_pairs:
++                    pair = cand
++                    break
++            if pair is None:
++                for abbr, tid in (team_ids or {}).items():
++                    if (str(tid) == str(team) or str(abbr).upper()
++                            == str(team).upper()):
++                        for cand in (str(abbr), str(abbr).upper()):
++                            if (game, cand) in submitted_pairs:
++                                pair = cand
++                                break
++                    if pair is not None:
++                        break
++            if pair is None:
++                continue
++            official[key] = {
++                "status": injury_report_history.CLEAR_STATUS,
++                "rawStatus": injury_report_history.CLEAR_STATUS,
++                "normalizedStatus": injury_report_history.CLEAR_STATUS,
++                "statusSource": view.get("source") or live_source,
++                "statusPublishedAt": published_text,
++                "publishedAt": published_text,
++                "observedAt": view.get("observedAt"),
++                "selectedAvailability": max(
++                    published_dt,
++                    _injury_optional_time(view.get("observedAt"),
++                                          "canonical observation")
++                    or published_dt).isoformat(),
++                "team": team,
++                "detail": None,
++                "editionId": None,
++                "clearingEditionId": edition_id,
++                "clearingEligibleSubmission": True,
++                "submissionStatus": "submitted",
++                "source": view.get("source") or live_source,
++                "sourceEditionId": view.get("sourceEditionId") or "",
++                "contentSha256": None,
++                "observationCount": 0,
++                "cleared": True,
++                "derived": True,
++                "derivedFrom": injury_report_history.CLEAR_BASIS,
++                "ambiguous": False,
++                "sameTimeConflict": False,
++                "legacy": False,
++                "liveOnly": False,
++                "canonicalLiveSelection": True,
++                "durableSelection": True,
++                "provenance": (
++                    "canonical_edition_submission_omits_legacy_listing"),
++                "priorEditionId": old.get("editionId"),
++                "priorStatus": old.get("rawStatus") or old.get("status"),
++                "priorNormalizedStatus": old.get("normalizedStatus"),
++                "priorPublishedAt": (
++                    old_dt.isoformat() if old_dt is not None else None),
++                "priorPlayerTeam": old.get("team"),
++                "priorContentSha256": old.get("contentSha256"),
++            }
++            if official[key].get("observedAt") is None:
++                official[key].pop("observedAt", None)
++        merged.update(official)
++        live_stats.update({
++            "applied": bool(official) or bool(canonical_view.get("submitted")),
++            "canonicalEditionView": True,
++            "liveOnly": False,
++            "rowsApplied": len(official),
++            "derivedClears": sum(
++                1 for entry in official.values() if entry.get("derived")),
++            "publishedAt": published_text,
++        })
++    elif live_official is not None:
++        try:
++            published_dt = _injury_parse_time(
++                live_report_dt if live_report_dt is not None else now,
++                "live report publication")
++        except (TypeError, ValueError):
++            published_dt = now.astimezone(timezone.utc)
++        published_text = published_dt.isoformat()
++        submitted_raw = live_submitted or set()
++        submitted_pairs = {(str(value[0]), str(value[1]))
++                           for value in submitted_raw}
++        applied_keys = set()
++        for raw_key, row in (live_official or {}).items():
++            key = (str(raw_key[0]), str(raw_key[1]))
++            if not isinstance(row, dict):
++                reject_live(key, "malformed_live_report_row")
++                continue
++            try:
++                row_published = _injury_parse_time(
++                    row.get("statusPublishedAt")
++                    or row.get("publishedAt") or published_dt,
++                    "live report row publication")
++            except (TypeError, ValueError) as error:
++                reject_live(key, "malformed_live_report_publication_time",
++                            error=str(error))
++                continue
++            if row_published > now:
++                reject_live(key, "live_report_publication_after_cutoff",
++                            value=row_published.isoformat(),
++                            cutoff=now.isoformat())
++                continue
++            attribution = _injury_team_attribution(
++                row, game=games_by_id.get(key[0]),
++                person=people.get(key[1]) or {}, team_ids=team_ids,
++                legacy=False)
++            if not attribution["eligible"]:
++                reject_live(
++                    key, "team_attribution_mismatch",
++                    attribution=attribution["attribution"],
++                    attributionReason=attribution["reason"],
++                    detail=attribution.get("detail"))
++                continue
++            existing = merged.get(key)
++            if existing is not None:
++                existing_dt = _injury_optional_time(
++                    existing.get("statusPublishedAt")
++                    or existing.get("publishedAt"), "existing publication")
++                if existing_dt is not None and row_published <= existing_dt:
++                    reject_live(
++                        key, "live_report_not_newer_than_existing_evidence",
++                        livePublishedAt=row_published.isoformat(),
++                        existingPublishedAt=existing_dt.isoformat())
++                    continue
++            entry = dict(row)
++            entry["statusPublishedAt"] = row_published.isoformat()
++            entry["publishedAt"] = row_published.isoformat()
++            entry["observedAt"] = now.astimezone(timezone.utc).isoformat()
++            entry["selectedAvailability"] = max(
++                row_published, now.astimezone(timezone.utc)).isoformat()
++            entry["statusSource"] = (
++                row.get("statusSource") or live_source)
++            entry["provenance"] = live_provenance
++            entry["legacy"] = False
++            entry["liveOnly"] = True
++            entry["durableSelection"] = False
++            entry["teamAttribution"] = attribution["attribution"]
++            entry["teamAttributionProvenance"] = (
++                attribution["reason"] or attribution["attribution"])
++            if attribution.get("detail"):
++                entry["teamAttributionDetail"] = attribution["detail"]
++            if attribution.get("playerTeamSource"):
++                entry["playerTeamSource"] = attribution["playerTeamSource"]
++            merged[key] = entry
++            applied_keys.add(key)
++        derived_clears = 0
++        for key, old in previous.items():
++            game, pid = key
++            if key in applied_keys:
++                continue
++            old_status = str(old.get("rawStatus") or old.get("status") or "")
++            if old_status.strip().casefold() == injury_report_history.CLEAR_STATUS:
++                continue
++            old_dt = _injury_optional_time(
++                old.get("statusPublishedAt") or old.get("publishedAt"),
++                "existing publication")
++            if old_dt is None or old_dt >= published_dt:
++                continue
++            team = old.get("team") or (people.get(pid) or {}).get("team")
++            if not team:
++                continue
++            pair = None
++            for cand in (str(team), str(team).upper()):
++                if (game, cand) in submitted_pairs:
++                    pair = cand
++                    break
++            if pair is None:
++                for abbr, tid in (team_ids or {}).items():
++                    if (str(tid) == str(team)
++                            or str(abbr).upper() == str(team).upper()):
++                        for cand in (str(abbr), str(abbr).upper()):
++                            if (game, cand) in submitted_pairs:
++                                pair = cand
++                                break
++                    if pair is not None:
++                        break
++            if pair is None:
++                continue
++            merged[key] = {
++                "status": injury_report_history.CLEAR_STATUS,
++                "rawStatus": injury_report_history.CLEAR_STATUS,
++                "normalizedStatus": injury_report_history.CLEAR_STATUS,
++                "statusSource": (live_source or "NBA_INJURY_REPORT"),
++                "statusPublishedAt": published_text,
++                "publishedAt": published_text,
++                "observedAt": now.astimezone(timezone.utc).isoformat(),
++                "selectedAvailability": max(
++                    published_dt, now.astimezone(timezone.utc)).isoformat(),
++                "team": team,
++                "detail": None,
++                "editionId": None,
++                "editionIds": [],
++                "clearingEditionId": None,
++                "clearingEligibleSubmission": True,
++                "submissionStatus": "submitted",
++                "source": live_source or "NBA_INJURY_REPORT",
++                "sourceEditionId": "",
++                "contentSha256": None,
++                "observationCount": 0,
++                "cleared": True,
++                "derived": True,
++                "derivedFrom": injury_report_history.CLEAR_BASIS,
++                "ambiguous": False,
++                "sameTimeConflict": False,
++                "legacy": False,
++                "liveOnly": True,
++                "durableSelection": False,
++                "provenance": (
++                    "live_only_derived_clear_newer_confirmed_team_submission"),
++                "priorEditionId": old.get("editionId"),
++                "priorStatus": old.get("rawStatus") or old.get("status"),
++                "priorNormalizedStatus": old.get("normalizedStatus"),
++                "priorPublishedAt": (
++                    old_dt.isoformat() if old_dt is not None else None),
++                "priorPlayerTeam": old.get("team"),
++                "priorContentSha256": old.get("contentSha256"),
++            }
++            derived_clears += 1
++        live_stats.update({
++            "applied": bool(applied_keys or derived_clears),
++            "canonicalEditionView": False,
++            "liveOnly": True,
++            "rowsApplied": len(applied_keys),
++            "derivedClears": derived_clears,
++            "publishedAt": published_text,
++        })
++
++    cache_summary = dict(cache_info)
++    cache_summary["supersededByDurableCount"] = len(
++        superseded.get("future_injuries_cache", []))
++    cache_summary["supersededByDurableRows"] = superseded.get(
++        "future_injuries_cache", [])
++    archive_summary = dict(archive_info)
++    archive_summary["supersededByDurableCount"] = len(
++        superseded.get("archive_reports", []))
++    archive_summary["supersededByDurableRows"] = superseded.get(
++        "archive_reports", [])
++    selected_rows = []
++    for game_id, player_id in sorted(merged):
++        entry = merged[(game_id, player_id)]
++        if entry.get("liveOnly"):
++            source = "live_official_report"
++        elif entry.get("legacy"):
++            source = entry.get("legacySource") or "legacy_fallback"
++        else:
++            source = "durable_edition_ledger"
++        selected_rows.append({
++            "gameId": game_id, "playerId": player_id,
++            "status": entry.get("status"),
++            "rawStatus": entry.get("rawStatus"),
++            "source": source,
++            "legacy": bool(entry.get("legacy")),
++            "liveOnly": bool(entry.get("liveOnly")),
++            "durableSelection": bool(entry.get("durableSelection")),
++            "canonicalLiveView": bool(entry.get("canonicalLiveSelection")),
++            "editionId": entry.get("editionId"),
++            "clearingEditionId": entry.get("clearingEditionId"),
++            "statusSource": entry.get("statusSource"),
++            "statusPublishedAt": entry.get("statusPublishedAt"),
++            "observedAt": entry.get("observedAt"),
++            "selectedAvailability": entry.get("selectedAvailability"),
++            "team": entry.get("team"),
++            "teamAttribution": entry.get("teamAttribution"),
++            "teamAttributionProvenance": entry.get(
++                "teamAttributionProvenance"),
++            "cleared": bool(entry.get("cleared")),
++            "ambiguous": bool(entry.get("ambiguous")),
++            "provenance": entry.get("provenance"),
++        })
++    durable_rows = sum(
++        1 for row in selected_rows
++        if row["source"] == "durable_edition_ledger")
++    legacy_rows = sum(1 for row in selected_rows if row["legacy"])
++    live_only_rows = sum(1 for row in selected_rows if row["liveOnly"])
++    excluded_rows = []
++    excluded_rows.extend(durable_info.get("excludedRows") or [])
++    excluded_rows.extend(cache_summary.get("excludedRows") or [])
++    excluded_rows.extend(archive_summary.get("excludedRows") or [])
++    excluded_rows.extend(cache_summary.get("supersededByDurableRows") or [])
++    excluded_rows.extend(archive_summary.get("supersededByDurableRows") or [])
++    excluded_rows.extend(live_stats.get("excludedRows") or [])
++    selection = {
++        "policyVersion": INJURY_REFRESH_SELECTION_POLICY,
++        "cutoff": now.astimezone(timezone.utc).isoformat(),
++        "durableEdition": durable_info,
++        "legacyCache": cache_summary,
++        "archiveReports": archive_summary,
++        "liveOfficial": live_stats,
++        "selectedRows": len(selected_rows),
++        "durableSelectedRows": durable_rows,
++        "legacySelectedRows": legacy_rows,
++        "liveOnlySelectedRows": live_only_rows,
++        "selected": selected_rows,
++        "excludedRows": excluded_rows,
++        "exclusionsByReason": {
++            reason: sum(1 for row in excluded_rows
++                        if row.get("reason") == reason)
++            for reason in sorted({row.get("reason")
++                                  for row in excluded_rows
++                                  if row.get("reason")})
++        },
++    }
++    durable_backed = bool(
++        durable_rows > 0 and legacy_rows == 0 and live_only_rows == 0)
++    return merged, selection, durable_backed
++
++
+ @contextmanager
+ def _savepoint(db, name):
+     """Nest a transaction savepoint so a failed write leaves no partial rows."""
+@@ -1451,6 +2362,10 @@
+         row = index.get(f"{game}|{pid}")
+         if not row:
+             return False
++        if injury.get("ambiguous"):
++            if not row.get("ambiguous"):
++                return False
++            continue
+         live_status = str(injury.get("status") or "").strip().casefold()
+         if live_status == injury_report_history.CLEAR_STATUS:
+             if not row.get("cleared"):
+@@ -1561,7 +2476,8 @@
+ def _injury_history_diagnostics(db, outcome, *, now, source_fetch,
+                                 live_status_available, live_gating_applied,
+                                 live_report_applied, attempted, published_at=None,
+-                                live_map=None, match_live=False, note=None):
++                                live_map=None, match_live=False, note=None,
++                                selection=None, durable_backed=False):
+     """Build stored/returned source diagnostics for durable report history."""
+     outcome = dict(outcome or {})
+     disposition = outcome.get("disposition")
+@@ -1579,11 +2495,18 @@
+         outcome["canonicalEditionId"] = canonical_id
+     verified = bool(durable_stored
+                     and disposition in ("accepted", "duplicate", "conflict"))
++    durable_selection_verified = False
+     live_match_failed = False
+     if verified and match_live and live_map is not None:
+         if not _injury_live_matches_history(db, live_map, now):
+             verified = False
+             live_match_failed = True
++    elif (not verified and durable_backed and match_live
++          and live_map is not None and live_map
++          and disposition == "unavailable"):
++        if _injury_live_matches_history(db, live_map, now):
++            verified = True
++            durable_selection_verified = True
+     live_only = bool(live_status_available and not verified)
+     durable_id = (canonical_id if (durable_stored and canonical_id)
+                   else (latest["editionId"] if latest else None))
+@@ -1628,6 +2551,10 @@
+                                "durable edition was stored; live status is not "
+                                "verified historical evidence"),
+         }.get(disposition, "report history disposition unavailable")
++    if durable_selection_verified:
++        note = ("selected durable report-edition evidence matches strict "
++                "history; no new live report edition was stored by this "
++                "refresh")
+     if live_match_failed:
+         note = (note + "; live injury status includes rows that strict durable "
+                 "history does not independently verify")
+@@ -1642,6 +2569,7 @@
+         "liveGatingApplied": bool(live_gating_applied),
+         "liveReportApplied": bool(live_report_applied),
+         "historicalEvidenceVerified": bool(verified),
++        "durableBackedSelection": bool(durable_backed),
+         "liveOnly": live_only,
+         "durableEditions": summary.get("editionsKnown", 0),
+         "durableEditionsAvailableAtOrigin": summary.get(
+@@ -1651,6 +2579,9 @@
+         "fallbackAvailable": bool(latest),
+         "fallbackEditionId": fallback["editionId"],
+         "fallbackPublishedAt": fallback["publishedAt"],
++        "selectionPolicyVersion": (
++            (selection or {}).get("policyVersion")
++            if isinstance(selection, dict) else None),
+         "note": note,
+     }
+     outcome.update({
+@@ -1663,6 +2594,7 @@
+         "liveGatingApplied": bool(live_gating_applied),
+         "liveReportApplied": bool(live_report_applied),
+         "verifiedHistoricalEvidence": bool(verified),
++        "durableBackedSelection": bool(durable_backed),
+         "liveOnly": live_only,
+         "durableEditions": summary.get("editionsKnown", 0),
+         "durableEditionsAvailableAtOrigin": summary.get(
+@@ -1672,6 +2604,8 @@
+         "fallback": fallback,
+         "coverage": coverage,
+     })
++    if selection is not None:
++        outcome["selection"] = selection
+     return outcome
+ 
+ 
+@@ -1919,7 +2853,53 @@
+     lookup = {player: people[nba] for player, nba in by_sleeper.items() if nba in people}
+ 
+     saved = _get(db, "future_injuries") or []
+-    injuries = _latest_reports({(g, p): i for g, p, i in saved}, reports)
++    games_by_id = {}
++    for raw_game in parsed_schedule.get("games") or []:
++        game_id = str(raw_game.get("gameId") or raw_game.get("id") or "")
++        if game_id:
++            games_by_id[game_id] = {**games_by_id.get(game_id, {}), **raw_game}
++    for game in games:
++        game_id = str(game.get("id") or "")
++        if game_id:
++            games_by_id[game_id] = {**games_by_id.get(game_id, {}), **game}
++
++    cache_entries, malformed_cache = _legacy_cache_entries(saved)
++    cache_map, cache_info = _prepare_legacy_injury_rows(
++        cache_entries, source_label="future_injuries_cache", now=now,
++        games_by_id=games_by_id, team_ids=team_ids, people=people,
++        default_status_source="NBA_INJURY_REPORT",
++        malformed=malformed_cache)
++    archive_entries = []
++    malformed_archive = []
++    if isinstance(reports, dict):
++        for raw_key, injury in reports.items():
++            if (isinstance(raw_key, (list, tuple)) and len(raw_key) >= 2
++                    and isinstance(injury, dict)):
++                archive_entries.append(
++                    ((str(raw_key[0]), str(raw_key[1])), dict(injury)))
++            else:
++                malformed_archive.append({
++                    "source": "archive_reports",
++                    "reason": "malformed_archive_report_row",
++                    "detail": f"invalid archive report key/body {raw_key!r}"})
++    archive_map, archive_info = _prepare_legacy_injury_rows(
++        archive_entries, source_label="archive_reports", now=now,
++        games_by_id=games_by_id, team_ids=team_ids, people=people,
++        default_status_source="NBA_INJURY_REPORT_ARCHIVE",
++        malformed=malformed_archive)
++
++    def durable_layer():
++        return _resolve_durable_refresh_injuries(
++            db, now, games_by_id=games_by_id, team_ids=team_ids,
++            people=people)
++
++    durable_selected, durable_keys, durable_info = durable_layer()
++    injuries, selection_summary, durable_backed = _assemble_refresh_injuries(
++        now=now, durable_selected=durable_selected,
++        durable_keys=durable_keys, durable_info=durable_info,
++        cache_map=cache_map, cache_info=cache_info,
++        archive_map=archive_map, archive_info=archive_info,
++        games_by_id=games_by_id, team_ids=team_ids, people=people)
+     if pdf is not None or not offline:
+         try:
+             (report_time, official, submitted,
+@@ -1945,13 +2925,15 @@
+                 live_gating_applied=live_available,
+                 live_report_applied=False, attempted=False,
+                 live_map=injuries, match_live=True,
++                selection=selection_summary,
++                durable_backed=durable_backed,
+                 note=("official injury report fetch/parse failed; no new "
+-                      "report applied and fallback live status is not verified "
+-                      "historical evidence"))
++                      "report applied"))
+             source_status["injuries"] = _injury_source_entry(
+                 diagnostics,
+                 status=("archived" if reports else "unavailable"),
+-                error=str(error))
++                error=str(error), selection=selection_summary,
++                rows=len(injuries))
+         else:
+             if report_time > now:
+                 outcome = _injury_ingest_outcome(db, report_edition, now)
+@@ -1971,11 +2953,14 @@
+                     live_report_applied=False, attempted=True,
+                     published_at=report_time.isoformat(),
+                     live_map=injuries, match_live=True,
++                    selection=selection_summary,
++                    durable_backed=durable_backed,
+                     note=future_note)
+                 source_status["injuries"] = _injury_source_entry(
+                     diagnostics,
+                     status=("archived" if reports else "unavailable"),
+-                    error="Injury report is newer than the refresh cutoff")
++                    error="Injury report is newer than the refresh cutoff",
++                    selection=selection_summary, rows=len(injuries))
+             else:
+                 outcome = _injury_ingest_outcome(db, report_edition, now)
+                 outcome = _injury_outcome_identity(outcome, report_edition, now)
+@@ -1984,44 +2969,69 @@
+                 if disposition in ("accepted", "duplicate", "conflict"):
+                     canonical = _injury_canonical_live_view(
+                         db, outcome.get("canonicalEditionId"))
++                canonical_published = (canonical.get("publishedAt")
++                                       if canonical is not None else None)
+                 if canonical is not None:
+-                    official = canonical["official"]
+-                    submitted = canonical["submitted"]
++                    durable_selected, durable_keys, durable_info = durable_layer()
++                    injuries, selection_summary, durable_backed = (
++                        _assemble_refresh_injuries(
++                            now=now, durable_selected=durable_selected,
++                            durable_keys=durable_keys,
++                            durable_info=durable_info,
++                            cache_map=cache_map, cache_info=cache_info,
++                            archive_map=archive_map,
++                            archive_info=archive_info,
++                            games_by_id=games_by_id, team_ids=team_ids,
++                            people=people, canonical_view=canonical))
+                     if canonical.get("publishedAt"):
+                         try:
+-                            report_time = ts(canonical["publishedAt"])
++                            report_time = _injury_parse_time(
++                                canonical["publishedAt"],
++                                "canonical publication")
+                         except (TypeError, ValueError):
+                             pass
+                     live_report_applied = True
+                     live_gating_applied = True
++                    match_live = False
++                    rows_value = len(canonical["official"])
+                 elif disposition == "conflict":
+                     # Never apply rejected conflicting incoming content: the
+-                    # previously accepted edition remains live evidence until a
+-                    # genuine later verified report is accepted.
+-                    official = {}
+-                    submitted = set()
++                    # previously accepted durable/legacy selection remains.
+                     live_report_applied = False
+                     live_gating_applied = bool(injuries)
++                    match_live = True
++                    rows_value = 0
+                 else:
+-                    # A valid newly fetched official report may still gate the
+-                    # live forecast when durable persistence fails; diagnostics
+-                    # label it live-only and never claim history was stored.
++                    durable_selected, durable_keys, durable_info = durable_layer()
++                    report_dt = (report_time if isinstance(report_time, datetime)
++                                 else _injury_parse_time(
++                                     report_time, "report_time"))
++                    report_dt = report_dt.astimezone(timezone.utc)
++                    injuries, selection_summary, durable_backed = (
++                        _assemble_refresh_injuries(
++                            now=now, durable_selected=durable_selected,
++                            durable_keys=durable_keys,
++                            durable_info=durable_info,
++                            cache_map=cache_map, cache_info=cache_info,
++                            archive_map=archive_map,
++                            archive_info=archive_info,
++                            games_by_id=games_by_id, team_ids=team_ids,
++                            people=people, live_official=official,
++                            live_submitted=submitted,
++                            live_report_dt=report_dt,
++                            live_source=(report_edition.get("source")
++                                         if isinstance(report_edition, dict)
++                                         else "NBA_INJURY_REPORT"),
++                            live_provenance=(
++                                "live_only_official_report_persistence_failed")))
+                     live_report_applied = True
+                     live_gating_applied = True
++                    match_live = False
++                    rows_value = len(official)
+                 published_dt = (report_time if isinstance(report_time, datetime)
+-                                else ts(report_time))
+-                published_text = published_dt.isoformat()
+-                for (game, pid), old in list(injuries.items()):
+-                    team = old.get("team") or people.get(pid, {}).get("team")
+-                    if ((game, team) in submitted and (game, pid) not in official
+-                            and ts(old["statusPublishedAt"]) < published_dt):
+-                        # A confirmed newer submission without this player can
+-                        # clear a previous listing. Missing submissions cannot.
+-                        official[game, pid] = {
+-                            "status": "not_listed", "team": team,
+-                            "statusSource": "NBA_INJURY_REPORT",
+-                            "statusPublishedAt": published_text}
+-                injuries = _latest_reports(injuries, official)
++                                else _injury_parse_time(
++                                    report_time, "report_time"))
++                published_text = published_dt.astimezone(timezone.utc).isoformat()
+                 conflict_note = None
+                 if canonical is None and disposition == "conflict":
+                     conflict_note = (
+@@ -2033,17 +3043,15 @@
+                     live_status_available=True,
+                     live_gating_applied=live_gating_applied,
+                     live_report_applied=live_report_applied, attempted=True,
+-                    published_at=published_text, live_map=injuries,
+-                    match_live=bool(
+-                        canonical is None and disposition in
+-                        ("accepted", "duplicate", "conflict")),
++                    published_at=canonical_published or published_text,
++                    live_map=injuries, match_live=match_live,
++                    selection=selection_summary,
++                    durable_backed=durable_backed,
+                     note=conflict_note)
+-                canonical_published = (canonical.get("publishedAt")
+-                                       if canonical is not None else None)
+                 source_status["injuries"] = _injury_source_entry(
+                     diagnostics, status="ok",
+                     publishedAt=canonical_published or published_text,
+-                    rows=len(official))
++                    rows=rows_value, selection=selection_summary)
+     else:
+         archive_outcome = _injury_archive_outcome(archives)
+         if archive_outcome is not None:
+@@ -2084,30 +3092,37 @@
+                 if accepted_view is None:
+                     continue
+                 try:
+-                    accepted_dt = ts(accepted_view["publishedAt"])
++                    accepted_dt = _injury_parse_time(
++                        accepted_view["publishedAt"],
++                        "accepted edition publication")
+                 except (TypeError, ValueError):
+                     continue
+                 for key, item in list(injuries.items()):
+-                    if item.get("statusSource") != "NBA_INJURY_REPORT_ARCHIVE":
++                    if item.get("statusSource") not in (
++                            "NBA_INJURY_REPORT_ARCHIVE", "archive_reports"):
+                         continue
+                     raw_time = (item.get("statusPublishedAt")
+                                 or item.get("publishedAt"))
+                     try:
+                         same_instant = bool(
+-                            raw_time and ts(raw_time) == accepted_dt)
++                            raw_time and _injury_parse_time(
++                                raw_time, "legacy archive publication")
++                            == accepted_dt)
+                     except (TypeError, ValueError):
+                         same_instant = False
+                     if same_instant:
+                         injuries.pop(key, None)
+                 for key, accepted in accepted_view["official"].items():
++                    key = (str(key[0]), str(key[1]))
+                     existing = injuries.get(key)
+                     if existing is None:
+                         injuries[key] = accepted
+                         continue
+                     try:
+-                        existing_dt = ts(
++                        existing_dt = _injury_parse_time(
+                             existing.get("statusPublishedAt")
+-                            or existing.get("publishedAt"))
++                            or existing.get("publishedAt"),
++                            "existing publication")
+                     except (TypeError, ValueError):
+                         existing_dt = None
+                     if existing_dt is None or existing_dt <= accepted_dt:
+@@ -2119,9 +3134,11 @@
+             live_status_available=live_available,
+             live_gating_applied=live_available,
+             live_report_applied=False, attempted=attempted,
+-            live_map=injuries, match_live=True)
++            live_map=injuries, match_live=True,
++            selection=selection_summary, durable_backed=durable_backed)
+         source_status["injuries"] = _injury_source_entry(
+-            diagnostics, status=offline_status, rows=len(injuries))
++            diagnostics, status=offline_status, rows=len(injuries),
++            selection=selection_summary)
+ 
+     window = [g for g in games if g["week"] in set(forecast_weeks)]
+     future_games = [g for g in window if g["status"] == 1 and ts(g["tipoff"]) > now]
+@@ -2130,10 +3147,81 @@
+         future[g["home"]].append(g)
+         future[g["away"]].append(g)
+     future_ids = {g["id"] for g in future_games}
+-    injuries = {key: injury for key, injury in injuries.items()
+-                if key[0] in future_ids
+-                and injury.get("statusPublishedAt") is not None
+-                and ts(injury["statusPublishedAt"]) <= now}
++    final_injuries = {}
++    final_excluded = []
++    for key, injury in injuries.items():
++        if not isinstance(injury, dict):
++            final_excluded.append({
++                "gameId": key[0], "playerId": key[1],
++                "reason": "malformed_selected_injury_row"})
++            continue
++        if key[0] not in future_ids:
++            continue
++        try:
++            published_dt = _injury_parse_time(
++                injury.get("statusPublishedAt") or injury.get("publishedAt"),
++                "final injury publication")
++        except (TypeError, ValueError) as error:
++            final_excluded.append({
++                "gameId": key[0], "playerId": key[1],
++                "reason": "missing_or_malformed_final_publication_time",
++                "error": str(error)})
++            continue
++        if published_dt > now.astimezone(timezone.utc):
++            final_excluded.append({
++                "gameId": key[0], "playerId": key[1],
++                "reason": "final_publication_after_cutoff",
++                "value": published_dt.isoformat(),
++                "cutoff": now.astimezone(timezone.utc).isoformat()})
++            continue
++        try:
++            observed_dt = _injury_optional_time(
++                injury.get("observedAt"), "final injury observation")
++            selected_dt = _injury_optional_time(
++                injury.get("selectedAvailability"),
++                "final selected availability")
++        except (TypeError, ValueError) as error:
++            final_excluded.append({
++                "gameId": key[0], "playerId": key[1],
++                "reason": "missing_or_malformed_final_observation_time",
++                "error": str(error)})
++            continue
++        cutoff = now.astimezone(timezone.utc)
++        if observed_dt is not None and observed_dt > cutoff:
++            final_excluded.append({
++                "gameId": key[0], "playerId": key[1],
++                "reason": "final_observation_after_cutoff",
++                "value": observed_dt.isoformat(),
++                "cutoff": cutoff.isoformat()})
++            continue
++        if selected_dt is not None and selected_dt > cutoff:
++            final_excluded.append({
++                "gameId": key[0], "playerId": key[1],
++                "reason": "final_selected_availability_after_cutoff",
++                "value": selected_dt.isoformat(),
++                "cutoff": cutoff.isoformat()})
++            continue
++        final_injuries[key] = injury
++    if final_excluded:
++        selection_summary.setdefault(
++            "finalEligibilityExcludedRows", []).extend(final_excluded)
++        counts = selection_summary.setdefault("exclusionsByReason", {})
++        for row in final_excluded:
++            reason = row.get("reason") or "final_eligibility_excluded"
++            counts[reason] = counts.get(reason, 0) + 1
++    injuries = final_injuries
++    final_keys = set(injuries)
++    selection_summary["selected"] = [
++        row for row in selection_summary.get("selected") or []
++        if (row.get("gameId"), row.get("playerId")) in final_keys]
++    selection_summary["selectedRows"] = len(injuries)
++    selection_summary["durableSelectedRows"] = sum(
++        1 for row in selection_summary["selected"]
++        if row.get("source") == "durable_edition_ledger")
++    selection_summary["legacySelectedRows"] = sum(
++        1 for row in selection_summary["selected"] if row.get("legacy"))
++    selection_summary["liveOnlySelectedRows"] = sum(
++        1 for row in selection_summary["selected"] if row.get("liveOnly"))
+     _put(db, "future_injuries", [(g, p, i) for (g, p), i in injuries.items()])
+     try:
+         old = snapshot(db, league, roster)
+--- /dev/null
++++ b/fantasy_projections/test_d15_durable_injury_selection.py
+@@ -0,0 +1,1141 @@
++"""D15 durable injury edition selection and live/replay parity regression tests.
++
++Synthetic contract-only fixtures based on the frozen
++``RefreshEntrypointTest`` wiring.  Covers durable precedence over stale
++cached/archive status, confirmed clears and canonical ambiguity, malformed or
++future legacy publication/observation metadata, live-only persistence failure
++and clearing, and verified game-side/player-team attribution.
++"""
++from __future__ import annotations
++
++import hashlib
++import unittest
++from contextlib import ExitStack
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++from . import calibration
++from . import injury_report_history as history
++from . import replay_origin
++from . import service
++from . import sources
++from . import test_injury_report_history as _injury_history_tests
++
++GAME_ID = "0022600902"
++PLAYER_ID = "12345"
++TARGET_DATE = "2026-12-11"
++GAME = {
++    "id": GAME_ID, "gameId": GAME_ID, "week": 8, "date": TARGET_DATE,
++    "home": "DEN", "away": "LAL", "tipoff": "2026-12-11T00:30:00+00:00",
++    "weekAssignmentSource": "test", "weekAssignmentVerified": False,
++}
++DEN_TEAM_ID = "1610612743"
++LAL_TEAM_ID = "1610612747"
++
++
++def _archive_states():
++    return [{
++        "status": "ok", "season": "2027",
++        "injuryHistory": {
++            "status": "ok", "editions": 0, "ingested": 0,
++            "duplicates": 0, "conflicts": 0,
++            "dispositions": {}, "editionIds": [],
++        },
++    }]
++
++
++class D15DurableInjurySelectionTest(unittest.TestCase):
++    _make_row = staticmethod(
++        _injury_history_tests.RefreshEntrypointTest._make_row)
++    _seed_refresh_fixture = (
++        _injury_history_tests.RefreshEntrypointTest._seed_refresh_fixture)
++    _layout = _injury_history_tests.RefreshEntrypointTest._layout
++    _layout_variant = (
++        _injury_history_tests.RefreshEntrypointTest._layout_variant)
++
++    # -- fixture helpers ---------------------------------------------------
++
++    def _refresh_custom(self, db, fixture, now_text, *, offline=True,
++                        layout=None, pdf_path=None, archive=None,
++                        ingest_side_effect=None, latest_error=None,
++                        latest_result=None):
++        fitted = {
++            "through": fixture["coverage"], "modelVersion": service.VERSION,
++            "matchupEnabled": False, "historicalWeight": 0.0, "cdf": None,
++            "countStats": [], "boxScoreCountStats": [],
++        }
++        patches = [
++            mock.patch.object(
++                sources, "league_inputs",
++                return_value=(fixture["settings"], fixture["rosters"],
++                              fixture["directory"], "owner1")),
++            mock.patch.object(
++                sources, "player_directory",
++                return_value={"12345": "Test Player"}),
++            mock.patch.object(
++                sources, "build_identity",
++                return_value=(fixture["people"], fixture["bySleeper"])),
++            mock.patch.object(
++                calibration, "fit_release",
++                mock.Mock(return_value=fitted)),
++        ]
++        if layout is not None:
++            completed = mock.Mock(stdout=layout.encode("utf-8"))
++            patches.append(mock.patch.object(
++                sources.subprocess, "run", return_value=completed))
++        if latest_error is not None:
++            patches.append(mock.patch.object(
++                sources, "latest_injuries", side_effect=latest_error))
++        elif latest_result is not None:
++            patches.append(mock.patch.object(
++                sources, "latest_injuries", return_value=latest_result))
++        if offline:
++            if archive is not None:
++                patches.append(mock.patch.object(
++                    service, "_import_archive", return_value=archive))
++        else:
++            patches.append(mock.patch.object(
++                sources, "http_json",
++                side_effect=OSError("synthetic offline schedule")))
++            patches.append(mock.patch.object(
++                service, "_import_archive",
++                return_value=archive or ({}, [])))
++            patches.append(mock.patch.object(
++                service, "_catch_up_finals",
++                return_value={"status": "not_needed"}))
++        if ingest_side_effect is not None:
++            patches.append(mock.patch.object(
++                history, "ingest_edition", side_effect=ingest_side_effect))
++        with ExitStack() as stack:
++            for patch in patches:
++                stack.enter_context(patch)
++            return service._refresh(
++                db, "L", "tester", offline=offline, archive_dir=None,
++                pdf=(str(pdf_path) if pdf_path is not None else None),
++                roster="7", now=service.ts(now_text), retention_days=None)
++
++    def _ingest_edition(self, db, published, status, *, observed=None,
++                        team="DEN", slots=None, source="NBA_INJURY_REPORT",
++                        on_conflict="raise"):
++        edition = _injury_history_tests.make_edition(
++            published, observed=observed or published,
++            game_id=GAME_ID, date=TARGET_DATE, home="DEN", away="LAL",
++            matchup="LAL@DEN", home_name="Denver Nuggets",
++            away_name="Los Angeles Lakers",
++            tipoff="2026-12-11T00:30:00Z",
++            statuses=([(GAME_ID, PLAYER_ID, status, team)]
++                      if status is not None else []),
++            slots=(slots if slots is not None
++                   else {"DEN": "submitted", "LAL": "submitted"}),
++            source=source)
++        return history.ingest_edition(
++            db, edition, source=source,
++            observed_at=observed or published,
++            recorded_at=observed or published, on_conflict=on_conflict)
++
++    def _seed_durable_out(self, db, *, published="2026-12-10T18:00:00+00:00",
++                          observed="2026-12-10T18:05:00+00:00"):
++        return self._ingest_edition(
++            db, published, "Out", observed=observed)
++
++    @staticmethod
++    def _cache_rows(db, rows):
++        service._put(db, "future_injuries", [
++            [game, player, payload] for game, player, payload in rows])
++        db.commit()
++
++    @staticmethod
++    def _cache_out(game=GAME_ID, player=PLAYER_ID, team="DEN",
++                   published="2026-12-10T17:00:00+00:00", status="Out",
++                   **extra):
++        payload = {
++            "status": status, "statusSource": "NBA_INJURY_REPORT",
++            "statusPublishedAt": published,
++        }
++        if team is not None:
++            payload["team"] = team
++        payload.update(extra)
++        return (game, player, payload)
++
++    def _forecast(self, db, issued, player_id=PLAYER_ID):
++        row = db.execute(
++            "SELECT body FROM snapshots WHERE league='L' AND roster='7' "
++            "AND issued=?", (issued,)).fetchone()
++        self.assertIsNotNone(row, f"missing snapshot at {issued}")
++        snapshot = service.unpack(row[0])
++        forecasts = snapshot["forecasts"].get(player_id) or []
++        self.assertTrue(forecasts)
++        return forecasts[0], snapshot
++
++    def _source(self, snapshot):
++        return snapshot["sources"]["injuries"]
++
++    def _archived_reports(self, payload):
++        return {(GAME_ID, PLAYER_ID): payload}, _archive_states()
++
++    def _strict_replay_forecast(self, db, fixture, origin):
++        weights = {key: float(value)
++                   for key, value in fixture["settings"][
++                       "scoring_settings"].items()}
++        index = replay_origin.EvidenceIndex(db)
++        evidence = index.evidence(
++            origin, target_date=TARGET_DATE, policy="strict",
++            include_team=True, include_role_events=True,
++            include_injuries=True, scoring_weights=weights,
++            scoring_provenance="sleeper_league_inputs_at_refresh",
++            model_version=service.VERSION, calibration_mode="none",
++            include_schedule=True, league="L", season="2026")
++        result = replay_origin.production_forecast(
++            evidence, player_id=PLAYER_ID, game=GAME, team="DEN",
++            opponent="LAL", target_date=TARGET_DATE, n=16, seed=1,
++            include_calibration=False)
++        return evidence, result
++
++    # -- D15 core precedence ----------------------------------------------
++
++    def test_offline_refresh_prefers_durable_out_over_stale_cache_and_parity(self):
++        with TemporaryDirectory(prefix="d15-precedence-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                edition = self._seed_durable_out(db)
++                edition_id = edition["canonicalEditionId"]
++                self._cache_rows(db, [self._cache_out(
++                    published="2026-12-10T17:00:00+00:00")])
++                response = self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["status"], "Out")
++                self.assertEqual(forecast["availability"]["editionId"],
++                                 edition_id)
++                source = self._source(snapshot)
++                self.assertEqual(source["status"], "saved")
++                self.assertTrue(source["historicalEvidenceVerified"])
++                self.assertFalse(source["history"]["liveOnly"])
++                selection = source["selection"]
++                self.assertEqual(selection["policyVersion"],
++                                 service.INJURY_REFRESH_SELECTION_POLICY)
++                self.assertEqual(selection["durableSelectedRows"], 1)
++                self.assertEqual(selection["legacySelectedRows"], 0)
++                self.assertEqual(
++                    selection["legacyCache"]["supersededByDurableCount"], 1)
++                self.assertEqual(
++                    selection["selected"][0]["source"],
++                    "durable_edition_ledger")
++                self.assertEqual(selection["selected"][0]["editionId"],
++                                 edition_id)
++                # Roster and individual lookup expose the same selected game.
++                roster = service.roster_view(snapshot)
++                roster_row = next(
++                    row for row in roster["players"]
++                    if row.get("playerId") == PLAYER_ID)
++                lookup = service.player_view(snapshot, PLAYER_ID)
++                self.assertEqual(
++                    roster_row["games"][0]["availability"]["status"], "Out")
++                self.assertEqual(
++                    lookup["games"][0]["availability"],
++                    roster_row["games"][0]["availability"])
++                self.assertEqual(
++                    lookup["games"][0]["availability"]["editionId"],
++                    edition_id)
++                # Strict replay at the same origin resolves the same edition.
++                status = history.status_as_of(
++                    db, "2026-12-10T19:00:00+00:00")[
++                        "statusIndex"][f"{GAME_ID}|{PLAYER_ID}"]
++                self.assertEqual(status["status"], "out")
++                self.assertEqual(status["editionId"], edition_id)
++                replay_map, _ = history.replay_injuries_at(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(
++                    replay_map[(GAME_ID, PLAYER_ID)]["status"], "out")
++                self.assertEqual(
++                    replay_map[(GAME_ID, PLAYER_ID)]["editionId"],
++                    edition_id)
++                evidence, replay_forecast = self._strict_replay_forecast(
++                    db, fixture, "2026-12-10T19:00:00+00:00")
++                replay_injury = evidence["injuries"][(GAME_ID, PLAYER_ID)]
++                self.assertEqual(replay_injury["status"], "out")
++                self.assertEqual(replay_injury["editionId"], edition_id)
++                self.assertEqual(replay_forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(
++                    replay_forecast["availability"]["status"].casefold(),
++                    forecast["availability"]["status"].casefold())
++            finally:
++                db.close()
++
++    def test_failed_online_report_fetch_uses_durable_edition_over_stale_cache(self):
++        with TemporaryDirectory(prefix="d15-onlinefail-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                edition = self._seed_durable_out(db)
++                self._cache_rows(db, [self._cache_out(
++                    published="2026-12-10T17:00:00+00:00")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=False,
++                    latest_error=OSError("report fetch failed"))
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["status"], "Out")
++                self.assertEqual(
++                    forecast["availability"]["editionId"],
++                    edition["canonicalEditionId"])
++                source = self._source(snapshot)
++                self.assertEqual(source["historyDisposition"], "unavailable")
++                self.assertEqual(source["historyFailureClass"],
++                                 "source_fetch_or_parse_failed")
++                self.assertTrue(source["historicalEvidenceVerified"])
++                self.assertFalse(source["history"]["liveOnly"])
++                self.assertIn("selected durable", source["history"]["coverage"]
++                              ["note"])
++                selection = source["selection"]
++                self.assertEqual(selection["durableSelectedRows"], 1)
++                self.assertEqual(
++                    selection["legacyCache"]["supersededByDurableCount"], 1)
++                self.assertEqual(
++                    selection["durableEdition"]["rowsSelected"], 1)
++            finally:
++                db.close()
++
++    def test_durable_confirmed_clear_supersedes_legacy_cache(self):
++        with TemporaryDirectory(prefix="d15-clear-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                out = self._seed_durable_out(db)
++                clear = self._ingest_edition(
++                    db, "2026-12-10T21:00:00+00:00", None,
++                    observed="2026-12-10T22:00:00+00:00",
++                    slots={"DEN": "submitted", "LAL": "submitted"})
++                clear_id = clear["canonicalEditionId"]
++                self.assertEqual(history._count(db, "injury_report_clears"), 1)
++                # Legacy cached Out is newer than the durable clear
++                # publication but cannot replace a confirmed durable clear.
++                self._cache_rows(db, [self._cache_out(
++                    published="2026-12-10T22:15:00+00:00")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T22:30:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T22:30:00+00:00")
++                self.assertEqual(forecast["forecastBasis"], "assumes_playing")
++                self.assertEqual(forecast["availability"]["status"],
++                                 "not_listed")
++                self.assertTrue(forecast["availability"]["cleared"])
++                self.assertEqual(forecast["availability"]["clearingEditionId"],
++                                 clear_id)
++                source = self._source(snapshot)
++                self.assertEqual(source["selection"]["durableSelectedRows"], 1)
++                self.assertEqual(
++                    source["selection"]["legacyCache"][
++                        "supersededByDurableCount"], 1)
++                current = history.status_as_of(
++                    db, "2026-12-10T22:30:00+00:00")[
++                        "statusIndex"][f"{GAME_ID}|{PLAYER_ID}"]
++                self.assertTrue(current["cleared"])
++                self.assertEqual(current["clearingEditionId"], clear_id)
++                historic = history.status_as_of(
++                    db, "2026-12-10T19:00:00+00:00")[
++                        "statusIndex"][f"{GAME_ID}|{PLAYER_ID}"]
++                self.assertEqual(historic["status"], "out")
++                self.assertEqual(historic["editionId"],
++                                 out["canonicalEditionId"])
++            finally:
++                db.close()
++
++    def test_durable_ambiguity_not_replaced_by_legacy_cache(self):
++        with TemporaryDirectory(prefix="d15-ambiguity-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                a = _injury_history_tests.make_edition(
++                    "2026-12-10T18:00:00+00:00",
++                    observed="2026-12-10T18:00:10+00:00",
++                    game_id=GAME_ID, date=TARGET_DATE, home="DEN",
++                    away="LAL", matchup="LAL@DEN",
++                    home_name="Denver Nuggets",
++                    away_name="Los Angeles Lakers",
++                    tipoff="2026-12-11T00:30:00Z",
++                    statuses=[(GAME_ID, PLAYER_ID, "Out", "DEN")],
++                    source="A")
++                b = _injury_history_tests.make_edition(
++                    "2026-12-10T18:00:00+00:00",
++                    observed="2026-12-10T18:00:20+00:00",
++                    game_id=GAME_ID, date=TARGET_DATE, home="DEN",
++                    away="LAL", matchup="LAL@DEN",
++                    home_name="Denver Nuggets",
++                    away_name="Los Angeles Lakers",
++                    tipoff="2026-12-11T00:30:00Z",
++                    statuses=[(GAME_ID, PLAYER_ID, "Questionable", "DEN")],
++                    source="B")
++                history.ingest_edition(
++                    db, a, source="A",
++                    observed_at="2026-12-10T18:00:10+00:00",
++                    recorded_at="2026-12-10T18:00:10+00:00")
++                history.ingest_edition(
++                    db, b, source="B",
++                    observed_at="2026-12-10T18:00:20+00:00",
++                    recorded_at="2026-12-10T18:00:20+00:00",
++                    on_conflict="record_and_append")
++                self._cache_rows(db, [self._cache_out(
++                    published="2026-12-10T17:00:00+00:00")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T18:30:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T18:30:00+00:00")
++                self.assertEqual(forecast["forecastBasis"], "assumes_playing")
++                self.assertEqual(forecast["availability"]["status"], "unknown")
++                self.assertTrue(forecast["availability"]["ambiguous"])
++                self.assertEqual(
++                    len(forecast["availability"]["ambiguousStatuses"]), 2)
++                source = self._source(snapshot)
++                self.assertEqual(source["selection"]["durableSelectedRows"], 1)
++                self.assertEqual(
++                    source["selection"]["legacyCache"][
++                        "supersededByDurableCount"], 1)
++                self.assertTrue(source["historicalEvidenceVerified"])
++                self.assertFalse(source["history"]["liveOnly"])
++                resolved = history.status_as_of(
++                    db, "2026-12-10T18:30:00+00:00")[
++                        "statusIndex"][f"{GAME_ID}|{PLAYER_ID}"]
++                self.assertTrue(resolved["ambiguous"])
++                self.assertIsNone(resolved["status"])
++            finally:
++                db.close()
++
++    def test_unobserved_and_future_durable_editions_not_selected(self):
++        for label, published, observed, now_text, expected_excluded in (
++                ("unobserved", "2026-12-10T18:00:00+00:00",
++                 "2026-12-10T20:00:00+00:00",
++                 "2026-12-10T19:00:00+00:00", "excludedObservedAfterOrigin"),
++                ("future", "2026-12-10T20:00:00+00:00",
++                 "2026-12-10T20:00:00+00:00",
++                 "2026-12-10T19:00:00+00:00", "excludedFuturePublished")):
++            with self.subTest(label=label):
++                with TemporaryDirectory(prefix=f"d15-{label}-") as tmp:
++                    db = service.connect(Path(tmp) / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        self._ingest_edition(
++                            db, published, "Out", observed=observed)
++                        self._refresh_custom(
++                            db, fixture, now_text, offline=True,
++                            layout=self._layout(), pdf_path=None)
++                        forecast, snapshot = self._forecast(db, now_text)
++                        self.assertEqual(forecast["forecastBasis"],
++                                         "assumes_playing")
++                        self.assertEqual(forecast["availability"]["status"],
++                                         "unknown")
++                        source = self._source(snapshot)
++                        self.assertEqual(
++                            source["selection"]["durableSelectedRows"], 0)
++                        self.assertEqual(
++                            source["selection"]["durableEdition"]
++                            ["rowsSelected"], 0)
++                        resolved = history.status_as_of(db, now_text)
++                        self.assertEqual(
++                            resolved["provenance"][expected_excluded], 1)
++                    finally:
++                        db.close()
++
++    def test_missing_team_submission_never_clears_durable_out(self):
++        for slot_status in ("missing", "submitted"):
++            with self.subTest(slot_status=slot_status):
++                with TemporaryDirectory(
++                        prefix=f"d15-submit-{slot_status}-") as tmp:
++                    db = service.connect(Path(tmp) / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        self._seed_durable_out(db)
++                        self._ingest_edition(
++                            db, "2026-12-10T21:00:00+00:00", None,
++                            observed="2026-12-10T22:00:00+00:00",
++                            slots={"DEN": slot_status, "LAL": "submitted"})
++                        self._refresh_custom(
++                            db, fixture, "2026-12-10T22:30:00+00:00",
++                            offline=True, layout=self._layout(), pdf_path=None)
++                        forecast, snapshot = self._forecast(
++                            db, "2026-12-10T22:30:00+00:00")
++                        resolved = history.status_as_of(
++                            db, "2026-12-10T22:30:00+00:00")[
++                                "statusIndex"][f"{GAME_ID}|{PLAYER_ID}"]
++                        if slot_status == "submitted":
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "assumes_playing")
++                            self.assertEqual(
++                                forecast["availability"]["status"],
++                                "not_listed")
++                            self.assertTrue(resolved["cleared"])
++                        else:
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "official_status_zero")
++                            self.assertEqual(
++                                forecast["availability"]["status"], "Out")
++                            self.assertFalse(resolved["cleared"])
++                            self.assertEqual(resolved["status"], "out")
++                        self.assertEqual(
++                            self._source(snapshot)["selection"]
++                            ["durableSelectedRows"], 1)
++                    finally:
++                        db.close()
++
++    # -- legacy metadata validation / selection ---------------------------
++
++    def test_malformed_cached_row_does_not_abort_and_preserves_prior_snapshot(self):
++        with TemporaryDirectory(prefix="d15-malformed-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T18:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                before = db.execute(
++                    "SELECT issued, body FROM snapshots ORDER BY issued"
++                ).fetchall()
++                self.assertEqual(len(before), 1)
++                prior_sha = hashlib.sha256(before[0][1]).hexdigest()
++                self._cache_rows(db, [self._cache_out(
++                    published="garbled")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                after = db.execute(
++                    "SELECT issued, body FROM snapshots ORDER BY issued"
++                ).fetchall()
++                self.assertEqual(len(after), 2)
++                self.assertEqual(after[0][0], before[0][0])
++                self.assertEqual(
++                    hashlib.sha256(after[0][1]).hexdigest(), prior_sha)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"], "assumes_playing")
++                self.assertEqual(forecast["availability"]["status"], "unknown")
++                source = self._source(snapshot)
++                self.assertEqual(source["historyDisposition"], "unavailable")
++                excluded = source["selection"]["legacyCache"]["excludedRows"]
++                self.assertEqual(len(excluded), 1)
++                self.assertEqual(excluded[0]["reason"],
++                                 "malformed_publication_time")
++                self.assertEqual(excluded[0]["field"], "statusPublishedAt")
++                self.assertEqual(excluded[0]["value"], "garbled")
++                self.assertEqual(
++                    source["selection"]["exclusionsByReason"][
++                        "malformed_publication_time"], 1)
++            finally:
++                db.close()
++
++    def test_legacy_time_metadata_variants_with_and_without_competing_report(self):
++        variants = {
++            "missing": ({}, "missing_publication_time", "unknown"),
++            "null": ({"statusPublishedAt": None},
++                     "missing_publication_time", "unknown"),
++            "malformed": ({"statusPublishedAt": "garbled"},
++                          "malformed_publication_time", "unknown"),
++            "naive": ({"statusPublishedAt": "2026-12-10T18:00:00"},
++                      "malformed_publication_time", "unknown"),
++            "future": ({"statusPublishedAt": "2026-12-10T20:00:00+00:00"},
++                       "future_publication", "unknown"),
++            "valid_utc": (
++                {"statusPublishedAt": "2026-12-10T18:00:00+00:00"},
++                None, "Out"),
++            "valid_offset": (
++                {"statusPublishedAt": "2026-12-10T13:00:00-05:00"},
++                None, "Out"),
++        }
++        for label, (time_fields, expected_reason, expected_status) in (
++                variants.items()):
++            for competing in (False, True):
++                with self.subTest(label=label, competing=competing):
++                    with TemporaryDirectory(prefix="d15-meta-") as tmp:
++                        db = service.connect(Path(tmp) / "d15.sqlite3")
++                        try:
++                            fixture = self._seed_refresh_fixture(db)
++                            row = {
++                                "status": "Out", "team": "DEN",
++                                "statusSource": "NBA_INJURY_REPORT",
++                            }
++                            row.update(time_fields)
++                            self._cache_rows(db, [(GAME_ID, PLAYER_ID, row)])
++                            archive = None
++                            if competing:
++                                archive = self._archived_reports({
++                                    "status": "Available", "team": "DEN",
++                                    "statusSource":
++                                        "NBA_INJURY_REPORT_ARCHIVE",
++                                    "statusPublishedAt":
++                                        "2026-12-10T18:00:00+00:00"})
++                            self._refresh_custom(
++                                db, fixture, "2026-12-10T19:00:00+00:00",
++                                offline=True, layout=self._layout(),
++                                pdf_path=None, archive=archive)
++                            forecast, snapshot = self._forecast(
++                                db, "2026-12-10T19:00:00+00:00")
++                            source = self._source(snapshot)
++                            cache_sel = source["selection"]["legacyCache"]
++                            if expected_reason is None:
++                                self.assertEqual(cache_sel["rowsExcluded"], 0)
++                                if competing:
++                                    # Archive legacy competing row is selected
++                                    # and gates as Available (non-zero).
++                                    self.assertEqual(
++                                        forecast["forecastBasis"],
++                                        "assumes_playing")
++                                    self.assertEqual(
++                                        forecast["availability"]["status"],
++                                        "Available")
++                                else:
++                                    self.assertEqual(
++                                        forecast["forecastBasis"],
++                                        "official_status_zero")
++                                    self.assertEqual(
++                                        forecast["availability"]["status"],
++                                        "Out")
++                            else:
++                                self.assertEqual(cache_sel["rowsExcluded"], 1)
++                                self.assertEqual(
++                                    cache_sel["excludedRows"][0]["reason"],
++                                    expected_reason)
++                                if competing:
++                                    self.assertEqual(
++                                        forecast["forecastBasis"],
++                                        "assumes_playing")
++                                    self.assertEqual(
++                                        forecast["availability"]["status"],
++                                        "Available")
++                                    self.assertEqual(
++                                        source["selection"]["legacySelectedRows"],
++                                        1)
++                                else:
++                                    self.assertEqual(
++                                        forecast["forecastBasis"],
++                                        "assumes_playing")
++                                    self.assertEqual(
++                                        forecast["availability"]["status"],
++                                        "unknown")
++                        finally:
++                            db.close()
++
++    def test_future_cache_excluded_before_selection_keeps_eligible_out(self):
++        # Durable Out 18:00 with cached future Available 20:00.
++        with TemporaryDirectory(prefix="d15-future-durable-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                edition = self._seed_durable_out(
++                    db, observed="2026-12-10T18:00:10+00:00")
++                self._cache_rows(db, [self._cache_out(
++                    status="Available",
++                    published="2026-12-10T20:00:00+00:00")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["status"], "Out")
++                self.assertEqual(forecast["availability"]["editionId"],
++                                 edition["canonicalEditionId"])
++                source = self._source(snapshot)
++                self.assertEqual(
++                    source["selection"]["legacyCache"]["excludedRows"][0]
++                    ["reason"], "future_publication")
++                self.assertEqual(
++                    source["selection"]["durableSelectedRows"], 1)
++            finally:
++                db.close()
++        # Archive legacy Out 18:00 with cached future Available 20:00.
++        with TemporaryDirectory(prefix="d15-future-archive-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                self._cache_rows(db, [self._cache_out(
++                    status="Available",
++                    published="2026-12-10T20:00:00+00:00")])
++                archive = self._archived_reports({
++                    "status": "Out", "team": "DEN",
++                    "statusSource": "NBA_INJURY_REPORT_ARCHIVE",
++                    "statusPublishedAt": "2026-12-10T18:00:00+00:00"})
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None, archive=archive)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["status"], "Out")
++                self.assertEqual(forecast["availability"]["legacySource"],
++                                 "archive_reports")
++                source = self._source(snapshot)
++                self.assertEqual(
++                    source["selection"]["legacyCache"]["excludedRows"][0]
++                    ["reason"], "future_publication")
++                self.assertEqual(source["selection"]["legacySelectedRows"], 1)
++            finally:
++                db.close()
++
++    # -- live-only persistence failure and clearing -----------------------
++
++    def test_live_only_official_out_with_failed_persistence_and_future_cache(self):
++        for failed in (True, False):
++            with self.subTest(failed=failed):
++                with TemporaryDirectory(prefix="d15-liveonly-") as tmp:
++                    tmp_path = Path(tmp)
++                    pdf_path = tmp_path / "fake-report.pdf"
++                    pdf_path.write_bytes(b"%PDF-1.4 fake report bytes")
++                    db = service.connect(tmp_path / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        self._cache_rows(db, [self._cache_out(
++                            status="Available",
++                            published="2026-12-10T20:00:00+00:00")])
++                        side_effect = (
++                            RuntimeError("transient persistence failure")
++                            if failed else None)
++                        response = self._refresh_custom(
++                            db, fixture, "2026-12-10T19:00:00+00:00",
++                            offline=True, layout=self._layout(),
++                            pdf_path=pdf_path,
++                            ingest_side_effect=side_effect)
++                        forecast, snapshot = self._forecast(
++                            db, "2026-12-10T19:00:00+00:00")
++                        self.assertEqual(forecast["forecastBasis"],
++                                         "official_status_zero")
++                        self.assertEqual(forecast["availability"]["status"],
++                                         "Out")
++                        availability = forecast["availability"]
++                        self.assertEqual(availability["statusPublishedAt"],
++                                         "2026-12-10T18:00:00+00:00")
++                        self.assertEqual(availability["observedAt"],
++                                         "2026-12-10T19:00:00+00:00")
++                        self.assertLessEqual(
++                            service.ts(availability["selectedAvailability"]),
++                            service.ts("2026-12-10T19:00:00+00:00"))
++                        source = self._source(snapshot)
++                        selection = source["selection"]
++                        self.assertEqual(
++                            selection["legacyCache"]["excludedRows"][0]
++                            ["reason"], "future_publication")
++                        if failed:
++                            self.assertEqual(
++                                source["historyDisposition"],
++                                "transient_failure")
++                            self.assertEqual(source["historyFailureClass"],
++                                             "persistence_failure")
++                            self.assertFalse(
++                                source["historicalEvidenceVerified"])
++                            self.assertTrue(source["history"]["liveOnly"])
++                            self.assertTrue(availability["liveOnly"])
++                            self.assertEqual(
++                                availability["provenance"],
++                                "live_only_official_report_persistence_failed")
++                            self.assertEqual(
++                                selection["liveOfficial"]["rowsApplied"], 1)
++                            self.assertTrue(selection["liveOfficial"]["liveOnly"])
++                            self.assertEqual(
++                                selection["liveOnlySelectedRows"], 1)
++                            self.assertEqual(history._count(
++                                db, "injury_report_editions"), 0)
++                            strict = history.status_as_of(
++                                db, "2026-12-10T19:00:00+00:00")
++                            self.assertEqual(strict["statuses"], [])
++                        else:
++                            self.assertEqual(
++                                source["historyDisposition"], "accepted")
++                            self.assertTrue(
++                                source["historicalEvidenceVerified"])
++                            self.assertFalse(source["history"]["liveOnly"])
++                            self.assertEqual(
++                                selection["durableSelectedRows"], 1)
++                            self.assertEqual(history._count(
++                                db, "injury_report_editions"), 1)
++                    finally:
++                        db.close()
++
++    def test_live_only_clearing_with_future_cached_out_matches_control(self):
++        results = {}
++        for cache_future in (True, False):
++            with self.subTest(cache_future=cache_future):
++                with TemporaryDirectory(prefix="d15-liveclear-") as tmp:
++                    tmp_path = Path(tmp)
++                    pdf_path = tmp_path / "fake-report.pdf"
++                    pdf_path.write_bytes(b"%PDF-1.4 fake report bytes")
++                    db = service.connect(tmp_path / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        out = self._seed_durable_out(db)
++                        old_id = out["canonicalEditionId"]
++                        if cache_future:
++                            self._cache_rows(db, [self._cache_out(
++                                published="2026-12-10T21:00:00+00:00")])
++                        layout = self._layout_variant(
++                            title="12/10/26 02:00 PM",
++                            denver="no_injuries")
++
++                        def fail_ingest(*args, **kwargs):
++                            raise RuntimeError(
++                                "transient persistence failure")
++
++                        self._refresh_custom(
++                            db, fixture, "2026-12-10T20:00:00+00:00",
++                            offline=True, layout=layout,
++                            pdf_path=pdf_path,
++                            ingest_side_effect=fail_ingest)
++                        forecast, snapshot = self._forecast(
++                            db, "2026-12-10T20:00:00+00:00")
++                        self.assertEqual(forecast["forecastBasis"],
++                                         "assumes_playing")
++                        availability = forecast["availability"]
++                        self.assertEqual(availability["status"], "not_listed")
++                        self.assertTrue(availability["cleared"])
++                        self.assertTrue(availability["derived"])
++                        self.assertTrue(availability["liveOnly"])
++                        self.assertEqual(
++                            availability["provenance"],
++                            "live_only_derived_clear_newer_confirmed_team_submission")
++                        self.assertEqual(availability["statusPublishedAt"],
++                                         "2026-12-10T19:00:00+00:00")
++                        self.assertEqual(availability["observedAt"],
++                                         "2026-12-10T20:00:00+00:00")
++                        source = self._source(snapshot)
++                        self.assertEqual(source["historyDisposition"],
++                                         "transient_failure")
++                        self.assertFalse(
++                            source["historicalEvidenceVerified"])
++                        self.assertTrue(source["history"]["liveOnly"])
++                        selection = source["selection"]
++                        self.assertEqual(
++                            selection["liveOfficial"]["derivedClears"], 1)
++                        self.assertEqual(selection["liveOnlySelectedRows"], 1)
++                        if cache_future:
++                            self.assertEqual(
++                                selection["legacyCache"]["excludedRows"][0]
++                                ["reason"], "future_publication")
++                        # Durable historical record remains the old 18:00 Out.
++                        current = history.status_as_of(
++                            db, "2026-12-10T20:00:00+00:00")[
++                                "statusIndex"][f"{GAME_ID}|{PLAYER_ID}"]
++                        self.assertEqual(current["status"], "out")
++                        self.assertEqual(current["editionId"], old_id)
++                        self.assertFalse(current["cleared"])
++                        replay_map, _ = history.replay_injuries_at(
++                            db, "2026-12-10T20:00:00+00:00")
++                        self.assertEqual(
++                            replay_map[(GAME_ID, PLAYER_ID)]["status"], "out")
++                        self.assertEqual(
++                            replay_map[(GAME_ID, PLAYER_ID)]["editionId"],
++                            old_id)
++                        cache = {
++                            (g, p): item for g, p, item in
++                            history._get_input_value(db, "future_injuries")}
++                        self.assertEqual(
++                            cache[(GAME_ID, PLAYER_ID)]["status"],
++                            "not_listed")
++                        results[cache_future] = forecast["forecastBasis"]
++                    finally:
++                        db.close()
++        self.assertEqual(results[True], results[False])
++
++    def test_cached_observation_and_selected_availability_cutoffs(self):
++        cases = (
++            ("observed_future", {
++                "statusPublishedAt": "2026-12-10T18:00:00+00:00",
++                "observedAt": "2026-12-10T20:00:00+00:00"},
++             "observed_after_cutoff", "assumes_playing"),
++            ("selected_future", {
++                "statusPublishedAt": "2026-12-10T18:00:00+00:00",
++                "selectedAvailability": "2026-12-10T20:00:00+00:00"},
++             "selected_availability_after_cutoff", "assumes_playing"),
++            ("observed_valid", {
++                "statusPublishedAt": "2026-12-10T18:00:00+00:00",
++                "observedAt": "2026-12-10T18:30:00+00:00"},
++             None, "official_status_zero"),
++        )
++        for label, fields, expected_reason, expected_basis in cases:
++            with self.subTest(label=label):
++                with TemporaryDirectory(prefix="d15-observed-") as tmp:
++                    db = service.connect(Path(tmp) / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        row = {"status": "Out", "team": "DEN",
++                               "statusSource": "NBA_INJURY_REPORT"}
++                        row.update(fields)
++                        self._cache_rows(db, [(GAME_ID, PLAYER_ID, row)])
++                        self._refresh_custom(
++                            db, fixture, "2026-12-10T19:00:00+00:00",
++                            offline=True, layout=self._layout(), pdf_path=None)
++                        forecast, snapshot = self._forecast(
++                            db, "2026-12-10T19:00:00+00:00")
++                        self.assertEqual(forecast["forecastBasis"],
++                                         expected_basis)
++                        source = self._source(snapshot)
++                        if expected_reason is not None:
++                            self.assertEqual(
++                                source["selection"]["legacyCache"]
++                                ["excludedRows"][0]["reason"],
++                                expected_reason)
++                            self.assertEqual(
++                                forecast["availability"]["status"], "unknown")
++                        else:
++                            availability = forecast["availability"]
++                            self.assertEqual(availability["status"], "Out")
++                            self.assertEqual(availability["observedAt"],
++                                             "2026-12-10T18:30:00+00:00")
++                            self.assertEqual(
++                                availability["selectedAvailability"],
++                                "2026-12-10T18:30:00+00:00")
++                            self.assertLessEqual(
++                                service.ts(availability["observedAt"]),
++                                service.ts("2026-12-10T19:00:00+00:00"))
++                            self.assertEqual(
++                                availability["provenance"],
++                                "legacy_cached_status_observed_at_declared")
++                    finally:
++                        db.close()
++
++    # -- team attribution -------------------------------------------------
++
++    def test_cached_team_attribution_eligibility_and_missing_fallback(self):
++        cases = (
++            ("DEN", True, None, "verified_game_side_and_player_team"),
++            ("den", True, None, "verified_game_side_and_player_team"),
++            (DEN_TEAM_ID, True, None, "verified_game_side_and_player_team"),
++            ("BOS", False, "team_not_in_game_sides", None),
++            ("LAL", False, "team_mismatch_effective_player_team", None),
++            (None, True, None, "missing_fallback"),
++        )
++        for team, eligible, reason, attribution in cases:
++            with self.subTest(team=team):
++                with TemporaryDirectory(prefix="d15-team-") as tmp:
++                    db = service.connect(Path(tmp) / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        self._cache_rows(db, [self._cache_out(
++                            team=team,
++                            published="2026-12-10T18:00:00+00:00")])
++                        self._refresh_custom(
++                            db, fixture, "2026-12-10T19:00:00+00:00",
++                            offline=True, layout=self._layout(), pdf_path=None)
++                        forecast, snapshot = self._forecast(
++                            db, "2026-12-10T19:00:00+00:00")
++                        source = self._source(snapshot)
++                        if eligible:
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "official_status_zero")
++                            availability = forecast["availability"]
++                            self.assertEqual(availability["status"], "Out")
++                            self.assertEqual(availability["teamAttribution"],
++                                             attribution)
++                            if team is None:
++                                self.assertEqual(
++                                    availability[
++                                        "teamAttributionProvenance"],
++                                    "legacy_row_without_team_attribution_fallback")
++                                self.assertEqual(
++                                    source["selection"]["selected"][0]
++                                    ["teamAttributionProvenance"],
++                                    "legacy_row_without_team_attribution_fallback")
++                        else:
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "assumes_playing")
++                            self.assertEqual(
++                                forecast["availability"]["status"], "unknown")
++                            excluded = source["selection"]["legacyCache"][
++                                "excludedRows"]
++                            self.assertEqual(len(excluded), 1)
++                            self.assertEqual(excluded[0]["reason"],
++                                             "team_attribution_mismatch")
++                            self.assertEqual(
++                                excluded[0]["attributionReason"], reason)
++                    finally:
++                        db.close()
++
++    def test_traded_player_effective_team_and_archive_attribution(self):
++        # Effective team evidence from the Sleeper directory overrides the old
++        # roster/opponent-side tag.
++        with TemporaryDirectory(prefix="d15-trade-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                fixture["people"]["12345"]["team"] = "DEN"
++                fixture["people"]["12345"]["teamSource"] = (
++                    "sleeper_player_directory")
++                self._cache_rows(db, [self._cache_out(
++                    team="DEN",
++                    published="2026-12-10T18:00:00+00:00")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(
++                    forecast["availability"]["playerTeamSource"],
++                    "sleeper_player_directory")
++                self.assertEqual(
++                    forecast["availability"]["teamAttribution"],
++                    "verified_game_side_and_player_team")
++            finally:
++                db.close()
++        with TemporaryDirectory(prefix="d15-trade-old-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                fixture["people"]["12345"]["team"] = "DEN"
++                fixture["people"]["12345"]["teamSource"] = (
++                    "sleeper_player_directory")
++                self._cache_rows(db, [self._cache_out(
++                    team="LAL",
++                    published="2026-12-10T18:00:00+00:00")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"], "assumes_playing")
++                excluded = self._source(snapshot)["selection"]["legacyCache"][
++                    "excludedRows"]
++                self.assertEqual(excluded[0]["attributionReason"],
++                                 "team_mismatch_effective_player_team")
++            finally:
++                db.close()
++        # Same identity rule for legacy archive reports.
++        for team, eligible in (("DEN", True), ("BOS", False), (None, True)):
++            with self.subTest(archive_team=team):
++                with TemporaryDirectory(prefix="d15-archive-team-") as tmp:
++                    db = service.connect(Path(tmp) / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        payload = {
++                            "status": "Out",
++                            "statusSource": "NBA_INJURY_REPORT_ARCHIVE",
++                            "statusPublishedAt":
++                                "2026-12-10T18:00:00+00:00"}
++                        if team is not None:
++                            payload["team"] = team
++                        archive = self._archived_reports(payload)
++                        self._refresh_custom(
++                            db, fixture, "2026-12-10T19:00:00+00:00",
++                            offline=True, layout=self._layout(),
++                            pdf_path=None, archive=archive)
++                        forecast, snapshot = self._forecast(
++                            db, "2026-12-10T19:00:00+00:00")
++                        if eligible:
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "official_status_zero")
++                            self.assertEqual(
++                                forecast["availability"]["legacySource"],
++                                "archive_reports")
++                            if team is None:
++                                self.assertEqual(
++                                    forecast["availability"]
++                                    ["teamAttributionProvenance"],
++                                    "legacy_row_without_team_attribution_fallback")
++                        else:
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "assumes_playing")
++                            excluded = self._source(snapshot)["selection"][
++                                "archiveReports"]["excludedRows"]
++                            self.assertEqual(
++                                excluded[0]["attributionReason"],
++                                "team_not_in_game_sides")
++                    finally:
++                        db.close()
++
++    def test_live_report_team_mismatch_does_not_gate(self):
++        for team, expect_zero in (("DEN", True), ("BOS", False),
++                                  ("LAL", False)):
++            with self.subTest(team=team):
++                with TemporaryDirectory(prefix="d15-live-team-") as tmp:
++                    db = service.connect(Path(tmp) / "d15.sqlite3")
++                    try:
++                        fixture = self._seed_refresh_fixture(db)
++                        report_time = service.datetime(
++                            2026, 12, 10, 13, 0, tzinfo=sources.ET)
++                        official = {(GAME_ID, PLAYER_ID): {
++                            "status": "Out", "team": team,
++                            "statusSource": "NBA_INJURY_REPORT",
++                            "statusPublishedAt": report_time.isoformat(),
++                            "detail": "Ankle"}}
++                        submitted = {(GAME_ID, "DEN"), (GAME_ID, "LAL")}
++                        self._refresh_custom(
++                            db, fixture, "2026-12-10T19:00:00+00:00",
++                            offline=False,
++                            latest_result=(report_time, official, submitted,
++                                           {}),
++                            ingest_side_effect=RuntimeError(
++                                "transient persistence failure"))
++                        forecast, snapshot = self._forecast(
++                            db, "2026-12-10T19:00:00+00:00")
++                        source = self._source(snapshot)
++                        if expect_zero:
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "official_status_zero")
++                            self.assertTrue(
++                                source["selection"]["liveOfficial"]["liveOnly"])
++                            self.assertTrue(
++                                forecast["availability"]["liveOnly"])
++                        else:
++                            self.assertEqual(forecast["forecastBasis"],
++                                             "assumes_playing")
++                            self.assertEqual(
++                                forecast["availability"]["status"], "unknown")
++                            excluded = source["selection"]["liveOfficial"][
++                                "excludedRows"]
++                            self.assertEqual(excluded[0]["reason"],
++                                             "team_attribution_mismatch")
++                            self.assertEqual(
++                                excluded[0]["attributionReason"],
++                                "team_not_in_game_sides"
++                                if team == "BOS" else
++                                "team_mismatch_effective_player_team")
++                    finally:
++                        db.close()
++
++    # -- fallback when no durable edition eligible ------------------------
++
++    def test_legacy_cache_fallback_when_no_eligible_durable_edition(self):
++        with TemporaryDirectory(prefix="d15-fallback-") as tmp:
++            db = service.connect(Path(tmp) / "d15.sqlite3")
++            try:
++                fixture = self._seed_refresh_fixture(db)
++                # An unobserved durable edition at 19:00 is not eligible.
++                self._seed_durable_out(
++                    db, observed="2026-12-10T20:00:00+00:00")
++                self._cache_rows(db, [self._cache_out(
++                    published="2026-12-10T18:00:00+00:00")])
++                self._refresh_custom(
++                    db, fixture, "2026-12-10T19:00:00+00:00", offline=True,
++                    layout=self._layout(), pdf_path=None)
++                forecast, snapshot = self._forecast(
++                    db, "2026-12-10T19:00:00+00:00")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
++                self.assertEqual(forecast["availability"]["status"], "Out")
++                source = self._source(snapshot)
++                self.assertEqual(source["selection"]["durableSelectedRows"], 0)
++                self.assertEqual(source["selection"]["legacySelectedRows"], 1)
++                self.assertEqual(
++                    source["selection"]["selected"][0]["source"],
++                    "future_injuries_cache")
++                self.assertEqual(
++                    source["selection"]["durableEdition"]
++                    ["editionsAvailableAtOrigin"], 0)
++                self.assertTrue(source["history"]["liveOnly"])
++                self.assertFalse(source["historicalEvidenceVerified"])
++            finally:
++                db.close()
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_injury_report_history.py
++++ b/fantasy_projections/test_injury_report_history.py
+@@ -2180,20 +2180,27 @@
+                 diag = source["history"]
+                 self.assertEqual(diag["durableEditions"], 1)
+                 self.assertEqual(diag["durableEditionId"], first_id)
+-                self.assertFalse(diag["verifiedHistoricalEvidence"])
+-                self.assertTrue(diag["liveOnly"])
+-                self.assertIn("does not independently verify",
+-                              diag["coverage"]["note"])
++                # D15: a cutoff-visible durable edition supersedes the stale
++                # live-only cache row; the selected live status matches strict
++                # history and is verified durable evidence.
++                self.assertTrue(diag["verifiedHistoricalEvidence"])
++                self.assertFalse(diag["liveOnly"])
++                self.assertNotIn("does not independently verify",
++                                 diag["coverage"]["note"])
++                self.assertEqual(diag["selection"]["policyVersion"],
++                                 service.INJURY_REFRESH_SELECTION_POLICY)
++                self.assertEqual(
++                    diag["selection"]["legacyCache"][
++                        "supersededByDurableCount"], 1)
+                 latest = {(g, p): i for g, p, i in
+                           history._get_input_value(db, "future_injuries")}
+                 self.assertEqual(
+-                    latest[("0022600902", "12345")]["status"], "Questionable")
++                    latest[("0022600902", "12345")]["status"], "Out")
+                 forecast, _ = self._forecast_for(
+                     db, "2026-12-10T22:30:00+00:00")
+-                self.assertEqual(forecast["availability"]["status"],
+-                                 "Questionable")
+-                self.assertNotEqual(forecast["forecastBasis"],
+-                                    "official_status_zero")
++                self.assertEqual(forecast["availability"]["status"], "Out")
++                self.assertEqual(forecast["forecastBasis"],
++                                 "official_status_zero")
+                 resolved = history.status_as_of(
+                     db, "2026-12-10T22:30:00+00:00")[
+                         "statusIndex"]["0022600902|12345"]

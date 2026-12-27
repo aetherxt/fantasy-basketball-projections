@@ -1,0 +1,393 @@
+{
+  "checksumConvention": "expected entries pin raw file SHA-256/bytes; artifact manifest manifestSha256 is canonical_sha256(manifest minus manifestSha256)",
+  "checksumSemantics": {
+    "canonical-json-sha256": [
+      "expected.fitArtifacts.*.manifestSha256",
+      "expected.componentPredictions.*.manifestSha256",
+      "expected.componentPredictions.task7RealHeads.candidateFitArtifact.manifestSha256",
+      "expected.predeclaration.canonicalSha256",
+      "expected.predeclaration.sidecarExpectedHash when sidecarHashMode=canonical",
+      "self-hashed artifact manifest top-level manifestSha256 (canonical JSON with top-level manifestSha256 removed)"
+    ],
+    "note": "sidecar expected hash semantics are selected explicitly by expected.predeclaration.sidecarHashMode (raw|canonical); raw and canonical pins must each match or preflight fails",
+    "raw-file-sha256": [
+      "expected.sharedDataset.files.*.sha256",
+      "expected.sharedDataset.reports.*.sha256",
+      "expected.fitArtifacts.*.files.*.sha256",
+      "expected.fitArtifacts.*.manifestFileSha256",
+      "expected.comparator.task2Reference.sha256",
+      "expected.componentPredictions.*.files.*.sha256",
+      "expected.componentPredictions.*.manifestFileSha256",
+      "expected.componentPredictions.task7RealHeads.predictionsManifestSha256",
+      "expected.componentPredictions.task7RealHeads.candidateFitArtifact.manifestFileSha256",
+      "expected.predeclaration.rawSha256",
+      "expected.predeclaration.sidecarFileSha256",
+      "expected.predeclaration.sidecarExpectedHash when sidecarHashMode=raw",
+      "preflight.manifest.rawFileSha256",
+      "preflight.inputs.* raw input-file hashes"
+    ],
+    "sidecarModeField": "expected.predeclaration.sidecarHashMode"
+  },
+  "createdAtUtc": "2026-12-21T00:00:00Z",
+  "description": "A06A FIXTURE PLACEHOLDER - NOT REAL: portable task7/task8 replay preflight fixture bundle with all-text placeholder inputs",
+  "evidenceKind": "fixture",
+  "expected": {
+    "comparator": {
+      "task2Reference": {
+        "bytes": 631,
+        "candidateId": "fixture-direct-score-quantile",
+        "candidateVersion": "a06a-fixture-task2-direct-quantile-1",
+        "comparisonVersion": "a06a-fixture-task2-comparison-1",
+        "drawCount": 1000,
+        "featureVersion": "a06a-fixture-features-1",
+        "file": "simulator-comparison.json",
+        "scoringVersion": "a06a-fixture-scoring-1",
+        "sha256": "c438777f91eef6b195ed450045ecdbbaf15599bf3f3bb6291c719bf6c922c9fa",
+        "thresholds": [
+          10.6,
+          16.5,
+          19.95,
+          22.35
+        ]
+      }
+    },
+    "componentPredictions": {
+      "task2DevDraws": {
+        "artifactContractVersion": "part2-task1-artifact-1",
+        "candidateId": "fixture-direct-score-quantile",
+        "candidateVersion": "a06a-fixture-task2-dev-draws-1",
+        "drawCount": 320,
+        "exportVersion": "a06a-fixture-task2-dev-draws-1",
+        "featureVersion": "a06a-fixture-features-1",
+        "files": {
+          "arrays.npz": {
+            "bytes": 209,
+            "sha256": "d4eac57bf6f4f6a81c7734dd407cfd835518f6f5926a41778fb671780a6443b1"
+          },
+          "artifact_manifest.json": {
+            "bytes": 720,
+            "sha256": "798692d96b459f4a75a0fab7e5c8e6ecb8ae8ab04d4e9aa98e7548e1df6ca7f5"
+          },
+          "payload.json": {
+            "bytes": 385,
+            "sha256": "c8021ad66eff55d74766e9da88f03d622b76136ce6776d7cf764f06cc4cc01e7"
+          }
+        },
+        "manifestFileSha256": "798692d96b459f4a75a0fab7e5c8e6ecb8ae8ab04d4e9aa98e7548e1df6ca7f5",
+        "manifestSha256": "c80dd4b6a9eb9c220976c558c60eee5d591312656a32c4c9b7a123c3e8662a71",
+        "payload": {
+          "candidateId": "fixture-direct-score-quantile",
+          "candidateVersion": "a06a-fixture-task2-direct-quantile-1",
+          "drawCount": 320,
+          "exportVersion": "a06a-fixture-task2-dev-draws-1"
+        },
+        "payloadCandidateVersion": "a06a-fixture-task2-direct-quantile-1",
+        "scoringVersion": "a06a-fixture-scoring-1",
+        "trainingCutoff": "2026-10-28"
+      },
+      "task3ForestExport": {
+        "artifactContractVersion": "part2-task1-artifact-1",
+        "candidateId": "fixture-forest-box-lines",
+        "candidateVersion": "a06a-fixture-task3-forest-box-1",
+        "caseCount": 1268,
+        "drawCount": 320,
+        "exportVersion": "a06a-fixture-task3-export-1",
+        "featureVersion": "a06a-fixture-features-1",
+        "files": {
+          "cases.jsonl.gz": {
+            "bytes": 207,
+            "sha256": "08dc0478d071c39d78bc88fee809d4cf575e51691fef79967ba0a1d0456c989b"
+          },
+          "development_lines.npz": {
+            "bytes": 219,
+            "sha256": "e2abd0c24c15fba275ed1366e7e8d376b7fae45e66785475060d7d86ca030fe6"
+          },
+          "manifest.json": {
+            "bytes": 1208,
+            "sha256": "f8a694e8cf94dad05f6aeb8412dddf5b65748cf1d8dd930d586e8425d6026a27"
+          }
+        },
+        "foldCutoffs": {
+          "5": "2026-09-30",
+          "6": "2026-10-28"
+        },
+        "manifestFileSha256": "f8a694e8cf94dad05f6aeb8412dddf5b65748cf1d8dd930d586e8425d6026a27",
+        "manifestSha256": "c710da0bc947c420129edb87afd3a1cd259034c37233fdad9411539465e6567a",
+        "scoringVersion": "a06a-fixture-scoring-1",
+        "trainingCutoff": "2026-10-28"
+      },
+      "task7RealHeads": {
+        "candidateFitArtifact": {
+          "artifactContractVersion": "part2-task1-artifact-1",
+          "directory": "candidate_fit",
+          "manifestFileSha256": "481b7d96e9b0d4569467911c69e694050232c14fe724ccab040d0efe97fd5e6e",
+          "manifestSha256": "b3b11f4f7465c92170d7ce7907b562755165da1d11b0c24926b4207b3e82d0ce"
+        },
+        "candidateFitPayload": {
+          "candidateId": "fixture-components-composer",
+          "candidateVersion": "a06a-fixture-task7-candidate-fit-1",
+          "evidenceKind": "fixture",
+          "realHeadsPresent": false,
+          "trainingCutoff": "2026-09-30"
+        },
+        "candidateId": "fixture-components-composer",
+        "candidateVersion": "a06a-fixture-task7-real-heads-1",
+        "caseCount": 1268,
+        "drawCount": 320,
+        "evidenceKind": "fixture",
+        "exportedArm": "independent_heads",
+        "featureVersion": "a06a-fixture-features-1",
+        "files": {
+          "candidate_fit/artifact_manifest.json": {
+            "bytes": 613,
+            "sha256": "481b7d96e9b0d4569467911c69e694050232c14fe724ccab040d0efe97fd5e6e"
+          },
+          "candidate_fit/payload.json": {
+            "bytes": 550,
+            "sha256": "663efd8413cd20eb4c63f53e2c17637c8ce6b76a0ded3e30111e93917f5ff6ec"
+          },
+          "cases.jsonl.gz": {
+            "bytes": 206,
+            "sha256": "569f23a76d128901c7dc5574e9191f6c5ce5f530ec5f30640085cb138d45bdb1"
+          },
+          "predictions.npz": {
+            "bytes": 207,
+            "sha256": "bf7fea76fc21cb95178705114ab160399e16353e4c8c8977406bb688ad3c234c"
+          },
+          "predictions_manifest.json": {
+            "bytes": 1288,
+            "sha256": "f07656b0f11b4e8bfeb3c945674fbae8540c2ca02bae8552da800901233b1679"
+          }
+        },
+        "manifestFileSha256": "f07656b0f11b4e8bfeb3c945674fbae8540c2ca02bae8552da800901233b1679",
+        "predictionsContractVersion": "a06a-fixture-task7-predictions-1",
+        "predictionsManifestSha256": "f07656b0f11b4e8bfeb3c945674fbae8540c2ca02bae8552da800901233b1679",
+        "realHeadsPresent": false,
+        "scoringVersion": "a06a-fixture-scoring-1",
+        "trainingCutoff": "2026-09-30"
+      }
+    },
+    "fitArtifacts": {
+      "task4Minutes": {
+        "artifactContractVersion": "part2-task1-artifact-1",
+        "candidateId": "fixture-boosted-minutes-head",
+        "candidateVersion": "a06a-fixture-task4-minutes-1",
+        "featureVersion": "a06a-fixture-features-1",
+        "files": {
+          "arrays.npz": {
+            "bytes": 222,
+            "sha256": "a447d45d3549c91344e7d1b60ccbf01c4b5218148e8c0e556cdbd25a001ab132"
+          },
+          "artifact_manifest.json": {
+            "bytes": 723,
+            "sha256": "f7c123004c1b748b88032d21a0cf85704d37c5116d3e63a0b916ca105174a6bb"
+          },
+          "payload.json": {
+            "bytes": 324,
+            "sha256": "88f5cffe1ac53366ca04823e070ced1cf98d66a368d8ae72b4d2826fc4647087"
+          }
+        },
+        "manifestFileBytes": 723,
+        "manifestFileSha256": "f7c123004c1b748b88032d21a0cf85704d37c5116d3e63a0b916ca105174a6bb",
+        "manifestSha256": "7ad7ed05502f4b83faeb1c3ae38a41a264261f4abd88d450761eb3e4f71de182",
+        "payload": {
+          "candidateId": "fixture-boosted-minutes-head",
+          "candidateVersion": "a06a-fixture-task4-minutes-1",
+          "trainingCutoff": "2026-09-30"
+        },
+        "scoringVersion": "a06a-fixture-scoring-1",
+        "trainingCutoff": "2026-09-30"
+      },
+      "task5Shooting": {
+        "artifactContractVersion": "part2-task1-artifact-1",
+        "candidateId": "fixture-boosted-shooting-heads",
+        "candidateVersion": "a06a-fixture-task5-shooting-1",
+        "featureVersion": "a06a-fixture-features-1",
+        "files": {
+          "artifact_manifest.json": {
+            "bytes": 728,
+            "sha256": "82887c881f6afaf661c98693b143366d4afe4963b1f4bde05c5a228a8abedd4c"
+          },
+          "models.pkl": {
+            "bytes": 224,
+            "sha256": "ce0a975729dbc152c9a96f0758f347919af3284d2c2299fec9d95c7a4bd96741"
+          },
+          "payload.json": {
+            "bytes": 327,
+            "sha256": "0e8962fe4826e79930bf5c512d3b8f5fe7bebc2a6009a00ca58d4af74bf3cb46"
+          }
+        },
+        "manifestFileBytes": 728,
+        "manifestFileSha256": "82887c881f6afaf661c98693b143366d4afe4963b1f4bde05c5a228a8abedd4c",
+        "manifestSha256": "5a33a04c70135e80c16e7362f5fe41f600c63abcebbb184593517a2aba6bfa90",
+        "payload": {
+          "candidateId": "fixture-boosted-shooting-heads",
+          "candidateVersion": "a06a-fixture-task5-shooting-1",
+          "trainingCutoff": "2026-04-12"
+        },
+        "scoringVersion": "a06a-fixture-scoring-1",
+        "trainingCutoff": "2026-04-12"
+      },
+      "task6Counts": {
+        "artifactContractVersion": "part2-task1-artifact-1",
+        "candidateId": "fixture-boosted-count-heads",
+        "candidateVersion": "a06a-fixture-task6-counts-1",
+        "featureVersion": "a06a-fixture-features-1",
+        "files": {
+          "arrays.npz": {
+            "bytes": 221,
+            "sha256": "57b70cc608d545f2945896e21ecd8115574faeeb4454da96e9ac71669ef6aec3"
+          },
+          "artifact_manifest.json": {
+            "bytes": 720,
+            "sha256": "6cfcc5c3188b55b5dcc51fa634a5542426cde54b75787e9b1402017e80f7bb9a"
+          },
+          "payload.json": {
+            "bytes": 322,
+            "sha256": "c0b8881dd0736e06256d1a175bb0210a44accf9661344582974aaeec80290047"
+          }
+        },
+        "manifestFileBytes": 720,
+        "manifestFileSha256": "6cfcc5c3188b55b5dcc51fa634a5542426cde54b75787e9b1402017e80f7bb9a",
+        "manifestSha256": "f75a8b382401ce150b8954ba3d306d09492606d9f68aaf66abe63035e323d4af",
+        "payload": {
+          "candidateId": "fixture-boosted-count-heads",
+          "candidateVersion": "a06a-fixture-task6-counts-1",
+          "trainingCutoff": "2026-04-12"
+        },
+        "scoringVersion": "a06a-fixture-scoring-1",
+        "trainingCutoff": "2026-04-12"
+      },
+      "task7CandidateFit": {
+        "artifactContractVersion": "part2-task1-artifact-1",
+        "candidateId": "fixture-components-composer",
+        "candidateVersion": "a06a-fixture-task7-candidate-fit-1",
+        "featureVersion": "a06a-fixture-features-1",
+        "files": {
+          "artifact_manifest.json": {
+            "bytes": 613,
+            "sha256": "481b7d96e9b0d4569467911c69e694050232c14fe724ccab040d0efe97fd5e6e"
+          },
+          "payload.json": {
+            "bytes": 550,
+            "sha256": "663efd8413cd20eb4c63f53e2c17637c8ce6b76a0ded3e30111e93917f5ff6ec"
+          }
+        },
+        "manifestFileBytes": 613,
+        "manifestFileSha256": "481b7d96e9b0d4569467911c69e694050232c14fe724ccab040d0efe97fd5e6e",
+        "manifestSha256": "b3b11f4f7465c92170d7ce7907b562755165da1d11b0c24926b4207b3e82d0ce",
+        "payload": {
+          "candidateId": "fixture-components-composer",
+          "candidateVersion": "a06a-fixture-task7-candidate-fit-1",
+          "evidenceKind": "fixture",
+          "headSourceVersions": {
+            "baselineExposure": "a06a-fixture-baseline-exposure-1",
+            "counts": "a06a-fixture-task6-counts-1",
+            "minutes": "a06a-fixture-task4-minutes-1",
+            "shooting": "a06a-fixture-task5-shooting-1"
+          },
+          "realHeadsPresent": false,
+          "trainingCutoff": "2026-09-30"
+        },
+        "scoringVersion": null,
+        "trainingCutoff": "2026-09-30"
+      }
+    },
+    "predeclaration": {
+      "bytes": 1034,
+      "canonicalSha256": "530219d20f79f63abddd259a801048007a81237c56f69969a4cef84848a042f2",
+      "cutoff": "2026-12-15",
+      "featureVersion": "a06a-fixture-features-1",
+      "frozenThresholds": [
+        10.6,
+        16.5,
+        19.95,
+        22.35
+      ],
+      "predeclarationVersion": "a06a-fixture-task8-predeclaration-1",
+      "rawSha256": "1c2f133db6b542b4e7e6c055e403aac695eeaecdf60c4231a9c98fe6ea8efb6c",
+      "scoringVersion": "a06a-fixture-scoring-1",
+      "sidecarExpectedHash": "1c2f133db6b542b4e7e6c055e403aac695eeaecdf60c4231a9c98fe6ea8efb6c",
+      "sidecarFileBytes": 108,
+      "sidecarFileName": "part-2-task-8-predeclaration-fixture.json.sha256",
+      "sidecarFileSha256": "2b8e13f071ed8acc142c5f6e9930e196a7108e64894a15cae07dda5ba9172f53",
+      "sidecarHashMode": "raw"
+    },
+    "sharedDataset": {
+      "cutoff": "2026-12-15",
+      "datasetVersion": "a06a-fixture-dataset-1",
+      "featureVersion": "a06a-fixture-features-1",
+      "files": {
+        "cases.jsonl.gz": {
+          "bytes": 212,
+          "sha256": "9bf083bd2359618d0e73297acc5f9446555deba35e641574301f8f2cf86d361b"
+        },
+        "features.npz": {
+          "bytes": 210,
+          "sha256": "f63fb410bafb98d041109a542ec6c5dee31069ecd9b3199d27275b7aa8d062f8"
+        },
+        "manifest.json": {
+          "bytes": 698,
+          "sha256": "53bda2c19895fbb7fbed8ccdaa9bd469816d21e045c2710eca8a50a0b8acc31e"
+        },
+        "outcomes.jsonl.gz": {
+          "bytes": 215,
+          "sha256": "64169d8af98a20e31100479d0370727e204ff32feda3bcc12df3b1f9846c30e6"
+        }
+      },
+      "frozenThresholds": [
+        10.6,
+        16.5,
+        19.95,
+        22.35
+      ],
+      "reports": {
+        "baseline_replay_reserved_diagnostic.json": {
+          "bytes": 117,
+          "sha256": "9b5bb418e34ea8d87a7f076ab0f1a5b54bf58a72e01589688e4a7c154cd69ea1"
+        }
+      },
+      "scoringVersion": "a06a-fixture-scoring-1",
+      "splitManifestVersion": "a06a-fixture-split-manifest-1"
+    }
+  },
+  "fixturePlaceholder": true,
+  "manifestId": "a06a-fixture-portable-replay-1",
+  "manifestKind": "fixture-placeholder",
+  "notes": [
+    "A06A FIXTURE PLACEHOLDER - NOT REAL",
+    "All files are deterministic UTF-8 text placeholders, including files named .npz/.gz/.pkl.",
+    "Fixture manifests are accepted only for --check-inputs/--dry-run; actual replay runs require a real manifest and real artifacts."
+  ],
+  "pathBase": "projectRoot",
+  "paths": {
+    "artifactRoot": "implementation/artifacts/part2",
+    "outputRoot": "implementation/artifacts/replay-runs",
+    "predeclaration": "implementation/part-2-task-8-predeclaration-fixture.json",
+    "predeclarationSidecar": "implementation/part-2-task-8-predeclaration-fixture.json.sha256",
+    "scratchDir": "implementation/artifacts/replay-scratch",
+    "sharedDatasetRoot": "shared",
+    "task2DevDraws": "implementation/artifacts/part2/task2-direct/dev-draws",
+    "task2Reference": "implementation/artifacts/part2/task2-direct/summaries/simulator-comparison.json",
+    "task3ForestExport": "implementation/artifacts/part2/task3-forest/task8-export",
+    "task7RealHeads": "implementation/artifacts/part2/task7-real-heads"
+  },
+  "projectRoot": ".",
+  "runManifestVersion": "part2-replay-run-manifest-1",
+  "runnerDefaults": {
+    "task7-real-heads": {
+      "bootstrapReplicates": 2000,
+      "bootstrapSeed": 20261220,
+      "drawCount": 320,
+      "limit": 0,
+      "skipExport": false
+    },
+    "task8-real-components": {
+      "drawCount": 320
+    }
+  },
+  "supportedRunners": [
+    "task7-real-heads",
+    "task8-real-components"
+  ]
+}

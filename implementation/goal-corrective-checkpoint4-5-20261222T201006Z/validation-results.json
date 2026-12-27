@@ -1,0 +1,538 @@
+{
+  "candidateWave": "A07/A08/A09a/A09b/A09c/A09d",
+  "dbMigrationVerification": {
+    "evidenceFile": "db-migration-evidence.json",
+    "sha256": "31af5372e108aa70816f026c5c383648ea5b3610e5e80e164a22aaeb7a648735",
+    "summary": {
+      "baselineMatchesFrozenHash": true,
+      "beforeCounts": {
+        "appearance_coverage": 42546,
+        "appearance_revisions": 70010,
+        "appearances": 42546,
+        "closing_evidence": 0,
+        "lock_in_decision_results": 0,
+        "lock_in_decisions": 0,
+        "opportunity_features": 0,
+        "player_advanced_features": 0,
+        "schedule_revisions": 0,
+        "scorecard_inputs": 0,
+        "scorecard_records": 0,
+        "snapshots": 10,
+        "team_game_revisions": 0,
+        "team_games": 3224
+      },
+      "candidateWaveAddedTables": [],
+      "foreignKeyCheckEmpty": true,
+      "integrityOk": true,
+      "migrationLedgerRowsPerTable": {
+        "closing_evidence_migrations": 1,
+        "feature_revision_migrations": 1,
+        "final_coverage_migrations": 1,
+        "import_unit_migrations": 1,
+        "injury_report_history_migrations": 1,
+        "input_retention_migrations": 1,
+        "revision_store_migrations": 1
+      },
+      "migratorsRunTwice": [
+        {
+          "iterations": 2,
+          "name": "lock_in_migrations",
+          "status": "ok"
+        },
+        {
+          "iterations": 2,
+          "name": "import_integrity",
+          "status": "ok"
+        },
+        {
+          "iterations": 2,
+          "name": "final_coverage",
+          "status": "ok"
+        },
+        {
+          "iterations": 2,
+          "name": "revision_store",
+          "status": "ok"
+        },
+        {
+          "iterations": 2,
+          "name": "input_retention",
+          "status": "ok"
+        }
+      ],
+      "newTables": [
+        "closing_evidence_conflicts",
+        "closing_evidence_coverage",
+        "closing_evidence_meta",
+        "closing_evidence_migrations",
+        "closing_evidence_rejections",
+        "closing_evidence_revisions",
+        "compact_input_expirations",
+        "compact_input_pins",
+        "feature_revision_conflicts",
+        "feature_revision_coverage",
+        "feature_revision_definitions",
+        "feature_revision_expirations",
+        "feature_revision_migrations",
+        "feature_revision_rejections",
+        "feature_revisions",
+        "final_coverage_migrations",
+        "final_game_coverage",
+        "final_player_coverage",
+        "final_retry_backlog",
+        "final_source_observations",
+        "import_unit_attempts",
+        "import_unit_migrations",
+        "import_unit_state",
+        "injury_report_clears",
+        "injury_report_edition_conflicts",
+        "injury_report_edition_games",
+        "injury_report_edition_observations",
+        "injury_report_edition_rejections",
+        "injury_report_editions",
+        "injury_report_history_migrations",
+        "injury_report_player_statuses",
+        "injury_report_team_submissions",
+        "injury_report_unmatched_statuses",
+        "input_retention_migrations",
+        "input_retention_runs",
+        "lock_in_decision_evidence",
+        "lock_in_evidence_records",
+        "publication_conflicts",
+        "publication_identity",
+        "revision_store_migrations",
+        "source_revision_conflicts",
+        "source_revision_expirations",
+        "source_revision_meta",
+        "source_revision_rejections",
+        "team_game_coverage"
+      ],
+      "preservedDecisionRows": true,
+      "preservedExistingTableCounts": true,
+      "preservedSnapshotRows": true,
+      "tablesAfter": 69,
+      "tablesBefore": 24
+    }
+  },
+  "environment": {
+    "pinnedPython": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python",
+    "pycachePrefixExternal": "/tmp/opencode/int-pycache",
+    "python": "3.14.10",
+    "threadEnv": "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2",
+    "tmpdir": "/tmp/opencode"
+  },
+  "fixtureAndArtifactChecksums": {
+    "a07ArtifactFileHashesVerified": true,
+    "baselineManifest": {
+      "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-baseline-goal-corrective-20261221-022627",
+      "entriesChecked": 124,
+      "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-baseline-goal-corrective-20261221-022627/MANIFEST.sha256",
+      "outputSha256": "af7296569646b34bb031efa338f7715a3660d26cf9af240ab43c855cc0cd6608",
+      "status": "ok"
+    },
+    "copiedBytes": 6360427,
+    "copiedFilesVerified": 62,
+    "integrationAndSharedManifests": {
+      "entriesChecked": 129,
+      "manifests": [
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a02b",
+          "entriesChecked": 1,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a02b/SHA256SUMS",
+          "outputSha256": "46425283a5fdb49abbc23acfdd3f869e978afefb5f28eeaaf62cb0a45d6a7612",
+          "path": "fantasy_projections/fixtures/a02b/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a03a",
+          "entriesChecked": 3,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a03a/SHA256SUMS",
+          "outputSha256": "0dcb29feb0ccd3c813b2c7eca5a452e4eda76becc6bcee00178a74e66f0fa915",
+          "path": "fantasy_projections/fixtures/a03a/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a03b",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a03b/SHA256SUMS",
+          "outputSha256": "c97498dba31d27f36d1bd94d830750d52dafe04bef47c509f570572fba609f0f",
+          "path": "fantasy_projections/fixtures/a03b/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a07_direct_oof",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a07_direct_oof/SHA256SUMS",
+          "outputSha256": "4126f9b9b546bf67263f797b91c7b19c069dd9d57bddae6ecf22b2ba0f8ef669",
+          "path": "fantasy_projections/fixtures/a07_direct_oof/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a09b",
+          "entriesChecked": 3,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a09b/SHA256SUMS",
+          "outputSha256": "d4cc79340b7531ea05ca537097f3395435f31010cabc84e97bf54162d678ee84",
+          "path": "fantasy_projections/fixtures/a09b/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a09c",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a09c/SHA256SUMS",
+          "outputSha256": "39e9a585e983fb98f7a0e827dce16e524d07802dd7ac83149bb06b0dccbbf6a3",
+          "path": "fantasy_projections/fixtures/a09c/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a09d",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a09d/SHA256SUMS",
+          "outputSha256": "5fc45390f0522823b5188a6b358505c6e553012521fb040d62cee8730d5f48f0",
+          "path": "fantasy_projections/fixtures/a09d/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a10b",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a10b/SHA256SUMS",
+          "outputSha256": "1edbcbdc5053d9c041e84f810edc11cf25e973b3fa409f022b6c00185f760fe7",
+          "path": "fantasy_projections/fixtures/a10b/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a11c",
+          "entriesChecked": 3,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a11c/SHA256SUMS",
+          "outputSha256": "86300e7fc27cd00e0f562b27e7a39d5e647aab98ecaef135d68da6ff06241852",
+          "path": "fantasy_projections/fixtures/a11c/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a19b",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/a19b/SHA256SUMS",
+          "outputSha256": "690357381880a2cb1425fd0241c0b3a6fa3459d94797dbdd6987aade7b5301d4",
+          "path": "fantasy_projections/fixtures/a19b/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/goal_corrective_a09a",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/goal_corrective_a09a/SHA256SUMS",
+          "outputSha256": "00d8a2c2c0a057f3c1e7a17d3af8c99fde7c85f679e10b689202cc0563b80e2d",
+          "path": "fantasy_projections/fixtures/goal_corrective_a09a/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/goal_corrective_a12b",
+          "entriesChecked": 3,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/goal_corrective_a12b/SHA256SUMS",
+          "outputSha256": "aea50c77913f1643f650e919a5dce2a8e0485255a42c7b854d494f9deb3f6239",
+          "path": "fantasy_projections/fixtures/goal_corrective_a12b/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/part2_task1",
+          "entriesChecked": 17,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/part2_task1/SHA256SUMS",
+          "outputSha256": "faf89b7d1780b3aa6e099c32e57d811542be06a2bfc82635f49b8c71f2d8e41b",
+          "path": "fantasy_projections/fixtures/part2_task1/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/part2_task5",
+          "entriesChecked": 3,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/part2_task5/SHA256SUMS",
+          "outputSha256": "868fa1d256586606adac83a341e4c6c624aef4810c109380a4d62f43d6b858a5",
+          "path": "fantasy_projections/fixtures/part2_task5/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/pit_cutoff",
+          "entriesChecked": 4,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/pit_cutoff/SHA256SUMS",
+          "outputSha256": "946095bb6a1b69a2aefd9987c8c4e5b1f40854a92aa15f52c247833e71bd1b6f",
+          "path": "fantasy_projections/fixtures/pit_cutoff/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/pit_revision",
+          "entriesChecked": 4,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/fantasy_projections/fixtures/pit_revision/SHA256SUMS",
+          "outputSha256": "946095bb6a1b69a2aefd9987c8c4e5b1f40854a92aa15f52c247833e71bd1b6f",
+          "path": "fantasy_projections/fixtures/pit_revision/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/implementation/fixtures/a06a_portable_replay_bundle",
+          "entriesChecked": 30,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/implementation/fixtures/a06a_portable_replay_bundle/SHA256SUMS",
+          "outputSha256": "6ab0662e787b129d80a4f916bbe862a636cf25769947df63d5845f6829a9747a",
+          "path": "implementation/fixtures/a06a_portable_replay_bundle/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/implementation/fixtures/a16a",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-merge-goal-corrective-20261221-022627/implementation/fixtures/a16a/SHA256SUMS",
+          "outputSha256": "ff81d8cb020fc30c08bb5cc964ba2fca0daaa0fdebcf1e0822812b8bfe241351",
+          "path": "implementation/fixtures/a16a/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627",
+          "entriesChecked": 19,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/SHA256SUMS",
+          "outputSha256": "197fc6c6b18bb67f047fe43f95a51063b4733cb2ab4ef8420af5cdbda062c416",
+          "path": "shared:SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a01a",
+          "entriesChecked": 4,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a01a/SHA256SUMS",
+          "outputSha256": "946095bb6a1b69a2aefd9987c8c4e5b1f40854a92aa15f52c247833e71bd1b6f",
+          "path": "shared:fixtures/a01a/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a01b/pit-ml-revision-contract-20261222",
+          "entriesChecked": 4,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a01b/pit-ml-revision-contract-20261222/SHA256SUMS",
+          "outputSha256": "073ac5f9140c37260b4830cbcca834a7494d457d13526642e782c8701f2e73ca",
+          "path": "shared:fixtures/a01b/pit-ml-revision-contract-20261222/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a03b",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a03b/SHA256SUMS",
+          "outputSha256": "c97498dba31d27f36d1bd94d830750d52dafe04bef47c509f570572fba609f0f",
+          "path": "shared:fixtures/a03b/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a11c",
+          "entriesChecked": 3,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a11c/SHA256SUMS",
+          "outputSha256": "86300e7fc27cd00e0f562b27e7a39d5e647aab98ecaef135d68da6ff06241852",
+          "path": "shared:fixtures/a11c/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a16a",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a16a/SHA256SUMS",
+          "outputSha256": "ff81d8cb020fc30c08bb5cc964ba2fca0daaa0fdebcf1e0822812b8bfe241351",
+          "path": "shared:fixtures/a16a/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a17a",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a17a/SHA256SUMS",
+          "outputSha256": "ceac07eda3e33dcf32681e855f54dc02a85d71e38c572b6e35a50f58603f778f",
+          "path": "shared:fixtures/a17a/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a18a",
+          "entriesChecked": 4,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a18a/SHA256SUMS",
+          "outputSha256": "573941a546eeee4115e43d911c478a672a0892ac2a97b973f7454869799d217e",
+          "path": "shared:fixtures/a18a/SHA256SUMS",
+          "status": "ok"
+        },
+        {
+          "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a19a",
+          "entriesChecked": 2,
+          "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-goal-corrective-shared-20261221-022627/fixtures/a19a/SHA256SUMS",
+          "outputSha256": "57fa43632cb48b8e799402c5f0b05621e439f1cf9b1439e06e6e81e5c3bd9825",
+          "path": "shared:fixtures/a19a/SHA256SUMS",
+          "status": "ok"
+        }
+      ],
+      "manifestsChecked": 27
+    },
+    "sharedRootVerified": true,
+    "status": "ok",
+    "trackFullSyntheticPackageManifests": [
+      {
+        "assignment": "a08",
+        "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a08-20261221-022627/implementation/artifacts/a08-forest-oof-20261223",
+        "entriesChecked": 37,
+        "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a08-20261221-022627/implementation/artifacts/a08-forest-oof-20261223/SHA256SUMS",
+        "outputSha256": "5e16cd5a2f41768dba2bbff852bac2ff6cd3ec484888394440de0dd9d49a60cd",
+        "path": "fantasy-projections-track-goal-corrective-a08-20261221-022627/implementation/artifacts/a08-forest-oof-20261223",
+        "status": "ok"
+      },
+      {
+        "assignment": "a09a",
+        "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09a-20261221-022627/implementation/fixtures/a09a_minutes_oof_synthetic_bundle",
+        "entriesChecked": 35,
+        "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09a-20261221-022627/implementation/fixtures/a09a_minutes_oof_synthetic_bundle/SHA256SUMS",
+        "outputSha256": "6375fd65373eb014a96fae657c33de99053c858aa98f9daaf8a25dabd37b407f",
+        "path": "fantasy-projections-track-goal-corrective-a09a-20261221-022627/implementation/fixtures/a09a_minutes_oof_synthetic_bundle",
+        "status": "ok"
+      },
+      {
+        "assignment": "a09b",
+        "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09b-20261221-022627/implementation/artifacts/a09b/synthetic_fold_oof",
+        "entriesChecked": 23,
+        "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09b-20261221-022627/implementation/artifacts/a09b/synthetic_fold_oof/SHA256SUMS",
+        "outputSha256": "7792ba51f42d15c31fd7fd65452436a874bb474d80b023ea7203a2e55ff5e165",
+        "path": "fantasy-projections-track-goal-corrective-a09b-20261221-022627/implementation/artifacts/a09b/synthetic_fold_oof",
+        "status": "ok"
+      },
+      {
+        "assignment": "a09c",
+        "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09c-20261221-022627/implementation/fixtures/a09c_fixture_artifacts",
+        "entriesChecked": 19,
+        "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09c-20261221-022627/implementation/fixtures/a09c_fixture_artifacts/SHA256SUMS",
+        "outputSha256": "07e8906b8ad9ff735918b4787088384652a874582753dd4134dcd072326143cf",
+        "path": "fantasy-projections-track-goal-corrective-a09c-20261221-022627/implementation/fixtures/a09c_fixture_artifacts",
+        "status": "ok"
+      },
+      {
+        "assignment": "a09d",
+        "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09d-20261221-022627/implementation/fixtures/a09d_synthetic_bundle",
+        "entriesChecked": 82,
+        "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09d-20261221-022627/implementation/fixtures/a09d_synthetic_bundle/SHA256SUMS",
+        "outputSha256": "a1d6313767c16d07b641437469ea56bc2738c2507fc815620d8296a9ab78f52d",
+        "path": "fantasy-projections-track-goal-corrective-a09d-20261221-022627/implementation/fixtures/a09d_synthetic_bundle",
+        "status": "ok"
+      },
+      {
+        "assignment": "a09d",
+        "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09d-20261221-022627/implementation/artifacts/a09d_synthetic_export",
+        "entriesChecked": 30,
+        "manifest": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a09d-20261221-022627/implementation/artifacts/a09d_synthetic_export/SHA256SUMS",
+        "outputSha256": "b58e1ee86f9d3a9929800fddf6be0be7aaa9c1b4addcadb0a35c36d1a340c01d",
+        "path": "fantasy-projections-track-goal-corrective-a09d-20261221-022627/implementation/artifacts/a09d_synthetic_export",
+        "status": "ok"
+      }
+    ]
+  },
+  "fullRegression": {
+    "command": "PYTHON -m unittest $(ls fantasy_projections/test_*.py | sed 's#/#.#g; s#\\.py$##')",
+    "elapsedSeconds": 906.576,
+    "errors": 0,
+    "failures": 0,
+    "log": "full-regression-test.log",
+    "logSha256": "7bc8dc08c05a950ba5c773ba0df834f943f321ba74347aa9fc4dc13856823a78",
+    "note": "FANTASY_PROJECTIONS_BASELINE_DB was set to frozen baseline DB so optional restored-baseline input-retention test executed; only optional stale legacy real-head artifact tests skipped.",
+    "skipped": 2,
+    "skippedReasons": [
+      "test_ml_components_real.RealComponentsIntegrationTests: stale legacy real-head artifacts rejected by corrected contract (pit-ml-features-1; requires rebuild pit-ml-features-2).",
+      "test_ml_scoring_line.HeadMinuteOutputsTest.test_real_components_export_independent_minute_rescore: only stale legacy real-head artifacts present (pit-ml-features-1; requires rebuild pit-ml-features-2)."
+    ],
+    "status": "OK",
+    "testModules": 56,
+    "testsRun": 1065
+  },
+  "generatedAtUtc": "2026-12-22T20:10:06Z",
+  "preservation": {
+    "baselineDbSha256": "28b9d07a1a2c5fe6a1c858c5ba2374b116fd650cbea5a48286b108bc3926a1c7",
+    "baselineManifestEntriesOk": 124,
+    "integrationDataSymlinkPointsToBaselineData": true,
+    "integrationDataSymlinkTarget": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-baseline-goal-corrective-20261221-022627/data",
+    "integrationGitRemoved": true,
+    "integrationPycacheAbsent": true,
+    "mainDbRawMatchesBaselineJson": true,
+    "mainDbRawSha256": "9db32d971b175486f56f3b6ee711ff2df8b60e0a9b5e7d18ce0d271f95474a03",
+    "rejectOrOrigAbsent": true
+  },
+  "productionDefaultsVerification": {
+    "cliSummary": {
+      "lockInList": {
+        "decisions": 0,
+        "rule": "FPTS > scoreToBeat"
+      },
+      "playerHistory": {
+        "containsResearch": false,
+        "games": 10,
+        "lastN": 10,
+        "thresholdBasis": "actual_played_appearances_and_verified_team_games",
+        "window": "teamGames"
+      },
+      "playerLookup": {
+        "containsResearch": false,
+        "currentWeek": 9,
+        "games": 6
+      },
+      "projections": {
+        "containsResearch": false,
+        "currentWeek": 9,
+        "dataThrough": "2026-12-15",
+        "modelVersion": "quarter-role-closing-5",
+        "players": 17,
+        "scoringVersion": "37f110a6426b573b"
+      },
+      "scorecard": {
+        "drawsComplete": true,
+        "drawsStatus": "available",
+        "expiredDraws": 0,
+        "pendingFinalsExcluded": 598,
+        "recordCount": 0,
+        "statusZeroExcluded": 15
+      }
+    },
+    "defaults": {
+      "activationAllowed": false,
+      "artifactContractVersion": "part2-task1-artifact-2",
+      "datasetVersion": "part2-task1-feature-dataset-2",
+      "ensembleVersion": "part2-task8-ensemble-2",
+      "experimentalCandidatesInactive": true,
+      "featureContractVersion": "origin-only-feature-contract-1",
+      "featureVersion": "pit-ml-features-2",
+      "jointDefaultEnabled": false,
+      "modelVersion": "quarter-role-closing-6",
+      "retentionDaysEnvEmpty": null,
+      "retentionDaysExplicitNone": null,
+      "strictLockInRule": "FPTS > scoreToBeat",
+      "weeklyIndependentPathVersion": "weekly-lockin-independent-2",
+      "weeklyProbabilityMethod": "exact_empirical_cdf",
+      "weeklySharedRolePathVersion": "weekly-lockin-shared-role-1"
+    },
+    "evidenceFile": "production-defaults-verification.json",
+    "ordinaryImportOptionalMlIsolated": true,
+    "readOnlyAfterMigration": true,
+    "sha256": "1a186b0197945c5fc76034c655d5573fa413b6f525b810ba1ca556f098f208d6"
+  },
+  "pyCompile": {
+    "filesCompiled": 139,
+    "pycachePrefixExternal": "/tmp/opencode/int-pycache",
+    "status": "ok"
+  },
+  "runStamp": "20261221-022627",
+  "schemaVersion": "goal-corrective-candidate-wave-validation-1",
+  "strictJsonAndOpenApi": {
+    "jsonFilesChecked": 137,
+    "nonFiniteTokens": 0,
+    "openapi": {
+      "localRefs": 54,
+      "missingRefs": [],
+      "openapi": "3.1.0",
+      "path": "fantasy_projections/openapi.json",
+      "paths": 11,
+      "schemas": 31
+    },
+    "status": "ok"
+  },
+  "targetedVerification": {
+    "a06aPortablePreflightAndChecksums": {
+      "log": "a06a-portable-preflight-check.log",
+      "logSha256": "efa2c54730542c4656cb6a7177f0c5e7d090b66d0fda9af33be1759a0b7e7b5d",
+      "ran": 20,
+      "result": "OK",
+      "seconds": 55.78
+    },
+    "candidateWaveNewModules": {
+      "log": "candidate-targeted-tests.log",
+      "logSha256": "b5954e8423bec72d4a220d733fb602f65ad7ebe90fb656f2b51de199e9272bcf",
+      "ran": 87,
+      "result": "OK",
+      "seconds": 282.677
+    }
+  }
+}

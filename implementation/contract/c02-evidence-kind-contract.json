@@ -1,0 +1,152 @@
+{
+  "api": {
+    "collect_evidence_markers": "mek.collect_evidence_markers(document, *, root_label='package')",
+    "disposition_summary": "mek.disposition_summary(disposition)",
+    "helpers": [
+      "normalize_evidence_kind",
+      "is_real_evidence_kind",
+      "is_fixture_evidence_kind",
+      "is_fixture_disposition",
+      "real_mode_conflict_reason"
+    ],
+    "inspect_evidence": "mek.inspect_evidence(document, *, requested_evidence_kind=None, context='evidence', root_label='package', validation_mode='production', source_verifier=None)",
+    "merge_dispositions": "mek.merge_dispositions(dispositions, *, context, requested_evidence_kind=None, validation_mode='production')",
+    "source_identity_binding": "mek.source_identity_binding(document, *, root_label='package')"
+  },
+  "assignment": "C02",
+  "blockerCodes": {
+    "conflict": "synthetic_real_evidence_conflict",
+    "fixtureMarker": "explicit_fixture_or_diagnostic_marker",
+    "missingRealProvenance": "missing_real_provenance_binding",
+    "sourceIdentityMismatch": "source_identity_verification_conflict",
+    "sourceVerifierError": "source_identity_verifier_error",
+    "structuralOnly": "structural_fixture_validation_only",
+    "unverifiedSourceIdentity": "independently_verified_source_identity_required"
+  },
+  "canonicalModule": "fantasy_projections/ml_evidence_kind.py",
+  "contractFixtureValidationMode": {
+    "cliExposed": false,
+    "name": "contract_fixture",
+    "note": "Structural schema validation only; not evidence availability and never real-fit success/activation.",
+    "productionBypass": false,
+    "resultFields": {
+      "activationAllowed": false,
+      "authoritativeEligible": false,
+      "contractFixtureOnly": true,
+      "defaultModelUnchanged": true,
+      "diagnosticOnly": true,
+      "evidenceKind": "contract_fixture",
+      "fixtureOnly": true,
+      "notRealEvidence": true,
+      "realEvidenceBound": false,
+      "structuralValidationOnly": true,
+      "syntheticOnly": true
+    }
+  },
+  "contractId": "c02-evidence-kind-fixture-isolation",
+  "dispositionRequiredFields": [
+    "dispositionVersion",
+    "validatorVersion",
+    "evidenceKind",
+    "declaredEvidenceKind",
+    "requestedEvidenceKind",
+    "validationMode",
+    "syntheticOnly",
+    "notRealEvidence",
+    "fixtureOnly",
+    "contractFixtureOnly",
+    "diagnosticOnly",
+    "structuralValidationOnly",
+    "authoritativeEligible",
+    "realEvidenceBound",
+    "sourceIdentityVerified",
+    "activationAllowed",
+    "defaultModelUnchanged",
+    "realModeRequested",
+    "markerSet",
+    "markerNames",
+    "markerCount",
+    "markers",
+    "blockerCodes",
+    "blockers",
+    "conflict",
+    "conflictReason",
+    "sourceVersions",
+    "manifestIdentities",
+    "sourceIdentityValues",
+    "sourceVerification"
+  ],
+  "handoff": {
+    "C01": "Use canonical inspect_evidence/collect_evidence_markers on cases/sources; supply independently resolved frozen source identity via source_verifier; never clear markers.",
+    "C04": "Scan weekly events with inspect_evidence; fixture-marked real weekly events raise synthetic_real_evidence_conflict before grading; preserve markers/disposition in resolved records and gate results; caller-asserted fictional events cannot pass real gates."
+  },
+  "markerRule": "Positive explicit synthetic/contract-fixture/fixture/diagnostic markers and known fixture source labels classify as fixture/diagnostic and conflict with real mode/claims. Explicit false booleans for positive marker keys and unrelated text are not markers; explicit realEvidence=false is a non-real marker. Absent markers are not positive proof of real observations.",
+  "normalizedEvidenceKinds": [
+    "real",
+    "contract_fixture",
+    "synthetic_fixture",
+    "diagnostic_fixture",
+    "unverified_real_claim",
+    "unspecified"
+  ],
+  "notRealEvidence": true,
+  "provenancePreservation": {
+    "derivedArtifacts": [
+      "fitLedger",
+      "weights",
+      "calibration",
+      "fitManifest",
+      "compact metadata"
+    ],
+    "fields": [
+      "provenance",
+      "sourceVersions",
+      "backingManifest",
+      "evidenceDisposition",
+      "markers",
+      "blockerCodes",
+      "structuralValidationOnly"
+    ],
+    "rejectOldContradictoryPersistedMetadata": true
+  },
+  "realModeRequirements": {
+    "conflictCode": "synthetic_real_evidence_conflict",
+    "defaultVerifier": "fail_closed_unverified",
+    "markersOverrideVerifier": true,
+    "preserveStrictB01B04RealInputValidation": true,
+    "rejectMarkersBeforeFitOrGate": true,
+    "requiresCompatibleSourceManifestProvenance": true,
+    "requiresSourceVerifier": true,
+    "verifierInterface": "callable(binding, context=None) -> {'verified': bool, 'sourceId': ..., 'sourceManifestSha256': ..., 'errors': [...]}"
+  },
+  "recognizedMarkerLocations": [
+    "package/artifact top-level flags",
+    "nested provenance/inputProvenance/revisionProvenance/sourceProvenance",
+    "sourceVersions keys and values",
+    "split/dataset/case manifests and per-case rows",
+    "component bundles and bundle sourceVersions/provenance/configuration",
+    "per-case records and outcome/outcomeEvidence records",
+    "fit manifests and fit ledgers",
+    "weights/tuning/calibration artifacts, comparator/provider metadata",
+    "producer configuration/options/flags",
+    "output artifact flags",
+    "weekly Lock-In event/decision/forecast/final records"
+  ],
+  "sharedFixtures": [
+    "fixtures/c02/c02-fixture-marker-examples.json",
+    "fixtures/c02/c02-weekly-fabricated-fixture.json",
+    "fixtures/c02/c02-structural-validation-probe.json"
+  ],
+  "status": "engineering_contract_fixture_only",
+  "syntheticFixtureOnly": true,
+  "versions": {
+    "contractFixtureValidationMode": "contract_fixture",
+    "dispositionVersion": "ml-evidence-disposition-1",
+    "productionValidationMode": "production",
+    "validationModes": [
+      "production",
+      "contract_fixture"
+    ],
+    "validatorVersion": "ml-evidence-kind-1"
+  }
+}

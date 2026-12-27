@@ -1,0 +1,458 @@
+{
+  "assignment": "C03 \u2014 Establish independent source provenance for Lock-In decision imports",
+  "capability": {
+    "captureManifestVersion": "lock-in-capture-manifest-1",
+    "configuredCaptureRegistry": {
+      "configured": false,
+      "environment": "FANTASY_PROJECTIONS_EVIDENCE_CAPTURE_REGISTRY",
+      "fixtureOnlyCaptureDiagnostic": true
+    },
+    "contractVersion": "lock-in-evidence-verification-3",
+    "decisionEvidenceVersion": "lock-in-decision-evidence-3",
+    "directProviderRetrieval": {
+      "sleeper": {
+        "available": false,
+        "blocker": "INDEPENDENT_SOURCE_UNAVAILABLE",
+        "reason": "Sleeper API exposes league/roster/matchup state but no authenticated Lock-In decision-record retrieval endpoint or provider-issued export signature; do not treat caller-created export labels/timestamps as proof",
+        "status": "unavailable"
+      }
+    },
+    "fixtureOnlyCountsTowardRealGates": false,
+    "inlineAndPathImport": {
+      "blocker": "INDEPENDENT_SOURCE_UNAVAILABLE",
+      "defaultDisposition": "self_reported_unverified",
+      "defaultIndependentVerified": false,
+      "structuralValidationAvailable": true
+    },
+    "ordinaryDecisionRecordingUnaffected": true,
+    "recordVersion": "lock-in-evidence-record-3",
+    "supportedChannels": [
+      "sleeper_official_export",
+      "trusted_retained_artifact",
+      "configured_capture_registry"
+    ],
+    "verifierVersion": "lock-in-source-verifier-1"
+  },
+  "cases": [
+    {
+      "expectedDecision": {
+        "authoritativeProspectiveEligible": false,
+        "authoritativeVerified": false,
+        "evidenceClass": "retrospective_local",
+        "evidenceVerificationBlockers": [
+          "UNVERIFIED_INLINE_EXPORT",
+          "PROVIDER_TIMESTAMP_UNVERIFIED",
+          "INDEPENDENT_SOURCE_UNAVAILABLE"
+        ],
+        "prospectiveBlockers": [
+          "NOT_CONTEMPORANEOUS",
+          "RECORDED_AT_OR_AFTER_RELEVANT_CUTOFF"
+        ],
+        "prospectiveEligible": false,
+        "verificationStatus": "self_reported_unverified"
+      },
+      "expectedDisposition": {
+        "artifactDigest": "dfd5619b90f8847ec47b35c8096ff98994a5bd3645bd0ab4b25d2c5aaad9d129",
+        "blockers": [
+          "UNVERIFIED_INLINE_EXPORT",
+          "PROVIDER_TIMESTAMP_UNVERIFIED",
+          "INDEPENDENT_SOURCE_UNAVAILABLE"
+        ],
+        "captureId": null,
+        "fixtureOnly": false,
+        "independentVerified": false,
+        "metadataVerified": false,
+        "method": "inline_export_structural_only",
+        "observedAt": null,
+        "publishedAt": null,
+        "sourceRecordId": "fabricated-inline-export",
+        "structuralStatus": "structurally_valid",
+        "structurallyValid": true,
+        "verificationResult": "structurally_valid_self_reported",
+        "verificationStatus": "self_reported_unverified",
+        "verifiedAt": null
+      },
+      "id": "fabricated-inline-export",
+      "importNow": "2026-12-20T12:05:00+00:00",
+      "matchingSnapshot": {
+        "date": "2026-12-12",
+        "draws": [
+          10,
+          30
+        ],
+        "fixtureHelper": "test_lock_in_evidence.standard_snapshot",
+        "forecastId": "f-p1",
+        "gameId": "0022600001",
+        "issuedAt": "2026-12-10T10:00:00+00:00",
+        "leagueId": "1",
+        "modelVersion": "m1",
+        "playerId": "p1",
+        "rosterId": "7",
+        "scoringVersion": "s1",
+        "scoringWeights": {
+          "pts": 1.0
+        },
+        "tipoff": "2026-12-12T23:00:00+00:00",
+        "week": 8
+      },
+      "notRealEvidence": true,
+      "record": {
+        "action": "lock",
+        "artifact": {
+          "action": "lock",
+          "availableScore": 20,
+          "channel": "sleeper_official_export",
+          "deadline": null,
+          "decisionAt": "2026-12-10T12:00:00+00:00",
+          "eligible": true,
+          "eligibleGameIds": [
+            "0022600001"
+          ],
+          "exportKind": "sleeper_official_export",
+          "exportVersion": "sleeper-decision-export-1",
+          "gameIds": [
+            "0022600001"
+          ],
+          "leagueId": "1",
+          "matchupId": "1:2026:8",
+          "playerId": "p1",
+          "provider": "sleeper",
+          "publishedAt": "2026-12-10T12:02:00+00:00",
+          "recordId": "fabricated-inline-export",
+          "rosterId": "7",
+          "season": "2026",
+          "source": "sleeper_verified",
+          "timestampMethod": "provider_export_server_timestamp",
+          "week": 8
+        },
+        "channel": "sleeper_official_export",
+        "deadline": null,
+        "decisionAt": "2026-12-10T12:00:00+00:00",
+        "detail": null,
+        "evidenceVersion": "lock-in-evidence-record-3",
+        "gameIds": [
+          "0022600001"
+        ],
+        "leagueId": "1",
+        "matchupId": "1:2026:8",
+        "observedAt": "2026-12-10T12:02:00+00:00",
+        "playerId": "p1",
+        "rosterId": "7",
+        "scoreToBeat": 20,
+        "season": "2026",
+        "source": "sleeper_verified",
+        "sourceEvidenceId": "fabricated-inline-export",
+        "verifiedFields": [
+          "score",
+          "eligibility",
+          "action",
+          "decisionTime",
+          "games"
+        ],
+        "week": 8
+      },
+      "recordNow": "2026-12-20T12:10:00+00:00",
+      "syntheticOnly": true
+    },
+    {
+      "artifactRootSetup": {
+        "file": "export.json",
+        "fileJson": {
+          "action": "lock",
+          "availableScore": 20,
+          "deadline": null,
+          "decisionAt": "2026-12-10T12:00:00+00:00",
+          "eligible": true,
+          "eligibleGameIds": [
+            "0022600001"
+          ],
+          "exportKind": "sleeper_official_export",
+          "exportVersion": "sleeper-decision-export-1",
+          "gameIds": [
+            "0022600001"
+          ],
+          "leagueId": "1",
+          "matchupId": "1:2026:8",
+          "playerId": "p1",
+          "provider": "sleeper",
+          "publishedAt": "2026-12-10T12:02:00+00:00",
+          "recordId": "caller-root-case-001",
+          "rosterId": "7",
+          "season": "2026",
+          "source": "sleeper_verified",
+          "timestampMethod": "trusted_artifact_capture_timestamp",
+          "week": 8
+        },
+        "note": "Caller-selected root is a path constraint only; matching caller digest is not independent proof.",
+        "rawSha256": "ce23399245a902bf7cb22124e19e2c3369c2abd233d8f86149f68f4e81543075"
+      },
+      "expectedDisposition": {
+        "artifactDigest": "ce23399245a902bf7cb22124e19e2c3369c2abd233d8f86149f68f4e81543075",
+        "blockers": [
+          "CALLER_CHOSEN_ARTIFACT_ROOT_ONLY",
+          "INDEPENDENT_SOURCE_UNAVAILABLE"
+        ],
+        "fixtureOnly": false,
+        "independentVerified": false,
+        "method": "retained_artifact_path_structural_only",
+        "observedAt": null,
+        "publishedAt": null,
+        "structuralStatus": "structurally_valid",
+        "structurallyValid": true,
+        "verificationResult": "structurally_valid_self_reported",
+        "verificationStatus": "self_reported_unverified",
+        "verifiedAt": null
+      },
+      "id": "caller-root-matching-digest-not-upgraded",
+      "importNow": "2026-12-20T12:05:00+00:00",
+      "notRealEvidence": true,
+      "record": {
+        "action": "lock",
+        "artifact": {
+          "channel": "trusted_retained_artifact",
+          "path": "export.json",
+          "sha256": "ce23399245a902bf7cb22124e19e2c3369c2abd233d8f86149f68f4e81543075"
+        },
+        "channel": "trusted_retained_artifact",
+        "deadline": null,
+        "decisionAt": "2026-12-10T12:00:00+00:00",
+        "detail": null,
+        "evidenceVersion": "lock-in-evidence-record-3",
+        "gameIds": [
+          "0022600001"
+        ],
+        "leagueId": "1",
+        "matchupId": "1:2026:8",
+        "observedAt": "2026-12-10T12:02:00+00:00",
+        "playerId": "p1",
+        "rosterId": "7",
+        "scoreToBeat": 20,
+        "season": "2026",
+        "source": "sleeper_verified",
+        "sourceEvidenceId": "caller-root-case-001",
+        "verifiedFields": [
+          "score",
+          "eligibility",
+          "action",
+          "decisionTime",
+          "games"
+        ],
+        "week": 8
+      },
+      "syntheticOnly": true
+    },
+    {
+      "captureRegistrySetup": {
+        "artifactExport": {
+          "action": "lock",
+          "availableScore": 20,
+          "channel": "sleeper_official_export",
+          "deadline": null,
+          "decisionAt": "2026-12-10T12:00:00+00:00",
+          "eligible": true,
+          "eligibleGameIds": [
+            "0022600001"
+          ],
+          "exportKind": "sleeper_official_export",
+          "exportVersion": "sleeper-decision-export-1",
+          "gameIds": [
+            "0022600001"
+          ],
+          "leagueId": "1",
+          "matchupId": "1:2026:8",
+          "playerId": "p1",
+          "provider": "sleeper",
+          "publishedAt": "2026-12-10T12:02:00+00:00",
+          "recordId": "capture-fixture-contract-001",
+          "rosterId": "7",
+          "season": "2026",
+          "source": "sleeper_verified",
+          "timestampMethod": "provider_export_server_timestamp",
+          "week": 8
+        },
+        "captureId": "capture-fixture-contract-001",
+        "manifest": {
+          "artifactDigest": "fa78c70715d64c9bf979cec7798711b8dee6b548316cad4a4d378954191e5882",
+          "artifactPath": "artifact.json",
+          "captureId": "capture-fixture-contract-001",
+          "captureMethod": "controlled_fixture_capture",
+          "capturedAt": "2026-12-10T12:03:00+00:00",
+          "fixtureOnly": true,
+          "manifestVersion": "lock-in-capture-manifest-1",
+          "provider": "sleeper",
+          "providerProof": null,
+          "providerPublishedAt": null,
+          "providerPublishedAtAuthenticated": false,
+          "source": "sleeper_verified",
+          "sourceIdentity": {},
+          "sourceRecordId": "capture-fixture-contract-001",
+          "synthetic": true,
+          "timestampMethod": "capture_operation_observation_only",
+          "verifierVersion": "lock-in-source-verifier-1"
+        },
+        "note": "Write via capture_evidence_artifact into a temp registry; fixtureOnly=true marks generated rows synthetic/diagnostic and they never count toward real gates."
+      },
+      "expectedDisposition": {
+        "artifactDigest": "fa78c70715d64c9bf979cec7798711b8dee6b548316cad4a4d378954191e5882",
+        "blockers": [
+          "FIXTURE_ONLY_NOT_AUTHORITATIVE",
+          "SYNTHETIC_FIXTURE_MARKER"
+        ],
+        "captureId": "capture-fixture-contract-001",
+        "fixtureOnly": true,
+        "independentVerified": true,
+        "metadataVerified": true,
+        "method": "configured_capture_registry_adapter",
+        "observedAt": "2026-12-10T12:03:00+00:00",
+        "publishedAt": null,
+        "sourceRecordId": "capture-fixture-contract-001",
+        "structuralStatus": "structurally_valid",
+        "structurallyValid": true,
+        "synthetic": true,
+        "verificationResult": "fixture_only_metadata_verified",
+        "verificationStatus": "self_reported_unverified",
+        "verifiedAt": "2026-12-20T12:05:00+00:00"
+      },
+      "expectedPersisted": {
+        "fixtureOnly": true,
+        "synthetic": true,
+        "verified": false,
+        "verifiedSourcePublishedAt": null
+      },
+      "fixtureOnly": true,
+      "id": "capture-registry-fixture-only-metadata-verified",
+      "importNow": "2026-12-20T12:05:00+00:00",
+      "notRealEvidence": true,
+      "record": {
+        "action": "lock",
+        "captureId": "capture-fixture-contract-001",
+        "channel": "sleeper_official_export",
+        "deadline": null,
+        "decisionAt": "2026-12-10T12:00:00+00:00",
+        "detail": null,
+        "evidenceVersion": "lock-in-evidence-record-3",
+        "gameIds": [
+          "0022600001"
+        ],
+        "leagueId": "1",
+        "matchupId": "1:2026:8",
+        "observedAt": "2026-12-10T12:02:00+00:00",
+        "playerId": "p1",
+        "rosterId": "7",
+        "scoreToBeat": 20,
+        "season": "2026",
+        "source": "sleeper_verified",
+        "sourceEvidenceId": "capture-fixture-contract-001",
+        "verifiedFields": [
+          "score",
+          "eligibility",
+          "action",
+          "decisionTime",
+          "games"
+        ],
+        "week": 8
+      },
+      "syntheticOnly": true
+    },
+    {
+      "exampleDisposition": {
+        "artifactDigest": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "blockers": [],
+        "captureId": "<configured-capture-id>",
+        "fixtureOnly": true,
+        "independentVerified": true,
+        "metadataVerified": true,
+        "method": "stub_verifier",
+        "observedAt": "2026-12-10T12:03:00+00:00",
+        "providerProof": null,
+        "publishedAt": null,
+        "sourceIdentity": {
+          "captureId": "<configured-capture-id>",
+          "source": "sleeper_verified",
+          "sourceRecordId": "<base.sourceEvidenceId>"
+        },
+        "sourceRecordId": "<base.sourceEvidenceId>",
+        "structurallyValid": true,
+        "synthetic": true,
+        "verifiedAt": "<imported_at>"
+      },
+      "expectedPersisted": {
+        "authoritativeEligible": false,
+        "blockersContain": [
+          "FIXTURE_ONLY_NOT_AUTHORITATIVE",
+          "SYNTHETIC_FIXTURE_MARKER"
+        ],
+        "fixtureOnly": true,
+        "independentVerified": true,
+        "metadataVerified": true,
+        "synthetic": true,
+        "verificationResult": "fixture_only_metadata_verified",
+        "verificationStatus": "self_reported_unverified",
+        "verified": false
+      },
+      "id": "verifier-stub-fixture-only",
+      "notRealEvidence": true,
+      "syntheticOnly": true,
+      "verifierSignature": "verify(record, *, base, imported_at, artifact_roots, capture_registry) -> dict"
+    }
+  ],
+  "fixtureVersion": "c03-source-verification-fixture-1",
+  "migrationV2Case": {
+    "expectedDecisionMigration": {
+      "appendedRevisionAuthority": false,
+      "appendedRevisionClass": "contemporaneous_local",
+      "appendedRevisionRecordedAt": "<migration now timestamp>",
+      "auditTable": "lock_in_evidence_migration_audit",
+      "idempotent": true,
+      "originalRevisionClassificationRemainsLabelled": true,
+      "originalRevisionPreserved": true,
+      "preservedFields": [
+        "decisionId",
+        "decisionAt",
+        "recordedAt",
+        "scoreToBeat",
+        "forecastIssuedAt",
+        "gameInputs",
+        "odds",
+        "scoringVersion"
+      ]
+    },
+    "expectedRecordDowngrade": {
+      "blockersContain": [
+        "LEGACY_DECLARATION_ONLY_UNVERIFIED",
+        "NO_INDEPENDENT_CAPTURE_PROOF",
+        "INDEPENDENT_SOURCE_UNAVAILABLE"
+      ],
+      "methods": {
+        "sleeper_decision_export_adapter": "legacy_v2_inline_export_downgraded",
+        "trusted_retained_artifact_adapter": "legacy_v2_retained_artifact_downgraded"
+      },
+      "structuralStatus": "legacy_unvalidated",
+      "verificationResult": "legacy_downgraded",
+      "verificationStatus": "legacy_unverified"
+    },
+    "expectedSchemaVersion": 4,
+    "id": "v2-inline-and-retained-append-only-downgrade",
+    "legacyDecisionEvidenceClass": "independently_verified_contemporaneous",
+    "legacyMethods": [
+      "sleeper_decision_export_adapter",
+      "trusted_retained_artifact_adapter"
+    ],
+    "legacyVerificationContractVersion": "lock-in-evidence-verification-2",
+    "notRealEvidence": true,
+    "syntheticOnly": true
+  },
+  "notRealEvidence": true,
+  "notRealGates": true,
+  "note": "SYNTHETIC CONTRACT FIXTURES ONLY \u2014 not real provider exports, capture proof, decisions or gate evidence. Controlled fixture capture rows are marked fixtureOnly/synthetic and never count toward real prospective samples or release gates.",
+  "syntheticOnly": true,
+  "syntheticRecordsOnly": true,
+  "versions": {
+    "captureManifestVersion": "lock-in-capture-manifest-1",
+    "decisionEvidenceVersion": "lock-in-decision-evidence-3",
+    "evidenceRecordVersion": "lock-in-evidence-record-3",
+    "schemaVersion": 4,
+    "verificationContractVersion": "lock-in-evidence-verification-3",
+    "verifierVersion": "lock-in-source-verifier-1"
+  }
+}

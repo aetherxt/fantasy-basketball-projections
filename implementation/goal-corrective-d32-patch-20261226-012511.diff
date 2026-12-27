@@ -1,0 +1,1140 @@
+--- a/fantasy_projections/final_coverage.py
++++ b/fantasy_projections/final_coverage.py
+@@ -2627,22 +2627,322 @@
+ # Source observations
+ # ---------------------------------------------------------------------------
+ 
++OBSERVATION_REJECTED_ATTEMPTS_KEY = "rejectedAttempts"
++_OBSERVATION_AUDIT_DETAIL_KEYS = frozenset({
++    OBSERVATION_REJECTED_ATTEMPTS_KEY,
++    "stateConflict",
++    "conflictCode",
++    "conflictReason",
++    "coverageConflict",
++    "coverageConflictCode",
++    "attemptKey",
++    "disposition",
++    "currentObservedAt",
++    "currentStatus",
++    "reason",
++})
++
++
++def _observation_instant(value):
++    """Return a canonical UTC instant for observation ordering comparisons."""
++    if value is None or (isinstance(value, str) and not value.strip()):
++        return None
++    try:
++        parsed = _timestamp(value)
++    except Exception:
++        return None
++    return parsed.astimezone(timezone.utc)
++
++
++def _observation_rejected_attempts(details):
++    parsed = _json_dict(details)
++    attempts = parsed.get(OBSERVATION_REJECTED_ATTEMPTS_KEY)
++    if not isinstance(attempts, list):
++        return []
++    return [dict(item) for item in attempts if isinstance(item, dict)]
++
++
++def _observation_attempt_details(details):
++    parsed = _json_dict(details)
++    return {key: value for key, value in parsed.items()
++            if key not in _OBSERVATION_AUDIT_DETAIL_KEYS}
++
++
++def _observation_partition_list(value):
++    return sorted(_unique(_json_list(value)))
++
++
++def _observation_attempt_key(*, status, source, source_revision, payload_hash,
++                             observed_at, known_from, available_at,
++                             required_partitions, available_partitions,
++                             missing_partitions, row_count, error, details):
++    observed_iso = _canonical_iso(observed_at)
++    known_iso = _canonical_iso(known_from) if known_from is not None else None
++    available_iso = (_canonical_iso(available_at)
++                     if available_at is not None else None)
++    return _payload_hash({
++        "status": status,
++        "source": source,
++        "sourceRevision": source_revision,
++        "payloadHash": payload_hash,
++        "observedAt": (observed_iso if observed_iso is not None
++                       else observed_at),
++        "knownFrom": known_iso,
++        "availableAt": available_iso,
++        "requiredPartitions": _observation_partition_list(
++            required_partitions),
++        "availablePartitions": _observation_partition_list(
++            available_partitions),
++        "missingPartitions": _observation_partition_list(
++            missing_partitions),
++        "rowCount": row_count,
++        "error": error,
++        "details": _observation_attempt_details(details),
++    })
++
++
++def _merge_rejected_attempts(attempts):
++    by_key = {}
++    for item in attempts or ():
++        if not isinstance(item, dict):
++            continue
++        entry = dict(item)
++        key = str(entry.get("attemptKey") or _payload_hash(entry))
++        entry.setdefault("attemptKey", key)
++        by_key[key] = entry
++
++    def sort_key(item):
++        instant = _observation_instant(item.get("observedAt"))
++        return (instant or datetime.min.replace(tzinfo=timezone.utc),
++                str(item.get("attemptKey") or ""), _canonical(item))
++
++    return sorted(by_key.values(), key=sort_key)
++
++
++def _observation_attempt_action(
++        existing, *, status, source, source_revision, payload_hash,
++        observed_at, known_from, available_at, required_partitions,
++        available_partitions, missing_partitions, row_count, error,
++        details):
++    """Classify one incoming source attempt against the current observation."""
++    incoming_instant = _observation_instant(observed_at)
++    incoming_iso = _canonical_iso(observed_at)
++    existing_instant = None
++    existing_iso = None
++    for key in ("observed_at", "last_attempt_at", "updated_at",
++                "first_attempt_at"):
++        candidate = _observation_instant(existing.get(key))
++        if candidate is not None:
++            existing_instant = candidate
++            existing_iso = _canonical_iso(existing.get(key))
++            break
++    success = status in {"ok", "partial"}
++    existing_status = existing.get("status")
++    existing_success = existing_status in {"ok", "partial"}
++    attempt_key = _observation_attempt_key(
++        status=status, source=source, source_revision=source_revision,
++        payload_hash=payload_hash, observed_at=observed_at,
++        known_from=known_from, available_at=available_at,
++        required_partitions=required_partitions,
++        available_partitions=available_partitions,
++        missing_partitions=missing_partitions, row_count=row_count,
++        error=error, details=details)
++    rejected = _observation_rejected_attempts(existing.get("details"))
++    matching_rejection = next(
++        (item for item in rejected
++         if str(item.get("attemptKey")) == attempt_key), None)
++    duplicate_rejection = matching_rejection is not None
++    base = {
++        "incomingObservedAt": (incoming_iso if incoming_iso is not None
++                               else observed_at),
++        "currentObservedAt": existing_iso,
++        "currentStatus": existing_status,
++        "attemptKey": attempt_key,
++        "existingRejection": matching_rejection,
++    }
++    if not existing or existing_instant is None or incoming_instant is None:
++        return {**base, "action": "accept", "reason": None,
++                "duplicate": False}
++    if incoming_instant < existing_instant:
++        return {**base, "action": "reject_out_of_order",
++                "reason": "observation_out_of_order",
++                "duplicate": duplicate_rejection}
++    if incoming_instant > existing_instant:
++        return {**base, "action": "accept", "reason": None,
++                "duplicate": False}
++    # Same canonical observation instant: resolve the conflict explicitly.
++    if success and existing_success:
++        same_content = (
++            existing.get("last_success_revision") == source_revision
++            and existing.get("last_success_payload_hash") == payload_hash)
++        same_known = (
++            _canonical_iso(existing.get("known_from"))
++            == _canonical_iso(known_from))
++        idempotent = (
++            same_content and same_known and existing_status == status
++            and _canonical_iso(existing.get("observed_at")) == incoming_iso)
++        if idempotent:
++            return {**base, "action": "idempotent", "reason": None,
++                    "duplicate": False}
++        if same_content:
++            return {**base, "action": "accept", "reason": None,
++                    "duplicate": False}
++        return {**base, "action": "reject_same_timestamp_conflict",
++                "reason": "observation_same_timestamp_conflict",
++                "duplicate": duplicate_rejection}
++    if not success and not existing_success:
++        existing_key = _observation_attempt_key(
++            status=existing_status, source=existing.get("source"),
++            source_revision=existing.get("source_revision"),
++            payload_hash=existing.get("payload_hash"),
++            observed_at=existing.get("observed_at"),
++            known_from=existing.get("known_from"),
++            available_at=existing.get("available_at"),
++            required_partitions=existing.get("required_partitions"),
++            available_partitions=existing.get("available_partitions"),
++            missing_partitions=existing.get("missing_partitions"),
++            row_count=existing.get("row_count"),
++            error=existing.get("error"),
++            details=existing.get("details"))
++        if existing_key == attempt_key:
++            return {**base, "action": "idempotent", "reason": None,
++                    "duplicate": False}
++        return {**base, "action": "reject_same_timestamp_conflict",
++                "reason": "observation_same_timestamp_conflict",
++                "duplicate": duplicate_rejection}
++    if success and not existing_success:
++        # A same-instant available observation replaces a failed/placeholder
++        # observation at the same canonical instant.
++        return {**base, "action": "accept", "reason": None,
++                "duplicate": False}
++    return {**base, "action": "reject_same_timestamp_conflict",
++            "reason": "observation_same_timestamp_conflict",
++            "duplicate": duplicate_rejection}
++
++
++def _observation_rejected_entry(
++        attempt, *, status, source, source_revision, payload_hash,
++        observed_at, known_from, available_at, required_partitions,
++        available_partitions, missing_partitions, row_count, error,
++        details, conflict_code=None):
++    detail_obj = _json_dict(details)
++    reason = attempt.get("reason") or "observation_conflict"
++    entry = {
++        "attemptKey": attempt.get("attemptKey"),
++        "disposition": attempt.get("action"),
++        "reason": reason,
++        "conflictReason": conflict_code or reason,
++        "stateConflict": bool(conflict_code or reason),
++        "status": status,
++        "source": source,
++        "sourceRevision": source_revision,
++        "payloadHash": payload_hash,
++        "observedAt": (attempt.get("incomingObservedAt")
++                       if attempt.get("incomingObservedAt") is not None
++                       else _canonical_iso(observed_at)),
++        "knownFrom": (_canonical_iso(known_from)
++                      if known_from is not None else None),
++        "availableAt": (_canonical_iso(available_at)
++                        if available_at is not None else None),
++        "requiredPartitions": _observation_partition_list(
++            required_partitions),
++        "availablePartitions": _observation_partition_list(
++            available_partitions),
++        "missingPartitions": _observation_partition_list(
++            missing_partitions),
++        "rowCount": row_count,
++        "error": error,
++        "errorCode": detail_obj.get("errorCode"),
++        "currentObservedAt": attempt.get("currentObservedAt"),
++        "currentStatus": attempt.get("currentStatus"),
++    }
++    if conflict_code:
++        entry["coverageConflict"] = conflict_code
++    return entry
++
++
++def _coverage_conflict_safe(db, game_id, timestamp):
++    """True when coverage sync at ``timestamp`` cannot mutate accepted state."""
++    rows = _load_game_revision_rows(db, game_id)
++    if not rows:
++        return False
++    latest = rows[-1]
++    latest_instant = _observation_instant(latest.get("available_from"))
++    incoming_instant = _observation_instant(timestamp)
++    if latest_instant is None or incoming_instant is None:
++        return False
++    if incoming_instant < latest_instant:
++        return True
++    return (incoming_instant == latest_instant
++            and int(latest.get("verified_final") or 0) == 1)
++
++
+ def _upsert_observation(db, *, unit_id, game=None, season=None, kind, source,
+                         status, source_revision=None, payload_hash=None,
+                         observed_at, known_from=None, available_at=None,
+                         required_partitions=None, available_partitions=None,
+                         missing_partitions=None, row_count=None, error=None,
+-                        details=None):
++                        details=None, conflict_code=None,
++                        force_reject=False):
+     existing = load_observation(db, unit_id) or {}
++    attempt = _observation_attempt_action(
++        existing, status=status, source=source,
++        source_revision=source_revision, payload_hash=payload_hash,
++        observed_at=observed_at, known_from=known_from,
++        available_at=available_at,
++        required_partitions=required_partitions,
++        available_partitions=available_partitions,
++        missing_partitions=missing_partitions, row_count=row_count,
++        error=error, details=details)
++    action = attempt["action"]
++    if force_reject and action in {"accept", "idempotent"}:
++        action = "reject_conflict"
++        attempt = {**attempt, "action": action,
++                   "reason": "observation_conflict",
++                   "duplicate": False}
++    if action == "idempotent":
++        return existing
++    if action.startswith("reject_"):
++        if attempt.get("duplicate"):
++            return existing
++        existing_details = _json_dict(existing.get("details"))
++        rejected = _observation_rejected_attempts(existing.get("details"))
++        rejected = _merge_rejected_attempts(rejected + [
++            _observation_rejected_entry(
++                attempt, status=status, source=source,
++                source_revision=source_revision, payload_hash=payload_hash,
++                observed_at=observed_at, known_from=known_from,
++                available_at=available_at,
++                required_partitions=required_partitions,
++                available_partitions=available_partitions,
++                missing_partitions=missing_partitions, row_count=row_count,
++                error=error, details=details,
++                conflict_code=conflict_code)])
++        updated = dict(existing)
++        existing_details[OBSERVATION_REJECTED_ATTEMPTS_KEY] = rejected
++        updated["details"] = _dumps(existing_details)
++        _replace_row(db, "final_source_observations", updated)
++        return updated
+     success = status in {"ok", "partial"}
+-    previous_status = existing.get("status")
+-    idempotent = bool(
+-        success and existing and previous_status == status
+-        and existing.get("last_success_revision") == source_revision
+-        and existing.get("last_success_payload_hash") == payload_hash
+-        and existing.get("known_from") == known_from
+-        and existing.get("observed_at") == observed_at)
+-    attempts = int(existing.get("attempts") or 0) + (0 if idempotent else 1)
++    existing_details = _json_dict(existing.get("details"))
++    preserved = _observation_rejected_attempts(existing.get("details"))
++    if details is not None:
++        merged_details = _json_dict(details)
++        incoming_rejected = _observation_rejected_attempts(details)
++    else:
++        merged_details = dict(existing_details)
++        incoming_rejected = []
++    merged_rejected = _merge_rejected_attempts(
++        preserved + incoming_rejected)
++    if merged_rejected:
++        merged_details[OBSERVATION_REJECTED_ATTEMPTS_KEY] = merged_rejected
++    else:
++        merged_details.pop(OBSERVATION_REJECTED_ATTEMPTS_KEY, None)
++    if details is not None or merged_rejected:
++        details_value = _dumps(merged_details)
++    else:
++        details_value = existing.get("details")
++    attempts = int(existing.get("attempts") or 0) + 1
+     row = _observation_row(
+         unit_id=str(unit_id), game=(str(game) if game is not None else None),
+         season=(str(season) if season is not None else None),
+@@ -2670,8 +2970,7 @@
+                    else existing.get("row_count")),
+         attempts=attempts,
+         error=(None if success else (error or existing.get("error"))),
+-        details=(_dumps(details) if details is not None
+-                 else existing.get("details")),
++        details=details_value,
+         last_success_revision=(
+             source_revision if success and source_revision is not None
+             else existing.get("last_success_revision")),
+@@ -4056,15 +4355,49 @@
+ 
+ def record_game_failure(db, scheduled, error, now, *, code=None,
+                         source_revision=None):
+-    """Persist failure provenance and reopen the retry backlog outside a unit."""
++    """Persist failure provenance and reopen the retry backlog outside a unit.
++
++    Observation chronology is canonical: a failure observed before the current
++    source observation (or conflicting at the same instant) is retained in the
++    current observation's audit history without rewinding current success,
++    coverage, backlog or partition state.
++    """
+     migrate(db)
+     _, now_iso = _now_pair(now)
+     game = normalize_schedule_game(scheduled)
+     game_id = game["id"]
+     existing_cov = load_coverage(db, game_id)
+     existing_backlog = load_backlog(db, game_id)
++    unit_id = f"nba_final:{game_id}"
++    existing_obs = load_observation(db, unit_id) or {}
+     error_code = code or getattr(error, "code", None) or "ingest_failed"
+     message = str(error)
++    required_partitions = ["box", "status_roster"]
++    failure_details = {"errorCode": error_code, "error": message}
++    observation_attempt = _observation_attempt_action(
++        existing_obs, status="failed", source=OFFICIAL_FINAL_SOURCE,
++        source_revision=source_revision, payload_hash=None,
++        observed_at=now_iso, known_from=None, available_at=None,
++        required_partitions=required_partitions,
++        available_partitions=[], missing_partitions=required_partitions,
++        row_count=0, error=message, details=failure_details)
++    action = observation_attempt["action"]
++    if action == "idempotent":
++        return {"status": "failed", "game": game_id, "error": message,
++                "errorCode": error_code, "stateConflict": False,
++                "rejected": False, "idempotent": True,
++                "observationUpdated": False}
++    if action.startswith("reject_") and observation_attempt.get("duplicate"):
++        existing_rejection = observation_attempt.get("existingRejection") or {}
++        return {"status": "failed", "game": game_id, "error": message,
++                "errorCode": error_code, "stateConflict": True,
++                "rejected": True, "idempotent": True,
++                "observationUpdated": False,
++                "conflictReason": (
++                    existing_rejection.get("conflictReason")
++                    or observation_attempt.get("reason")),
++                "currentObservationStatus": existing_obs.get("status"),
++                "currentObservedAt": existing_obs.get("observed_at")}
+     row = _coverage_from_existing(existing_cov)
+     reasons = _json_list(existing_cov.get("unresolved_reasons")) if existing_cov else []
+     if (existing_cov and existing_cov.get("verified_final")
+@@ -4116,7 +4449,76 @@
+     if not row.get("updated_at"):
+         row["updated_at"] = now_iso
+     existing_players = _current_player_coverage_rows(db, game_id)
++    if action.startswith("reject_"):
++        # Keep the later current observation, coverage, backlog and partition
++        # state intact; record the rejected failure with its conflict reason.
++        conflict_code = None
++        source = (row.get("final_source")
++                  or (source_revision.split(":", 1)[0]
++                      if source_revision else "failure"))
++        if existing_cov is not None and _coverage_conflict_safe(
++                db, game_id, now_iso):
++            try:
++                with _unit_savepoint(db, "a14a_failure_conflict_audit"):
++                    try:
++                        _sync_coverage_state(
++                            db, game_id, row, player_items=None,
++                            now_iso=now_iso, source=source,
++                            source_revision=source_revision,
++                            payload_hash=None,
++                            change_reason=f"attempt_failed:{error_code}",
++                            existing_cov=existing_cov,
++                            existing_players=existing_players,
++                            update_players=False,
++                            change_details={
++                                "errorCode": error_code,
++                                "error": message,
++                                "staleReason": row.get("stale_reason"),
++                            })
++                    except FinalCoverageError as conflict:
++                        if conflict.code in {
++                                "final_coverage_same_timestamp_conflict",
++                                "final_coverage_out_of_order_observation"}:
++                            conflict_code = conflict.code
++                        else:
++                            raise
++            except sqlite3.Error:
++                conflict_code = None
++        observation_updated = False
++        if existing_obs:
++            before_details = existing_obs.get("details")
++            try:
++                updated = _upsert_observation(
++                    db, unit_id=unit_id, game=game_id,
++                    season=row.get("season"), kind="official_final",
++                    source=OFFICIAL_FINAL_SOURCE, status="failed",
++                    source_revision=source_revision, observed_at=now_iso,
++                    required_partitions=required_partitions,
++                    available_partitions=[],
++                    missing_partitions=required_partitions,
++                    row_count=0, error=message,
++                    details={
++                        **failure_details,
++                        "stateConflict": True,
++                        "conflictReason": (conflict_code
++                                           or observation_attempt.get("reason")),
++                    },
++                    conflict_code=conflict_code)
++                observation_updated = (
++                    (updated or {}).get("details") != before_details)
++            except sqlite3.Error:
++                observation_updated = False
++        return {"status": "failed", "game": game_id, "error": message,
++                "errorCode": error_code, "stateConflict": True,
++                "rejected": True, "idempotent": False,
++                "observationUpdated": observation_updated,
++                "conflictReason": (conflict_code
++                                   or observation_attempt.get("reason")),
++                "currentObservationStatus": existing_obs.get("status"),
++                "currentObservedAt": existing_obs.get("observed_at")}
+     state_conflict = False
++    conflict_code = None
++    observation_updated = False
+     try:
+         with _unit_savepoint(db, "a14a_failure_record"):
+             source = (row.get("final_source")
+@@ -4143,18 +4545,33 @@
+                         "final_coverage_out_of_order_observation"}:
+                     raise
+                 state_conflict = True
++                conflict_code = conflict.code
+             if not state_conflict:
+                 _replace_row(db, "final_game_coverage", row)
+-            _upsert_observation(
+-                db, unit_id=f"nba_final:{game_id}", game=game_id,
+-                season=row.get("season"), kind="official_final",
+-                source=OFFICIAL_FINAL_SOURCE, status="failed",
+-                source_revision=source_revision, observed_at=now_iso,
+-                required_partitions=["box", "status_roster"],
+-                available_partitions=[], missing_partitions=["box", "status_roster"],
+-                row_count=0, error=message,
+-                details={"errorCode": error_code, "error": message,
+-                         "stateConflict": state_conflict})
++            if not (state_conflict and not existing_obs):
++                before_details = (
++                    load_observation(db, unit_id) or {}).get("details")
++                observation_kwargs = {}
++                if state_conflict:
++                    observation_kwargs = {
++                        "conflict_code": conflict_code,
++                        "force_reject": True,
++                    }
++                _upsert_observation(
++                    db, unit_id=unit_id, game=game_id,
++                    season=row.get("season"), kind="official_final",
++                    source=OFFICIAL_FINAL_SOURCE, status="failed",
++                    source_revision=source_revision, observed_at=now_iso,
++                    required_partitions=required_partitions,
++                    available_partitions=[],
++                    missing_partitions=required_partitions,
++                    row_count=0, error=message,
++                    details={**failure_details,
++                             "stateConflict": state_conflict},
++                    **observation_kwargs)
++                observation_updated = (
++                    (load_observation(db, unit_id) or {}).get("details")
++                    != before_details)
+             if not state_conflict:
+                 priority = max(int(existing_backlog.get("priority") or 0)
+                                if existing_backlog else 0,
+@@ -4180,7 +4597,9 @@
+     except sqlite3.Error:
+         pass
+     return {"status": "failed", "game": game_id, "error": message,
+-            "errorCode": error_code, "stateConflict": state_conflict}
++            "errorCode": error_code, "stateConflict": state_conflict,
++            "rejected": bool(state_conflict), "idempotent": False,
++            "observationUpdated": observation_updated}
+ 
+ 
+ # ---------------------------------------------------------------------------
+@@ -4717,6 +5136,15 @@
+     return result
+ 
+ 
++def _decode_audit_observation(row):
++    decoded = _decode_audit_row(row)
++    if decoded is None:
++        return None
++    decoded["rejectedAttempts"] = _observation_rejected_attempts(
++        decoded.get("details"))
++    return decoded
++
++
+ def audit(db, *, game=None, now=None):
+     """Return deterministic coverage, provenance and backlog diagnostics."""
+     migrate(db)
+@@ -4736,7 +5164,8 @@
+             "generatedAt": now_iso, "game": str(game),
+             "coverage": _decode_audit_row(cov),
+             "players": [_decode_audit_row(row) for row in players],
+-            "observations": [_decode_audit_row(row) for row in observations],
++            "observations": [_decode_audit_observation(row)
++                             for row in observations],
+             "backlog": _decode_audit_row(backlog),
+         }
+     summary = _summary_counts(db)
+@@ -4773,17 +5202,28 @@
+         "SELECT * FROM final_source_observations ORDER BY unit_id"))
+     observation_counts = defaultdict(int)
+     failed_observations = []
++    rejected_attempts = []
+     units = []
+     for row in observations:
+         observation_counts[row["status"]] += 1
++        row_rejected = _observation_rejected_attempts(row.get("details"))
++        for entry in row_rejected:
++            rejected_attempts.append({
++                "unitId": row["unit_id"], "game": row["game"],
++                "season": row["season"], "kind": row["kind"],
++                "source": row["source"], **entry,
++            })
+         if row["status"] in {"failed", "unavailable"}:
+             failed_observations.append({
+                 "unitId": row["unit_id"], "game": row["game"],
+                 "season": row["season"], "kind": row["kind"],
+                 "source": row["source"], "status": row["status"],
+                 "attempts": row["attempts"], "error": row["error"],
++                "observedAt": row["observed_at"],
+                 "lastAttemptAt": row["last_attempt_at"],
+                 "sourceRevision": row["source_revision"],
++                "lastSuccessRevision": row["last_success_revision"],
++                "rejectedAttempts": row_rejected,
+             })
+         units.append({
+             "unitId": row["unit_id"], "game": row["game"],
+@@ -4793,11 +5233,22 @@
+             "payloadHash": row["payload_hash"],
+             "observedAt": row["observed_at"], "knownFrom": row["known_from"],
+             "availableAt": row["available_at"], "attempts": row["attempts"],
++            "lastAttemptAt": row["last_attempt_at"],
+             "lastSuccessRevision": row["last_success_revision"],
++            "lastSuccessPayloadHash": row["last_success_payload_hash"],
+             "lastSuccessAt": row["last_success_at"],
++            "requiredPartitions": _json_list(row["required_partitions"]),
++            "availablePartitions": _json_list(row["available_partitions"]),
+             "missingPartitions": _json_list(row["missing_partitions"]),
+             "rowCount": row["row_count"],
++            "rejectedAttempts": row_rejected,
+         })
++    rejected_attempts.sort(key=lambda item: (
++        _observation_instant(item.get("observedAt"))
++        or datetime.min.replace(tzinfo=timezone.utc),
++        str(item.get("unitId") or ""),
++        str(item.get("attemptKey") or ""),
++        _canonical(item)))
+     return {
+         "contractVersion": CONTRACT_VERSION,
+         "schemaVersion": SCHEMA_VERSION,
+@@ -4817,6 +5268,8 @@
+             "total": len(observations),
+             "byStatus": dict(sorted(observation_counts.items())),
+             "failed": failed_observations,
++            "rejectedAttempts": rejected_attempts,
++            "rejectedAttemptsTotal": len(rejected_attempts),
+             "units": units,
+         },
+     }
+--- /dev/null
++++ b/fantasy_projections/test_d32_observation_chronology.py
+@@ -0,0 +1,523 @@
++"""D32 acceptance tests: preserve current source observations on rejected
++historical official-final attempts.
++
++Synthetic temp-SQLite fixtures only; no production/baseline DB writes.
++"""
++from __future__ import annotations
++
++import io
++import json
++import unittest
++from contextlib import redirect_stdout
++from datetime import datetime, timezone
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import mock
++
++from . import final_coverage as fc
++from . import final_resolution as fr
++from . import revision_store
++from . import scorecard as sc
++from . import service
++from . import test_final_coverage as tfc
++from . import test_grading_consumers as tgc
++
++
++def _dt(day, hour=12, minute=0):
++    return datetime(2026, 12, day, hour, minute, tzinfo=timezone.utc)
++
++
++def _observation_details(observation):
++    raw = observation.get("details")
++    if not raw:
++        return {}
++    return json.loads(raw) if isinstance(raw, str) else dict(raw)
++
++
++def _valid_played(pid, **stats_overrides):
++    """A D31-compatible regulation player line (48 minutes, starter)."""
++    stats = {"minutes": "PT48M"}
++    stats.update(stats_overrides)
++    return tfc._played_player(pid, **stats)
++
++
++def _valid_payload(game_id="g1", p1_stats=None):
++    """Two-team regulation box whose per-team minutes sum to 240."""
++    home = [_valid_played("p1", **(p1_stats or {}))] + [
++        _valid_played(f"h{i}") for i in range(2, 6)]
++    away = [_valid_played(f"a{i}") for i in range(1, 6)]
++    return tfc._payload(
++        game_id, home_players=home, away_players=away)
++
++
++class D32ObservationChronologyTest(unittest.TestCase):
++    def _db(self, name="d32.db"):
++        tmp = TemporaryDirectory(dir="/tmp/opencode")
++        self.addCleanup(tmp.cleanup)
++        db = service.connect(Path(tmp.name) / name)
++        self.addCleanup(db.close)
++        return db
++
++    def _apply_dec4_final(self, db, game_id="g1"):
++        tfc._seed_appearance(
++            db, game=game_id, known="2026-12-02T10:00:00+00:00")
++        game = tfc._schedule_game(game_id, "2026-12-01")
++        applied = fc.apply_official_final(
++            db, game, _valid_payload(game_id), _dt(4))
++        self.assertEqual(applied["status"], "ok")
++        return game, applied
++
++    def test_dec2_timeout_after_dec4_success_preserves_current_and_audits_rejection(self):
++        db = self._db("historical-timeout.db")
++        game, applied = self._apply_dec4_final(db)
++        revision = applied["sourceRevision"]
++        payload_hash = applied["payloadHash"]
++        cov_before = dict(fc.load_coverage(db, "g1"))
++        backlog_before = dict(fc.load_backlog(db, "g1"))
++
++        result = fc.record_game_failure(
++            db, game, TimeoutError("timeout"), _dt(2), code="fetch_error")
++        self.assertEqual(result["status"], "failed")
++        self.assertTrue(result["stateConflict"])
++        self.assertTrue(result["rejected"])
++        self.assertFalse(result["idempotent"])
++        self.assertTrue(result["observationUpdated"])
++        self.assertEqual(result["conflictReason"],
++                         "final_coverage_out_of_order_observation")
++        self.assertEqual(result["currentObservationStatus"], "ok")
++        self.assertEqual(result["currentObservedAt"], _dt(4).isoformat())
++
++        # Current coverage, backlog and complete partitions stay aligned.
++        cov = fc.load_coverage(db, "g1")
++        for key in ("coverage_status", "verified_final", "final_revision",
++                    "final_known_from", "final_observed_at",
++                    "final_payload_hash", "stale", "stale_reason",
++                    "required_players", "available_players",
++                    "missing_players", "unresolved_reasons"):
++            self.assertEqual(cov[key], cov_before[key], key)
++        self.assertEqual(cov["coverage_status"], "complete")
++        self.assertEqual(cov["verified_final"], 1)
++        backlog = fc.load_backlog(db, "g1")
++        self.assertEqual(backlog, backlog_before)
++        self.assertEqual(backlog["state"], "resolved")
++        history = fc.coverage_history(db, game="g1")["game"]
++        self.assertEqual(len(history), 1)
++        self.assertEqual(history[0]["available_from"], _dt(4).isoformat())
++        self.assertEqual(history[0]["verified_final"], 1)
++
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "ok")
++        self.assertEqual(obs["observation_state"], "available")
++        self.assertEqual(obs["observed_at"], _dt(4).isoformat())
++        self.assertEqual(obs["known_from"], _dt(4).isoformat())
++        self.assertEqual(obs["available_at"], _dt(4).isoformat())
++        self.assertEqual(json.loads(obs["required_partitions"]),
++                         ["box", "status_roster"])
++        self.assertEqual(json.loads(obs["available_partitions"]),
++                         ["box", "status_roster"])
++        self.assertEqual(json.loads(obs["missing_partitions"]), [])
++        self.assertEqual(obs["last_success_revision"], revision)
++        self.assertEqual(obs["last_success_payload_hash"], payload_hash)
++        self.assertEqual(obs["last_success_known_from"], _dt(4).isoformat())
++        self.assertEqual(obs["last_success_at"], _dt(4).isoformat())
++        self.assertIsNone(obs["error"])
++        self.assertEqual(obs["attempts"], 1)
++
++        # The older rejected attempt is separately inspectable with its reason.
++        rejected = _observation_details(obs)["rejectedAttempts"]
++        self.assertEqual(len(rejected), 1)
++        entry = rejected[0]
++        self.assertEqual(entry["status"], "failed")
++        self.assertEqual(entry["observedAt"], _dt(2).isoformat())
++        self.assertEqual(entry["currentObservedAt"], _dt(4).isoformat())
++        self.assertEqual(entry["currentStatus"], "ok")
++        self.assertEqual(entry["error"], "timeout")
++        self.assertEqual(entry["errorCode"], "fetch_error")
++        self.assertEqual(entry["disposition"], "reject_out_of_order")
++        self.assertEqual(entry["reason"], "observation_out_of_order")
++        self.assertEqual(entry["conflictReason"],
++                         "final_coverage_out_of_order_observation")
++        self.assertEqual(entry["coverageConflict"],
++                         "final_coverage_out_of_order_observation")
++        self.assertEqual(entry["missingPartitions"],
++                         ["box", "status_roster"])
++        self.assertEqual(entry["availablePartitions"], [])
++        self.assertEqual(entry["source"], "nba_final_box")
++        self.assertTrue(entry["attemptKey"])
++
++        # Coverage conflict audit retains the out-of-order rejection reason.
++        conflicts = db.execute(
++            "SELECT kind, game, available_from, detail "
++            "FROM final_coverage_conflicts").fetchall()
++        self.assertEqual(len(conflicts), 1)
++        self.assertEqual(conflicts[0][0], "game")
++        self.assertEqual(conflicts[0][1], "g1")
++        self.assertEqual(conflicts[0][2], _dt(2).isoformat())
++        self.assertIn("out-of-order", conflicts[0][3])
++
++        # C09 grading remains eligible for the retained verified final.
++        selection = fr.resolve_completion_for_grading(
++            db, "g1", "p1", _dt(5).isoformat())
++        self.assertTrue(selection["eligibleForGrading"])
++        self.assertEqual(selection["completionState"], "complete")
++        self.assertEqual(selection["surfaceRevision"]["finalRevision"],
++                         revision)
++        resolved = fc.resolve_game_coverage_at(
++            db, "g1", _dt(5).isoformat())
++        self.assertTrue(resolved["verifiedFinal"])
++        self.assertEqual(resolved["finalRevision"], revision)
++
++        # Exact repeated historical timeout is idempotent.
++        repeat = fc.record_game_failure(
++            db, game, TimeoutError("timeout"), _dt(2), code="fetch_error")
++        self.assertTrue(repeat["rejected"])
++        self.assertTrue(repeat["idempotent"])
++        self.assertFalse(repeat["observationUpdated"])
++        self.assertEqual(repeat["conflictReason"],
++                         "final_coverage_out_of_order_observation")
++        obs_repeat = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs_repeat["attempts"], 1)
++        self.assertEqual(obs_repeat["observed_at"], _dt(4).isoformat())
++        self.assertEqual(len(_observation_details(
++            obs_repeat)["rejectedAttempts"]), 1)
++        self.assertEqual(db.execute(
++            "SELECT COUNT(*) FROM final_coverage_conflicts").fetchone()[0],
++            1)
++        self.assertEqual(fc.load_coverage(db, "g1")["final_revision"],
++                         revision)
++        self.assertEqual(fc.load_backlog(db, "g1"), backlog_before)
++
++        # Audit outputs project the current success and list the rejected
++        # attempt separately (never as a current failure).
++        audit_game = service.final_coverage_audit(db, game="g1")
++        game_obs = audit_game["observations"][0]
++        self.assertEqual(game_obs["status"], "ok")
++        self.assertEqual(len(game_obs["rejectedAttempts"]), 1)
++        self.assertEqual(game_obs["rejectedAttempts"][0]["observedAt"],
++                         _dt(2).isoformat())
++        summary = service.final_coverage_audit(db)
++        self.assertEqual(summary["observations"]["byStatus"], {"ok": 1})
++        self.assertEqual(summary["observations"]["failed"], [])
++        self.assertEqual(
++            summary["observations"]["rejectedAttemptsTotal"], 1)
++        self.assertEqual(
++            summary["observations"]["rejectedAttempts"][0]["unitId"],
++            "nba_final:g1")
++        self.assertEqual(
++            summary["observations"]["units"][0]["missingPartitions"], [])
++        self.assertEqual(
++            len(summary["observations"]["units"][0]["rejectedAttempts"]), 1)
++
++    def test_same_timestamp_failure_conflict_preserves_success_and_is_idempotent(self):
++        db = self._db("same-time.db")
++        game, applied = self._apply_dec4_final(db)
++        cov_before = dict(fc.load_coverage(db, "g1"))
++        backlog_before = dict(fc.load_backlog(db, "g1"))
++
++        # Offset spelling represents the same canonical Dec 4 12:00 UTC instant.
++        result = fc.record_game_failure(
++            db, game, TimeoutError("timeout"),
++            "2026-12-04T07:00:00-05:00", code="fetch_error")
++        self.assertTrue(result["stateConflict"])
++        self.assertTrue(result["rejected"])
++        self.assertFalse(result["idempotent"])
++        self.assertEqual(result["conflictReason"],
++                         "final_coverage_same_timestamp_conflict")
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "ok")
++        self.assertEqual(obs["observed_at"], _dt(4).isoformat())
++        self.assertEqual(obs["attempts"], 1)
++        rejected = _observation_details(obs)["rejectedAttempts"]
++        self.assertEqual(len(rejected), 1)
++        self.assertEqual(rejected[0]["disposition"],
++                         "reject_same_timestamp_conflict")
++        self.assertEqual(rejected[0]["reason"],
++                         "observation_same_timestamp_conflict")
++        self.assertEqual(rejected[0]["conflictReason"],
++                         "final_coverage_same_timestamp_conflict")
++        self.assertEqual(rejected[0]["currentStatus"], "ok")
++        self.assertEqual(fc.load_coverage(db, "g1"),
++                         cov_before)
++        self.assertEqual(fc.load_backlog(db, "g1"), backlog_before)
++        conflicts = db.execute(
++            "SELECT kind, game, available_from, detail "
++            "FROM final_coverage_conflicts").fetchall()
++        self.assertEqual(len(conflicts), 1)
++        self.assertEqual(conflicts[0][2], _dt(4).isoformat())
++        self.assertIn("same availability timestamp", conflicts[0][3])
++
++        repeat = fc.record_game_failure(
++            db, game, TimeoutError("timeout"),
++            "2026-12-04T07:00:00-05:00", code="fetch_error")
++        self.assertTrue(repeat["idempotent"])
++        self.assertFalse(repeat["observationUpdated"])
++        self.assertEqual(len(_observation_details(
++            fc.load_observation(db, "nba_final:g1"))["rejectedAttempts"]), 1)
++        self.assertEqual(db.execute(
++            "SELECT COUNT(*) FROM final_coverage_conflicts").fetchone()[0], 1)
++
++    def test_retry_success_replaces_same_time_failure_and_identical_failure_is_idempotent(self):
++        db = self._db("retry-same.db")
++        game = tfc._schedule_game("g1", "2026-12-01")
++        first = fc.record_game_failure(
++            db, game, TimeoutError("first timeout"), _dt(2),
++            code="fetch_error")
++        self.assertFalse(first["stateConflict"])
++        self.assertFalse(first["rejected"])
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "failed")
++        self.assertEqual(obs["attempts"], 1)
++        self.assertEqual(fc.load_backlog(db, "g1")["attempts"], 1)
++
++        # Same-instant identical failure retry changes nothing.
++        same = fc.record_game_failure(
++            db, game, TimeoutError("first timeout"), _dt(2),
++            code="fetch_error")
++        self.assertTrue(same["idempotent"])
++        self.assertFalse(same["rejected"])
++        self.assertFalse(same["observationUpdated"])
++        self.assertEqual(fc.load_observation(db, "nba_final:g1")["attempts"], 1)
++        self.assertEqual(fc.load_backlog(db, "g1")["attempts"], 1)
++
++        # Different same-instant failure is an explicit conflict; the existing
++        # current failure remains current and the conflicting attempt is kept.
++        other = fc.record_game_failure(
++            db, game, TimeoutError("other timeout"), _dt(2),
++            code="fetch_error")
++        self.assertTrue(other["rejected"])
++        self.assertFalse(other["idempotent"])
++        self.assertEqual(other["conflictReason"],
++                         "observation_same_timestamp_conflict")
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "failed")
++        self.assertEqual(obs["error"], "first timeout")
++        self.assertEqual(obs["attempts"], 1)
++        rejected = _observation_details(obs)["rejectedAttempts"]
++        self.assertEqual(len(rejected), 1)
++        self.assertEqual(rejected[0]["error"], "other timeout")
++        self.assertEqual(fc.load_backlog(db, "g1")["attempts"], 1)
++
++        # A successful retry at the same instant supersedes the placeholder
++        # failure, observes its own attempt and preserves the rejection audit.
++        applied = fc.apply_official_final(
++            db, game, _valid_payload("g1"), _dt(2))
++        self.assertEqual(applied["status"], "ok")
++        self.assertTrue(applied["stateChanged"])
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "ok")
++        self.assertEqual(obs["observation_state"], "available")
++        self.assertEqual(obs["observed_at"], _dt(2).isoformat())
++        self.assertEqual(obs["attempts"], 2)
++        self.assertIsNone(obs["error"])
++        self.assertEqual(json.loads(obs["missing_partitions"]), [])
++        self.assertEqual(json.loads(obs["available_partitions"]),
++                         ["box", "status_roster"])
++        self.assertEqual(obs["last_success_revision"],
++                         applied["sourceRevision"])
++        self.assertEqual(len(_observation_details(obs)["rejectedAttempts"]), 1)
++        cov = fc.load_coverage(db, "g1")
++        self.assertEqual(cov["coverage_status"], "complete")
++        self.assertEqual(cov["verified_final"], 1)
++        self.assertEqual(fc.load_backlog(db, "g1")["state"], "resolved")
++
++    def test_later_failure_reopens_backlog_keeps_prior_grade_eligible_and_retry_restores(self):
++        db = self._db("later.db")
++        tgc.setup_scorecard_forecast(
++            db, game="g1", player="p1", weights={"pts": 1.0})
++        game, applied = self._apply_dec4_final(db)
++        revision = applied["sourceRevision"]
++        db.commit()
++        initial = sc.update_scorecard(db, "1", now=_dt(4, 13))
++        self.assertEqual(initial["written"], 1)
++        audit_before = db.execute(
++            "SELECT COUNT(*) FROM scorecard_grade_audit").fetchone()[0]
++
++        later = fc.record_game_failure(
++            db, game, TimeoutError("later timeout"), _dt(5), code="fetch_error")
++        self.assertFalse(later["stateConflict"])
++        self.assertFalse(later["rejected"])
++        self.assertFalse(later["idempotent"])
++        self.assertTrue(later["observationUpdated"])
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "failed")
++        self.assertEqual(obs["observed_at"], _dt(5).isoformat())
++        self.assertEqual(obs["attempts"], 2)
++        self.assertEqual(obs["error"], "later timeout")
++        self.assertEqual(json.loads(obs["available_partitions"]), [])
++        self.assertEqual(json.loads(obs["missing_partitions"]),
++                         ["box", "status_roster"])
++        self.assertEqual(obs["known_from"], _dt(4).isoformat())
++        self.assertEqual(obs["available_at"], _dt(4).isoformat())
++        self.assertEqual(obs["last_success_revision"], revision)
++        self.assertEqual(obs["last_success_at"], _dt(4).isoformat())
++        cov = fc.load_coverage(db, "g1")
++        self.assertEqual(cov["coverage_status"], "failed")
++        self.assertEqual(cov["verified_final"], 0)
++        self.assertEqual(cov["stale"], 1)
++        self.assertEqual(cov["stale_reason"], "previous_attempt_failed")
++        backlog = fc.load_backlog(db, "g1")
++        self.assertEqual(backlog["state"], "pending")
++        self.assertEqual(backlog["attempts"], 1)
++        self.assertEqual(backlog["reason"], "fetch_error")
++        summary = fc.audit(db)
++        self.assertEqual(summary["observations"]["byStatus"], {"failed": 1})
++        self.assertEqual(len(summary["observations"]["failed"]), 1)
++        self.assertEqual(
++            summary["observations"]["failed"][0]["lastSuccessRevision"],
++            revision)
++
++        # An even older failure stays audited without rewinding the current
++        # later failure or changing the pending backlog attempt count.
++        older = fc.record_game_failure(
++            db, game, TimeoutError("dec3 timeout"), _dt(3),
++            code="fetch_error")
++        self.assertTrue(older["rejected"])
++        self.assertFalse(older["idempotent"])
++        self.assertEqual(older["conflictReason"],
++                         "final_coverage_out_of_order_observation")
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "failed")
++        self.assertEqual(obs["observed_at"], _dt(5).isoformat())
++        self.assertEqual(obs["error"], "later timeout")
++        self.assertEqual(obs["attempts"], 2)
++        older_rejected = _observation_details(obs)["rejectedAttempts"]
++        self.assertEqual(len(older_rejected), 1)
++        self.assertEqual(older_rejected[0]["observedAt"], _dt(3).isoformat())
++        self.assertEqual(older_rejected[0]["error"], "dec3 timeout")
++        self.assertEqual(fc.load_backlog(db, "g1")["attempts"], 1)
++        self.assertEqual(fc.load_backlog(db, "g1")["last_error"],
++                         "later timeout")
++
++        # C09 failed-refetch fallback keeps the prior verified grade eligible.
++        selection = fr.resolve_completion_for_grading(
++            db, "g1", "p1", _dt(5, 13).isoformat())
++        self.assertEqual(selection["completionState"],
++                         "complete_failed_refetch_fallback")
++        self.assertTrue(selection["eligibleForGrading"])
++        self.assertTrue(selection["failedRefetchFallback"]["applied"])
++        self.assertEqual(
++            selection["failedRefetchFallback"]["effectiveFinalRevision"],
++            revision)
++        update = sc.update_scorecard(db, "1", now=_dt(5, 13))
++        self.assertEqual(update["written"], 1)
++        self.assertEqual(update["recordsUnchanged"], 1)
++        self.assertEqual(update["completionBlocked"], 0)
++        self.assertEqual(sc.scorecard(
++            db, "1", as_of=_dt(5, 13).isoformat())["recordCount"], 1)
++        self.assertEqual(db.execute(
++            "SELECT COUNT(*) FROM scorecard_grade_audit").fetchone()[0],
++            audit_before)
++
++        # Successful retry at Dec 6 restores current observation/partitions and
++        # resolves the retry backlog; the failure stays in coverage history.
++        retry = fc.catch_up_finals(
++            db, [game], _dt(6),
++            fetch=lambda scheduled: _valid_payload("g1"),
++            batch_limit=1)
++        self.assertEqual(retry["status"], "ok")
++        self.assertEqual(retry["pendingAfter"], 0)
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "ok")
++        self.assertEqual(obs["observed_at"], _dt(6).isoformat())
++        self.assertIsNone(obs["error"])
++        self.assertEqual(obs["attempts"], 3)
++        self.assertEqual(json.loads(obs["available_partitions"]),
++                         ["box", "status_roster"])
++        self.assertEqual(json.loads(obs["missing_partitions"]), [])
++        self.assertEqual(obs["known_from"], _dt(4).isoformat())
++        self.assertEqual(obs["last_success_revision"], revision)
++        self.assertEqual(obs["last_success_at"], _dt(6).isoformat())
++        retry_rejected = _observation_details(obs)["rejectedAttempts"]
++        self.assertEqual([item["observedAt"] for item in retry_rejected],
++                         [_dt(3).isoformat()])
++        cov = fc.load_coverage(db, "g1")
++        self.assertEqual(cov["coverage_status"], "complete")
++        self.assertEqual(cov["verified_final"], 1)
++        self.assertEqual(cov["stale"], 0)
++        self.assertEqual(fc.load_backlog(db, "g1")["state"], "resolved")
++        history = fc.coverage_history(db, game="g1")["game"]
++        self.assertEqual([row["available_from"] for row in history],
++                         [_dt(4).isoformat(), _dt(5).isoformat(),
++                          _dt(6).isoformat()])
++        self.assertEqual([row["verified_final"] for row in history],
++                         [1, 0, 1])
++        after = fr.resolve_completion_for_grading(
++            db, "g1", "p1", _dt(6, 13).isoformat())
++        self.assertEqual(after["completionState"], "complete")
++        self.assertTrue(after["eligibleForGrading"])
++
++    def test_out_of_order_changed_payload_control_preserves_box_and_revision(self):
++        db = self._db("backdated-payload.db")
++        game, applied = self._apply_dec4_final(db)
++        revision = applied["sourceRevision"]
++        changed = _valid_payload(
++            "g1", p1_stats={"points": 12, "fgm": 5, "fga": 8, "fg3m": 1,
++                            "fg3a": 3, "ftm": 1, "fta": 2})
++        with self.assertRaises(revision_store.BackdatedRevisionError):
++            fc.apply_official_final(db, game, changed, _dt(2))
++        cov = fc.load_coverage(db, "g1")
++        self.assertEqual(cov["coverage_status"], "complete")
++        self.assertEqual(cov["verified_final"], 1)
++        self.assertEqual(cov["final_revision"], revision)
++        self.assertEqual(cov["final_known_from"], _dt(4).isoformat())
++        obs = fc.load_observation(db, "nba_final:g1")
++        self.assertEqual(obs["status"], "ok")
++        self.assertEqual(obs["observed_at"], _dt(4).isoformat())
++        self.assertEqual(obs["attempts"], 1)
++        self.assertEqual(_observation_details(obs).get("rejectedAttempts"), None)
++        current = revision_store.appearance_rows_at(
++            db, _dt(5).isoformat(), player="p1")[0]
++        self.assertEqual(current["pts"], 10)
++        self.assertEqual(len(fc.coverage_history(db, game="g1")["game"]), 1)
++
++    def test_audit_cli_and_service_projection_orders_rejected_attempts(self):
++        db = self._db("audit.db")
++        path = Path(db.execute("PRAGMA database_list").fetchone()[2])
++        game, applied = self._apply_dec4_final(db)
++        # Reject Dec 3 then Dec 2 out-of-order failures; audit lists them in
++        # canonical chronological order without changing current success.
++        fc.record_game_failure(
++            db, game, TimeoutError("dec3 timeout"), _dt(3), code="fetch_error")
++        fc.record_game_failure(
++            db, game, TimeoutError("dec2 timeout"), _dt(2), code="fetch_error")
++        summary = service.final_coverage_audit(db)
++        self.assertEqual(summary["observations"]["byStatus"], {"ok": 1})
++        self.assertEqual(summary["observations"]["failed"], [])
++        rejected = summary["observations"]["rejectedAttempts"]
++        self.assertEqual([item["observedAt"] for item in rejected],
++                         [_dt(2).isoformat(), _dt(3).isoformat()])
++        self.assertEqual([item["error"] for item in rejected],
++                         ["dec2 timeout", "dec3 timeout"])
++        self.assertTrue(all(
++            item["conflictReason"]
++            == "final_coverage_out_of_order_observation"
++            for item in rejected))
++        self.assertEqual(
++            summary["observations"]["units"][0]["observedAt"],
++            _dt(4).isoformat())
++        self.assertEqual(summary["observations"]["units"][0]["attempts"], 1)
++        db.commit()
++        db.close()
++
++        cli_main = __import__(
++            "fantasy_projections.__main__", fromlist=["cli"])
++        import sys
++        with mock.patch.object(sys, "argv", [
++                "fantasy_projections", "--db", str(path),
++                "final-coverage-audit", "--game", "g1"]):
++            buffer = io.StringIO()
++            with redirect_stdout(buffer):
++                cli_main.cli()
++            payload = json.loads(buffer.getvalue())
++        obs = payload["observations"][0]
++        self.assertEqual(obs["status"], "ok")
++        self.assertEqual(obs["observed_at"], _dt(4).isoformat())
++        self.assertEqual(
++            [item["observedAt"] for item in obs["rejectedAttempts"]],
++            [_dt(2).isoformat(), _dt(3).isoformat()])
++        self.assertEqual(payload["coverage"]["coverage_status"], "complete")
++        self.assertEqual(payload["backlog"]["state"], "resolved")
++
++
++if __name__ == "__main__":
++    unittest.main()

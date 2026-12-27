@@ -1,0 +1,3461 @@
+--- a/fantasy_projections/ml_counts_oof.py
++++ b/fantasy_projections/ml_counts_oof.py
+@@ -136,6 +136,377 @@
+ 
+ 
+ # ---------------------------------------------------------------------------
++# C19b: canonical count-head training/prediction case eligibility + evidence
++C19B_BINDING_VERSION = "goal-corrective-c19b-count-head-case-binding-1"
++C19B_SELECTION_CONTRACT_VERSION = "goal-corrective-c19b-count-case-eligibility-1"
++EVIDENCE_VALIDATION_MODES = ("production", "contract_fixture")
++C19B_REQUIRED_CASE_BINDING_FIELDS = (
++    "caseId", "outcomeId", "origin", "targetDate", "gameId", "playerId",
++    "caseWeight", "featureRowDigest", "inputProvenanceDigest",
++    "caseUniverseDigest", "outcomeDataDigest",
++)
++
++try:  # C02 canonical evidence-kind module (available after C02 integration).
++    from . import ml_evidence_kind as _c19b_mek
++except Exception:  # pragma: no cover - standalone baseline compatibility
++    _c19b_mek = None
++
++_C19B_MARKER_KEYS = frozenset({
++    "syntheticonly", "synthetic", "syntheticfixture", "syntheticfixtureonly",
++    "syntheticfixtureonlynotrealoof", "notrealevidence", "notrealevidenceonly",
++    "nonrealevidence", "mockonly", "fixturemock", "fixtureonly", "fixture",
++    "isfixture", "fixturemarked", "fixturemarker", "fixturestub",
++    "contractfixtureonly", "contractfixture", "contractfixturemarker",
++    "fixturecontract", "contractfixturevalidation", "contractfixtureinput",
++    "diagnosticonly", "diagnosticfixture", "diagnosticmode",
++    "diagnosticonlyrecord", "revisiondiagnosticonly", "structuralvalidationonly",
++})
++_C19B_DATA_KEYS = frozenset({
++    "features", "featurevector", "missingness", "weightsvector", "values",
++    "draws", "array", "arrays", "scoredraws", "boxscoredraws", "minutesdraws",
++    "gameMinutes", "regulationMinutes", "overtimeMinutes", "featureColumns",
++    "trainingOutcomeIds", "outcomeIds", "caseIds", "componentRevisionIds",
++})
++_C19B_IDENTITY_KEYS = frozenset({
++    "source", "sourcename", "sourcekind", "sourcetype", "sourceid",
++    "provider", "providerkind", "producer", "producername", "builder",
++    "componentversion", "modelversion", "candidateversion", "bundleversion",
++    "fixtureversion", "revisionsource", "datasource", "datasetsource",
++})
++
++
++def _c19b_norm_key(key):
++    import re as _re
++    text = _re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(key))
++    return _re.sub(r"[^a-z0-9]", "", text.casefold())
++
++
++def _c19b_fallback_markers(document):
++    """Minimal standalone marker scan used only when C02 module is absent.
++
++    After C02 integration this is never used; all marker classification goes
++    through the canonical ``ml_evidence_kind`` module.
++    """
++    markers = []
++    seen = 0
++
++    def _walk(value, label, depth=0):
++        nonlocal seen
++        if seen > 100000 or depth > 10:
++            return
++        if isinstance(value, dict):
++            for key, item in value.items():
++                seen += 1
++                nk = _c19b_norm_key(key)
++                path = f"{label}.{key}"
++                if nk in _C19B_MARKER_KEYS:
++                    if isinstance(item, bool):
++                        if item:
++                            markers.append(nk)
++                    elif isinstance(item, (int, float)):
++                        if item:
++                            markers.append(nk)
++                    elif isinstance(item, str):
++                        if item.strip().casefold() not in (
++                                "", "false", "0", "no", "none", "null",
++                                "off", "not_applicable"):
++                            markers.append(nk)
++                elif nk == "evidencekind" and isinstance(item, str):
++                    kind = item.casefold()
++                    if any(token in kind for token in (
++                            "synthetic", "fixture", "mock", "diagnostic",
++                            "contract_fixture")):
++                        markers.append(f"evidenceKind={item}")
++                elif nk in _C19B_IDENTITY_KEYS and isinstance(item, str):
++                    text = item.casefold()
++                    if any(token in text for token in (
++                            "synthetic", "fixture", "mock", "stub")) and \
++                            not any(neg in text for neg in (
++                                "non_fixture", "fixture-free", "fixture_free",
++                                "not_synthetic", "not_synthetic")):
++                        markers.append(f"{key}={item}")
++                if nk in _C19B_DATA_KEYS:
++                    continue
++                _walk(item, path, depth + 1)
++        elif isinstance(value, (list, tuple)):
++            for index, item in enumerate(value[:5000]):
++                _walk(item, f"{label}[{index}]", depth + 1)
++
++    _walk(document, "count_document")
++    return sorted(set(markers))
++
++
++def _c19b_collect_markers(document):
++    if _c19b_mek is not None:
++        try:
++            return sorted(set(
++                str(item) for item in _c19b_mek.collect_evidence_markers(
++                    document, root_label="count_oof")))
++        except Exception:
++            pass
++    return _c19b_fallback_markers(document)
++
++
++def _c19b_disposition_summary(disposition):
++    keys = (
++        "evidenceKind", "declaredEvidenceKind", "requestedEvidenceKind",
++        "validationMode", "realModeRequested", "syntheticOnly",
++        "notRealEvidence", "fixtureOnly", "contractFixtureOnly",
++        "diagnosticOnly", "structuralValidationOnly",
++        "authoritativeEligible", "realEvidenceBound", "sourceIdentityVerified",
++        "conflict", "conflictReason", "activationAllowed",
++        "defaultModelUnchanged", "manifestIdentities", "sourceVersions",
++    )
++    summary = {}
++    for key in keys:
++        if key in disposition:
++            summary[key] = copy.deepcopy(disposition[key])
++    summary["markerNames"] = [
++        str(item) for item in (disposition.get("markerNames")
++                               or disposition.get("markers") or [])][:64]
++    summary["markerCount"] = int(disposition.get("markerCount")
++                                 or len(summary["markerNames"]))
++    summary["blockerCodes"] = sorted(set(
++        str(item) for item in (disposition.get("blockerCodes") or [])))
++    summary["blockers"] = copy.deepcopy(
++        (disposition.get("blockers") or [])[:16])
++    summary["activationAllowed"] = False
++    summary["defaultModelUnchanged"] = True
++    if "markerSet" in disposition:
++        summary["markerSet"] = list(disposition["markerSet"])
++    return summary
++
++
++def _c19b_inspect_evidence(document, *, requested_evidence_kind=None,
++                           context="count head evidence",
++                           validation_mode="production",
++                           source_verifier=None):
++    if validation_mode not in EVIDENCE_VALIDATION_MODES:
++        raise ValueError(
++            f"unsupported evidence validation mode {validation_mode!r}; "
++            f"expected one of {list(EVIDENCE_VALIDATION_MODES)}")
++    if _c19b_mek is not None:
++        disposition = _c19b_mek.inspect_evidence(
++            document,
++            requested_evidence_kind=requested_evidence_kind,
++            context=context, root_label="count_oof",
++            validation_mode=validation_mode,
++            source_verifier=source_verifier)
++        return _c19b_disposition_summary(disposition)
++    markers = _c19b_fallback_markers(document)
++    requested = str(requested_evidence_kind or "unspecified")
++    req_norm = requested.casefold()
++    real_requested = bool(
++        "real" in req_norm and not any(
++            token in req_norm for token in ("synthetic", "fixture", "mock")))
++    structural = validation_mode == "contract_fixture"
++    blocker_codes = []
++    if markers:
++        if real_requested:
++            blocker_codes.append("synthetic_real_evidence_conflict")
++        else:
++            blocker_codes.append("explicit_fixture_or_diagnostic_marker")
++    if structural:
++        blocker_codes.append("structural_fixture_validation_only")
++    if real_requested and not structural and source_verifier is None:
++        blocker_codes.append("independently_verified_source_identity_required")
++    fixture_markers = bool(markers)
++    declared_real = bool(
++        isinstance(document, dict)
++        and str(document.get("evidenceKind") or "").casefold() in (
++            "real", "observed_real", "genuine_real"))
++    if structural:
++        kind = "contract_fixture"
++    elif fixture_markers:
++        if any("contract" in item.casefold() for item in markers):
++            kind = "contract_fixture"
++        elif any("diagnostic" in item.casefold() for item in markers):
++            kind = "diagnostic_fixture"
++        else:
++            kind = "synthetic_fixture"
++    elif real_requested or declared_real:
++        kind = "unverified_real_claim"
++    elif any(token in req_norm for token in (
++            "synthetic", "fixture", "diagnostic")):
++        kind = req_norm if req_norm in (
++            "synthetic_fixture", "diagnostic_fixture", "contract_fixture") \
++            else "diagnostic_fixture"
++    else:
++        kind = "unspecified"
++    synthetic_only = bool(
++        fixture_markers or structural or kind in (
++            "synthetic_fixture", "diagnostic_fixture", "contract_fixture"))
++    authoritative_eligible = bool(
++        not structural and real_requested and not fixture_markers
++        and source_verifier is not None)
++    if authoritative_eligible:
++        blocker_codes = []
++    summary = {
++        "evidenceKind": kind,
++        "declaredEvidenceKind": (
++            document.get("evidenceKind") if isinstance(document, dict) else None),
++        "requestedEvidenceKind": requested,
++        "validationMode": validation_mode,
++        "realModeRequested": real_requested,
++        "syntheticOnly": synthetic_only,
++        "notRealEvidence": not authoritative_eligible,
++        "fixtureOnly": bool(fixture_markers or structural),
++        "contractFixtureOnly": bool(
++            structural or any("contract" in item.casefold()
++                              for item in markers)),
++        "diagnosticOnly": not authoritative_eligible,
++        "structuralValidationOnly": structural,
++        "authoritativeEligible": authoritative_eligible,
++        "realEvidenceBound": authoritative_eligible,
++        "sourceIdentityVerified": bool(
++            authoritative_eligible and source_verifier is not None),
++        "sourceVersions": {},
++        "manifestIdentities": {},
++        "markerNames": markers[:64],
++        "markerCount": len(markers),
++        "blockerCodes": sorted(set(blocker_codes)),
++        "blockers": [{"code": item} for item in sorted(set(blocker_codes))],
++        "conflict": bool(fixture_markers and real_requested),
++        "conflictReason": (
++            "fixture/diagnostic markers conflict with real evidence request"
++            if fixture_markers and real_requested else None),
++        "activationAllowed": False,
++        "defaultModelUnchanged": True,
++        "markerSet": sorted({
++            "contract_fixture" if "contract" in item.casefold()
++            else "diagnostic_fixture" if "diagnostic" in item.casefold()
++            else "synthetic_fixture" for item in markers}),
++    }
++    return summary
++
++
++def _c19b_case_feature_row_digest(case):
++    """Compute the canonical C01 feature-row digest (compat fallback)."""
++    digest_fn = getattr(mf, "canonical_case_feature_row_digest", None)
++    if callable(digest_fn):
++        try:
++            return str(digest_fn(case))
++        except (TypeError, ValueError, KeyError):
++            pass
++    payload = {
++        "contractVersion": "c19b-count-case-feature-row-fallback-1",
++        "caseId": case.get("caseId"),
++        "outcomeId": case.get("outcomeId"),
++        "origin": case.get("origin"),
++        "targetDate": str(case.get("targetDate", ""))[:10],
++        "gameId": str(case.get("gameId")),
++        "playerId": str(case.get("playerId")),
++        "featureVersion": case.get("featureVersion"),
++        "featureColumnsSha256": case.get("featureColumnsSha256"),
++        "features": _json_clean(list(case.get("features") or [])),
++        "missingness": case.get("missingness"),
++        "missingnessFlags": case.get("missingnessFlags") or {},
++        "inputProvenanceDigest": (
++            (case.get("inputProvenance") or {}).get("revisionDigest")
++            if isinstance(case.get("inputProvenance"), dict) else None),
++        "caseUniverseSha256": (
++            canonical_sha256(case.get("caseUniverse"))
++            if case.get("caseUniverse") is not None else None),
++    }
++    return canonical_sha256(payload)
++
++
++def _c19b_validate_feature_row_hash(case):
++    """Check exact feature identity/hash when a frozen row digest is supplied."""
++    try:
++        digest = _c19b_case_feature_row_digest(case)
++    except Exception:
++        return False, None, "invalid_case_feature_row"
++    declared = case.get("featureRowDigest")
++    if declared not in (None, "") and str(declared) != digest:
++        return False, digest, "case_feature_row_hash_mismatch"
++    feature_row = case.get("featureRow")
++    if isinstance(feature_row, dict):
++        row_digest = feature_row.get("rowDigest")
++        if row_digest not in (None, "") and str(row_digest) != digest:
++            return False, digest, "case_feature_row_hash_mismatch"
++        row_features = feature_row.get("features")
++        case_features = case.get("features")
++        if row_features is not None and case_features is not None:
++            if _json_clean(list(row_features)) != _json_clean(list(case_features)):
++                return False, digest, "case_feature_row_hash_mismatch"
++    return True, digest, None
++
++
++def _c19b_universe_validation(case, origin_iso):
++    try:
++        validation = mf.validate_case_universe(
++            case, origin=origin_iso,
++            player_id=case.get("playerId"), game_id=case.get("gameId"),
++            target_date=str(case.get("targetDate", ""))[:10],
++            require_authoritative=False, allow_diagnostic=True)
++    except Exception:
++        return False, "case_universe_invalid", {}
++    issues = validation.get("issues") or []
++    status = str(validation.get("status") or "")
++    invalid = bool(
++        issues or status in ("case_universe_invalid", "missing_case_universe"))
++    return invalid, (status or "case_universe_invalid"), validation
++
++
++def _c19b_scope_issues(case, *, scoring_weights):
++    """Validate C24 origin scope fields carried by source provenance entries."""
++    issues = []
++    case_league = case.get("league")
++    case_season = case.get("season")
++    case_scoring = case.get("scoringVersion")
++    expected_scoring = (model_module.scoring_version(scoring_weights)
++                        if isinstance(scoring_weights, dict) and scoring_weights
++                        else None)
++    if case_scoring not in (None, "") and expected_scoring and \
++            str(case_scoring) != str(expected_scoring):
++        issues.append("scoring_version_mismatch")
++    weights_sha = (canonical_sha256(scoring_weights)
++                   if isinstance(scoring_weights, dict) and scoring_weights
++                   else None)
++    prov = case.get("inputProvenance")
++    entries = prov.get("inputs") if isinstance(prov, dict) else None
++    if not isinstance(entries, list):
++        return issues
++    for entry in entries:
++        if not isinstance(entry, dict):
++            continue
++        source = str(entry.get("source") or "")
++        entry_league = entry.get("leagueId", entry.get("league"))
++        if case_league not in (None, "") and entry_league not in (None, ""):
++            if str(entry_league) != str(case_league):
++                issues.append("source_scope_league_mismatch")
++        entry_season = entry.get("season")
++        if case_season not in (None, "") and entry_season not in (None, ""):
++            if str(entry_season)[:4] != str(case_season)[:4]:
++                issues.append("source_scope_season_mismatch")
++        if source == "scoring":
++            entry_scoring = entry.get("scoringVersion")
++            if case_scoring not in (None, "") and entry_scoring not in (None, ""):
++                if str(entry_scoring) != str(case_scoring):
++                    issues.append("scoring_version_mismatch")
++            entry_sha = entry.get("scoringWeightsSha256")
++            if weights_sha and entry_sha not in (None, ""):
++                if str(entry_sha) != weights_sha:
++                    issues.append("scoring_weights_hash_mismatch")
++            if entry.get("strictPointInTime") is False or \
++                    str(entry.get("scoringMode") or "") in (
++                        "explicit_override", "predeclared_fallback"):
++                issues.append("non_authoritative_scoring_scope")
++            if str(entry.get("source") or "") == "origin_snapshot" and \
++                    entry.get("strictPointInTime") is False:
++                issues.append("non_authoritative_scoring_scope")
++    return sorted(set(issues))
++
++
++def _c19b_case_evidence_markers(case, *, extra_context=None):
++    document = {"case": case}
++    if extra_context is not None:
++        document["context"] = extra_context
++    return _c19b_collect_markers(document)
++
++
++# ---------------------------------------------------------------------------
+ # Generic helpers
+ def _utc_now():
+     return datetime.now(timezone.utc).isoformat()
+@@ -260,16 +631,27 @@
+ 
+ def validate_shared_exposure_for_case(case, exposure, *,
+                                       expected_draw_count=None,
+-                                      require_physical_bounds=True):
++                                      require_physical_bounds=True,
++                                      require_authoritative=False):
+     """Validate a shared A09a exposure fixture for one case (A16a + A05).
+ 
+     The shared ``shared-exposure-1`` identity/scenario contract is checked by
+     ``ml_replay.validate_exposure_fixture`` and the physical regulation /
+     overtime / quarter-profile bounds are checked through A05's
+-    ``ml_minutes.validate_minutes_exposure``.  The exposure is never mutated.
++    ``ml_minutes.validate_minutes_exposure``.  C19b also consumes the C02
++    evidence-kind classifier on the exposure fixture: an authoritative count
++    path rejects fixture/diagnostic-marked exposure.  The exposure is never
++    mutated.
+     """
+     if not isinstance(exposure, dict):
+         raise ValueError("exposure must be a shared exposure fixture dict")
++    if require_authoritative:
++        exposure_markers = _c19b_collect_markers({"exposure": exposure})
++        if exposure_markers:
++            raise mr.ConsumerEvidenceError(
++                "synthetic_real_evidence_conflict",
++                "authoritative count prediction requires non-fixture exposure "
++                f"evidence; markers={exposure_markers[:5]}")
+     identity = _case_identity(case)
+     base = mc.validate_exposure_for_case(
+         case, exposure, expected_draw_count=expected_draw_count)
+@@ -687,18 +1069,77 @@
+                           require_input_provenance=True,
+                           include_provisional_diagnostic=False,
+                           opportunity_min_rows=DEFAULT_OPPORTUNITY_MIN_ROWS,
+-                          opportunity_evidence=None):
+-    """Select strictly earlier played rows with positive minutes and canonical counts."""
++                          opportunity_evidence=None,
++                          validation_mode="production",
++                          source_verifier=None,
++                          diagnostic_fixture=False,
++                          evidence_disposition=None):
++    """Select strictly earlier played rows with canonical case authority.
++
++    C19b consumes the shared canonical case classifier
++    (``ml_replay._classify_case_input``: C01 source/feature row + identity
++    validation and B03b/C01 origin-universe classification), C24 source scope
++    and C02 evidence-kind markers.  Real authoritative selection rejects any
++    case/outcome with fixture/diagnostic markers and any case that is not
++    authoritative under both input provenance and origin-universe authority.
++    Explicit diagnostic/fixture selection (``diagnostic_fixture=True`` or
++    ``require_authoritative=False``) may include non-authoritative rows but
++    reports them as diagnostic-only with no authoritative claims.
++    """
++    if validation_mode not in EVIDENCE_VALIDATION_MODES:
++        raise ValueError(
++            f"unsupported evidence validation mode {validation_mode!r}; "
++            f"expected one of {list(EVIDENCE_VALIDATION_MODES)}")
+     cutoff_res = replay.resolve_cutoff(cutoff, label="fold fit cutoff")
+     cutoff_value = cutoff_res["value"]
+     cutoff_boundary_dt = replay.parse_timestamp(cutoff_res["boundary"])
++    snapshot = snapshot if isinstance(snapshot, dict) else {}
++    snapshot_cutoff_raw = snapshot.get("fitInformationCutoff")
++    if snapshot_cutoff_raw not in (None, ""):
++        try:
++            snapshot_cutoff = replay.resolve_cutoff(
++                snapshot_cutoff_raw, label="training label snapshot cutoff")
++        except (TypeError, ValueError) as error:
++            raise CountOOFBlockerError(
++                f"training label snapshot cutoff is invalid: {error}",
++                code="training_label_snapshot_cutoff_invalid",
++                details={"cutoff": cutoff_value,
++                         "snapshotCutoff": snapshot_cutoff_raw}) from error
++        if snapshot_cutoff["value"] != cutoff_value:
++            raise CountOOFBlockerError(
++                "training label snapshot cutoff disagrees with actual fold "
++                "fit cutoff",
++                code="training_label_snapshot_cutoff_mismatch",
++                details={"cutoff": cutoff_value,
++                         "snapshotCutoff": snapshot_cutoff["value"]})
++    strict_authority = bool(require_authoritative) and not bool(diagnostic_fixture)
++    snapshot_authoritative = snapshot.get("authoritative")
++    snapshot_explicitly_non_authoritative = (
++        snapshot_authoritative is False
++        or snapshot.get("diagnosticOnly") is True
++        or snapshot.get("structuralValidationOnly") is True
++        or str(snapshot.get("evidenceKind") or "").casefold() in (
++            "synthetic_fixture", "contract_fixture", "diagnostic_fixture"))
+     cases_by_outcome = defaultdict(list)
+     case_exclusion_reasons = Counter()
++    case_scope_reasons = Counter()
++    seen_case_ids = set()
++    duplicate_case_count = 0
+     for case in cases:
++        if not isinstance(case, dict):
++            case_exclusion_reasons["invalid_case_record"] += 1
++            continue
+         oid = case.get("outcomeId")
+         if oid in (None, ""):
+             case_exclusion_reasons["missing_outcome_id"] += 1
+             continue
++        case_id = case.get("caseId")
++        if case_id not in (None, "") and str(case_id) in seen_case_ids:
++            duplicate_case_count += 1
++            case_exclusion_reasons["duplicate_case_id"] += 1
++            continue
++        if case_id not in (None, ""):
++            seen_case_ids.add(str(case_id))
+         cases_by_outcome[str(oid)].append(case)
+     snapshot_outcomes = snapshot.get("outcomes") or {}
+     passed_outcomes = _outcome_map(outcomes)
+@@ -708,6 +1149,7 @@
+     rows = []
+     included_cases = []
+     included_outcome_ids = []
++    fixture_markers_seen = set()
+     opportunity_summary = {
+         "rowCountSeen": 0,
+         "rowsWithAnyOpportunityEvidence": 0,
+@@ -726,10 +1168,7 @@
+     included_diagnostic_outcomes = 0
+     for outcome_id in sorted(snapshot_outcomes):
+         outcome = snapshot_outcomes[outcome_id]
+-        # Opportunity evidence is a separate origin-validated evidence seam:
+-        # prefer evidence attached to the as-of-cutoff snapshot outcome, then
+-        # explicitly supplied opportunity evidence / outcome records whose
+-        # availability timestamp is still validated strictly against cutoff.
++        raw_outcome = passed_outcomes.get(str(outcome_id))
+         opportunity_outcome = None
+         opportunity_source = "none"
+         if outcome_has_opportunity_evidence(outcome):
+@@ -748,23 +1187,19 @@
+             opportunity_summary["evidenceSources"][opportunity_source] = (
+                 opportunity_summary["evidenceSources"].get(
+                     opportunity_source, 0) + 1)
+-        classification = classify_count_outcome(
+-            outcome, cutoff=cutoff_value, scoring_weights=scoring_weights,
+-            require_authoritative=require_authoritative,
+-            include_provisional_diagnostic=include_provisional_diagnostic)
+-        if not classification["included"]:
+-            outcome_exclusion_reasons[classification["reason"]] += 1
+-            continue
+-        if require_authoritative and not classification["authoritative"]:
+-            outcome_exclusion_reasons["non_authoritative_outcome"] += 1
+-            continue
++
++        # First classify every candidate case for this outcome so case-level
++        # exclusion reasons are recorded independently of outcome/label
++        # rejection (including fixture-marked synthetic fixture outcomes).
+         candidate_cases = cases_by_outcome.get(str(outcome_id)) or []
+-        if not candidate_cases:
+-            outcome_exclusion_reasons["no_cases_for_outcome"] += 1
+-            continue
+-        outcome_day = str(outcome.get("targetDate", ""))[:10]
++        outcome_day = str(
++            (raw_outcome or outcome).get("targetDate", ""))[:10]
+         eligible_cases = []
++        case_fixture_marked_ids = set()
+         for case in candidate_cases:
++            case_markers = _c19b_case_evidence_markers(case)
++            if case_markers:
++                fixture_markers_seen.update(case_markers)
+             if str(case.get("targetDate", ""))[:10] != outcome_day:
+                 case_exclusion_reasons["case_target_date_mismatch"] += 1
+                 continue
+@@ -785,34 +1220,113 @@
+             except (TypeError, ValueError):
+                 case_exclusion_reasons["invalid_or_stale_feature_case"] += 1
+                 continue
++            ok_row_hash, _feature_digest, row_hash_reason = \
++                _c19b_validate_feature_row_hash(case)
++            if not ok_row_hash:
++                case_exclusion_reasons[row_hash_reason or
++                                       "case_feature_row_hash_mismatch"] += 1
++                continue
++            # Exact outcome record identity must match the canonical case.
++            if isinstance(outcome, dict):
++                identity_mismatch = False
++                if outcome.get("outcomeId") not in (None, "") and \
++                        str(outcome.get("outcomeId")) != str(outcome_id):
++                    identity_mismatch = True
++                for field in ("gameId", "playerId"):
++                    o_value = outcome.get(field)
++                    c_value = case.get(field)
++                    if o_value not in (None, "") and c_value not in (None, "") \
++                            and str(o_value) != str(c_value):
++                        identity_mismatch = True
++                o_day = str(outcome.get("targetDate", ""))[:10]
++                c_day = str(case.get("targetDate", ""))[:10]
++                if o_day and c_day and o_day != c_day:
++                    identity_mismatch = True
++                if identity_mismatch:
++                    case_exclusion_reasons[
++                        "case_outcome_identity_mismatch"] += 1
++                    continue
++            universe_invalid, universe_status, universe_check = \
++                _c19b_universe_validation(case, origin_iso)
++            if universe_invalid:
++                case_exclusion_reasons["case_universe_invalid"] += 1
++                continue
++            scope_issues = _c19b_scope_issues(
++                case, scoring_weights=scoring_weights)
++            hard_scope = [
++                item for item in scope_issues
++                if item != "non_authoritative_scoring_scope"]
++            for item in scope_issues:
++                case_scope_reasons[item] += 1
++            if hard_scope:
++                case_exclusion_reasons[hard_scope[0]] += 1
++                continue
++            case_diagnostic = bool(scope_issues)
+             feature_row = mc.case_feature_row(case, feature_columns)
+             if feature_row is None or np.all(~np.isfinite(feature_row)):
+                 case_exclusion_reasons["missing_or_empty_features"] += 1
+                 continue
+             prov = case.get("inputProvenance")
+-            if not isinstance(prov, dict) or not prov.get("inputs"):
+-                if require_input_provenance:
++            validation = None
++            try:
++                classifier = mr._classify_case_input(
++                    case, origin=origin_iso,
++                    allow_diagnostic=not strict_authority)
++            except (TypeError, ValueError):
++                case_exclusion_reasons["invalid_input_provenance"] += 1
++                continue
++            category = classifier.get("category")
++            input_validation = classifier.get("inputValidation") or {}
++            missing_required = list(
++                input_validation.get("missingRequiredSources")
++                or classifier.get("inputReasons") or [])
++            if category == "input_leakage":
++                case_exclusion_reasons["input_provenance_leakage"] += 1
++                continue
++            if category == "missing_input_provenance":
++                if require_input_provenance or strict_authority:
+                     case_exclusion_reasons["missing_input_provenance"] += 1
+                     continue
+                 validation = None
+-            else:
+-                try:
+-                    validation = mf.validate_case_input_provenance(
+-                        prov, origin=origin_iso,
+-                        require_authoritative=require_authoritative,
+-                        allow_diagnostic=not require_authoritative,
+-                        raise_on_leakage=False,
+-                        raise_on_non_authoritative=False)
+-                except (TypeError, ValueError):
++            elif category == "input_provenance_invalid":
++                if missing_required and strict_authority:
++                    case_exclusion_reasons["missing_required_input_sources"] += 1
++                else:
+                     case_exclusion_reasons["invalid_input_provenance"] += 1
++                continue
++            elif category == "case_universe_invalid":
++                case_exclusion_reasons["case_universe_invalid"] += 1
++                continue
++            elif category == "diagnostic_non_authoritative":
++                if strict_authority:
++                    if missing_required:
++                        case_exclusion_reasons[
++                            "missing_required_input_sources"] += 1
++                    elif not classifier.get("inputEligibleAuthoritative"):
++                        case_exclusion_reasons["non_authoritative_input"] += 1
++                    else:
++                        case_exclusion_reasons["case_universe_ineligible"] += 1
+                     continue
+-                if validation.get("leakage") or not validation.get("inputCutoffValid"):
++                case_diagnostic = True
++                validation = input_validation
++            elif category != "authoritative":
++                case_exclusion_reasons["invalid_input_provenance"] += 1
++                continue
++            else:
++                validation = input_validation
++            if validation is not None:
++                if validation.get("leakage") or not validation.get(
++                        "inputCutoffValid", True):
+                     case_exclusion_reasons["input_provenance_leakage"] += 1
+                     continue
+-                if require_authoritative and not validation.get("authoritative"):
+-                    case_exclusion_reasons["non_authoritative_input"] += 1
++                if strict_authority and not validation.get("authoritative"):
++                    if validation.get("missingRequiredSources"):
++                        case_exclusion_reasons[
++                            "missing_required_input_sources"] += 1
++                    else:
++                        case_exclusion_reasons["non_authoritative_input"] += 1
+                     continue
+-                if not validation.get("eligible"):
++                if not validation.get("eligible", True):
+                     case_exclusion_reasons["input_provenance_ineligible"] += 1
+                     continue
+             ok_inputs, input_reason = _case_inputs_before_cutoff(
+@@ -820,10 +1334,45 @@
+             if not ok_inputs:
+                 case_exclusion_reasons[input_reason] += 1
+                 continue
++            if strict_authority and case_markers:
++                case_exclusion_reasons["synthetic_real_evidence_conflict"] += 1
++                continue
++            if case_diagnostic or case_markers:
++                case_fixture_marked_ids.add(str(case.get("caseId")))
+             eligible_cases.append(case)
+         if not eligible_cases:
+             outcome_exclusion_reasons["no_eligible_cases_for_outcome"] += 1
+             continue
++
++        snapshot_outcome_markers = _c19b_collect_markers(
++            {"outcome": outcome})
++        raw_outcome_markers = []
++        if isinstance(raw_outcome, dict):
++            raw_outcome_markers = _c19b_collect_markers(
++                {"outcome": raw_outcome})
++        outcome_markers = sorted(set(
++            str(item) for item in
++            list(snapshot_outcome_markers) + list(raw_outcome_markers)))
++        if outcome_markers:
++            fixture_markers_seen.update(outcome_markers)
++
++        if snapshot_explicitly_non_authoritative and strict_authority:
++            outcome_exclusion_reasons[
++                "non_authoritative_training_label_snapshot"] += 1
++            continue
++        classification = classify_count_outcome(
++            outcome, cutoff=cutoff_value, scoring_weights=scoring_weights,
++            require_authoritative=strict_authority,
++            include_provisional_diagnostic=include_provisional_diagnostic)
++        if not classification["included"]:
++            outcome_exclusion_reasons[classification["reason"]] += 1
++            continue
++        if strict_authority and not classification["authoritative"]:
++            outcome_exclusion_reasons["non_authoritative_outcome"] += 1
++            continue
++        if strict_authority and outcome_markers:
++            outcome_exclusion_reasons["synthetic_real_evidence_conflict"] += 1
++            continue
+         eligible_cases.sort(key=lambda c: (
+             str(c.get("origin")), str(c.get("caseId"))))
+         weight = 1.0 / float(len(eligible_cases))
+@@ -852,7 +1401,16 @@
+                     opportunity_summary["rejectedReasonsByStat"][stat][
+                         reason] = opportunity_summary[
+                             "rejectedReasonsByStat"][stat].get(reason, 0) + 1
++        row_fixture_marked = bool(outcome_markers) or bool(
++            case_fixture_marked_ids)
++        out_authoritative = False
+         for case in eligible_cases:
++            case_id = str(case.get("caseId"))
++            case_diag = case_id in case_fixture_marked_ids
++            row_authoritative = bool(
++                classification["authoritative"] and strict_authority
++                and not row_fixture_marked and not case_diag
++                and not snapshot_explicitly_non_authoritative)
+             included_cases.append(case)
+             included_outcome_ids.append(str(outcome_id))
+             role = mc.role_group(case)
+@@ -867,11 +1425,22 @@
+                 "group": mc.dispersion_group(case),
+                 "opportunity": dict(opportunity),
+                 "opportunityReasons": dict(opportunity_reasons),
+-                "authoritative": bool(classification["authoritative"]),
+-                "diagnosticOnly": bool(classification["diagnosticOnly"]),
++                "authoritative": row_authoritative,
++                "diagnosticOnly": not row_authoritative,
++                "evidenceKind": (
++                    "real_authoritative" if row_authoritative else
++                    ("synthetic_fixture" if row_fixture_marked
++                     else "diagnostic_non_authoritative")),
++                "caseAuthority": (
++                    "authoritative" if classifier.get("category") ==
++                    "authoritative" and not case_diag
++                    else str(classifier.get("category"))),
++                "selectionContractVersion": C19B_SELECTION_CONTRACT_VERSION,
+                 "evidence": copy.deepcopy(classification["evidenceState"]),
+             })
+-        if classification["authoritative"]:
++            if row_authoritative:
++                out_authoritative = True
++        if out_authoritative:
+             included_authoritative_outcomes += 1
+         else:
+             included_diagnostic_outcomes += 1
+@@ -886,7 +1455,6 @@
+         opportunity_summary["rowsWithAnyOpportunityEvidence"] > 0)
+     opportunity_summary["verifiedAvailable"] = bool(any(
+         value > 0 for value in opportunity_summary["verifiedRowsByStat"].values()))
+-    # Explicit empty-table reason at dataset level.
+     if not opportunity_summary["tableAvailable"]:
+         opportunity_summary["reason"] = "opportunity_table_empty"
+         opportunity_summary["perMinuteFallbackReason"] = (
+@@ -901,21 +1469,29 @@
+     used_dates = sorted({row["targetDate"] for row in rows})
+     snapshot_ids = sorted(snapshot.get("trainingOutcomeIds") or
+                           snapshot.get("outcomeIds") or [])
++    included_case_ids = sorted(str(case["caseId"]) for case in included_cases)
++    included_authoritative_case_count = sum(
++        1 for row in rows if row.get("authoritative"))
+     summary = {
++        "selectionContractVersion": C19B_SELECTION_CONTRACT_VERSION,
+         "cutoff": cutoff_value,
+         "cutoffBoundary": cutoff_res["boundary"],
+         "candidateSnapshotOutcomeCount": len(snapshot_outcomes),
+         "snapshotTrainingOutcomeCount": len(snapshot_ids),
+         "includedOutcomeCount": len(used_outcome_ids),
+         "includedCaseCount": len(rows),
++        "includedAuthoritativeCaseCount": included_authoritative_case_count,
++        "includedDiagnosticCaseCount": len(rows) - included_authoritative_case_count,
+         "includedAuthoritativeOutcomeCount": included_authoritative_outcomes,
+         "includedDiagnosticOutcomeCount": included_diagnostic_outcomes,
+         "includedOutcomeIds": used_outcome_ids,
+         "includedOutcomeIdsSha256": canonical_sha256(used_outcome_ids),
+-        "includedCaseIdsSha256": canonical_sha256(sorted(
+-            str(case["caseId"]) for case in included_cases)),
++        "includedCaseIds": included_case_ids,
++        "includedCaseIdsSha256": canonical_sha256(included_case_ids),
+         "outcomeExclusionReasons": dict(outcome_exclusion_reasons),
+         "caseExclusionReasons": dict(case_exclusion_reasons),
++        "caseScopeReasons": dict(case_scope_reasons),
++        "duplicateCaseCount": duplicate_case_count,
+         "dateRange": {
+             "from": used_dates[0] if used_dates else None,
+             "to": used_dates[-1] if used_dates else None,
+@@ -940,6 +1516,13 @@
+         "diagnosticCohortOutcomeIds": list(
+             diagnostic_summary.get("outcomeIds") or []),
+         "diagnosticCohortExcludedFromPrimary": True,
++        "authoritativeSelection": bool(strict_authority),
++        "diagnosticFixtureMode": bool(not strict_authority),
++        "snapshotAuthoritative": bool(snapshot_authoritative is True),
++        "snapshotExplicitlyNonAuthoritative": bool(
++            snapshot_explicitly_non_authoritative),
++        "fixtureMarkers": sorted(fixture_markers_seen),
++        "evidenceDisposition": copy.deepcopy(evidence_disposition),
+         "opportunity": copy.deepcopy(opportunity_summary),
+         "snapshot": {
+             "snapshotSha256": snapshot.get("snapshotSha256"),
+@@ -1884,6 +2467,583 @@
+     return filtered
+ 
+ 
++def _c19b_evidence_diagnostic_input(disposition_summary):
++    disposition = disposition_summary if isinstance(disposition_summary, dict) else {}
++    digest = canonical_sha256(disposition)
++    return {
++        "source": "count_head_evidence_disposition",
++        "revisionId": f"count-head-evidence-disposition:{digest}",
++        "evidenceQuality": "unknown",
++        "role": "non_authoritative_evidence_disposition",
++        "note": (
++            "C02 diagnostic/fixture non-authoritative evidence disposition: "
++            f"evidenceKind={disposition.get('evidenceKind')!r} "
++            f"markerCount={disposition.get('markerCount', 0)}"),
++    }
++
++
++def _c19b_source_revision_entries(cases):
++    entries = []
++    for case in cases:
++        prov = case.get("inputProvenance") if isinstance(case, dict) else None
++        if not isinstance(prov, dict):
++            continue
++        for entry in prov.get("inputs") or ():
++            if not isinstance(entry, dict):
++                continue
++            entries.append({
++                "source": str(entry.get("source") or ""),
++                "revisionId": str(entry.get("revisionId") or ""),
++                "availableAt": entry.get("availableAt"),
++                "evidenceQuality": entry.get("evidenceQuality"),
++                "scoringVersion": entry.get("scoringVersion"),
++                "leagueId": entry.get("leagueId"),
++                "season": entry.get("season"),
++                "revisionDigest": entry.get("revisionDigest"),
++            })
++    entries.sort(key=lambda item: (
++        item["source"], item["revisionId"], str(item["availableAt"] or ""),
++        str(item["evidenceQuality"] or "")))
++    return entries
++
++
++_C19B_OUTCOME_LABEL_FIELDS = (
++    "outcomeId", "targetDate", "gameId", "playerId", "team", "opponent",
++    "league", "season", "starter", "status", "playedVerified",
++    "positiveMinutes", "minutes", "boxScore", "resultState",
++    "disciplineVerified", "revisionId", "revisionKnownFrom",
++    "revisionAvailableAt", "revisionSource", "outcomeVersion",
++    "outcomeRevisionVersion", "gradingFinal", "source", "note",
++    "labelAsOfCutoff", "approximationLabels", "cohortTag",
++)
++
++
++def _c19b_outcome_label_digest(outcome):
++    if not isinstance(outcome, dict):
++        return None
++    payload = {field: _json_clean(outcome.get(field))
++               for field in _C19B_OUTCOME_LABEL_FIELDS
++               if field in outcome}
++    return canonical_sha256({
++        "outcomeLabelContract": "goal-corrective-c19b-outcome-label-1",
++        "fields": payload,
++    })
++
++
++def _c19b_label_snapshot_data_digest(snapshot, outcome_ids):
++    snapshot = snapshot if isinstance(snapshot, dict) else {}
++    outcomes = snapshot.get("outcomes") or {}
++    selected_outcomes = {
++        str(oid): _c19b_outcome_label_digest(outcomes.get(oid))
++        for oid in sorted(str(item) for item in outcome_ids)}
++    counts = snapshot.get("counts") or {}
++    stable_count_keys = (
++        "candidateOutcomeCount", "authoritativeRevisionsResolved",
++        "includedOutcomeCount", "authoritativeScoringEvidenceIncluded",
++        "provisionalUnverifiedDisciplineExcluded",
++        "diagnosticExcludedFromPrimary", "unavailableRevisionCount",
++        "unverifiedRevisionExcludedOutcomeCount",
++    )
++    stable_counts = {
++        key: copy.deepcopy(counts[key]) for key in stable_count_keys
++        if key in counts}
++    return canonical_sha256({
++        "labelSnapshotBindingVersion": "goal-corrective-c19b-label-snapshot-1",
++        "snapshotVersion": snapshot.get("snapshotVersion"),
++        "fitInformationCutoff": snapshot.get("fitInformationCutoff"),
++        "fitInformationCutoffBoundary": snapshot.get("fitInformationCutoffBoundary"),
++        "fitInformationCutoffLatestIncludedDate": snapshot.get(
++            "fitInformationCutoffLatestIncludedDate"),
++        "maxInputAvailability": snapshot.get("maxInputAvailability"),
++        "maxInputAvailabilityEvidenceQuality": snapshot.get(
++            "maxInputAvailabilityEvidenceQuality"),
++        "authoritative": bool(snapshot.get("authoritative")),
++        "diagnosticOnly": bool(snapshot.get("diagnosticOnly")),
++        "dateRange": copy.deepcopy(snapshot.get("dateRange") or {}),
++        "trainingDateBounds": copy.deepcopy(
++            snapshot.get("trainingDateBounds") or {}),
++        "stableCounts": stable_counts,
++        "outcomeIds": sorted(selected_outcomes),
++        "outcomes": selected_outcomes,
++        "inputsSha256": canonical_sha256(snapshot.get("inputs") or []),
++    })
++
++
++def _c19b_exposure_evidence_document(exposure_fixtures):
++    fixtures = normalize_exposure_fixtures(exposure_fixtures) \
++        if exposure_fixtures not in (None, "", {}) else {}
++    records = []
++    for case_id in sorted(fixtures):
++        fixture = fixtures[case_id] if isinstance(fixtures[case_id], dict) else {}
++        flags = fixture.get("sourceFlags")
++        records.append({
++            "caseId": case_id,
++            "exposureVersion": fixture.get("fixtureVersion"),
++            "contractVersion": fixture.get("contractVersion"),
++            "provenance": copy.deepcopy(fixture.get("provenance")),
++            "sourceFlags": list(dict.fromkeys(
++                str(item) for item in (flags or [])))[:16],
++            "rng": copy.deepcopy(fixture.get("rng")),
++        })
++    return records
++
++
++def _c19b_build_training_binding(
++        rows, included_cases, *, snapshot, cutoff_res, columns,
++        scoring_weights, model, row_summary, disposition_summary,
++        authoritative, validation_mode, exposure_fixtures=None):
++    cutoff_value = cutoff_res["value"]
++    cutoff_boundary_dt = replay.parse_timestamp(cutoff_res["boundary"])
++    cutoff_latest_day = cutoff_res["latestIncludedDate"]
++    case_entries = []
++    outcome_data = {}
++    for row in sorted(rows, key=lambda item: str(item["case"].get("caseId"))):
++        case = row["case"]
++        outcome = row["outcome"] if isinstance(row.get("outcome"), dict) else {}
++        feature_ok, feature_digest, feature_reason = \
++            _c19b_validate_feature_row_hash(case)
++        if not feature_ok or not feature_digest:
++            raise CountOOFBlockerError(
++                f"selected training case {case.get('caseId')!r} has no valid "
++                f"canonical feature row digest: {feature_reason}",
++                code="invalid_selected_case_feature_row",
++                details={"caseId": case.get("caseId")})
++        prov = case.get("inputProvenance") \
++            if isinstance(case.get("inputProvenance"), dict) else {}
++        universe = case.get("caseUniverse")
++        coverage = case.get("coverage")
++        input_digest = prov.get("revisionDigest") or canonical_sha256(prov)
++        universe_digest = (canonical_sha256(universe)
++                           if isinstance(universe, dict) else None)
++        coverage_digest = (canonical_sha256(coverage)
++                           if coverage is not None else None)
++        outcome_digest = _c19b_outcome_label_digest(outcome)
++        case_id = str(case["caseId"])
++        outcome_id = str(row["outcomeId"])
++        outcome_data[outcome_id] = outcome_digest
++        case_entries.append({
++            "caseId": case_id,
++            "outcomeId": outcome_id,
++            "origin": replay.canonical_origin(case.get("origin")),
++            "targetDate": str(case.get("targetDate", ""))[:10],
++            "gameId": str(case.get("gameId")),
++            "playerId": str(case.get("playerId")),
++            "league": case.get("league"),
++            "season": case.get("season"),
++            "scoringVersion": case.get("scoringVersion"),
++            "caseWeight": float(row["caseWeight"]),
++            "role": row.get("role"),
++            "sampleMembership": "included_training_case",
++            "featureRowDigest": feature_digest,
++            "inputProvenanceDigest": input_digest,
++            "inputProvenanceSha256": canonical_sha256(prov),
++            "caseUniverseDigest": universe_digest,
++            "coverageDigest": coverage_digest,
++            "outcomeDataDigest": outcome_digest,
++            "outcomeRevisionId": outcome.get("revisionId"),
++            "outcomeRevisionKnownFrom": outcome.get("revisionKnownFrom"),
++            "outcomeRevisionSource": outcome.get("revisionSource"),
++            "originUniverseVersion": (
++                universe.get("version") if isinstance(universe, dict) else None),
++            "originUniverseForecastOpportunity": bool(
++                (universe or {}).get("forecastOpportunity")
++                if isinstance(universe, dict) else False),
++            "evidenceKind": row.get("evidenceKind"),
++            "caseAuthority": row.get("caseAuthority"),
++            "authoritative": bool(row.get("authoritative")),
++        })
++    case_ids = [entry["caseId"] for entry in case_entries]
++    outcome_ids = sorted(set(entry["outcomeId"] for entry in case_entries))
++    outcome_weights = {}
++    by_outcome = defaultdict(list)
++    for entry in case_entries:
++        by_outcome[entry["outcomeId"]].append(entry)
++    for oid in outcome_ids:
++        items = by_outcome[oid]
++        weight_sum = float(sum(item["caseWeight"] for item in items))
++        origin_count = len(items)
++        outcome_weights[oid] = {
++            "origins": origin_count,
++            "caseIds": sorted(item["caseId"] for item in items),
++            "weightSum": round(weight_sum, 12),
++            "recomputedWeight": round(1.0 / float(origin_count), 12),
++            "allOriginsWeightedEqually": bool(
++                all(abs(item["caseWeight"] - 1.0 / float(origin_count)) <= 1e-12
++                    for item in items)),
++            "weightSumEqualsOne": bool(abs(weight_sum - 1.0) <= 1e-9),
++            "outcomeWeightRule": "1/eligible_origins_per_outcome",
++        }
++    all_weights_one = bool(
++        outcome_ids and all(item["weightSumEqualsOne"]
++                            for item in outcome_weights.values()))
++    source_entries = _c19b_source_revision_entries(included_cases)
++    snapshot_filtered = _filter_snapshot_for_fit_manifest(snapshot, outcome_ids)
++    label_snapshot_sha = (
++        snapshot.get("snapshotSha256")
++        or canonical_sha256(snapshot_filtered))
++    snapshot_inputs_sha = canonical_sha256(snapshot.get("inputs") or [])
++    outcome_data_sha = canonical_sha256(outcome_data)
++    case_data_projection = [
++        {key: entry.get(key) for key in C19B_REQUIRED_CASE_BINDING_FIELDS}
++        for entry in case_entries]
++    selected_case_data_sha = canonical_sha256(case_data_projection)
++    stat_fallbacks = {}
++    for stat in STATS:
++        meta = (getattr(model, "stat_metadata", None) or {}).get(stat) or {}
++        stat_fallbacks[stat] = {
++            "mode": (getattr(model, "modes", None) or {}).get(stat),
++            "fallback": bool(meta.get("fallback")),
++            "fallbackReason": meta.get("fallbackReason"),
++            "opportunity": (getattr(model, "opportunity_metadata", None)
++                            or {}).get(stat),
++        }
++    opportunity = copy.deepcopy(row_summary.get("opportunity") or {})
++    opportunity_extensions = {
++        key: copy.deepcopy(value) for key, value in row_summary.items()
++        if "opportunity" in str(key).casefold() and key != "opportunity"}
++    opportunity_ledger = None
++    if isinstance(opportunity, dict):
++        ledger_candidates = {
++            key: copy.deepcopy(value) for key, value in opportunity.items()
++            if "ledger" in str(key).casefold()
++            or "consumed" in str(key).casefold()}
++        if ledger_candidates:
++            opportunity_ledger = ledger_candidates
++    if opportunity_extensions:
++        ledger_candidates = {
++            key: copy.deepcopy(value) for key, value in
++            opportunity_extensions.items()
++            if "ledger" in str(key).casefold()
++            or "consumed" in str(key).casefold()}
++        if ledger_candidates:
++            opportunity_ledger = {
++                **(opportunity_ledger or {}), **ledger_candidates}
++    exposure = normalize_exposure_fixtures(exposure_fixtures) \
++        if exposure_fixtures not in (None, "", {}) else {}
++    exposure_sha = None
++    if exposure:
++        exposure_sha = canonical_sha256({
++            case_id: fixture for case_id, fixture in sorted(exposure.items())})
++    disposition = copy.deepcopy(disposition_summary or {})
++    binding = {
++        "bindingVersion": C19B_BINDING_VERSION,
++        "selectionContractVersion": C19B_SELECTION_CONTRACT_VERSION,
++        "fitCutoff": cutoff_value,
++        "fitCutoffBoundary": cutoff_res["boundary"],
++        "fitCutoffLatestIncludedDate": cutoff_latest_day,
++        "featureVersion": mf.FEATURE_VERSION,
++        "featureColumns": list(columns),
++        "featureColumnsSha256": mf.feature_columns_sha256(columns),
++        "scoringVersion": model_module.scoring_version(scoring_weights),
++        "scoringWeights": _json_clean(dict(scoring_weights)),
++        "scoringWeightsSha256": canonical_sha256(dict(scoring_weights)),
++        "validationMode": str(validation_mode),
++        "authoritative": bool(authoritative),
++        "diagnosticOnly": not bool(authoritative),
++        "syntheticOnly": bool(
++            not authoritative or disposition.get("syntheticOnly")),
++        "notRealEvidence": bool(
++            not authoritative or disposition.get("notRealEvidence", True)),
++        "evidenceKind": (
++            AUTHORITATIVE_EVIDENCE_KIND if authoritative else
++            (str(disposition.get("evidenceKind") or
++                 "diagnostic_non_authoritative_fold_oof"))),
++        "evidenceDisposition": disposition,
++        "evidenceDispositionSha256": canonical_sha256(disposition),
++        "selectedCaseCount": len(case_entries),
++        "selectedCaseIds": case_ids,
++        "selectedCaseIdsSha256": canonical_sha256(case_ids),
++        "selectedCases": case_entries,
++        "selectedCaseDataSha256": selected_case_data_sha,
++        "outcomeIds": outcome_ids,
++        "outcomeIdsSha256": canonical_sha256(outcome_ids),
++        "outcomeDataSha256": outcome_data_sha,
++        "outcomeWeights": outcome_weights,
++        "outcomeWeightRule": row_summary.get("outcomeWeightRule"),
++        "allOutcomeWeightSumsOne": all_weights_one,
++        "sourceRevisionEntryCount": len(source_entries),
++        "sourceRevisionEntriesSha256": canonical_sha256(source_entries),
++        "labelSnapshotSha256": label_snapshot_sha,
++        "labelSnapshotDataSha256": _c19b_label_snapshot_data_digest(
++            snapshot, outcome_ids),
++        "labelSnapshotInputsSha256": snapshot_inputs_sha,
++        "labelSnapshotFitInformationCutoff": snapshot.get(
++            "fitInformationCutoff"),
++        "labelSnapshotAuthoritative": bool(snapshot.get("authoritative")),
++        "statFallbacks": stat_fallbacks,
++        "opportunityFallback": {
++            "summarySha256": canonical_sha256(opportunity),
++            "extensionsSha256": canonical_sha256(opportunity_extensions),
++            "C20ConsumedInputLedgerPresent": bool(opportunity_ledger),
++            "C20ConsumedInputLedgerSha256": (
++                canonical_sha256(opportunity_ledger)
++                if opportunity_ledger else None),
++            "tableAvailable": bool(opportunity.get("tableAvailable")),
++            "verifiedAvailable": bool(opportunity.get("verifiedAvailable")),
++            "reason": opportunity.get("reason"),
++            "perMinuteFallbackReason": opportunity.get(
++                "perMinuteFallbackReason"),
++            "source": opportunity.get("source"),
++            "verifiedRowsByStat": copy.deepcopy(
++                opportunity.get("verifiedRowsByStat") or {}),
++            "rejectedReasonsByStat": copy.deepcopy(
++                opportunity.get("rejectedReasonsByStat") or {}),
++            "unverifiedReasonsByStat": copy.deepcopy(
++                opportunity.get("unverifiedReasonsByStat") or {}),
++        },
++        "exclusionReasons": {
++            "case": copy.deepcopy(row_summary.get("caseExclusionReasons") or {}),
++            "outcome": copy.deepcopy(
++                row_summary.get("outcomeExclusionReasons") or {}),
++            "scope": copy.deepcopy(row_summary.get("caseScopeReasons") or {}),
++            "duplicateCaseCount": int(
++                row_summary.get("duplicateCaseCount", 0)),
++        },
++        "exposureEvidence": {
++            "provided": bool(exposure),
++            "count": len(exposure),
++            "sha256": exposure_sha,
++        },
++    }
++    # Validate every selected row is strictly earlier than the binding cutoff.
++    for entry in case_entries:
++        if replay.parse_timestamp(entry["origin"]) >= cutoff_boundary_dt:
++            raise CountOOFBlockerError(
++                f"selected case {entry['caseId']} origin is not strictly before "
++                "fit cutoff",
++                code="selected_case_origin_not_before_cutoff",
++                details={"caseId": entry["caseId"],
++                         "origin": entry["origin"],
++                         "fitCutoff": cutoff_value})
++        if entry["targetDate"] and entry["targetDate"] > cutoff_latest_day:
++            raise CountOOFBlockerError(
++                f"selected case {entry['caseId']} target date exceeds fit cutoff",
++                code="selected_case_target_after_cutoff",
++                details={"caseId": entry["caseId"],
++                         "targetDate": entry["targetDate"],
++                         "fitCutoff": cutoff_value})
++    return binding
++
++
++def _c19b_validate_training_binding(
++        fit_manifest, *, model=None, payload=None,
++        require_authoritative=False):
++    if not isinstance(fit_manifest, dict):
++        raise mr.ConsumerEvidenceError(
++            "missing_fit_evidence", "count head fitManifest must be a mapping")
++    binding = fit_manifest.get("countHeadTrainingBinding")
++    if not isinstance(binding, dict):
++        raise mr.ConsumerEvidenceError(
++            "missing_count_case_binding",
++            "count-head fitManifest missing canonical selected-case binding")
++    if binding.get("bindingVersion") != C19B_BINDING_VERSION:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            f"unsupported count-head case binding version "
++            f"{binding.get('bindingVersion')!r}")
++    recorded_hash = fit_manifest.get("countHeadTrainingBindingSha256")
++    actual_hash = canonical_sha256(binding)
++    if recorded_hash != actual_hash:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head case binding hash mismatch")
++    if isinstance(payload, dict) and payload.get(
++            "countHeadTrainingBindingSha256") not in (None, "", actual_hash):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "artifact payload case binding hash disagrees with fitManifest")
++    if binding.get("fitCutoff") != fit_manifest.get("fitInformationCutoff"):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head case binding cutoff disagrees with fitManifest")
++    try:
++        cutoff_res = replay.resolve_cutoff(
++            binding.get("fitCutoff"), label="count binding cutoff")
++    except ValueError as error:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding", str(error)) from error
++    cutoff_boundary_dt = replay.parse_timestamp(cutoff_res["boundary"])
++    entries = binding.get("selectedCases")
++    case_ids = binding.get("selectedCaseIds")
++    if not isinstance(entries, list) or not entries:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head case binding has no selected training cases")
++    if not isinstance(case_ids, list) or \
++            sorted(str(item) for item in case_ids) != case_ids:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head case binding selectedCaseIds must be sorted")
++    if len(entries) != int(binding.get("selectedCaseCount", -1)):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head case binding selectedCaseCount disagrees")
++    entry_case_ids = sorted(str(entry.get("caseId")) for entry in entries)
++    if len(set(entry_case_ids)) != len(entry_case_ids):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head case binding contains duplicate selected case IDs")
++    if entry_case_ids != case_ids or \
++            binding.get("selectedCaseIdsSha256") != canonical_sha256(case_ids):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head case binding selected case IDs/hash mismatch")
++    for entry in entries:
++        for field in C19B_REQUIRED_CASE_BINDING_FIELDS:
++            if field not in entry or entry.get(field) in (None, ""):
++                raise mr.ConsumerEvidenceError(
++                    "invalid_count_case_binding",
++                    f"count-head selected case missing binding field {field}")
++        weight = entry.get("caseWeight")
++        if not isinstance(weight, (int, float)) or not np.isfinite(weight) \
++                or float(weight) <= 0:
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                f"count-head selected case {entry.get('caseId')} has invalid "
++                "case weight")
++        origin_dt = replay.parse_timestamp(
++            replay.canonical_origin(entry.get("origin")))
++        if origin_dt >= cutoff_boundary_dt:
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                f"count-head selected case {entry.get('caseId')} origin is not "
++                "strictly before fit cutoff")
++        target_day = str(entry.get("targetDate", ""))[:10]
++        if not target_day or target_day > cutoff_res["latestIncludedDate"]:
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                f"count-head selected case {entry.get('caseId')} target date "
++                "exceeds fit cutoff")
++    projection = [
++        {key: entry.get(key) for key in C19B_REQUIRED_CASE_BINDING_FIELDS}
++        for entry in entries]
++    if binding.get("selectedCaseDataSha256") != canonical_sha256(projection):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head selected case data hash mismatch")
++    outcome_ids = sorted(set(str(entry.get("outcomeId")) for entry in entries))
++    if binding.get("outcomeIds") != outcome_ids or \
++            binding.get("outcomeIdsSha256") != canonical_sha256(outcome_ids):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding outcome IDs/hash mismatch")
++    if sorted(str(item) for item in
++              (fit_manifest.get("trainingOutcomeIds") or [])) != outcome_ids:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding outcome membership disagrees with fitManifest "
++            "trainingOutcomeIds")
++    outcome_data = {}
++    by_outcome = defaultdict(list)
++    for entry in entries:
++        by_outcome[str(entry["outcomeId"])].append(entry)
++        outcome_data[str(entry["outcomeId"])] = entry.get("outcomeDataDigest")
++    if binding.get("outcomeDataSha256") != canonical_sha256(outcome_data):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding outcome data hash mismatch")
++    weights = binding.get("outcomeWeights")
++    if not isinstance(weights, dict) or sorted(weights) != outcome_ids:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding outcome weights incomplete")
++    for oid in outcome_ids:
++        items = by_outcome[oid]
++        total = float(sum(float(item["caseWeight"]) for item in items))
++        expected_weight = 1.0 / float(len(items))
++        if abs(total - 1.0) > 1e-9:
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                f"count-head outcome {oid} case weights do not sum to one")
++        if any(abs(float(item["caseWeight"]) - expected_weight) > 1e-12
++               for item in items):
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                f"count-head outcome {oid} weights are not recomputed equally "
++                "over eligible origins")
++        recorded = weights[oid]
++        if not isinstance(recorded, dict) or \
++                abs(float(recorded.get("weightSum", -1.0)) - 1.0) > 1e-9 or \
++                int(recorded.get("origins", -1)) != len(items) or \
++                recorded.get("caseIds") != sorted(
++                    str(item["caseId"]) for item in items) or \
++                not recorded.get("weightSumEqualsOne") or \
++                not recorded.get("allOriginsWeightedEqually"):
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                f"count-head outcome {oid} weight provenance disagrees")
++    if binding.get("allOutcomeWeightSumsOne") is not True:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding does not certify recomputed outcome weights")
++    if binding.get("featureVersion") != fit_manifest.get("featureVersion"):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding featureVersion disagrees with fitManifest")
++    if binding.get("scoringWeightsSha256") != canonical_sha256(
++            binding.get("scoringWeights") or {}):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding scoring weights hash mismatch")
++    if binding.get("evidenceDispositionSha256") != canonical_sha256(
++            binding.get("evidenceDisposition") or {}):
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding evidence disposition hash mismatch")
++    manifest_authoritative = bool(fit_manifest.get("authoritative"))
++    if bool(binding.get("authoritative")) != manifest_authoritative:
++        raise mr.ConsumerEvidenceError(
++            "invalid_count_case_binding",
++            "count-head binding authority disagrees with fitManifest")
++    disposition = binding.get("evidenceDisposition") or {}
++    if bool(binding.get("syntheticOnly")) and manifest_authoritative:
++        raise mr.ConsumerEvidenceError(
++            "synthetic_real_evidence_conflict",
++            "fixture/diagnostic count-head binding cannot be authoritative")
++    if manifest_authoritative and (
++            disposition.get("syntheticOnly") is True
++            or disposition.get("fixtureOnly") is True
++            or disposition.get("diagnosticOnly") is True
++            or disposition.get("structuralValidationOnly") is True
++            or disposition.get("authoritativeEligible") is False
++            or disposition.get("markerCount", 0)):
++        raise mr.ConsumerEvidenceError(
++            "synthetic_real_evidence_conflict",
++            "count-head fit manifest claims authority with fixture/diagnostic "
++            "evidence disposition")
++    if model is not None:
++        if binding.get("featureColumnsSha256") != mf.feature_columns_sha256(
++                getattr(model, "feature_columns", [])):
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                "count-head binding feature columns hash disagrees with model")
++        model_scoring_version = model_module.scoring_version(
++            getattr(model, "scoring_weights", {}) or {})
++        if binding.get("scoringVersion") != model_scoring_version:
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                "count-head binding scoring version disagrees with model")
++    if isinstance(payload, dict):
++        if payload.get("featureColumnsSha256") not in (None, "") and \
++                payload.get("featureColumnsSha256") != binding.get(
++                    "featureColumnsSha256"):
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                "count-head binding feature columns hash disagrees with payload")
++        if payload.get("scoringVersion") not in (None, "") and \
++                payload.get("scoringVersion") != binding.get("scoringVersion"):
++            raise mr.ConsumerEvidenceError(
++                "invalid_count_case_binding",
++                "count-head binding scoring version disagrees with payload")
++    if require_authoritative and (
++            not manifest_authoritative or not binding.get("authoritative")):
++        raise mr.ConsumerEvidenceError(
++            "non_authoritative_fit",
++            "count-head artifact is diagnostic/fixture or non-authoritative "
++            "and cannot satisfy an authoritative point-in-time gate")
++    return binding
++
++
+ def fit_fold_count_head(
+         *, fold_spec, cases, outcomes, revision_store=None,
+         exposure_fixtures=None, feature_columns=None,
+@@ -1899,9 +3059,14 @@
+         opportunity_min_rows=DEFAULT_OPPORTUNITY_MIN_ROWS,
+         opportunity_evidence=None,
+         synthetic_only=False, execution_timestamp=None,
+-        snapshot=None, progress=None):
++        snapshot=None, progress=None,
++        validation_mode="production", source_verifier=None):
+     """Fit one fold-specific count head on strictly earlier evidence."""
+     scoring_weights = dict(scoring_weights or mr.PRIMARY_WEIGHTS)
++    if validation_mode not in EVIDENCE_VALIDATION_MODES:
++        raise ValueError(
++            f"unsupported evidence validation mode {validation_mode!r}; "
++            f"expected one of {list(EVIDENCE_VALIDATION_MODES)}")
+     if include_provisional_diagnostic and require_authoritative:
+         raise ValueError(
+             "include_provisional_diagnostic requires "
+@@ -1929,6 +3094,50 @@
+                          "staticFitCutoff": cutoff_value,
+                          "earliestValidationOrigin": fold_spec.get(
+                              "earliestValidationOrigin")})
++    raw_outcome_map = _outcome_map(outcomes)
++    evidence_document = {
++        "cases": list(cases or []),
++        "outcomes": [raw_outcome_map[oid] for oid in sorted(raw_outcome_map)],
++    }
++    exposure_evidence = _c19b_exposure_evidence_document(exposure_fixtures)
++    if exposure_evidence:
++        evidence_document["exposureEvidence"] = exposure_evidence
++    requested_real = bool(
++        require_authoritative and not synthetic_only
++        and validation_mode == "production")
++    requested_evidence_kind = (
++        "real" if requested_real else
++        "contract_fixture" if validation_mode == "contract_fixture" else
++        "synthetic_fixture" if synthetic_only else
++        "diagnostic_fixture")
++    disposition = _c19b_inspect_evidence(
++        evidence_document,
++        requested_evidence_kind=requested_evidence_kind,
++        context=f"A09c fold {fold_spec.get('fold')} count fit evidence",
++        validation_mode=validation_mode,
++        source_verifier=source_verifier if requested_real else None)
++    if requested_real and not disposition.get("authoritativeEligible"):
++        blocker_codes = list(disposition.get("blockerCodes") or [])
++        marker_present = bool(
++            disposition.get("markerCount") or disposition.get("fixtureOnly")
++            or disposition.get("syntheticOnly")
++            or disposition.get("structuralValidationOnly"))
++        code = ("synthetic_real_evidence_conflict" if marker_present
++                else (blocker_codes[0] if blocker_codes
++                      else "non_authoritative_fit_evidence"))
++        raise CountOOFBlockerError(
++            f"fold {fold_spec.get('fold')}: count fit requires authoritative "
++            f"real evidence; {code}",
++            code=code,
++            details={
++                "fold": fold_spec.get("fold"),
++                "staticFitCutoff": cutoff_value,
++                "evidenceDisposition": _json_clean(disposition),
++                "expectedInputs": list(AUTHORITATIVE_INPUT_REQUIREMENTS),
++            })
++    effective_authoritative = bool(
++        requested_real and disposition.get("authoritativeEligible"))
++    diagnostic_fixture_mode = not effective_authoritative
+     if snapshot is None:
+         snapshot = resolve_training_label_snapshot(
+             outcomes, cutoff=cutoff_value,
+@@ -1943,15 +3152,21 @@
+         require_input_provenance=require_input_provenance,
+         include_provisional_diagnostic=include_provisional_diagnostic,
+         opportunity_min_rows=opportunity_min_rows,
+-        opportunity_evidence=opportunity_evidence)
++        opportunity_evidence=opportunity_evidence,
++        validation_mode=validation_mode,
++        source_verifier=source_verifier,
++        diagnostic_fixture=diagnostic_fixture_mode,
++        evidence_disposition=disposition)
+     if not rows:
+         raise CountOOFBlockerError(
+             f"fold {fold_spec.get('fold')}: no eligible strictly earlier "
+-            "authoritative training rows",
++            + ("authoritative training rows" if effective_authoritative
++               else "diagnostic training rows"),
+             code="no_eligible_training_rows",
+             details={
+                 "fold": fold_spec.get("fold"),
+                 "staticFitCutoff": cutoff_value,
++                "evidenceDisposition": _json_clean(disposition),
+                 "rowSummary": _json_clean(row_summary),
+                 "expectedInputs": list(AUTHORITATIVE_INPUT_REQUIREMENTS),
+             })
+@@ -2101,6 +3316,24 @@
+         fit_snapshot["inputs"] = inputs
+         fit_snapshot["authoritative"] = False
+         fit_snapshot["diagnosticOnly"] = True
++    if diagnostic_fixture_mode:
++        fit_snapshot = dict(fit_snapshot)
++        inputs = list(fit_snapshot.get("inputs") or [])
++        inputs.append(_c19b_evidence_diagnostic_input(disposition))
++        fit_snapshot["inputs"] = inputs
++        fit_snapshot["authoritative"] = False
++        fit_snapshot["diagnosticOnly"] = True
++        if not fit_snapshot.get("syntheticOnly"):
++            fit_snapshot["syntheticOnly"] = bool(
++                disposition.get("syntheticOnly")
++                or disposition.get("fixtureOnly"))
++    training_binding = _c19b_build_training_binding(
++        rows, included_cases, snapshot=snapshot, cutoff_res=cutoff_res,
++        columns=columns, scoring_weights=scoring_weights, model=model,
++        row_summary=row_summary, disposition_summary=disposition,
++        authoritative=effective_authoritative,
++        validation_mode=validation_mode,
++        exposure_fixtures=exposure_fixtures)
+     fit_manifest = mr.build_corrected_fit_manifest(
+         fit_cutoff=cutoff_value, training_label_snapshot=fit_snapshot,
+         training_cases=included_cases,
+@@ -2114,10 +3347,32 @@
+         calibration_information_cutoff=cutoff_value,
+         feature_version=mf.FEATURE_VERSION,
+         scoring_weights=scoring_weights)
++    fit_manifest = dict(fit_manifest)
++    binding_sha = canonical_sha256(training_binding)
++    fit_manifest.update({
++        "evidenceDisposition": _json_clean(disposition),
++        "evidenceKind": (
++            str(disposition.get("evidenceKind") or "unspecified")),
++        "syntheticOnly": bool(
++            disposition.get("syntheticOnly")
++            or disposition.get("fixtureOnly") or not effective_authoritative),
++        "notRealEvidence": bool(not effective_authoritative),
++        "diagnosticOnly": bool(not effective_authoritative),
++        "fixtureOnly": bool(disposition.get("fixtureOnly")),
++        "contractFixtureOnly": bool(disposition.get("contractFixtureOnly")),
++        "structuralValidationOnly": bool(
++            disposition.get("structuralValidationOnly")),
++        "markerNames": list(disposition.get("markerNames") or []),
++        "blockerCodes": list(disposition.get("blockerCodes") or []),
++        "activationAllowed": False,
++        "defaultModelUnchanged": True,
++        "countHeadTrainingBinding": training_binding,
++        "countHeadTrainingBindingSha256": binding_sha,
++    })
+     try:
+         fit_manifest = replay.validate_fit_manifest(
+             fit_manifest, context="A09c fold count fit manifest",
+-            require_authoritative=bool(require_authoritative))
++            require_authoritative=bool(effective_authoritative))
+     except ValueError as error:
+         raise CountOOFBlockerError(
+             f"fold {fold_spec.get('fold')}: fit manifest authoritativeness "
+@@ -2126,28 +3381,51 @@
+             details={"fold": fold_spec.get("fold"),
+                      "staticFitCutoff": cutoff_value,
+                      "error": str(error),
++                     "evidenceDisposition": _json_clean(disposition),
+                      "rowSummary": _json_clean(row_summary)}) from error
+     model.fit_manifest = fit_manifest
++    model.training_binding = training_binding
+     model._artifact_available_at = None
+     model.artifact_authoritative = bool(
+-        fit_manifest.get("authoritative") and not synthetic_only)
+-    model.synthetic_only = bool(synthetic_only)
++        effective_authoritative and fit_manifest.get("authoritative")
++        and not synthetic_only and not diagnostic_fixture_mode)
++    model.synthetic_only = bool(
++        synthetic_only or disposition.get("syntheticOnly")
++        or disposition.get("fixtureOnly"))
+     model.evidence_kind = (
+         SYNTHETIC_EVIDENCE_KIND if synthetic_only else
+-        (AUTHORITATIVE_EVIDENCE_KIND
+-         if fit_manifest.get("authoritative") else
+-         "diagnostic_non_authoritative_fold_oof"))
++        (str(disposition.get("evidenceKind"))
++         if disposition.get("evidenceKind") in (
++             "contract_fixture", "synthetic_fixture", "diagnostic_fixture")
++         and not effective_authoritative else
++         (AUTHORITATIVE_EVIDENCE_KIND
++          if model.artifact_authoritative else
++          "diagnostic_non_authoritative_fold_oof")))
+     model.artifact_flags = {
+-        "syntheticOnly": bool(synthetic_only),
+-        "notRealEvidence": bool(synthetic_only),
+-        "notRealOof": bool(synthetic_only),
+-        "realOofClaim": not bool(synthetic_only),
++        "syntheticOnly": bool(model.synthetic_only),
++        "notRealEvidence": bool(not model.artifact_authoritative),
++        "diagnosticOnly": bool(not model.artifact_authoritative),
++        "notRealOof": bool(model.synthetic_only),
++        "realOofClaim": bool(model.artifact_authoritative),
+         "authoritative": model.artifact_authoritative,
++        "authoritativeEligible": bool(model.artifact_authoritative),
+         "evidenceKind": model.evidence_kind,
++        "c02EvidenceKind": str(disposition.get("evidenceKind")),
++        "fixtureOnly": bool(disposition.get("fixtureOnly")),
++        "contractFixtureOnly": bool(disposition.get("contractFixtureOnly")),
++        "structuralValidationOnly": bool(
++            disposition.get("structuralValidationOnly")),
++        "validationMode": validation_mode,
++        "markerNames": list(disposition.get("markerNames") or []),
++        "blockerCodes": list(disposition.get("blockerCodes") or []),
+         "fitManifestAuthoritative": bool(fit_manifest.get("authoritative")),
++        "countHeadTrainingBindingSha256": binding_sha,
++        "activationAllowed": False,
++        "defaultModelUnchanged": True,
+         "laterFoldOrValidationOutcomesUsedForFit": False,
+         "reservedDiagnosticUsed": False,
+     }
++    model.evidence_disposition = copy.deepcopy(disposition)
+     model.training_metadata = {
+         "featureColumns": list(columns),
+         "featureLevel": feature_level,
+@@ -2180,10 +3458,32 @@
+             "includedCaseIdsSha256": row_summary["includedCaseIdsSha256"],
+             "includedOutcomeCount": row_summary["includedOutcomeCount"],
+             "includedCaseCount": row_summary["includedCaseCount"],
++            "includedCaseIds": list(training_binding["selectedCaseIds"]),
++            "includedAuthoritativeCaseCount": row_summary[
++                "includedAuthoritativeCaseCount"],
++            "includedDiagnosticCaseCount": row_summary[
++                "includedDiagnosticCaseCount"],
+             "includedAuthoritativeOutcomeCount": row_summary[
+                 "includedAuthoritativeOutcomeCount"],
+             "includedDiagnosticOutcomeCount": row_summary[
+                 "includedDiagnosticOutcomeCount"],
++            "authoritativeSelection": row_summary["authoritativeSelection"],
++            "diagnosticFixtureMode": row_summary["diagnosticFixtureMode"],
++            "fixtureMarkers": row_summary["fixtureMarkers"],
++            "trainingBindingVersion": C19B_BINDING_VERSION,
++            "trainingBindingSha256": binding_sha,
++            "selectedCaseDataSha256": training_binding[
++                "selectedCaseDataSha256"],
++            "selectedCaseIdsSha256": training_binding["selectedCaseIdsSha256"],
++            "outcomeDataSha256": training_binding["outcomeDataSha256"],
++            "sourceRevisionEntriesSha256": training_binding[
++                "sourceRevisionEntriesSha256"],
++            "labelSnapshotSha256": training_binding["labelSnapshotSha256"],
++            "labelSnapshotDataSha256": training_binding[
++                "labelSnapshotDataSha256"],
++            "caseScopeReasons": row_summary["caseScopeReasons"],
++            "duplicateCaseCount": row_summary["duplicateCaseCount"],
++            "evidenceDisposition": copy.deepcopy(disposition),
+             "outcomeWeightRule": row_summary["outcomeWeightRule"],
+             "allOutcomeWeightSumsOne": row_summary["allOutcomeWeightSumsOne"],
+             "provisionalDisciplineExcludedCount": row_summary[
+@@ -2215,6 +3515,11 @@
+         "fitManifestMaxInputAvailability": fit_manifest.get(
+             "maxInputAvailability"),
+         "fitManifestInputCount": len(fit_manifest.get("inputs") or []),
++        "evidenceDisposition": copy.deepcopy(disposition),
++        "evidenceKind": model.evidence_kind,
++        "authoritative": bool(model.artifact_authoritative),
++        "diagnosticOnly": bool(not model.artifact_authoritative),
++        "countHeadTrainingBindingSha256": binding_sha,
+     }
+     model.source_versions = _json_clean({
+         "featureVersion": mf.FEATURE_VERSION,
+@@ -2229,6 +3534,17 @@
+         "foldPlanVersion": FOLD_PLAN_VERSION,
+         "scoringLineModule": "scoring_line",
+         "predictionContractVersion": mpc.CONTRACT_VERSION,
++        "countCaseBindingVersion": C19B_BINDING_VERSION,
++        "countCaseSelectionContractVersion": C19B_SELECTION_CONTRACT_VERSION,
++        "evidenceKindValidatorVersion": getattr(
++            _c19b_mek, "EVIDENCE_KIND_VALIDATOR_VERSION",
++            "ml-evidence-kind-1-c19b-compat"),
++        "inputProvenanceVersion": getattr(
++            mf, "INPUT_PROVENANCE_VERSION", None),
++        "sourceRequirementContractVersion": getattr(
++            mf, "SOURCE_REQUIREMENT_CONTRACT_VERSION", None),
++        "caseFeatureRowContractVersion": getattr(
++            mf, "CASE_FEATURE_ROW_VERSION", None),
+     })
+     model.fitted = True
+     return model
+@@ -2275,6 +3591,9 @@
+         self.fold_evidence = {}
+         self.artifact_manifest_ref = None
+         self.artifact_available_at = None
++        self.evidence_disposition = {}
++        self.training_binding = None
++        self._evidence_source_verifier = None
+ 
+     def _normalize_dispersion(self, config):
+         normalized = super()._normalize_dispersion(config)
+@@ -2320,6 +3639,12 @@
+             "validationWindow": copy.deepcopy(self.validation_window),
+             "fitManifest": copy.deepcopy(self.fit_manifest),
+             "fitManifestSha256": fit_sha,
++            "countHeadTrainingBindingSha256": (
++                (self.fit_manifest or {}).get(
++                    "countHeadTrainingBindingSha256")),
++            "evidenceDisposition": copy.deepcopy(
++                self.evidence_disposition or
++                (self.fit_manifest or {}).get("evidenceDisposition") or {}),
+             "featureVersion": mf.FEATURE_VERSION,
+             "featureColumns": list(self.feature_columns),
+             "featureColumnsSha256": mf.feature_columns_sha256(
+@@ -2355,6 +3680,18 @@
+         except (TypeError, ValueError) as error:
+             raise mr.ConsumerEvidenceError(
+                 "invalid_evidence", str(error)) from error
++        try:
++            origin_for_universe = replay.canonical_origin(case.get("origin"))
++        except (TypeError, ValueError) as error:
++            raise mr.ConsumerEvidenceError(
++                "invalid_origin", str(error)) from error
++        universe_invalid, universe_status, universe_check = \
++            _c19b_universe_validation(case, origin_for_universe)
++        if universe_invalid:
++            raise mr.ConsumerEvidenceError(
++                "case_universe_invalid",
++                "case origin-universe classification is invalid/missing: "
++                f"status={universe_status}")
+         prov = case.get("inputProvenance")
+         if isinstance(prov, dict) and prov.get("inputs"):
+             try:
+@@ -2362,16 +3699,23 @@
+                     prov, origin=case.get("origin"),
+                     require_authoritative=False, allow_diagnostic=True,
+                     raise_on_leakage=True,
+-                    raise_on_non_authoritative=False)
++                    raise_on_non_authoritative=False, case=case)
+             except (TypeError, ValueError) as error:
++                reason = mr.classify_consumer_evidence_error(error)
++                text = str(error).casefold()
++                if "leakage" in text and "input" not in reason:
++                    reason = "input_provenance_leakage"
+                 raise mr.ConsumerEvidenceError(
+-                    mr.classify_consumer_evidence_error(error),
+-                    str(error)) from error
++                    reason, str(error)) from error
+             if not validation.get("eligible"):
+                 raise mr.ConsumerEvidenceError(
+                     "invalid_evidence",
+                     "case inputProvenance is ineligible at origin "
+                     f"{case.get('origin')}: {validation.get('status')}")
++        elif self.artifact_authoritative:
++            raise mr.ConsumerEvidenceError(
++                "missing_input_provenance",
++                "authoritative count prediction requires case inputProvenance")
+         case_fold = case.get("foldInfo", case.get("fold"))
+         if isinstance(case_fold, dict):
+             case_fold = case_fold.get("fold")
+@@ -2394,7 +3738,153 @@
+                         "fold_violation",
+                         f"case targetDate {target_day} is outside fold "
+                         f"{self.fold} validation window {start}..{end}")
+-        return super()._validate_prediction_evidence(case)
++        evidence = super()._validate_prediction_evidence(case)
++        ok_identity, identity_reason = _canonical_case_valid(case)
++        if not ok_identity:
++            raise mr.ConsumerEvidenceError(
++                identity_reason or "invalid_case_identity",
++                f"case canonical identity invalid at origin "
++                f"{case.get('origin')}: {identity_reason}")
++        ok_row_hash, row_digest, row_hash_reason = \
++            _c19b_validate_feature_row_hash(case)
++        if not ok_row_hash:
++            raise mr.ConsumerEvidenceError(
++                row_hash_reason or "case_feature_row_hash_mismatch",
++                f"case feature row/hash invalid: {row_hash_reason}")
++        binding = _c19b_validate_training_binding(
++            self.fit_manifest, model=self,
++            require_authoritative=bool(self.artifact_authoritative))
++        if str(case.get("caseId")) in set(
++                str(item) for item in (binding.get("selectedCaseIds") or [])):
++            raise mr.ConsumerEvidenceError(
++                "fit_case_membership_conflict",
++                "prediction case is part of count-head training membership")
++        scope_issues = _c19b_scope_issues(
++            case, scoring_weights=self.scoring_weights)
++        hard_scope = [item for item in scope_issues
++                      if item != "non_authoritative_scoring_scope"]
++        if hard_scope:
++            raise mr.ConsumerEvidenceError(
++                hard_scope[0],
++                "case source scope violates count-head origin scope: "
++                + ", ".join(hard_scope))
++        if "non_authoritative_scoring_scope" in scope_issues and \
++                self.artifact_authoritative:
++            raise mr.ConsumerEvidenceError(
++                "non_authoritative_scoring_scope",
++                "authoritative count prediction rejects explicit/fallback "
++                "scoring scope")
++        model_scoring_version = model_module.scoring_version(
++            self.scoring_weights or mr.PRIMARY_WEIGHTS)
++        case_scoring = case.get("scoringVersion")
++        if case_scoring not in (None, "") and \
++                str(case_scoring) != str(model_scoring_version):
++            raise mr.ConsumerEvidenceError(
++                "scoring_version_mismatch",
++                f"case scoringVersion {case_scoring!r} disagrees with count "
++                f"head {model_scoring_version!r}")
++        if self.artifact_authoritative and case_scoring in (None, ""):
++            raise mr.ConsumerEvidenceError(
++                "missing_scoring_version",
++                "authoritative count prediction requires case scoringVersion")
++        try:
++            classifier = mr._classify_case_input(
++                case, origin=case.get("origin"),
++                allow_diagnostic=not self.artifact_authoritative)
++        except (TypeError, ValueError) as error:
++            raise mr.ConsumerEvidenceError(
++                "invalid_input_provenance", str(error)) from error
++        category = classifier.get("category")
++        input_validation = classifier.get("inputValidation") or {}
++        if category == "input_leakage":
++            raise mr.ConsumerEvidenceError(
++                "input_provenance_leakage",
++                "case input provenance leaks after origin")
++        if category == "case_universe_invalid":
++            raise mr.ConsumerEvidenceError(
++                "case_universe_invalid",
++                "case origin-universe classification is invalid: "
++                + ",".join(str(item) for item in
++                           (classifier.get("universeReasons") or [])))
++        if category == "input_provenance_invalid":
++            raise mr.ConsumerEvidenceError(
++                "invalid_input_provenance",
++                "case input provenance is invalid: "
++                + ",".join(str(item) for item in
++                           (classifier.get("inputReasons") or [])))
++        if category == "missing_input_provenance":
++            raise mr.ConsumerEvidenceError(
++                "missing_input_provenance",
++                "case missing canonical input provenance")
++        if category == "diagnostic_non_authoritative":
++            if self.artifact_authoritative:
++                if input_validation.get("missingRequiredSources"):
++                    reason = "missing_required_input_sources"
++                elif not classifier.get("inputEligibleAuthoritative"):
++                    reason = "non_authoritative_input"
++                else:
++                    reason = "case_universe_ineligible"
++                raise mr.ConsumerEvidenceError(
++                    reason,
++                    "authoritative count prediction requires authoritative "
++                    f"case classification ({category}); reasons="
++                    + ",".join(str(item) for item in (
++                        classifier.get("rejectionReasons") or [])))
++        elif category != "authoritative":
++            raise mr.ConsumerEvidenceError(
++                "invalid_input_provenance",
++                f"unrecognized canonical case classification {category!r}")
++        if self.artifact_authoritative and \
++                case.get("featureRowDigest") in (None, ""):
++            raise mr.ConsumerEvidenceError(
++                "missing_case_feature_row_hash",
++                "authoritative count prediction requires frozen featureRowDigest")
++        case_markers = _c19b_collect_markers({"case": case})
++        if case_markers and self.artifact_authoritative:
++            raise mr.ConsumerEvidenceError(
++                "synthetic_real_evidence_conflict",
++                "authoritative count prediction rejects fixture/diagnostic "
++                f"marked case; markers={case_markers[:5]}")
++        artifact_disposition = (
++            self.fit_manifest or {}).get("evidenceDisposition") or {}
++        if self.artifact_authoritative and (
++                artifact_disposition.get("syntheticOnly") is True
++                or artifact_disposition.get("fixtureOnly") is True
++                or artifact_disposition.get("diagnosticOnly") is True
++                or artifact_disposition.get("structuralValidationOnly") is True
++                or artifact_disposition.get("markerCount", 0)):
++            raise mr.ConsumerEvidenceError(
++                "synthetic_real_evidence_conflict",
++                "authoritative count artifact carries fixture/diagnostic "
++                "evidence disposition")
++        if not isinstance(evidence, dict):
++            evidence = {}
++        evidence = dict(evidence)
++        evidence.update({
++            "caseId": case.get("caseId"),
++            "outcomeId": case.get("outcomeId"),
++            "canonicalCaseId": True,
++            "featureRowDigest": row_digest,
++            "caseEvidenceMarkers": case_markers,
++            "caseEvidenceKind": (
++                "synthetic_fixture" if case_markers else
++                ("real_authoritative"
++                 if category == "authoritative" and self.artifact_authoritative
++                 else "diagnostic_non_authoritative")),
++            "caseAuthority": category,
++            "caseEligibleAuthoritative": bool(
++                classifier.get("eligibleAuthoritative")),
++            "caseUniverseCategory": classifier.get("universeCategory"),
++            "caseInputCategory": classifier.get("inputCategory"),
++            "caseRejectionReasons": list(
++                classifier.get("rejectionReasons") or []),
++            "trainingBindingSha256": self.fit_manifest.get(
++                "countHeadTrainingBindingSha256"),
++            "artifactEvidenceKind": self.evidence_kind,
++            "artifactAuthoritative": bool(self.artifact_authoritative),
++            "artifactEvidenceDisposition": copy.deepcopy(artifact_disposition),
++        })
++        return evidence
+ 
+     # -- exposure resolution ------------------------------------------------
+     def _override_zero_exposure(self, case, draw_count, seed):
+@@ -2425,24 +3915,28 @@
+                           seed=None, metadata=None):
+         if exposure is not None:
+             validate_shared_exposure_for_case(
+-                case, exposure, expected_draw_count=draw_count)
++                case, exposure, expected_draw_count=draw_count,
++                require_authoritative=bool(self.artifact_authoritative))
+             return exposure, "explicit_shared_exposure"
+         if isinstance(metadata, dict):
+             if metadata.get("exposure") is not None:
+                 candidate = metadata["exposure"]
+                 validate_shared_exposure_for_case(
+-                    case, candidate, expected_draw_count=draw_count)
++                    case, candidate, expected_draw_count=draw_count,
++                    require_authoritative=bool(self.artifact_authoritative))
+                 return candidate, "metadata_shared_exposure"
+             by_case = metadata.get("exposureByCaseId")
+             if isinstance(by_case, dict) and case.get("caseId") in by_case:
+                 candidate = by_case[case["caseId"]]
+                 validate_shared_exposure_for_case(
+-                    case, candidate, expected_draw_count=draw_count)
++                    case, candidate, expected_draw_count=draw_count,
++                    require_authoritative=bool(self.artifact_authoritative))
+                 return candidate, "metadata_case_exposure"
+         if case.get("caseId") in self.exposure_by_case:
+             candidate = self.exposure_by_case[case["caseId"]]
+             validate_shared_exposure_for_case(
+-                case, candidate, expected_draw_count=draw_count)
++                case, candidate, expected_draw_count=draw_count,
++                require_authoritative=bool(self.artifact_authoritative))
+             return candidate, "model_case_exposure"
+         if mc._is_status_override_case(case):
+             n = int(draw_count) if draw_count is not None else 320
+@@ -2782,7 +4276,9 @@
+                 case, scoring_weights or self.scoring_weights)
+         if not isinstance(exposure, dict):
+             raise ValueError("exposure must be a shared exposure fixture dict")
+-        validate_shared_exposure_for_case(case, exposure)
++        validate_shared_exposure_for_case(
++            case, exposure,
++            require_authoritative=bool(self.artifact_authoritative))
+         n = int(exposure.get("drawCount", len(exposure["gameMinutes"])))
+         try:
+             return self._predict_impl(
+@@ -2906,6 +4402,11 @@
+             "trainingCutoff": self.training_cutoff,
+             "fitManifest": copy.deepcopy(self.fit_manifest),
+             "fitManifestSha256": canonical_sha256(self.fit_manifest),
++            "countHeadTrainingBindingSha256": (
++                self.fit_manifest.get("countHeadTrainingBindingSha256")),
++            "evidenceDisposition": _json_clean(
++                self.evidence_disposition or
++                self.fit_manifest.get("evidenceDisposition") or {}),
+             "trainedRows": int(self.trained_rows),
+             "modes": dict(self.modes),
+             "dispersion": _json_clean(self.dispersion),
+@@ -3036,6 +4537,36 @@
+         raise ValueError("fold artifact flags must be a mapping")
+     if bool(flags.get("syntheticOnly")) != bool(payload.get("syntheticOnly")):
+         raise ValueError("fold artifact syntheticOnly flags disagree")
++    artifact_disposition = _c19b_inspect_evidence(
++        {"artifactManifest": manifest, "payload": payload},
++        requested_evidence_kind=None,
++        context="A09c fold count artifact evidence")
++    artifact_markers = list(artifact_disposition.get("markerNames") or [])
++    explicit_fixture_artifact = bool(
++        flags.get("syntheticOnly") or payload.get("syntheticOnly")
++        or flags.get("fixtureOnly") or flags.get("diagnosticOnly")
++        or artifact_disposition.get("syntheticOnly")
++        or artifact_disposition.get("fixtureOnly")
++        or artifact_disposition.get("diagnosticOnly"))
++    if artifact_markers and (
++            bool(flags.get("authoritative"))
++            or bool(validated_fit.get("authoritative"))
++            or not explicit_fixture_artifact):
++        raise mr.ConsumerEvidenceError(
++            "synthetic_real_evidence_conflict",
++            "fold count artifact carries fixture/diagnostic markers while "
++            f"claiming authority: {artifact_markers[:5]}")
++    if bool(flags.get("authoritative")) and not bool(
++            validated_fit.get("authoritative")):
++        raise mr.ConsumerEvidenceError(
++            "invalid_fit_manifest",
++            "fold count artifact flags claim authority but fitManifest is "
++            "non-authoritative")
++    if bool(flags.get("syntheticOnly")) and bool(
++            validated_fit.get("authoritative")):
++        raise mr.ConsumerEvidenceError(
++            "synthetic_real_evidence_conflict",
++            "synthetic count artifact fitManifest cannot be authoritative")
+     if require_authoritative and (
+             not bool(flags.get("authoritative"))
+             or bool(flags.get("syntheticOnly"))):
+@@ -3115,6 +4646,8 @@
+     model.validation_window = copy.deepcopy(
+         payload.get("validationWindow") or {})
+     model.fit_manifest = copy.deepcopy(validated_fit)
++    model.evidence_disposition = copy.deepcopy(
++        (model.fit_manifest or {}).get("evidenceDisposition") or {})
+     model._fit_execution_timestamp = validated_fit.get("executionTimestamp")
+     if manifest.get("availableAt") not in (None, ""):
+         try:
+@@ -3131,9 +4664,14 @@
+     model.candidateVersion = str(
+         payload.get("candidateVersion") or CANDIDATE_VERSION)
+     model.moduleVersion = MODULE_VERSION
++    training_binding = _c19b_validate_training_binding(
++        model.fit_manifest, model=model, payload=payload,
++        require_authoritative=bool(require_authoritative))
++    model.training_binding = training_binding
+     model.artifact_authoritative = bool(
+         flags.get("authoritative")
+         and validated_fit.get("authoritative")
++        and training_binding.get("authoritative")
+         and not bool(flags.get("syntheticOnly")))
+     model.synthetic_only = bool(flags.get("syntheticOnly"))
+     model.evidence_kind = flags.get("evidenceKind")
+@@ -3294,7 +4832,9 @@
+         if exposure is None:
+             counters["missingExposureCases"] += 1
+             continue
+-        validate_shared_exposure_for_case(case, exposure)
++        validate_shared_exposure_for_case(
++            case, exposure,
++            require_authoritative=bool(model.artifact_authoritative))
+         n = int(exposure["drawCount"])
+         if draw_count is not None and int(draw_count) != n:
+             raise ValueError(
+@@ -3460,6 +5000,81 @@
+ 
+ # ---------------------------------------------------------------------------
+ # Portable fold bundle for A09d/A10
++def _c19b_merge_disposition_summaries(items):
++    summaries = [item for item in (items or []) if isinstance(item, dict)]
++    if not summaries:
++        return {}
++    markers = sorted({
++        str(marker) for item in summaries
++        for marker in (item.get("markerNames") or item.get("markers") or [])})
++    blocker_codes = sorted({
++        str(code) for item in summaries
++        for code in (item.get("blockerCodes") or [])})
++    kinds = [str(item.get("evidenceKind") or "") for item in summaries]
++    authoritative = bool(
++        summaries and all(
++            item.get("authoritativeEligible") is True
++            and not item.get("syntheticOnly")
++            and not item.get("fixtureOnly")
++            and not item.get("diagnosticOnly")
++            and not item.get("structuralValidationOnly")
++            for item in summaries))
++    synthetic_only = bool(any(
++        item.get("syntheticOnly") or item.get("fixtureOnly")
++        or str(item.get("evidenceKind") or "") in (
++            "synthetic_fixture", "contract_fixture")
++        for item in summaries))
++    diagnostic_only = bool(not authoritative)
++    if authoritative:
++        kind = "real"
++    elif any(str(item.get("evidenceKind") or "") == "contract_fixture"
++             or item.get("contractFixtureOnly") for item in summaries):
++        kind = "contract_fixture"
++    elif synthetic_only:
++        kind = "synthetic_fixture"
++    else:
++        kind = "diagnostic_fixture"
++    return {
++        "evidenceKind": kind,
++        "declaredEvidenceKind": None,
++        "requestedEvidenceKind": "real" if authoritative else kind,
++        "validationMode": (
++            "contract_fixture" if kind == "contract_fixture"
++            else "production"),
++        "realModeRequested": bool(authoritative),
++        "syntheticOnly": synthetic_only,
++        "notRealEvidence": bool(not authoritative),
++        "fixtureOnly": bool(any(
++            item.get("fixtureOnly") or item.get("syntheticOnly")
++            for item in summaries)),
++        "contractFixtureOnly": bool(kind == "contract_fixture"),
++        "diagnosticOnly": diagnostic_only,
++        "structuralValidationOnly": bool(any(
++            item.get("structuralValidationOnly") for item in summaries)),
++        "authoritativeEligible": authoritative,
++        "realEvidenceBound": authoritative,
++        "sourceIdentityVerified": bool(authoritative and all(
++            item.get("sourceIdentityVerified") is not False
++            for item in summaries)),
++        "conflict": bool(any(item.get("conflict") for item in summaries)),
++        "conflictReason": next((
++            item.get("conflictReason") for item in summaries
++            if item.get("conflictReason")), None),
++        "markerNames": markers[:64],
++        "markerCount": len(markers),
++        "markerSet": sorted(set(
++            str(item) for summary in summaries
++            for item in (summary.get("markerSet") or []))),
++        "blockerCodes": blocker_codes,
++        "blockers": [{"code": code} for code in blocker_codes],
++        "activationAllowed": False,
++        "defaultModelUnchanged": True,
++        "sourceVersions": {},
++        "manifestIdentities": {},
++        "componentEvidenceKinds": sorted(set(kinds)),
++    }
++
++
+ def _safe_relative_dir(name):
+     path = Path(str(name))
+     if path.is_absolute() or any(part in ("..", "") for part in path.parts):
+@@ -3487,6 +5102,24 @@
+                     for entry in (fold_reports or [])
+                     if entry.get("fold") is not None}
+     fitted_models = sorted(fitted_models, key=lambda item: int(item[0]))
++    model_dispositions = []
++    for _fold, model in fitted_models:
++        disposition = getattr(model, "evidence_disposition", None)
++        if not isinstance(disposition, dict) or not disposition:
++            disposition = ((getattr(model, "fit_manifest", None) or {})
++                           .get("evidenceDisposition") or {})
++        model_dispositions.append(copy.deepcopy(disposition))
++    bundle_disposition = _c19b_merge_disposition_summaries(
++        model_dispositions)
++    any_synthetic_model = any(
++        bool(getattr(model, "synthetic_only", False))
++        or bool(((getattr(model, "fit_manifest", None) or {})
++                 .get("syntheticOnly"))) for _fold, model in fitted_models)
++    effective_synthetic_only = bool(synthetic_only or any_synthetic_model
++                                    or bundle_disposition.get("syntheticOnly"))
++    if bundle_disposition and not effective_synthetic_only:
++        bundle_disposition = copy.deepcopy(bundle_disposition)
++        bundle_disposition["syntheticOnly"] = False
+     artifacts = []
+     fold_entries = []
+     scoring_versions = set()
+@@ -3509,6 +5142,9 @@
+             "artifactManifestFileSha256": artifact_manifest_sha,
+             "artifactManifestSha256": manifest.get("manifestSha256"),
+             "fitManifestSha256": canonical_sha256(model.fit_manifest),
++            "countHeadTrainingBindingSha256": (
++                (model.fit_manifest or {}).get(
++                    "countHeadTrainingBindingSha256")),
+             "files": {
+                 name: {
+                     "bytes": (artifact_dir / name).stat().st_size,
+@@ -3517,7 +5153,10 @@
+             "modes": dict(model.modes),
+             "syntheticOnly": bool(model.synthetic_only),
+             "authoritative": bool(model.artifact_authoritative),
++            "diagnosticOnly": bool(not model.artifact_authoritative),
+             "evidenceKind": model.evidence_kind,
++            "evidenceDisposition": copy.deepcopy(
++                getattr(model, "evidence_disposition", None) or {}),
+         }
+         artifacts.append(artifact_entry)
+         report = copy.deepcopy(fold_reports.get(fold) or {})
+@@ -3533,6 +5172,15 @@
+             "validationWindow": copy.deepcopy(model.validation_window),
+             "modes": dict(model.modes),
+             "artifactFlags": copy.deepcopy(model.artifact_flags),
++            "evidenceKind": model.evidence_kind,
++            "evidenceDisposition": copy.deepcopy(
++                getattr(model, "evidence_disposition", None) or {}),
++            "authoritative": bool(model.artifact_authoritative),
++            "diagnosticOnly": bool(not model.artifact_authoritative),
++            "syntheticOnly": bool(model.synthetic_only),
++            "countHeadTrainingBindingSha256": (
++                (model.fit_manifest or {}).get(
++                    "countHeadTrainingBindingSha256")),
+             "summary": _compact_fold_payload(model.fold_summary()),
+         })
+         fold_entries.append(report)
+@@ -3579,15 +5227,26 @@
+         "status": status,
+         "artifactCount": fitted_count,
+         "foldCount": total_requested,
+-        "syntheticOnly": bool(synthetic_only),
+-        "notRealOof": bool(synthetic_only),
+-        "notRealEvidence": bool(synthetic_only),
++        "syntheticOnly": bool(effective_synthetic_only),
++        "notRealOof": bool(effective_synthetic_only),
++        "notRealEvidence": bool(
++            effective_synthetic_only or not (
++                fitted_count and all(entry.get("authoritative")
++                                     for entry in artifacts))),
++        "diagnosticOnly": bool(not (
++            fitted_count and all(entry.get("authoritative")
++                                 for entry in artifacts))),
++        "authoritative": bool(
++            fitted_count and all(entry.get("authoritative")
++                                 for entry in artifacts)),
+         "evidenceKind": (
+-            SYNTHETIC_EVIDENCE_KIND if synthetic_only else
++            SYNTHETIC_EVIDENCE_KIND if effective_synthetic_only else
+             (AUTHORITATIVE_EVIDENCE_KIND
+              if fitted_count and all(entry.get("authoritative")
+                                      for entry in artifacts)
+              else "diagnostic_or_partial_non_authoritative")),
++        "evidenceDisposition": _json_clean(bundle_disposition),
++        "countCaseBindingVersion": C19B_BINDING_VERSION,
+         "folds": fold_entries,
+         "artifacts": artifacts,
+         "blockers": blockers,
+@@ -3606,7 +5265,7 @@
+         },
+         "note": (
+             "synthetic fixture artifact bundle only; not real OOF evidence"
+-            if synthetic_only else
++            if effective_synthetic_only else
+             "fold-specific count-head OOF bundle"),
+     })
+     bundle_manifest["manifestSha256"] = canonical_sha256(bundle_manifest)
+@@ -3651,7 +5310,7 @@
+     compact["foldMembership"] = {
+         key: copy.deepcopy(value) for key, value in (
+             training.get("foldMembership") or {}).items()
+-        if key not in ("includedOutcomeIds",)
++        if key not in ("includedOutcomeIds", "includedCaseIds")
+     }
+     compact["trainingOpportunity"] = copy.deepcopy(
+         training.get("opportunity") or {})
+@@ -3754,6 +5413,13 @@
+                 entry["fitManifestSha256"]:
+             raise ValueError(
+                 f"bundle artifact fitManifestSha256 mismatch for fold {fold}")
++        if entry.get("countHeadTrainingBindingSha256") not in (None, "") and \
++                (model.fit_manifest or {}).get(
++                    "countHeadTrainingBindingSha256") != \
++                entry["countHeadTrainingBindingSha256"]:
++            raise ValueError(
++                f"bundle artifact countHeadTrainingBindingSha256 mismatch "
++                f"for fold {fold}")
+         if model.fold != fold:
+             raise ValueError(
+                 f"artifact fold {model.fold!r} disagrees with bundle entry {fold!r}")
+@@ -3795,6 +5461,24 @@
+     if manifest.get("featureColumnsSha256") not in (None, "") and feature_hashes:
+         if next(iter(feature_hashes)) != manifest["featureColumnsSha256"]:
+             raise ValueError("bundle featureColumnsSha256 disagrees with artifacts")
++    bundle_disposition = _c19b_inspect_evidence(
++        {"bundleManifest": manifest},
++        requested_evidence_kind=None,
++        context="A09c fold count bundle evidence")
++    bundle_markers = list(bundle_disposition.get("markerNames") or [])
++    if bundle_markers and (
++            require_authoritative or bool(manifest.get("authoritative"))
++            or not bool(manifest.get("syntheticOnly"))):
++        raise mr.ConsumerEvidenceError(
++            "synthetic_real_evidence_conflict",
++            "fold count bundle carries fixture/diagnostic markers while "
++            f"claiming real/authority: {bundle_markers[:5]}")
++    if bool(manifest.get("authoritative")) and not all(
++            item.get("authoritative") for item in artifacts):
++        raise mr.ConsumerEvidenceError(
++            "invalid_fit_manifest",
++            "bundle manifest claims authority but artifacts are "
++            "non-authoritative")
+     if require_authoritative and (
+             manifest.get("syntheticOnly")
+             or not all(item.get("authoritative") for item in artifacts)):
+@@ -3812,7 +5496,13 @@
+         "status": manifest.get("status"),
+         "syntheticOnly": bool(manifest.get("syntheticOnly")),
+         "notRealOof": bool(manifest.get("notRealOof")),
++        "notRealEvidence": bool(manifest.get("notRealEvidence")),
++        "diagnosticOnly": bool(manifest.get("diagnosticOnly")),
++        "authoritative": bool(manifest.get("authoritative")),
+         "evidenceKind": manifest.get("evidenceKind"),
++        "evidenceDisposition": copy.deepcopy(
++            manifest.get("evidenceDisposition") or bundle_disposition),
++        "markerNames": bundle_markers,
+         "artifactCount": len(artifacts),
+         "foldCount": len(folds),
+         "scoringVersion": (
+@@ -3873,9 +5563,14 @@
+         opportunity_evidence=None,
+         synthetic_only=False, execution_timestamp=None,
+         generated_at_utc=None, overwrite=False,
+-        evaluate_validation=True, progress=None):
++        evaluate_validation=True, progress=None,
++        validation_mode="production", source_verifier=None):
+     """Fit all requested rolling folds and write a portable fold artifact bundle."""
+     scoring_weights = dict(scoring_weights or mr.PRIMARY_WEIGHTS)
++    if validation_mode not in EVIDENCE_VALIDATION_MODES:
++        raise ValueError(
++            f"unsupported evidence validation mode {validation_mode!r}; "
++            f"expected one of {list(EVIDENCE_VALIDATION_MODES)}")
+     plan = build_fold_plan(
+         cases, outcomes, revision_store=revision_store, folds=folds,
+         scoring_weights=scoring_weights,
+@@ -3926,7 +5621,9 @@
+                 opportunity_evidence=opportunity_evidence,
+                 synthetic_only=synthetic_only,
+                 execution_timestamp=execution_timestamp,
+-                progress=progress)
++                progress=progress,
++                validation_mode=validation_mode,
++                source_verifier=source_verifier)
+         except CountOOFBlockerError as error:
+             fold_report["status"] = "blocked"
+             fold_report["blocker"] = error.to_dict()
+@@ -3982,6 +5679,15 @@
+                 model.opportunity_table_available),
+             "opportunity": _json_clean(model.opportunity_summary()),
+             "artifactFlags": copy.deepcopy(model.artifact_flags),
++            "evidenceKind": model.evidence_kind,
++            "evidenceDisposition": copy.deepcopy(
++                model.evidence_disposition),
++            "authoritative": bool(model.artifact_authoritative),
++            "diagnosticOnly": bool(not model.artifact_authoritative),
++            "syntheticOnly": bool(model.synthetic_only),
++            "countHeadTrainingBindingSha256": (
++                (model.fit_manifest or {}).get(
++                    "countHeadTrainingBindingSha256")),
+         })
+         if evaluate_validation:
+             validation_cases = []
+@@ -4026,6 +5732,10 @@
+         "exposureSamples": int(exposure_samples),
+         "exposureFallback": exposure_fallback,
+         "syntheticOnly": bool(synthetic_only),
++        "validationMode": validation_mode,
++        "evidenceDispositions": [
++            copy.deepcopy(getattr(model, "evidence_disposition", None) or {})
++            for _fold_id, model in fitted_models],
+     }
+     if output_dir is None:
+         raise ValueError("output_dir is required to write fold artifacts")
+@@ -4687,13 +6397,21 @@
+         if exposure is None:
+             counters["missingSharedExposureCases"] += 1
+             continue
+-        validate_shared_exposure_for_case(case, exposure)
++        validate_shared_exposure_for_case(
++            case, exposure,
++            require_authoritative=bool(fold_model.artifact_authoritative))
+         n = int(exposure["drawCount"])
+         if draw_count is not None and int(draw_count) != n:
+             raise ValueError(
+                 f"requested draw_count {draw_count} disagrees with exposure "
+                 f"drawCount {n}")
+         seed = mc.case_seed_for(case, scoring_weights)
++        case_markers = _c19b_collect_markers({"case": case})
++        try:
++            case_classification = mr._classify_case_input(case)
++            case_authority = case_classification.get("category")
++        except Exception:
++            case_authority = "invalid_input_provenance"
+         result = fold_model.predict_counts(
+             case, exposure, seed=seed, scoring_weights=scoring_weights)
+         component = result.get("componentOutput")
+@@ -4728,6 +6446,16 @@
+             "excludedReason": result.get("reasonCode"),
+             "componentValidationValid": bool(validation.get("valid")),
+             "predictionStatus": validation.get("predictionStatus"),
++            "caseEvidenceMarkers": case_markers,
++            "caseAuthority": case_authority,
++            "caseEvidenceKind": (
++                "synthetic_fixture" if case_markers else
++                ("real_authoritative"
++                 if case_authority == "authoritative"
++                 and fold_model.artifact_authoritative
++                 else "diagnostic_non_authoritative")),
++            "artifactAuthoritative": bool(fold_model.artifact_authoritative),
++            "artifactEvidenceKind": fold_model.evidence_kind,
+             "forecastBasis": (component or {}).get("forecastBasis")
+             if isinstance(component, dict) else None,
+             "counts": {
+@@ -4746,10 +6474,29 @@
+                 canonical_sha256(_json_clean(component))
+                 if component is not None else None),
+         })
++    loaded_models = list(models_by_fold.values())
++    all_models_authoritative = bool(
++        loaded_models and all(model.artifact_authoritative
++                              for model in loaded_models))
++    any_model_synthetic = bool(any(
++        model.synthetic_only for model in loaded_models))
++    model_disposition = _c19b_merge_disposition_summaries(
++        [getattr(model, "evidence_disposition", None)
++         or (model.fit_manifest or {}).get("evidenceDisposition") or {}
++         for model in loaded_models])
+     payload = _json_clean({
+         "predictionVersion": "goal-corrective-a09c-count-oof-prediction-1",
+         "scoringVersion": model_module.scoring_version(scoring_weights),
+         "scoringLabel": scoring_label,
++        "authoritative": bool(all_models_authoritative),
++        "syntheticOnly": bool(any_model_synthetic),
++        "diagnosticOnly": bool(not all_models_authoritative),
++        "evidenceKind": (
++            SYNTHETIC_EVIDENCE_KIND if any_model_synthetic else
++            (AUTHORITATIVE_EVIDENCE_KIND if all_models_authoritative
++             else "diagnostic_non_authoritative_fold_oof")),
++        "evidenceDisposition": model_disposition,
++        "countCaseBindingVersion": C19B_BINDING_VERSION,
+         "casesSelected": int(counters.get("casesSelected", 0)),
+         "scoredCases": int(counters.get("scoredCases", 0)),
+         "excludedCases": int(counters.get("excludedCases", 0)),
+--- a/fantasy_projections/ml_components_a09d.py
++++ b/fantasy_projections/ml_components_a09d.py
+@@ -1050,9 +1050,11 @@
+         if result.get("excluded") is True:
+             reason = str(result.get("reasonCode")
+                          or (result.get("reason") or "COUNTS_EXCLUDED"))
+-            raise mc.ComponentUnavailableError(
++            error = mc.ComponentUnavailableError(
+                 f"A09c counts head excluded: {reason}",
+-                code="COUNTS_EXCLUDED", details={"reason": reason})
++                code="COUNTS_EXCLUDED")
++            error.details = {"reason": reason}
++            raise error
+         counts = result.get("counts")
+         source = (result.get("componentOutput")
+                   if isinstance(result.get("componentOutput"), dict)
+@@ -1072,9 +1074,11 @@
+                 label="counts", draw_count=n)
+         if info["status"] == mpc.STATUS_EXCLUDED:
+             reason = str(info.get("reason") or "COUNTS_EXCLUDED")
+-            raise mc.ComponentUnavailableError(
++            error = mc.ComponentUnavailableError(
+                 f"A09c counts head excluded: {reason}",
+-                code="COUNTS_EXCLUDED", details={"reason": reason})
++                code="COUNTS_EXCLUDED")
++            error.details = {"reason": reason}
++            raise error
+         fragment = {}
+         for field in mc.COUNT_FIELDS:
+             if field not in counts:
+--- a/fantasy_projections/test_ml_counts_oof.py
++++ b/fantasy_projections/test_ml_counts_oof.py
+@@ -396,7 +396,7 @@
+             late_case["gameId"])
+         columns = mf.FEATURE_COLUMNS
+         rows, included_cases, summary = mo._select_training_rows(
+-            cases, fixture["outcomes"], snapshot, cutoff=cutoff,
++            cases, snapshot["outcomes"], snapshot, cutoff=cutoff,
+             feature_columns=columns, scoring_weights=mr.PRIMARY_WEIGHTS,
+             require_authoritative=True, require_input_provenance=True,
+             opportunity_min_rows=4)
+@@ -426,7 +426,7 @@
+         for case in bare_cases:
+             case.pop("inputProvenance", None)
+         _rows, _inc, bare_summary = mo._select_training_rows(
+-            bare_cases, fixture["outcomes"], snapshot, cutoff=cutoff,
++            bare_cases, snapshot["outcomes"], snapshot, cutoff=cutoff,
+             feature_columns=columns, scoring_weights=mr.PRIMARY_WEIGHTS,
+             require_authoritative=True, require_input_provenance=True)
+         self.assertGreater(bare_summary["caseExclusionReasons"].get(
+@@ -529,7 +529,16 @@
+         self.assertEqual(set(fit_manifest["trainingOutcomeIds"]), training_ids)
+         self.assertEqual(fit_manifest["fitInformationCutoff"],
+                          self.fold_block["staticFitCutoff"])
+-        self.assertTrue(fit_manifest["authoritative"])
++        # Synthetic fixture fits run in explicit C02 diagnostic fixture mode:
++        # truthful non-authoritative manifest/binding, never a real claim.
++        self.assertFalse(fit_manifest["authoritative"])
++        self.assertTrue(fit_manifest.get("syntheticOnly"))
++        self.assertFalse(fit_manifest["evidenceDisposition"][
++            "authoritativeEligible"])
++        self.assertTrue(fit_manifest.get("countHeadTrainingBinding"))
++        self.assertEqual(
++            fit_manifest["countHeadTrainingBinding"]["selectedCaseCount"],
++            membership["includedCaseCount"])
+         self.assertLess(
+             replay.parse_timestamp(fit_manifest["maxInputAvailability"]),
+             cutoff_dt)
+@@ -539,16 +548,24 @@
+                          fit_manifest["fitInformationCutoff"])
+         self.assertEqual(fit_manifest["modelVersion"], mo.CANDIDATE_VERSION)
+         self.assertEqual(fit_manifest["featureVersion"], mf.FEATURE_VERSION)
+-        self.assertTrue(all(
++        self.assertFalse(all(
+             item.get("authoritative") for item in fit_manifest["inputs"]))
++        self.assertTrue(any(
++            item.get("source") == "count_head_evidence_disposition"
++            and not item.get("authoritative")
++            for item in fit_manifest["inputs"]))
+         # Training outcome target dates are all <= cutoff latest included date.
+         cutoff_latest = replay.resolve_cutoff(
+             self.fold_block["staticFitCutoff"])["latestIncludedDate"]
+         for oid in training_ids:
+             outcome = self.fixture["outcomes"][oid]
+             self.assertLessEqual(outcome["targetDate"][:10], cutoff_latest)
+-        # Provisional-discipline rows are not part of authoritative training.
+-        self.assertEqual(membership["includedDiagnosticOutcomeCount"], 0)
++        # Synthetic fixture rows are diagnostic only (never authoritative).
++        self.assertEqual(membership["includedAuthoritativeOutcomeCount"], 0)
++        self.assertEqual(membership["includedDiagnosticOutcomeCount"],
++                         membership["includedOutcomeCount"])
++        self.assertFalse(membership["authoritativeSelection"])
++        self.assertTrue(membership["diagnosticFixtureMode"])
+         self.assertGreaterEqual(
+             membership["provisionalDisciplineExcludedCount"], 0)
+ 
+@@ -883,7 +900,7 @@
+             require_authoritative=True)
+         columns = mf.FEATURE_COLUMNS
+         rows, _cases, _summary = mo._select_training_rows(
+-            self.fixture["cases"], self.fixture["outcomes"], snapshot,
++            self.fixture["cases"], snapshot["outcomes"], snapshot,
+             cutoff=self.fold_block["staticFitCutoff"],
+             feature_columns=columns, scoring_weights=mr.PRIMARY_WEIGHTS,
+             require_authoritative=True, require_input_provenance=True)
+@@ -1391,6 +1408,29 @@
+         missing_opp_case = copy.deepcopy(case)
+         missing_opp_case["features"] = mo.synthetic_feature_vector(
+             30.0, role="starter", opportunity=False)
++        _prov = copy.deepcopy(case["inputProvenance"])
++        _entries = [entry for entry in (_prov.get("inputs") or [])
++                    if entry.get("source") != "opportunityFeatures"]
++        _sources = {key: value for key, value in (
++            _prov.get("sources") or {}).items()
++            if key != "opportunityFeatures"}
++        try:
++            missing_opp_case["inputProvenance"] = (
++                mf.make_case_input_provenance(
++                    _entries, origin=case["origin"],
++                    player_id=case["playerId"], game_id=case["gameId"],
++                    target_date=case["targetDate"], sources=_sources,
++                    features=missing_opp_case["features"],
++                    case_universe=case.get("caseUniverse"),
++                    coverage=case.get("coverage"),
++                    scoring_version=case.get("scoringVersion"))
++            )
++        except TypeError:
++            missing_opp_case["inputProvenance"] = (
++                mf.make_case_input_provenance(
++                    _entries, origin=case["origin"],
++                    player_id=case["playerId"], game_id=case["gameId"],
++                    target_date=case["targetDate"]))
+         missing_out = model.predict_counts(
+             missing_opp_case, exposure, seed=case["seed"],
+             scoring_weights=mr.PRIMARY_WEIGHTS)
+@@ -2005,7 +2045,8 @@
+             blocker = result["bundle"]["blockers"][0]["blocker"]
+             self.assertIn(blocker["code"],
+                           ("no_eligible_training_rows",
+-                           "non_authoritative_fit_evidence"))
++                           "non_authoritative_fit_evidence",
++                           "synthetic_real_evidence_conflict"))
+ 
+ 
+ if __name__ == "__main__":
+--- /dev/null
++++ b/fantasy_projections/test_ml_counts_case_eligibility.py
+@@ -0,0 +1,917 @@
++"""C19b acceptance tests: canonical count-head training and prediction eligibility.
++
++All fixtures/models here are synthetic structural contract fixtures. They are
++explicitly diagnostic/non-authoritative and never real evidence, OOF proof,
++fitted production models or activation approval.
++"""
++from __future__ import annotations
++
++import copy
++import json
++import math
++import os
++import shutil
++import subprocess
++import sys
++import tempfile
++import unittest
++from collections import defaultdict
++from datetime import timedelta
++from pathlib import Path
++
++import numpy as np
++
++from . import ml_components_a09d as a09d
++from . import ml_counts as mc
++from . import ml_counts_oof as mo
++from . import ml_features as mf
++from . import ml_replay as mr
++from . import model as model_module
++from . import replay_origin as replay
++
++ROOT = Path(__file__).resolve().parent.parent
++FIXED_TIMESTAMP = "2026-12-22T00:00:00+00:00"
++CUTOFF = "2025-12-20"
++TINY_HGB_PARAMS = {"max_iter": 2, "min_samples_leaf": 2}
++TINY_HGB_GRID = ({"max_leaf_nodes": 3, "min_samples_leaf": 2},)
++TINY_SHAPE_GRID = (2.0, 10.0, math.inf)
++
++
++def strict_loads(text):
++    def reject(token):
++        raise ValueError(f"non-finite JSON token: {token}")
++    return json.loads(text, parse_constant=reject)
++
++
++def run_cli(args, *, timeout=240):
++    env = os.environ.copy()
++    env.update({
++        "OMP_NUM_THREADS": "2", "OPENBLAS_NUM_THREADS": "2",
++        "MKL_NUM_THREADS": "2", "NUMEXPR_NUM_THREADS": "2",
++        "PYTHONPATH": str(ROOT),
++        "PYTHONDONTWRITEBYTECODE": "1",
++        "PYTHONPYCACHEPREFIX": "/tmp/opencode/c19b-test-pycache",
++    })
++    return subprocess.run(
++        [sys.executable, "-m", "fantasy_projections", *args],
++        cwd=str(ROOT), env=env, capture_output=True, text=True,
++        timeout=timeout)
++
++
++def _fold_spec(fold_number):
++    for spec in mf.ROLLING_FOLDS:
++        if int(spec["fold"]) == int(fold_number):
++            return dict(spec)
++    raise ValueError(f"unknown fold {fold_number}")
++
++
++def _real_shaped_exposures(fixture):
++    exposures = copy.deepcopy(fixture["exposureFixtures"])
++    for exposure in exposures.values():
++        n = int(exposure.get("drawCount", len(exposure["gameMinutes"])))
++        exposure.pop("fixtureVersion", None)
++        exposure["sourceFlags"] = ["shared_sampled_minutes"] * n
++        if isinstance(exposure.get("rng"), dict):
++            exposure["rng"]["stream"] = "a09a-shared-sampled-minutes-1"
++        exposure["provenance"] = {
++            "source": "shared_sampled_minutes_exposure",
++            "contract": "shared-exposure-1",
++            "note": "structural exposure probe",
++        }
++    return exposures
++
++
++def _fit_tiny_model(fixture, *, fold_number=1, synthetic_only=True,
++                    validation_mode="production", source_verifier=None,
++                    require_authoritative=True, outcomes=None,
++                    cases=None, exposure_fixtures="default"):
++    plan = mo.build_fold_plan(
++        cases if cases is not None else fixture["cases"],
++        outcomes if outcomes is not None else fixture["outcomes"],
++        revision_store=fixture["revisionStore"],
++        folds=[_fold_spec(fold_number)],
++        scoring_weights=mr.PRIMARY_WEIGHTS,
++        require_authoritative=require_authoritative,
++        execution_timestamp=FIXED_TIMESTAMP)
++    return mo.fit_fold_count_head(
++        fold_spec=plan["folds"][0],
++        cases=cases if cases is not None else fixture["cases"],
++        outcomes=outcomes if outcomes is not None else fixture["outcomes"],
++        revision_store=fixture["revisionStore"],
++        exposure_fixtures=(
++            fixture["exposureFixtures"]
++            if exposure_fixtures == "default" else exposure_fixtures),
++        scoring_weights=mr.PRIMARY_WEIGHTS, seed=20261220,
++        hgb_params=dict(TINY_HGB_PARAMS), hgb_grid=TINY_HGB_GRID,
++        shape_grid=TINY_SHAPE_GRID, earlier_oof_folds=1,
++        exposure_samples=4, synthetic_only=synthetic_only,
++        require_authoritative=require_authoritative,
++        validation_mode=validation_mode,
++        source_verifier=source_verifier,
++        execution_timestamp=FIXED_TIMESTAMP)
++
++
++def _snapshot_and_cases(fixture, cutoff=CUTOFF):
++    snapshot = mo.resolve_training_label_snapshot(
++        fixture["outcomes"], cutoff=cutoff,
++        revision_store=fixture["revisionStore"],
++        scoring_weights=mr.PRIMARY_WEIGHTS,
++        require_authoritative=True)
++    training_case = next(
++        case for case in fixture["cases"]
++        if case["outcomeId"] in snapshot["outcomes"])
++    return snapshot, training_case
++
++
++def _select_case(fixture, snapshot, case, *, outcomes=None,
++                 require_authoritative=True, diagnostic_fixture=False):
++    return mo._select_training_rows(
++        [case], outcomes if outcomes is not None else snapshot["outcomes"],
++        snapshot, cutoff=CUTOFF, feature_columns=mf.FEATURE_COLUMNS,
++        scoring_weights=mr.PRIMARY_WEIGHTS,
++        require_authoritative=require_authoritative,
++        require_input_provenance=True,
++        diagnostic_fixture=diagnostic_fixture)
++
++
++def _select_cases(fixture, snapshot, cases, *, outcomes=None,
++                  require_authoritative=True, diagnostic_fixture=False):
++    return mo._select_training_rows(
++        cases, outcomes if outcomes is not None else snapshot["outcomes"],
++        snapshot, cutoff=CUTOFF, feature_columns=mf.FEATURE_COLUMNS,
++        scoring_weights=mr.PRIMARY_WEIGHTS,
++        require_authoritative=require_authoritative,
++        require_input_provenance=True,
++        diagnostic_fixture=diagnostic_fixture)
++
++
++def _missing_source_case(case, source="scoring"):
++    mutated = copy.deepcopy(case)
++    prov = copy.deepcopy(mutated["inputProvenance"])
++    entries = [entry for entry in (prov.get("inputs") or [])
++               if entry.get("source") != source]
++    required = sorted(set(
++        list(prov.get("requiredInputSources") or [])
++        + [str(entry.get("source")) for entry in (prov.get("inputs") or [])]
++        + [source]))
++    try:
++        rebuilt = mf.make_case_input_provenance(
++            entries, origin=mutated["origin"],
++            player_id=mutated["playerId"], game_id=mutated["gameId"],
++            target_date=mutated["targetDate"],
++            required_sources=required)
++        rebuilt["requiredInputSources"] = required
++    except TypeError:
++        rebuilt = prov
++    if not isinstance(rebuilt, dict) or not rebuilt.get("inputs"):
++        rebuilt = prov
++    rebuilt = copy.deepcopy(rebuilt)
++    rebuilt["inputs"] = entries
++    if isinstance(rebuilt.get("sources"), dict):
++        rebuilt["sources"] = {
++            key: value for key, value in rebuilt["sources"].items()
++            if key != source}
++    rebuilt["requiredInputSources"] = required
++    mutated["inputProvenance"] = rebuilt
++    return mutated
++
++
++class CountCaseEligibilitySelectionTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.fixture = mo.build_synthetic_fold_fixture(players_per_date=1)
++        cls.snapshot, cls.training_case = _snapshot_and_cases(cls.fixture)
++
++    def test_audit_reproduction_missing_universe_excluded_as_universe_invalid(self):
++        # Audit reproduction: build_synthetic_fold_fixture(players_per_date=1),
++        # earlier snapshot 2025-12-20, remove caseUniverse/coverage from one
++        # selected row -> shared classifier case_universe_invalid and
++        # real-policy selector excludes it with explicit reason.
++        mutated = copy.deepcopy(self.training_case)
++        mutated.pop("caseUniverse", None)
++        mutated.pop("coverage", None)
++        classifier = mr._classify_case_input(mutated)
++        universe_validation = classifier.get("universeValidation") or {}
++        self.assertIn(classifier["category"], (
++            "case_universe_invalid", "input_provenance_invalid"))
++        self.assertIn(universe_validation.get("status"), (
++            "missing_case_universe", "case_universe_invalid"))
++        self.assertIn("missing_case_universe",
++                      " ".join(classifier.get("universeReasons") or []))
++        rows, included, summary = _select_case(
++            self.fixture, self.snapshot, mutated,
++            outcomes=self.fixture["outcomes"],
++            require_authoritative=True)
++        self.assertEqual(rows, [])
++        self.assertEqual(included, [])
++        self.assertEqual(summary["includedCaseCount"], 0)
++        self.assertGreater(
++            summary["caseExclusionReasons"].get("case_universe_invalid", 0), 0)
++        self.assertNotIn(mutated["caseId"],
++                         {case["caseId"] for case in included})
++        # Real-shaped authoritative selection still works for the intact case.
++        rows_ok, included_ok, summary_ok = _select_case(
++            self.fixture, self.snapshot, self.training_case)
++        self.assertEqual(len(rows_ok), 1)
++        self.assertEqual(summary_ok["includedAuthoritativeCaseCount"], 1)
++        self.assertTrue(rows_ok[0]["authoritative"])
++        self.assertFalse(rows_ok[0]["diagnosticOnly"])
++        self.assertEqual(rows_ok[0]["caseAuthority"], "authoritative")
++        self.assertTrue(summary_ok["allOutcomeWeightSumsOne"])
++
++    def test_contradictory_flags_and_future_identity_rejected(self):
++        # Contradictory origin-universe flags.
++        contradictory = copy.deepcopy(self.training_case)
++        contradictory["caseUniverse"] = dict(
++            contradictory["caseUniverse"],
++            forecastOpportunity=False,
++            originMatchupCertified=False)
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, contradictory)
++        self.assertEqual(rows, [])
++        self.assertGreater(
++            summary["caseExclusionReasons"].get("case_universe_invalid", 0), 0)
++        # Future/wrong actual identity inside caseUniverse (canonical case ID
++        # itself remains correct).
++        future_identity = copy.deepcopy(self.training_case)
++        future_identity["caseUniverse"] = dict(
++            future_identity["caseUniverse"],
++            gameId="0022699999", targetDate="2099-01-01")
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, future_identity)
++        self.assertEqual(rows, [])
++        self.assertGreater(
++            summary["caseExclusionReasons"].get("case_universe_invalid", 0), 0)
++        # Case/outcome canonical identity mismatch.
++        wrong_case_id = copy.deepcopy(self.training_case)
++        wrong_case_id["caseId"] = replay.case_id(
++            wrong_case_id["origin"], wrong_case_id["targetDate"],
++            wrong_case_id["playerId"], "0022699999")
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, wrong_case_id)
++        self.assertEqual(rows, [])
++        self.assertGreater(
++            summary["caseExclusionReasons"].get("case_id_mismatch", 0), 0)
++        wrong_outcome_id = copy.deepcopy(self.training_case)
++        wrong_outcome_id["outcomeId"] = "2099-01-01|0022699999|bad"
++        ok_identity, identity_reason = mo._canonical_case_valid(
++            wrong_outcome_id)
++        self.assertFalse(ok_identity)
++        self.assertEqual(identity_reason, "outcome_id_mismatch")
++        rows, _included, _summary = _select_case(
++            self.fixture, self.snapshot, wrong_outcome_id)
++        self.assertEqual(rows, [])
++        # Prediction evidence rejects the same non-canonical outcome ID.
++        # (selector cases are indexed by outcome membership and ignored when
++        # the ID is not in the snapshot; canonical identity is asserted above)
++
++    def test_wrong_feature_row_hash_and_missing_required_source_rejected(self):
++        # Declared frozen feature row digest mismatch.
++        wrong_hash = copy.deepcopy(self.training_case)
++        wrong_hash["featureRowDigest"] = "0" * 64
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, wrong_hash)
++        self.assertEqual(rows, [])
++        self.assertGreater(summary["caseExclusionReasons"].get(
++            "case_feature_row_hash_mismatch", 0), 0)
++        # Mismatched featureRow record.
++        wrong_row = copy.deepcopy(self.training_case)
++        features = copy.deepcopy(wrong_row["features"])
++        features[0] = float(features[0] or 0.0) + 1.0
++        wrong_row["featureRow"] = {
++            "features": features,
++            "rowDigest": "f" * 64,
++        }
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, wrong_row)
++        self.assertEqual(rows, [])
++        self.assertGreater(summary["caseExclusionReasons"].get(
++            "case_feature_row_hash_mismatch", 0), 0)
++        # Removed required source (scoring).
++        missing_source = _missing_source_case(self.training_case, "scoring")
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, missing_source)
++        self.assertEqual(rows, [])
++        self.assertGreater(
++            sum(summary["caseExclusionReasons"].get(reason, 0) for reason in (
++                "missing_required_input_sources", "invalid_input_provenance",
++                "non_authoritative_input")), 0)
++        self.assertIn("missing_required_input_sources",
++                      summary["caseExclusionReasons"])
++
++    def test_synthetic_marker_and_diagnostic_fallback_separation(self):
++        marked = copy.deepcopy(self.training_case)
++        marked["syntheticOnly"] = True
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, marked,
++            require_authoritative=True)
++        self.assertEqual(rows, [])
++        self.assertGreater(summary["caseExclusionReasons"].get(
++            "synthetic_real_evidence_conflict", 0), 0)
++        # Whole synthetic fixture outcome is rejected in strict authoritative
++        # selection with explicit evidence marker reason.
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, self.training_case,
++            outcomes=self.fixture["outcomes"],
++            require_authoritative=True)
++        self.assertEqual(rows, [])
++        self.assertGreater(summary["outcomeExclusionReasons"].get(
++            "synthetic_real_evidence_conflict", 0), 0)
++        self.assertTrue(summary["fixtureMarkers"])
++        # Explicit diagnostic fixture mode selects rows non-authoritatively.
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, marked,
++            require_authoritative=True, diagnostic_fixture=True)
++        self.assertEqual(len(rows), 1)
++        self.assertFalse(rows[0]["authoritative"])
++        self.assertTrue(rows[0]["diagnosticOnly"])
++        self.assertEqual(rows[0]["evidenceKind"], "synthetic_fixture")
++        self.assertEqual(summary["includedAuthoritativeCaseCount"], 0)
++        self.assertFalse(summary["authoritativeSelection"])
++        # Diagnostic selection on authoritative-shaped real data also carries
++        # no authority claim.
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, self.training_case,
++            require_authoritative=False, diagnostic_fixture=True)
++        self.assertEqual(len(rows), 1)
++        self.assertFalse(rows[0]["authoritative"])
++        self.assertTrue(rows[0]["diagnosticOnly"])
++        self.assertFalse(summary["authoritativeSelection"])
++        self.assertTrue(summary["diagnosticFixtureMode"])
++
++    def test_duplicate_origins_and_recomputed_outcome_weights(self):
++        oid = self.training_case["outcomeId"]
++        outcome_cases = [case for case in self.fixture["cases"]
++                         if case["outcomeId"] == oid]
++        self.assertGreater(len(outcome_cases), 1)
++        rows, _included, summary = _select_cases(
++            self.fixture, self.snapshot, outcome_cases)
++        self.assertEqual(len(rows), len(outcome_cases))
++        for row in rows:
++            self.assertAlmostEqual(
++                row["caseWeight"], 1.0 / float(len(outcome_cases)), places=12)
++        self.assertAlmostEqual(
++            sum(row["caseWeight"] for row in rows), 1.0, places=9)
++        self.assertTrue(summary["allOutcomeWeightSumsOne"])
++        self.assertEqual(summary["outcomeWeightSums"][oid], 1.0)
++        # Duplicate repeated identical origin is excluded, not double counted.
++        duplicated = list(outcome_cases) + [copy.deepcopy(outcome_cases[0])]
++        rows2, _included2, summary2 = _select_cases(
++            self.fixture, self.snapshot, duplicated)
++        self.assertEqual(len(rows2), len(outcome_cases))
++        self.assertEqual(summary2["duplicateCaseCount"], 1)
++        self.assertEqual(summary2["caseExclusionReasons"].get(
++            "duplicate_case_id", 0), 1)
++        self.assertAlmostEqual(
++            sum(row["caseWeight"] for row in rows2), 1.0, places=9)
++        for row in rows2:
++            self.assertAlmostEqual(
++                row["caseWeight"], 1.0 / float(len(outcome_cases)), places=12)
++
++    def test_snapshot_cutoff_and_non_authoritative_snapshot_fail_closed(self):
++        # A snapshot built for a later cutoff cannot be used at an earlier fold
++        # cutoff.
++        later_snapshot = mo.resolve_training_label_snapshot(
++            self.fixture["outcomes"], cutoff="2025-12-25",
++            revision_store=self.fixture["revisionStore"],
++            scoring_weights=mr.PRIMARY_WEIGHTS,
++            require_authoritative=True)
++        with self.assertRaises(mo.CountOOFBlockerError) as ctx:
++            mo._select_training_rows(
++                [self.training_case], self.snapshot["outcomes"],
++                later_snapshot, cutoff=CUTOFF,
++                feature_columns=mf.FEATURE_COLUMNS,
++                scoring_weights=mr.PRIMARY_WEIGHTS,
++                require_authoritative=True)
++        self.assertEqual(ctx.exception.code,
++                         "training_label_snapshot_cutoff_mismatch")
++        # Explicit non-authoritative snapshot yields no authoritative rows.
++        non_auth_snapshot = copy.deepcopy(self.snapshot)
++        non_auth_snapshot["authoritative"] = False
++        non_auth_snapshot["diagnosticOnly"] = True
++        rows, _included, summary = _select_cases(
++            self.fixture, non_auth_snapshot, [self.training_case])
++        self.assertEqual(rows, [])
++        self.assertGreater(summary["outcomeExclusionReasons"].get(
++            "non_authoritative_training_label_snapshot", 0), 0)
++
++    def test_scoring_scope_mismatch_rejected(self):
++        case = copy.deepcopy(self.training_case)
++        case["scoringVersion"] = "alternate-scoring"
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, case)
++        self.assertEqual(rows, [])
++        self.assertIn("scoring_version_mismatch",
++                      summary["caseScopeReasons"])
++        # Explicit mismatched source league scope field in provenance.
++        scoped = copy.deepcopy(self.training_case)
++        prov = copy.deepcopy(scoped["inputProvenance"])
++        for entry in prov.get("inputs") or []:
++            if entry.get("source") == "scoring":
++                entry["leagueId"] = "other-league"
++        scoped["inputProvenance"] = prov
++        rows, _included, summary = _select_case(
++            self.fixture, self.snapshot, scoped)
++        self.assertEqual(rows, [])
++        self.assertIn("source_scope_league_mismatch",
++                      summary["caseScopeReasons"])
++
++
++class CountPredictionEvidenceTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.fixture = mo.build_synthetic_fold_fixture(players_per_date=2)
++        cls.model = _fit_tiny_model(cls.fixture, fold_number=1)
++        cls.validation_case = next(
++            case for case in cls.fixture["cases"]
++            if "2026-01-01" <= case["targetDate"] <= "2026-01-28")
++        cls.exposure = cls.fixture["exposureFixtures"][
++            cls.validation_case["caseId"]]
++
++    def test_validate_prediction_evidence_diagnostic_fixture_and_binding(self):
++        result = self.model._validate_prediction_evidence(self.validation_case)
++        self.assertTrue(result["canonicalCaseId"])
++        self.assertEqual(result["caseAuthority"], "authoritative")
++        self.assertFalse(result["artifactAuthoritative"])
++        self.assertFalse(result["artifactEvidenceKind"] !=
++                         mo.SYNTHETIC_EVIDENCE_KIND)
++        self.assertEqual(len(result["trainingBindingSha256"]), 64)
++        self.assertTrue(result["caseEligibleAuthoritative"])
++        self.assertIn("featureRowDigest", result)
++        # Synthetic fixture artifact is diagnostic-only; require authoritative
++        # load rejects with explicit evidence reason.
++        with tempfile.TemporaryDirectory() as tmp:
++            artifact_dir = Path(tmp) / "artifact"
++            self.model.save_artifact(artifact_dir)
++            loaded, _manifest = mo.load_fold_artifact(artifact_dir)
++            self.assertFalse(loaded.artifact_authoritative)
++            self.assertTrue(loaded.synthetic_only)
++            with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++                mo.load_fold_artifact(artifact_dir,
++                                      require_authoritative=True)
++            self.assertEqual(ctx.exception.reason, "non_authoritative_fit")
++        # Diagnostic fixture-marked case is allowed for the synthetic model but
++        # every output remains non-authoritative; markers are returned.
++        marked_case = copy.deepcopy(self.validation_case)
++        marked_case["syntheticOnly"] = True
++        result_marked = self.model._validate_prediction_evidence(marked_case)
++        self.assertEqual(result_marked["caseEvidenceKind"],
++                         "synthetic_fixture")
++        self.assertTrue(any(
++            "synthetic" in marker.casefold()
++            for marker in result_marked["caseEvidenceMarkers"]))
++        self.assertFalse(result_marked["artifactAuthoritative"])
++        # A synthetic/fixture artifact forced to claim authority is rejected.
++        forced = copy.deepcopy(self.model)
++        forced.artifact_authoritative = True
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            forced._validate_prediction_evidence(self.validation_case)
++        self.assertIn(ctx.exception.reason, (
++            "synthetic_real_evidence_conflict", "non_authoritative_fit"))
++
++    def test_validate_prediction_evidence_rejects_universe_identity_feature_source(self):
++        # Correct canonical case ID/outcome ID but incorrect origin universe.
++        bad_universe = copy.deepcopy(self.validation_case)
++        bad_universe.pop("caseUniverse", None)
++        bad_universe.pop("coverage", None)
++        self.assertTrue(mo._canonical_case_valid(bad_universe)[0])
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(bad_universe)
++        self.assertEqual(ctx.exception.reason, "case_universe_invalid")
++        out = self.model.predict_counts(
++            bad_universe, self.exposure, seed=bad_universe["seed"],
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertTrue(out.get("excluded"))
++        self.assertEqual(out["reasonCode"], "case_universe_invalid")
++        # Correct canonical IDs but contradictory universe flags.
++        contradictory = copy.deepcopy(self.validation_case)
++        contradictory["caseUniverse"] = dict(
++            contradictory["caseUniverse"], forecastOpportunity=False)
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(contradictory)
++        self.assertEqual(ctx.exception.reason, "case_universe_invalid")
++        # Wrong canonical identity IDs.
++        wrong_case = copy.deepcopy(self.validation_case)
++        wrong_case["caseId"] = replay.case_id(
++            wrong_case["origin"], wrong_case["targetDate"],
++            wrong_case["playerId"], "0022600000")
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(wrong_case)
++        self.assertEqual(ctx.exception.reason, "case_id_mismatch")
++        wrong_outcome = copy.deepcopy(self.validation_case)
++        wrong_outcome["outcomeId"] = "2026-01-01|0022699999|bad"
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(wrong_outcome)
++        self.assertEqual(ctx.exception.reason, "outcome_id_mismatch")
++        # Wrong feature row/hash.
++        wrong_hash = copy.deepcopy(self.validation_case)
++        wrong_hash["featureRowDigest"] = "0" * 64
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(wrong_hash)
++        self.assertEqual(ctx.exception.reason,
++                         "case_feature_row_hash_mismatch")
++        # Missing required source.
++        missing_source = _missing_source_case(
++            self.validation_case, "scoring")
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(missing_source)
++        self.assertIn(ctx.exception.reason, (
++            "missing_required_input_sources", "invalid_input_provenance",
++            "non_authoritative_input", "invalid_evidence"))
++        # Scoring version/scope mismatch.
++        wrong_scoring = copy.deepcopy(self.validation_case)
++        wrong_scoring["scoringVersion"] = "other-scoring"
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(wrong_scoring)
++        self.assertEqual(ctx.exception.reason, "scoring_version_mismatch")
++        # Scoring provenance scope field mismatch.
++        scoped = copy.deepcopy(self.validation_case)
++        prov = copy.deepcopy(scoped["inputProvenance"])
++        for entry in prov.get("inputs") or []:
++            if entry.get("source") == "scoring":
++                entry["leagueId"] = "other-league"
++        scoped["inputProvenance"] = prov
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            self.model._validate_prediction_evidence(scoped)
++        self.assertEqual(ctx.exception.reason,
++                         "source_scope_league_mismatch")
++
++    def test_prediction_training_membership_and_adapter_consumer(self):
++        binding = self.model.fit_manifest["countHeadTrainingBinding"]
++        training_case = next(
++            case for case in self.fixture["cases"]
++            if str(case["caseId"]) in binding["selectedCaseIds"])
++        overlap_case = copy.deepcopy(self.validation_case)
++        overlap_case["outcomeId"] = training_case["outcomeId"]
++        overlap_exposure = copy.deepcopy(self.exposure)
++        overlap_exposure["outcomeId"] = training_case["outcomeId"]
++        out = self.model.predict_counts(
++            overlap_case, overlap_exposure, seed=overlap_case["seed"],
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertTrue(out.get("excluded"))
++        self.assertEqual(out["reasonCode"], "fit_outcome_overlap")
++        # Downstream A09d adapter consumes the same membership/universe contract.
++        adapter = a09d.A09dCountsAdapter(
++            self.model, block_id="fold_1", fold=1)
++        fragment = adapter.predict_fragment(
++            self.validation_case, self.exposure, draw_count=8,
++            seed=self.validation_case["seed"],
++            scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertIn("counts", fragment)
++        bad = copy.deepcopy(self.validation_case)
++        bad["caseUniverse"] = dict(
++            bad["caseUniverse"],
++            targetIdentificationSource="historical_final_outcome_target",
++            retrospectiveMatchedCohort=True,
++            forecastOpportunity=False,
++            diagnosticRetrospective=True,
++            originIdentityCertified=False,
++            originMatchupCertified=False,
++            originKnownPlayerUniverse=False,
++            originKnownGameUniverse=False,
++            authoritativeTeamClaimEligible=False,
++            authoritativeMatchupClaimEligible=False,
++            authoritativeActivationEligible=False,
++            cohort="diagnostic_retrospective_unknown_identity")
++        bad["coverage"] = dict(
++            bad.get("coverage") or {},
++            caseUniverse=copy.deepcopy(bad["caseUniverse"]))
++        with self.assertRaises(Exception) as ctx:
++            adapter.predict_fragment(
++                bad, self.exposure, draw_count=8,
++                seed=bad["seed"], scoring_weights=mr.PRIMARY_WEIGHTS)
++        self.assertIn("counts", str(ctx.exception).casefold())
++
++
++class CountArtifactBindingAndCliTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.fixture = mo.build_synthetic_fold_fixture(players_per_date=2)
++        cls.model = _fit_tiny_model(cls.fixture, fold_number=1)
++        cls.tmp = tempfile.TemporaryDirectory(prefix="c19b-binding-")
++        cls.artifact_dir = Path(cls.tmp.name) / "artifact"
++        cls.model.save_artifact(cls.artifact_dir)
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.tmp.cleanup()
++
++    def _copy_artifact(self, name):
++        target = Path(self.tmp.name) / name
++        if target.exists():
++            shutil.rmtree(target)
++        shutil.copytree(self.artifact_dir, target)
++        return target
++
++    def _rewrite_artifact(self, path, *, payload_mutator=None,
++                          manifest_mutator=None, sync_fit_manifest=False):
++        payload_path = Path(path) / "payload.json"
++        manifest_path = Path(path) / "artifact_manifest.json"
++        payload = strict_loads(payload_path.read_text(encoding="utf-8"))
++        if payload_mutator:
++            payload_mutator(payload)
++        payload_path.write_text(
++            json.dumps(payload, ensure_ascii=False, sort_keys=True,
++                       separators=(",", ":")) + "\n", encoding="utf-8")
++        manifest = strict_loads(manifest_path.read_text(encoding="utf-8"))
++        import hashlib
++        if sync_fit_manifest and isinstance(payload.get("fitManifest"), dict):
++            manifest["fitManifest"] = copy.deepcopy(payload["fitManifest"])
++        manifest["files"]["payload.json"] = hashlib.sha256(
++            payload_path.read_bytes()).hexdigest()
++        if manifest_mutator:
++            manifest_mutator(manifest)
++        unsigned = {key: value for key, value in manifest.items()
++                    if key != "manifestSha256"}
++        manifest["manifestSha256"] = mo.canonical_sha256(unsigned)
++        manifest_path.write_text(
++            json.dumps(manifest, ensure_ascii=False, sort_keys=True,
++                       indent=2) + "\n", encoding="utf-8")
++
++    def test_fit_manifest_binds_selected_cases_and_source_hashes(self):
++        fit = self.model.fit_manifest
++        binding = fit["countHeadTrainingBinding"]
++        membership = self.model.training_metadata["foldMembership"]
++        self.assertEqual(fit["countHeadTrainingBindingSha256"],
++                         mo.canonical_sha256(binding))
++        self.assertEqual(binding["selectedCaseIds"],
++                         membership["includedCaseIds"])
++        self.assertEqual(binding["selectedCaseIdsSha256"],
++                         mo.canonical_sha256(binding["selectedCaseIds"]))
++        self.assertEqual(binding["outcomeIds"], fit["trainingOutcomeIds"])
++        self.assertEqual(binding["selectedCaseCount"],
++                         len(binding["selectedCases"]))
++        self.assertTrue(binding["allOutcomeWeightSumsOne"])
++        self.assertFalse(binding["authoritative"])
++        self.assertTrue(binding["diagnosticOnly"])
++        self.assertTrue(binding["syntheticOnly"])
++        self.assertEqual(binding["evidenceDispositionSha256"],
++                         mo.canonical_sha256(binding["evidenceDisposition"]))
++        cutoff_boundary = replay.parse_timestamp(
++            replay.resolve_cutoff(binding["fitCutoff"])["boundary"])
++        for entry in binding["selectedCases"]:
++            for field in mo.C19B_REQUIRED_CASE_BINDING_FIELDS:
++                self.assertTrue(entry.get(field), field)
++            self.assertLess(
++                replay.parse_timestamp(entry["origin"]), cutoff_boundary)
++            self.assertLessEqual(
++                entry["targetDate"], binding["fitCutoffLatestIncludedDate"])
++        for oid, weight in binding["outcomeWeights"].items():
++            self.assertEqual(weight["weightSum"], 1.0)
++            self.assertTrue(weight["weightSumEqualsOne"])
++            self.assertTrue(weight["allOriginsWeightedEqually"])
++            self.assertEqual(weight["origins"], len(weight["caseIds"]))
++        self.assertTrue(binding["statFallbacks"])
++        self.assertTrue(binding["opportunityFallback"]["summarySha256"])
++        self.assertTrue(binding["exclusionReasons"])
++        self.assertFalse(fit["authoritative"])
++        self.assertTrue(fit["syntheticOnly"])
++        self.assertFalse(fit["evidenceDisposition"]["authoritativeEligible"])
++        self.assertTrue(fit["evidenceDisposition"]["syntheticOnly"])
++
++    def test_tampered_or_absent_binding_rejected_by_consumers(self):
++        # Remove selected case binding entirely.
++        no_binding = self._copy_artifact("no_binding")
++        self._rewrite_artifact(
++            no_binding, sync_fit_manifest=True,
++            payload_mutator=lambda payload: (
++                payload["fitManifest"].pop("countHeadTrainingBinding", None),
++                payload["fitManifest"].pop(
++                    "countHeadTrainingBindingSha256", None),
++                payload.pop("countHeadTrainingBindingSha256", None)))
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            mo.load_fold_artifact(no_binding)
++        self.assertEqual(ctx.exception.reason, "missing_count_case_binding")
++        # Drop one selected case and rehash binding/fitManifest/payload:
++        # binding internal consistency fails against membership/data hash.
++        dropped = self._copy_artifact("dropped_case")
++        def drop_case(payload):
++            fit = payload["fitManifest"]
++            binding = fit["countHeadTrainingBinding"]
++            binding["selectedCases"] = binding["selectedCases"][:-1]
++            binding["selectedCaseCount"] = len(binding["selectedCases"])
++            binding["selectedCaseIds"] = sorted(
++                item["caseId"] for item in binding["selectedCases"])
++            binding["selectedCaseIdsSha256"] = mo.canonical_sha256(
++                binding["selectedCaseIds"])
++            fit["countHeadTrainingBindingSha256"] = mo.canonical_sha256(
++                binding)
++            payload["countHeadTrainingBindingSha256"] = fit[
++                "countHeadTrainingBindingSha256"]
++        self._rewrite_artifact(
++            dropped, payload_mutator=drop_case, sync_fit_manifest=True)
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            mo.load_fold_artifact(dropped)
++        self.assertEqual(ctx.exception.reason, "invalid_count_case_binding")
++        # Change a selected case weight but keep recomputed hash -> weight
++        # provenance mismatch.
++        reweighted = self._copy_artifact("reweighted")
++        def mutate_weight(payload):
++            fit = payload["fitManifest"]
++            binding = fit["countHeadTrainingBinding"]
++            for entry in binding["selectedCases"]:
++                entry["caseWeight"] = 0.5
++                break
++            binding["selectedCaseDataSha256"] = mo.canonical_sha256([
++                {key: entry.get(key)
++                 for key in mo.C19B_REQUIRED_CASE_BINDING_FIELDS}
++                for entry in binding["selectedCases"]])
++            fit["countHeadTrainingBindingSha256"] = mo.canonical_sha256(
++                binding)
++            payload["countHeadTrainingBindingSha256"] = fit[
++                "countHeadTrainingBindingSha256"]
++        self._rewrite_artifact(
++            reweighted, payload_mutator=mutate_weight,
++            sync_fit_manifest=True)
++        with self.assertRaises(mr.ConsumerEvidenceError):
++            mo.load_fold_artifact(reweighted)
++        # Tampered feature row hash inside binding (binding hash not rehashed).
++        feature_tamper = self._copy_artifact("feature_tamper")
++        def mutate_feature(payload):
++            fit = payload["fitManifest"]
++            binding = fit["countHeadTrainingBinding"]
++            binding["selectedCases"][0]["featureRowDigest"] = "0" * 64
++        self._rewrite_artifact(
++            feature_tamper, payload_mutator=mutate_feature,
++            sync_fit_manifest=True)
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            mo.load_fold_artifact(feature_tamper)
++        self.assertEqual(ctx.exception.reason, "invalid_count_case_binding")
++        # Manifest claiming authority for a fixture artifact is rejected.
++        forced_auth = self._copy_artifact("forced_auth")
++        def force_auth(payload):
++            payload["artifactFlags"]["authoritative"] = True
++            payload["artifactFlags"]["realOofClaim"] = True
++            payload["syntheticOnly"] = False
++            payload["artifactFlags"]["syntheticOnly"] = False
++        self._rewrite_artifact(
++            forced_auth, payload_mutator=force_auth,
++            sync_fit_manifest=True)
++        with self.assertRaises((mr.ConsumerEvidenceError, ValueError)):
++            mo.load_fold_artifact(forced_auth, require_authoritative=True)
++
++    def test_bundle_diagnostic_fixture_and_authority_refusal(self):
++        bundle_dir = Path(self.tmp.name) / "bundle"
++        result = mo.fit_fold_count_oof_bundle(
++            self.fixture["cases"], self.fixture["outcomes"],
++            output_dir=bundle_dir,
++            revision_store=self.fixture["revisionStore"],
++            exposure_fixtures=self.fixture["exposureFixtures"],
++            folds=[_fold_spec(1)], scoring_weights=mr.PRIMARY_WEIGHTS,
++            hgb_params=dict(TINY_HGB_PARAMS), hgb_grid=TINY_HGB_GRID,
++            shape_grid=TINY_SHAPE_GRID, earlier_oof_folds=1,
++            exposure_samples=4, synthetic_only=True,
++            execution_timestamp=FIXED_TIMESTAMP,
++            generated_at_utc=FIXED_TIMESTAMP, overwrite=True)
++        self.assertEqual(result["status"], "fitted")
++        bundle = result["bundle"]
++        self.assertTrue(bundle["syntheticOnly"])
++        self.assertFalse(bundle["authoritative"])
++        self.assertFalse(bundle["notRealEvidence"] is False)
++        self.assertIn("evidenceDisposition", bundle)
++        report = result["foldReports"][0]
++        self.assertFalse(report["authoritative"])
++        self.assertTrue(report["evidenceDisposition"]["syntheticOnly"])
++        self.assertEqual(len(report["countHeadTrainingBindingSha256"]), 64)
++        verified = mo.verify_fold_bundle(bundle_dir)
++        self.assertTrue(verified["valid"])
++        self.assertFalse(verified["authoritative"])
++        self.assertTrue(verified["syntheticOnly"])
++        with self.assertRaises(mr.ConsumerEvidenceError) as ctx:
++            mo.verify_fold_bundle(bundle_dir, require_authoritative=True)
++        self.assertEqual(ctx.exception.reason, "non_authoritative_fit")
++        # CLI verify --require-authoritative fails, default verify succeeds.
++        ok_proc = run_cli([
++            "ml", "verify-counts-oof", "--bundle", str(bundle_dir)])
++        self.assertEqual(ok_proc.returncode, 0, ok_proc.stderr)
++        bad_proc = run_cli([
++            "ml", "verify-counts-oof", "--bundle", str(bundle_dir),
++            "--require-authoritative"])
++        self.assertNotEqual(bad_proc.returncode, 0)
++
++    def test_cli_fit_synthetic_fixture_and_real_mode_fail_closed(self):
++        with tempfile.TemporaryDirectory() as tmp:
++            tmp = Path(tmp)
++            input_path = tmp / "input.json"
++            mo.write_count_oof_input(input_path, self.fixture)
++            exposure_path = tmp / "exposures.json"
++            exposure_path.write_text(
++                json.dumps(self.fixture["exposureFixtures"]),
++                encoding="utf-8")
++            bundle_dir = tmp / "bundle"
++            proc = run_cli([
++                "ml", "fit-counts-oof", "--input", str(input_path),
++                "--output-dir", str(bundle_dir), "--exposure",
++                str(exposure_path), "--folds", "1", "--hgb-grid", "3:2",
++                "--shape-grid", "2,10,inf", "--max-iter", "2",
++                "--synthetic-fixture", "--fixed-execution-timestamp",
++                FIXED_TIMESTAMP, "--generated-at-utc", FIXED_TIMESTAMP,
++                "--skip-validation-evaluation",
++            ])
++            self.assertEqual(proc.returncode, 0, proc.stderr)
++            fit_result = strict_loads(proc.stdout)
++            self.assertEqual(fit_result["status"], "fitted")
++            self.assertTrue(fit_result["bundle"]["syntheticOnly"])
++            self.assertFalse(fit_result["bundle"]["authoritative"])
++            self.assertFalse(
++                fit_result["bundle"]["evidenceDisposition"][
++                    "authoritativeEligible"])
++            report = fit_result["foldReports"][0]
++            self.assertFalse(report["artifactFlags"]["authoritative"])
++            self.assertTrue(report["artifactFlags"]["syntheticOnly"])
++            self.assertIn("countHeadTrainingBindingSha256", report)
++            # Production real CLI mode (no --synthetic-fixture, metadata
++            # stripped) on fixture-marked outcomes must fail closed.
++            payload = strict_loads(input_path.read_text(encoding="utf-8"))
++            payload["metadata"] = {
++                "fixtureVersion": "c19b-real-claim-probe-1",
++                "syntheticOnly": False,
++            }
++            real_input = tmp / "real_claim_input.json"
++            real_input.write_text(json.dumps(payload), encoding="utf-8")
++            real_bundle = tmp / "real_bundle"
++            real_proc = run_cli([
++                "ml", "fit-counts-oof", "--input", str(real_input),
++                "--output-dir", str(real_bundle), "--exposure",
++                str(exposure_path), "--folds", "1", "--hgb-grid", "3:2",
++                "--shape-grid", "2,10,inf", "--max-iter", "2",
++                "--skip-validation-evaluation", "--allow-blocked",
++            ])
++            # Either the CLI blocks with explicit conflict or fails closed;
++            # no fitted authoritative artifact may be written.
++            if real_proc.returncode == 0:
++                blocked = strict_loads(real_proc.stdout)
++                self.assertEqual(blocked["status"], "blocked")
++                self.assertEqual(blocked["artifactCount"], 0)
++                codes = [item["blocker"]["code"]
++                         for item in blocked["bundle"]["blockers"]]
++                self.assertIn("synthetic_real_evidence_conflict", codes)
++            else:
++                self.assertNotEqual(real_proc.returncode, 0)
++                self.assertFalse((real_bundle / "fold_1").exists())
++
++    def test_c02_contract_fixture_mode_and_real_fit_requires_verified_source(self):
++        # C02 structural contract_fixture validation mode: fit exercises
++        # structural checks but never produces authoritative proof.
++        model = _fit_tiny_model(
++            self.fixture, fold_number=1, synthetic_only=False,
++            validation_mode="contract_fixture")
++        self.assertFalse(model.artifact_authoritative)
++        self.assertFalse(model.fit_manifest["authoritative"])
++        self.assertTrue(model.fit_manifest["structuralValidationOnly"])
++        self.assertTrue(model.fit_manifest["evidenceDisposition"][
++            "structuralValidationOnly"])
++        self.assertFalse(model.fit_manifest["evidenceDisposition"][
++            "authoritativeEligible"])
++        self.assertTrue(model.fit_manifest["countHeadTrainingBinding"][
++            "diagnosticOnly"])
++        with self.assertRaises(mr.ConsumerEvidenceError):
++            mo._c19b_validate_training_binding(
++                model.fit_manifest, model=model,
++                require_authoritative=True)
++        # Production real mode without an independent source verifier fails
++        # closed even for real-shaped (unmarked) cases/outcomes.
++        snapshot, _case = _snapshot_and_cases(self.fixture)
++        with self.assertRaises(mo.CountOOFBlockerError) as ctx:
++            _fit_tiny_model(
++                self.fixture, fold_number=1, synthetic_only=False,
++                validation_mode="production",
++                source_verifier=None,
++                outcomes=snapshot["outcomes"],
++                exposure_fixtures=_real_shaped_exposures(self.fixture))
++        self.assertEqual(
++            ctx.exception.code,
++            "independently_verified_source_identity_required")
++        # Fixture-marked real mode fails with explicit conflict code, even
++        # when a source verifier claims verification (fixture markers win).
++        with self.assertRaises(mo.CountOOFBlockerError) as ctx:
++            _fit_tiny_model(
++                self.fixture, fold_number=1, synthetic_only=False,
++                validation_mode="production", source_verifier=None)
++        self.assertEqual(ctx.exception.code,
++                         "synthetic_real_evidence_conflict")
++        with self.assertRaises(mo.CountOOFBlockerError) as ctx:
++            _fit_tiny_model(
++                self.fixture, fold_number=1, synthetic_only=False,
++                validation_mode="production",
++                source_verifier=lambda binding: {"verified": True})
++        self.assertEqual(ctx.exception.code,
++                         "synthetic_real_evidence_conflict")
++
++    def test_real_data_missing_blocker_has_no_authoritative_rows(self):
++        # Empty / non-authoritative revision store: no hidden fit is possible.
++        rows = copy.deepcopy(self.fixture["revisionRows"])
++        for row in rows:
++            row.pop("known_from", None)
++            row.pop("knownFrom", None)
++        store = mf.OutcomeRevisionStore({"rows": rows})
++        fixture = dict(self.fixture)
++        fixture["revisionStore"] = store
++        with self.assertRaises(mo.CountOOFBlockerError) as ctx:
++            _fit_tiny_model(fixture, fold_number=1, synthetic_only=True)
++        self.assertEqual(ctx.exception.code, "no_eligible_training_rows")
++        self.assertFalse(ctx.exception.details["rowSummary"]["includedCaseCount"])
++
++
++if __name__ == "__main__":
++    unittest.main()

@@ -1,0 +1,52 @@
+# POST-CLEANUP FULL MERGED MAIN TEST SUITE (temporary trees absent)
+# CWD: /home/aether/Documents/fantasy/fantasy-projections
+# COMMAND: env -u FANTASY_PROJECTIONS_BASELINE_DB PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 TMPDIR=/tmp/opencode /home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python -m unittest fantasy_projections.test_advanced_stats fantasy_projections.test_b07_finalization_idempotence fantasy_projections.test_checksums fantasy_projections.test_closing_evidence fantasy_projections.test_exact_weekly_probability fantasy_projections.test_feature_revisions fantasy_projections.test_final_coverage fantasy_projections.test_finalization_asof fantasy_projections.test_form fantasy_projections.test_form_replay fantasy_projections.test_game_set_coverage fantasy_projections.test_grading_consumers fantasy_projections.test_history_window fantasy_projections.test_import_integrity fantasy_projections.test_injury_report_history fantasy_projections.test_input_retention fantasy_projections.test_lead_calibration fantasy_projections.test_lock_in_evidence fantasy_projections.test_ml_candidate_fallbacks fantasy_projections.test_ml_components fantasy_projections.test_ml_components_a09d fantasy_projections.test_ml_components_real fantasy_projections.test_ml_corrected_dataset fantasy_projections.test_ml_counts fantasy_projections.test_ml_counts_oof fantasy_projections.test_ml_direct fantasy_projections.test_ml_direct_oof fantasy_projections.test_ml_ensemble fantasy_projections.test_ml_ensemble_a10b fantasy_projections.test_ml_ensemble_evidence fantasy_projections.test_ml_ensemble_fit_ledger fantasy_projections.test_ml_features fantasy_projections.test_ml_forest fantasy_projections.test_ml_forest_oof fantasy_projections.test_ml_minutes fantasy_projections.test_ml_minutes_oof fantasy_projections.test_ml_origin_universe fantasy_projections.test_ml_prediction_contract fantasy_projections.test_ml_release_gates_b05 fantasy_projections.test_ml_replay fantasy_projections.test_ml_replay_runner fantasy_projections.test_ml_scoring_adapters fantasy_projections.test_ml_scoring_line fantasy_projections.test_ml_shooting fantasy_projections.test_ml_shooting_oof fantasy_projections.test_origin_feature_audit fantasy_projections.test_origin_identity fantasy_projections.test_periods fantasy_projections.test_pit_cutoff_fixture fantasy_projections.test_pit_revision_fixture fantasy_projections.test_projections fantasy_projections.test_prospective_sample fantasy_projections.test_readiness fantasy_projections.test_released_score_export_a03a fantasy_projections.test_replay_origin fantasy_projections.test_replay_origin_a03b fantasy_projections.test_result_evidence fantasy_projections.test_revision_store fantasy_projections.test_source_coverage fantasy_projections.test_thresholds  fantasy_projections.fixtures.pit_revision.test_contract fantasy_projections.fixtures.pit_cutoff.test_contract
+# START_UTC: 2026-12-23T10:17:24Z
+
+.............................................................................................................................................................................................................................127.0.0.1 - - [23/Dec/2026 18:18:02] "GET /api/v1/leagues/1411448359499075584/players/1627750/history?rosterId=7&lastN=10&window=teamGames&asOf=2026-12-17T23:59:59%2B00:00&fptsThresholds=20,22.5,25,30&minutesThresholds=25,30 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:18:13] "GET /api/v1/leagues/1411448359499075584/players/1627750/history?rosterId=7&lastN=10&window=appearances&asOf=2026-12-17T23:59:59%2B00:00 HTTP/1.1" 200 -
+............................................................/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/revision_store.py:408: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f4f0bd5f100>
+  for game, subject, day, body, known_from in list(db.execute(
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.........127.0.0.1 - - [23/Dec/2026 18:19:39] "GET /api/v1/leagues/1/rosters/7/projections HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:19:39] "GET /api/v1/leagues/1/players/1627750/projections HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:19:39] "GET /api/v1/leagues/1/players/1627750/history?lastN=10 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:19:39] "GET /api/v1/openapi.json HTTP/1.1" 200 -
+................................................................................................s..........................................................................................................................................................................................................................forest-tune fit depth=2 leaf=1 fold=99 cutoff=2026-01-05
+forest-tune evaluate depth=2 leaf=1 fold=99 fitSeconds=0.0
+forest-tune fold=99 evalSeconds=0.0
+forest-tune progress saved 1/2 configs elapsed=0.0s
+forest-tune fit depth=3 leaf=1 fold=99 cutoff=2026-01-05
+forest-tune evaluate depth=3 leaf=1 fold=99 fitSeconds=0.0
+forest-tune fold=99 evalSeconds=0.0
+forest-tune progress saved 2/2 configs elapsed=0.0s
+.............................................................................................................................................................s..................................................................................................................................127.0.0.1 - - [23/Dec/2026 18:23:30] "GET /api/v1/leagues/1/evaluation HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:30] "GET /api/v1/leagues/1/scorecard HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:30] "GET /api/v1/leagues/1/schedule?gameId=0022600805 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:31] "GET /api/v1/leagues/1/evaluation HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:31] "GET /api/v1/leagues/1/scorecard HTTP/1.1" 200 -
+...127.0.0.1 - - [23/Dec/2026 18:23:33] "GET /api/v1/leagues/1/rosters/7/projections HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:33] "GET /api/v1/leagues/1/players/101/projections?from=2026-12-30&to=2026-12-31 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:33] "GET /api/v1/leagues/1/players/105/history?lastN=10&window=teamGames HTTP/1.1" 200 -
+.................................127.0.0.1 - - [23/Dec/2026 18:23:34] "GET /api/v1/leagues/1/closing HTTP/1.1" 200 -
+........127.0.0.1 - - [23/Dec/2026 18:23:34] "POST /api/v1/leagues/1/refresh HTTP/1.1" 400 -
+127.0.0.1 - - [23/Dec/2026 18:23:34] "POST /api/v1/leagues/1/refresh HTTP/1.1" 400 -
+127.0.0.1 - - [23/Dec/2026 18:23:34] "POST /api/v1/leagues/1/refresh HTTP/1.1" 400 -
+............................................................................................................................................................................................................................127.0.0.1 - - [23/Dec/2026 18:23:58] "GET /api/v1/leagues/1/rosters/7/projections?fptsThresholds=22&minutesThresholds=25,30 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:58] "GET /api/v1/leagues/1/players/1627750/projections?rosterId=7&fptsThresholds=22&minutesThresholds=25,30&scoreToBeat=22 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:58] "GET /api/v1/leagues/1/players/1627750/projections?rosterId=7 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:58] "GET /api/v1/leagues/1/players/1627750/projections?rosterId=7&minutesThresholds=-1 HTTP/1.1" 400 -
+127.0.0.1 - - [23/Dec/2026 18:23:58] "GET /api/v1/leagues/1/players/1627750/projections?rosterId=7&fptsThresholds=NaN HTTP/1.1" 400 -
+127.0.0.1 - - [23/Dec/2026 18:23:58] "GET /api/v1/leagues/1/players/1627750/projections?rosterId=7&fptsThresholds=inf HTTP/1.1" 400 -
+127.0.0.1 - - [23/Dec/2026 18:23:58] "GET /api/v1/leagues/1/rosters/7/projections?minutesThresholds=25,,30 HTTP/1.1" 400 -
+.127.0.0.1 - - [23/Dec/2026 18:23:59] "GET /api/v1/leagues/1/players/1627750/history?rosterId=7&lastN=10&window=teamGames&asOf=2026-12-10T12:00:00%2B00:00&fptsThresholds=20,22.5,30&minutesThresholds=25,30 HTTP/1.1" 200 -
+127.0.0.1 - - [23/Dec/2026 18:23:59] "GET /api/v1/leagues/1/players/1627750/history?rosterId=7&minutesThresholds=-1 HTTP/1.1" 400 -
+.......................
+----------------------------------------------------------------------
+Ran 1180 tests in 393.741s
+
+OK (skipped=2)
+
+# END_UTC: 2026-12-23T10:24:01Z
+# EXIT_CODE: 0
+# ELAPSED_SECONDS: 397

@@ -1,0 +1,90 @@
+--- ../fantasy-projections-p2-shared-20261220-073300/code/__main__.py	2026-12-20 16:46:10.834199725 +0800
++++ fantasy_projections/__main__.py	2026-12-20 22:18:56.113451946 +0800
+@@ -458,6 +458,67 @@
+     ml_replay_cmd.add_argument("--scoring", choices=("primary", "alternate"), default="primary")
+     ml_replay_cmd.add_argument("--bootstrap-replicates", type=int, default=1000)
+     ml_replay_cmd.add_argument("--output", type=Path)
++    # Part II task 4 additive experimental minutes-head commands (inactive).
++    ml_minutes_extract = ml_sub.add_parser(
++        "minutes-extract-targets",
++        help="Extract regulation-minute targets from reconciled quarter stints (read-only)")
++    ml_minutes_extract.add_argument("--db", dest="minutes_db", type=Path)
++    ml_minutes_extract.add_argument("--targets-output", type=Path)
++    ml_minutes_extract.add_argument("--output", type=Path)
++    ml_minutes_tune = ml_sub.add_parser(
++        "minutes-tune",
++        help="Tune the experimental boosted minutes head on earlier rolling folds 1-4")
++    ml_minutes_tune.add_argument("--input", type=Path, required=True)
++    ml_minutes_tune.add_argument("--db", dest="minutes_db", type=Path)
++    ml_minutes_tune.add_argument("--targets", type=Path)
++    ml_minutes_tune.add_argument("--scoring", choices=("primary", "alternate"), default="primary")
++    ml_minutes_tune.add_argument("--output", type=Path)
++    ml_minutes_fit = ml_sub.add_parser(
++        "minutes-fit", help="Fit and serialize the experimental boosted minutes head")
++    ml_minutes_fit.add_argument("--input", type=Path, required=True)
++    ml_minutes_fit.add_argument("--db", dest="minutes_db", type=Path)
++    ml_minutes_fit.add_argument("--targets", type=Path)
++    ml_minutes_fit.add_argument("--tuning", type=Path)
++    ml_minutes_fit.add_argument("--artifact", type=Path, required=True)
++    ml_minutes_fit.add_argument("--scoring", choices=("primary", "alternate"), default="primary")
++    ml_minutes_fit.add_argument("--training-cutoff")
++    ml_minutes_fit.add_argument("--summary-output", type=Path)
++    ml_minutes_replay = ml_sub.add_parser(
++        "minutes-replay",
++        help="Replay the experimental boosted minutes head on a declared split")
++    ml_minutes_replay.add_argument("--input", type=Path, required=True)
++    ml_minutes_replay.add_argument("--artifact", type=Path, required=True)
++    ml_minutes_replay.add_argument("--db", dest="minutes_db", type=Path)
++    ml_minutes_replay.add_argument("--targets", type=Path)
++    ml_minutes_replay.add_argument("--split", default="development")
++    ml_minutes_replay.add_argument("--draw-count", type=int, default=320)
++    ml_minutes_replay.add_argument("--bootstrap-replicates", type=int, default=1000)
++    ml_minutes_replay.add_argument("--scoring", choices=("primary", "alternate"), default="primary")
++    ml_minutes_replay.add_argument("--skip-comparators", action="store_true")
++    ml_minutes_replay.add_argument("--skip-appearance-audit", action="store_true")
++    ml_minutes_replay.add_argument("--include-period-profiles", action="store_true")
++    ml_minutes_replay.add_argument("--include-case-records", action="store_true")
++    ml_minutes_replay.add_argument("--max-cases", type=int)
++    ml_minutes_replay.add_argument("--output", type=Path)
++    ml_minutes_fixtures = ml_sub.add_parser(
++        "minutes-export-fixtures",
++        help="Export deterministic shared minute-exposure fixtures for tasks 5-6")
++    ml_minutes_fixtures.add_argument("--artifact", type=Path, required=True)
++    ml_minutes_fixtures.add_argument("--fixture-package", type=Path)
++    ml_minutes_fixtures.add_argument("--draw-count", type=int, default=320)
++    ml_minutes_fixtures.add_argument("--seed-offset", type=int, default=0)
++    ml_minutes_fixtures.add_argument("--output", type=Path, required=True)
++    ml_minutes_fixtures.add_argument("--summary-output", type=Path)
++    ml_minutes_fixtures.add_argument("--manifest-output", type=Path)
++    ml_minutes_audit = ml_sub.add_parser(
++        "minutes-audit-cases",
++        help="Run deterministic audit-case checks for the experimental minutes head")
++    ml_minutes_audit.add_argument("--artifact", type=Path, required=True)
++    ml_minutes_audit.add_argument("--db", dest="minutes_db", type=Path)
++    ml_minutes_audit.add_argument("--targets", type=Path)
++    ml_minutes_audit.add_argument("--input", type=Path)
++    ml_minutes_audit.add_argument("--fixture-package", type=Path)
++    ml_minutes_audit.add_argument("--output", type=Path)
+     options = parser.parse_args()
+     if options.action == "serve":
+         httpd = ThreadingHTTPServer(("127.0.0.1", options.port), handler(options.db))
+@@ -482,10 +543,15 @@
+                 effective_date=options.effective_date, known_from=options.known_from,
+                 end_date=options.end_date, team=options.team, note=options.note)
+     elif options.action == "ml":
+-        from . import ml_replay
+-        if getattr(options, "ml_action", None) == "build-features" and options.ml_db is not None:
+-            options.db = options.ml_db
+-        result = ml_replay.cli_command(options)
++        ml_action = getattr(options, "ml_action", None)
++        if isinstance(ml_action, str) and ml_action.startswith("minutes-"):
++            from . import ml_minutes
++            result = ml_minutes.cli_command(options)
++        else:
++            from . import ml_replay
++            if ml_action == "build-features" and options.ml_db is not None:
++                options.db = options.ml_db
++            result = ml_replay.cli_command(options)
+     elif options.action == "lock-in":
+         from . import lock_in
+         with closing(service.connect(options.db)) as db:

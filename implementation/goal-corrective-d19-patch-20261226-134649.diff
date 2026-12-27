@@ -1,0 +1,3358 @@
+--- a/fantasy_projections/ml_direct.py
++++ b/fantasy_projections/ml_direct.py
+@@ -73,6 +73,29 @@
+ CALIBRATION_PREDICTION_EVIDENCE_VERSION = "c21a-calibration-prediction-evidence-1"
+ CALIBRATION_KNOT_COUNT = 1001
+ CALIBRATION_PROB_GRID = np.linspace(0.0, 1.0, CALIBRATION_KNOT_COUNT)
++# D19 producing-fit evidence contract shared by direct tuning cache and
++# earlier-fold quantile calibration prediction sets.
++PRODUCING_FIT_EVIDENCE_VERSION = "d19-producing-fit-evidence-1"
++PRODUCING_FIT_REQUIRED_FIELDS = (
++    "fitManifestVersion", "fitInformationCutoff",
++    "fitInformationCutoffBoundary", "fitInformationCutoffSemantics",
++    "fitInformationCutoffDateOnly", "fitInformationCutoffLatestIncludedDate",
++    "maxInputAvailability", "maxInputAvailabilitySource",
++    "maxInputAvailabilityEvidenceQuality", "trainingOutcomeIdsSha256",
++    "trainingOutcomeCount", "trainingOutcomeDateRange", "inputsSha256",
++    "executionTimestamp", "fitType", "retrospective", "authoritative",
++    "candidateId", "candidateVersion", "modelVersion",
++    "preprocessingVersion", "featureVersion", "featureContractVersion",
++    "featureColumnsSha256", "scoringVersion", "scoringWeightsSha256",
++    "modelConfigSha256",
++)
++PRODUCING_FIT_CALIBRATION_EVIDENCE_FIELDS = (
++    "predictionArtifactIdentity", "predictionArtifactIdentitySha256",
++    "producerFitEvidenceVersion", "producerFitId", "producerFitSha256",
++    "producerFitManifestSha256", "producerFitAuthoritative",
++    "producerFitEvidenceStatus", "producingFitInformationCutoff",
++    "producingFitMaxInputAvailability",
++)
+ 
+ EARLIER_TUNING_FOLDS = (1, 2, 3, 4)
+ DEVELOPMENT_FOLDS = (5, 6)
+@@ -260,6 +283,400 @@
+     return mr.canonical_sha256(payload)
+ 
+ 
++def canonical_scoring_weights_sha256(weights):
++    """Canonical hash of exact scoring weights (alternate-score identity)."""
++    if not isinstance(weights, dict) or not weights:
++        raise ValueError("scoring weights must be a nonempty mapping")
++    normalized = {}
++    for key, value in weights.items():
++        number = float(value)
++        if not math.isfinite(number):
++            raise ValueError("scoring weights must be finite")
++        normalized[str(key)] = number
++    return mr.canonical_sha256(normalized)
++
++
++def prediction_records_sha256(records):
++    """Canonical hash of prediction record identity and evaluation weights."""
++    rows = []
++    for record in records or ():
++        rows.append({
++            "caseId": str(record["caseId"]),
++            "outcomeId": str(record["outcomeId"]),
++            "fold": int(record.get("fold", -1) or -1),
++            "origin": replay.canonical_origin(record["origin"]),
++            "weight": float(record.get("weight", 1.0)),
++        })
++    rows.sort(key=lambda item: (
++        item["outcomeId"], item["caseId"], item["fold"], item["origin"]))
++    return mr.canonical_sha256(rows)
++
++
++def validate_producing_fit_identity(
++        identity, *, context="producing fit",
++        expected_identity_sha=None, expected_fold=None,
++        expected_block_id=None, expected_config=None,
++        expected_tuning_quantiles=None, expected_scoring_version=None,
++        expected_scoring_weights=None, expected_prediction_digest=None,
++        expected_prediction_set_id=None, expected_prediction_count=None,
++        expected_case_ids_sha256=None, expected_outcome_ids_sha256=None,
++        expected_prediction_records_sha256=None,
++        expected_training_membership=None,
++        expected_producer_fit_manifest_sha=None,
++        prediction_origins=None, selecting_origin=None,
++        selecting_cutoff=None, require_authoritative=False,
++        require_exact_origins=True):
++    """Validate a D19 producing-fit prediction-set identity.
++
++    Raises ``ValueError`` for malformed/missing proof, chronology leakage,
++    changed fit/prediction identities, mismatched scoring/config/quantiles,
++    or changed training membership.  Returns a compact validated summary.
++    """
++    if not isinstance(identity, dict):
++        raise ValueError(f"{context}: producing fit identity must be a mapping")
++    if expected_identity_sha is not None:
++        if not _is_sha256_hex(expected_identity_sha) or \
++                mr.canonical_sha256(identity) != expected_identity_sha:
++            raise ValueError(
++                f"{context}: predictionArtifactIdentity hash mismatch or invalid")
++    if identity.get("producerFitEvidenceVersion") != \
++            PRODUCING_FIT_EVIDENCE_VERSION:
++        raise ValueError(
++            f"{context}: unsupported/missing producingFitEvidenceVersion")
++    if identity.get("issuedHistoricalForecast") is not False:
++        raise ValueError(
++            f"{context}: reconstructed predictions cannot claim issued "
++            "historical forecast status")
++    if str(identity.get("predictionBasis") or "").strip() == "":
++        raise ValueError(f"{context}: missing predictionBasis")
++    producer = identity.get("producerFit")
++    if not isinstance(producer, dict):
++        raise ValueError(f"{context}: missing producerFit evidence")
++    producer_sha = identity.get("producerFitSha256")
++    if not _is_sha256_hex(producer_sha) or \
++            mr.canonical_sha256(producer) != producer_sha:
++        raise ValueError(f"{context}: producerFit evidence hash mismatch")
++    for field in PRODUCING_FIT_REQUIRED_FIELDS:
++        if field not in producer or producer.get(field) in (None, ""):
++            raise ValueError(f"{context}: producerFit missing {field}")
++    manifest_sha = identity.get("producerFitManifestSha256")
++    if not _is_sha256_hex(manifest_sha):
++        raise ValueError(
++            f"{context}: missing/invalid producerFitManifestSha256")
++    if identity.get("fitManifestSha256") != manifest_sha:
++        raise ValueError(
++            f"{context}: fitManifestSha256 disagrees with producerFitManifestSha256")
++    if expected_producer_fit_manifest_sha is not None and \
++            str(manifest_sha) != str(expected_producer_fit_manifest_sha):
++        raise ValueError(
++            f"{context}: producerFitManifestSha256 disagrees with expected fit")
++    fit_id = str(identity.get("producerFitId") or identity.get("fitId") or "")
++    if not fit_id:
++        raise ValueError(f"{context}: missing producerFitId")
++    if identity.get("fitId") not in (None, "") and \
++            str(identity.get("fitId")) != fit_id:
++        raise ValueError(f"{context}: fitId disagrees with producerFitId")
++    producer_authoritative = bool(producer.get("authoritative"))
++    if identity.get("fitManifestAuthoritative") is not None:
++        if bool(identity.get("fitManifestAuthoritative")) != producer_authoritative:
++            raise ValueError(
++                f"{context}: fitManifestAuthoritative disagrees with producerFit")
++    if "fitAuthoritative" in identity and \
++            bool(identity.get("fitAuthoritative")) != producer_authoritative:
++        raise ValueError(
++            f"{context}: fitAuthoritative disagrees with producerFit")
++    cutoff_raw = producer["fitInformationCutoff"]
++    if replay.is_placeholder_cutoff(cutoff_raw):
++        raise ValueError(f"{context}: placeholder producing fit cutoff")
++    cutoff_res = replay.resolve_cutoff(
++        cutoff_raw, label=f"{context}: producerFit fitInformationCutoff")
++    if str(cutoff_res["value"]) != str(cutoff_raw):
++        raise ValueError(f"{context}: producer fit cutoff normalization mismatch")
++    if producer.get("fitInformationCutoffDateOnly") is not cutoff_res["dateOnly"]:
++        raise ValueError(
++            f"{context}: producer fit cutoff dateOnly flag disagrees with cutoff")
++    if replay.parse_timestamp(producer["fitInformationCutoffBoundary"]) != \
++            replay.parse_timestamp(cutoff_res["boundary"]):
++        raise ValueError(
++            f"{context}: producer fit cutoff boundary disagrees with cutoff")
++    if producer.get("fitInformationCutoffSemantics") != cutoff_res["semantics"]:
++        raise ValueError(
++            f"{context}: producer fit cutoff semantics disagree with cutoff")
++    if str(producer.get("fitInformationCutoffLatestIncludedDate")) != \
++            str(cutoff_res["latestIncludedDate"]):
++        raise ValueError(
++            f"{context}: producer fit latest included date disagrees with cutoff")
++    if cutoff_res["dateOnly"] and require_authoritative:
++        raise ValueError(
++            f"{context}: date-only producing fit cutoff cannot qualify as "
++            "authoritative evidence")
++    max_input_raw = producer["maxInputAvailability"]
++    if replay._is_date_only_cutoff(max_input_raw):
++        if require_authoritative:
++            raise ValueError(
++                f"{context}: date-only maxInputAvailability cannot qualify as "
++                "authoritative evidence")
++        max_input = replay.resolve_cutoff(
++            max_input_raw, label=f"{context}: maxInputAvailability"
++        )["latestAllowedInputAvailability"]
++    else:
++        max_input = replay.canonical_timestamp(
++            max_input_raw, label=f"{context}: maxInputAvailability")
++    if replay.parse_timestamp(max_input) > replay.parse_timestamp(
++            cutoff_res["latestAllowedInputAvailability"]):
++        raise ValueError(
++            f"{context}: producer maxInputAvailability exceeds fit cutoff "
++            "allowed availability")
++    max_quality = producer.get("maxInputAvailabilityEvidenceQuality")
++    if max_quality not in replay.INPUT_EVIDENCE_QUALITIES:
++        raise ValueError(
++            f"{context}: invalid maxInputAvailabilityEvidenceQuality {max_quality!r}")
++    if require_authoritative:
++        if not producer_authoritative:
++            raise ValueError(
++                f"{context}: non-authoritative producing fit cannot qualify as "
++                "authoritative evidence")
++        if max_quality not in replay.AUTHORITATIVE_INPUT_EVIDENCE_QUALITIES:
++            raise ValueError(
++                f"{context}: non-authoritative maxInputAvailability cannot "
++                "qualify as authoritative evidence")
++    execution_iso = replay.canonical_timestamp(
++        producer["executionTimestamp"], label=f"{context}: executionTimestamp")
++    if str(identity.get("fitExecutionTimestamp") or "") not in ("", execution_iso):
++        if replay.parse_timestamp(identity["fitExecutionTimestamp"]) != \
++                replay.parse_timestamp(execution_iso):
++            raise ValueError(
++                f"{context}: fitExecutionTimestamp disagrees with producerFit")
++    training_range = producer.get("trainingOutcomeDateRange")
++    if not isinstance(training_range, dict) or "from" not in training_range \
++            or "to" not in training_range:
++        raise ValueError(
++            f"{context}: producerFit trainingOutcomeDateRange invalid")
++    if training_range.get("to") not in (None, "") and \
++            str(training_range["to"])[:10] > cutoff_res["latestIncludedDate"]:
++        raise ValueError(
++            f"{context}: producerFit training outcomes exceed fit cutoff")
++    if not _is_sha256_hex(producer.get("trainingOutcomeIdsSha256")) or \
++            not _is_sha256_hex(producer.get("inputsSha256")) or \
++            not _is_sha256_hex(producer.get("modelConfigSha256")):
++        raise ValueError(f"{context}: producerFit hashes invalid")
++    count = producer.get("trainingOutcomeCount")
++    if not isinstance(count, int) or isinstance(count, bool) or count < 0:
++        raise ValueError(f"{context}: producerFit trainingOutcomeCount invalid")
++    if identity.get("trainingOutcomeIdsSha256") not in (None, "") and \
++            identity["trainingOutcomeIdsSha256"] != \
++            producer["trainingOutcomeIdsSha256"]:
++        raise ValueError(
++            f"{context}: trainingOutcomeIdsSha256 disagrees with producerFit")
++    if identity.get("trainingCutoff") not in (None, "") and \
++            str(identity["trainingCutoff"]) != str(producer["fitInformationCutoff"]):
++        raise ValueError(
++            f"{context}: trainingCutoff disagrees with producerFit fitInformationCutoff")
++    if identity.get("fitMaxInputAvailability") not in (None, "") and \
++            replay.parse_timestamp(identity["fitMaxInputAvailability"]) != \
++            replay.parse_timestamp(max_input):
++        raise ValueError(
++            f"{context}: fitMaxInputAvailability disagrees with producerFit")
++    # Feature / scoring identity.
++    if producer.get("featureVersion") != mf.FEATURE_VERSION:
++        raise ValueError(f"{context}: producer featureVersion mismatch")
++    if producer.get("featureContractVersion") != mf.FEATURE_CONTRACT_VERSION:
++        raise ValueError(f"{context}: producer featureContractVersion mismatch")
++    if producer.get("featureColumnsSha256") != EXPECTED_FEATURE_COLUMNS_SHA256:
++        raise ValueError(f"{context}: producer featureColumnsSha256 mismatch")
++    for source in (identity, producer):
++        if source.get("featureVersion") not in (None, "", mf.FEATURE_VERSION):
++            raise ValueError(f"{context}: featureVersion mismatch")
++    expected_weights_sha = None
++    if expected_scoring_weights is not None:
++        expected_weights_sha = canonical_scoring_weights_sha256(
++            dict(expected_scoring_weights))
++    if expected_scoring_version is not None:
++        if str(producer.get("scoringVersion")) != str(expected_scoring_version):
++            raise ValueError(f"{context}: producer scoringVersion mismatch")
++        if identity.get("scoringVersion") not in (
++                None, "", str(expected_scoring_version)):
++            raise ValueError(f"{context}: scoringVersion mismatch")
++    if expected_weights_sha is not None:
++        if str(producer.get("scoringWeightsSha256")) != expected_weights_sha:
++            raise ValueError(
++                f"{context}: alternate scoring identity (scoringWeightsSha256) mismatch")
++        if identity.get("scoringWeightsSha256") not in (
++                None, "", expected_weights_sha):
++            raise ValueError(
++                f"{context}: scoringWeightsSha256 mismatch")
++    declared_weights_sha = identity.get("scoringWeightsSha256")
++    if declared_weights_sha not in (None, "") and \
++            str(declared_weights_sha) != str(producer.get("scoringWeightsSha256")):
++        raise ValueError(
++            f"{context}: scoringWeightsSha256 disagrees with producerFit")
++    # Configuration identity.
++    config = identity.get("modelConfig")
++    if config is None:
++        config = identity.get("config")
++    if config is not None:
++        if not isinstance(config, dict):
++            raise ValueError(f"{context}: identity modelConfig must be mapping")
++        if mr.canonical_sha256(config) != producer["modelConfigSha256"]:
++            raise ValueError(
++                f"{context}: modelConfigSha256 disagrees with modelConfig")
++        if identity.get("modelConfigSha256") not in (
++                None, "", producer["modelConfigSha256"]):
++            raise ValueError(
++                f"{context}: modelConfigSha256 disagrees with producerFit")
++    if expected_config is not None:
++        expected_cfg_sha = mr.canonical_sha256(dict(expected_config))
++        if producer["modelConfigSha256"] != expected_cfg_sha:
++            raise ValueError(
++                f"{context}: producing fit configuration hash mismatch")
++        if config is not None and mr.canonical_sha256(config) != expected_cfg_sha:
++            raise ValueError(
++                f"{context}: identity configuration disagrees with cached config")
++        if "configKey" in identity and identity.get("configKey") not in (None, ""):
++            expected_key = [int(expected_config["max_leaf_nodes"]),
++                            int(expected_config["min_samples_leaf"])]
++            if [int(v) for v in identity["configKey"]] != expected_key:
++                raise ValueError(f"{context}: configKey disagrees with config")
++    # Fold / block identity.
++    if expected_fold is not None:
++        for field in ("fold",):
++            if int(identity.get(field, -999999)) != int(expected_fold):
++                raise ValueError(f"{context}: {field} mismatch")
++        if int(producer.get("fold", expected_fold)) != int(expected_fold):
++            raise ValueError(f"{context}: producer fit fold mismatch")
++    if expected_block_id is not None and \
++            str(identity.get("blockId")) != str(expected_block_id):
++        raise ValueError(f"{context}: blockId mismatch")
++    if expected_tuning_quantiles is not None:
++        expected_q = [float(q) for q in expected_tuning_quantiles]
++        declared_q = identity.get("tuningQuantiles")
++        if not isinstance(declared_q, list) or \
++                [float(q) for q in declared_q] != expected_q:
++            raise ValueError(
++                f"{context}: tuningQuantiles order/list mismatch")
++        labels = identity.get("quantileLabels")
++        if labels is not None and \
++                list(labels) != [str(float(q)) for q in expected_q]:
++            raise ValueError(
++                f"{context}: quantileLabels order disagrees with tuningQuantiles")
++    # Prediction identity.
++    digest = identity.get("predictionsContentSha256")
++    if not _is_sha256_hex(digest):
++        raise ValueError(
++            f"{context}: missing/invalid predictionsContentSha256")
++    if identity.get("predictionDigest") not in (None, "", digest):
++        raise ValueError(
++            f"{context}: predictionDigest disagrees with predictionsContentSha256")
++    if expected_prediction_digest is not None and \
++            str(expected_prediction_digest) != str(digest):
++        raise ValueError(
++            f"{context}: predictionsContentSha256 disagrees with prediction set")
++    if expected_prediction_set_id is not None and \
++            str(identity.get("predictionSetId")) != str(expected_prediction_set_id):
++        raise ValueError(f"{context}: predictionSetId mismatch")
++    if expected_prediction_count is not None and \
++            int(identity.get("predictionCount", -1)) != int(expected_prediction_count):
++        raise ValueError(f"{context}: predictionCount mismatch")
++    if expected_case_ids_sha256 is not None and \
++            str(identity.get("caseIdsSha256")) != str(expected_case_ids_sha256):
++        raise ValueError(f"{context}: caseIdsSha256 mismatch")
++    if expected_outcome_ids_sha256 is not None and \
++            str(identity.get("outcomeIdsSha256")) != str(expected_outcome_ids_sha256):
++        raise ValueError(f"{context}: outcomeIdsSha256 mismatch")
++    if expected_prediction_records_sha256 is not None:
++        declared_records_sha = identity.get("predictionRecordsSha256")
++        if not _is_sha256_hex(declared_records_sha) or \
++                str(declared_records_sha) != str(expected_prediction_records_sha256):
++            raise ValueError(
++                f"{context}: predictionRecordsSha256 disagrees with cached "
++                "prediction records/weights")
++    for field in ("fold", "blockId"):
++        if identity.get(field) in (None, ""):
++            raise ValueError(f"{context}: identity missing {field}")
++    # Training membership consistency checks.
++    if expected_training_membership:
++        for key in ("trainingCaseIdsSha256", "trainingOutcomeIdsSha256",
++                    "snapshotSha256", "trainingCaseCount",
++                    "snapshotOutcomeIdsSha256", "snapshotOutcomeCount"):
++            if key in producer and key in expected_training_membership:
++                left = producer.get(key)
++                right = expected_training_membership.get(key)
++                if left != right:
++                    raise ValueError(
++                        f"{context}: training membership {key} disagrees with "
++                        "producing fit snapshot")
++            top_key = key if key in identity else None
++            if top_key is not None and key in expected_training_membership and \
++                    identity.get(top_key) != expected_training_membership[key]:
++                raise ValueError(
++                    f"{context}: identity {top_key} disagrees with producing fit")
++    # Chronology: producing fit must predate its own prediction origin(s) and,
++    # when supplied, the selection cutoff/origin.
++    origins = [replay.canonical_origin(item) for item in (prediction_origins or [])]
++    if origins:
++        earliest_origin = min(origins, key=replay.parse_timestamp)
++        try:
++            replay.validate_information_cutoff(
++                producer["fitInformationCutoff"], origin=earliest_origin,
++                label="producingFitInformationCutoff", context=context)
++        except ValueError as error:
++            raise ValueError(f"{context}: producing fit leakage: {error}") from error
++        if replay.parse_timestamp(max_input) >= replay.parse_timestamp(earliest_origin):
++            raise ValueError(
++                f"{context}: producer maxInputAvailability {max_input} is not "
++                f"strictly before prediction origin {earliest_origin}")
++        if require_exact_origins:
++            for origin_iso in origins:
++                if replay.parse_timestamp(max_input) >= \
++                        replay.parse_timestamp(origin_iso):
++                    raise ValueError(
++                        f"{context}: producer maxInputAvailability {max_input} is "
++                        f"not strictly before prediction origin {origin_iso}")
++    if selecting_origin not in (None, ""):
++        select_origin_iso = replay.canonical_origin(selecting_origin)
++        try:
++            replay.validate_information_cutoff(
++                producer["fitInformationCutoff"], origin=select_origin_iso,
++                label="producingFitInformationCutoff", context=context)
++        except ValueError as error:
++            raise ValueError(f"{context}: producing fit leakage: {error}") from error
++        if replay.parse_timestamp(max_input) >= \
++                replay.parse_timestamp(select_origin_iso):
++            raise ValueError(
++                f"{context}: producer maxInputAvailability {max_input} is not "
++                f"strictly before selection origin {select_origin_iso}")
++    if selecting_cutoff not in (None, ""):
++        select_cut_res = replay.resolve_cutoff(
++            selecting_cutoff, label=f"{context}: selecting cutoff")
++        if replay.parse_timestamp(cutoff_res["boundary"]) >= \
++                replay.parse_timestamp(select_cut_res["boundary"]):
++            raise ValueError(
++                f"{context}: producing fit cutoff {cutoff_res['value']} is not "
++                f"strictly before selection cutoff {select_cut_res['value']}")
++        if replay.parse_timestamp(max_input) > replay.parse_timestamp(
++                select_cut_res["latestAllowedInputAvailability"]):
++            raise ValueError(
++                f"{context}: producer maxInputAvailability {max_input} exceeds "
++                "selection cutoff allowed availability")
++    return {
++        "valid": True,
++        "producerFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++        "producerFitId": fit_id,
++        "producerFitSha256": producer_sha,
++        "producerFitManifestSha256": manifest_sha,
++        "producerFitAuthoritative": producer_authoritative,
++        "fitInformationCutoff": cutoff_res["value"],
++        "maxInputAvailability": max_input,
++        "executionTimestamp": execution_iso,
++        "fold": identity.get("fold"),
++        "blockId": identity.get("blockId"),
++        "predictionSetId": identity.get("predictionSetId"),
++        "predictionsContentSha256": digest,
++        "scoringVersion": producer.get("scoringVersion"),
++        "scoringWeightsSha256": producer.get("scoringWeightsSha256"),
++    }
++
++
+ def _canonical_label_revision_entries(entries):
+     normalized = [copy.deepcopy(entry) for entry in (entries or ())]
+     normalized.sort(key=lambda item: (
+@@ -302,7 +719,8 @@
+ 
+ 
+ def _validate_strict_calibration_record(record, *, cutoff_res, quantile_grid,
+-                                        scoring_version_seen):
++                                        scoring_version_seen,
++                                        require_producing_fit_evidence=False):
+     """Validate one caller-supplied calibration record with label evidence.
+ 
+     Returns ``(record_with_evidence, label_entry, scoring_version)``.
+@@ -489,6 +907,75 @@
+         raise ValueError(
+             "calibration record cannot claim an issued historical forecast "
+             "without saved forecast availability")
++    # D19 producing-fit evidence binding.  Legacy callers without the new
++    # evidence fields keep old behaviour unless the producer requires it.
++    producer_evidence = {}
++    identity = record.get("predictionArtifactIdentity")
++    has_new_evidence = bool(
++        identity is not None
++        or record.get("producerFitEvidenceVersion") not in (None, "")
++        or record.get("producerFitId") not in (None, ""))
++    if identity is not None:
++        identity_sha = record.get("predictionArtifactIdentitySha256")
++        if not _is_sha256_hex(identity_sha) or \
++                mr.canonical_sha256(identity) != identity_sha:
++            raise ValueError(
++                "calibration record missing/invalid predictionArtifactIdentitySha256")
++        try:
++            producer_evidence = validate_producing_fit_identity(
++                identity, context="calibration prediction producing fit",
++                expected_identity_sha=record.get(
++                    "predictionArtifactIdentitySha256"),
++                expected_fold=fold, expected_block_id=record.get("blockId"),
++                expected_scoring_version=scoring_version_seen,
++                expected_prediction_digest=record.get("predictionSetSha256")
++                or record.get("predictionsContentSha256"),
++                expected_prediction_set_id=prediction_set_id,
++                expected_producer_fit_manifest_sha=fit_manifest_sha,
++                prediction_origins=[origin_iso],
++                selecting_cutoff=cutoff_res["value"],
++                require_authoritative=False)
++        except ValueError as error:
++            raise ValueError(f"calibration producing fit rejected: {error}") from error
++        if producer_evidence.get("producerFitAuthoritative") is not True and \
++                str(record.get("producerFitAuthoritative")).casefold() == "true":
++            raise ValueError(
++                "calibration producing fit authority claim disagrees with evidence")
++        if record.get("producerFitEvidenceVersion") not in (
++                None, "", PRODUCING_FIT_EVIDENCE_VERSION):
++            raise ValueError(
++                "calibration record producerFitEvidenceVersion mismatch")
++        for key in ("producerFitId", "producerFitSha256",
++                    "producerFitManifestSha256", "producingFitInformationCutoff",
++                    "producingFitMaxInputAvailability"):
++            expected = {
++                "producerFitId": producer_evidence.get("producerFitId"),
++                "producerFitSha256": producer_evidence.get("producerFitSha256"),
++                "producerFitManifestSha256": producer_evidence.get(
++                    "producerFitManifestSha256"),
++                "producingFitInformationCutoff": producer_evidence.get(
++                    "fitInformationCutoff"),
++                "producingFitMaxInputAvailability": producer_evidence.get(
++                    "maxInputAvailability"),
++            }[key]
++            if record.get(key) not in (None, "") and \
++                    str(record.get(key)) != str(expected):
++                raise ValueError(
++                    f"calibration record {key} disagrees with producing fit identity")
++            producer_evidence[key] = expected
++        producer_evidence["producerFitAuthoritative"] = bool(
++            producer_evidence.get("producerFitAuthoritative"))
++        producer_evidence["producerFitEvidenceStatus"] = "validated"
++    elif has_new_evidence:
++        raise ValueError(
++            "calibration record carries partial producing fit evidence without "
++            "predictionArtifactIdentity")
++    elif require_producing_fit_evidence:
++        raise ValueError(
++            "calibration record missing producing fit evidence")
++    else:
++        producer_evidence["producerFitEvidenceStatus"] = (
++            "legacy_diagnostic_missing_fit_evidence")
+     entry = {
+         "caseId": case_id,
+         "outcomeId": outcome_id,
+@@ -528,6 +1015,27 @@
+         "laterCorrectionExclusionProof": (
+             "retained_earlier_revision_selected_at_cutoff"
+             if later_correction_excluded and preserves_earlier else None),
++        "producerFitEvidenceVersion": producer_evidence.get(
++            "producerFitEvidenceVersion"),
++        "producerFitId": producer_evidence.get("producerFitId"),
++        "producerFitSha256": producer_evidence.get("producerFitSha256"),
++        "producerFitManifestSha256": producer_evidence.get(
++            "producerFitManifestSha256"),
++        "producerFitAuthoritative": producer_evidence.get(
++            "producerFitAuthoritative"),
++        "producerFitEvidenceStatus": producer_evidence.get(
++            "producerFitEvidenceStatus"),
++        "producingFitInformationCutoff": producer_evidence.get(
++            "producingFitInformationCutoff",
++            producer_evidence.get("fitInformationCutoff")),
++        "producingFitMaxInputAvailability": producer_evidence.get(
++            "producingFitMaxInputAvailability",
++            producer_evidence.get("maxInputAvailability")),
++        "predictionSetSha256": record.get("predictionSetSha256"),
++        "predictionArtifactIdentity": (
++            copy.deepcopy(identity) if identity is not None else None),
++        "predictionArtifactIdentitySha256": (
++            identity_sha if identity is not None else None),
+     }
+     clean = dict(record)
+     clean.update({
+@@ -564,6 +1072,23 @@
+         "issuedHistoricalForecast": bool(
+             record.get("issuedHistoricalForecast", False)),
+         "rawQuantiles": [float(v) for v in raw],
++        "producerFitEvidenceVersion": producer_evidence.get(
++            "producerFitEvidenceVersion"),
++        "producerFitId": producer_evidence.get("producerFitId"),
++        "producerFitSha256": producer_evidence.get("producerFitSha256"),
++        "producerFitManifestSha256": producer_evidence.get(
++            "producerFitManifestSha256"),
++        "producerFitAuthoritative": producer_evidence.get(
++            "producerFitAuthoritative"),
++        "producerFitEvidenceStatus": producer_evidence.get(
++            "producerFitEvidenceStatus"),
++        "producingFitInformationCutoff": producer_evidence.get(
++            "producingFitInformationCutoff",
++            producer_evidence.get("fitInformationCutoff")),
++        "producingFitMaxInputAvailability": producer_evidence.get(
++            "producingFitMaxInputAvailability",
++            producer_evidence.get("maxInputAvailability")),
++        "predictionSetSha256": record.get("predictionSetSha256"),
+     })
+     return clean, entry, scoring_version_seen
+ 
+@@ -621,8 +1146,12 @@
+     diagnostic_requested = bool(
+         meta.get("diagnosticOnly") or synthetic_only
+         or allow_legacy_diagnostic)
++    require_producing_fit_evidence = bool(
++        meta.get("requireProducingFitEvidence"))
+     values, weights, dates, outcome_ids, cases = [], [], [], set(), []
+     label_entries = []
++    legacy_missing_producing_fit_count = 0
++    producing_fit_evidence_entries = 0
+     scoring_version_seen = meta.get("scoringVersion")
+     if scoring_version_seen not in (None, ""):
+         scoring_version_seen = str(scoring_version_seen)
+@@ -655,9 +1184,16 @@
+                 _validate_strict_calibration_record(
+                     record, cutoff_res=cutoff_res,
+                     quantile_grid=quantile_grid,
+-                    scoring_version_seen=scoring_version_seen))
++                    scoring_version_seen=scoring_version_seen,
++                    require_producing_fit_evidence=bool(
++                        require_producing_fit_evidence)))
+             actual = float(record["actual"])
+             weight = float(record["weight"])
++            status = entry.get("producerFitEvidenceStatus")
++            if status == "legacy_diagnostic_missing_fit_evidence":
++                legacy_missing_producing_fit_count += 1
++            elif status == "validated":
++                producing_fit_evidence_entries += 1
+             label_entries.append(entry)
+         pit = cdf_from_sorted_quantiles(actual, np.sort(raw), quantile_grid)
+         values.append(pit)
+@@ -755,6 +1291,12 @@
+             entry["predictionContentSha256"] for entry in canonical_entries
+             if entry.get("predictionContentSha256")}),
+         "legacyDiagnosticRecords": bool(allow_legacy_diagnostic),
++        "producingFitEvidenceVersion": (
++            PRODUCING_FIT_EVIDENCE_VERSION
++            if producing_fit_evidence_entries else None),
++        "producingFitEvidenceEntryCount": producing_fit_evidence_entries,
++        "legacyMissingProducingFitEvidenceCount":
++            legacy_missing_producing_fit_count,
+     }
+     if isinstance(prediction_evidence, dict):
+         for key, value in prediction_evidence.items():
+@@ -791,14 +1333,36 @@
+         "preservedEarlierRevisionCount": int(sum(
+             1 for entry in canonical_entries
+             if entry.get("preservesEarlierRevision"))),
++        "producingFitEvidenceVersion": (
++            PRODUCING_FIT_EVIDENCE_VERSION
++            if producing_fit_evidence_entries else None),
++        "producingFitEvidenceEntryCount": producing_fit_evidence_entries,
++        "legacyMissingProducingFitEvidenceCount":
++            legacy_missing_producing_fit_count,
++        "legacyDiagnosticProducingFitEvidence": bool(
++            legacy_missing_producing_fit_count),
++        "allProducingFitsAuthoritative": bool(
++            canonical_entries and producing_fit_evidence_entries ==
++            len(canonical_entries)
++            and all(entry.get("producerFitAuthoritative") is True
++                    for entry in canonical_entries)),
+     }
+     label_evidence_sha = calibration_label_evidence_sha256(canonical_entries)
++    evidence_contract_used = bool(
++        require_producing_fit_evidence or producing_fit_evidence_entries)
++    producing_fit_evidence_ok = bool(
++        not legacy_missing_producing_fit_count
++        and (not evidence_contract_used or (
++            producing_fit_evidence_entries == len(canonical_entries)
++            and all(entry.get("producerFitAuthoritative") is True
++                    for entry in canonical_entries))))
+     authoritative_fit_eligible = bool(
+         all_labels_authoritative and policy_authoritative_cutoff
+         and authoritative_cutoff
+         and max_consumed_label_available_at is not None
+         and artifact_cutoff_res["value"] == max_consumed_label_available_at
+         and prediction_set_ids and membership_entries
++        and producing_fit_evidence_ok
+         and not diagnostic_requested and not synthetic_only
+         and not allow_legacy_diagnostic)
+     diagnostic_only = not authoritative_fit_eligible
+@@ -836,6 +1400,15 @@
+         "ignoredTargetDateAfterInformationCutoff":
+             int(ignored_target_after_cutoff),
+         "legacyDiagnosticRecords": bool(allow_legacy_diagnostic),
++        "requireProducingFitEvidence": bool(require_producing_fit_evidence),
++        "producingFitEvidenceVersion": (
++            PRODUCING_FIT_EVIDENCE_VERSION
++            if evidence_contract_used else None),
++        "producingFitEvidenceEntries": producing_fit_evidence_entries,
++        "legacyMissingProducingFitEvidenceCount":
++            legacy_missing_producing_fit_count,
++        "legacyDiagnosticProducingFitEvidence": bool(
++            legacy_missing_producing_fit_count),
+     })
+     block = {
+         "mode": CALIBRATION_MODE_PIT,
+@@ -909,6 +1482,17 @@
+         "syntheticOnly": bool(synthetic_only),
+         "notRealEvidence": bool(synthetic_only),
+         "legacyDiagnosticRecords": bool(allow_legacy_diagnostic),
++        "producerFitEvidenceContractVersion": (
++            PRODUCING_FIT_EVIDENCE_VERSION
++            if evidence_contract_used else None),
++        "producingFitEvidenceEntryCount": producing_fit_evidence_entries,
++        "legacyMissingProducingFitEvidenceCount":
++            legacy_missing_producing_fit_count,
++        "allProducingFitsAuthoritative": bool(
++            evidence_contract_used and canonical_entries and
++            producing_fit_evidence_entries == len(canonical_entries)
++            and all(entry.get("producerFitAuthoritative") is True
++                    for entry in canonical_entries)),
+         "fitMetadata": meta,
+     }
+     block["calibrationArtifactSha256"] = _calibration_artifact_hash(block)
+@@ -1138,6 +1722,119 @@
+             if entry.get("revisionResolutionStatus") != "resolved":
+                 raise ValueError(
+                     "calibration label revision resolution is not resolved")
++            producer_status = entry.get("producerFitEvidenceStatus")
++            has_new_producer_fields = bool(
++                producer_status is not None
++                or entry.get("producerFitEvidenceVersion") not in (None, "")
++                or entry.get("producerFitId") not in (None, ""))
++            if has_new_producer_fields:
++                if producer_status == "validated":
++                    if entry.get("producerFitEvidenceVersion") != \
++                            PRODUCING_FIT_EVIDENCE_VERSION:
++                        raise ValueError(
++                            "calibration label revision producing fit evidence "
++                            "version mismatch")
++                    for field in ("producerFitId", "producerFitSha256",
++                                  "producerFitManifestSha256",
++                                  "producingFitInformationCutoff",
++                                  "producingFitMaxInputAvailability"):
++                        if entry.get(field) in (None, ""):
++                            raise ValueError(
++                                "calibration label revision missing " + field)
++                    if not _is_sha256_hex(entry.get("producerFitSha256")) or \
++                            not _is_sha256_hex(
++                                entry.get("producerFitManifestSha256")):
++                        raise ValueError(
++                            "calibration label revision producing fit hash invalid")
++                    fit_cutoff = entry["producingFitInformationCutoff"]
++                    try:
++                        replay.validate_information_cutoff(
++                            fit_cutoff, origin=entry["origin"],
++                            label="producingFitInformationCutoff",
++                            context="calibration label revision")
++                    except ValueError as error:
++                        raise ValueError(str(error)) from error
++                    max_input = entry["producingFitMaxInputAvailability"]
++                    if not replay._is_date_only_cutoff(max_input) and \
++                            replay.parse_timestamp(
++                                replay.canonical_timestamp(
++                                    max_input, label="producingFitMaxInputAvailability")
++                            ) >= replay.parse_timestamp(
++                                replay.canonical_origin(entry["origin"])):
++                        raise ValueError(
++                            "calibration label revision producing fit "
++                            "maxInputAvailability is not strictly before origin")
++                    if not isinstance(entry.get("producerFitAuthoritative"), bool):
++                        raise ValueError(
++                            "calibration label revision producerFitAuthoritative "
++                            "must be boolean")
++                    if entry.get("producerFitAuthoritative") is True:
++                        if entry.get("producingFitMaxInputAvailability") in (
++                                None, "") or replay._is_date_only_cutoff(
++                                    entry["producingFitMaxInputAvailability"]):
++                            raise ValueError(
++                                "calibration label revision authoritative producing "
++                                "fit requires exact maxInputAvailability")
++                    identity = entry.get("predictionArtifactIdentity")
++                    identity_sha = entry.get("predictionArtifactIdentitySha256")
++                    if not isinstance(identity, dict):
++                        raise ValueError(
++                            "calibration label revision missing "
++                            "predictionArtifactIdentity")
++                    if not _is_sha256_hex(identity_sha) or \
++                            mr.canonical_sha256(identity) != identity_sha:
++                        raise ValueError(
++                            "calibration label revision predictionArtifactIdentity "
++                            "hash mismatch")
++                    try:
++                        identity_summary = validate_producing_fit_identity(
++                            identity,
++                            context="calibration label revision producing fit",
++                            expected_identity_sha=identity_sha,
++                            expected_fold=int(entry["fold"]),
++                            expected_block_id=identity.get("blockId"),
++                            expected_scoring_version=entry.get("scoringVersion"),
++                            expected_prediction_digest=entry.get(
++                                "predictionSetSha256"),
++                            expected_prediction_set_id=entry.get(
++                                "predictionSetId"),
++                            expected_producer_fit_manifest_sha=entry.get(
++                                "rawFitManifestSha256"),
++                            prediction_origins=[entry["origin"]],
++                            selecting_cutoff=policy_resolved["value"],
++                            require_authoritative=bool(
++                                block.get("authoritativeFitEligible") is True))
++                    except ValueError as error:
++                        raise ValueError(
++                            "calibration label revision producing fit rejected: "
++                            f"{error}") from error
++                    if str(identity_summary.get("producerFitId")) != str(
++                            entry.get("producerFitId")) or \
++                            str(identity_summary.get("producerFitSha256")) != str(
++                                entry.get("producerFitSha256")) or \
++                            str(identity_summary.get(
++                                "producerFitManifestSha256")) != str(
++                                entry.get("producerFitManifestSha256")):
++                        raise ValueError(
++                            "calibration label revision producing fit fields "
++                            "disagree with predictionArtifactIdentity")
++                    if bool(identity_summary.get(
++                            "producerFitAuthoritative")) != bool(
++                                entry.get("producerFitAuthoritative")):
++                        raise ValueError(
++                            "calibration label revision producerFitAuthoritative "
++                            "disagrees with predictionArtifactIdentity")
++                elif producer_status == "legacy_diagnostic_missing_fit_evidence":
++                    if block.get("authoritativeFitEligible") is True:
++                        raise ValueError(
++                            "calibration block cannot claim authoritative fit "
++                            "eligibility with legacy diagnostic producing fit evidence")
++                else:
++                    raise ValueError(
++                        "calibration label revision producerFitEvidenceStatus invalid")
++            elif block.get("fitMetadata", {}).get("requireProducingFitEvidence"):
++                raise ValueError(
++                    "calibration label revision missing producing fit evidence")
+             if entry.get("laterCorrectionExcluded") and not                     entry.get("preservesEarlierRevision"):
+                 raise ValueError(
+                     "calibration label revision excludes later correction "
+@@ -1259,6 +1956,16 @@
+     if legacy_diagnostic and authoritative_claim:
+         raise ValueError(
+             "legacy diagnostic calibration records cannot claim authoritative fit eligibility")
++    if authoritative_claim:
++        for entry in revisions:
++            if entry.get("producerFitEvidenceStatus") != "validated":
++                raise ValueError(
++                    "calibration block cannot claim authoritative fit eligibility "
++                    "without validated producing fit evidence for every label revision")
++            if entry.get("producerFitAuthoritative") is not True:
++                raise ValueError(
++                    "calibration block cannot claim authoritative fit eligibility "
++                    "with non-authoritative producing fit evidence")
+     if diagnostic_only == authoritative_claim:
+         raise ValueError(
+             "calibration authoritativeFitEligible and diagnosticOnly disagree")
+--- a/fantasy_projections/ml_direct_oof.py
++++ b/fantasy_projections/ml_direct_oof.py
+@@ -97,6 +97,10 @@
+ TUNING_EVIDENCE_VERSION = "c21a-tuning-label-evidence-1"
+ PREDICTION_BASIS_RECONSTRUCTED = (
+     "retrospective_earlier_fold_oof_reconstruction_not_issued_historical_forecast")
++PRODUCING_FIT_EVIDENCE_VERSION = md.PRODUCING_FIT_EVIDENCE_VERSION
++DIRECT_TUNING_PREDICTION_VERSION = "d19-direct-tuning-prediction-1"
++DIRECT_OOF_CALIBRATION_PREDICTION_VERSION = (
++    "d19-direct-oof-calibration-prediction-1")
+ 
+ 
+ class DirectOOFError(ValueError):
+@@ -2031,16 +2035,189 @@
+     }
+ 
+ 
++def _build_producing_fit_identity(
++        manifest, *, model_config, weights, scoring_version, evidence_kind,
++        fold, block_id, prediction_records, predictions_content_sha256,
++        prediction_set_id, prediction_contract_version, tuning_quantiles=None,
++        training_membership=None, model_state_sha256=None, native_artifact=(
++            "in_process_direct_fold_model_not_saved_artifact")):
++    """Attach exact producing fit evidence to one prediction set (D19)."""
++    if not isinstance(manifest, dict):
++        raise DirectOOFError(
++            "missing_producing_fit_manifest",
++            "producing fit manifest is required for prediction evidence")
++    if not isinstance(model_config, dict):
++        raise DirectOOFError(
++            "missing_producing_fit_config",
++            "producing fit model configuration is required for prediction evidence")
++    weights_sha = md.canonical_scoring_weights_sha256(dict(weights))
++    manifest_sha = replay.canonical_sha256(manifest)
++    training_ids = sorted(str(item) for item in (
++        manifest.get("trainingOutcomeIds") or []))
++    producer = {
++        "producerFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++        "fitManifestVersion": manifest.get("fitManifestVersion"),
++        "fitInformationCutoff": manifest.get("fitInformationCutoff"),
++        "fitInformationCutoffBoundary": manifest.get(
++            "fitInformationCutoffBoundary"),
++        "fitInformationCutoffSemantics": manifest.get(
++            "fitInformationCutoffSemantics"),
++        "fitInformationCutoffDateOnly": bool(
++            manifest.get("fitInformationCutoffDateOnly")),
++        "fitInformationCutoffLatestIncludedDate": manifest.get(
++            "fitInformationCutoffLatestIncludedDate"),
++        "maxInputAvailability": manifest.get("maxInputAvailability"),
++        "maxInputAvailabilitySource": manifest.get(
++            "maxInputAvailabilitySource"),
++        "maxInputAvailabilityEvidenceQuality": manifest.get(
++            "maxInputAvailabilityEvidenceQuality"),
++        "trainingOutcomeIdsSha256": replay.canonical_sha256(training_ids),
++        "trainingOutcomeCount": len(training_ids),
++        "trainingOutcomeDateRange": copy.deepcopy(
++            manifest.get("trainingOutcomeDateRange") or
++            {"from": None, "to": None}),
++        "inputsSha256": replay.canonical_sha256(
++            manifest.get("inputs") or []),
++        "executionTimestamp": manifest.get("executionTimestamp"),
++        "fitType": manifest.get("fitType"),
++        "retrospective": manifest.get("retrospective"),
++        "authoritative": bool(manifest.get("authoritative")),
++        "candidateId": md.CANDIDATE_ID,
++        "candidateVersion": md.CANDIDATE_VERSION,
++        "modelVersion": manifest.get("modelVersion"),
++        "preprocessingVersion": manifest.get("preprocessingVersion"),
++        "featureVersion": (manifest.get("featureVersion")
++                           or mf.FEATURE_VERSION),
++        "featureContractVersion": mf.FEATURE_CONTRACT_VERSION,
++        "featureColumnsSha256": md.EXPECTED_FEATURE_COLUMNS_SHA256,
++        "scoringVersion": str(scoring_version),
++        "scoringWeightsSha256": weights_sha,
++        "modelConfigSha256": replay.canonical_sha256(model_config),
++        "evidenceKind": str(evidence_kind),
++        "fold": int(fold) if fold is not None else None,
++        "blockId": block_id,
++    }
++    if model_state_sha256 not in (None, ""):
++        producer["modelStateSha256"] = str(model_state_sha256)
++    if isinstance(training_membership, dict):
++        for key in ("trainingCaseIdsSha256", "trainingCaseCount",
++                    "snapshotSha256", "snapshotOutcomeIdsSha256",
++                    "snapshotOutcomeCount"):
++            if training_membership.get(key) is not None:
++                producer[key] = copy.deepcopy(training_membership[key])
++    producer_sha = replay.canonical_sha256(producer)
++    records = list(prediction_records or [])
++    case_ids_sha = replay.canonical_sha256(
++        sorted(str(record["caseId"]) for record in records))
++    outcome_ids_sha = replay.canonical_sha256(sorted({
++        str(record["outcomeId"]) for record in records}))
++    record_identity_sha = md.prediction_records_sha256(records)
++    identity = {
++        "producerFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++        "predictionContractVersion": prediction_contract_version,
++        "predictionBasis": PREDICTION_BASIS_RECONSTRUCTED,
++        "issuedHistoricalForecast": False,
++        "candidateId": md.CANDIDATE_ID,
++        "candidateVersion": md.CANDIDATE_VERSION,
++        "directOOFPackageVersion": DIRECT_OOF_PACKAGE_VERSION,
++        "nativeArtifact": native_artifact,
++        "fold": int(fold) if fold is not None else None,
++        "blockId": block_id,
++        "producerFitId": f"direct-producing-fit:{producer_sha[:16]}",
++        "fitId": f"direct-producing-fit:{producer_sha[:16]}",
++        "producerFitManifestSha256": manifest_sha,
++        "fitManifestSha256": manifest_sha,
++        "producerFit": producer,
++        "producerFitSha256": producer_sha,
++        "fitManifestAuthoritative": bool(manifest.get("authoritative")),
++        "fitAuthoritative": bool(manifest.get("authoritative")),
++        "trainingCutoff": manifest.get("fitInformationCutoff"),
++        "trainingCutoffBoundary": manifest.get(
++            "fitInformationCutoffBoundary"),
++        "trainingCutoffSemantics": manifest.get(
++            "fitInformationCutoffSemantics"),
++        "fitInformationCutoff": manifest.get("fitInformationCutoff"),
++        "fitMaxInputAvailability": manifest.get("maxInputAvailability"),
++        "fitExecutionTimestamp": manifest.get("executionTimestamp"),
++        "fitFreezeTimestamp": manifest.get("executionTimestamp"),
++        "config": copy.deepcopy(model_config),
++        "modelConfig": copy.deepcopy(model_config),
++        "modelConfigSha256": producer["modelConfigSha256"],
++        "configKey": [
++            int(model_config.get("max_leaf_nodes",
++                                 md.DEFAULT_MAX_LEAF_NODES)),
++            int(model_config.get("min_samples_leaf",
++                                 md.DEFAULT_MIN_SAMPLES_LEAF)),
++        ],
++        "featureVersion": mf.FEATURE_VERSION,
++        "featureContractVersion": mf.FEATURE_CONTRACT_VERSION,
++        "featureColumnsSha256": md.EXPECTED_FEATURE_COLUMNS_SHA256,
++        "scoringVersion": str(scoring_version),
++        "scoringWeightsSha256": weights_sha,
++        "predictionCount": len(records),
++        "caseIdsSha256": case_ids_sha,
++        "outcomeIdsSha256": outcome_ids_sha,
++        "predictionRecordsSha256": record_identity_sha,
++        "predictionsContentSha256": predictions_content_sha256,
++        "predictionDigest": predictions_content_sha256,
++        "predictionSetSha256": predictions_content_sha256,
++        "predictionSetId": prediction_set_id,
++        "reconstructionExecutionTimestamp": manifest.get("executionTimestamp"),
++        "trainingCaseIdsSha256": producer.get("trainingCaseIdsSha256"),
++        "trainingOutcomeIdsSha256": producer["trainingOutcomeIdsSha256"],
++        "snapshotSha256": producer.get("snapshotSha256"),
++        "snapshotOutcomeIdsSha256": producer.get("snapshotOutcomeIdsSha256"),
++    }
++    if model_state_sha256 not in (None, ""):
++        identity["modelStateSha256"] = str(model_state_sha256)
++    if tuning_quantiles is not None:
++        identity["tuningQuantiles"] = [float(q) for q in tuning_quantiles]
++        identity["quantileLabels"] = [
++            str(float(q)) for q in tuning_quantiles]
++    return identity
++
++
++def _training_membership_from_prep(prep, training_summary=None):
++    snapshot = prep.get("snapshot") if isinstance(prep, dict) else {}
++    snapshot = snapshot if isinstance(snapshot, dict) else {}
++    snapshot_ids = sorted(str(item) for item in (
++        prep.get("snapshotIds") or [])) if isinstance(prep, dict) else []
++    membership = {
++        "trainingCaseIdsSha256": (
++            prep.get("trainingCaseIdsSha256") if isinstance(prep, dict) else None),
++        "trainingCaseCount": (
++            len(prep.get("trainingCases") or [])
++            if isinstance(prep, dict) else None),
++        "snapshotSha256": snapshot.get("snapshotSha256"),
++        "snapshotOutcomeIdsSha256": replay.canonical_sha256(snapshot_ids),
++        "snapshotOutcomeCount": len(snapshot_ids),
++    }
++    if isinstance(training_summary, dict):
++        membership["eligibleFitOutcomeIdsSha256"] = replay.canonical_sha256(
++            sorted(str(item) for item in (
++                training_summary.get("eligibleOutcomeIds") or [])))
++    return membership
++
++
+ def _build_tuning_cache(blocks_earlier, prepared, outcomes, weights,
+                         tuning_grid, tuning_quantiles, base_overrides,
+-                        progress_callback=None):
++                        progress_callback=None, evidence_kind="real",
++                        require_authoritative=False,
++                        execution_timestamp=None):
+     """Fit each earlier fold / config / tuning quantile exactly once.
+ 
+     The cache contains prediction vectors only (no actual labels or target
+     outcomes).  Later blocks resolve labels at their own information cutoff.
++    D19 attaches the exact producing fold/config fit evidence to every cached
++    prediction set.
+     """
+     scoring_version = _scoring_version(weights)
+     configs = _tuning_config_list(base_overrides, tuning_grid)
++    if execution_timestamp in (None, ""):
++        execution_timestamp = datetime.now(timezone.utc).isoformat()
++    else:
++        execution_timestamp = replay.canonical_timestamp(
++            execution_timestamp, label="reconstructionExecutionTimestamp")
+     cache = {}
+     for block in blocks_earlier:
+         fold = int(block["fold"])
+@@ -2088,8 +2265,44 @@
+             continue
+         training_outcome_ids_sha = replay.canonical_sha256(
+             sorted(str(oid) for oid in prep["snapshotIds"]))
++        eligible_training_ids = sorted(str(item) for item in (
++            training_summary.get("eligibleOutcomeIds") or []))
++        eligible_training_ids_sha = replay.canonical_sha256(
++            eligible_training_ids)
+         snapshot_sha = (prep["snapshot"].get("snapshotSha256")
+                         if isinstance(prep.get("snapshot"), dict) else None)
++        membership = _training_membership_from_prep(prep, training_summary)
++        cutoff_meta = replay.resolve_cutoff(
++            block["fitCutoff"], label=f"fold {fold} tuning producing fit cutoff")
++        prediction_origin_set = {
++            replay.canonical_origin(record["origin"])
++            for record in prediction_records}
++        earliest_prediction_origin = min(
++            prediction_origin_set, key=replay.parse_timestamp)
++        prediction_outcome_ids = {
++            str(record["outcomeId"]) for record in prediction_records}
++        if prediction_outcome_ids & set(eligible_training_ids):
++            overlap = sorted(prediction_outcome_ids & set(eligible_training_ids))
++            raise DirectOOFError(
++                "tuning_training_outcome_overlap",
++                f"fold {fold} producing fit training outcomes overlap its own "
++                f"tuning predictions {overlap[:3]}")
++        block_validation_outcomes = {
++            str(item["case"]["outcomeId"])
++            for item in block.get("cohortEntries") or []}
++        if block_validation_outcomes & set(eligible_training_ids):
++            overlap = sorted(
++                block_validation_outcomes & set(eligible_training_ids))
++            raise DirectOOFError(
++                "tuning_training_outcome_overlap",
++                f"fold {fold} producing fit training outcomes overlap block "
++                f"validation outcomes {overlap[:3]}")
++        inputs = _aggregate_fit_inputs(prep["snapshot"], training_cases)
++        eligible_date_range = training_summary.get("eligibleDateRange")
++        training_range = {
++            "from": eligible_date_range[0] if eligible_date_range else None,
++            "to": eligible_date_range[1] if eligible_date_range else None,
++        }
+         config_entries = {}
+         for config in configs:
+             key = (int(config["max_leaf_nodes"]),
+@@ -2125,25 +2338,73 @@
+                     })
+             predictions_hash = _tuning_predictions_hash(
+                 prediction_records, quantile_predictions, tuning_quantiles)
+-            fit_identity = {
+-                "candidateId": md.CANDIDATE_ID,
+-                "candidateVersion": md.CANDIDATE_VERSION,
+-                "directOOFPackageVersion": DIRECT_OOF_PACKAGE_VERSION,
+-                "nativeArtifact": "in_process_tuning_fold_model_not_saved_artifact",
+-                "featureVersion": mf.FEATURE_VERSION,
+-                "scoringVersion": scoring_version,
+-                "fold": fold,
+-                "blockId": block["blockId"],
+-                "trainingCutoff": block["fitCutoff"],
+-                "trainingCaseIdsSha256": prep["trainingCaseIdsSha256"],
+-                "trainingOutcomeIdsSha256": training_outcome_ids_sha,
+-                "snapshotSha256": snapshot_sha,
+-                "modelConfigSha256": replay.canonical_sha256(config),
+-                "tuningQuantiles": [float(q) for q in tuning_quantiles],
+-            }
+-            fit_identity_sha = replay.canonical_sha256(fit_identity)
+             prediction_set_id = (
+                 f"tuningpred:{fold}:{key[0]}x{key[1]}:{predictions_hash[:16]}")
++            try:
++                producing_manifest = replay.make_fit_manifest(
++                    fit_information_cutoff=cutoff_meta["value"],
++                    training_outcome_ids=eligible_training_ids,
++                    training_outcome_date_range=training_range,
++                    model_version=md.CANDIDATE_VERSION,
++                    calibration_version=None,
++                    preprocessing_version=DEFAULT_PREPROCESSING_VERSION,
++                    feature_version=mf.FEATURE_VERSION,
++                    fit_type="retrospective_reconstruction",
++                    retrospective=True,
++                    execution_timestamp=execution_timestamp,
++                    inputs=inputs,
++                    extra={
++                        "directOOFBlock": block["blockId"],
++                        "directOOFModelConfigSha256":
++                            replay.canonical_sha256(config),
++                        "producerRole": "tuning_prediction_fold_model",
++                        "tuningQuantiles": [
++                            float(q) for q in tuning_quantiles],
++                    })
++                replay.validate_fit_manifest(
++                    producing_manifest, origin=earliest_prediction_origin,
++                    fold=block.get("foldInfo"),
++                    evaluated_outcome_ids=sorted(prediction_outcome_ids),
++                    require_authoritative=bool(require_authoritative),
++                    context=f"fold {fold} tuning producing fit {key}")
++            except ValueError as error:
++                message = str(error)
++                lowered = message.casefold()
++                if "evaluated outcome" in lowered:
++                    raise DirectOOFError(
++                        "tuning_training_outcome_overlap",
++                        f"fold {fold} config {key} producing fit overlap: {message}"
++                    ) from error
++                if ("authoritative" in lowered):
++                    raise DirectOOFError(
++                        "non_authoritative_fit_evidence",
++                        f"fold {fold} config {key} producing fit: {message}"
++                    ) from error
++                if ("not strictly before origin" in lowered
++                        or "fit cutoff" in lowered
++                        or "maxinputavailability" in lowered
++                        or "exceeds fold" in lowered):
++                    raise DirectOOFError(
++                        "fit_cutoff_leakage",
++                        f"fold {fold} config {key} producing fit: {message}"
++                    ) from error
++                raise DirectOOFError(
++                    "invalid_tuning_producing_fit",
++                    f"fold {fold} config {key} producing fit: {message}"
++                ) from error
++            fit_identity = _build_producing_fit_identity(
++                producing_manifest, model_config=config, weights=weights,
++                scoring_version=scoring_version, evidence_kind=evidence_kind,
++                fold=fold, block_id=block["blockId"],
++                prediction_records=prediction_records,
++                predictions_content_sha256=predictions_hash,
++                prediction_set_id=prediction_set_id,
++                prediction_contract_version=DIRECT_TUNING_PREDICTION_VERSION,
++                tuning_quantiles=tuning_quantiles,
++                training_membership=membership,
++                native_artifact=(
++                    "in_process_tuning_fold_model_not_saved_artifact"))
++            fit_identity_sha = replay.canonical_sha256(fit_identity)
+             config_entries[key] = {
+                 "config": copy.deepcopy(config),
+                 "predictions": quantile_predictions,
+@@ -2154,6 +2415,7 @@
+             }
+         cache[fold] = {
+             "fold": fold,
++            "blockId": block["blockId"],
+             "configs": config_entries,
+             "configList": copy.deepcopy(configs),
+             "predictionRecords": prediction_records,
+@@ -2163,6 +2425,10 @@
+             "trainingSummary": training_summary,
+             "trainingCaseIdsSha256": prep["trainingCaseIdsSha256"],
+             "trainingOutcomeIdsSha256": training_outcome_ids_sha,
++            "eligibleTrainingOutcomeIdsSha256": eligible_training_ids_sha,
++            "snapshotOutcomeIdsSha256": membership.get(
++                "snapshotOutcomeIdsSha256"),
++            "snapshotOutcomeCount": membership.get("snapshotOutcomeCount"),
+             "snapshotSha256": snapshot_sha,
+             "scoringVersion": scoring_version,
+             "featureVersion": mf.FEATURE_VERSION,
+@@ -2184,7 +2450,8 @@
+     scoring_version = _scoring_version(scoring_weights)
+     is_real_kind = str(evidence_kind).casefold() in {
+         "real", "authoritative_real", "frozen_real"}
+-    diagnostic_only = not is_real_kind
++    synthetic_only = not is_real_kind
++    diagnostic_only = synthetic_only
+     allowed_folds = [int(fold) for fold in earlier_folds
+                      if fold in tuning_cache]
+     block_outcome_ids = set(str(item) for item in (
+@@ -2199,6 +2466,7 @@
+     excluded_label_records = []
+     excluded_after = 0
+     excluded_label_counts = Counter()
++    fit_evidence_validation = {}
+     for fold in allowed_folds:
+         if block.get("blockKind") == "earlier_fold" and \
+                 block.get("fold") is not None and fold >= int(block["fold"]):
+@@ -2221,6 +2489,27 @@
+                 "tuning_cache_scoring_mismatch",
+                 f"tuning cache scoringVersion mismatch for fold {fold}")
+         config_entries = fold_cache.get("configs") or {}
++        config_validation = {}
++        expected_training_membership = {}
++        if fold_cache.get("trainingCaseIdsSha256") not in (None, ""):
++            expected_training_membership["trainingCaseIdsSha256"] = \
++                fold_cache["trainingCaseIdsSha256"]
++        if fold_cache.get("snapshotSha256") not in (None, ""):
++            expected_training_membership["snapshotSha256"] = \
++                fold_cache["snapshotSha256"]
++        if fold_cache.get("eligibleTrainingOutcomeIdsSha256") not in (None, ""):
++            expected_training_membership["trainingOutcomeIdsSha256"] = \
++                fold_cache["eligibleTrainingOutcomeIdsSha256"]
++        if fold_cache.get("snapshotOutcomeIdsSha256") not in (None, ""):
++            expected_training_membership["snapshotOutcomeIdsSha256"] = \
++                fold_cache["snapshotOutcomeIdsSha256"]
++        record_origins = [
++            replay.canonical_origin(record["origin"]) for record in records]
++        record_case_ids_sha = replay.canonical_sha256(sorted(
++            str(record["caseId"]) for record in records))
++        record_outcome_ids_sha = replay.canonical_sha256(sorted({
++            str(record["outcomeId"]) for record in records}))
++        record_identity_sha = md.prediction_records_sha256(records)
+         for key, entry in sorted(config_entries.items()):
+             expected_hash = entry.get("predictionsContentSha256")
+             actual_hash = _tuning_predictions_hash(
+@@ -2229,6 +2518,86 @@
+                 raise DirectOOFError(
+                     "tuning_prediction_hash_mismatch",
+                     f"fold {fold} config {key} cached prediction hash mismatch")
++            identity = entry.get("predictionArtifactIdentity")
++            legacy_identity_fields = {
++                "candidateId", "candidateVersion", "fold", "modelConfigSha256",
++                "tuningQuantiles"}
++            identity_keys = set(identity) if isinstance(identity, dict) else set()
++            is_legacy_missing = bool(
++                not isinstance(identity, dict) or (
++                    not identity_keys & {
++                        "producerFitEvidenceVersion", "producerFit",
++                        "predictionContractVersion", "producerFitManifestSha256",
++                        "fitMaxInputAvailability", "trainingCutoff",
++                        "trainingCaseIdsSha256", "trainingOutcomeIdsSha256",
++                        "snapshotSha256", "directOOFPackageVersion",
++                        "nativeArtifact", "featureVersion", "scoringVersion"}
++                    and identity_keys.issubset(legacy_identity_fields)))
++            if is_legacy_missing:
++                if is_real_kind:
++                    raise DirectOOFError(
++                        "tuning_fit_evidence_missing",
++                        f"fold {fold} config {key} cached prediction set lacks "
++                        "producing fit evidence")
++                config_validation[key] = {
++                    "valid": False,
++                    "legacyDiagnostic": True,
++                    "status": "legacy_diagnostic_missing_producing_fit_evidence",
++                    "reason": "legacy_diagnostic_missing_producing_fit_evidence",
++                }
++                continue
++            try:
++                summary = md.validate_producing_fit_identity(
++                    identity,
++                    context=f"tuning fold {fold} config {key}",
++                    expected_identity_sha=entry.get("fitIdentitySha256"),
++                    expected_fold=fold,
++                    expected_block_id=fold_cache.get("blockId"),
++                    expected_config=entry.get("config"),
++                    expected_tuning_quantiles=tuning_quantiles,
++                    expected_scoring_version=scoring_version,
++                    expected_scoring_weights=scoring_weights,
++                    expected_prediction_digest=expected_hash,
++                    expected_prediction_set_id=entry.get("predictionSetId"),
++                    expected_prediction_count=len(records),
++                    expected_case_ids_sha256=record_case_ids_sha,
++                    expected_outcome_ids_sha256=record_outcome_ids_sha,
++                    expected_prediction_records_sha256=record_identity_sha,
++                    expected_training_membership=expected_training_membership,
++                    prediction_origins=record_origins,
++                    selecting_origin=earliest_origin,
++                    selecting_cutoff=cutoff_meta["value"],
++                    require_authoritative=False)
++                expected_set_id = (
++                    f"tuningpred:{fold}:{int(key[0])}x{int(key[1])}:"
++                    f"{expected_hash[:16]}")
++                if str(entry.get("predictionSetId")) != expected_set_id:
++                    raise ValueError(
++                        "predictionSetId disagrees with fold/config/prediction "
++                        "digest")
++                config_validation[key] = {
++                    "valid": True,
++                    "legacyDiagnostic": False,
++                    "status": "validated",
++                    "summary": summary,
++                }
++            except ValueError as error:
++                message = str(error)
++                lowered = message.casefold()
++                if "leakage" in lowered or "not strictly before" in lowered:
++                    code = "tuning_fit_cutoff_leakage"
++                elif "hash mismatch" in lowered:
++                    code = "tuning_fit_identity_hash_mismatch"
++                elif "non-authoritative" in lowered:
++                    code = "non_authoritative_fit_evidence"
++                elif "missing" in lowered:
++                    code = "tuning_fit_evidence_missing"
++                else:
++                    code = "tuning_fit_identity_mismatch"
++                raise DirectOOFError(
++                    code,
++                    f"fold {fold} config {key}: {message}") from error
++        fit_evidence_validation[fold] = copy.deepcopy(config_validation)
+         kept_indices = []
+         kept_records = []
+         fold_case_ids = set()
+@@ -2361,7 +2730,7 @@
+                 continue
+             overall = float(np.mean(
+                 [item["meanPinballAcrossTuningQuantiles"] for item in per_fold]))
+-            config = tuning_cache[allowed_folds[0]]["configs"][key]["config"]
++            config = tuning_cache[fold_entries[0]["fold"]]["configs"][key]["config"]
+             config_rankings.append({
+                 "maxLeafNodes": int(key[0]),
+                 "minSamplesLeaf": int(key[1]),
+@@ -2420,11 +2789,26 @@
+         max_consumed_label_available = None
+     source_folds_kept = [entry["fold"] for entry in fold_entries]
+     config_prediction_evidence = {}
++    source_fit_evidence_status = {}
+     for fold in source_folds_kept:
+         fold_cache = tuning_cache.get(fold) or {}
+         for key, entry in sorted((fold_cache.get("configs") or {}).items()):
+-            config_prediction_evidence[
+-                f"fold{fold}:{key[0]}x{key[1]}"] = {
++            identity = entry.get("predictionArtifactIdentity")
++            validation = (fit_evidence_validation.get(fold) or {}).get(
++                key, {})
++            status = validation.get(
++                "status", "missing_fit_evidence_validation")
++            evidence_key = f"fold{fold}:{key[0]}x{key[1]}"
++            source_fit_evidence_status[evidence_key] = {
++                "status": status,
++                "valid": bool(validation.get("valid")),
++                "legacyDiagnostic": bool(
++                    validation.get("legacyDiagnostic")),
++                "producerFitAuthoritative": bool(
++                    (validation.get("summary") or {}).get(
++                        "producerFitAuthoritative")),
++            }
++            config_prediction_evidence[evidence_key] = {
+                 "fold": int(fold),
+                 "maxLeafNodes": int(key[0]),
+                 "minSamplesLeaf": int(key[1]),
+@@ -2432,13 +2816,55 @@
+                 "predictionsContentSha256": entry.get(
+                     "predictionsContentSha256"),
+                 "fitIdentitySha256": entry.get("fitIdentitySha256"),
+-                "predictionArtifactIdentity": copy.deepcopy(
+-                    entry.get("predictionArtifactIdentity")),
++                "predictionArtifactIdentity": copy.deepcopy(identity),
++                "producerFitId": (
++                    identity.get("producerFitId")
++                    if isinstance(identity, dict) else None),
++                "fitManifestSha256": (
++                    identity.get("fitManifestSha256")
++                    if isinstance(identity, dict) else None),
++                "producerFitSha256": (
++                    identity.get("producerFitSha256")
++                    if isinstance(identity, dict) else None),
++                "producerFitAuthoritative": bool(
++                    (validation.get("summary") or {}).get(
++                        "producerFitAuthoritative")),
++                "fitEvidenceStatus": status,
+                 "predictionBasis": PREDICTION_BASIS_RECONSTRUCTED,
+                 "issuedHistoricalForecast": False,
+             }
++    all_producer_fits_authoritative = bool(
++        source_fit_evidence_status and all(
++            item["valid"] and not item["legacyDiagnostic"]
++            and item["producerFitAuthoritative"]
++            for item in source_fit_evidence_status.values()))
++    legacy_diagnostic_fit_evidence = any(
++        item["legacyDiagnostic"]
++        for item in source_fit_evidence_status.values())
++    if source_fit_evidence_status and not all_producer_fits_authoritative:
++        # Non-authoritative or legacy producing fit proof is a labeled
++        # diagnostic fallback, never silent authoritative tuning evidence.
++        diagnostic_only = True
++    if legacy_diagnostic_fit_evidence:
++        diagnostic_fallback_reason = (
++            "legacy_diagnostic_missing_producing_fit_evidence")
++    elif source_fit_evidence_status and not all_producer_fits_authoritative:
++        diagnostic_fallback_reason = "non_authoritative_producing_fit_evidence"
++    else:
++        diagnostic_fallback_reason = None
++    fit_evidence_validation_payload = {
++        "producingFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++        "sourceFits": source_fit_evidence_status,
++        "allProducerFitsAuthoritative": all_producer_fits_authoritative,
++        "legacyDiagnosticFitEvidence": legacy_diagnostic_fit_evidence,
++        "selectionFitEvidenceStatus": (
++            diagnostic_fallback_reason if diagnostic_fallback_reason else (
++                "validated" if source_fit_evidence_status else
++                "no_earlier_prediction_sets")),
++    }
+     prediction_evidence = {
+         "evidenceContractVersion": TUNING_EVIDENCE_VERSION,
++        "producingFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
+         "predictionBasis": PREDICTION_BASIS_RECONSTRUCTED,
+         "issuedHistoricalForecast": False,
+         "reconstructionExecutionTimestamp": (
+@@ -2448,6 +2874,14 @@
+             else None),
+         "sourceFolds": source_folds_kept,
+         "configPredictions": config_prediction_evidence,
++        "sourceFits": source_fit_evidence_status,
++        "allProducerFitsAuthoritative": all_producer_fits_authoritative,
++        "legacyDiagnosticFitEvidence": legacy_diagnostic_fit_evidence,
++        "fitEvidenceValidation": copy.deepcopy(fit_evidence_validation_payload),
++        "scoringVersion": scoring_version,
++        "scoringWeightsSha256": md.canonical_scoring_weights_sha256(
++            scoring_weights),
++        "tuningQuantiles": [float(q) for q in tuning_quantiles],
+         "predictionRecordsSha256": replay.canonical_sha256([
+             {"fold": r["fold"], "caseId": r["caseId"],
+              "outcomeId": r["outcomeId"], "origin": r["origin"],
+@@ -2517,6 +2951,12 @@
+             else "no_eligible_earlier_labels"),
+         "predictionEvidence": prediction_evidence,
+         "predictionEvidenceSha256": prediction_evidence_sha,
++        "producingFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++        "fitEvidenceValidation": copy.deepcopy(fit_evidence_validation_payload),
++        "legacyDiagnosticFitEvidence": legacy_diagnostic_fit_evidence,
++        "diagnosticFallbackReason": diagnostic_fallback_reason,
++        "scoringVersion": scoring_version,
++        "scoringWeightsSha256": prediction_evidence["scoringWeightsSha256"],
+         "excludedRecordsAfterThroughDate": int(excluded_after),
+         "excludedLabelCounts": dict(sorted(excluded_label_counts.items())),
+         "excludedLabelRecords": excluded_label_records,
+@@ -2544,12 +2984,14 @@
+         "evaluationStartDay": earliest_day.isoformat(),
+         "evidenceKind": str(evidence_kind),
+         "diagnosticOnly": bool(diagnostic_only),
+-        "syntheticOnly": bool(diagnostic_only),
+-        "notRealEvidence": bool(diagnostic_only),
++        "syntheticOnly": bool(synthetic_only),
++        "notRealEvidence": bool(synthetic_only),
+         "authoritativeTuningEvidence": bool(
+             fold_entries and not diagnostic_only and source_label_evidence
+             and all(entry["labelAuthority"] == "authoritative"
+-                    for entry in source_label_evidence)),
++                    for entry in source_label_evidence)
++            and all_producer_fits_authoritative
++            and not legacy_diagnostic_fit_evidence),
+         "sourceCaseIdsExact": source_case_ids_sorted,
+         "sourceOutcomeIdsExact": source_outcome_ids_sorted,
+     }
+@@ -2706,6 +3148,109 @@
+                 "targetDate": day, "origin": record.get("origin"),
+                 "reason": reason})
+             continue
++        identity = record.get("predictionArtifactIdentity")
++        producer_evidence = {}
++        has_new_producer_evidence = bool(
++            identity is not None
++            or record.get("producerFitEvidenceVersion") not in (None, "")
++            or record.get("producerFitId") not in (None, ""))
++        if has_new_producer_evidence and identity is None:
++            raise DirectOOFError(
++                "invalid_calibration_fit_evidence",
++                f"block {block['blockId']} case {case_id} carries partial "
++                "producing fit evidence without predictionArtifactIdentity")
++        if identity is not None:
++            try:
++                producer_evidence = md.validate_producing_fit_identity(
++                    identity,
++                    context=(f"block {block['blockId']} calibration source case "
++                             f"{case_id}"),
++                    expected_identity_sha=record.get(
++                        "predictionArtifactIdentitySha256"),
++                    expected_fold=fold,
++                    expected_block_id=record.get("blockId"),
++                    expected_scoring_version=scoring_version,
++                    expected_scoring_weights=scoring_weights,
++                    expected_prediction_digest=record.get("predictionSetSha256"),
++                    expected_prediction_set_id=prediction_set_id,
++                    expected_producer_fit_manifest_sha=fit_manifest_sha,
++                    prediction_origins=[replay.canonical_origin(
++                        record.get("origin"))],
++                    selecting_origin=earliest_origin,
++                    selecting_cutoff=cutoff_meta["value"],
++                    require_authoritative=False)
++            except ValueError as error:
++                message = str(error)
++                lowered = message.casefold()
++                if "leakage" in lowered or "not strictly before" in lowered:
++                    code = "calibration_fit_cutoff_leakage"
++                elif "non-authoritative" in lowered:
++                    code = "non_authoritative_fit_evidence"
++                elif "hash mismatch" in lowered:
++                    code = "calibration_fit_identity_mismatch"
++                elif "mismatch" in lowered or "disagree" in lowered:
++                    code = "calibration_fit_identity_mismatch"
++                else:
++                    code = "invalid_calibration_fit_evidence"
++                raise DirectOOFError(
++                    code, f"block {block['blockId']} case {case_id}: {message}"
++                ) from error
++            identity_model_state = identity.get("modelStateSha256")
++            if identity_model_state not in (None, "") and \
++                    model_state_sha not in (None, "") and \
++                    str(identity_model_state) != str(model_state_sha):
++                raise DirectOOFError(
++                    "calibration_fit_identity_mismatch",
++                    f"block {block['blockId']} case {case_id} producing fit "
++                    "modelStateSha256 disagrees with prediction record")
++            if record.get("producerFitEvidenceVersion") not in (
++                    None, "", PRODUCING_FIT_EVIDENCE_VERSION):
++                raise DirectOOFError(
++                    "invalid_calibration_fit_evidence",
++                    f"block {block['blockId']} case {case_id} producing fit "
++                    "evidence version mismatch")
++            expected_fields = {
++                "producerFitId": producer_evidence.get("producerFitId"),
++                "producerFitSha256": producer_evidence.get(
++                    "producerFitSha256"),
++                "producerFitManifestSha256": producer_evidence.get(
++                    "producerFitManifestSha256"),
++                "producingFitInformationCutoff": producer_evidence.get(
++                    "fitInformationCutoff"),
++                "producingFitMaxInputAvailability": producer_evidence.get(
++                    "maxInputAvailability"),
++            }
++            for field_name, expected_value in expected_fields.items():
++                if record.get(field_name) not in (None, "") and \
++                        str(record.get(field_name)) != str(expected_value):
++                    raise DirectOOFError(
++                        "calibration_fit_identity_mismatch",
++                        f"block {block['blockId']} case {case_id} {field_name} "
++                        "disagrees with producing fit identity")
++            producer_evidence = {
++                **producer_evidence,
++                "producerFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++                "producerFitEvidenceStatus": "validated",
++                "producingFitInformationCutoff":
++                    producer_evidence.get("fitInformationCutoff"),
++                "producingFitMaxInputAvailability":
++                    producer_evidence.get("maxInputAvailability"),
++                "producerFitAuthoritative": bool(
++                    producer_evidence.get("producerFitAuthoritative")),
++            }
++        elif is_real_kind:
++            reason = "missing_producing_fit_evidence"
++            excluded_label_counts[reason] += 1
++            excluded_label_records.append({
++                "fold": fold, "caseId": case_id, "outcomeId": oid,
++                "targetDate": day, "origin": record.get("origin"),
++                "reason": reason})
++            continue
++        else:
++            producer_evidence = {
++                "producerFitEvidenceStatus":
++                    "legacy_diagnostic_missing_fit_evidence",
++            }
+         resolution = early_resolution
+         actual = float(resolution["labelValue"])
+         revision_resolution = copy.deepcopy(
+@@ -2751,6 +3296,25 @@
+             "predictionBasis": prediction_basis,
+             "issuedHistoricalForecast": bool(
+                 record.get("issuedHistoricalForecast", False)),
++            "blockId": record.get("blockId") or block["blockId"],
++            "predictionSetSha256": record.get("predictionSetSha256"),
++            "predictionArtifactIdentity": copy.deepcopy(identity),
++            "predictionArtifactIdentitySha256": record.get(
++                "predictionArtifactIdentitySha256"),
++            "producerFitEvidenceVersion": producer_evidence.get(
++                "producerFitEvidenceVersion"),
++            "producerFitId": producer_evidence.get("producerFitId"),
++            "producerFitSha256": producer_evidence.get("producerFitSha256"),
++            "producerFitManifestSha256": producer_evidence.get(
++                "producerFitManifestSha256"),
++            "producerFitAuthoritative": producer_evidence.get(
++                "producerFitAuthoritative"),
++            "producerFitEvidenceStatus": producer_evidence.get(
++                "producerFitEvidenceStatus"),
++            "producingFitInformationCutoff": producer_evidence.get(
++                "producingFitInformationCutoff"),
++            "producingFitMaxInputAvailability": producer_evidence.get(
++                "producingFitMaxInputAvailability"),
+         }
+         filtered.append(clean)
+         source_case_ids.add(case_id)
+@@ -2798,6 +3362,9 @@
+             "syntheticOnly": bool(diagnostic_only),
+             "notRealEvidence": bool(diagnostic_only),
+             "authoritativeFitEligible": False,
++            "producingFitEvidenceValidated": False,
++            "producingFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++            "legacyDiagnosticFitEvidence": False,
+             "sourceCaseIdsExact": [],
+             "sourceOutcomeIdsExact": [],
+             "calibrationBlock": {"mode": md.CALIBRATION_MODE_NONE},
+@@ -2832,6 +3399,8 @@
+         "excludedAfterThroughDateRecords": int(excluded_after),
+         "excludedOtherFoldRecords": int(excluded_other_fold),
+         "excludedLabelCounts": excluded_label_counts_sorted,
++        "requireProducingFitEvidence": bool(is_real_kind),
++        "producingFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
+     }
+     cal_block = md.fit_pit_calibration(
+         filtered, information_cutoff=cutoff_meta["value"],
+@@ -2919,6 +3488,16 @@
+         "excludedAfterThroughDateRecords": int(excluded_after),
+         "excludedOtherFoldRecords": int(excluded_other_fold),
+         "weightNormalization": weight_norm,
++        "producingFitEvidenceValidated": bool(
++            cal_block.get("allProducingFitsAuthoritative") is not None
++            and cal_block.get("legacyMissingProducingFitEvidenceCount", 0)
++            == 0
++            and cal_block.get("producingFitEvidenceEntryCount", 0) > 0),
++        "producingFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++        "allProducingFitsAuthoritative": bool(
++            cal_block.get("allProducingFitsAuthoritative")),
++        "legacyDiagnosticFitEvidence": bool(
++            cal_block.get("legacyDiagnosticProducingFitEvidence")),
+         "sourceCaseIdsExact": source_case_ids_sorted,
+         "sourceOutcomeIdsExact": source_outcome_ids_sorted,
+         "calibrationBlock": copy.deepcopy(cal_block),
+@@ -2993,7 +3572,8 @@
+ def _collect_block_predictions(
+         block, raw_candidate, calibrated_candidate, calibration_block,
+         outcomes, weights, scoring_version, draw_count, *,
+-        progress_callback=None, execution_timestamp=None):
++        progress_callback=None, execution_timestamp=None, prep=None,
++        evidence_kind="real"):
+     case_ids, outcome_ids, player_ids, game_ids = [], [], [], []
+     origins, target_dates = [], []
+     folds, split_names = [], []
+@@ -3218,6 +3798,8 @@
+             "seed": rec["seed"],
+         }
+         oof_records.append(record)
++    prediction_identity = None
++    prediction_identity_sha = None
+     if oof_records:
+         prediction_set_members = sorted([{
+             "caseId": record["caseId"],
+@@ -3230,9 +3812,79 @@
+         prediction_set_sha = replay.canonical_sha256(prediction_set_members)
+         prediction_set_id = (
+             f"oofpred:{block['blockId']}:{fold_number}:{prediction_set_sha[:16]}")
++        if raw_fit_manifest is not None:
++            model_config = copy.deepcopy(
++                getattr(raw_candidate, "model_config", None) or {})
++            if not model_config:
++                raise DirectOOFError(
++                    "missing_producing_fit_config",
++                    f"block {block['blockId']} raw candidate lacks model config "
++                    "for producing fit evidence")
++            membership = _training_membership_from_prep(prep) if prep else None
++            prediction_identity = _build_producing_fit_identity(
++                raw_fit_manifest, model_config=model_config, weights=weights,
++                scoring_version=scoring_version, evidence_kind=evidence_kind,
++                fold=(block.get("fold") if block.get("fold") is not None
++                      else -1),
++                block_id=block["blockId"], prediction_records=oof_records,
++                predictions_content_sha256=prediction_set_sha,
++                prediction_set_id=prediction_set_id,
++                prediction_contract_version=(
++                    DIRECT_OOF_CALIBRATION_PREDICTION_VERSION),
++                training_membership=membership,
++                model_state_sha256=model_state_sha,
++                native_artifact=(
++                    "in_process_direct_fold_model_not_saved_artifact"))
++            prediction_identity_sha = replay.canonical_sha256(
++                prediction_identity)
++            try:
++                md.validate_producing_fit_identity(
++                    prediction_identity,
++                    context=f"block {block['blockId']} calibration source "
++                    "prediction set",
++                    expected_identity_sha=prediction_identity_sha,
++                    expected_fold=(prediction_identity.get("fold")),
++                    expected_block_id=block["blockId"],
++                    expected_config=model_config,
++                    expected_scoring_version=scoring_version,
++                    expected_scoring_weights=weights,
++                    expected_prediction_digest=prediction_set_sha,
++                    expected_prediction_set_id=prediction_set_id,
++                    expected_prediction_count=len(oof_records),
++                    expected_case_ids_sha256=prediction_identity.get(
++                        "caseIdsSha256"),
++                    expected_outcome_ids_sha256=prediction_identity.get(
++                        "outcomeIdsSha256"),
++                    expected_producer_fit_manifest_sha=raw_fit_manifest_sha,
++                    prediction_origins=[
++                        record["origin"] for record in oof_records],
++                    require_authoritative=False)
++            except ValueError as error:
++                raise DirectOOFError(
++                    "invalid_calibration_producing_fit",
++                    f"block {block['blockId']}: {error}") from error
+         for record in oof_records:
+             record["predictionSetId"] = prediction_set_id
+             record["predictionSetSha256"] = prediction_set_sha
++            if prediction_identity is not None:
++                record["predictionArtifactIdentity"] = copy.deepcopy(
++                    prediction_identity)
++                record["predictionArtifactIdentitySha256"] = \
++                    prediction_identity_sha
++                record["producerFitEvidenceVersion"] = \
++                    PRODUCING_FIT_EVIDENCE_VERSION
++                record["producerFitId"] = prediction_identity.get(
++                    "producerFitId")
++                record["producerFitSha256"] = prediction_identity.get(
++                    "producerFitSha256")
++                record["producerFitManifestSha256"] = prediction_identity.get(
++                    "producerFitManifestSha256")
++                record["producerFitAuthoritative"] = bool(
++                    prediction_identity.get("fitManifestAuthoritative"))
++                record["producingFitInformationCutoff"] = \
++                    prediction_identity.get("fitInformationCutoff")
++                record["producingFitMaxInputAvailability"] = \
++                    prediction_identity.get("fitMaxInputAvailability")
+     else:
+         prediction_set_sha = None
+         prediction_set_id = None
+@@ -3247,6 +3899,19 @@
+         "predictionSetId": prediction_set_id,
+         "predictionSetSha256": prediction_set_sha,
+         "usablePredictionRecordCount": len(oof_records),
++        "producingFitEvidenceVersion": PRODUCING_FIT_EVIDENCE_VERSION,
++        "predictionArtifactIdentitySha256": prediction_identity_sha,
++        "producerFitId": (
++            prediction_identity.get("producerFitId")
++            if prediction_identity else None),
++        "producerFitSha256": (
++            prediction_identity.get("producerFitSha256")
++            if prediction_identity else None),
++        "fitManifestSha256": (
++            prediction_identity.get("fitManifestSha256")
++            if prediction_identity else None),
++        "producerFitAuthoritative": bool(
++            (prediction_identity or {}).get("fitManifestAuthoritative")),
+     }
+     return {
+         "arrays": {
+@@ -3464,7 +4129,9 @@
+     tuning_cache = _build_tuning_cache(
+         earlier_blocks, prepared, outcomes, weights, tuning_grid,
+         tuning_quantiles, base_overrides,
+-        progress_callback=progress_callback)
++        progress_callback=progress_callback, evidence_kind=kind,
++        require_authoritative=bool(require_authoritative),
++        execution_timestamp=execution_timestamp)
+ 
+     all_arrays = {
+         "caseIds": [], "outcomeIds": [], "playerIds": [], "gameIds": [],
+@@ -3647,7 +4314,8 @@
+             block, raw_candidate, calibrated_candidate, calibration_block,
+             outcomes, weights, scoring_version, draw_count,
+             progress_callback=progress_callback,
+-            execution_timestamp=execution_timestamp)
++            execution_timestamp=execution_timestamp, prep=prep,
++            evidence_kind=kind)
+         block_arrays = block_predictions["arrays"]
+         n_rows = len(block_predictions["predictionRecords"])
+         block_index = len(fit_block_meta)
+@@ -4689,7 +5357,8 @@
+ # Independent validation, loading and reconstruction
+ def _validate_tuning_selection_membership(selection, block, *,
+                                           require_authoritative=False,
+-                                          evaluated_outcome_ids=None):
++                                          evaluated_outcome_ids=None,
++                                          weights=None):
+     if not isinstance(selection, dict):
+         raise DirectOOFError(
+             "invalid_tuning_selection", "tuning selection must be a mapping")
+@@ -4853,6 +5522,204 @@
+         raise DirectOOFError(
+             "invalid_tuning_selection",
+             "tuning predictions cannot claim issued historical forecast status")
++    # D19: verify every cached prediction set's producing fit identity,
++    # feature/scoring/config identity, training membership and chronology.
++    source_folds = sorted({int(item) for item in (
++        selection.get("sourceFolds") or [])})
++    selection_quantiles = selection.get("tuningQuantiles")
++    if selection_quantiles is None:
++        selection_quantiles = prediction_evidence.get("tuningQuantiles")
++    config_predictions = prediction_evidence.get("configPredictions")
++    if source_folds and (not isinstance(selection_quantiles, list)
++                         or not selection_quantiles):
++        raise DirectOOFError(
++            "invalid_tuning_fit_evidence",
++            "tuning selection missing tuning quantile order")
++    legacy_diagnostic = bool(
++        selection.get("legacyDiagnosticFitEvidence")
++        or prediction_evidence.get("legacyDiagnosticFitEvidence"))
++    validated_prediction_sets = 0
++    all_prediction_sets_authoritative = False
++    if source_folds:
++        if not isinstance(config_predictions, dict) or not config_predictions:
++            if require_authoritative or selection.get("selectionMode") == \
++                    "earlier_folds_pinball":
++                raise DirectOOFError(
++                    "tuning_fit_evidence_missing",
++                    "tuning selection missing per-prediction-set producing fit "
++                    "evidence")
++        else:
++            expected_entries = 0
++            authoritative_flags = []
++            for key, entry in sorted(config_predictions.items()):
++                if not isinstance(entry, dict):
++                    raise DirectOOFError(
++                        "invalid_tuning_fit_evidence",
++                        f"tuning prediction evidence entry {key!r} must be a mapping")
++                try:
++                    fold = int(entry.get("fold", -1))
++                    max_leaf = int(entry.get("maxLeafNodes", -1))
++                    min_leaf = int(entry.get("minSamplesLeaf", -1))
++                except (TypeError, ValueError) as error:
++                    raise DirectOOFError(
++                        "invalid_tuning_fit_evidence",
++                        f"tuning prediction evidence entry {key!r} invalid fold/config"
++                    ) from error
++                if fold not in source_folds:
++                    raise DirectOOFError(
++                        "tuning_fit_identity_mismatch",
++                        f"tuning prediction evidence fold {fold} not in "
++                        f"sourceFolds {source_folds}")
++                if str(key) != f"fold{fold}:{max_leaf}x{min_leaf}":
++                    raise DirectOOFError(
++                        "tuning_fit_identity_mismatch",
++                        f"tuning prediction evidence key {key!r} disagrees with "
++                        "fold/config")
++                expected_entries += 1
++                identity = entry.get("predictionArtifactIdentity")
++                minimal_legacy_keys = {
++                    "candidateId", "candidateVersion", "fold",
++                    "modelConfigSha256", "tuningQuantiles"}
++                identity_keys = set(identity) if isinstance(identity, dict) else set()
++                is_legacy = bool(
++                    not isinstance(identity, dict) or (
++                        not identity_keys & {
++                            "producerFitEvidenceVersion", "producerFit",
++                            "predictionContractVersion",
++                            "producerFitManifestSha256",
++                            "fitMaxInputAvailability", "trainingCutoff",
++                            "trainingCaseIdsSha256",
++                            "trainingOutcomeIdsSha256", "snapshotSha256"}
++                        and identity_keys.issubset(minimal_legacy_keys)))
++                if is_legacy:
++                    if require_authoritative:
++                        raise DirectOOFError(
++                            "non_authoritative_fit_evidence",
++                            f"tuning prediction set {key} lacks producing fit "
++                            "evidence")
++                    if selection.get("authoritativeTuningEvidence") or \
++                            prediction_evidence.get("allProducerFitsAuthoritative"):
++                        raise DirectOOFError(
++                            "tuning_fit_evidence_missing",
++                            f"tuning selection claims authoritative producer fit "
++                            f"evidence without proof for {key}")
++                    legacy_diagnostic = True
++                    authoritative_flags.append(False)
++                    continue
++                origins = sorted({
++                    replay.canonical_origin(item.get("origin"))
++                    for item in evidence
++                    if int(item.get("fold", -1) or -1) == fold
++                    and item.get("origin") not in (None, "")})
++                if not origins:
++                    raise DirectOOFError(
++                        "tuning_fit_evidence_missing",
++                        f"tuning prediction set {key} has no selecting source "
++                        f"label evidence for fold {fold}")
++                identity_config = (
++                    identity.get("modelConfig")
++                    if isinstance(identity, dict) else None)
++                selection_config = None
++                for config_item in selection.get("configs") or []:
++                    if not isinstance(config_item, dict):
++                        continue
++                    if int(config_item.get("maxLeafNodes", -1)) == max_leaf and \
++                            int(config_item.get("minSamplesLeaf", -1)) == min_leaf:
++                        selection_config = config_item.get("modelConfig")
++                        break
++                if selection_config is None and isinstance(
++                        selection.get("selectedModelConfig"), dict) and \
++                        int(selection.get("selectedConfig", {}).get(
++                            "maxLeafNodes", -1)) == max_leaf and \
++                        int(selection.get("selectedConfig", {}).get(
++                            "minSamplesLeaf", -1)) == min_leaf:
++                    selection_config = selection.get("selectedModelConfig")
++                expected_config = (selection_config
++                                   if isinstance(selection_config, dict)
++                                   else identity_config)
++                if isinstance(identity, dict) and \
++                        identity.get("configKey") not in (None, "") and \
++                        [int(v) for v in identity.get("configKey")] != [
++                            int(max_leaf), int(min_leaf)]:
++                    raise ValueError(
++                        "configKey disagrees with fold/config prediction evidence")
++                try:
++                    summary = md.validate_producing_fit_identity(
++                        identity,
++                        context=f"tuning selection consumer {key}",
++                        expected_identity_sha=entry.get("fitIdentitySha256"),
++                        expected_fold=fold,
++                        expected_config=expected_config,
++                        expected_tuning_quantiles=selection_quantiles,
++                        expected_scoring_version=(
++                            selection.get("scoringVersion")
++                            or prediction_evidence.get("scoringVersion")),
++                        expected_scoring_weights=weights,
++                        expected_prediction_digest=entry.get(
++                            "predictionsContentSha256"),
++                        expected_prediction_set_id=entry.get("predictionSetId"),
++                        prediction_origins=origins,
++                        selecting_origin=earliest_origin,
++                        selecting_cutoff=cutoff,
++                        require_authoritative=bool(require_authoritative))
++                    expected_set_id = (
++                        f"tuningpred:{fold}:{max_leaf}x{min_leaf}:"
++                        f"{str(entry.get('predictionsContentSha256'))[:16]}")
++                    if str(entry.get("predictionSetId")) != expected_set_id:
++                        raise ValueError(
++                            "predictionSetId disagrees with fold/config/prediction "
++                            "digest")
++                    if entry.get("producerFitId") not in (
++                            None, "", summary.get("producerFitId")):
++                        raise ValueError("producerFitId disagrees with identity")
++                    if entry.get("fitManifestSha256") not in (
++                            None, "", summary.get("producerFitManifestSha256")):
++                        raise ValueError(
++                            "fitManifestSha256 disagrees with identity")
++                    if entry.get("producerFitAuthoritative") is not None and \
++                            bool(entry.get("producerFitAuthoritative")) != \
++                            bool(summary.get("producerFitAuthoritative")):
++                        raise ValueError(
++                            "producerFitAuthoritative disagrees with identity")
++                except ValueError as error:
++                    message = str(error)
++                    lowered = message.casefold()
++                    if "leakage" in lowered or "not strictly before" in lowered:
++                        code = "tuning_fit_cutoff_leakage"
++                    elif "non-authoritative" in lowered:
++                        code = "non_authoritative_fit_evidence"
++                    elif "hash mismatch" in lowered:
++                        code = "tuning_fit_identity_hash_mismatch"
++                    elif "missing" in lowered:
++                        code = "tuning_fit_evidence_missing"
++                    else:
++                        code = "tuning_fit_identity_mismatch"
++                    raise DirectOOFError(
++                        code, f"tuning prediction set {key}: {message}") from error
++                validated_prediction_sets += 1
++                authoritative_flags.append(bool(
++                    summary.get("producerFitAuthoritative")))
++            if require_authoritative and (validated_prediction_sets !=
++                                          expected_entries or not all(
++                                              authoritative_flags)):
++                raise DirectOOFError(
++                    "non_authoritative_fit_evidence",
++                    "tuning predictions are not all backed by authoritative "
++                    "producing fit evidence")
++            all_prediction_sets_authoritative = bool(
++                expected_entries and validated_prediction_sets == expected_entries
++                and all(authoritative_flags))
++            if selection.get("authoritativeTuningEvidence") and not \
++                    all_prediction_sets_authoritative:
++                raise DirectOOFError(
++                    "tuning_fit_evidence_missing",
++                    "tuning selection claims authoritative evidence without "
++                    "validated authoritative producing fit identities")
++    if selection.get("authoritativeTuningEvidence") and legacy_diagnostic:
++        raise DirectOOFError(
++            "tuning_fit_evidence_missing",
++            "tuning selection mixes authoritative claim with legacy diagnostic "
++            "producing fits")
+     # Exact source outcomes disjoint from evaluated block outcomes.
+     block_outcomes = {str(item) for item in (evaluated_outcome_ids or [])}
+     block_outcomes |= {str(item["case"]["outcomeId"])
+@@ -5005,7 +5872,7 @@
+ 
+ def _resolve_fit_membership_for_case(row_index, arrays, fit_block_meta,
+                                      tuning_selections, calibration_maps,
+-                                     require_authoritative):
++                                     require_authoritative, weights=None):
+     fit_index = int(arrays["fitBlockIndex"][row_index])
+     if fit_index < 0 or fit_index >= len(fit_block_meta):
+         raise DirectOOFError("invalid_fit_block_index",
+@@ -5106,7 +5973,7 @@
+     _validate_tuning_selection_membership(
+         tuning_selection_map, block,
+         require_authoritative=bool(require_authoritative),
+-        evaluated_outcome_ids=[oid])
++        evaluated_outcome_ids=[oid], weights=weights)
+     # Calibration fold leakage is checked with its dedicated error code before
+     # full calibration evidence validation.
+     cal_index_pre = int(arrays["calibrationMapIndex"][row_index])
+@@ -5268,7 +6135,7 @@
+                 f"{expected_seed}")
+         row_membership = _resolve_fit_membership_for_case(
+             i, arrays, fit_block_meta, tuning_selections, calibration_maps,
+-            require_authoritative)
++            require_authoritative, weights=weights)
+         raw_code = int(arrays["rawPredictionStatusCode"][i])
+         cal_code = int(arrays["calibratedPredictionStatusCode"][i])
+         if raw_code not in (1, 2, 3, 4) or cal_code not in (1, 2, 3, 4):
+--- /dev/null
++++ b/fantasy_projections/test_d19_producing_fit_evidence.py
+@@ -0,0 +1,1267 @@
++"""D19 direct tuning/calibration producing-fit evidence tests.
++
++All fixtures here are synthetic contract-only structures (no real evidence,
++no network, no candidate activation).  They cover the Oct 9 prediction with a
++Nov 5 producing-fit cutoff and a Nov 1 selecting origin, selector and strict
++consumer rejection, changed identities with unchanged vectors, genuine
++earlier fits, later label revisions, confirmation boundary cases, reused
++outcomes, quantile order/weights/alternate scoring identity and the retained
++exact prediction arrays without refitting evaluated outcomes.
++"""
++from __future__ import annotations
++
++import copy
++import json
++import tempfile
++import unittest
++from collections import defaultdict
++from pathlib import Path
++from unittest import mock
++
++import numpy as np
++
++from . import ml_direct as md
++from . import ml_direct_oof as oof
++from . import ml_features as mf
++from . import ml_replay as mr
++from . import model
++from . import replay_origin as replay
++from .test_ml_direct_label_cutoffs import (
++    FIXED_TS,
++    TUNING_Q,
++    WEIGHTS,
++    SCORING_VERSION,
++    _block,
++    _outcome_score,
++    _prediction_record,
++    _row,
++    _store,
++    _strict_calibration_record,
++    _tuning_record,
++)
++from .test_ml_direct_oof import (
++    FIXED_EXECUTION_TS,
++    build_synthetic_fixture,
++)
++
++GRID = ((2, 1), (3, 1))
++TUNING_GAME = "0022600101"
++TUNING_PLAYER = "92101"
++TUNING_DAY = "2026-10-10"
++TUNING_ORIGIN = "2026-10-09T12:00:00+00:00"
++LABEL_AVAILABLE = "2026-10-11T12:00:00+00:00"
++CAL_ROW_CUTOFF = "2026-11-01T11:59:59.999999+00:00"
++
++
++def _manifest(*, cutoff="2026-10-01T12:00:00+00:00",
++              available_at="2026-09-30T12:00:00+00:00",
++              authoritative=True,
++              training_ids=("2026-09-20|synthetic-game|synthetic-player",),
++              execution_timestamp=FIXED_TS, extra=None):
++    inputs = []
++    if available_at is not None:
++        inputs.append({
++            "source": "syntheticAppearances",
++            "revisionId": "synthetic-rev-1",
++            "availableAt": available_at,
++            "evidenceQuality": (
++                "recorded_observation" if authoritative else "unknown"),
++        })
++    else:
++        inputs.append({
++            "source": "syntheticAppearances",
++            "revisionId": "synthetic-rev-1",
++            "evidenceQuality": "unknown",
++        })
++    manifest_extra = {"directOOFBlock": "fold_1_probe",
++                      "producerRole": "tuning_prediction_fold_model"}
++    if extra:
++        manifest_extra.update(extra)
++    return replay.make_fit_manifest(
++        fit_information_cutoff=cutoff,
++        training_outcome_ids=list(training_ids),
++        training_outcome_date_range={"from": "2026-09-01", "to": "2026-09-30"},
++        model_version=md.CANDIDATE_VERSION,
++        preprocessing_version=oof.DEFAULT_PREPROCESSING_VERSION,
++        feature_version=mf.FEATURE_VERSION,
++        fit_type="retrospective_reconstruction",
++        retrospective=True,
++        execution_timestamp=execution_timestamp,
++        inputs=inputs,
++        extra=manifest_extra)
++
++
++def _membership(manifest, *, case_ids=("synthetic-case-1",)):
++    ids = sorted(str(item) for item in manifest["trainingOutcomeIds"])
++    return {
++        "trainingCaseIdsSha256": replay.canonical_sha256(list(case_ids)),
++        "trainingCaseCount": len(case_ids),
++        "snapshotSha256": replay.canonical_sha256({"synthetic": "snapshot"}),
++        "snapshotOutcomeIdsSha256": replay.canonical_sha256(ids),
++        "snapshotOutcomeCount": len(ids),
++    }
++
++
++def _config_for(key):
++    configs = oof._tuning_config_list({"max_iter": 1}, (key,))
++    return configs[0]
++
++
++def _identity(manifest, records, predictions_hash, prediction_set_id, *,
++              config, fold=1, block_id="fold_1_probe",
++              tuning_quantiles=TUNING_Q,
++              contract="d19-direct-tuning-prediction-1",
++              weights=WEIGHTS, scoring_version=SCORING_VERSION,
++              evidence_kind="synthetic_fixture", membership=None,
++              model_state_sha256=None):
++    return oof._build_producing_fit_identity(
++        manifest, model_config=config, weights=weights,
++        scoring_version=scoring_version, evidence_kind=evidence_kind,
++        fold=fold, block_id=block_id, prediction_records=records,
++        predictions_content_sha256=predictions_hash,
++        prediction_set_id=prediction_set_id,
++        prediction_contract_version=contract,
++        tuning_quantiles=tuning_quantiles,
++        training_membership=(
++            _membership(manifest) if membership is None else membership),
++        model_state_sha256=model_state_sha256,
++        native_artifact="in_process_tuning_fold_model_not_saved_artifact")
++
++
++def _build_cache(records, predictions_by_config, *, manifests=None,
++                 grid=GRID, tuning_quantiles=TUNING_Q,
++                 weights=WEIGHTS, scoring_version=SCORING_VERSION,
++                 evidence_kind="synthetic_fixture"):
++    """Build a D19-shaped tuning cache for the records grouped by fold."""
++    configs = oof._tuning_config_list({"max_iter": 1}, grid)
++    by_fold = defaultdict(list)
++    for record in records:
++        by_fold[int(record["fold"])].append(record)
++    cache = {}
++    for fold, fold_records in sorted(by_fold.items()):
++        if manifests is not None and fold in manifests:
++            manifest = manifests[fold]
++        else:
++            manifest = _manifest()
++        membership = _membership(manifest)
++        entries = {}
++        for config in configs:
++            key = (int(config["max_leaf_nodes"]),
++                   int(config["min_samples_leaf"]))
++            source = predictions_by_config[f"{key[0]}x{key[1]}"]
++            quantile_predictions = {}
++            for quantile in tuning_quantiles:
++                raw_values = list(source[str(float(quantile))])
++                if len(raw_values) < len(fold_records):
++                    raw_values = raw_values * len(fold_records)
++                quantile_predictions[str(float(quantile))] = np.asarray(
++                    raw_values[:len(fold_records)], dtype=np.float64)
++            content_hash = oof._tuning_predictions_hash(
++                fold_records, quantile_predictions, tuning_quantiles)
++            prediction_set_id = (
++                f"tuningpred:{fold}:{key[0]}x{key[1]}:{content_hash[:16]}")
++            block_id = f"fold_{fold}_probe"
++            identity = _identity(
++                manifest, fold_records, content_hash, prediction_set_id,
++                config=config, fold=fold, block_id=block_id,
++                tuning_quantiles=tuning_quantiles, weights=weights,
++                scoring_version=scoring_version,
++                evidence_kind=evidence_kind, membership=membership)
++            entries[key] = {
++                "config": copy.deepcopy(config),
++                "predictions": quantile_predictions,
++                "predictionsContentSha256": content_hash,
++                "predictionSetId": prediction_set_id,
++                "fitIdentitySha256": replay.canonical_sha256(identity),
++                "predictionArtifactIdentity": identity,
++            }
++        cache[fold] = {
++            "fold": fold,
++            "blockId": f"fold_{fold}_probe",
++            "configs": entries,
++            "configList": copy.deepcopy(configs),
++            "predictionRecords": fold_records,
++            "predictionCounts": {
++                "predictionEligibleCases": len(fold_records)},
++            "validationCounts": {
++                "predictionEligibleCases": len(fold_records)},
++            "trainingReady": True,
++            "trainingCaseIdsSha256": membership["trainingCaseIdsSha256"],
++            "snapshotSha256": membership["snapshotSha256"],
++            "eligibleTrainingOutcomeIdsSha256": replay.canonical_sha256(
++                sorted(str(item) for item in manifest["trainingOutcomeIds"])),
++            "snapshotOutcomeIdsSha256": membership[
++                "snapshotOutcomeIdsSha256"],
++            "snapshotOutcomeCount": membership["snapshotOutcomeCount"],
++            "scoringVersion": scoring_version,
++            "featureVersion": mf.FEATURE_VERSION,
++        }
++    return cache
++
++
++def _select(block, cache, store, *, earlier_folds=None, weights=WEIGHTS,
++            grid=GRID, tuning_quantiles=TUNING_Q,
++            evidence_kind="synthetic_fixture", completion_check=None):
++    if earlier_folds is None:
++        earlier_folds = [int(fold) for fold in sorted(cache)]
++    return oof._select_tuning_for_block(
++        block, earlier_folds, cache, tuning_quantiles, {"max_iter": 1}, grid,
++        revision_store=store, weights=weights,
++        completion_check=completion_check, evidence_kind=evidence_kind,
++        execution_timestamp=FIXED_TS)
++
++
++def _rehash_identity(identity, *, producer_fit_sha=True, identity_sha=True):
++    identity = copy.deepcopy(identity)
++    if producer_fit_sha:
++        identity["producerFitSha256"] = replay.canonical_sha256(
++            identity["producerFit"])
++        identity["producerFitId"] = (
++            f"direct-producing-fit:{identity['producerFitSha256'][:16]}")
++        identity["fitId"] = identity["producerFitId"]
++    new_sha = replay.canonical_sha256(identity)
++    if identity_sha:
++        return identity, new_sha
++    return identity, replay.canonical_sha256(identity)
++
++
++def _base_tuning_setup(*, points=20, row_kwargs=None):
++    row_kwargs = dict(row_kwargs or {})
++    row = _row(TUNING_PLAYER, TUNING_DAY, TUNING_GAME, points=points,
++               known_from=row_kwargs.pop("known_from", LABEL_AVAILABLE),
++               **row_kwargs)
++    store = _store([row])
++    actual = _outcome_score(row)
++    record = _tuning_record(day=TUNING_DAY, origin=TUNING_ORIGIN,
++                            game=TUNING_GAME, player=TUNING_PLAYER, fold=1)
++    predictions = {
++        "2x1": {str(float(q)): [actual] for q in TUNING_Q},
++        "3x1": {str(float(q)): [actual + 6.0] for q in TUNING_Q},
++    }
++    block = _block(block_id="probe", fold=2,
++                   origin="2026-11-01T12:00:00+00:00")
++    return row, store, actual, record, predictions, block
++
++
++class D19ProducingFitEvidenceTest(unittest.TestCase):
++    def test_oct9_prediction_with_nov5_fit_and_nov1_selection_rejected(self):
++        row, store, actual, record, predictions, block = \
++            _base_tuning_setup()
++        valid_manifest = _manifest()
++        valid_cache = _build_cache(
++            [record], predictions, manifests={1: valid_manifest})
++        selected, selection = _select(block, valid_cache, store)
++        self.assertEqual(selection["selectionMode"],
++                         "earlier_folds_pinball")
++        self.assertEqual(selected["max_leaf_nodes"], 2)
++        self.assertTrue(oof._validate_tuning_selection_membership(
++            selection, block, evaluated_outcome_ids=[]))
++
++        # Same prediction vectors/hash but Nov 5 producing-fit cutoff: the
++        # prediction origin (Oct 9) and selecting origin (Nov 1) are both
++        # earlier than the producing fit.
++        leaky_manifest = _manifest(
++            cutoff="2026-11-05T12:00:00+00:00",
++            available_at="2026-11-04T12:00:00+00:00")
++        leaky_cache = _build_cache(
++            [record], predictions, manifests={1: leaky_manifest})
++        valid_identity = valid_cache[1]["configs"][(2, 1)][
++            "predictionArtifactIdentity"]
++        leaky_identity = leaky_cache[1]["configs"][(2, 1)][
++            "predictionArtifactIdentity"]
++        self.assertNotEqual(
++            valid_identity["producerFitManifestSha256"],
++            leaky_identity["producerFitManifestSha256"])
++        self.assertEqual(
++            valid_identity["predictionsContentSha256"],
++            leaky_identity["predictionsContentSha256"])
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, leaky_cache, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_cutoff_leakage")
++
++        # Strict consumer fed the same vectors with the leaky producing fit.
++        tampered = copy.deepcopy(selection)
++        pred_evidence = tampered["predictionEvidence"]
++        for key, entry in pred_evidence["configPredictions"].items():
++            entry["predictionArtifactIdentity"] = copy.deepcopy(leaky_identity)
++            entry["fitIdentitySha256"] = replay.canonical_sha256(
++                leaky_identity)
++        tampered["predictionEvidenceSha256"] = replay.canonical_sha256(
++            pred_evidence)
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._validate_tuning_selection_membership(
++                tampered, block, require_authoritative=False,
++                evaluated_outcome_ids=[])
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_cutoff_leakage")
++
++        # Earlier-quantile calibration: same leaky producing fit is rejected
++        # by the strict record validator instead of becoming authoritative.
++        pred = _prediction_record(
++            day=TUNING_DAY, origin=TUNING_ORIGIN, game=TUNING_GAME,
++            player=TUNING_PLAYER, fold=1)
++        strict = _strict_calibration_record(
++            pred, store=store, cutoff=CAL_ROW_CUTOFF,
++            scoring_weights=WEIGHTS)
++        valid_block = md.fit_pit_calibration(
++            [strict], information_cutoff=CAL_ROW_CUTOFF,
++            fit_metadata={"evidenceKind": "real",
++                          "scoringVersion": SCORING_VERSION,
++                          "executionTimestamp": FIXED_TS})
++        self.assertTrue(valid_block["authoritativeFitEligible"])
++        self.assertFalse(valid_block["diagnosticOnly"])
++        leaky_cal_identity = _identity(
++            leaky_manifest, [strict], strict["predictionSetSha256"],
++            strict["predictionSetId"],
++            config=md.normalize_model_config({"max_iter": 1}),
++            fold=1, block_id="fold_1_probe", tuning_quantiles=None)
++        leaky_record = dict(strict)
++        leaky_record["rawFitManifestSha256"] = leaky_cal_identity[
++            "producerFitManifestSha256"]
++        leaky_record["sourceFitManifestSha256"] = leaky_cal_identity[
++            "producerFitManifestSha256"]
++        leaky_record["predictionArtifactIdentity"] = leaky_cal_identity
++        leaky_record["predictionArtifactIdentitySha256"] = (
++            replay.canonical_sha256(leaky_cal_identity))
++        with self.assertRaises(ValueError) as context:
++            md.fit_pit_calibration(
++                [leaky_record], information_cutoff=CAL_ROW_CUTOFF,
++                fit_metadata={"evidenceKind": "real",
++                              "scoringVersion": SCORING_VERSION,
++                              "executionTimestamp": FIXED_TS})
++        self.assertIn("leakage", str(context.exception))
++
++    def test_calibration_block_validates_producer_identity_and_rejects_tampering(self):
++        row, store, actual, record, predictions, block = \
++            _base_tuning_setup()
++        pred = _prediction_record(
++            day=TUNING_DAY, origin=TUNING_ORIGIN, game=TUNING_GAME,
++            player=TUNING_PLAYER, fold=1)
++        strict = _strict_calibration_record(
++            pred, store=store, cutoff=CAL_ROW_CUTOFF, scoring_weights=WEIGHTS)
++        valid_block = md.fit_pit_calibration(
++            [strict], information_cutoff=CAL_ROW_CUTOFF,
++            fit_metadata={"evidenceKind": "real",
++                          "scoringVersion": SCORING_VERSION,
++                          "executionTimestamp": FIXED_TS})
++        self.assertTrue(valid_block["authoritativeFitEligible"])
++        self.assertFalse(valid_block["diagnosticOnly"])
++        self.assertEqual(valid_block["producingFitEvidenceEntryCount"], 1)
++        self.assertEqual(
++            valid_block["legacyMissingProducingFitEvidenceCount"], 0)
++        self.assertTrue(valid_block["allProducingFitsAuthoritative"])
++        self.assertFalse(valid_block["labelEvidence"][
++            "legacyDiagnosticProducingFitEvidence"])
++        revision = valid_block["labelEvidence"]["labelRevisions"][0]
++        self.assertEqual(revision["producerFitEvidenceStatus"], "validated")
++        self.assertIs(revision["producerFitAuthoritative"], True)
++        self.assertIsInstance(
++            revision["predictionArtifactIdentity"], dict)
++        self.assertEqual(
++            revision["predictionArtifactIdentitySha256"],
++            replay.canonical_sha256(
++                revision["predictionArtifactIdentity"]))
++        validated = md._validate_calibration_block(
++            valid_block, require_authoritative=True)
++        self.assertEqual(validated["calibrationArtifactSha256"],
++                         valid_block["calibrationArtifactSha256"])
++
++        # Tampering a flattened producing-fit field with recomputed block
++        # hashes still fails chronology validation.
++        tampered = copy.deepcopy(valid_block)
++        tampered_revisions = tampered["labelEvidence"]["labelRevisions"]
++        tampered_revisions[0]["producingFitInformationCutoff"] = (
++            "2026-11-05T12:00:00+00:00")
++        evidence_sha = md.calibration_label_evidence_sha256(
++            tampered_revisions)
++        tampered["labelEvidenceSha256"] = evidence_sha
++        tampered["labelEvidence"]["labelRevisionsSha256"] = evidence_sha
++        tampered["calibrationArtifactSha256"] = md._calibration_artifact_hash(
++            tampered)
++        with self.assertRaises(ValueError) as context:
++            md._validate_calibration_block(tampered)
++        self.assertIn("leakage", str(context.exception))
++
++        # Identity hash mismatch is rejected even before chronology.
++        hash_tampered = copy.deepcopy(valid_block)
++        hash_tampered["labelEvidence"]["labelRevisions"][0][
++            "predictionArtifactIdentity"]["producerFit"][
++            "executionTimestamp"] = "2026-10-02T12:00:00+00:00"
++        hash_tampered["calibrationArtifactSha256"] = (
++            md._calibration_artifact_hash(hash_tampered))
++        with self.assertRaises(ValueError):
++            md._validate_calibration_block(hash_tampered)
++
++        # Non-authoritative producing fit cannot become authoritative merely
++        # by flipping the block claim.
++        nonauth_manifest = _manifest(authoritative=False)
++        nonauth_identity = _identity(
++            nonauth_manifest, [strict], strict["predictionSetSha256"],
++            strict["predictionSetId"],
++            config=md.normalize_model_config({"max_iter": 1}),
++            fold=1, block_id="fold_1_probe", tuning_quantiles=None)
++        nonauth_record = dict(strict)
++        nonauth_record["rawFitManifestSha256"] = nonauth_identity[
++            "producerFitManifestSha256"]
++        nonauth_record["sourceFitManifestSha256"] = nonauth_identity[
++            "producerFitManifestSha256"]
++        nonauth_record["predictionArtifactIdentity"] = nonauth_identity
++        nonauth_record["predictionArtifactIdentitySha256"] = (
++            replay.canonical_sha256(nonauth_identity))
++        nonauth_block = md.fit_pit_calibration(
++            [nonauth_record], information_cutoff=CAL_ROW_CUTOFF,
++            fit_metadata={"evidenceKind": "real",
++                          "scoringVersion": SCORING_VERSION,
++                          "executionTimestamp": FIXED_TS})
++        self.assertFalse(nonauth_block["authoritativeFitEligible"])
++        self.assertTrue(nonauth_block["diagnosticOnly"])
++        self.assertFalse(nonauth_block["allProducingFitsAuthoritative"])
++        md._validate_calibration_block(nonauth_block)
++        claim_tampered = copy.deepcopy(nonauth_block)
++        claim_tampered["authoritativeFitEligible"] = True
++        claim_tampered["diagnosticOnly"] = False
++        claim_tampered["calibrationArtifactSha256"] = (
++            md._calibration_artifact_hash(claim_tampered))
++        with self.assertRaises(ValueError) as context:
++            md._validate_calibration_block(claim_tampered)
++        self.assertIn("authoritative", str(context.exception))
++
++        # Legacy strict record with no producing-fit identity is labeled
++        # diagnostic and cannot be flipped to authoritative.
++        legacy_record = dict(strict)
++        for field in (
++                "predictionArtifactIdentity",
++                "predictionArtifactIdentitySha256",
++                "producerFitEvidenceVersion", "producerFitId",
++                "producerFitSha256", "producerFitManifestSha256",
++                "producerFitAuthoritative", "producerFitEvidenceStatus",
++                "producingFitInformationCutoff",
++                "producingFitMaxInputAvailability"):
++            legacy_record.pop(field, None)
++        legacy_block = md.fit_pit_calibration(
++            [legacy_record], information_cutoff=CAL_ROW_CUTOFF,
++            fit_metadata={"evidenceKind": "real",
++                          "scoringVersion": SCORING_VERSION,
++                          "executionTimestamp": FIXED_TS})
++        self.assertFalse(legacy_block["authoritativeFitEligible"])
++        self.assertTrue(legacy_block["diagnosticOnly"])
++        self.assertEqual(
++            legacy_block["legacyMissingProducingFitEvidenceCount"], 1)
++        self.assertFalse(legacy_block["allProducingFitsAuthoritative"])
++        legacy_tampered = copy.deepcopy(legacy_block)
++        legacy_tampered["authoritativeFitEligible"] = True
++        legacy_tampered["diagnosticOnly"] = False
++        legacy_tampered["calibrationArtifactSha256"] = (
++            md._calibration_artifact_hash(legacy_tampered))
++        with self.assertRaises(ValueError) as context:
++            md._validate_calibration_block(legacy_tampered)
++        self.assertIn("authoritative", str(context.exception))
++        with self.assertRaises(ValueError) as context:
++            md.fit_pit_calibration(
++                [legacy_record], information_cutoff=CAL_ROW_CUTOFF,
++                fit_metadata={"evidenceKind": "real",
++                              "scoringVersion": SCORING_VERSION,
++                              "executionTimestamp": FIXED_TS,
++                              "requireProducingFitEvidence": True})
++        self.assertIn("missing producing fit evidence", str(context.exception))
++
++    def test_changed_fit_identity_with_unchanged_vectors_rejected(self):
++        row, store, actual, record, predictions, block = \
++            _base_tuning_setup()
++        cache = _build_cache([record], predictions)
++        with mock.patch.object(
++                md, "_fit_one_quantile",
++                side_effect=AssertionError("selector must not fit")):
++            selected, selection = _select(block, cache, store)
++        key = (2, 1)
++
++        # Stale hash after changing the producing fit identity while the
++        # cached prediction vectors are unchanged.
++        stale = copy.deepcopy(cache)
++        stale[1]["configs"][key][
++            "predictionArtifactIdentity"]["producerFit"][
++            "executionTimestamp"] = "2026-10-02T12:00:00+00:00"
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, stale, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_hash_mismatch")
++
++        # Rehashed identity whose training membership disagrees with the
++        # cached producing-fit snapshot.
++        membership_tampered = copy.deepcopy(cache)
++        identity = membership_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"]
++        other_sha = replay.canonical_sha256(["synthetic-other-outcome"])
++        identity["producerFit"]["trainingOutcomeIdsSha256"] = other_sha
++        identity["trainingOutcomeIdsSha256"] = other_sha
++        identity, identity_sha = _rehash_identity(identity)
++        membership_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"] = identity
++        membership_tampered[1]["configs"][key][
++            "fitIdentitySha256"] = identity_sha
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, membership_tampered, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_mismatch")
++        self.assertIn("training membership", str(context.exception))
++
++        # Rehashed identity carrying a different configuration than the
++        # cached config for the same fold/config key.
++        config_tampered = copy.deepcopy(cache)
++        identity = config_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"]
++        new_config = md.normalize_model_config(
++            {"max_iter": 1, "max_leaf_nodes": 9, "min_samples_leaf": 1})
++        identity["config"] = copy.deepcopy(new_config)
++        identity["modelConfig"] = copy.deepcopy(new_config)
++        identity["modelConfigSha256"] = replay.canonical_sha256(new_config)
++        identity["configKey"] = [9, 1]
++        identity["producerFit"]["modelConfigSha256"] = (
++            replay.canonical_sha256(new_config))
++        identity, identity_sha = _rehash_identity(identity)
++        config_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"] = identity
++        config_tampered[1]["configs"][key]["fitIdentitySha256"] = identity_sha
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, config_tampered, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_hash_mismatch")
++        self.assertIn("configuration", str(context.exception).lower())
++
++        # Strict consumer rejects the stale identity in a persisted selection.
++        tampered_selection = copy.deepcopy(selection)
++        pred_evidence = tampered_selection["predictionEvidence"]
++        pred_evidence["configPredictions"]["fold1:2x1"][
++            "predictionArtifactIdentity"]["producerFit"][
++            "executionTimestamp"] = "2026-10-02T12:00:00+00:00"
++        tampered_selection["predictionEvidenceSha256"] = (
++            replay.canonical_sha256(pred_evidence))
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._validate_tuning_selection_membership(
++                tampered_selection, block, require_authoritative=False,
++                evaluated_outcome_ids=[])
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_hash_mismatch")
++
++        # Missing producerFit proof is a malformed/missing identity error.
++        malformed = copy.deepcopy(cache)
++        identity = malformed[1]["configs"][key]["predictionArtifactIdentity"]
++        identity.pop("producerFit")
++        malformed[1]["configs"][key]["fitIdentitySha256"] = (
++            replay.canonical_sha256(identity))
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, malformed, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_evidence_missing")
++        direct_identity = copy.deepcopy(
++            cache[1]["configs"][key]["predictionArtifactIdentity"])
++        del direct_identity["producerFit"]["scoringVersion"]
++        direct_identity, direct_sha = _rehash_identity(direct_identity)
++        with self.assertRaises(ValueError) as context:
++            md.validate_producing_fit_identity(
++                direct_identity, context="test",
++                expected_identity_sha=direct_sha,
++                prediction_origins=[TUNING_ORIGIN])
++        self.assertIn("missing scoringVersion", str(context.exception))
++
++        # Changed cached vectors without updating their retained content hash.
++        vector_tampered = copy.deepcopy(cache)
++        vector_tampered[1]["configs"][key]["predictions"][
++            str(float(TUNING_Q[0]))][0] += 100.0
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, vector_tampered, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_prediction_hash_mismatch")
++
++    def test_genuine_earlier_fit_and_diagnostic_fallback_labels(self):
++        row, store, actual, record, predictions, block = \
++            _base_tuning_setup()
++        valid_cache = _build_cache([record], predictions)
++        selected, selection = _select(block, valid_cache, store)
++        self.assertEqual(selection["selectionMode"],
++                         "earlier_folds_pinball")
++        self.assertTrue(selection["fitEvidenceValidation"][
++            "allProducerFitsAuthoritative"])
++        self.assertEqual(selection["fitEvidenceValidation"]
++                         ["selectionFitEvidenceStatus"], "validated")
++        self.assertFalse(selection["legacyDiagnosticFitEvidence"])
++        self.assertIsNone(selection["diagnosticFallbackReason"])
++        self.assertTrue(selection["diagnosticOnly"])
++        self.assertTrue(selection["syntheticOnly"])
++        self.assertFalse(selection["authoritativeTuningEvidence"])
++        identity = valid_cache[1]["configs"][(2, 1)][
++            "predictionArtifactIdentity"]
++        summary = md.validate_producing_fit_identity(
++            identity, context="test authoritative",
++            expected_identity_sha=valid_cache[1]["configs"][(2, 1)][
++                "fitIdentitySha256"],
++            prediction_origins=[TUNING_ORIGIN],
++            selecting_origin=block["cohortEntries"][0]["case"]["origin"],
++            selecting_cutoff=CAL_ROW_CUTOFF, require_authoritative=True)
++        self.assertTrue(summary["valid"])
++        self.assertIs(summary["producerFitAuthoritative"], True)
++        self.assertEqual(summary["scoringWeightsSha256"],
++                         md.canonical_scoring_weights_sha256(WEIGHTS))
++
++        # Non-authoritative producing fit is a labeled diagnostic fallback,
++        # not silent authoritative tuning evidence.
++        nonauth_cache = _build_cache(
++            [record], predictions,
++            manifests={1: _manifest(authoritative=False)})
++        _, nonauth_selection = _select(
++            block, nonauth_cache, store, evidence_kind="real")
++        self.assertFalse(nonauth_selection["fitEvidenceValidation"][
++            "allProducerFitsAuthoritative"])
++        self.assertTrue(nonauth_selection["diagnosticOnly"])
++        self.assertFalse(nonauth_selection["syntheticOnly"])
++        self.assertFalse(nonauth_selection["notRealEvidence"])
++        self.assertEqual(nonauth_selection["diagnosticFallbackReason"],
++                         "non_authoritative_producing_fit_evidence")
++        self.assertFalse(nonauth_selection["authoritativeTuningEvidence"])
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._validate_tuning_selection_membership(
++                nonauth_selection, block, require_authoritative=True,
++                evaluated_outcome_ids=[])
++        self.assertEqual(context.exception.code,
++                         "non_authoritative_fit_evidence")
++        self.assertTrue(oof._validate_tuning_selection_membership(
++            nonauth_selection, block, require_authoritative=False,
++            evaluated_outcome_ids=[]))
++
++        # Legacy cache without producing-fit evidence: synthetic is labeled
++        # diagnostic fallback; real evidence is rejected.
++        legacy_cache = copy.deepcopy(valid_cache)
++        for key, entry in legacy_cache[1]["configs"].items():
++            legacy_identity = {
++                "candidateId": md.CANDIDATE_ID,
++                "candidateVersion": md.CANDIDATE_VERSION,
++                "fold": 1,
++                "modelConfigSha256": replay.canonical_sha256(entry["config"]),
++                "tuningQuantiles": [float(q) for q in TUNING_Q],
++            }
++            entry["predictionArtifactIdentity"] = legacy_identity
++            entry["fitIdentitySha256"] = replay.canonical_sha256(
++                legacy_identity)
++        _, legacy_selection = _select(block, legacy_cache, store)
++        self.assertTrue(legacy_selection["legacyDiagnosticFitEvidence"])
++        self.assertEqual(legacy_selection["diagnosticFallbackReason"],
++                         "legacy_diagnostic_missing_producing_fit_evidence")
++        self.assertEqual(legacy_selection["fitEvidenceValidation"]
++                         ["selectionFitEvidenceStatus"],
++                         "legacy_diagnostic_missing_producing_fit_evidence")
++        self.assertTrue(legacy_selection["diagnosticOnly"])
++        self.assertFalse(legacy_selection["authoritativeTuningEvidence"])
++        self.assertTrue(oof._validate_tuning_selection_membership(
++            legacy_selection, block, require_authoritative=False,
++            evaluated_outcome_ids=[]))
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._validate_tuning_selection_membership(
++                legacy_selection, block, require_authoritative=True,
++                evaluated_outcome_ids=[])
++        self.assertEqual(context.exception.code,
++                         "non_authoritative_fit_evidence")
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, legacy_cache, store, evidence_kind="real")
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_evidence_missing")
++
++    def test_quantile_order_weights_alternate_score_and_retained_arrays(self):
++        row, store, actual, record, predictions, block = \
++            _base_tuning_setup()
++        cache = _build_cache([record], predictions)
++        snapshot = {
++            key: {
++                label: np.asarray(values, dtype=np.float64).copy()
++                for label, values in entry["predictions"].items()
++            }
++            for key, entry in cache[1]["configs"].items()
++        }
++        with mock.patch.object(
++                md, "_fit_one_quantile",
++                side_effect=AssertionError("no new fit during selection")):
++            selected, selection = _select(block, cache, store)
++        # Retained exact prediction arrays were neither mutated nor refitted.
++        for key, entry in cache[1]["configs"].items():
++            for label, original in snapshot[key].items():
++                np.testing.assert_array_equal(
++                    entry["predictions"][label], original)
++            self.assertEqual(
++                entry["predictionsContentSha256"],
++                oof._tuning_predictions_hash(
++                    cache[1]["predictionRecords"], entry["predictions"],
++                    TUNING_Q))
++        pred_evidence = selection["predictionEvidence"]
++        self.assertEqual(
++            selection["scoringWeightsSha256"],
++            md.canonical_scoring_weights_sha256(WEIGHTS))
++        self.assertEqual(
++            pred_evidence["tuningQuantiles"], [float(q) for q in TUNING_Q])
++        for name, entry in pred_evidence["configPredictions"].items():
++            fold = entry["fold"]
++            max_leaf = entry["maxLeafNodes"]
++            min_leaf = entry["minSamplesLeaf"]
++            self.assertEqual(name, f"fold{fold}:{max_leaf}x{min_leaf}")
++            identity = entry["predictionArtifactIdentity"]
++            self.assertEqual(
++                identity["tuningQuantiles"], [float(q) for q in TUNING_Q])
++            self.assertEqual(
++                identity["quantileLabels"],
++                [str(float(q)) for q in TUNING_Q])
++            self.assertEqual(
++                entry["predictionSetId"],
++                f"tuningpred:{fold}:{max_leaf}x{min_leaf}:"
++                f"{entry['predictionsContentSha256'][:16]}")
++            self.assertEqual(
++                identity["scoringWeightsSha256"],
++                md.canonical_scoring_weights_sha256(WEIGHTS))
++            self.assertEqual(entry["fitEvidenceStatus"], "validated")
++
++        # Reordered quantile list in the producing-fit identity is rejected.
++        key = (2, 1)
++        order_tampered = copy.deepcopy(cache)
++        identity = order_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"]
++        identity["tuningQuantiles"] = list(
++            reversed(identity["tuningQuantiles"]))
++        identity, identity_sha = _rehash_identity(identity)
++        order_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"] = identity
++        order_tampered[1]["configs"][key]["fitIdentitySha256"] = identity_sha
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, order_tampered, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_mismatch")
++        self.assertIn("tuningQuantiles", str(context.exception))
++
++        # Quantile label order must match the numeric quantile order.
++        label_tampered = copy.deepcopy(cache)
++        identity = label_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"]
++        identity["quantileLabels"] = list(
++            reversed(identity["quantileLabels"]))
++        identity, identity_sha = _rehash_identity(identity)
++        label_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"] = identity
++        label_tampered[1]["configs"][key]["fitIdentitySha256"] = identity_sha
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, label_tampered, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_mismatch")
++        self.assertIn("quantileLabels", str(context.exception))
++
++        # Evaluation weight change in the cached prediction record.
++        weight_tampered = copy.deepcopy(cache)
++        weight_tampered[1]["predictionRecords"][0]["weight"] = 2.5
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, weight_tampered, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_mismatch")
++        self.assertIn("predictionRecordsSha256",
++                      str(context.exception))
++
++        # Alternate scoring identity must match the selector's exact weights.
++        alt_weights = dict(WEIGHTS)
++        alt_weights["pts"] = float(alt_weights["pts"]) + 1.0
++        alt_sha = md.canonical_scoring_weights_sha256(alt_weights)
++        score_tampered = copy.deepcopy(cache)
++        identity = score_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"]
++        identity["producerFit"]["scoringWeightsSha256"] = alt_sha
++        identity["scoringWeightsSha256"] = alt_sha
++        identity, identity_sha = _rehash_identity(identity)
++        score_tampered[1]["configs"][key][
++            "predictionArtifactIdentity"] = identity
++        score_tampered[1]["configs"][key]["fitIdentitySha256"] = identity_sha
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, score_tampered, store)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_mismatch")
++        self.assertIn("alternate scoring identity",
++                      str(context.exception))
++
++    def test_changed_later_label_revision_and_reused_outcome(self):
++        earlier = _row(TUNING_PLAYER, TUNING_DAY, TUNING_GAME, points=20,
++                       known_from=LABEL_AVAILABLE,
++                       known_until="2026-11-10T10:00:00+00:00",
++                       current=False)
++        actual_earlier = _outcome_score(earlier)
++        later = _row(TUNING_PLAYER, TUNING_DAY, TUNING_GAME, points=40,
++                     known_from="2026-11-10T10:00:00+00:00", current=True)
++        store = _store([earlier, later])
++        record = _tuning_record(day=TUNING_DAY, origin=TUNING_ORIGIN,
++                                game=TUNING_GAME, player=TUNING_PLAYER, fold=1)
++        predictions = {
++            "2x1": {str(float(q)): [actual_earlier] for q in TUNING_Q},
++            "3x1": {str(float(q)): [actual_earlier + 6.0] for q in TUNING_Q},
++        }
++        block = _block(block_id="probe", fold=2,
++                       origin="2026-11-01T12:00:00+00:00")
++        cache = _build_cache([record], predictions)
++        selected, selection = _select(block, cache, store)
++        self.assertEqual(selected["max_leaf_nodes"], 2)
++        evidence = selection["sourceLabelEvidence"]
++        self.assertEqual(len(evidence), 1)
++        self.assertAlmostEqual(evidence[0]["labelValue"], actual_earlier)
++        self.assertTrue(evidence[0]["laterCorrectionExcluded"])
++        self.assertTrue(evidence[0]["preservesEarlierRevision"])
++        self.assertEqual(
++            selection["sourceLabelEvidenceSha256"],
++            replay.canonical_sha256(evidence))
++
++        # A changed later label revision never alters the earlier selection.
++        later_changed = _row(
++            TUNING_PLAYER, TUNING_DAY, TUNING_GAME, points=5,
++            known_from="2026-11-12T10:00:00+00:00", current=True)
++        store_changed = _store([earlier, later_changed])
++        selected_changed, selection_changed = _select(
++            block, cache, store_changed)
++        self.assertEqual(selected_changed, selected)
++        self.assertEqual(selection_changed["predictionEvidenceSha256"],
++                         selection["predictionEvidenceSha256"])
++        self.assertEqual(
++            selection_changed["sourceLabelEvidence"][0]["labelValue"],
++            actual_earlier)
++        self.assertEqual(
++            selection_changed["sourceLabelEvidence"][0]["labelRevisionId"],
++            selection["sourceLabelEvidence"][0]["labelRevisionId"])
++
++        # An earlier label only available after the selection cutoff is
++        # excluded and the predeclared default is retained.
++        late_only = _row(
++            TUNING_PLAYER, TUNING_DAY, TUNING_GAME, points=20,
++            known_from="2026-11-05T10:00:00+00:00", current=True)
++        store_late = _store([late_only])
++        selected_late, selection_late = _select(block, cache, store_late)
++        self.assertEqual(
++            selection_late["selectionMode"],
++            "predeclared_default_no_earlier_tuning_records")
++        self.assertEqual(selection_late["sourceFolds"], [])
++        self.assertEqual(selection_late["sourceCaseCount"], 0)
++        self.assertEqual(selection_late["sourceLabelEvidence"], [])
++        self.assertIn("label_known_after_information_cutoff",
++                      selection_late["excludedLabelCounts"])
++
++        # A reused source outcome overlapping block validation is rejected.
++        block_overlap = copy.deepcopy(block)
++        block_overlap["validationOutcomeIds"] = [record["outcomeId"]]
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block_overlap, cache, store)
++        self.assertEqual(context.exception.code, "tuning_outcome_overlap")
++        pred = _prediction_record(day=TUNING_DAY, origin=TUNING_ORIGIN,
++                                  game=TUNING_GAME, player=TUNING_PLAYER,
++                                  fold=1)
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._build_calibration_for_block(
++                block_overlap, [pred], source_folds=[1], weights=WEIGHTS,
++                revision_store=store, evidence_kind="synthetic_fixture",
++                execution_timestamp=FIXED_TS)
++        self.assertEqual(context.exception.code,
++                         "calibration_outcome_overlap")
++
++        # A repeated outcome across two prediction origins is normalized to
++        # unit weight with D19 producing-fit evidence retained per record.
++        valid_manifest = _manifest()
++        pred1 = _prediction_record(
++            day=TUNING_DAY, origin="2026-10-08T12:00:00+00:00",
++            game=TUNING_GAME, player=TUNING_PLAYER, fold=1, weight=2.0)
++        pred2 = _prediction_record(
++            day=TUNING_DAY, origin=TUNING_ORIGIN,
++            game=TUNING_GAME, player=TUNING_PLAYER, fold=1, weight=3.0)
++        rec1 = _calibration_source_record(pred1, manifest=valid_manifest)
++        rec2 = _calibration_source_record(pred2, manifest=valid_manifest)
++        summary, cal_block = oof._build_calibration_for_block(
++            block, [rec1, rec2], source_folds=[1], weights=WEIGHTS,
++            revision_store=store, evidence_kind="synthetic_fixture",
++            execution_timestamp=FIXED_TS)
++        self.assertEqual(summary["sampleCaseCount"], 2)
++        self.assertEqual(summary["distinctOutcomeCount"], 1)
++        self.assertEqual(cal_block["weightSum"], 1.0)
++        weights = sorted(
++            round(item["weight"], 6)
++            for item in cal_block["labelEvidence"]["labelRevisions"])
++        self.assertEqual(weights, [0.4, 0.6])
++        self.assertTrue(summary["producingFitEvidenceValidated"])
++        self.assertTrue(summary["allProducingFitsAuthoritative"])
++
++    def test_leading_trailing_source_folds_and_confirmation_boundaries(self):
++        row1 = _row(TUNING_PLAYER, TUNING_DAY, TUNING_GAME, points=20,
++                    known_from=LABEL_AVAILABLE)
++        actual1 = _outcome_score(row1)
++        day2, origin2, game2, player2 = (
++            "2026-11-10", "2026-11-09T12:00:00+00:00", "0022600102", "92102")
++        row2 = _row(player2, day2, game2, points=24,
++                    known_from="2026-11-11T12:00:00+00:00")
++        actual2 = _outcome_score(row2)
++        store = _store([row1, row2])
++        record1 = _tuning_record(
++            day=TUNING_DAY, origin=TUNING_ORIGIN, game=TUNING_GAME,
++            player=TUNING_PLAYER, fold=1)
++        record2 = _tuning_record(
++            day=day2, origin=origin2, game=game2, player=player2, fold=2)
++        predictions = {
++            "2x1": {str(float(q)): [actual1, actual2] for q in TUNING_Q},
++            "3x1": {str(float(q)): [actual1 + 5.0, actual2 + 5.0]
++                    for q in TUNING_Q},
++        }
++        manifests = {
++            1: _manifest(),
++            2: _manifest(cutoff="2026-11-01T12:00:00+00:00",
++                         available_at="2026-10-31T12:00:00+00:00"),
++        }
++        cache = _build_cache(
++            [record1, record2], predictions, manifests=manifests)
++        block = _block(block_id="probe3", fold=3,
++                       origin="2026-12-01T12:00:00+00:00",
++                       day="2026-12-01")
++        selected, selection = _select(
++            block, cache, store, earlier_folds=[1, 2])
++        self.assertEqual(selection["sourceFolds"], [1, 2])
++        statuses = selection["fitEvidenceValidation"]["sourceFits"]
++        self.assertEqual(
++            sorted(statuses),
++            ["fold1:2x1", "fold1:3x1", "fold2:2x1", "fold2:3x1"])
++        self.assertTrue(all(item["status"] == "validated"
++                            for item in statuses.values()))
++        self.assertTrue(selection["fitEvidenceValidation"]
++                        ["allProducerFitsAuthoritative"])
++        self.assertTrue(oof._validate_tuning_selection_membership(
++            selection, block, evaluated_outcome_ids=[]))
++        # Both the leading (fold 1) and trailing (fold 2) source prediction
++        # sets are validated, not only intermediate folds.
++        for key in ("fold1:2x1", "fold2:2x1"):
++            tampered = copy.deepcopy(cache)
++            fold = 1 if key.startswith("fold1") else 2
++            identity = tampered[fold]["configs"][(2, 1)][
++                "predictionArtifactIdentity"]
++            identity["producerFit"]["executionTimestamp"] = (
++                "2026-10-02T12:00:00+00:00")
++            with self.assertRaises(oof.DirectOOFError) as context:
++                _select(block, tampered, store, earlier_folds=[1, 2])
++            self.assertEqual(context.exception.code,
++                             "tuning_fit_identity_hash_mismatch")
++        for key in ("fold1:2x1", "fold2:2x1"):
++            tampered_selection = copy.deepcopy(selection)
++            pred_evidence = tampered_selection["predictionEvidence"]
++            pred_evidence["configPredictions"][key][
++                "predictionArtifactIdentity"]["producerFit"][
++                "executionTimestamp"] = "2026-10-02T12:00:00+00:00"
++            tampered_selection["predictionEvidenceSha256"] = (
++                replay.canonical_sha256(pred_evidence))
++            with self.assertRaises(oof.DirectOOFError) as context:
++                oof._validate_tuning_selection_membership(
++                    tampered_selection, block, require_authoritative=False,
++                    evaluated_outcome_ids=[])
++            self.assertEqual(context.exception.code,
++                             "tuning_fit_identity_hash_mismatch")
++        # A trailing fold whose producing fit postdates its prediction origin
++        # is leakage even when the selecting block origin is later.
++        leaky_fold2_manifest = _manifest(
++            cutoff="2026-11-15T12:00:00+00:00",
++            available_at="2026-11-14T12:00:00+00:00")
++        leaky_cache = _build_cache(
++            [record1, record2], predictions,
++            manifests={1: manifests[1], 2: leaky_fold2_manifest})
++        with self.assertRaises(oof.DirectOOFError) as context:
++            _select(block, leaky_cache, store, earlier_folds=[1, 2])
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_cutoff_leakage")
++
++        # Leading/trailing confirmation-window cases cannot enter a
++        # pre-confirmation block's calibration or tuning sources.
++        self.assertEqual(mf.split_for_corrected_date("2026-12-16"),
++                         "confirmation")
++        self.assertEqual(mf.split_for_corrected_date("2027-01-31"),
++                         "confirmation")
++        conf_rows = [
++            _row("92103", "2026-12-16", "0022600103", points=18,
++                 known_from="2026-12-17T12:00:00+00:00"),
++            _row("92104", "2027-01-31", "0022600104", points=18,
++                 known_from="2027-02-01T12:00:00+00:00"),
++        ]
++        store_conf = _store([row1, row2, *conf_rows])
++        dev_block = _block(block_id="dev_probe", fold=5,
++                           origin="2026-12-01T12:00:00+00:00",
++                           day="2026-12-01")
++        conf_preds = [
++            _prediction_record(
++                day="2026-12-16", origin="2026-12-15T12:00:00+00:00",
++                game="0022600103", player="92103", fold=4),
++            _prediction_record(
++                day="2027-01-31", origin="2027-01-30T12:00:00+00:00",
++                game="0022600104", player="92104", fold=4),
++        ]
++        conf_summary, conf_block = oof._build_calibration_for_block(
++            dev_block, conf_preds, source_folds=[1, 2, 4], weights=WEIGHTS,
++            revision_store=store_conf, evidence_kind="synthetic_fixture",
++            execution_timestamp=FIXED_TS)
++        self.assertEqual(conf_summary["sourceCaseCount"], 0)
++        self.assertEqual(
++            conf_summary["excludedLabelCounts"].get(
++                "target_date_not_strictly_before_evaluated_block"), 2)
++        self.assertEqual(conf_block["mode"], md.CALIBRATION_MODE_NONE)
++
++
++def _calibration_source_record(pred, *, manifest):
++    """Enrich a calibration source prediction record with D19 identity."""
++    enriched = dict(pred)
++    enriched["blockId"] = "fold_1_probe"
++    manifest_sha = replay.canonical_sha256(manifest)
++    set_sha = replay.canonical_sha256({
++        "syntheticCalibrationSet": pred["predictionContentSha256"]})
++    enriched["predictionSetSha256"] = set_sha
++    enriched["rawFitManifestSha256"] = manifest_sha
++    enriched["sourceFitManifestSha256"] = manifest_sha
++    identity = _identity(
++        manifest, [enriched], set_sha, enriched["predictionSetId"],
++        config=md.normalize_model_config({"max_iter": 1}),
++        fold=int(enriched["fold"]), block_id="fold_1_probe",
++        tuning_quantiles=None)
++    enriched["predictionArtifactIdentity"] = identity
++    enriched["predictionArtifactIdentitySha256"] = replay.canonical_sha256(
++        identity)
++    enriched["producerFitEvidenceVersion"] = (
++        md.PRODUCING_FIT_EVIDENCE_VERSION)
++    enriched["producerFitId"] = identity["producerFitId"]
++    enriched["producerFitSha256"] = identity["producerFitSha256"]
++    enriched["producerFitManifestSha256"] = identity[
++        "producerFitManifestSha256"]
++    enriched["producerFitAuthoritative"] = bool(
++        identity["fitManifestAuthoritative"])
++    enriched["producingFitInformationCutoff"] = identity[
++        "fitInformationCutoff"]
++    enriched["producingFitMaxInputAvailability"] = identity[
++        "fitMaxInputAvailability"]
++    return enriched
++
++
++class D19ExportIntegrationTest(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmp = tempfile.TemporaryDirectory(prefix="d19-direct-oof-")
++        cls.root = Path(cls.tmp.name)
++        cls.data = build_synthetic_fixture()
++        cls.cases = cls.data["cases"]
++        cls.outcomes = cls.data["outcomes"]
++        cls.manifest = cls.data["manifest"]
++        cls.store = cls.data["store"]
++        cls.features = cls.data["features"]
++        cls.weights = cls.data["scoring_weights"]
++        cls.scoring_version = model.scoring_version(cls.weights)
++        cls.dataset_dir = cls.root / "dataset"
++        mf.write_feature_dataset(
++            cls.dataset_dir, cls.cases, cls.outcomes,
++            manifest=cls.manifest)
++        cls.read_dataset = mf.read_feature_dataset(cls.dataset_dir)
++        cls.export_dir = cls.root / "export"
++        cls.summary = oof.fit_and_export_corrected_oof(
++            cls.read_dataset["cases"], cls.read_dataset["outcomes"],
++            feature_matrix=cls.read_dataset["features"],
++            dataset_manifest=cls.manifest,
++            corrected_manifest=cls.manifest,
++            output_dir=cls.export_dir,
++            scoring_weights=cls.weights, draw_count=320,
++            evidence_kind="synthetic_fixture",
++            revision_store=cls.store,
++            model_config_overrides={"max_iter": 1},
++            execution_timestamp=FIXED_EXECUTION_TS)
++        cls.loaded = oof.load_corrected_oof_export(cls.export_dir)
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.tmp.cleanup()
++
++    def test_export_and_public_load_attach_producing_fit_evidence(self):
++        payload = self.loaded["payload"]
++        weights_sha = md.canonical_scoring_weights_sha256(self.weights)
++        tuning = payload["tuningSelections"]
++        self.assertEqual(len(tuning), len(payload["fitBlocks"]))
++        for selection, block in zip(tuning, payload["fitBlocks"]):
++            self.assertEqual(
++                selection["producingFitEvidenceVersion"],
++                md.PRODUCING_FIT_EVIDENCE_VERSION)
++            self.assertFalse(selection["legacyDiagnosticFitEvidence"])
++            self.assertIsNone(selection["diagnosticFallbackReason"])
++            if selection["sourceFolds"]:
++                self.assertTrue(selection["fitEvidenceValidation"]
++                                ["allProducerFitsAuthoritative"])
++                self.assertEqual(selection["selectionMode"],
++                                 "earlier_folds_pinball")
++                self.assertEqual(
++                    selection["fitEvidenceValidation"]
++                    ["selectionFitEvidenceStatus"], "validated")
++                for name, entry in selection["predictionEvidence"][
++                        "configPredictions"].items():
++                    identity = entry["predictionArtifactIdentity"]
++                    self.assertEqual(
++                        identity["producerFitEvidenceVersion"],
++                        md.PRODUCING_FIT_EVIDENCE_VERSION)
++                    self.assertEqual(
++                        identity["predictionContractVersion"],
++                        oof.DIRECT_TUNING_PREDICTION_VERSION)
++                    self.assertEqual(
++                        identity["tuningQuantiles"],
++                        [float(q) for q in md.TUNING_QUANTILES])
++                    self.assertEqual(
++                        identity["quantileLabels"],
++                        [str(float(q)) for q in md.TUNING_QUANTILES])
++                    self.assertEqual(
++                        identity["scoringVersion"], self.scoring_version)
++                    self.assertEqual(
++                        identity["scoringWeightsSha256"], weights_sha)
++                    for field in md.PRODUCING_FIT_REQUIRED_FIELDS:
++                        self.assertIn(field, identity["producerFit"])
++                    self.assertEqual(entry["fitEvidenceStatus"], "validated")
++                    self.assertTrue(entry["producerFitAuthoritative"])
++                    self.assertEqual(
++                        entry["predictionSetId"],
++                        f"tuningpred:{entry['fold']}:"
++                        f"{entry['maxLeafNodes']}x{entry['minSamplesLeaf']}:"
++                        f"{entry['predictionsContentSha256'][:16]}")
++            self.assertTrue(oof._validate_tuning_selection_membership(
++                selection, block, evaluated_outcome_ids=[],
++                weights=self.weights))
++        for cal_map in payload["calibrationMaps"]:
++            if cal_map["mode"] == md.CALIBRATION_MODE_NONE:
++                continue
++            self.assertTrue(cal_map["producingFitEvidenceValidated"])
++            self.assertFalse(cal_map["legacyDiagnosticFitEvidence"])
++            self.assertTrue(cal_map["allProducingFitsAuthoritative"])
++            cal_block = cal_map["calibrationBlock"]
++            self.assertEqual(
++                cal_block["legacyMissingProducingFitEvidenceCount"], 0)
++            self.assertEqual(
++                cal_block["producingFitEvidenceEntryCount"],
++                cal_block["sampleCaseCount"])
++            self.assertTrue(cal_block["allProducingFitsAuthoritative"])
++            self.assertFalse(cal_block["authoritativeFitEligible"])
++            self.assertTrue(cal_block["diagnosticOnly"])
++            for revision in cal_block["labelEvidence"]["labelRevisions"]:
++                self.assertEqual(
++                    revision["producerFitEvidenceStatus"], "validated")
++                self.assertIs(revision["producerFitAuthoritative"], True)
++                self.assertEqual(
++                    revision["producerFitEvidenceVersion"],
++                    md.PRODUCING_FIT_EVIDENCE_VERSION)
++                self.assertEqual(
++                    revision["predictionArtifactIdentitySha256"],
++                    replay.canonical_sha256(
++                        revision["predictionArtifactIdentity"]))
++        self.assertEqual(
++            payload["prospectiveBlocks"]["prospectiveOutcomesEvaluated"], 0)
++        conf_start, conf_end = mf.CORRECTED_CONFIRMATION_WINDOW
++        targets = [str(item)[:10]
++                   for item in self.loaded["arrays"]["targetDates"]]
++        self.assertFalse(any(conf_start <= day <= conf_end
++                             for day in targets))
++        self.assertTrue(all(
++            block.get("split") not in ("confirmation", "untouched_holdout")
++            for block in payload["fitBlocks"]))
++
++    def test_export_package_validation_rejects_tampered_identity(self):
++        payload = self.loaded["payload"]
++        arrays = self.loaded["arrays"]
++        tunings = payload["tuningSelections"]
++        cal_maps = payload["calibrationMaps"]
++        blocks = payload["fitBlocks"]
++        tuned_index = next(
++            i for i, item in enumerate(tunings) if item["sourceFolds"])
++        tampered = copy.deepcopy(tunings)
++        selection = tampered[tuned_index]
++        key = sorted(selection["predictionEvidence"]["configPredictions"])[0]
++        selection["predictionEvidence"]["configPredictions"][key][
++            "predictionArtifactIdentity"]["producerFit"][
++            "executionTimestamp"] = "2026-12-23T00:00:00+00:00"
++        selection["predictionEvidenceSha256"] = replay.canonical_sha256(
++            selection["predictionEvidence"])
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._validate_exported_arrays_and_membership(
++                arrays, blocks, tampered, cal_maps, weights=self.weights)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_hash_mismatch")
++
++        order_tampered = copy.deepcopy(tunings)
++        order_selection = order_tampered[tuned_index]
++        order_selection["tuningQuantiles"] = list(reversed(
++            order_selection["tuningQuantiles"]))
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._validate_exported_arrays_and_membership(
++                arrays, blocks, order_tampered, cal_maps,
++                weights=self.weights)
++        self.assertEqual(context.exception.code,
++                         "tuning_fit_identity_mismatch")
++
++        cal_index = next(
++            i for i, item in enumerate(cal_maps)
++            if item["mode"] == md.CALIBRATION_MODE_PIT)
++        bad_maps = copy.deepcopy(cal_maps)
++        cal_map = bad_maps[cal_index]
++        cal_block = cal_map["calibrationBlock"]
++        revisions = cal_block["labelEvidence"]["labelRevisions"]
++        revisions[0]["producingFitInformationCutoff"] = (
++            "2026-02-01T12:00:00+00:00")
++        evidence_sha = md.calibration_label_evidence_sha256(revisions)
++        cal_block["labelEvidenceSha256"] = evidence_sha
++        cal_block["labelEvidence"]["labelRevisionsSha256"] = evidence_sha
++        cal_block["calibrationArtifactSha256"] = (
++            md._calibration_artifact_hash(cal_block))
++        cal_map["calibrationArtifactSha256"] = cal_block[
++            "calibrationArtifactSha256"]
++        cal_map["labelEvidenceSha256"] = evidence_sha
++        cal_map["sourceLabelEvidenceSha256"] = evidence_sha
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._validate_calibration_membership(
++                cal_map, blocks[cal_index])
++        self.assertEqual(context.exception.code,
++                         "invalid_calibration_membership")
++
++    def test_builder_rejects_overlapping_evaluated_outcome(self):
++        cases = self.data["cases"]
++        outcomes = self.data["outcomes"]
++        features = self.data["features"]
++        pred_case = copy.deepcopy(self.data["fold_cases"]["1"][0][0])
++        x_selected = md._select_feature_matrix(cases, features)
++        case_index = {str(case["caseId"]): idx
++                      for idx, case in enumerate(cases)}
++        training_case = copy.deepcopy(pred_case)
++        training_case["targetDate"] = "2026-01-02"
++        outcome_id = str(pred_case["outcomeId"])
++        block = {
++            "blockId": "fold_1_overlap_probe",
++            "blockKind": "earlier_fold",
++            "fold": 1,
++            "fitCutoff": "2026-01-03T12:00:00+00:00",
++            "cohortEntries": [{"case": pred_case, "weight": 1.0}],
++            "validationOutcomeIds": [outcome_id],
++        }
++        prep = {
++            "snapshot": {
++                "inputs": [],
++                "snapshotSha256": replay.canonical_sha256(
++                    {"synthetic": "snapshot"}),
++            },
++            "snapshotIds": {outcome_id},
++            "trainingCases": [training_case],
++            "trainingOutcomes": {outcome_id: outcomes[outcome_id]},
++            "trainingCaseIdsSha256": replay.canonical_sha256(
++                [str(training_case["caseId"])]),
++            "trainingExclusionCounts": {},
++            "xSelected": x_selected,
++            "caseIndex": case_index,
++            "trainingFeatureMatrix": np.asarray(
++                [x_selected[case_index[str(pred_case["caseId"])]]],
++                dtype=np.float32),
++        }
++        with self.assertRaises(oof.DirectOOFError) as context:
++            oof._build_tuning_cache(
++                [block], {block["blockId"]: prep}, outcomes, self.weights,
++                ((2, 1),), md.TUNING_QUANTILES, {"max_iter": 1},
++                evidence_kind="synthetic_fixture",
++                require_authoritative=False,
++                execution_timestamp=FIXED_EXECUTION_TS)
++        self.assertEqual(context.exception.code,
++                         "tuning_training_outcome_overlap")
++
++
++if __name__ == "__main__":
++    unittest.main()
+--- a/fantasy_projections/test_ml_direct_label_cutoffs.py
++++ b/fantasy_projections/test_ml_direct_label_cutoffs.py
+@@ -130,6 +130,54 @@
+     }
+ 
+ 
++def _attach_producing_fit_identity(record, *, weights=None):
++    """Attach a D19 authoritative synthetic producing-fit identity (contract-only)."""
++    scoring_weights = dict(weights or WEIGHTS)
++    manifest = replay.make_fit_manifest(
++        fit_information_cutoff="2026-10-01T12:00:00+00:00",
++        training_outcome_ids=["2026-09-20|synthetic-game|synthetic-player"],
++        training_outcome_date_range={"from": "2026-09-01", "to": "2026-09-30"},
++        model_version=md.CANDIDATE_VERSION,
++        preprocessing_version=oof.DEFAULT_PREPROCESSING_VERSION,
++        feature_version=mf.FEATURE_VERSION,
++        fit_type="retrospective_reconstruction",
++        retrospective=True,
++        execution_timestamp=FIXED_TS,
++        inputs=[{
++            "source": "syntheticAppearances",
++            "revisionId": "synthetic-rev-1",
++            "availableAt": "2026-09-30T12:00:00+00:00",
++            "evidenceQuality": "recorded_observation",
++        }],
++    )
++    config = md.normalize_model_config({"max_iter": 1})
++    prediction_set_sha = replay.canonical_sha256({
++        "syntheticPredictionSet": record["predictionContentSha256"]})
++    enriched = dict(record)
++    enriched["predictionSetSha256"] = prediction_set_sha
++    enriched["rawFitManifestSha256"] = replay.canonical_sha256(manifest)
++    enriched["sourceFitManifestSha256"] = enriched["rawFitManifestSha256"]
++    identity = oof._build_producing_fit_identity(
++        manifest, model_config=config, weights=scoring_weights,
++        scoring_version=SCORING_VERSION, evidence_kind="real",
++        fold=int(record["fold"]), block_id="fold_1_synthetic",
++        prediction_records=[enriched],
++        predictions_content_sha256=prediction_set_sha,
++        prediction_set_id=record["predictionSetId"],
++        prediction_contract_version="d19-test-contract-1",
++        training_membership={
++            "trainingCaseIdsSha256": replay.canonical_sha256(["synthetic-case"]),
++            "trainingCaseCount": 1,
++            "snapshotSha256": replay.canonical_sha256({"synthetic": "snapshot"}),
++            "snapshotOutcomeIdsSha256": replay.canonical_sha256([
++                "synthetic-outcome"]),
++            "snapshotOutcomeCount": 1,
++        })
++    enriched["predictionArtifactIdentity"] = identity
++    enriched["predictionArtifactIdentitySha256"] = replay.canonical_sha256(identity)
++    return enriched
++
++
+ def _strict_calibration_record(prediction_record, *, store, cutoff,
+                                scoring_weights=None):
+     weights = dict(scoring_weights or WEIGHTS)
+@@ -162,7 +210,7 @@
+         "preservesEarlierRevision": bool(
+             resolution.get("preservesEarlierRevision")),
+     })
+-    return record
++    return _attach_producing_fit_identity(record, weights=weights)
+ 
+ 
+ def _make_tuning_cache(records, predictions_by_config, *,
+@@ -534,7 +582,9 @@
+             oof._select_tuning_for_block(
+                 overlap_block, [1], tuning_cache, TUNING_Q,
+                 {"max_iter": 1}, ((2, 1), (3, 1)),
+-                revision_store=tuning_store, weights=WEIGHTS)
++                revision_store=tuning_store, weights=WEIGHTS,
++                evidence_kind="synthetic_fixture",
++                execution_timestamp=FIXED_TS)
+         self.assertEqual(context.exception.code, "tuning_outcome_overlap")
+         with self.assertRaises(oof.DirectOOFError) as context:
+             oof._select_tuning_for_block(

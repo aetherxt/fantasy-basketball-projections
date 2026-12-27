@@ -1,0 +1,99 @@
+{
+  "assignment": "C16a",
+  "classification": "synthetic_contract_only_not_real_evidence",
+  "contractVersion": "c16-replay-target-label-1",
+  "labelRecordVersion": "c16-replay-target-label-record-1",
+  "module": "fantasy_projections.replay_targets",
+  "baseline": {
+    "runStamp": "20261223-180348",
+    "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+    "mainDbRawSha256": "a5f342656247c9b13bef61624edf07a6d06453a551af69b5c4ab7b5f8128418e"
+  },
+  "publicApi": {
+    "normalize_grade_cutoff": "Exact UTC timestamp -> authoritative inclusive cutoff; date-only -> conservative end-of-day boundary, non-authoritative approximation LEGACY_DATE_ONLY_GRADE_CUTOFF; unspecified -> non-authoritative.",
+    "resolve_target_label": "Resolve final appearance revision at exact grade cutoff (A13a/C09) + completion (C09 preferred, B02 fallback) + shared A17a/A17b scoring classification -> stable label record.",
+    "TargetLabelResolver": "Reusable DB resolver with shared revision load, completion fast path and .label()/callable interface.",
+    "label_lookup_from_rows": "Row-based lookup with same interface for in-memory fixtures.",
+    "default_grade_cutoff": "Deterministic declared cutoff: explicit > latest snapshot issued > latest recorded availability > schedule knownFrom > execution clock.",
+    "score_row_authoritative": "Authoritative FPTS or None; rejects provisional/DNP/pending/corrupt/non-authoritative rows.",
+    "partition_labels": "Buckets/counts: authoritative, provisional, legacy_diagnostic, pending, excluded_nonappearance, unavailable.",
+    "summarize_labels": "JSON-safe counts, authoritative case IDs and labelled diagnostic value summaries.",
+    "compact_label": "Report-safe label subset without raw body/evidence blobs.",
+    "make_opportunity": "Versioned fixed pregame opportunity with canonical outcome-independent case/opportunity identity."
+  },
+  "labelStatuses": [
+    "authoritative",
+    "provisional",
+    "legacy_diagnostic",
+    "pending",
+    "excluded_nonappearance",
+    "unavailable"
+  ],
+  "discrimination": {
+    "authoritative": "verified played + complete scoring under exact league weights + recorded availability at exact cutoff + eligible C09 completion + non-fixture; only status allowed in authoritative FPTS gates/metrics.",
+    "provisional": "verified played but required tf/ff discipline unverified under nonzero discipline weights; diagnostic only; provisionalFpts/diagnosticValue retained; labelValue null.",
+    "legacy_diagnostic": "complete scoring with blank/date-only availability, non-exact cutoff, or fixture-marked input (labelEligibility=fixture_diagnostic_only); value retained diagnostic only.",
+    "pending": "missing final, C09 completion pending, unknown/incomplete minutes/counts; never zero.",
+    "excluded_nonappearance": "documented verified DNP/inactive; never scored as zero.",
+    "unavailable": "future-after-cutoff, expired revision, corrupt/contradictory, completion unavailable or scoring evidence unavailable."
+  },
+  "labelFields": [
+    "labelContractVersion", "schemaVersion", "caseId", "gameId",
+    "requestedGameId", "playerId", "targetDate", "predictionOrigin",
+    "scoringVersion", "scoringWeights", "scoringWeightsSha256",
+    "modelVersion", "gradeCutoff", "gradeCutoffBoundary",
+    "gradeCutoffDateOnly", "gradeCutoffSemantics",
+    "gradeCutoffAuthoritative", "fitInformationCutoff",
+    "labelAvailableAt", "outcomeKnownAt", "labelKnownUntil",
+    "labelRevisionId", "labelRevisionHash", "labelRevisionSource",
+    "labelStatus", "labelEligibility", "labelAuthority", "authoritative",
+    "diagnosticOnly", "provisional", "pending", "excludedNonappearance",
+    "authoritativeFpts", "provisionalFpts", "computedFpts", "labelValue",
+    "diagnosticValue", "resultState", "gradeAvailability", "gradeStatus",
+    "scoringEvidenceStatus", "scoringReason", "reason", "reasons",
+    "evidenceKey", "evidenceFingerprint", "evidence", "boxCountEvidence",
+    "perStat", "minutes", "minutesEvidence", "verifiedPlayed",
+    "verifiedDnp", "disciplineRequired", "disciplineVerified",
+    "requiredInputs", "missingInputs", "invalidInputs",
+    "postedTotalEvidence", "completionCheck", "verifiedCompletion",
+    "revisionResolution", "appearance", "mismatch", "approximationLabels",
+    "outcomeId", "outcomeKey", "outcomeIdentity", "evidenceKind",
+    "fixtureMarker", "opportunitySource", "opportunityFixedPregame",
+    "opportunityAuthoritative", "opportunityDiagnosticOnly",
+    "opportunityApproximationLabels"
+  ],
+  "outcomeIdentity": {
+    "keys": [
+      "caseId", "gameId", "playerId", "targetDate", "scoringVersion",
+      "revisionId", "revisionHash", "evidenceKey", "resultState"
+    ],
+    "outcomeIdRule": "\"out:\" + sha256(canonical JSON)[:24]"
+  },
+  "perStat": {
+    "version": "c16-replay-per-stat-outcome-1",
+    "fields": ["revisionId", "revisionHash", "knownFrom", "countsValid", "invalidFields", "missingRequiredFields", "stats", "availableStats"],
+    "note": "Independently verified minutes/count targets for C16b/C16c metric-specific use without promoting full fantasy scoring."
+  },
+  "opportunityFields": [
+    "opportunityContractVersion", "opportunityId", "caseId", "scope",
+    "league", "season", "playerId", "team", "opponent", "home", "away",
+    "gameId", "gameIds", "requestedGameIds", "eligibleGameIds", "week",
+    "targetDate", "predictionOrigin", "issueTime", "tipoff",
+    "opportunitySource", "opportunityEvidence", "fixedPregame",
+    "authoritative", "diagnosticOnly", "approximationLabels",
+    "scheduleVerified", "scheduleKnownAfterOrigin", "teamSource",
+    "teamKnownFrom", "fixtureMarker"
+  ],
+  "authorityRules": [
+    "Only authoritative labels in origin-known verified schedule/roster opportunities (non-fixture) count toward authoritative gates, metrics, sample minima, CRPS/Brier/coverage/bootstrap and release claims.",
+    "Provisional, legacy-diagnostic, pending, DNP, unavailable and conditional retrospective actual-played cohorts remain separately labelled diagnostics.",
+    "Forecast arms are computed for every fixed pregame scheduled opportunity conditional on playing before outcome attachment; removing/altering outcomes cannot change case membership, requested/eligible game sets or forecast draws.",
+    "Historical completed weekly cohorts are conditional retrospective actual-played subsets censored by appearances; they cannot count toward genuine prospective Lock-In gates or future decision coverage. C04 paired saved events provide actual prospective validation.",
+    "Fixture-marked schedules/origins/rows/labels are forced non-authoritative diagnostic."
+  ],
+  "handoffConsumers": [
+    "C16a", "C16b", "C16c", "C09", "C10a", "C10b", "C04", "C02", "C07"
+  ],
+  "fixture": "fixtures/c16a/c16a_form_weekly_replay_fixture.json",
+  "realEvidenceBlocker": "No genuine new real evidence; synthetic temp-SQLite contract fixtures only. Real main/baseline has no verified final-coverage rows, no origin-known schedule/boundary revisions, no untouched holdout outcomes and no saved real Lock-In decisions; provisional discipline rows and missing evidence remain explicit blockers; default model and candidates unchanged."
+}

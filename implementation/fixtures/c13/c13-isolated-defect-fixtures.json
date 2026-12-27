@@ -1,0 +1,1566 @@
+{
+  "assignment": "C13",
+  "classification": "synthetic_contract_fixture_only_not_real_evidence",
+  "defectFixtures": {
+    "afterTipoff": {
+      "bucket": null,
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "afterTipoff",
+      "labelStatus": "authoritative",
+      "leadHours": null,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 1,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidLead": 1,
+        "leadNotPositive": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidLead",
+        "leadNotPositive",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "dnpNonAppearance": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "dnpNonAppearance",
+      "labelStatus": "excluded_nonappearance",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "dnp",
+      "pitDerivation": "legacy_supplied_diagnostic",
+      "productionBlockers": [
+        "missingActual",
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "missingActual": 1,
+        "nonAppearanceDnp": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "missingActual",
+        "nonAppearanceDnp",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "duplicateOutcomeAliases": {
+      "authoritativeEligible": false,
+      "diagnosticEligibleRows": 48,
+      "diagnosticOnly": true,
+      "duplicateOutcomeRows": 24,
+      "fitOutcomesNearTip": 24,
+      "fixture": "duplicateOutcomeAliases",
+      "inputRows": 48,
+      "nearTipFallbackReason": "SPARSE_BUCKET",
+      "nearTipFitSupported": false,
+      "nearTipSupported": false,
+      "outcomeAliasMismatch": 24,
+      "uniqueDiagnosticOutcomes": 24
+    },
+    "emptyDistribution": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "emptyDistribution",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 1,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "legacy_supplied_diagnostic",
+      "productionBlockers": [
+        "missingDistribution",
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "expiredOrEmptyDraws": 1,
+        "forecastHashMismatch": 1,
+        "missingDistribution": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "expiredOrEmptyDraws",
+        "forecastHashMismatch",
+        "missingDistribution",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "equalTipoff": {
+      "bucket": null,
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "equalTipoff",
+      "labelStatus": "authoritative",
+      "leadHours": null,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 1,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidLead": 1,
+        "leadNotPositive": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidLead",
+        "leadNotPositive",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "expiredDistributionFlag": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "expiredDistributionFlag",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 1,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "expiredDraws": 1,
+        "expiredOrEmptyDraws": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "expiredDraws",
+        "expiredOrEmptyDraws",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "fixtureMarkerConflictAndVerifierOverride": {
+      "activationAllowed": false,
+      "authoritativeEligible": false,
+      "blockers": [
+        "fixture_markers_override_source_verifier",
+        "independently_verified_source_identity_required",
+        "missing_real_provenance_binding",
+        "synthetic_real_evidence_conflict"
+      ],
+      "diagnosticOnly": true,
+      "evidenceDisposition": {
+        "activationAllowed": false,
+        "authoritativeEligible": false,
+        "blockerCodes": [
+          "fixture_markers_override_source_verifier",
+          "independently_verified_source_identity_required",
+          "missing_real_provenance_binding",
+          "synthetic_real_evidence_conflict"
+        ],
+        "conflict": true,
+        "contractFixtureOnly": true,
+        "declaredEvidenceKind": "real",
+        "diagnosticOnly": true,
+        "evidenceKind": "contract_fixture",
+        "fixtureOnly": true,
+        "markerNames": [
+          "contractFixtureOnly",
+          "source"
+        ],
+        "notRealEvidence": true,
+        "realEvidenceBound": false,
+        "requestedEvidenceKind": "real",
+        "sourceVerification": {
+          "errors": [
+            "fixture_markers_override_source_verifier",
+            "independently_verified_source_identity_required",
+            "missing_real_provenance_binding",
+            "synthetic_real_evidence_conflict"
+          ],
+          "forAuthority": false,
+          "verified": false
+        },
+        "structuralValidationOnly": false,
+        "syntheticOnly": true,
+        "validationMode": "production",
+        "validatorVersion": "ml-evidence-kind-1"
+      },
+      "fixture": "fixtureMarkerConflictAndVerifierOverride",
+      "markers": [
+        "contractFixtureOnly",
+        "source"
+      ]
+    },
+    "forecastKnownAfterFitCutoff": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "forecastKnownAfterFitCutoff",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "forecastKnownAfterFitCutoff": 1,
+        "maxInputAvailabilityAfterFitCutoff": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "forecastKnownAfterFitCutoff",
+        "maxInputAvailabilityAfterFitCutoff",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "leadBucketInconsistentWithTimes": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "leadBucketInconsistentWithTimes",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 1,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "bucketMismatch": 1,
+        "invalidLead": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "bucketMismatch",
+        "invalidLead",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "missingOutcomeAvailability": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "missingOutcomeAvailability",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "missingOutcomeAvailability",
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "missingOutcomeAvailability": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "missingOutcomeAvailability",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "mutatedDistributionHash": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "mutatedDistributionHash",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "distributionHashMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "distributionHashMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "mutatedDrawsWithoutHashUpdate": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "mutatedDrawsWithoutHashUpdate",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "distributionHashMismatch": 1,
+        "forecastHashMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "distributionHashMismatch",
+        "forecastHashMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "mutatedForecastHash": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "mutatedForecastHash",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "forecastHashMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "forecastHashMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "outcomeAfterExactFitCutoffBeforePublication": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "outcomeAfterExactFitCutoffBeforePublication",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 1,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "knownAfterAvailability": 1,
+        "knownAfterFitCutoff": 1,
+        "maxInputAvailabilityAfterFitCutoff": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "knownAfterAvailability",
+        "knownAfterFitCutoff",
+        "maxInputAvailabilityAfterFitCutoff",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "partialFinalPending": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "partialFinalPending",
+      "labelStatus": "pending",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "pending",
+      "pitDerivation": "legacy_supplied_diagnostic",
+      "productionBlockers": [
+        "missingActual",
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "missingActual": 1,
+        "partialFinal": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "missingActual",
+        "partialFinal",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "pitBoolean": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "pitBoolean",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidPit": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidPit",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "pitJitterInvalid": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "pitJitterInvalid",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidPitJitter": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidPitJitter",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "pitNonNumeric": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "pitNonNumeric",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidPit": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidPit",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "pitOutOfRangeHigh": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "pitOutOfRangeHigh",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidPit": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidPit",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "pitOutOfRangeLow": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "pitOutOfRangeLow",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidPit": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidPit",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "pitUnboundMismatch": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "pitUnboundMismatch",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": null,
+      "productionBlockers": [
+        "missingPit",
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "missingPit": 1,
+        "pitMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "missingPit",
+        "pitMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "sameDateAfterExactTimeCutoff": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "sameDateAfterExactTimeCutoff",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 1,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "knownAfterAvailability": 1,
+        "knownAfterFitCutoff": 1,
+        "maxInputAvailabilityAfterFitCutoff": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "knownAfterAvailability",
+        "knownAfterFitCutoff",
+        "maxInputAvailabilityAfterFitCutoff",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "scoringPolicyVersionMismatch": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "scoringPolicyVersionMismatch",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "scoringPolicyMismatch": 1,
+        "scoringVersionMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "scoringPolicyMismatch",
+        "scoringVersionMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "timingRevisionKnownAfterFitCutoff": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "timingRevisionKnownAfterFitCutoff",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly",
+        "timingKnownAfterFitCutoff"
+      ],
+      "reasonCounts": {
+        "maxInputAvailabilityAfterFitCutoff": 1,
+        "structuralFixtureValidationOnly": 1,
+        "timingKnownAfterFitCutoff": 1
+      },
+      "reasons": [
+        "maxInputAvailabilityAfterFitCutoff",
+        "structuralFixtureValidationOnly",
+        "timingKnownAfterFitCutoff"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "unverifiedDisciplineAuthoritativeClaim": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "unverifiedDisciplineAuthoritativeClaim",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "provisional",
+      "pitDerivation": "legacy_supplied_diagnostic",
+      "productionBlockers": [
+        "missingActual",
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "missingActual": 1,
+        "provisionalActual": 1,
+        "scoringVersionMismatch": 1,
+        "structuralFixtureValidationOnly": 1,
+        "unverifiedDiscipline": 1
+      },
+      "reasons": [
+        "missingActual",
+        "provisionalActual",
+        "scoringVersionMismatch",
+        "structuralFixtureValidationOnly",
+        "unverifiedDiscipline"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "unverifiedDisciplineProvisional": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "unverifiedDisciplineProvisional",
+      "labelStatus": "provisional",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "provisional",
+      "pitDerivation": null,
+      "productionBlockers": [
+        "fixtureOrDiagnosticMarker",
+        "missingPit",
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "fixtureOrDiagnosticMarker": 1,
+        "missingPit": 1,
+        "pitMismatch": 1,
+        "provisionalActual": 1,
+        "scoringVersionMismatch": 1,
+        "structuralFixtureValidationOnly": 1,
+        "unverifiedDiscipline": 1
+      },
+      "reasons": [
+        "fixtureOrDiagnosticMarker",
+        "missingPit",
+        "pitMismatch",
+        "provisionalActual",
+        "scoringVersionMismatch",
+        "structuralFixtureValidationOnly",
+        "unverifiedDiscipline"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "validPositiveLeadInconsistentWithTimes": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "validPositiveLeadInconsistentWithTimes",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 1,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "invalidLead": 1,
+        "leadHoursMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "invalidLead",
+        "leadHoursMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "wrongModel": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "wrongModel",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "modelVersionMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "modelVersionMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    },
+    "wrongScoring": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 1,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": false,
+      "fixture": "wrongScoring",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "scoringPolicyMismatch": 1,
+        "scoringVersionMismatch": 1,
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "scoringPolicyMismatch",
+        "scoringVersionMismatch",
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": false,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    }
+  },
+  "genuineStructureBaseline": {
+    "description": "Correct pre-tip timestamps, verified actual tipoff evidence, exact saved distribution/hash, verified authoritative label/completion before exact fit cutoff, deterministic PIT and C10a-style label fields. Synthetic contract fixture remains diagnostic (authoritativeEligible=False).",
+    "result": {
+      "bucket": "nearTip",
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 1,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 0,
+        "inputRows": 1,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 1,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 1
+      },
+      "diagnosticOnly": true,
+      "eligibleForAuthoritative": false,
+      "eligibleForDiagnostic": true,
+      "fixture": "genuineStructureBaseline",
+      "labelStatus": "authoritative",
+      "leadHours": 24.0,
+      "ledgerAuthoritativeEligible": false,
+      "legacyExcludedCounts": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 0,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": "2026-11-02T13:00:00+00:00",
+      "outcomeState": "authoritative",
+      "pitDerivation": "recomputed_match",
+      "productionBlockers": [
+        "structuralFixtureValidationOnly"
+      ],
+      "reasonCounts": {
+        "structuralFixtureValidationOnly": 1
+      },
+      "reasons": [
+        "structuralFixtureValidationOnly"
+      ],
+      "structuralEligible": true,
+      "timingAuthority": "verified_schedule_revision",
+      "timingStatus": "verified_actual"
+    }
+  },
+  "note": "Every isolated defect is rejected with an explicit diagnostic reason counter; fixture/legacy arithmetic remains non-authoritative and activatable=False."
+}

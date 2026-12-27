@@ -1,0 +1,115 @@
+{
+  "fixture": "synthetic_local_fixture",
+  "synthetic": true,
+  "verified": false,
+  "note": "Synthetic, explicitly labelled calendar/timing shapes for cases without dated authoritative observations: shortened/extended weeks, irregular week numbering with a gap, a short week before a break gap, and a postponed then rescheduled game. Not source evidence; never verified.",
+  "cases": {
+    "shortened_extended": {
+      "leagueId": "1411448359499075584",
+      "season": "2026",
+      "allowGaps": false,
+      "description": "Synthetic extended week 7, shortened 5-day week 8, extended week 9; contiguous [start, end) intervals.",
+      "boundaries": [
+        {
+          "week": 7,
+          "startAt": "2026-11-30T05:00:00Z",
+          "endAt": "2026-12-08T05:00:00Z"
+        },
+        {
+          "week": 8,
+          "startAt": "2026-12-08T05:00:00Z",
+          "endAt": "2026-12-13T05:00:00Z"
+        },
+        {
+          "week": 9,
+          "startAt": "2026-12-13T05:00:00Z",
+          "endAt": "2026-12-21T05:00:00Z"
+        }
+      ]
+    },
+    "irregular_gap": {
+      "leagueId": "1411448359499075584",
+      "season": "2026",
+      "allowGaps": true,
+      "description": "Synthetic irregular week numbering (1,2,5,7) with a one-week gap between weeks 2 and 5; no week 3/4/6 fabricated.",
+      "boundaries": [
+        {
+          "week": 1,
+          "startAt": "2026-10-20T05:00:00Z",
+          "endAt": "2026-10-27T05:00:00Z"
+        },
+        {
+          "week": 2,
+          "startAt": "2026-10-27T05:00:00Z",
+          "endAt": "2026-11-03T05:00:00Z"
+        },
+        {
+          "week": 5,
+          "startAt": "2026-11-10T05:00:00Z",
+          "endAt": "2026-11-17T05:00:00Z"
+        },
+        {
+          "week": 7,
+          "startAt": "2026-11-17T05:00:00Z",
+          "endAt": "2026-11-24T05:00:00Z"
+        }
+      ]
+    },
+    "break_split": {
+      "leagueId": "1411448359499075584",
+      "season": "2026",
+      "allowGaps": true,
+      "description": "Synthetic short 4-day week 18 followed by a 6-day gap before week 19, mirroring the real NBA scheduled game-date break (last week-18 game 2027-02-18 ET, first week-19 game 2027-02-25 ET); boundary illustration only, not observed calendar evidence.",
+      "boundaries": [
+        {
+          "week": 18,
+          "startAt": "2027-02-15T05:00:00Z",
+          "endAt": "2027-02-19T05:00:00Z"
+        },
+        {
+          "week": 19,
+          "startAt": "2027-02-25T05:00:00Z",
+          "endAt": "2027-03-01T05:00:00Z"
+        }
+      ]
+    }
+  },
+  "games": {
+    "leagueId": "1411448359499075584",
+    "season": "2026",
+    "description": "Synthetic postponed then rescheduled game placed under the synthetic break_split weeks 18/19.",
+    "postponedRevision": {
+      "knownFrom": "2027-02-01T00:00:00Z",
+      "games": [
+        {
+          "gameId": "syn-postponed-001",
+          "week": 18,
+          "date": "2027-02-17",
+          "scheduledTipoff": "2027-02-18T00:00:00Z",
+          "postponedStatus": "P",
+          "home": "DEN",
+          "away": "LAL",
+          "homeTeamId": "1610612743",
+          "awayTeamId": "1610612747"
+        }
+      ]
+    },
+    "rescheduledRevision": {
+      "knownFrom": "2027-02-20T00:00:00Z",
+      "games": [
+        {
+          "gameId": "syn-postponed-001",
+          "week": 19,
+          "date": "2027-02-26",
+          "scheduledTipoff": "2027-02-26T00:30:00Z",
+          "postponedStatus": "N",
+          "rescheduled": true,
+          "home": "DEN",
+          "away": "LAL",
+          "homeTeamId": "1610612743",
+          "awayTeamId": "1610612747"
+        }
+      ]
+    }
+  }
+}

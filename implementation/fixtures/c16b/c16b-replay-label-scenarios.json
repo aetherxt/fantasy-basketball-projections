@@ -1,0 +1,1961 @@
+{
+  "activationAllowed": false,
+  "assignment": "C16b",
+  "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+  "baselineRunStamp": "20261223-180348",
+  "classification": "synthetic_contract_only_not_real_evidence",
+  "consumerHandoff": {
+    "consumers": [
+      "role_validation",
+      "thin_history",
+      "short_game",
+      "C16a",
+      "C16c"
+    ],
+    "module": "fantasy_projections.replay_labels",
+    "note": "Synthetic fixture only; no candidate activation, model selection or real evidence claim.",
+    "publicApi": [
+      "ReplayLabelAdapter",
+      "normalize_grading_cutoff",
+      "label_for_row",
+      "label_for_game",
+      "resolve_target_labels",
+      "appearance_keys",
+      "is_authoritative_label",
+      "authoritative_fpts",
+      "diagnostic_fpts",
+      "verified_minutes",
+      "verified_box_counts",
+      "missing_label_reasons",
+      "label_counts",
+      "merge_label_counts",
+      "outcome_exclusion_counts",
+      "label_public_view"
+    ]
+  },
+  "contractFixtureOnly": true,
+  "contractVersion": "c16-replay-label-1",
+  "diagnosticOnly": true,
+  "fixtureVersion": "c16b-replay-label-fixture-1",
+  "gradingCutoff": "2026-12-20T00:00:00+00:00",
+  "missingOriginIdentityScenario": {
+    "description": "Target outcome label exists but origin-known team identity unavailable; case excluded, no forecast/metric claim.",
+    "gateReason": "DEFAULT_KEPT_NO_THIN_HISTORY_CANDIDATE_PASSED_GATE",
+    "labelStatusCounts": {
+      "authoritative": 1,
+      "excluded_nonappearance": 0,
+      "legacy_diagnostic": 0,
+      "pending": 0,
+      "provisional": 0,
+      "unavailable": 0
+    },
+    "sampleCases": 0,
+    "sampleIdentityExclusions": {
+      "MISSING_ORIGIN_IDENTITY": 1,
+      "TEAM_UNAVAILABLE": 1
+    }
+  },
+  "moduleIntegrationSummaries": {
+    "role_validation": {
+      "allCurrentModel": {
+        "beatBrier": 0.25,
+        "coverage50": 0.0,
+        "coverage80": 0.0,
+        "crps": 1.39063,
+        "fieldCounts": {
+          "beatBrier": 1,
+          "coverage50": 1,
+          "coverage80": 1,
+          "crps": 1,
+          "minutesAbsError": 2,
+          "upperTailLoss90": 1,
+          "width80": 1
+        },
+        "minutesAbsError": 2.0,
+        "n": 1,
+        "nCases": 2,
+        "nMinutes": 2,
+        "upperTailLoss90": 0.2655,
+        "width80": 5.32
+      },
+      "caseLedgerLabelStatuses": [
+        "provisional",
+        "authoritative"
+      ],
+      "diagnosticProvisional": {
+        "currentModel": {
+          "beatBrier": 0.0,
+          "coverage50": 0.0,
+          "coverage80": 0.0,
+          "crps": 2.79687,
+          "fieldCounts": {
+            "beatBrier": 1,
+            "coverage50": 1,
+            "coverage80": 1,
+            "crps": 1,
+            "minutesAbsError": 1,
+            "upperTailLoss90": 1,
+            "width80": 1
+          },
+          "minutesAbsError": 2.0,
+          "n": 1,
+          "nCases": 1,
+          "nMinutes": 1,
+          "upperTailLoss90": 0.4715,
+          "width80": 2.33
+        },
+        "diagnosticOnly": true,
+        "n": 1
+      },
+      "labels": {
+        "eligibilityCounts": {
+          "authoritative": 1,
+          "provisional_diagnostic": 1
+        },
+        "outcomeExclusions": {},
+        "statusCounts": {
+          "authoritative": 1,
+          "excluded_nonappearance": 0,
+          "legacy_diagnostic": 0,
+          "pending": 0,
+          "provisional": 1,
+          "unavailable": 0
+        }
+      },
+      "pairedFastRole": {
+        "beatBrier": 0.0,
+        "coverage50": 0.0,
+        "coverage80": 0.0,
+        "crps": 0.0,
+        "fieldCounts": {
+          "beatBrier": 1,
+          "coverage50": 1,
+          "coverage80": 1,
+          "crps": 1,
+          "minutesAbsError": 2,
+          "upperTailLoss90": 1,
+          "width80": 1
+        },
+        "minutesAbsError": 0.0,
+        "n": 1,
+        "nCases": 2,
+        "nMinutes": 2,
+        "upperTailLoss90": 0.0,
+        "width80": 0.0
+      },
+      "readiness": {
+        "authoritativeCases": 1,
+        "authoritativeFptsReady": true,
+        "cases": 2,
+        "fptsUnavailableCases": 1,
+        "labelStatusCounts": {
+          "authoritative": 1,
+          "provisional": 1
+        },
+        "legacyDiagnosticCases": 0,
+        "minutesCases": 2,
+        "pendingScoreCases": 0,
+        "provisionalCases": 1,
+        "reason": null
+      },
+      "releaseGate": {
+        "defaultModelChangedByReplay": false,
+        "passed": false,
+        "promotedCandidate": null,
+        "reason": "CANDIDATE_DOES_NOT_IMPROVE_CURRENT_RELEASE_GATE"
+      }
+    },
+    "short_game": {
+      "allCurrent": {
+        "coverage50": 0.0,
+        "coverage80": 1.0,
+        "fieldCounts": {
+          "coverage50": 1,
+          "coverage80": 1,
+          "fptsCrps": 1,
+          "fptsMedianMae": 1,
+          "fptsP10Coverage": 1,
+          "fptsP10Pinball": 1,
+          "meanStrictBeatBrier": 1,
+          "minutesMedianBias": 2,
+          "minutesMedianMae": 2,
+          "minutesP10Coverage": 2,
+          "minutesP10Pinball": 2,
+          "referenceStrictBeatBrier": 1,
+          "width80": 1
+        },
+        "fptsCrps": 1.46562,
+        "fptsMedianMae": 2.35,
+        "fptsP10Coverage": 0.0,
+        "fptsP10Pinball": 0.1135,
+        "meanStrictBeatBrier": 0.125,
+        "minutesMedianBias": 12.0,
+        "minutesMedianMae": 12.0,
+        "minutesP10Coverage": 1.0,
+        "minutesP10Pinball": 10.8,
+        "n": 1,
+        "nCases": 2,
+        "nMinutes": 2,
+        "referenceBeatCalibration": {
+          "actualBeatRate": 0.0,
+          "meanPredictedBeatRate": 0.5,
+          "n": 1
+        },
+        "referenceStrictBeatBrier": 0.25,
+        "width80": 5.255
+      },
+      "caseLedgerLabelStatuses": [
+        "provisional",
+        "authoritative"
+      ],
+      "diagnosticProvisional": {
+        "current": {
+          "coverage50": 1.0,
+          "coverage80": 1.0,
+          "fieldCounts": {
+            "coverage50": 1,
+            "coverage80": 1,
+            "fptsCrps": 1,
+            "fptsMedianMae": 1,
+            "fptsP10Coverage": 1,
+            "fptsP10Pinball": 1,
+            "meanStrictBeatBrier": 1,
+            "minutesMedianBias": 1,
+            "minutesMedianMae": 1,
+            "minutesP10Coverage": 1,
+            "minutesP10Pinball": 1,
+            "referenceStrictBeatBrier": 1,
+            "width80": 1
+          },
+          "fptsCrps": 2.19688,
+          "fptsMedianMae": 3.2,
+          "fptsP10Coverage": 0.0,
+          "fptsP10Pinball": 0.1155,
+          "meanStrictBeatBrier": 0.25,
+          "minutesMedianBias": 12.0,
+          "minutesMedianMae": 12.0,
+          "minutesP10Coverage": 1.0,
+          "minutesP10Pinball": 10.8,
+          "n": 1,
+          "nCases": 1,
+          "nMinutes": 1,
+          "referenceBeatCalibration": {
+            "actualBeatRate": 0.0,
+            "meanPredictedBeatRate": 0.5,
+            "n": 1
+          },
+          "referenceStrictBeatBrier": 0.25,
+          "width80": 9.305
+        },
+        "diagnosticOnly": true,
+        "n": 1
+      },
+      "gateDecision": {
+        "defaultModelChangedByReplay": false,
+        "passed": false,
+        "promotedCandidate": null,
+        "reason": "INSUFFICIENT_HOLDOUT_SAMPLE"
+      },
+      "labels": {
+        "eligibilityCounts": {
+          "authoritative": 1,
+          "provisional_diagnostic": 1
+        },
+        "statusCounts": {
+          "authoritative": 1,
+          "excluded_nonappearance": 0,
+          "legacy_diagnostic": 0,
+          "pending": 0,
+          "provisional": 1,
+          "unavailable": 0
+        }
+      },
+      "pairedTwoComponent": {
+        "coverage50": 0.0,
+        "coverage80": -1.0,
+        "fieldCounts": {
+          "coverage50": 1,
+          "coverage80": 1,
+          "fptsCrps": 1,
+          "fptsMedianMae": 1,
+          "fptsP10Coverage": 1,
+          "fptsP10Pinball": 1,
+          "meanStrictBeatBrier": 1,
+          "minutesMedianBias": 2,
+          "minutesMedianMae": 2,
+          "minutesP10Coverage": 2,
+          "minutesP10Pinball": 2,
+          "referenceStrictBeatBrier": 1,
+          "width80": 1
+        },
+        "fptsCrps": 0.83125,
+        "fptsMedianMae": 0.4,
+        "fptsP10Coverage": 0.0,
+        "fptsP10Pinball": 0.521,
+        "meanStrictBeatBrier": -0.125,
+        "minutesMedianBias": -20.0,
+        "minutesMedianMae": -4.0,
+        "minutesP10Coverage": -1.0,
+        "minutesP10Pinball": -10.0,
+        "n": 1,
+        "nCases": 2,
+        "nMinutes": 2,
+        "referenceStrictBeatBrier": -0.25,
+        "width80": -0.41
+      },
+      "readiness": {
+        "authoritativeCases": 1,
+        "authoritativeFptsReady": true,
+        "fptsUnavailableCases": 1,
+        "legacyDiagnosticCases": 0,
+        "minutesCases": 2,
+        "pendingScoreCases": 0,
+        "pooledShortFitAvailable": true,
+        "provisionalCases": 1,
+        "reason": null
+      },
+      "sample": {
+        "authoritativeCases": 1,
+        "dates": 1,
+        "drawsPerForecast": 4,
+        "eligible": 1,
+        "fptsUnavailableCases": 1,
+        "identityExclusions": {},
+        "knownCapCases": 0,
+        "labelStatusCounts": {
+          "authoritative": 1,
+          "provisional": 1
+        },
+        "legacyDiagnosticCases": 0,
+        "minutesCases": 2,
+        "ordinary": 0,
+        "ordinaryPlayedLabels": 0,
+        "outcomeExclusions": {},
+        "pendingScoreCases": 0,
+        "playedLabelCases": 2,
+        "players": 2,
+        "pooledShortFitAvailable": true,
+        "provisionalCases": 1,
+        "short": 1,
+        "shortDates": 1,
+        "shortPlayedLabels": 2,
+        "shortPlayers": 1,
+        "unavailable": {}
+      },
+      "thresholds": {
+        "excludedDnp": 0,
+        "excludedLegacyDiagnostic": 0,
+        "excludedPending": 0,
+        "excludedProvisional": 0,
+        "excludedUnavailable": 0,
+        "grid": [
+          25.1
+        ],
+        "reference": 22.0,
+        "trainingGames": 25,
+        "values": [
+          25.1,
+          22.0
+        ]
+      }
+    },
+    "thin_history": {
+      "caseLedgerLabelStatuses": [
+        "provisional",
+        "authoritative"
+      ],
+      "diagnosticProvisional": {
+        "diagnosticOnly": true,
+        "n": 1,
+        "rolePriorCandidate": {
+          "coverage50": 0.0,
+          "coverage80": 0.0,
+          "fieldCounts": {
+            "coverage50": 1,
+            "coverage80": 1,
+            "fptsCrps": 1,
+            "fptsMedianMae": 1,
+            "meanStrictBeatBrier": 1,
+            "minutesMedianMae": 1,
+            "referenceStrictBeatBrier": 1,
+            "width80": 1
+          },
+          "fptsCrps": 3.85625,
+          "fptsMedianMae": 5.175,
+          "meanStrictBeatBrier": 0.28125,
+          "minutesMedianMae": 2.0,
+          "n": 1,
+          "nCases": 1,
+          "nMinutes": 1,
+          "referenceStrictBeatBrier": 0.0,
+          "width80": 7.12
+        }
+      },
+      "gateDecision": {
+        "defaultModelChangedByReplay": false,
+        "passed": false,
+        "promotedCandidate": null,
+        "reason": "DEFAULT_KEPT_NO_THIN_HISTORY_CANDIDATE_PASSED_GATE"
+      },
+      "labels": {
+        "eligibilityCounts": {
+          "authoritative": 1,
+          "provisional_diagnostic": 1
+        },
+        "statusCounts": {
+          "authoritative": 1,
+          "excluded_nonappearance": 0,
+          "legacy_diagnostic": 0,
+          "pending": 0,
+          "provisional": 1,
+          "unavailable": 0
+        }
+      },
+      "overallRolePriorCandidate": {
+        "coverage50": 0.0,
+        "coverage80": 1.0,
+        "fieldCounts": {
+          "coverage50": 1,
+          "coverage80": 1,
+          "fptsCrps": 1,
+          "fptsMedianMae": 1,
+          "meanStrictBeatBrier": 1,
+          "minutesMedianMae": 2,
+          "referenceStrictBeatBrier": 1,
+          "width80": 1
+        },
+        "fptsCrps": 3.44062,
+        "fptsMedianMae": 4.35,
+        "meanStrictBeatBrier": 0.3125,
+        "minutesMedianMae": 2.0,
+        "n": 1,
+        "nCases": 2,
+        "nMinutes": 2,
+        "referenceStrictBeatBrier": 0.0625,
+        "width80": 15.075
+      },
+      "pairedCandidateMinusRoleAverage": {
+        "coverage50": -1.0,
+        "coverage80": 0.0,
+        "fieldCounts": {
+          "coverage50": 1,
+          "coverage80": 1,
+          "fptsCrps": 1,
+          "fptsMedianMae": 1,
+          "meanStrictBeatBrier": 1,
+          "minutesMedianMae": 2,
+          "referenceStrictBeatBrier": 1,
+          "width80": 1
+        },
+        "fptsCrps": 1.88125,
+        "fptsMedianMae": 3.225,
+        "meanStrictBeatBrier": 0.25,
+        "minutesMedianMae": 0.165,
+        "n": 1,
+        "nCases": 2,
+        "nMinutes": 2,
+        "referenceStrictBeatBrier": 0.0,
+        "width80": 3.16
+      },
+      "readiness": {
+        "authoritativeCases": 1,
+        "authoritativeFptsReady": true,
+        "candidateAvailable": 2,
+        "cases": 2,
+        "currentAvailable": 2,
+        "dates": 1,
+        "fptsUnavailableCases": 1,
+        "labelStatusCounts": {
+          "authoritative": 1,
+          "provisional": 1
+        },
+        "legacyDiagnosticCases": 0,
+        "minutesCases": 2,
+        "pendingScoreCases": 0,
+        "players": 2,
+        "priorFitAvailable": true,
+        "provisionalCases": 1,
+        "reason": null
+      },
+      "thresholds": {
+        "excludedDnp": 0,
+        "excludedLegacyDiagnostic": 0,
+        "excludedPending": 0,
+        "excludedProvisional": 0,
+        "excludedUnavailable": 0,
+        "gradingCutoff": {
+          "authoritativeCutoff": true,
+          "boundary": "2026-12-01T12:00:00+00:00",
+          "contractVersion": "c16-replay-label-1",
+          "dateOnly": false,
+          "semantics": "exact_utc_inclusive",
+          "source": "explicit_argument",
+          "sourceMode": "histories_row",
+          "value": "2026-12-01T12:00:00+00:00"
+        },
+        "grid": [
+          25.1
+        ],
+        "labelContractVersion": "c16-replay-label-1",
+        "labelCounts": {
+          "afterCutoffCorrectionExcluded": 0,
+          "authoritative": 18,
+          "availabilityQualityCounts": {
+            "recorded_observation": 18
+          },
+          "boxCountsNormalized": 18,
+          "completionBlocked": 0,
+          "contractVersion": "c16-replay-label-1",
+          "eligibilityCounts": {
+            "authoritative": 18
+          },
+          "excludedNonappearance": 0,
+          "expiredRevisionUnavailable": 0,
+          "futureAfterCutoff": 0,
+          "legacyBlank": 0,
+          "legacyDiagnostic": 0,
+          "missingReasonCounts": {},
+          "pending": 0,
+          "playedMinutesUnavailable": 0,
+          "playedVerified": 18,
+          "preservesEarlierRevision": 0,
+          "provisional": 0,
+          "resultStateCounts": {
+            "verified_played": 18
+          },
+          "scoringVersionCounts": {
+            "37f110a6426b573b": 18
+          },
+          "statusCounts": {
+            "authoritative": 18,
+            "excluded_nonappearance": 0,
+            "legacy_diagnostic": 0,
+            "pending": 0,
+            "provisional": 0,
+            "unavailable": 0
+          },
+          "total": 18,
+          "unavailable": 0,
+          "verifiedMinutes": 18
+        },
+        "reference": 22.0,
+        "requireRecordedAvailability": true,
+        "source": "authoritative verified played-game FPTS strictly before block start; quantiles .50/.75/.85/.90 plus reference 22.0",
+        "trainingGames": 18,
+        "values": [
+          25.1,
+          22.0
+        ]
+      }
+    }
+  },
+  "notRealEvidence": true,
+  "realEvidence": false,
+  "revisionScenarios": {
+    "after_cutoff_correction": {
+      "correctedRow": {
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 4,
+        "fga": 20,
+        "fgm": 12,
+        "fta": 7,
+        "ftm": 6,
+        "game": "target",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 40,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      },
+      "cutoffAfter": "2026-12-15T00:00:00+00:00",
+      "cutoffBefore": "2026-12-05T00:00:00+00:00",
+      "description": "Corrected outcome observed after earlier cutoff retains earlier revision; forecast draws/case membership pinned; later cutoff selects correction.",
+      "expectedAfter": {
+        "case": {
+          "actualFpts": 36.65,
+          "actualMinutes": 30.0,
+          "caseId": "2026-12-01T12:00:00+00:00|2026-12-01|p0|target",
+          "date": "2026-12-01",
+          "diagnosticFpts": null,
+          "forecastDrawSha256": {
+            "closingScenarios": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096",
+            "currentModel": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096",
+            "fastRole": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096",
+            "fastRoleAndClosing": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096"
+          },
+          "gameId": "target",
+          "labelAvailableAt": "2026-12-12T05:00:00+00:00",
+          "labelEligibility": "authoritative",
+          "labelRevisionHash": "9d7043bef4f0dd08d9664245841fb96299e0716b14a6b6b6507d251c453cfb54",
+          "labelRevisionId": "rev-8971bec179d7190202815c0c",
+          "labelStatus": "authoritative",
+          "playerId": "p0",
+          "seed": 13181426866378741918
+        },
+        "labels": {
+          "authoritative": 1,
+          "excluded_nonappearance": 0,
+          "legacy_diagnostic": 0,
+          "pending": 0,
+          "provisional": 0,
+          "unavailable": 0
+        }
+      },
+      "expectedBefore": {
+        "afterCutoffCorrectionExcluded": 1,
+        "case": {
+          "actualFpts": 25.1,
+          "actualMinutes": 30.0,
+          "caseId": "2026-12-01T12:00:00+00:00|2026-12-01|p0|target",
+          "date": "2026-12-01",
+          "diagnosticFpts": null,
+          "forecastDrawSha256": {
+            "closingScenarios": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096",
+            "currentModel": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096",
+            "fastRole": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096",
+            "fastRoleAndClosing": "84ccf47c9e34b0b5e148a87d3372720075b676b257cadbb27c52f8272bb52096"
+          },
+          "gameId": "target",
+          "labelAvailableAt": "2026-08-01T00:00:00+00:00",
+          "labelEligibility": "authoritative",
+          "labelRevisionHash": "2ae4ebee2312bb9b2b0cf02efe5edea4eddd91f9475a824ed9c40501d781af6e",
+          "labelRevisionId": "rev-6bce8ea673e39436a6ca0dfd",
+          "labelStatus": "authoritative",
+          "playerId": "p0",
+          "seed": 13181426866378741918
+        },
+        "labels": {
+          "authoritative": 1,
+          "excluded_nonappearance": 0,
+          "legacy_diagnostic": 0,
+          "pending": 0,
+          "provisional": 0,
+          "unavailable": 0
+        },
+        "preservesEarlierRevision": 1
+      },
+      "forecastDrawHashesEqual": true,
+      "initialRow": {
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 3,
+        "fga": 17,
+        "fgm": 8,
+        "fta": 6,
+        "ftm": 5,
+        "game": "target",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 24,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      }
+    },
+    "expired_revision": {
+      "description": "Pruned/expired appearance revision leaves explicit unavailable label and outcome exclusion.",
+      "eligibilityCounts": {
+        "unavailable_expired_revision": 1
+      },
+      "labelStatusCounts": {
+        "authoritative": 0,
+        "excluded_nonappearance": 0,
+        "legacy_diagnostic": 0,
+        "pending": 0,
+        "provisional": 0,
+        "unavailable": 1
+      },
+      "outcomeExclusions": {
+        "unavailable_expired_revision": 1
+      },
+      "readiness": {
+        "authoritativeCases": 0,
+        "authoritativeFptsReady": false,
+        "cases": 0,
+        "fptsUnavailableCases": 0,
+        "labelStatusCounts": {},
+        "legacyDiagnosticCases": 0,
+        "minutesCases": 0,
+        "pendingScoreCases": 0,
+        "provisionalCases": 0,
+        "reason": "NO_ELIGIBLE_PLAYED_CASES"
+      }
+    }
+  },
+  "scenarios": {
+    "authoritative_valid": {
+      "description": "Verified played complete line, disciplineVerified=true, recorded availability before cutoff.",
+      "expectedLabel": {
+        "authoritative": true,
+        "authoritativeFpts": 25.1,
+        "availabilityAuthoritative": true,
+        "availabilityQuality": "recorded_observation",
+        "boxMissingFields": [],
+        "computedFpts": 25.1,
+        "diagnosticFpts": null,
+        "diagnosticOnly": false,
+        "disciplineRequired": true,
+        "disciplineVerified": true,
+        "excludedNonappearance": false,
+        "gradeAvailability": "authoritative",
+        "gradeStatus": "graded",
+        "invalidInputs": [],
+        "labelAuthority": "authoritative",
+        "labelContractVersion": "c16-replay-label-1",
+        "labelEligibility": "authoritative",
+        "labelStatus": "authoritative",
+        "labelValue": 25.1,
+        "minutesAuthority": "verified_played_minutes",
+        "missingInputs": [],
+        "normalizedCounts": {
+          "ast": 7,
+          "blk": 1,
+          "dreb": 6,
+          "ff": 1,
+          "fg3a": 8,
+          "fg3m": 3,
+          "fga": 17,
+          "fgm": 8,
+          "fta": 6,
+          "ftm": 5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 24,
+          "stl": 2,
+          "tf": 1,
+          "tov": 3
+        },
+        "pending": false,
+        "playedVerified": true,
+        "provisional": false,
+        "provisionalFpts": 25.1,
+        "reasons": [],
+        "requiredInputs": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "tf",
+          "ff"
+        ],
+        "resultState": "verified_played",
+        "revisionResolutionStatus": "resolved",
+        "scoringEvidenceStatus": "verified_complete",
+        "scoringReason": null,
+        "scoringVersion": "37f110a6426b573b",
+        "verifiedDnp": false,
+        "verifiedMinutes": 30.0,
+        "verifiedPlayed": true
+      },
+      "inputRow": {
+        "_known_from": "2026-12-02T05:00:00+00:00",
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 3,
+        "fga": 17,
+        "fgm": 8,
+        "fta": 6,
+        "ftm": 5,
+        "game": "fixture-valid",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 24,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      }
+    },
+    "documented_dnp": {
+      "description": "Documented DNP row; excluded nonappearance, never zero fantasy score.",
+      "expectedLabel": {
+        "authoritative": false,
+        "authoritativeFpts": null,
+        "availabilityAuthoritative": true,
+        "availabilityQuality": "recorded_observation",
+        "boxMissingFields": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "tf",
+          "ff"
+        ],
+        "computedFpts": null,
+        "diagnosticFpts": null,
+        "diagnosticOnly": false,
+        "disciplineRequired": true,
+        "disciplineVerified": true,
+        "excludedNonappearance": true,
+        "gradeAvailability": "excluded_verified_nonappearance",
+        "gradeStatus": "excluded",
+        "invalidInputs": [],
+        "labelAuthority": "excluded",
+        "labelContractVersion": "c16-replay-label-1",
+        "labelEligibility": "excluded_nonappearance",
+        "labelStatus": "excluded_nonappearance",
+        "labelValue": null,
+        "minutesAuthority": "verified_nonappearance_minutes",
+        "missingInputs": [],
+        "normalizedCounts": {},
+        "pending": false,
+        "playedVerified": false,
+        "provisional": false,
+        "provisionalFpts": null,
+        "reasons": [
+          "DOCUMENTED_NONAPPEARANCE_STATUS"
+        ],
+        "requiredInputs": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "tf",
+          "ff"
+        ],
+        "resultState": "verified_dnp",
+        "revisionResolutionStatus": "resolved",
+        "scoringEvidenceStatus": "not_applicable",
+        "scoringReason": "DOCUMENTED_NONAPPEARANCE_STATUS",
+        "scoringVersion": "37f110a6426b573b",
+        "verifiedDnp": true,
+        "verifiedMinutes": 0.0,
+        "verifiedPlayed": false
+      },
+      "inputRow": {
+        "_known_from": "2026-12-02T05:00:00+00:00",
+        "date": "2026-12-01",
+        "disciplineVerified": true,
+        "game": "fixture-dnp",
+        "min": 0,
+        "opponent": "LAL",
+        "player": "p0",
+        "status": "dnp",
+        "team": "DEN"
+      }
+    },
+    "future_after_grading_cutoff": {
+      "description": "Outcome revision first observed after the declared grading cutoff; no backdating.",
+      "expectedLabel": {
+        "authoritative": false,
+        "authoritativeFpts": null,
+        "availabilityAuthoritative": false,
+        "availabilityQuality": "future_unknown",
+        "boxMissingFields": [],
+        "computedFpts": null,
+        "diagnosticFpts": null,
+        "diagnosticOnly": true,
+        "disciplineRequired": false,
+        "disciplineVerified": null,
+        "excludedNonappearance": false,
+        "gradeAvailability": null,
+        "gradeStatus": null,
+        "invalidInputs": [],
+        "labelAuthority": "unavailable_future",
+        "labelContractVersion": "c16-replay-label-1",
+        "labelEligibility": "future_after_grading_cutoff",
+        "labelStatus": "unavailable",
+        "labelValue": null,
+        "minutesAuthority": null,
+        "missingInputs": [],
+        "normalizedCounts": {},
+        "pending": false,
+        "playedVerified": false,
+        "provisional": false,
+        "provisionalFpts": null,
+        "reasons": [
+          "LABEL_KNOWN_AFTER_GRADING_CUTOFF"
+        ],
+        "requiredInputs": [],
+        "resultState": null,
+        "revisionResolutionStatus": "future_unknown",
+        "scoringEvidenceStatus": null,
+        "scoringReason": "LABEL_KNOWN_AFTER_GRADING_CUTOFF",
+        "scoringVersion": null,
+        "verifiedDnp": false,
+        "verifiedMinutes": null,
+        "verifiedPlayed": false
+      },
+      "inputRow": {
+        "_known_from": "2026-12-25T05:00:00+00:00",
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 3,
+        "fga": 17,
+        "fgm": 8,
+        "fta": 6,
+        "ftm": 5,
+        "game": "fixture-future",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 24,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      }
+    },
+    "legacy_blank_availability": {
+      "description": "Scoring-complete row whose observed availability is legacy blank; diagnostic only, never authoritative.",
+      "expectedLabel": {
+        "authoritative": false,
+        "authoritativeFpts": 25.1,
+        "availabilityAuthoritative": false,
+        "availabilityQuality": "legacy_blank",
+        "boxMissingFields": [],
+        "computedFpts": 25.1,
+        "diagnosticFpts": 25.1,
+        "diagnosticOnly": true,
+        "disciplineRequired": true,
+        "disciplineVerified": true,
+        "excludedNonappearance": false,
+        "gradeAvailability": "authoritative",
+        "gradeStatus": "graded",
+        "invalidInputs": [],
+        "labelAuthority": "legacy_diagnostic_only",
+        "labelContractVersion": "c16-replay-label-1",
+        "labelEligibility": "legacy_diagnostic",
+        "labelStatus": "legacy_diagnostic",
+        "labelValue": 25.1,
+        "minutesAuthority": "verified_played_minutes",
+        "missingInputs": [],
+        "normalizedCounts": {
+          "ast": 7,
+          "blk": 1,
+          "dreb": 6,
+          "ff": 1,
+          "fg3a": 8,
+          "fg3m": 3,
+          "fga": 17,
+          "fgm": 8,
+          "fta": 6,
+          "ftm": 5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 24,
+          "stl": 2,
+          "tf": 1,
+          "tov": 3
+        },
+        "pending": false,
+        "playedVerified": true,
+        "provisional": false,
+        "provisionalFpts": 25.1,
+        "reasons": [],
+        "requiredInputs": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "tf",
+          "ff"
+        ],
+        "resultState": "verified_played",
+        "revisionResolutionStatus": "resolved_legacy",
+        "scoringEvidenceStatus": "verified_complete",
+        "scoringReason": null,
+        "scoringVersion": "37f110a6426b573b",
+        "verifiedDnp": false,
+        "verifiedMinutes": 30.0,
+        "verifiedPlayed": true
+      },
+      "inputRow": {
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 3,
+        "fga": 17,
+        "fgm": 8,
+        "fta": 6,
+        "ftm": 5,
+        "game": "fixture-legacy",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 24,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      }
+    },
+    "missing_counts_verified_minutes": {
+      "description": "Played status with positive minutes but missing fgm; pending score unavailable, verified minutes preserved.",
+      "expectedLabel": {
+        "authoritative": false,
+        "authoritativeFpts": null,
+        "availabilityAuthoritative": true,
+        "availabilityQuality": "recorded_observation",
+        "boxMissingFields": [
+          "fgm"
+        ],
+        "computedFpts": null,
+        "diagnosticFpts": null,
+        "diagnosticOnly": true,
+        "disciplineRequired": true,
+        "disciplineVerified": true,
+        "excludedNonappearance": false,
+        "gradeAvailability": "pending_unknown_incomplete",
+        "gradeStatus": "pending",
+        "invalidInputs": [],
+        "labelAuthority": "pending",
+        "labelContractVersion": "c16-replay-label-1",
+        "labelEligibility": "pending_unknown_incomplete",
+        "labelStatus": "pending",
+        "labelValue": null,
+        "minutesAuthority": "verified_played_minutes",
+        "missingInputs": [
+          "fgm"
+        ],
+        "normalizedCounts": {
+          "ast": 7,
+          "blk": 1,
+          "dreb": 6,
+          "ff": 1,
+          "fg3a": 8,
+          "fg3m": 3,
+          "fga": 17,
+          "fta": 6,
+          "ftm": 5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 24,
+          "stl": 2,
+          "tf": 1,
+          "tov": 3
+        },
+        "pending": true,
+        "playedVerified": true,
+        "provisional": false,
+        "provisionalFpts": null,
+        "reasons": [
+          "MISSING_REQUIRED_SCORING_EVIDENCE"
+        ],
+        "requiredInputs": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "tf",
+          "ff"
+        ],
+        "resultState": "unknown_incomplete",
+        "revisionResolutionStatus": "resolved",
+        "scoringEvidenceStatus": "unavailable_incomplete",
+        "scoringReason": "MISSING_REQUIRED_SCORING_EVIDENCE",
+        "scoringVersion": "37f110a6426b573b",
+        "verifiedDnp": false,
+        "verifiedMinutes": 30.0,
+        "verifiedPlayed": false
+      },
+      "inputRow": {
+        "_known_from": "2026-12-02T05:00:00+00:00",
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": true,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 3,
+        "fga": 17,
+        "fta": 6,
+        "ftm": 5,
+        "game": "fixture-missing-counts",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 24,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      }
+    },
+    "provisional_discipline_unverified": {
+      "description": "Verified played line with nonzero tf/ff weights and disciplineVerified=false; separately reported provisional diagnostic.",
+      "expectedLabel": {
+        "authoritative": false,
+        "authoritativeFpts": null,
+        "availabilityAuthoritative": true,
+        "availabilityQuality": "recorded_observation",
+        "boxMissingFields": [],
+        "computedFpts": 25.1,
+        "diagnosticFpts": 25.1,
+        "diagnosticOnly": true,
+        "disciplineRequired": true,
+        "disciplineVerified": false,
+        "excludedNonappearance": false,
+        "gradeAvailability": "provisional_summary_only",
+        "gradeStatus": "provisional",
+        "invalidInputs": [],
+        "labelAuthority": "provisional_diagnostic_only",
+        "labelContractVersion": "c16-replay-label-1",
+        "labelEligibility": "provisional_diagnostic",
+        "labelStatus": "provisional",
+        "labelValue": null,
+        "minutesAuthority": "verified_played_minutes",
+        "missingInputs": [],
+        "normalizedCounts": {
+          "ast": 7,
+          "blk": 1,
+          "dreb": 6,
+          "ff": 1,
+          "fg3a": 8,
+          "fg3m": 3,
+          "fga": 17,
+          "fgm": 8,
+          "fta": 6,
+          "ftm": 5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 24,
+          "stl": 2,
+          "tf": 1,
+          "tov": 3
+        },
+        "pending": false,
+        "playedVerified": true,
+        "provisional": true,
+        "provisionalFpts": 25.1,
+        "reasons": [
+          "DISCIPLINE_UNVERIFIED_REQUIRED"
+        ],
+        "requiredInputs": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "tf",
+          "ff"
+        ],
+        "resultState": "verified_played",
+        "revisionResolutionStatus": "resolved",
+        "scoringEvidenceStatus": "provisional_unverified_discipline",
+        "scoringReason": "DISCIPLINE_UNVERIFIED_REQUIRED",
+        "scoringVersion": "37f110a6426b573b",
+        "verifiedDnp": false,
+        "verifiedMinutes": 30.0,
+        "verifiedPlayed": true
+      },
+      "inputRow": {
+        "_known_from": "2026-12-02T05:00:00+00:00",
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": false,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 3,
+        "fga": 17,
+        "fgm": 8,
+        "fta": 6,
+        "ftm": 5,
+        "game": "fixture-provisional",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 24,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      }
+    },
+    "zero_discipline_weights_authoritative": {
+      "description": "Same discipline-unverified row under zero tf/ff weights; authoritative because discipline is not required.",
+      "expectedLabel": {
+        "authoritative": true,
+        "authoritativeFpts": 26.6,
+        "availabilityAuthoritative": true,
+        "availabilityQuality": "recorded_observation",
+        "boxMissingFields": [],
+        "computedFpts": 26.6,
+        "diagnosticFpts": null,
+        "diagnosticOnly": false,
+        "disciplineRequired": false,
+        "disciplineVerified": false,
+        "excludedNonappearance": false,
+        "gradeAvailability": "authoritative",
+        "gradeStatus": "graded",
+        "invalidInputs": [],
+        "labelAuthority": "authoritative",
+        "labelContractVersion": "c16-replay-label-1",
+        "labelEligibility": "authoritative",
+        "labelStatus": "authoritative",
+        "labelValue": 26.6,
+        "minutesAuthority": "verified_played_minutes",
+        "missingInputs": [],
+        "normalizedCounts": {
+          "ast": 7,
+          "blk": 1,
+          "dreb": 6,
+          "ff": 1,
+          "fg3a": 8,
+          "fg3m": 3,
+          "fga": 17,
+          "fgm": 8,
+          "fta": 6,
+          "ftm": 5,
+          "oreb": 2,
+          "pf": 2,
+          "pts": 24,
+          "stl": 2,
+          "tf": 1,
+          "tov": 3
+        },
+        "pending": false,
+        "playedVerified": true,
+        "provisional": false,
+        "provisionalFpts": 26.6,
+        "reasons": [],
+        "requiredInputs": [
+          "pts",
+          "fgm",
+          "fga",
+          "fg3m",
+          "ftm",
+          "fta",
+          "oreb",
+          "dreb",
+          "ast",
+          "stl",
+          "blk",
+          "tov"
+        ],
+        "resultState": "verified_played",
+        "revisionResolutionStatus": "resolved",
+        "scoringEvidenceStatus": "verified_complete",
+        "scoringReason": null,
+        "scoringVersion": "f1907f28a062d5b8",
+        "verifiedDnp": false,
+        "verifiedMinutes": 30.0,
+        "verifiedPlayed": true
+      },
+      "inputRow": {
+        "_known_from": "2026-12-02T05:00:00+00:00",
+        "ast": 7,
+        "blk": 1,
+        "date": "2026-12-01",
+        "disciplineVerified": false,
+        "dreb": 6,
+        "ff": 1,
+        "fg3a": 8,
+        "fg3m": 3,
+        "fga": 17,
+        "fgm": 8,
+        "fta": 6,
+        "ftm": 5,
+        "game": "fixture-provisional",
+        "min": 30.0,
+        "opponent": "LAL",
+        "oreb": 2,
+        "pf": 2,
+        "player": "p0",
+        "pts": 24,
+        "quarter": [
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              9,
+              8,
+              6
+            ],
+            "makes": [
+              5,
+              3,
+              5
+            ],
+            "seconds": 450.0
+          },
+          {
+            "attempts": [
+              0,
+              0,
+              0
+            ],
+            "makes": [
+              0,
+              0,
+              0
+            ],
+            "seconds": 0.0
+          }
+        ],
+        "reb": 8,
+        "starter": true,
+        "status": "played",
+        "stl": 2,
+        "team": "DEN",
+        "tf": 1,
+        "tov": 3
+      }
+    }
+  },
+  "scoringWeightsSelected": {
+    "ast": 0.75,
+    "blk": 1.5,
+    "bonus_ast_15p": 3.0,
+    "bonus_pt_40p": 2.5,
+    "bonus_pt_50p": 5.0,
+    "bonus_reb_20p": 3.0,
+    "dd": 1.25,
+    "dreb": 0.5,
+    "ff": -1.0,
+    "fga": 0.15,
+    "fgmi": -0.2,
+    "oreb": 0.7,
+    "pts": 0.5,
+    "reb": 0.0,
+    "stl": 1.5,
+    "td": 2.5,
+    "tf": -0.5,
+    "to": -0.5,
+    "tpm": 0.4
+  },
+  "scoringWeightsZeroDiscipline": {
+    "ast": 0.75,
+    "blk": 1.5,
+    "bonus_ast_15p": 3.0,
+    "bonus_pt_40p": 2.5,
+    "bonus_pt_50p": 5.0,
+    "bonus_reb_20p": 3.0,
+    "dd": 1.25,
+    "dreb": 0.5,
+    "ff": 0.0,
+    "fga": 0.15,
+    "fgmi": -0.2,
+    "oreb": 0.7,
+    "pts": 0.5,
+    "reb": 0.0,
+    "stl": 1.5,
+    "td": 2.5,
+    "tf": 0.0,
+    "to": -0.5,
+    "tpm": 0.4
+  },
+  "syntheticOnly": true
+}

@@ -1,0 +1,4232 @@
+{
+  "fixtureVersion": "goal-corrective-a12a-origin-identity-fixture-1",
+  "contractVersion": "goal-corrective-a12a-origin-identity-contract-1",
+  "description": "Versioned pregame-only roster/team/opponent resolver scenarios for A12a: trades before/after origin, ambiguous roster, zero-history rookie, saved identity, schedule-after-origin approximations, post-origin schedule corrections and rescheduling.",
+  "season": "2027",
+  "teams": {
+    "BOS": {
+      "teamId": "1610612738",
+      "city": "Boston",
+      "name": "Celtics"
+    },
+    "LAL": {
+      "teamId": "1610612747",
+      "city": "Los Angeles",
+      "name": "Lakers"
+    },
+    "GSW": {
+      "teamId": "1610612744",
+      "city": "Golden State",
+      "name": "Warriors"
+    },
+    "HOU": {
+      "teamId": "1610612745",
+      "city": "Houston",
+      "name": "Rockets"
+    }
+  },
+  "scoringWeights": {
+    "pts": 1.0,
+    "reb": 1.0,
+    "ast": 1.0,
+    "stl": 2.0,
+    "blk": 2.0,
+    "to": -1.0,
+    "fg3m": 0.5,
+    "oreb": 0.2,
+    "dreb": 0.8
+  },
+  "scoringVersion": "670b70abb9f639fd",
+  "snapshots": [
+    {
+      "league": "fixture-origin-identity",
+      "roster": "fixture-origin-identity",
+      "issued": "2027-01-18T00:00:00+00:00",
+      "body": {
+        "schemaVersion": 1,
+        "modelVersion": "quarter-role-closing-6",
+        "scoringVersion": "670b70abb9f639fd",
+        "issuedAt": "2027-01-18T00:00:00+00:00",
+        "scoringWeights": {
+          "pts": 1.0,
+          "reb": 1.0,
+          "ast": 1.0,
+          "stl": 2.0,
+          "blk": 2.0,
+          "to": -1.0,
+          "fg3m": 0.5,
+          "oreb": 0.2,
+          "dreb": 0.8
+        },
+        "leagueId": "fixture-origin-identity",
+        "people": {
+          "900101": {
+            "id": "900101",
+            "name": "Player 900101",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900102": {
+            "id": "900102",
+            "name": "Player 900102",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900103": {
+            "id": "900103",
+            "name": "Player 900103",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900106": {
+            "id": "900106",
+            "name": "Player 900106",
+            "team": "BOS",
+            "nbaTeamId": "1610612738",
+            "position": "G"
+          },
+          "900107": {
+            "id": "900107",
+            "name": "Player 900107",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900108": {
+            "id": "900108",
+            "name": "Player 900108",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900109": {
+            "id": "900109",
+            "name": "Player 900109",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          }
+        },
+        "forecasts": {},
+        "results": {},
+        "forms": {},
+        "sources": {},
+        "state": "partial",
+        "dataThrough": "2027-01-18",
+        "validation": null
+      }
+    },
+    {
+      "league": "fixture-origin-identity",
+      "roster": "fixture-origin-identity",
+      "issued": "2027-02-03T00:00:00+00:00",
+      "body": {
+        "schemaVersion": 1,
+        "modelVersion": "quarter-role-closing-6",
+        "scoringVersion": "670b70abb9f639fd",
+        "issuedAt": "2027-02-03T00:00:00+00:00",
+        "scoringWeights": {
+          "pts": 1.0,
+          "reb": 1.0,
+          "ast": 1.0,
+          "stl": 2.0,
+          "blk": 2.0,
+          "to": -1.0,
+          "fg3m": 0.5,
+          "oreb": 0.2,
+          "dreb": 0.8
+        },
+        "leagueId": "fixture-origin-identity",
+        "people": {
+          "900101": {
+            "id": "900101",
+            "name": "Player 900101",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900102": {
+            "id": "900102",
+            "name": "Player 900102",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900103": {
+            "id": "900103",
+            "name": "Player 900103",
+            "team": "GSW",
+            "nbaTeamId": "1610612744",
+            "position": "G"
+          },
+          "900104": {
+            "id": "900104",
+            "name": "Player 900104",
+            "team": "HOU",
+            "nbaTeamId": "1610612745",
+            "position": "G"
+          },
+          "900106": {
+            "id": "900106",
+            "name": "Player 900106",
+            "team": "BOS",
+            "nbaTeamId": "1610612738",
+            "position": "G"
+          },
+          "900107": {
+            "id": "900107",
+            "name": "Player 900107",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900108": {
+            "id": "900108",
+            "name": "Player 900108",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900109": {
+            "id": "900109",
+            "name": "Player 900109",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          }
+        },
+        "forecasts": {},
+        "results": {},
+        "forms": {},
+        "sources": {},
+        "state": "partial",
+        "dataThrough": "2027-02-03",
+        "validation": null
+      }
+    },
+    {
+      "league": "fixture-origin-identity",
+      "roster": "fixture-origin-identity",
+      "issued": "2027-02-04T00:00:00+00:00",
+      "body": {
+        "schemaVersion": 1,
+        "modelVersion": "quarter-role-closing-6",
+        "scoringVersion": "670b70abb9f639fd",
+        "issuedAt": "2027-02-04T00:00:00+00:00",
+        "scoringWeights": {
+          "pts": 1.0,
+          "reb": 1.0,
+          "ast": 1.0,
+          "stl": 2.0,
+          "blk": 2.0,
+          "to": -1.0,
+          "fg3m": 0.5,
+          "oreb": 0.2,
+          "dreb": 0.8
+        },
+        "leagueId": "fixture-origin-identity",
+        "people": {
+          "900101": {
+            "id": "900101",
+            "name": "Player 900101",
+            "team": "GSW",
+            "nbaTeamId": "1610612744",
+            "position": "G"
+          },
+          "900102": {
+            "id": "900102",
+            "name": "Player 900102",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900103": {
+            "id": "900103",
+            "name": "Player 900103",
+            "team": "GSW",
+            "nbaTeamId": "1610612744",
+            "position": "G"
+          },
+          "900104": {
+            "id": "900104",
+            "name": "Player 900104",
+            "team": "HOU",
+            "nbaTeamId": "1610612745",
+            "position": "G"
+          },
+          "900106": {
+            "id": "900106",
+            "name": "Player 900106",
+            "team": "BOS",
+            "nbaTeamId": "1610612738",
+            "position": "G"
+          },
+          "900107": {
+            "id": "900107",
+            "name": "Player 900107",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900108": {
+            "id": "900108",
+            "name": "Player 900108",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900109": {
+            "id": "900109",
+            "name": "Player 900109",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          }
+        },
+        "forecasts": {},
+        "results": {},
+        "forms": {},
+        "sources": {},
+        "state": "partial",
+        "dataThrough": "2027-02-04",
+        "validation": null
+      }
+    },
+    {
+      "league": "fixture-origin-identity",
+      "roster": "fixture-origin-identity",
+      "issued": "2027-02-09T00:00:00+00:00",
+      "body": {
+        "schemaVersion": 1,
+        "modelVersion": "quarter-role-closing-6",
+        "scoringVersion": "670b70abb9f639fd",
+        "issuedAt": "2027-02-09T00:00:00+00:00",
+        "scoringWeights": {
+          "pts": 1.0,
+          "reb": 1.0,
+          "ast": 1.0,
+          "stl": 2.0,
+          "blk": 2.0,
+          "to": -1.0,
+          "fg3m": 0.5,
+          "oreb": 0.2,
+          "dreb": 0.8
+        },
+        "leagueId": "fixture-origin-identity",
+        "people": {
+          "900101": {
+            "id": "900101",
+            "name": "Player 900101",
+            "team": "GSW",
+            "nbaTeamId": "1610612744",
+            "position": "G"
+          },
+          "900102": {
+            "id": "900102",
+            "name": "Player 900102",
+            "team": "GSW",
+            "nbaTeamId": "1610612744",
+            "position": "G"
+          },
+          "900103": {
+            "id": "900103",
+            "name": "Player 900103",
+            "team": "GSW",
+            "nbaTeamId": "1610612744",
+            "position": "G"
+          },
+          "900104": {
+            "id": "900104",
+            "name": "Player 900104",
+            "team": "HOU",
+            "nbaTeamId": "1610612745",
+            "position": "G"
+          },
+          "900106": {
+            "id": "900106",
+            "name": "Player 900106",
+            "team": "BOS",
+            "nbaTeamId": "1610612738",
+            "position": "G"
+          },
+          "900107": {
+            "id": "900107",
+            "name": "Player 900107",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          },
+          "900108": {
+            "id": "900108",
+            "name": "Player 900108",
+            "team": "GSW",
+            "nbaTeamId": "1610612744",
+            "position": "G"
+          },
+          "900109": {
+            "id": "900109",
+            "name": "Player 900109",
+            "team": "LAL",
+            "nbaTeamId": "1610612747",
+            "position": "G"
+          }
+        },
+        "forecasts": {},
+        "results": {},
+        "forms": {},
+        "sources": {},
+        "state": "partial",
+        "dataThrough": "2027-02-09",
+        "validation": null
+      }
+    }
+  ],
+  "appearances": [
+    {
+      "game": "g-900101-1",
+      "date": "2027-01-20",
+      "player": "900101",
+      "team": "1610612747",
+      "opponent": "1610612744",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-21T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900101-2",
+      "date": "2027-01-25",
+      "player": "900101",
+      "team": "1610612747",
+      "opponent": "1610612745",
+      "status": "played",
+      "min": 28.0,
+      "pts": 13,
+      "fgm": 5,
+      "fga": 14,
+      "fg3m": 1,
+      "fg3a": 4,
+      "ftm": 2,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 3,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-26T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            10,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            1,
+            2
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900101-3",
+      "date": "2027-01-30",
+      "player": "900101",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "status": "played",
+      "min": 31.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 15,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-31T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            11,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900102-1",
+      "date": "2027-01-20",
+      "player": "900102",
+      "team": "1610612747",
+      "opponent": "1610612744",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-21T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900102-2",
+      "date": "2027-01-25",
+      "player": "900102",
+      "team": "1610612747",
+      "opponent": "1610612745",
+      "status": "played",
+      "min": 28.0,
+      "pts": 13,
+      "fgm": 5,
+      "fga": 14,
+      "fg3m": 1,
+      "fg3a": 4,
+      "ftm": 2,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 3,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-26T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            10,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            1,
+            2
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900102-3",
+      "date": "2027-01-30",
+      "player": "900102",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "status": "played",
+      "min": 31.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 15,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-31T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            11,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900103-1",
+      "date": "2027-01-20",
+      "player": "900103",
+      "team": "1610612747",
+      "opponent": "1610612744",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-21T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900103-2",
+      "date": "2027-01-25",
+      "player": "900103",
+      "team": "1610612747",
+      "opponent": "1610612745",
+      "status": "played",
+      "min": 28.0,
+      "pts": 13,
+      "fgm": 5,
+      "fga": 14,
+      "fg3m": 1,
+      "fg3a": 4,
+      "ftm": 2,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 3,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-26T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            10,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            1,
+            2
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900103-3",
+      "date": "2027-01-30",
+      "player": "900103",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "status": "played",
+      "min": 31.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 15,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-31T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            11,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900106-1",
+      "date": "2027-01-20",
+      "player": "900106",
+      "team": "1610612738",
+      "opponent": "1610612747",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-21T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900106-2",
+      "date": "2027-01-25",
+      "player": "900106",
+      "team": "1610612738",
+      "opponent": "1610612744",
+      "status": "played",
+      "min": 28.0,
+      "pts": 13,
+      "fgm": 5,
+      "fga": 14,
+      "fg3m": 1,
+      "fg3a": 4,
+      "ftm": 2,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 3,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-26T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            10,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            1,
+            2
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900106-3",
+      "date": "2027-01-30",
+      "player": "900106",
+      "team": "1610612738",
+      "opponent": "1610612745",
+      "status": "played",
+      "min": 31.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 15,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-31T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            11,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900108-1",
+      "date": "2027-01-20",
+      "player": "900108",
+      "team": "1610612747",
+      "opponent": "1610612744",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-21T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900108-2",
+      "date": "2027-01-25",
+      "player": "900108",
+      "team": "1610612747",
+      "opponent": "1610612745",
+      "status": "played",
+      "min": 28.0,
+      "pts": 13,
+      "fgm": 5,
+      "fga": 14,
+      "fg3m": 1,
+      "fg3a": 4,
+      "ftm": 2,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 3,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-26T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            10,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            1,
+            2
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900108-3",
+      "date": "2027-01-30",
+      "player": "900108",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "status": "played",
+      "min": 31.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 15,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-31T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            11,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900107-1",
+      "date": "2027-01-20",
+      "player": "900107",
+      "team": "1610612747",
+      "opponent": "1610612744",
+      "status": "played",
+      "min": 28.0,
+      "pts": 15,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 1,
+      "fg3a": 4,
+      "ftm": 2,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-21T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            5,
+            1,
+            2
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900107-2",
+      "date": "2027-01-25",
+      "player": "900107",
+      "team": "1610612747",
+      "opponent": "1610612745",
+      "status": "played",
+      "min": 28.0,
+      "pts": 15,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 1,
+      "fg3a": 4,
+      "ftm": 2,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-01-26T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 420.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            5,
+            1,
+            2
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900107-3",
+      "date": "2027-02-04",
+      "player": "900107",
+      "team": "1610612744",
+      "opponent": "1610612747",
+      "status": "played",
+      "min": 31.0,
+      "pts": 20,
+      "fgm": 7,
+      "fga": 15,
+      "fg3m": 3,
+      "fg3a": 6,
+      "ftm": 3,
+      "fta": 4,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 5,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": true,
+      "disciplineVerified": true,
+      "known_from": "2027-02-05T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 465.0,
+          "attempts": [
+            9,
+            6,
+            4
+          ],
+          "makes": [
+            4,
+            3,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900109-1",
+      "date": "2027-01-20",
+      "player": "900109",
+      "team": "1610612747",
+      "opponent": "1610612744",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-21T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900109-2",
+      "date": "2027-01-25",
+      "player": "900109",
+      "team": "1610612747",
+      "opponent": "1610612745",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-26T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    },
+    {
+      "game": "g-900109-3",
+      "date": "2027-01-30",
+      "player": "900109",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "status": "played",
+      "min": 27.0,
+      "pts": 17,
+      "fgm": 6,
+      "fga": 13,
+      "fg3m": 2,
+      "fg3a": 4,
+      "ftm": 3,
+      "fta": 3,
+      "oreb": 1,
+      "dreb": 5,
+      "ast": 4,
+      "stl": 1,
+      "blk": 0,
+      "tov": 2,
+      "pf": 2,
+      "tf": 0,
+      "ff": 0,
+      "starter": false,
+      "disciplineVerified": true,
+      "known_from": "2027-01-31T12:00:00+00:00",
+      "current": true,
+      "quarter": [
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "seconds": 405.0,
+          "attempts": [
+            9,
+            4,
+            3
+          ],
+          "makes": [
+            4,
+            2,
+            3
+          ]
+        },
+        {
+          "seconds": 0.0,
+          "attempts": [
+            0,
+            0,
+            0
+          ],
+          "makes": [
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "periodCounts": {
+        "oreb": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "dreb": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "ast": [
+          0,
+          1,
+          1,
+          1,
+          0
+        ],
+        "stl": [
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "blk": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tov": [
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    }
+  ],
+  "teamGames": [
+    {
+      "game": "tg-1-BOS",
+      "date": "2027-01-02",
+      "team": "1610612738",
+      "opponent": "1610612747",
+      "pace": 101.0,
+      "off_rating": 114.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-1-LAL",
+      "date": "2027-01-02",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "pace": 101.0,
+      "off_rating": 112.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-1-GSW",
+      "date": "2027-01-02",
+      "team": "1610612744",
+      "opponent": "1610612745",
+      "pace": 101.0,
+      "off_rating": 116.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-1-HOU",
+      "date": "2027-01-02",
+      "team": "1610612745",
+      "opponent": "1610612744",
+      "pace": 101.0,
+      "off_rating": 109.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-2-BOS",
+      "date": "2027-01-04",
+      "team": "1610612738",
+      "opponent": "1610612747",
+      "pace": 102.0,
+      "off_rating": 114.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-2-LAL",
+      "date": "2027-01-04",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "pace": 102.0,
+      "off_rating": 112.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-2-GSW",
+      "date": "2027-01-04",
+      "team": "1610612744",
+      "opponent": "1610612745",
+      "pace": 102.0,
+      "off_rating": 116.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-2-HOU",
+      "date": "2027-01-04",
+      "team": "1610612745",
+      "opponent": "1610612744",
+      "pace": 102.0,
+      "off_rating": 109.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-3-BOS",
+      "date": "2027-01-06",
+      "team": "1610612738",
+      "opponent": "1610612747",
+      "pace": 100.0,
+      "off_rating": 114.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-3-LAL",
+      "date": "2027-01-06",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "pace": 100.0,
+      "off_rating": 112.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-3-GSW",
+      "date": "2027-01-06",
+      "team": "1610612744",
+      "opponent": "1610612745",
+      "pace": 100.0,
+      "off_rating": 116.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-3-HOU",
+      "date": "2027-01-06",
+      "team": "1610612745",
+      "opponent": "1610612744",
+      "pace": 100.0,
+      "off_rating": 109.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-4-BOS",
+      "date": "2027-01-08",
+      "team": "1610612738",
+      "opponent": "1610612747",
+      "pace": 101.0,
+      "off_rating": 114.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-4-LAL",
+      "date": "2027-01-08",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "pace": 101.0,
+      "off_rating": 112.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-4-GSW",
+      "date": "2027-01-08",
+      "team": "1610612744",
+      "opponent": "1610612745",
+      "pace": 101.0,
+      "off_rating": 116.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-4-HOU",
+      "date": "2027-01-08",
+      "team": "1610612745",
+      "opponent": "1610612744",
+      "pace": 101.0,
+      "off_rating": 109.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-5-BOS",
+      "date": "2027-01-10",
+      "team": "1610612738",
+      "opponent": "1610612747",
+      "pace": 102.0,
+      "off_rating": 114.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-5-LAL",
+      "date": "2027-01-10",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "pace": 102.0,
+      "off_rating": 112.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-5-GSW",
+      "date": "2027-01-10",
+      "team": "1610612744",
+      "opponent": "1610612745",
+      "pace": 102.0,
+      "off_rating": 116.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-5-HOU",
+      "date": "2027-01-10",
+      "team": "1610612745",
+      "opponent": "1610612744",
+      "pace": 102.0,
+      "off_rating": 109.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-6-BOS",
+      "date": "2027-01-12",
+      "team": "1610612738",
+      "opponent": "1610612747",
+      "pace": 100.0,
+      "off_rating": 114.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-6-LAL",
+      "date": "2027-01-12",
+      "team": "1610612747",
+      "opponent": "1610612738",
+      "pace": 100.0,
+      "off_rating": 112.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-6-GSW",
+      "date": "2027-01-12",
+      "team": "1610612744",
+      "opponent": "1610612745",
+      "pace": 100.0,
+      "off_rating": 116.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    },
+    {
+      "game": "tg-6-HOU",
+      "date": "2027-01-12",
+      "team": "1610612745",
+      "opponent": "1610612744",
+      "pace": 100.0,
+      "off_rating": 109.0,
+      "def_rating": 108.0,
+      "opp_tov_per100": 14.0,
+      "opp_misses_per100": 45.0,
+      "opp_fta_per100": 20.0,
+      "known_from": "2027-01-14T00:00:00+00:00"
+    }
+  ],
+  "roleEvents": [
+    {
+      "player": "900101",
+      "type": "trade",
+      "effectiveDate": "2027-02-04",
+      "knownFrom": "2027-02-02T12:00:00+00:00",
+      "endDate": null,
+      "fromTeam": "1610612747",
+      "toTeam": "1610612744",
+      "team": "1610612744",
+      "source": "fixture_documented_trade",
+      "note": "Trade known before origin (known 2027-02-02, effective 2027-02-04)."
+    },
+    {
+      "player": "900108",
+      "type": "trade",
+      "effectiveDate": "2027-02-04",
+      "knownFrom": "2027-02-02T12:00:00+00:00",
+      "endDate": null,
+      "fromTeam": "1610612747",
+      "toTeam": "1610612744",
+      "team": "1610612744",
+      "source": "fixture_documented_trade",
+      "note": "Trade known before origin, reconciled against an older stale snapshot or ambiguous on same-day snapshot."
+    },
+    {
+      "player": "900102",
+      "type": "trade",
+      "effectiveDate": "2027-02-04",
+      "knownFrom": "2027-02-08T12:00:00+00:00",
+      "endDate": null,
+      "fromTeam": "1610612747",
+      "toTeam": "1610612744",
+      "team": "1610612744",
+      "source": "fixture_documented_trade",
+      "note": "Trade reported after early origin; visible only to later origins."
+    }
+  ],
+  "inputs": {
+    "schedule": {
+      "meta": {
+        "time": "2027-01-15T00:00:00Z",
+        "season": "2027",
+        "source": "synthetic_a12a_fixture_schedule"
+      },
+      "leagueSchedule": {
+        "gameDates": [
+          {
+            "gameDate": "2027-02-10",
+            "games": [
+              {
+                "gameId": "0022700200",
+                "gameDateEst": "2027-02-10T00:00:00Z",
+                "gameDateTimeUTC": "2027-02-10T00:30:00Z",
+                "weekNumber": 19,
+                "gameStatus": 1,
+                "postponedStatus": "",
+                "homeTeam": {
+                  "teamId": 1610612738,
+                  "teamTricode": "BOS",
+                  "teamCity": "Boston",
+                  "teamName": "Celtics"
+                },
+                "awayTeam": {
+                  "teamId": 1610612747,
+                  "teamTricode": "LAL",
+                  "teamCity": "Los Angeles",
+                  "teamName": "Lakers"
+                }
+              }
+            ]
+          },
+          {
+            "gameDate": "2027-02-11",
+            "games": [
+              {
+                "gameId": "0022700201",
+                "gameDateEst": "2027-02-11T00:00:00Z",
+                "gameDateTimeUTC": "2027-02-11T00:30:00Z",
+                "weekNumber": 19,
+                "gameStatus": 1,
+                "postponedStatus": "",
+                "homeTeam": {
+                  "teamId": 1610612747,
+                  "teamTricode": "LAL",
+                  "teamCity": "Los Angeles",
+                  "teamName": "Lakers"
+                },
+                "awayTeam": {
+                  "teamId": 1610612744,
+                  "teamTricode": "GSW",
+                  "teamCity": "Golden State",
+                  "teamName": "Warriors"
+                }
+              }
+            ]
+          },
+          {
+            "gameDate": "2027-02-12",
+            "games": [
+              {
+                "gameId": "0022700202",
+                "gameDateEst": "2027-02-12T00:00:00Z",
+                "gameDateTimeUTC": "2027-02-12T00:30:00Z",
+                "weekNumber": 19,
+                "gameStatus": 1,
+                "postponedStatus": "",
+                "homeTeam": {
+                  "teamId": 1610612744,
+                  "teamTricode": "GSW",
+                  "teamCity": "Golden State",
+                  "teamName": "Warriors"
+                },
+                "awayTeam": {
+                  "teamId": 1610612745,
+                  "teamTricode": "HOU",
+                  "teamCity": "Houston",
+                  "teamName": "Rockets"
+                }
+              }
+            ]
+          },
+          {
+            "gameDate": "2027-02-13",
+            "games": [
+              {
+                "gameId": "0022700203",
+                "gameDateEst": "2027-02-13T00:00:00Z",
+                "gameDateTimeUTC": "2027-02-13T00:30:00Z",
+                "weekNumber": 19,
+                "gameStatus": 1,
+                "postponedStatus": "",
+                "homeTeam": {
+                  "teamId": 1610612745,
+                  "teamTricode": "HOU",
+                  "teamCity": "Houston",
+                  "teamName": "Rockets"
+                },
+                "awayTeam": {
+                  "teamId": 1610612738,
+                  "teamTricode": "BOS",
+                  "teamCity": "Boston",
+                  "teamName": "Celtics"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "scheduleRevisions": [
+    {
+      "key": "base",
+      "knownFrom": "2027-01-15T00:00:00+00:00",
+      "season": "2027",
+      "source": "synthetic_a12a_fixture_schedule",
+      "games": [
+        {
+          "gameId": "0022700200",
+          "week": 19,
+          "date": "2027-02-10",
+          "tipoff": "2027-02-10T00:30:00Z",
+          "status": 1,
+          "home": "BOS",
+          "away": "LAL",
+          "homeTeamId": "1610612738",
+          "awayTeamId": "1610612747",
+          "source": "synthetic_a12a_fixture_schedule"
+        },
+        {
+          "gameId": "0022700201",
+          "week": 19,
+          "date": "2027-02-11",
+          "tipoff": "2027-02-11T00:30:00Z",
+          "status": 1,
+          "home": "LAL",
+          "away": "GSW",
+          "homeTeamId": "1610612747",
+          "awayTeamId": "1610612744",
+          "source": "synthetic_a12a_fixture_schedule"
+        },
+        {
+          "gameId": "0022700202",
+          "week": 19,
+          "date": "2027-02-12",
+          "tipoff": "2027-02-12T00:30:00Z",
+          "status": 1,
+          "home": "GSW",
+          "away": "HOU",
+          "homeTeamId": "1610612744",
+          "awayTeamId": "1610612745",
+          "source": "synthetic_a12a_fixture_schedule"
+        },
+        {
+          "gameId": "0022700203",
+          "week": 19,
+          "date": "2027-02-13",
+          "tipoff": "2027-02-13T00:30:00Z",
+          "status": 1,
+          "home": "HOU",
+          "away": "BOS",
+          "homeTeamId": "1610612745",
+          "awayTeamId": "1610612738",
+          "source": "synthetic_a12a_fixture_schedule"
+        }
+      ],
+      "teams": {
+        "1610612738": "BOS",
+        "1610612747": "LAL",
+        "1610612744": "GSW",
+        "1610612745": "HOU"
+      }
+    },
+    {
+      "key": "post_origin_correction",
+      "knownFrom": "2027-02-08T12:00:00+00:00",
+      "season": "2027",
+      "source": "synthetic_a12a_fixture_schedule",
+      "games": [
+        {
+          "gameId": "0022700200",
+          "week": 19,
+          "date": "2027-02-10",
+          "tipoff": "2027-02-10T00:30:00Z",
+          "status": 1,
+          "home": "LAL",
+          "away": "HOU",
+          "homeTeamId": "1610612747",
+          "awayTeamId": "1610612745",
+          "source": "synthetic_a12a_fixture_schedule"
+        },
+        {
+          "gameId": "0022700201",
+          "week": 19,
+          "date": "2027-02-12",
+          "tipoff": "2027-02-12T23:00:00Z",
+          "status": 1,
+          "home": "LAL",
+          "away": "HOU",
+          "homeTeamId": "1610612747",
+          "awayTeamId": "1610612745",
+          "source": "synthetic_a12a_fixture_schedule"
+        },
+        {
+          "gameId": "0022700202",
+          "week": 19,
+          "date": "2027-02-12",
+          "tipoff": "2027-02-12T00:30:00Z",
+          "status": 1,
+          "home": "GSW",
+          "away": "HOU",
+          "homeTeamId": "1610612744",
+          "awayTeamId": "1610612745",
+          "source": "synthetic_a12a_fixture_schedule"
+        },
+        {
+          "gameId": "0022700203",
+          "week": 19,
+          "date": "2027-02-13",
+          "tipoff": "2027-02-13T00:30:00Z",
+          "status": 1,
+          "home": "HOU",
+          "away": "BOS",
+          "homeTeamId": "1610612745",
+          "awayTeamId": "1610612738",
+          "source": "synthetic_a12a_fixture_schedule"
+        }
+      ],
+      "teams": {
+        "1610612738": "BOS",
+        "1610612747": "LAL",
+        "1610612744": "GSW",
+        "1610612745": "HOU"
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "trade_known_before_origin_early",
+      "kind": "trade_known_before_origin",
+      "playerId": "900101",
+      "gameId": "0022700201",
+      "origin": "2027-01-31T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": "1610612747",
+        "teamSource": "origin_history",
+        "teamBasis": "observed_team_rows",
+        "membershipStatus": "verified",
+        "opponent": "1610612744",
+        "homeAway": 1.0,
+        "scheduleAuthoritative": true,
+        "confirmed": true
+      }
+    },
+    {
+      "id": "trade_known_before_origin_after_effective",
+      "kind": "trade_known_before_origin",
+      "playerId": "900101",
+      "gameId": "0022700201",
+      "origin": "2027-02-04T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": "1610612744",
+        "teamSource": "origin_trade_event",
+        "teamBasis": "documented_trade",
+        "membershipStatus": "verified",
+        "opponent": "1610612747",
+        "homeAway": 0.0,
+        "scheduleAuthoritative": true,
+        "confirmed": true
+      }
+    },
+    {
+      "id": "trade_reported_after_origin",
+      "kind": "trade_reported_after_origin",
+      "playerId": "900102",
+      "gameId": "0022700201",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "outcome": {
+        "team": "1610612744",
+        "opponent": "1610612747"
+      },
+      "expected": {
+        "team": "1610612747",
+        "teamSource": "origin_history",
+        "membershipStatus": "verified",
+        "opponent": "1610612744",
+        "homeAway": 1.0,
+        "scheduleAuthoritative": true,
+        "confirmed": true,
+        "gradingTeamChanged": true,
+        "gradingReasons": [
+          "TEAM_CHANGED_OR_ROSTER_UNAVAILABLE"
+        ]
+      }
+    },
+    {
+      "id": "trade_reported_after_origin_late",
+      "kind": "trade_reported_after_origin",
+      "playerId": "900102",
+      "gameId": "0022700201",
+      "origin": "2027-02-10T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "outcome": {
+        "team": "1610612744",
+        "opponent": "1610612747"
+      },
+      "expected": {
+        "team": "1610612744",
+        "teamSource": "origin_trade_event",
+        "membershipStatus": "verified",
+        "opponent": "1610612747",
+        "homeAway": 0.0,
+        "scheduleAuthoritative": true,
+        "confirmed": true,
+        "gradingTeamChanged": false
+      }
+    },
+    {
+      "id": "ambiguous_roster_snapshot_conflict",
+      "kind": "ambiguous_roster",
+      "playerId": "900103",
+      "gameId": "0022700201",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": null,
+        "membershipStatus": "ambiguous",
+        "teamSource": null,
+        "teamAvailability": "unavailable",
+        "opponent": null,
+        "confirmed": false,
+        "reasonsContains": [
+          "ORIGIN_ROSTER_AMBIGUOUS",
+          "TEAM_UNAVAILABLE"
+        ]
+      }
+    },
+    {
+      "id": "zero_history_rookie_snapshot_identity",
+      "kind": "zero_history_rookie",
+      "playerId": "900104",
+      "gameId": "0022700203",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-13",
+      "expected": {
+        "team": "1610612745",
+        "teamSource": "origin_roster",
+        "teamBasis": "snapshot_team_proxy",
+        "membershipStatus": "provisional",
+        "membershipVerified": false,
+        "teamAvailability": "provisional",
+        "opponent": "1610612738",
+        "homeAway": 1.0,
+        "scheduleAuthoritative": true,
+        "confirmed": true,
+        "reasonsContains": [
+          "ORIGIN_ROSTER_PROVISIONAL"
+        ]
+      }
+    },
+    {
+      "id": "unknown_identity_unavailable",
+      "kind": "unknown_membership",
+      "playerId": "900105",
+      "gameId": "0022700201",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": null,
+        "teamSource": null,
+        "membershipStatus": "unavailable",
+        "opponent": null,
+        "confirmed": false,
+        "reasonsContains": [
+          "TEAM_UNAVAILABLE"
+        ]
+      }
+    },
+    {
+      "id": "genuine_origin_known_matchup",
+      "kind": "genuine_matchup",
+      "playerId": "900106",
+      "gameId": "0022700200",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-10",
+      "expected": {
+        "team": "1610612738",
+        "teamSource": "origin_history",
+        "membershipStatus": "verified",
+        "opponent": "1610612747",
+        "homeAway": 1.0,
+        "scheduledTipoff": "2027-02-10T00:30:00+00:00",
+        "scheduleAuthoritative": true,
+        "confirmed": true
+      }
+    },
+    {
+      "id": "schedule_corrected_after_origin",
+      "kind": "schedule_corrected_after_origin",
+      "playerId": "900106",
+      "gameId": "0022700200",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-10",
+      "laterOrigin": "2027-02-09T12:00:00+00:00",
+      "expected": {
+        "team": "1610612738",
+        "opponent": "1610612747",
+        "homeAway": 1.0,
+        "scheduleAuthoritative": true,
+        "confirmed": true,
+        "latestRevision": false
+      },
+      "laterExpected": {
+        "team": "1610612738",
+        "opponent": null,
+        "homeAway": null,
+        "scheduleAuthoritative": true,
+        "confirmed": false,
+        "latestRevision": true,
+        "reasonsContains": [
+          "ORIGIN_TEAM_ABSENT_FROM_SCHEDULED_MATCHUP"
+        ]
+      }
+    },
+    {
+      "id": "rescheduled_opponent",
+      "kind": "rescheduled_opponent",
+      "playerId": "900109",
+      "gameId": "0022700201",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "laterOrigin": "2027-02-09T12:00:00+00:00",
+      "expected": {
+        "team": "1610612747",
+        "opponent": "1610612744",
+        "homeAway": 1.0,
+        "scheduledTipoff": "2027-02-11T00:30:00+00:00",
+        "scheduleAuthoritative": true,
+        "confirmed": true
+      },
+      "laterExpected": {
+        "team": "1610612747",
+        "opponent": "1610612745",
+        "homeAway": 1.0,
+        "scheduledTipoff": "2027-02-12T23:00:00+00:00",
+        "scheduleAuthoritative": true,
+        "confirmed": true
+      }
+    },
+    {
+      "id": "schedule_after_origin_approximation",
+      "kind": "schedule_after_origin_approximation",
+      "playerId": "900102",
+      "gameId": "0022700201",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "scheduleKnownFrom": "2027-02-10T00:00:00+00:00",
+      "expected": {
+        "team": "1610612747",
+        "teamSource": "origin_history",
+        "opponent": null,
+        "homeAway": null,
+        "scheduleAuthoritative": false,
+        "scheduleReason": "SCHEDULE_AFTER_ORIGIN_PROVISIONAL",
+        "confirmed": false,
+        "reasonsContains": [
+          "SCHEDULE_AFTER_ORIGIN_PROVISIONAL"
+        ]
+      }
+    },
+    {
+      "id": "no_prior_scheduled_game",
+      "kind": "no_prior_scheduled_game",
+      "playerId": "900106",
+      "gameId": "0022700999",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": "1610612738",
+        "teamSource": "origin_history",
+        "opponent": null,
+        "homeAway": null,
+        "scheduleAuthoritative": true,
+        "scheduleGameFound": false,
+        "confirmed": false,
+        "reasonsContains": [
+          "NO_SCHEDULED_GAME_AT_ORIGIN"
+        ]
+      }
+    },
+    {
+      "id": "stale_snapshot_reconciled_by_trade",
+      "kind": "trade_known_before_origin",
+      "playerId": "900108",
+      "gameId": "0022700201",
+      "origin": "2027-02-03T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": "1610612744",
+        "teamSource": "origin_trade_event",
+        "membershipStatus": "verified",
+        "opponent": "1610612747",
+        "homeAway": 0.0,
+        "confirmed": true
+      }
+    },
+    {
+      "id": "same_day_snapshot_trade_conflict_ambiguous",
+      "kind": "ambiguous_roster",
+      "playerId": "900108",
+      "gameId": "0022700201",
+      "origin": "2027-02-05T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": null,
+        "membershipStatus": "ambiguous",
+        "teamAvailability": "unavailable",
+        "opponent": null,
+        "confirmed": false,
+        "reasonsContains": [
+          "ORIGIN_ROSTER_AMBIGUOUS",
+          "TEAM_UNAVAILABLE"
+        ]
+      }
+    },
+    {
+      "id": "same_day_spell_snapshot_conflict_ambiguous",
+      "kind": "ambiguous_roster",
+      "playerId": "900107",
+      "gameId": "0022700201",
+      "origin": "2027-02-06T12:00:00+00:00",
+      "targetDate": "2027-02-11",
+      "expected": {
+        "team": null,
+        "membershipStatus": "ambiguous",
+        "teamAvailability": "unavailable",
+        "opponent": null,
+        "confirmed": false,
+        "reasonsContains": [
+          "ORIGIN_ROSTER_AMBIGUOUS",
+          "TEAM_UNAVAILABLE"
+        ]
+      }
+    }
+  ]
+}

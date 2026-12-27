@@ -1,0 +1,206 @@
+{
+  "assignment": "A08",
+  "authorizationSource": {
+    "freezeManifest": "implementation/goal-corrective-checkpoint3-20261222T132741Z/freeze-manifest.json",
+    "freezeManifestSha256": "934231d22fdacb2d44dd5cd709554c6a578698679404e7b9d4d951fc019ae9fa",
+    "integrationSourceTreeHash": "1162d4f84a34a7f002d748fbe95eab47df82f779afda7e621c203090c12f8be8",
+    "mayActivateExperimentalCandidates": false,
+    "mayClaimAuthoritativePointInTimeOrReleaseGatePass": false,
+    "mayFitFinalCandidatesOnUnfrozenOrNonAuthoritativeData": false,
+    "mayUseFrozenContractsAndSyntheticFixturesForImplementationAndTests": true
+  },
+  "baselineDb": {
+    "path": "fantasy_projections-baseline-goal-corrective-20261221-022627/data/player-projections.sqlite3",
+    "sha256": "28b9d07a1a2c5fe6a1c858c5ba2374b116fd650cbea5a48286b108bc3926a1c7",
+    "unchanged": true
+  },
+  "blockers": [
+    "No authoritative historical origin roster snapshots or dated schedule revisions (schedule_revisions=0, team_game_revisions=0); restored baseline snapshot cutoff 2026-12-17T10:27:02+00:00 / dataThrough 2026-12-15.",
+    "No historical closing vintages, advanced/opportunity evidence, dated injury report archive, or final status/posted-total/nba_final_box evidence.",
+    "13,456/35,084 verified-played baseline rows are provisional-summary-only under active scoring weights due to unverified required discipline (21,628 authoritative scorable); no unverified source may be relabelled authoritative.",
+    "A12b diagnostic retrospective fallback matrix (127,638 cases / 42,546 outcomes, 6 rolling folds) is non-authoritative NOT PIT and its full files are absent from integration; only hashed audit summary and reproducible build command exist.",
+    "No genuine released comparator package: no authoritative real case/split manifest and no verified production reference matching current model/scoring; fixture-stub comparator is non-production only.",
+    "Current-contract fitted head artifacts are absent; legacy pit-ml-features-1 artifacts are rejected; final candidate fitting/activation is not authorized on unfrozen or non-authoritative evidence.",
+    "No A03b/A10 baseline fit manifests exist for a genuine released baseline component; a complete real A10 input package cannot be assembled until they are supplied."
+  ],
+  "evidenceKind": "blocker_and_synthetic_fixture_only_NOT_REAL",
+  "expectedInputsForRealRun": {
+    "baselineFitManifestsForCompleteA10Package": {
+      "blockedReason": "absent; forest component bundle can still be merged by A10 coordinator with A03/A07/A09 heads",
+      "description": "per-block A01a fit manifests with artifactCutoffs role component/calibration_transform for released_baseline component",
+      "required": true
+    },
+    "correctedDataset": {
+      "datasetVersion": "pit-ml-feature-dataset-2",
+      "featureColumns": 283,
+      "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+      "featureContractVersion": "origin-only-feature-contract-1",
+      "featureVersion": "pit-ml-features-2",
+      "requiredCaseFields": [
+        "canonical caseId/outcomeId/origin/targetDate/gameId/playerId",
+        "inputProvenance with per-source availableAt and evidenceQuality",
+        "features vector"
+      ],
+      "requiredFiles": [
+        "features.npz",
+        "cases.jsonl.gz",
+        "outcomes.jsonl.gz",
+        "manifest.json"
+      ],
+      "requiredOutcomeFields": [
+        "as-of authoritative played revision rows / revision store (OutcomeRevisionStore)",
+        "complete 16-field scoring line with disciplineVerified evidence",
+        "grading final records separate from as-of training truth"
+      ],
+      "splitMembership": "training 2025-10-21..2026-09-30; corrected development diagnostic 2026-10-01..2026-12-15; rolling folds 1-6 retained; prospective confirmation/untouched holdout remain sealed"
+    },
+    "correctedSplitManifest": {
+      "builder": "fantasy_projections.ml_replay.build_corrected_split_manifest",
+      "expectedRawFileSha256": "<frozen manifest file sha256; pass via --expected-manifest-sha256>",
+      "requiredBlocks": [
+        "rollingFolds 1-6 with staticFitCutoff strictly before earliestValidationOrigin",
+        "splits.training",
+        "splits.development (diagnosticOnly)",
+        "splits.confirmation (sealed)",
+        "splits.untouched_holdout (sealed)"
+      ],
+      "requiredOptions": {
+        "folds": "all six rolling folds",
+        "include_membership_entries": true,
+        "include_outcome_ids": true,
+        "refit_periods": "predeclared",
+        "require_authoritative": true
+      },
+      "version": "pit-ml-split-manifest-2"
+    },
+    "releasedComparator": {
+      "blockedReason": "no genuine production reference exists in checkpoint 3 freeze",
+      "requiredFields": [
+        "A03b production-equivalent provider identity/classification",
+        "authoritative/productionEquivalent flags",
+        "complete boxScoreDraws + aligned fractional minutesDraws + scoreDraws for every common case",
+        "validated export checksum"
+      ],
+      "requiredForGradingAndCompleteA10Package": true,
+      "version": "released-comparator-export-1"
+    },
+    "revisionStore": {
+      "accepted": [
+        "--revision-db <read-only restored DB copy with appearance_revisions/appearances>",
+        "--revision-store-rows <JSON/JSONL rows with known_from timestamps>"
+      ],
+      "note": "needed to reconstruct training labels as of each fold staticFitCutoff; current grading outcomes alone cannot recover superseded earlier revisions",
+      "required": true
+    }
+  },
+  "expectedOutputs": {
+    "a10": "forest-component-bundle.json + forest-a10-package-manifest.json always; a10-input-package.json only with genuine baseline component/export/fit manifests",
+    "artifacts": "artifacts/fold_1..fold_4 and artifacts/split_development with artifact_manifest.json/payload.json/arrays.npz",
+    "export": [
+      "manifest.json",
+      "development_lines.npz",
+      "cases.jsonl.gz",
+      "cohort.jsonl.gz"
+    ],
+    "grading": "matched forest vs genuine released comparator FPTS CRPS/Brier/calibration plus marginal count/rare-stat diagnostics on exact common case IDs",
+    "perFoldGates": [
+      "folds 1-4 present with strictly earlier tuning selection (fold 1 predeclared default + explicit blocker)",
+      "validation cohort rows exported or explicitly excluded with reason",
+      "storedSampleValidation performed each block",
+      "fit cutoff and maxInputAvailability strictly before every row origin",
+      "no fold 1-4 row uses a later forest/donor pool"
+    ]
+  },
+  "generatedAtUtc": "2026-12-23T00:00:00Z",
+  "integrationNotes": [
+    "A06a ml_replay_runner.ARTIFACT_CONTRACT_VERSION still declares part2-task1-artifact-1 while frozen current contract is part2-task1-artifact-2; coordinator should update A06a accepted artifact version before wiring a portable real run manifest for forest exports."
+  ],
+  "reproducibleExpectedCommands": [
+    "PY -m fantasy_projections ml forest-oof --input <frozen_corrected_dataset_dir> --corrected-manifest <frozen_corrected_split_manifest.json> --revision-db <read_only_db_copy.sqlite3> --artifact-dir <out/a08/artifacts> --output-dir <out/a08/export> --run-manifest <out/a08/run-manifest.json> --folds 1,2,3,4 --splits development --draw-count 320 --tuning-draw-count 160 --evidence-kind real --require-authoritative --released-export <frozen_released_comparator_export.json> --grade-output <out/a08/grading.json> --a10-output-dir <out/a08/a10> --output <out/a08/run-summary.json>",
+    "PY -m fantasy_projections ml forest-oof-package --input <frozen_corrected_dataset_dir> --export-dir <out/a08/export> --output-dir <out/a08/a10> --released-export <frozen_released_comparator_export.json> --evidence-kind real",
+    "Verify: PY -m unittest fantasy_projections.test_ml_forest_oof; then call fantasy_projections.ml_forest.verify_development_export(<out/a08/export>) and inspect run-manifest/grading JSON for per-fold coverage and stored-sample validation."
+  ],
+  "runStamp": "20261221-022627",
+  "status": "blocked_missing_authoritative_frozen_inputs",
+  "syntheticFixtureArtifacts": {
+    "authoritativePointInTime": false,
+    "evidenceKind": "synthetic_fixture",
+    "files": {
+      "synthetic_fixture/a10/a10-input-package.json": {
+        "bytes": 7715575,
+        "sha256": "79f2d577514737d6de5b75bb996150cef7c40ac15183104bf1ff6e292dd8fce9"
+      },
+      "synthetic_fixture/a10/forest-a10-package-manifest.json": {
+        "bytes": 811318,
+        "sha256": "5bc31c3380bc224a772a9edfbbe0ca74e36b2f0d9691f78464fd36145a51cf2a"
+      },
+      "synthetic_fixture/a10/forest-component-bundle.json": {
+        "bytes": 4695191,
+        "sha256": "2d9a03c340ebfc762599cdf43e5a51a1185ae359dad3632cad897a8f5fe61d13"
+      },
+      "synthetic_fixture/a10/released-baseline-component-bundle.json": {
+        "bytes": 2113398,
+        "sha256": "89c158877d912e34306d507ddc3a328561455637d6f9c2967bd8a8a2bee894a2"
+      },
+      "synthetic_fixture/corrected-split-manifest.json": {
+        "bytes": 1523906,
+        "sha256": "e4eb87653871f7cc6ef70dbcb920eb15460cdbf44246d2825ee70ef0663b8288"
+      },
+      "synthetic_fixture/export/cases.jsonl.gz": {
+        "bytes": 19940,
+        "sha256": "4087b6d1f42dbee58381a3fdb98b9ea16e3fe4a3226ca79b3c0f589c03b15543"
+      },
+      "synthetic_fixture/export/cohort.jsonl.gz": {
+        "bytes": 6690,
+        "sha256": "41f7e689693f92010b3d545e4bf6e07f9e9606a473be5511db321441b611dcfb"
+      },
+      "synthetic_fixture/export/development_lines.npz": {
+        "bytes": 6485,
+        "sha256": "475489c28a4f1d715388f845be79868683d465faefe12c7b44d47a490c9c335d"
+      },
+      "synthetic_fixture/export/manifest.json": {
+        "bytes": 153641,
+        "sha256": "317a9ce3af2b7e3caeafee77c393c3a3f2c7a4eaa28d89908fbff19bb118cf44"
+      },
+      "synthetic_fixture/grading.json": {
+        "bytes": 54092,
+        "sha256": "6e190a2522f02f317cd4093c624f61eaed1140e009e8c91a924e98c3cbb82756"
+      },
+      "synthetic_fixture/revision-store-rows.json": {
+        "bytes": 91379,
+        "sha256": "db12422d13613899288adee211cda5d64b6a5f8ad1f22f64cd6c16d48a742a37"
+      },
+      "synthetic_fixture/run-manifest.json": {
+        "bytes": 204448,
+        "sha256": "3a05bab2a6492d18a5339700e02dce2265e07a8853d6d8f2625efb0f56ad725f"
+      },
+      "synthetic_fixture/synthetic-summary.json": {
+        "bytes": 841908,
+        "sha256": "139ef18d1e9f69825c5579a4aef87170db5c731e32d27394b997f56a6ac54e40"
+      },
+      "synthetic_fixture/synthetic_dataset/cases.jsonl.gz": {
+        "bytes": 38071,
+        "sha256": "1370b24ef20bf8c02580d26fe4d5ef83ef1b6e9791dce36ce9e2a3a7494b5a83"
+      },
+      "synthetic_fixture/synthetic_dataset/features.npz": {
+        "bytes": 3442,
+        "sha256": "9e76388a58ab7eecf7edb7c95cbfa9cc3b66f9073939c96b28b35ede7300a437"
+      },
+      "synthetic_fixture/synthetic_dataset/manifest.json": {
+        "bytes": 1523906,
+        "sha256": "e4eb87653871f7cc6ef70dbcb920eb15460cdbf44246d2825ee70ef0663b8288"
+      },
+      "synthetic_fixture/synthetic_dataset/outcomes.jsonl.gz": {
+        "bytes": 7695,
+        "sha256": "19b90603ae9f7edf1960ce5db7c3589964b91957317d3ce4bbd1b257d5f3f512"
+      },
+      "synthetic_fixture/synthetic_released_comparator_export.json": {
+        "bytes": 2592817,
+        "sha256": "9fe5d70c6d7f46366ba4289390ff9c0d708f69405b0400777a1b941e7521a29a"
+      }
+    },
+    "notRealEvidence": true,
+    "note": "Bounded fixture contract/smoke evidence only; never count toward real coverage/performance/release gates.",
+    "syntheticOnly": true
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "artifactFlags": {
+    "authoritative": {
+      "activationAllowed": false,
+      "fitStatus": "authoritative_fit_pending_release",
+      "releaseRequired": true
+    },
+    "diagnostic": {
+      "activationAllowed": false,
+      "authoritativeEligible": false,
+      "diagnosticOnly": true,
+      "fitStatus": "diagnostic_test_mode",
+      "productionEligible": false
+    },
+    "productionPending": {
+      "activationAllowed": false,
+      "authoritativeEligible": false,
+      "fitStatus": "PENDING_AUTHORITATIVE_LEAD_OUTCOME_SUPPORT",
+      "pending": true,
+      "productionEligible": false,
+      "releaseRequired": true
+    }
+  },
+  "artifactSchemaVersion": 2,
+  "assignment": "C13",
+  "cacheKeyComponents": [
+    "ledgerHash",
+    "membershipDigest",
+    "fitCutoff",
+    "availableAt",
+    "modelVersion",
+    "scoringVersion",
+    "productVersion",
+    "cdfVersion",
+    "evidenceContractVersion"
+  ],
+  "calibrationVersionPrefix": "lead-rank-v2",
+  "cdfVersion": "empirical-rank-grid-v1",
+  "classification": "synthetic_contract_fixtures_only_not_real_evidence",
+  "contractVersion": "c13-lead-fit-evidence-1",
+  "evidenceKindValidatorVersion": "ml-evidence-kind-1",
+  "fitManifestVersion": "c13-lead-fit-manifest-1",
+  "leadRules": {
+    "bucketEdges": [
+      [
+        0.0,
+        48.0
+      ],
+      [
+        48.0,
+        120.0
+      ],
+      [
+        120.0,
+        null
+      ]
+    ],
+    "recomputeFrom": "verified effective tipoff - issuedAt UTC hours",
+    "strictlyPositive": true,
+    "suppliedBucketMustMatchComputed": true,
+    "suppliedLeadToleranceHours": 1e-06
+  },
+  "ledgerVersion": "c13-lead-fit-ledger-1",
+  "outcomeRules": {
+    "authoritativeRequires": [
+      "explicit timestamp label/outcome availability",
+      "verified played",
+      "authoritative grade",
+      "verified_complete scoring",
+      "verified discipline when tf/ff weights nonzero",
+      "finite authoritativeFpts",
+      "matching revision ids/hashes",
+      "eligible completion",
+      "score policy scoringVersion==scoring_version(weights)",
+      "C02 authoritative disposition"
+    ],
+    "completion": "C09 completion_check_at or resolve_grading_evidence_at when present; compatible final_completion_at/resolve_appearance_at fallback",
+    "dedup": "canonical (outcomeKey,bucket); pooled by canonical outcomeKey with latest issue/smallest lead/smallest forecast id preference; arbitrary outcomeKey never creates a new outcome",
+    "label": "C10a-style label fields or equivalent classification as of fit cutoff",
+    "rejectedStates": [
+      "verified_dnp/excluded_nonappearance",
+      "pending/partial_final",
+      "provisional_unverified_discipline",
+      "unavailable/corrupt scoring",
+      "expired/empty/invalid distribution",
+      "mutated distribution/forecast hash",
+      "invalid/out-of-range/pit mismatch"
+    ]
+  },
+  "pitDerivation": "calibration.pit_searchsorted_jitter_v1",
+  "preservedConstraints": [
+    "strict Lock-In FPTS > scoreToBeat",
+    "official Doubtful/Out no zero",
+    "Sleeper bonuses",
+    "refresh-on-request",
+    "pruning off by default",
+    "raw PBP temp-only",
+    "no auto-fit",
+    "inactive candidates",
+    "no activation or new calibration arm promoted",
+    "main default forecast digests unchanged"
+  ],
+  "productVersion": "lead-rank-v2",
+  "publicBuilders": {
+    "lead_calibration.build_lead_fit_ledger": "db or case dispatcher (lead_fit_evidence.build_lead_fit_ledger)",
+    "lead_calibration.ledger_from_cases": "lead_fit_evidence.ledger_from_cases",
+    "lead_calibration.normalize_fit_cutoff": "lead_fit_evidence.normalize_cutoff",
+    "lead_calibration_replay.build_lead_fit_ledger": "DB builder wrapper",
+    "lead_fit_evidence.deterministic_jitter": "sha256(outcomeKey|issuedAt)[:8]/2**32",
+    "lead_fit_evidence.distribution_hash": "exact sorted score draw multiset hash",
+    "lead_fit_evidence.forecast_revision_hash": "immutable forecast revision identity hash"
+  },
+  "realEvidenceBlocker": "Main has no genuine independently verified saved lead outcome support; production fit/tuning/selection remains explicit pending and default pooled behavior unchanged.",
+  "releaseProof": {
+    "optionalBindingFields": [
+      "productVersion",
+      "fitManifestVersion"
+    ],
+    "requiredFields": {
+      "approvedAt": "timezone-qualified timestamp",
+      "approvedByOrReviewer": "non-empty string",
+      "approvedOrReleaseApproved": true,
+      "calibrationVersion": "matches artifact",
+      "gatePassedOrReleaseGatePassedOrValidationPassed": true,
+      "ledgerHash": "matches fitManifest.ledgerHash"
+    },
+    "rule": "active=True Boolean never activates; C14 owns release pointer selection"
+  },
+  "sharedFixtures": [
+    "fixtures/c13/c13-audit-reproduction.json",
+    "fixtures/c13/c13-isolated-defect-fixtures.json",
+    "fixtures/c13/c13-genuine-structure-fixture.json",
+    "fixtures/c13/c13-diagnostic-artifact-fixture.json",
+    "fixtures/c13/c13_repro_and_fixtures_probe.py"
+  ],
+  "timeSemantics": {
+    "availableAt": "publication/execution separate from consumed info; reject before fitCutoff",
+    "dateOnly": {
+      "boundarySuffix": "T23:59:59.999999+00:00",
+      "dateOnly": true,
+      "semantics": "inclusive_end_of_utc_day"
+    },
+    "evaluation": "explicit evaluation_cutoff; production requires explicit; diagnostic derives conservative boundary",
+    "maxInputAvailability": "<= fitCutoff; outcomes/forecasts known after actual cutoff rejected even before publication",
+    "timestamp": {
+      "dateOnly": false,
+      "preservesMicroseconds": true,
+      "semantics": "inclusive_utc_timestamp"
+    }
+  },
+  "validationRejectionReasons": [
+    "ARTIFACT_REJECTED_DIAGNOSTIC_ONLY",
+    "ARTIFACT_REJECTED_NOT_AUTHORITATIVE",
+    "ARTIFACT_REJECTED_RELEASE_PROOF_REQUIRED",
+    "ARTIFACT_REJECTED_INVALID_EVIDENCE_METADATA"
+  ]
+}

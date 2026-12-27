@@ -1,0 +1,155 @@
+{
+  "assignment": "C13",
+  "classification": "synthetic_contract_fixture_only_not_real_evidence",
+  "reproduction": {
+    "baselineBefore": {
+      "candidateApplied": true,
+      "cdfEqualsNearTip": true,
+      "fallbackStatus": "applied",
+      "leadBucket": "nearTip",
+      "leadHours": 3.0,
+      "nearTipFitSupported": true,
+      "nearTipSupported": true,
+      "uniqueOutcomes": 48,
+      "usableRows": 48
+    },
+    "baselineScript": "test_lead_calibration.fit_cases_for(48,buckets=('nearTip',)); issuedAt=tipoff; leadHours=3.0; modelVersion='unrelated'; scoringVersion='unrelated'; omit outcomeKnownAt; fit m1/s1 active=True; select Dec2 12:00->15:00",
+    "correctedAfter": {
+      "activationAllowed": false,
+      "authoritativeEligible": false,
+      "authoritativeEligibleRows": 0,
+      "blockers": [
+        "independently_verified_source_identity_required",
+        "missing_real_provenance_binding",
+        "no_authoritative_lead_fit_outcomes"
+      ],
+      "calibrationVersion": "lead-rank-v2:1d827bf9541e213b",
+      "candidateApplied": false,
+      "cdfEqualsPooled": true,
+      "counts": {
+        "authoritativeEligibleRows": 0,
+        "diagnosticEligibleRows": 0,
+        "duplicateOutcomeRows": 0,
+        "excludedRows": 48,
+        "inputRows": 48,
+        "outcomeAliasMismatch": 0,
+        "structuralEligibleRows": 0,
+        "uniqueAuthoritativeOutcomes": 0,
+        "uniqueDiagnosticOutcomes": 0
+      },
+      "diagnosticEligibleRows": 0,
+      "diagnosticOnly": true,
+      "evidenceDisposition": {
+        "activationAllowed": false,
+        "authoritativeEligible": false,
+        "blockerCodes": [
+          "independently_verified_source_identity_required",
+          "missing_real_provenance_binding"
+        ],
+        "conflict": false,
+        "contractFixtureOnly": false,
+        "declaredEvidenceKind": null,
+        "diagnosticOnly": true,
+        "evidenceKind": "unverified_real_claim",
+        "fixtureOnly": false,
+        "markerNames": [],
+        "notRealEvidence": true,
+        "realEvidenceBound": false,
+        "requestedEvidenceKind": "real",
+        "sourceVerification": {
+          "errors": [
+            "independently_verified_source_identity_required",
+            "missing_real_provenance_binding"
+          ],
+          "forAuthority": false,
+          "verified": false
+        },
+        "structuralValidationOnly": false,
+        "syntheticOnly": false,
+        "validationMode": "production",
+        "validatorVersion": "ml-evidence-kind-1"
+      },
+      "fallbackStatus": "pooled_fallback",
+      "fitCutoff": "2026-11-30T23:59:59.999999+00:00",
+      "fitCutoffDateOnly": true,
+      "fitCutoffSemantics": "inclusive_end_of_utc_day",
+      "fitManifest": {
+        "cdfVersion": "empirical-rank-grid-v1",
+        "ledgerHash": "e01e4cf39f248bfa455fd3f97be16b86df8f3aaf4f1be710770e10dc3d89ab65",
+        "manifestVersion": "c13-lead-fit-manifest-1",
+        "maxInputAvailability": null,
+        "membership": {
+          "byBucket": {
+            "fivePlusDays": {
+              "entryHashes": [],
+              "outcomeKeys": [],
+              "rowCount": 0
+            },
+            "nearTip": {
+              "entryHashes": [],
+              "outcomeKeys": [],
+              "rowCount": 0
+            },
+            "twoToFourDays": {
+              "entryHashes": [],
+              "outcomeKeys": [],
+              "rowCount": 0
+            }
+          },
+          "entryHashes": [],
+          "forecastRevisionIds": [],
+          "membershipDigest": "06afa0aa30b952b5628b82bc8e246f5656e80f8e42b01e1739cdb3bcc9119c07",
+          "outcomeKeys": [],
+          "rowCount": 0,
+          "uniqueOutcomes": 0
+        },
+        "productVersion": "lead-rank-v2"
+      },
+      "fitStatus": "PENDING_AUTHORITATIVE_LEAD_OUTCOME_SUPPORT",
+      "leadBucket": "nearTip",
+      "leadHours": 3.0,
+      "ledgerHash": "e01e4cf39f248bfa455fd3f97be16b86df8f3aaf4f1be710770e10dc3d89ab65",
+      "legacyExcluded": {
+        "afterFitCutoff": 0,
+        "expiredOrEmptyDraws": 0,
+        "invalidLead": 48,
+        "invalidOutcomeTimestamp": 0,
+        "invalidTimestamp": 0,
+        "knownAfterAvailability": 0,
+        "missingOutcomeDate": 0,
+        "missingTipoff": 0,
+        "officialStatusZero": 0,
+        "unavailableForecast": 0,
+        "unverifiedOrUnknownTiming": 0
+      },
+      "maxInputAvailability": null,
+      "nearTipCandidateCdf": null,
+      "nearTipFitSupported": false,
+      "nearTipSource": "pooled_fallback",
+      "nearTipSupported": false,
+      "nearTipVerifiedTimingSupported": false,
+      "pending": true,
+      "productionEligible": false,
+      "realEligibleRows": 0,
+      "reasonCounts": {
+        "independentlyVerifiedSourceIdentityRequired": 48,
+        "invalidLead": 48,
+        "leadHoursMismatch": 48,
+        "leadNotPositive": 48,
+        "missingCompletionEvidence": 48,
+        "missingDistribution": 48,
+        "missingLeague": 48,
+        "missingOutcomeAvailability": 48,
+        "missingRealProvenanceBinding": 48,
+        "missingScoringPolicy": 48,
+        "modelVersionMismatch": 48,
+        "scoringVersionMismatch": 48,
+        "timingAuthorityMissing": 48
+      },
+      "rejectionReason": "ARTIFACT_REJECTED_DIAGNOSTIC_ONLY",
+      "uniqueOutcomes": 0,
+      "usableRows": 0
+    },
+    "description": "48 fit_cases_for(...nearTip) rows with issuedAt=tipoff, leadHours=3, unrelated case model/scoring and no outcomeKnownAt"
+  }
+}

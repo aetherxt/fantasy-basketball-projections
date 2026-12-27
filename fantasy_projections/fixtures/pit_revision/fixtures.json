@@ -1,0 +1,483 @@
+{
+  "fixtureVersion": "pit-ml-revision-fixture-1",
+  "contractVersion": "pit-ml-revision-contract-1",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "description": "Declarative synthetic producer/consumer cases for the A01b revision-aware dataset, cutoff, split manifest, weights and predeclaration contract.",
+  "revisionCases": [
+    {
+      "id": "future_correction_initial_then_final",
+      "targetDate": "2027-01-14",
+      "gameId": "0022700103",
+      "playerId": "900003",
+      "rows": [
+        {
+          "player": "900003",
+          "game": "0022700103",
+          "date": "2027-01-14",
+          "team": "T1",
+          "opponent": "T2",
+          "status": "played",
+          "min": 30.0,
+          "fgm": 3,
+          "fga": 16,
+          "fg3m": 2,
+          "fg3a": 5,
+          "ftm": 2,
+          "fta": 3,
+          "pts": 10,
+          "oreb": 1,
+          "dreb": 4,
+          "ast": 3,
+          "stl": 1,
+          "blk": 0,
+          "tov": 1,
+          "pf": 2,
+          "tf": 0,
+          "ff": 0,
+          "starter": true,
+          "disciplineVerified": true,
+          "current": false,
+          "known_from": "2027-01-15T06:00:00+00:00",
+          "known_until": "2027-01-20T12:00:00+00:00"
+        },
+        {
+          "player": "900003",
+          "game": "0022700103",
+          "date": "2027-01-14",
+          "team": "T1",
+          "opponent": "T2",
+          "status": "played",
+          "min": 30.0,
+          "fgm": 10,
+          "fga": 18,
+          "fg3m": 1,
+          "fg3a": 5,
+          "ftm": 2,
+          "fta": 3,
+          "pts": 23,
+          "oreb": 1,
+          "dreb": 4,
+          "ast": 3,
+          "stl": 1,
+          "blk": 0,
+          "tov": 1,
+          "pf": 2,
+          "tf": 0,
+          "ff": 0,
+          "starter": true,
+          "disciplineVerified": true,
+          "current": true,
+          "known_from": "2027-01-20T12:00:00+00:00"
+        }
+      ],
+      "cutoffs": [
+        {
+          "cutoff": "2027-01-13T12:00:00+00:00",
+          "status": "unavailable_no_revision_known_at_cutoff",
+          "resolved": false
+        },
+        {
+          "cutoff": "2027-01-16T12:00:00+00:00",
+          "status": "resolved",
+          "selectionBasis": "recorded_observation",
+          "displayPoints": 10,
+          "laterCorrectionExcluded": true,
+          "authoritative": true,
+          "revisionKnownFrom": "2027-01-15T06:00:00+00:00"
+        },
+        {
+          "cutoff": "2027-01-21T12:00:00+00:00",
+          "status": "resolved",
+          "displayPoints": 23,
+          "authoritative": true,
+          "revisionKnownFrom": "2027-01-20T12:00:00+00:00"
+        }
+      ],
+      "gradingFinal": {
+        "displayPoints": 23,
+        "finalVerified": true,
+        "source": "current_appearances_final_rows_grading_only"
+      },
+      "snapshotAt2027-01-18T12:00:00+00:00IncludedDisplayPoints": 10,
+      "snapshotAt2027-01-13T12:00:00+00:00Included": false
+    },
+    {
+      "id": "dnp_transition_preserved",
+      "targetDate": "2026-10-29",
+      "gameId": "0022600001",
+      "playerId": "p1",
+      "rows": [
+        {
+          "player": "p1",
+          "game": "0022600001",
+          "date": "2026-10-29",
+          "team": "T1",
+          "opponent": "T2",
+          "status": "played",
+          "min": 30.0,
+          "fgm": 4,
+          "fga": 16,
+          "fg3m": 2,
+          "fg3a": 5,
+          "ftm": 2,
+          "fta": 3,
+          "pts": 12,
+          "oreb": 1,
+          "dreb": 4,
+          "ast": 3,
+          "stl": 1,
+          "blk": 0,
+          "tov": 1,
+          "pf": 2,
+          "tf": 0,
+          "ff": 0,
+          "starter": true,
+          "disciplineVerified": true,
+          "current": false,
+          "known_from": "2026-10-29T18:00:00+00:00",
+          "known_until": "2026-10-30T06:00:00+00:00"
+        },
+        {
+          "player": "p1",
+          "game": "0022600001",
+          "date": "2026-10-29",
+          "team": "T1",
+          "opponent": "T2",
+          "status": "dnp",
+          "min": 0.0,
+          "fgm": 8,
+          "fga": 16,
+          "fg3m": 2,
+          "fg3a": 5,
+          "ftm": 2,
+          "fta": 2,
+          "pts": 0,
+          "oreb": 1,
+          "dreb": 4,
+          "ast": 3,
+          "stl": 1,
+          "blk": 0,
+          "tov": 1,
+          "pf": 2,
+          "tf": 0,
+          "ff": 0,
+          "starter": true,
+          "disciplineVerified": true,
+          "current": true,
+          "known_from": "2026-10-30T06:00:00+00:00"
+        }
+      ],
+      "cutoffs": [
+        {
+          "cutoff": "2026-10-29T20:00:00+00:00",
+          "status": "resolved",
+          "displayStatus": "played",
+          "playedVerified": true,
+          "dnpTransitionCountMin": 1
+        },
+        {
+          "cutoff": "2026-10-30T12:00:00+00:00",
+          "status": "resolved",
+          "displayStatus": "dnp",
+          "playedVerified": false,
+          "boxScoreNull": true,
+          "dnpTransitionCountMin": 1
+        }
+      ],
+      "defaultTrainingSnapshotExcludesDnp": true
+    },
+    {
+      "id": "date_only_and_blank_known_from_diagnostic_only",
+      "targetDate": "2026-10-29",
+      "gameId": "0022600002",
+      "playerId": "p2",
+      "rows": [
+        {
+          "player": "p2",
+          "game": "0022600002",
+          "date": "2026-10-29",
+          "team": "T1",
+          "opponent": "T2",
+          "status": "played",
+          "min": 30.0,
+          "fgm": 6,
+          "fga": 16,
+          "fg3m": 1,
+          "fg3a": 5,
+          "ftm": 2,
+          "fta": 3,
+          "pts": 15,
+          "oreb": 1,
+          "dreb": 4,
+          "ast": 3,
+          "stl": 1,
+          "blk": 0,
+          "tov": 1,
+          "pf": 2,
+          "tf": 0,
+          "ff": 0,
+          "starter": true,
+          "disciplineVerified": true,
+          "current": true,
+          "known_from": "2026-10-29"
+        }
+      ],
+      "cutoffs": [
+        {
+          "cutoff": "2026-10-29T12:00:00+00:00",
+          "status": "unavailable_no_revision_known_at_cutoff",
+          "resolved": false
+        },
+        {
+          "cutoff": "2026-10-30T12:00:00+00:00",
+          "status": "resolved",
+          "selectionBasis": "diagnostic_date_level_approximation",
+          "displayPoints": 15,
+          "authoritative": false,
+          "diagnosticOnly": true,
+          "cohortTag": "diagnostic_date_level_approximation",
+          "availableAt": "2026-10-29T23:59:59.999999+00:00"
+        }
+      ],
+      "snapshotDefaultIncluded": false,
+      "snapshotDiagnosticCohortIncluded": true
+    },
+    {
+      "id": "blank_known_from_legacy_diagnostic_only",
+      "targetDate": "2026-10-29",
+      "gameId": "0022600003",
+      "playerId": "p3",
+      "rows": [
+        {
+          "player": "p3",
+          "game": "0022600003",
+          "date": "2026-10-29",
+          "team": "T1",
+          "opponent": "T2",
+          "status": "played",
+          "min": 30.0,
+          "fgm": 7,
+          "fga": 16,
+          "fg3m": 2,
+          "fg3a": 5,
+          "ftm": 2,
+          "fta": 3,
+          "pts": 18,
+          "oreb": 1,
+          "dreb": 4,
+          "ast": 3,
+          "stl": 1,
+          "blk": 0,
+          "tov": 1,
+          "pf": 2,
+          "tf": 0,
+          "ff": 0,
+          "starter": true,
+          "disciplineVerified": true,
+          "current": true
+        }
+      ],
+      "cutoffs": [
+        {
+          "cutoff": "2026-10-29T12:00:00+00:00",
+          "status": "unavailable_no_revision_known_at_cutoff",
+          "resolved": false
+        },
+        {
+          "cutoff": "2026-10-30T12:00:00+00:00",
+          "status": "resolved",
+          "selectionBasis": "diagnostic_date_level_approximation",
+          "displayPoints": 18,
+          "authoritative": false,
+          "diagnosticOnly": true,
+          "cohortTag": "diagnostic_date_level_approximation",
+          "availableAt": "2026-10-29T23:59:59.999999+00:00"
+        }
+      ],
+      "snapshotDefaultIncluded": false,
+      "snapshotDiagnosticCohortIncluded": true
+    }
+  ],
+  "fitCutoffCases": [
+    {
+      "id": "oct24_origin_rejects_oct28_date_only_fit",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-24T12:00:00+00:00",
+      "fitCutoff": "2026-10-28",
+      "fitMaxInputAvailability": "2026-10-27T12:00:00+00:00",
+      "caseInputAvailability": "2026-10-23T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "not strictly before origin"
+      ]
+    },
+    {
+      "id": "oct29_origin_accepts_oct28_date_only_fit_when_inputs_precede",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fitCutoff": "2026-10-28",
+      "fitMaxInputAvailability": "2026-10-27T12:00:00+00:00",
+      "caseInputAvailability": "2026-10-28T12:00:00+00:00",
+      "expectValid": true
+    },
+    {
+      "id": "case_input_equality_origin_rejected",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fitCutoff": "2026-10-28",
+      "fitMaxInputAvailability": "2026-10-27T12:00:00+00:00",
+      "caseInputAvailability": "2026-10-29T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "not strictly before origin"
+      ]
+    },
+    {
+      "id": "fit_cutoff_equality_origin_rejected",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fitCutoff": "2026-10-29T12:00:00+00:00",
+      "fitMaxInputAvailability": "2026-10-28T12:00:00+00:00",
+      "caseInputAvailability": "2026-10-28T12:00:00+00:00",
+      "expectValid": false,
+      "errorContains": [
+        "not strictly before origin"
+      ]
+    },
+    {
+      "id": "utc_offset_input_before_origin_accepted",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fitCutoff": "2026-10-29T00:00:00+02:00",
+      "fitMaxInputAvailability": "2026-10-28T21:00:00+00:00",
+      "caseInputAvailability": "2026-10-29T06:00:00-04:00",
+      "expectValid": true
+    },
+    {
+      "id": "utc_offset_input_equality_origin_rejected",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fitCutoff": "2026-10-29T00:00:00+02:00",
+      "fitMaxInputAvailability": "2026-10-28T21:00:00+00:00",
+      "caseInputAvailability": "2026-10-29T08:00:00-04:00",
+      "expectValid": false,
+      "errorContains": [
+        "not strictly before origin"
+      ]
+    },
+    {
+      "id": "date_only_input_oct28_accepted_as_diagnostic",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fitCutoff": "2026-10-29T00:00:00+02:00",
+      "fitMaxInputAvailability": "2026-10-28T21:00:00+00:00",
+      "caseInputAvailability": "2026-10-28",
+      "caseInputQuality": "date_level_approximation",
+      "expectValid": true,
+      "expectInputAuthoritative": false,
+      "expectMaxAvailability": "2026-10-28T23:59:59.999999+00:00"
+    },
+    {
+      "id": "date_only_input_oct29_rejected_after_noon_origin",
+      "targetDate": "2026-10-29",
+      "origin": "2026-10-29T12:00:00+00:00",
+      "fitCutoff": "2026-10-29T00:00:00+02:00",
+      "fitMaxInputAvailability": "2026-10-28T21:00:00+00:00",
+      "caseInputAvailability": "2026-10-29",
+      "caseInputQuality": "date_level_approximation",
+      "expectValid": false,
+      "errorContains": [
+        "not strictly before origin"
+      ]
+    }
+  ],
+  "splitManifestCases": {
+    "developmentOriginalWindow": [
+      "2026-10-01",
+      "2026-11-30"
+    ],
+    "developmentExtensionWindow": [
+      "2026-12-01",
+      "2026-12-15"
+    ],
+    "effectiveDevelopmentWindow": [
+      "2026-10-01",
+      "2026-12-15"
+    ],
+    "developmentDiagnosticOnly": true,
+    "developmentNeverUntouchedEvaluation": true,
+    "developmentMinimumRepresentedWeeks": 8,
+    "confirmationWindow": [
+      "2026-12-16",
+      "2027-01-31"
+    ],
+    "confirmationNeverUsedForTuning": true,
+    "untouchedHoldoutWindow": [
+      "2027-02-01",
+      "2027-03-31"
+    ],
+    "untouchedHoldoutUntouched": true,
+    "rollingFoldWindows": [
+      {
+        "fold": 1,
+        "trainEnd": "2025-12-31",
+        "validationStart": "2026-01-01",
+        "validationEnd": "2026-01-28"
+      },
+      {
+        "fold": 2,
+        "trainEnd": "2026-01-28",
+        "validationStart": "2026-01-29",
+        "validationEnd": "2026-02-25"
+      },
+      {
+        "fold": 3,
+        "trainEnd": "2026-02-25",
+        "validationStart": "2026-02-26",
+        "validationEnd": "2026-03-25"
+      },
+      {
+        "fold": 4,
+        "trainEnd": "2026-03-25",
+        "validationStart": "2026-03-26",
+        "validationEnd": "2026-04-30"
+      },
+      {
+        "fold": 5,
+        "trainEnd": "2026-09-30",
+        "validationStart": "2026-10-01",
+        "validationEnd": "2026-10-28"
+      },
+      {
+        "fold": 6,
+        "trainEnd": "2026-10-28",
+        "validationStart": "2026-10-29",
+        "validationEnd": "2026-11-30"
+      }
+    ],
+    "fold6EarliestOrigin": "2026-10-22T12:00:00+00:00",
+    "fold6StaticFitCutoff": "2026-10-22T11:59:59.999999+00:00",
+    "realDataAuditReference": {
+      "originalDevelopmentRepresentedWeeks": 7,
+      "extendedDevelopmentRepresentedWeeks": 9,
+      "confirmationObservedOutcomeDatesInBaselineRestoredDb": 0,
+      "untouchedHoldoutObservedOutcomeDatesInBaselineRestoredDb": 0,
+      "note": "reference coverage counts from the baseline restored DB audit; fixtures themselves remain synthetic"
+    }
+  },
+  "weightCases": {
+    "originsForSingleOutcome": [
+      "2026-10-22T12:00:00+00:00",
+      "2026-10-26T12:00:00+00:00",
+      "2026-10-28T12:00:00+00:00"
+    ],
+    "leakedOrigin": "2026-10-26T12:00:00+00:00",
+    "remainingOrigins": [
+      "2026-10-22T12:00:00+00:00",
+      "2026-10-28T12:00:00+00:00"
+    ],
+    "expectedWeightPerRemainingOrigin": 0.5,
+    "expectedOutcomeWeightSum": 1.0
+  }
+}

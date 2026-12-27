@@ -1,0 +1,272 @@
+{
+  "authoritativeInputRequirements": [
+    "A01b corrected dataset (pit-ml-features-2 / origin-only-feature-contract-1) with origin-valid inputProvenance strictly before each fold static cutoff",
+    "A13a appearance_revisions with recorded authoritative known_from timestamps for played outcome labels available at each fold static cutoff (provisional unverified-discipline rows are excluded from authoritative fit)",
+    "A05/A09a shared sampled minutes exposure fixtures (shared-exposure-1 + A05 physical bounds) for earlier-OOF and fold cases",
+    "optional origin-valid verified opportunity rows/features available at or before each fold cutoff; when absent per-minute heads are retained explicitly"
+  ],
+  "builderContentSha256": "2e7c26af1d16cf050b97f107fb656f6008ebe333fb833222b3352bff01e3fa52",
+  "counts": {
+    "caseCount": 186,
+    "drawCount": 8,
+    "exposureFixtureCount": 186,
+    "outcomeCount": 62,
+    "playersPerDate": 2,
+    "revisionRowCount": 62
+  },
+  "evidenceKind": "synthetic_fixture_only_not_real_oof",
+  "exampleSyntheticExposureFixture": {
+    "caseId": "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000",
+    "contractVersion": "shared-exposure-1",
+    "drawCount": 8,
+    "fallbackFlags": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "fixtureVersion": "a09a-shared-exposure-synthetic-fixture-1",
+    "gameId": "0022600000",
+    "gameMinutes": [
+      40.0,
+      22.0,
+      40.0,
+      40.0,
+      28.0,
+      39.0,
+      22.0,
+      34.0
+    ],
+    "origin": "2025-10-26T12:00:00+00:00",
+    "outcomeId": "2025-10-27|0022600000|900000",
+    "overtimeMinutes": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      5.0,
+      0.0,
+      0.0
+    ],
+    "periodProfiles": null,
+    "playerId": "900000",
+    "provenance": {
+      "a09aCompatible": true,
+      "notRealEvidence": true,
+      "note": "synthetic A09a-compatible shared sampled minutes fixture; never real exposure evidence",
+      "source": "a09a_shared_sampled_minutes_fixture_synthetic",
+      "syntheticOnly": true
+    },
+    "regulationMinutes": [
+      40.0,
+      22.0,
+      40.0,
+      40.0,
+      28.0,
+      34.0,
+      22.0,
+      34.0
+    ],
+    "rng": {
+      "algorithm": "numpy.random.Generator(PCG64)",
+      "deterministic": true,
+      "seed": 4459229133119177606,
+      "stream": "a09a-shared-exposure-synthetic-fixture-1"
+    },
+    "scenarioIds": [
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0000",
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0001",
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0002",
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0003",
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0004",
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0005",
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0006",
+      "2025-10-26T12:00:00+00:00|2025-10-27|900000|0022600000::draw::0007"
+    ],
+    "seed": 4459229133119177606,
+    "sourceFlags": [
+      "a09a_shared_sampled_minutes_fixture_synthetic",
+      "a09a_shared_sampled_minutes_fixture_synthetic",
+      "a09a_shared_sampled_minutes_fixture_synthetic",
+      "a09a_shared_sampled_minutes_fixture_synthetic",
+      "a09a_shared_sampled_minutes_fixture_synthetic",
+      "a09a_shared_sampled_minutes_fixture_synthetic",
+      "a09a_shared_sampled_minutes_fixture_synthetic",
+      "a09a_shared_sampled_minutes_fixture_synthetic"
+    ]
+  },
+  "expectedFoldTrainingEligibility": {
+    "cutoffRule": "A01b static fold fit cutoff strictly before earliest validation case origin; labels known at cutoff only",
+    "reservedDiagnosticUsed": false,
+    "validationOutcomesUsedForFit": false
+  },
+  "exposureFixturesContentSha256": "6f0e4e2be02dbac9e6efb306e44dc7aca4f8c21adadc27086e69b694e70a1c62",
+  "featureContractVersion": "pit-ml-features-2",
+  "featureVersion": "pit-ml-features-2",
+  "fixtureVersion": "a09c-synthetic-fold-fixture-1",
+  "notRealEvidence": true,
+  "notRealOof": true,
+  "rollingFolds": [
+    {
+      "fold": 1,
+      "trainEnd": "2025-12-31",
+      "validationEnd": "2026-01-28",
+      "validationStart": "2026-01-01"
+    },
+    {
+      "fold": 2,
+      "trainEnd": "2026-01-28",
+      "validationEnd": "2026-02-25",
+      "validationStart": "2026-01-29"
+    },
+    {
+      "fold": 3,
+      "trainEnd": "2026-02-25",
+      "validationEnd": "2026-03-25",
+      "validationStart": "2026-02-26"
+    },
+    {
+      "fold": 4,
+      "trainEnd": "2026-03-25",
+      "validationEnd": "2026-04-30",
+      "validationStart": "2026-03-26"
+    },
+    {
+      "fold": 5,
+      "trainEnd": "2026-09-30",
+      "validationEnd": "2026-10-28",
+      "validationStart": "2026-10-01"
+    },
+    {
+      "fold": 6,
+      "trainEnd": "2026-10-28",
+      "validationEnd": "2026-11-30",
+      "validationStart": "2026-10-29"
+    }
+  ],
+  "schemaVersion": "a09c-synthetic-fold-contract-1",
+  "scoringVersion": "37f110a6426b573b",
+  "scoringWeights": {
+    "ast": 0.75,
+    "blk": 1.5,
+    "bonus_ast_15p": 3.0,
+    "bonus_pt_40p": 2.5,
+    "bonus_pt_50p": 5.0,
+    "bonus_reb_20p": 3.0,
+    "dd": 1.25,
+    "dreb": 0.5,
+    "ff": -1.0,
+    "fga": 0.15,
+    "fgmi": -0.2,
+    "oreb": 0.7,
+    "pts": 0.5,
+    "reb": 0.0,
+    "stl": 1.5,
+    "td": 2.5,
+    "tf": -0.5,
+    "to": -0.5,
+    "tpm": 0.4
+  },
+  "syntheticFoldWindows": {
+    "1": {
+      "syntheticTargetDatesInWindow": [
+        "2026-01-01",
+        "2026-01-12",
+        "2026-01-22"
+      ],
+      "trainEnd": "2025-12-31",
+      "validationEnd": "2026-01-28",
+      "validationStart": "2026-01-01"
+    },
+    "2": {
+      "syntheticTargetDatesInWindow": [
+        "2026-01-29",
+        "2026-02-09",
+        "2026-02-19"
+      ],
+      "trainEnd": "2026-01-28",
+      "validationEnd": "2026-02-25",
+      "validationStart": "2026-01-29"
+    },
+    "3": {
+      "syntheticTargetDatesInWindow": [
+        "2026-02-26",
+        "2026-03-09",
+        "2026-03-19"
+      ],
+      "trainEnd": "2026-02-25",
+      "validationEnd": "2026-03-25",
+      "validationStart": "2026-02-26"
+    },
+    "4": {
+      "syntheticTargetDatesInWindow": [
+        "2026-03-26",
+        "2026-04-06",
+        "2026-04-20"
+      ],
+      "trainEnd": "2026-03-25",
+      "validationEnd": "2026-04-30",
+      "validationStart": "2026-03-26"
+    },
+    "5": {
+      "syntheticTargetDatesInWindow": [
+        "2026-10-01",
+        "2026-10-12",
+        "2026-10-22"
+      ],
+      "trainEnd": "2026-09-30",
+      "validationEnd": "2026-10-28",
+      "validationStart": "2026-10-01"
+    },
+    "6": {
+      "syntheticTargetDatesInWindow": [
+        "2026-10-29",
+        "2026-11-09",
+        "2026-11-19"
+      ],
+      "trainEnd": "2026-10-28",
+      "validationEnd": "2026-11-30",
+      "validationStart": "2026-10-29"
+    }
+  },
+  "syntheticOnly": true,
+  "targetDates": [
+    "2025-10-27",
+    "2025-11-05",
+    "2025-11-14",
+    "2025-11-24",
+    "2025-12-03",
+    "2025-12-11",
+    "2025-12-18",
+    "2026-01-01",
+    "2026-01-12",
+    "2026-01-22",
+    "2026-01-29",
+    "2026-02-09",
+    "2026-02-19",
+    "2026-02-26",
+    "2026-03-09",
+    "2026-03-19",
+    "2026-03-26",
+    "2026-04-06",
+    "2026-04-20",
+    "2026-05-04",
+    "2026-06-01",
+    "2026-07-06",
+    "2026-08-03",
+    "2026-09-01",
+    "2026-09-14",
+    "2026-10-01",
+    "2026-10-12",
+    "2026-10-22",
+    "2026-10-29",
+    "2026-11-09",
+    "2026-11-19"
+  ],
+  "warning": "SYNTHETIC CONTRACT DATA ONLY - NOT REAL PLAYER/GAME/OOF EVIDENCE. Never import into real evidence/DB or count toward coverage or release gates."
+}

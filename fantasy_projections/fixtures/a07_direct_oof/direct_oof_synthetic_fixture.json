@@ -1,0 +1,99 @@
+{
+  "fixtureVersion": "a07-direct-oof-synthetic-fixture-1",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "description": "Synthetic contract-only scenario specification for A07 corrected fold-specific direct-score OOF fitting/export tests. Never real evidence and never for activation or release gates.",
+  "scoring": {
+    "primaryLabel": "primary",
+    "primaryScoringVersion": "37f110a6426b573b",
+    "strictThresholdRule": "FPTS > threshold (ties do not beat)"
+  },
+  "drawCountMinimum": 320,
+  "quantileGrid": [
+    0.01, 0.025, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45,
+    0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95, 0.975,
+    0.99
+  ],
+  "syntheticCohort": {
+    "training": [
+      {"key": "t1", "day": "2025-11-05", "points": 12},
+      {"key": "t2", "day": "2025-11-20", "negative": true},
+      {"key": "t3", "day": "2025-12-05", "points": 25},
+      {"key": "t4", "day": "2025-12-15", "points": 9}
+    ],
+    "folds": {
+      "1": [
+        {"key": "f1a", "day": "2026-01-05", "points": 12},
+        {"key": "f1b", "day": "2026-01-12", "points": 18}
+      ],
+      "2": [
+        {"key": "f2a", "day": "2026-02-05", "points": 16},
+        {"key": "f2b", "day": "2026-02-12", "points": 22}
+      ],
+      "3": [
+        {"key": "f3a", "day": "2026-03-05", "points": 14},
+        {"key": "f3b", "day": "2026-03-12", "points": 20}
+      ],
+      "4": [
+        {"key": "f4a", "day": "2026-04-06", "points": 17},
+        {"key": "f4b", "day": "2026-04-10", "negative": true}
+      ]
+    },
+    "development": [
+      {"key": "dev_fold5", "day": "2026-10-20", "points": 16},
+      {"key": "dev_fold6", "day": "2026-11-05", "points": 22},
+      {"key": "dev_unusable_coverage", "day": "2026-11-06", "points": 14, "coverageUsable": false},
+      {"key": "dev_invalid_features", "day": "2026-11-07", "points": 12, "invalidFeatures": true},
+      {"key": "dev_diagnostic_dec", "day": "2026-12-08", "points": 14}
+    ],
+    "nonCohortOfficialOut": {
+      "key": "official_out_noncohort",
+      "day": "2026-10-21",
+      "points": 0
+    }
+  },
+  "negativeLine": {
+    "fgm": 0, "fga": 10, "fg3m": 0, "fg3a": 0, "ftm": 0, "fta": 0,
+    "pts": 0, "oreb": 0, "dreb": 0, "ast": 0, "stl": 0, "blk": 0,
+    "tov": 10, "pf": 0, "tf": 2, "ff": 3, "minutes": 30.0
+  },
+  "expected": {
+    "caseCount": 13,
+    "playedVerifiedCaseCount": 13,
+    "blockCaseCounts": {
+      "fold_1": 2,
+      "fold_2": 2,
+      "fold_3": 2,
+      "fold_4": 2,
+      "fold_5": 1,
+      "fold_6": 3,
+      "diagnostic_extension": 1
+    },
+    "rawStatusCounts": {"usable": 11, "excluded": 2},
+    "fold1CalibrationMode": "none",
+    "calibrationSourceFoldsByBlock": {
+      "fold_1": [],
+      "fold_2": [1],
+      "fold_3": [1, 2],
+      "fold_4": [1, 2, 3],
+      "fold_5": [1, 2, 3, 4],
+      "fold_6": [1, 2, 3, 4],
+      "diagnostic_extension": [1, 2, 3, 4]
+    },
+    "tuningSourceFoldsByBlock": {
+      "fold_1": [],
+      "fold_2": [1],
+      "fold_3": [1, 2],
+      "fold_4": [1, 2, 3],
+      "fold_5": [1, 2, 3, 4],
+      "fold_6": [1, 2, 3, 4],
+      "diagnostic_extension": [1, 2, 3, 4]
+    },
+    "expectedExcludedReasonLabels": [
+      "coverage_unusable_for_played_modeling",
+      "no_valid_features"
+    ],
+    "fold5RawWindowCaseCount": 2,
+    "fold6RestrictedTrainingExcludesDevOutcomes": true
+  }
+}

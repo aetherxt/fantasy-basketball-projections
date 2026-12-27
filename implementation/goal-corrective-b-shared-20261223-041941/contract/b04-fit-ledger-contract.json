@@ -1,0 +1,198 @@
+{
+  "api": {
+    "consumerValidators": [
+      "ml_ensemble_fit_ledger.validate_fit_consumed_input_ledger",
+      "ml_ensemble_fit_ledger.validate_fit_artifact_ledger",
+      "ml_ensemble_evidence.validate_ensemble_weight_artifact",
+      "ml_ensemble_evidence.validate_ensemble_package"
+    ],
+    "errorClass": "ml_ensemble_fit_ledger.FitLedgerError (code/reason/details; converted to EnsembleEvidenceError in pipeline/consumer paths)",
+    "producer": [
+      "ml_ensemble_fit_ledger.build_fit_consumed_input_ledger",
+      "ml_ensemble_fit_ledger.attach_fit_ledger_dependencies",
+      "ml_ensemble_fit_ledger.attach_artifact_binding",
+      "ml_ensemble_a10b.fit_weights_on_earlier_folds",
+      "ml_ensemble_a10b.build_calibration_artifact",
+      "ml_ensemble_a10b.run_package_pipeline"
+    ]
+  },
+  "artifactBindingFields": {
+    "ensemble_weights": [
+      "componentIds",
+      "baselineComponentId",
+      "weights",
+      "weightsVector",
+      "selectedLambda",
+      "selectedLambdaMultiplier",
+      "lambdaMultipliers",
+      "lambdaScale",
+      "lambdaScaleSourceSha256",
+      "selectionSha256",
+      "fitInformationCutoff",
+      "targetDateMax",
+      "caseMembershipSha256",
+      "consumedInputDigest"
+    ],
+    "threshold_grid": [
+      "thresholdGrid",
+      "thresholds",
+      "calibrationMode",
+      "distributionTransform",
+      "trainingOutcomeIds",
+      "fitInformationCutoff",
+      "targetDateMax",
+      "weightFitLedgerSha256",
+      "caseMembershipSha256",
+      "consumedInputDigest"
+    ]
+  },
+  "b03Seam": {
+    "expectedValidatedCaseFields": [
+      "inputProvenance (B03 canonical provenance with inputs, maxInputAvailability, authoritative/diagnostic flags, revisionDigest)",
+      "caseUniverse (forecastOpportunity, authoritativeActivationEligible, diagnosticRetrospective, retrospectiveMatchedCohort, origin identity/matchup certification)",
+      "outcomeEvidence revisionId/observedAvailableAt/observations/evidenceQuality/authoritative extracted from verified outcome revision records (or outcome revisionId/revisionKnownFrom/etc on raw records)",
+      "components.* fitManifestHashes/fitInformationCutoff/fitMaxInputAvailability/fitManifestAuthoritative/fitInputs/fitManifestSummaries plus componentVersion/componentRole/outputKind/sourceVersions"
+    ],
+    "packageManifestBinding": "real evidence requires a B03 corrected dataset/split or canonical case manifest; splitManifest and caseManifest hashes are recorded in ledger roleMetadata.caseManifestBindings",
+    "provisionalIntegration": "B04 track pipeline accepted a package built by the concurrent B03a track build_real_contract_package helper after removing its stale preconfigured synthetic weights/calibration artifacts; ledger recorded both splitManifest and caseManifest hashes",
+    "reconciliationNotes": [
+      "B03a and B04 both modify ml_ensemble_evidence.py; merge B03a canonical provenance validation first, then B04 ledger propagation/validation and synthetic-relabel checks",
+      "B03a canonical real split/case manifest validation must pass before B04 fit; B04 ledger builder consumes the resulting validated cohort cases",
+      "Any B03a field renames should be mapped in ml_ensemble_fit_ledger._validate_case_provenance / _outcome_info_for_case / _build_component_evidence; tests are in test_ml_ensemble_fit_ledger.py"
+    ],
+    "upstreamProducer": "B03a/B03b corrected dataset + case manifest + A10a validated cohort cases"
+  },
+  "b05Seam": {
+    "change": "optional lambda_scale_by_fold mapping on _select_lambda_by_earlier_folds so each expanding validation fold k uses only folds < k for its data-dependent scale; default global lambda_scale behavior preserved for legacy callers",
+    "gatePolicyOwner": "B05 owns predeclared split/block gate policy and real activation rules; B04 does not alter activationAllowed, gate thresholds, minima, bootstrap settings or default model",
+    "reconciliationPatch": "fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-b04-20261223-041941/implementation/goal-corrective-b04-ml_ensemble-focused-20261223-080452.diff (also included in goal-corrective-b04-patch-20261223-080452.diff)",
+    "sharedFile": "fantasy_projections/ml_ensemble.py"
+  },
+  "bindingVersion": "a10b-fit-artifact-binding-1",
+  "componentEvidenceFields": [
+    "componentId",
+    "componentVersion",
+    "componentRole",
+    "outputKind",
+    "bundleVersion",
+    "sourceVersions",
+    "fitManifestHashes",
+    "fitInformationCutoff",
+    "fitMaxInputAvailability",
+    "fitMaxInputAvailabilitySource",
+    "fitMaxInputAvailabilityEvidenceQuality",
+    "fitManifestAuthoritative",
+    "fitInputs",
+    "componentArtifactSha256",
+    "declaredPredictiveArtifactSha256"
+  ],
+  "consumedCaseFields": [
+    "caseId",
+    "outcomeId",
+    "fold",
+    "split",
+    "origin",
+    "targetDate",
+    "gameId",
+    "playerId",
+    "caseWeight",
+    "baselineScaleEligible",
+    "ledgerRoles",
+    "inputProvenanceDigest",
+    "inputProvenance",
+    "inputProvenanceAuthoritative",
+    "caseUniverse",
+    "caseUniverseEligible",
+    "outcomeEvidence",
+    "components",
+    "missingInputIdentity",
+    "missingInputAvailability",
+    "nonAuthoritativeInputs",
+    "maxInputAvailability",
+    "maxInputAvailabilityEvidenceQuality",
+    "availabilityComplete",
+    "authoritative",
+    "diagnosticOnly"
+  ],
+  "contractVersion": "a10b-fit-input-ledger-contract-1",
+  "deterministicHashes": {
+    "artifactBindingPayloadSha256": "sha256(canonical_json(role-specific artifact binding payload))",
+    "componentArtifactSha256": "sha256(canonical_json(component descriptor with componentVersion/role/outputKind/sourceVersions/fitManifestHashes/fitCutoff))",
+    "consumedInputDigest": "sha256(canonical_json(ledger excluding ledgerSha256, consumedInputDigest, artifactBindings, historical recomputation time fields))",
+    "ledgerSha256": "sha256(canonical_json(ledger excluding ledgerSha256))",
+    "membershipDigest": "sha256(canonical_json({caseIds, outcomeIds, foldByCase, outcomeByCase, caseWeights}))"
+  },
+  "fixtures": {
+    "contractFixture": "fixtures/b04/b04-fit-ledger-contract-fixture.json",
+    "refusalProbe": "fixtures/b04/b04-real-mode-refusal-probe.json"
+  },
+  "ledgerVersion": "a10b-fit-consumed-input-ledger-1",
+  "manifestRequiredFields": [
+    "fitLedgerVersion",
+    "fitLedgerContractVersion",
+    "fitLedgerRole",
+    "fitLedgerSha256",
+    "fitLedgerInputDigest",
+    "fitLedgerCaseMembershipSha256",
+    "fitLedgerOutcomeIdsSha256",
+    "fitLedgerAuthoritative",
+    "fitLedgerDiagnosticOnly",
+    "fitLedgerSyntheticOnly"
+  ],
+  "outcomeEvidenceFields": [
+    "revisionId",
+    "revisionSource",
+    "observedAvailableAt",
+    "observations",
+    "dateOnly",
+    "evidenceQuality",
+    "authoritative",
+    "declaredAuthoritative",
+    "diagnosticOnly",
+    "revisionContractVersion"
+  ],
+  "roles": [
+    "ensemble_weights",
+    "threshold_grid"
+  ],
+  "runCommands": [
+    "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 .venv/bin/python -m unittest fantasy_projections.test_ml_ensemble_fit_ledger fantasy_projections.test_ml_ensemble_evidence fantasy_projections.test_ml_ensemble_a10b fantasy_projections.test_ml_ensemble",
+    "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 .venv/bin/python -m unittest $(ls fantasy_projections/test_*.py | sed 's#/#.#g; s#\\.py$##')",
+    "PYTHONPATH=<track_root> .venv/bin/python -m fantasy_projections ml ensemble-fit --input <real-labelled-package.json> --evidence-kind real --bootstrap-replicates 5"
+  ],
+  "topLevelFields": [
+    "ledgerVersion",
+    "ledgerContractVersion",
+    "role",
+    "evidenceKind",
+    "syntheticOnly",
+    "notRealEvidence",
+    "diagnosticOnly",
+    "authoritative",
+    "evidenceClass",
+    "fitType",
+    "historicalRecomputationUtc",
+    "recomputationTimeSemantics",
+    "fitInformationCutoff",
+    "fitInformationCutoffBoundary",
+    "fitInformationCutoffSource",
+    "fitTargetDateMin",
+    "fitTargetDateMax",
+    "maxInputAvailability",
+    "maxInputAvailabilitySource",
+    "maxInputAvailabilityEvidenceQuality",
+    "availabilityComplete",
+    "missingInputIdentity",
+    "missingInputAvailability",
+    "nonAuthoritativeInputs",
+    "caseFoldMembership",
+    "consumedCases",
+    "consumedComponents",
+    "tuningDependencies",
+    "calibrationDependencies",
+    "roleMetadata",
+    "artifactBindings",
+    "consumedInputDigest",
+    "ledgerSha256"
+  ]
+}

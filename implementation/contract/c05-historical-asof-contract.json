@@ -1,0 +1,122 @@
+{
+  "contractId": "c05-historical-asof-contract-1",
+  "contractVersion": "c05-decision-evidence-asof-1",
+  "assignment": "C05 — Resolve decision existence and evidence revisions at the historical cutoff",
+  "status": "implementation complete and synthetic fixture-verified on temporary DBs; real independently verified decision evidence remains unavailable (INDEPENDENT_SOURCE_UNAVAILABLE); no activation or real gate claim",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "notRealGates": true,
+  "dependsOn": {
+    "assignment": "C03",
+    "contractId": "c03-source-verification-contract-1",
+    "decisionEvidenceVersion": "lock-in-decision-evidence-3",
+    "evidenceRecordVersion": "lock-in-evidence-record-3",
+    "verificationContractVersion": "lock-in-evidence-verification-3",
+    "lockInSchemaVersion": 4,
+    "patch": "implementation/goal-corrective-c03-patch-20261223-204327.diff",
+    "note": "C05 patch is a delta over the C03-integrated lock_in.py/prospective_sample.py/__main__.py/openapi.json/test slice; apply C03 first."
+  },
+  "timeSemantics": {
+    "decisionAt": "Claimed or independently verified provider action/source-event time. Used for pre-tip/timing classification; never substituted for local availability.",
+    "recordedAt": "Actual local decision recording (availability) time. Historical list/as-of decision existence requires recordedAt <= asOf (inclusive canonical UTC comparison).",
+    "evidencePersistedAt": "Evidence revision recorded_at / persistedAt (local attachment/availability time). Selected only if persistedAt <= asOf and any payload evidenceAttachedAt <= asOf.",
+    "linkedSourceRecord": "Linked lock_in_evidence_records rows must be imported by asOf (importedAt <= asOf), verified by asOf when claiming independent verification (verifiedAt <= asOf), and not expired under retention at asOf (retentionExpiresAt > asOf). Future-imported linked records make a revision ineligible at that cutoff.",
+    "asOf": "Requested historical local-state cutoff. Inclusive observed-state selection at exact UTC boundaries; timestamps compared canonically in UTC so Z/+00:00/offset spellings are equivalent. No-cutoff reads keep the latest view.",
+    "predictionOpportunities": "Historical decision state selection is separate from prediction-opportunity/tipoff rules; prediction consumers still apply their stricter pre-tip/deadline rules unchanged.",
+    "decisionNotRecorded": "If decision recordedAt > asOf (or timing unknown when requested), historical list hides it; direct decision-id lookup returns empty decisions plus historicalUnavailable with reason DECISION_NOT_RECORDED_AT_CUTOFF; resolve_decision_state reports decisionAvailable=false; grade_as_of/finalize(now=asOf) raise HistoricalDecisionUnavailable with code DECISION_NOT_RECORDED_AT_CUTOFF (or DECISION_RECORDED_AT_UNKNOWN).",
+    "noBackdating": "Retrospective verification/import/attachment timestamps are retained as actual later times and never backdated into historical local availability.",
+    "resultTimes": "Stored result finalizationCutoff is the evaluated state cutoff; result recordedAt/executedAt remain actual execution time (never backdated). Historical reads label stored results computed/executed later (storedAfterRequestedAsOf, reconstructedStoredLater, actualExecutionTime) and expose storedResultRecordedAt vs storedResultFinalizationCutoff separately for grade_as_of."
+  },
+  "resolver": {
+    "publicApi": "lock_in.resolve_decision_state(db, decision_id, *, as_of=None) -> dict",
+    "sharedInternal": [
+      "lock_in._fetch_decision_evidence(db, decision_id, *, as_of=None)",
+      "lock_in._fetch_decision_evidence_history(db, decision_id, *, as_of=None)",
+      "lock_in._decision_with_evidence(db, decision, *, as_of=None, cutoff_dt=None)",
+      "lock_in._fetch_decision(db, decision_id, *, as_of=None)",
+      "lock_in.list_decisions(db, ..., as_of=...)",
+      "lock_in.grade_as_of(db, decision_id, *, now=...)",
+      "lock_in.finalize(db, decision_id, *, now=..., persist_replay=...)",
+      "prospective_sample.evaluate_decision_pre_outcome/analyze_decisions/annotate_decisions/summarize_decisions(..., as_of=None)",
+      "form_replay.grade_decision/prospective_report(..., now=...)"
+    ],
+    "selectionRule": "Filter known persisted evidence revisions to those visible by asOf; exclude revisions whose payload attach time or linked source-record import is later than asOf; among selectable revisions choose the highest append-only evidence_revision (stable ordering, equivalent UTC timestamps handled canonically). Unknown persisted-time rows are flagged uncertain and never authoritative; known selectable rows take precedence, otherwise an unknown-timing row is returned labelled unknown_timing_legacy. Missing old revision rows never fall back to a later revision; an explicit legacy/unavailable state is returned instead.",
+    "envelopeFields": [
+      "contractVersion", "decisionId", "asOf", "cutoffSource",
+      "decisionExists", "decisionAvailable", "availability", "reason",
+      "decision", "evidence", "evidenceAvailability", "evidenceRevision",
+      "evidenceHistory", "historicalClassification", "currentSafety",
+      "retrospectiveValidation", "recordedAt", "decisionAt"
+    ],
+    "decisionViewAdditiveFields": [
+      "evidenceAsOfContractVersion", "evidenceAvailability",
+      "evidenceTimingUncertain", "decisionTimingUncertain", "evidenceAsOf",
+      "evidenceRecordedAvailability", "historicalClassification",
+      "currentSafety", "retrospectiveValidation"
+    ],
+    "evidenceAvailabilityValues": [
+      "current_latest",
+      "persisted_at_cutoff",
+      "no_evidence_revision_at_cutoff",
+      "legacy_record_without_persisted_evidence",
+      "unknown_timing_legacy",
+      "linked_source_expired_at_cutoff"
+    ],
+    "historicalClassification": "Preserves the selected revision's recorded evidenceClass/timingClass/verificationStatus/recordedAuthoritativeVerified/recordedProspectiveEligible/evidenceRevision/persistedAt/decisionAt/recordedAt as historical metadata. For pre-C03 migration revision 1 this preserves the original independent class even while current safety excludes authority.",
+    "currentSafety": "Effective C03 current-safety plus cutoff eligibility: recordIds/records, blockers, recorded vs effective authoritative/prospective flags, downgradedFromRecordedAuthority, sourceAvailability, timing uncertainty. Current v3 non-fixture independently verified linked records with structural/capture/digest/sourceRecordId proof and empty blockers are required for effective authority; fixture-only/synthetic/downgraded/missing/expired/later-verified records are excluded with explicit blockers.",
+    "retrospectiveValidation": "Separate report of sourceEventTime/decisionAt/recordedAt/evidencePersistedAt/evidenceAttachedAt/importedAt/verifiedAt/providerPublishedAt/actualObservedAt per linked record, with verifiedLaterThanSourceEvent, verifiedLaterThanDecisionRecord, verifiedLaterThanEvidencePersisted, verificationAvailableAtAsOf and diagnostic record summaries; never backdates local linkage."
+  },
+  "prospectiveSample": {
+    "asOfThreading": "lock_in.list_decisions(as_of) calls prospective_sample.annotate_decisions(..., as_of=asOf); analyze_decisions excludes decisions recorded after cutoff and passes as_of into linked-record status checks and decision evaluation so latest-read annotations cannot undo historical selection. form_replay.prospective_report(db, now=...) threads the same cutoff to list_decisions/analyze_decisions/grade_decision.",
+    "cutoffBlockers": [
+      "CURRENT_SAFETY_DOWNGRADED", "HISTORICAL_EVIDENCE_TIMING_UNKNOWN",
+      "DECISION_RECORDED_AT_UNKNOWN", "DECISION_NOT_RECORDED_AT_CUTOFF",
+      "EVIDENCE_NOT_IMPORTED_AT_CUTOFF", "EVIDENCE_IMPORT_TIME_UNKNOWN",
+      "EVIDENCE_VERIFIED_AFTER_CUTOFF", "EVIDENCE_VERIFICATION_TIME_UNKNOWN_AT_CUTOFF",
+      "EVIDENCE_OBSERVED_AFTER_CUTOFF", "EVIDENCE_RETENTION_EXPIRED_AT_CUTOFF",
+      "EVIDENCE_PERSISTED_AT_UNKNOWN", "EVIDENCE_ATTACHED_AFTER_CUTOFF",
+      "EVIDENCE_ATTACH_TIME_UNKNOWN", "NO_LINKED_EVIDENCE_RECORDS",
+      "EVIDENCE_NOT_AVAILABLE_AT_CUTOFF"
+    ],
+    "archivedHistoricAuthority": "Current C03 safety downgrades apply to prospective evidence eligibility even for archived historic claims: historical class may remain visible in historicalClassification/evidenceHistory, but authoritativeVerified/authoritativeProspectiveEligible are false and blockers are reported; archived unsupported authority never counts."
+  },
+  "resultIdentityAndSelection": {
+    "dedupInputs": "lock_in._compute_finalization resolves the decision/evidence state at the requested cutoff before building the canonical result payload; resultIdentity/_canonical_result therefore use the historical selected evidence revision and visible evidenceHistory count. Repeating a historical grade after a later attachment keeps the same identity and deduplicates with no new result row.",
+    "storedGradeVsExecution": "list_decisions(as_of) filters stored results by finalizationCutoff <= asOf as before, but keeps actual result recordedAt/executedAt and adds resultRecordedAt/resultRecordedAtCanonical/actualExecutionTime/storedAfterRequestedAsOf/reconstructedStoredLater labels. Stored result payloads are never rewritten; as-of views replace exposed decisionEvidence with cutoff-selected decision evidence instead of overlaying latest evidence via fallback.",
+    "newEvidenceCurrentGrade": "New evidence can change current metadata/eligibility and therefore current result identity/metadata, but previously saved score rows/odds remain immutable."
+  },
+  "c03Migration": {
+    "policy": "append-only conservative downgrade; original decision-evidence revision payload/classification/timestamps preserved; downgrade revision appended at actual migration time; lock_in_evidence_migration_audit retains exact original payload/classification.",
+    "asOfBeforeMigration": "Selects preserved original revision with original evidenceClass as historical metadata, but currentSafety marks downgradedFromRecordedAuthority=true and effective authority/prospective eligibility false with C03 legacy/current-safety blockers.",
+    "asOfAtOrAfterMigration": "Selects appended conservative downgrade revision (local/self-reported) at its actual migration persistedAt; original revision remains in visible history/audit."
+  },
+  "errorContract": {
+    "class": "lock_in.HistoricalDecisionUnavailable (subclass of DecisionEvidenceError/ValueError)",
+    "codes": ["DECISION_NOT_RECORDED_AT_CUTOFF", "DECISION_RECORDED_AT_UNKNOWN"],
+    "existingErrorsPreserved": [
+      "FINALIZATION_BEFORE_DECISION when cutoff precedes claimed decisionAt",
+      "ForecastRevisionExpired when exact forecast snapshot is unavailable/expired",
+      "Trusted verifier/capture errors from C03 unchanged"
+    ]
+  },
+  "cliApi": {
+    "cli": [
+      "lock-in list --league ... --roster ... [--decision-id ...] --as-of <tz ISO>",
+      "lock-in grade-as-of --decision-id ... --as-of <tz ISO>",
+      "lock-in finalize --decision-id ... --as-of <tz ISO> [--persist-replay]"
+    ],
+    "pythonApi": "lock_in.resolve_decision_state / list_decisions / grade_as_of / finalize; form_replay.grade_decision / prospective_report; no HTTP Lock-In route added (openapi.json schema description documents CLI/Python contract).",
+    "backwardCompatibility": "No-cutoff reads continue the latest view with existing keys preserved; all new fields are additive."
+  },
+  "handoff": {
+    "C04": "Weekly gate resolver must bind actual decision/evidence/grade records at the event cutoff via lock_in.resolve_decision_state/list_decisions(as_of)/grade_as_of. Count only currentSafety.effectiveAuthoritativeVerified + effectiveAuthoritativeProspectiveEligible with C03 v3 non-fixture independent linked proof; keep historicalClassification metadata display separate; never count fixture diagnostic markers or archived downgraded authority. Use finalizationCutoff and actual recordedAt separately for stored vs reconstructed grades.",
+    "C06": "C06 owns the response ordering fields of newly persisted historical replay results (resultOrder, supersededByLaterResult, authoritativeCurrent). C05 does not change those ordering fields; C05 changes evidence selection and dedup inputs in lock_in._compute_finalization/finalize/grade_as_of and list_decisions as-of labels. C06 should rebase its ordering fix on the C05/C03-integrated finalize and preserve historical evidence selection, no-later-revision leakage, and dedup identity stability across later attachments.",
+    "C09": "C05 consumes C09's c09_c05_asof_handshake time contract: asOf is requested local/state cutoff; recordedAt/executedAt/storedResultRecordedAt remain actual execution times; historical grade_as_of/finalize remain read-only unless persist_replay; B02/C09 completion_check_at eligibility remains authoritative at the requested cutoff; reconstructed results stored later are labelled; lock_in owns decision/evidence selection and result dedup."
+  },
+  "sharedArtifacts": {
+    "fixtures": "fixtures/c05/c05-historical-asof-fixtures.json",
+    "contractJson": "contract/c05-historical-asof-contract.json",
+    "contractMarkdown": "contract/c05-historical-asof-contract.md",
+    "manifest": "manifest/c05-historical-asof-manifest-20261224-073352.json (+ .sha256)"
+  }
+}

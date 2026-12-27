@@ -1,0 +1,1801 @@
+{
+  "assignment": "A16a \u2014 Canonical scoring line and box validation",
+  "canonicalLines": [
+    {
+      "counts": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "description": "Defect reproduction row: 10 points, coherent 4/8 FG (1/2 3PT, 1/2 FT), 32.5 minutes. Released model.score with minutes is 42.5 under {min:1,pts:1}; counts-only bug returned 10.0.",
+      "expected": {
+        "alternate": 21.9,
+        "minute_weighted": 48.8,
+        "primary": 10.5,
+        "probes": {
+          "decimal_half_up_probe": 13.25,
+          "defect_min_plus_pts": 42.5,
+          "negative_minute_probe": 15.25
+        }
+      },
+      "id": "defect_32_5_minutes_10_points",
+      "minutes": 32.5
+    },
+    {
+      "counts": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "description": "Same 10-point line with 32.25 minutes; decimal_half_up_probe weights {min:0.1,pts:1.0} round 13.225 to 13.23 ROUND_HALF_UP.",
+      "expected": {
+        "alternate": 21.9,
+        "minute_weighted": 48.55,
+        "primary": 10.5,
+        "probes": {
+          "decimal_half_up_probe": 13.23,
+          "defect_min_plus_pts": 42.25,
+          "negative_minute_probe": 15.13
+        }
+      },
+      "id": "precision_half_up_minutes_32_25",
+      "minutes": 32.25
+    },
+    {
+      "counts": {
+        "ast": 15,
+        "blk": 1,
+        "dreb": 12,
+        "ff": 1,
+        "fg3a": 9,
+        "fg3m": 4,
+        "fga": 24,
+        "fgm": 14,
+        "fta": 9,
+        "ftm": 8,
+        "oreb": 8,
+        "pf": 3,
+        "pts": 40,
+        "stl": 2,
+        "tf": 1,
+        "tov": 5
+      },
+      "description": "40-point triple-double with 20 rebounds and 15 assists; triggers dd, td, bonus_pt_40p, bonus_ast_15p, bonus_reb_20p and negative turnover/discipline terms at 38.75 minutes.",
+      "expected": {
+        "alternate": 98.6,
+        "minute_weighted": 118.25,
+        "primary": 58.8,
+        "probes": {
+          "decimal_half_up_probe": 43.88,
+          "defect_min_plus_pts": 78.75,
+          "negative_minute_probe": 13.38
+        }
+      },
+      "id": "bonus_thresholds_triple_double",
+      "minutes": 38.75
+    },
+    {
+      "counts": {
+        "ast": 8,
+        "blk": 1,
+        "dreb": 6,
+        "ff": 0,
+        "fg3a": 12,
+        "fg3m": 5,
+        "fga": 30,
+        "fgm": 18,
+        "fta": 10,
+        "ftm": 9,
+        "oreb": 2,
+        "pf": 4,
+        "pts": 50,
+        "stl": 1,
+        "tf": 0,
+        "tov": 2
+      },
+      "description": "50-point line triggering both bonus_pt_40p and bonus_pt_50p at 41.3 minutes.",
+      "expected": {
+        "alternate": 80.1,
+        "minute_weighted": 109.4,
+        "primary": 49.0,
+        "probes": {
+          "decimal_half_up_probe": 54.13,
+          "defect_min_plus_pts": 91.3,
+          "negative_minute_probe": 18.65
+        }
+      },
+      "id": "fifty_point_bonus",
+      "minutes": 41.3
+    },
+    {
+      "counts": {
+        "ast": 0,
+        "blk": 0,
+        "dreb": 1,
+        "ff": 1,
+        "fg3a": 3,
+        "fg3m": 0,
+        "fga": 4,
+        "fgm": 0,
+        "fta": 0,
+        "ftm": 0,
+        "oreb": 0,
+        "pf": 4,
+        "pts": 0,
+        "stl": 0,
+        "tf": 2,
+        "tov": 5
+      },
+      "description": "Zero-point line with misses, turnovers and discipline negatives at 12.25 minutes; all configs can produce negative/positive exact decimal scores without truncation.",
+      "expected": {
+        "alternate": -2.8,
+        "minute_weighted": 7.45,
+        "primary": -4.2,
+        "probes": {
+          "decimal_half_up_probe": 1.23,
+          "defect_min_plus_pts": 12.25,
+          "negative_minute_probe": -0.38
+        }
+      },
+      "id": "negative_scoring_zero_points",
+      "minutes": 12.25
+    },
+    {
+      "counts": {
+        "ast": 3,
+        "blk": 1,
+        "dreb": 4,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 2,
+        "fga": 15,
+        "fgm": 7,
+        "fta": 2,
+        "ftm": 2,
+        "oreb": 1,
+        "pf": 3,
+        "pts": 18,
+        "stl": 1,
+        "tf": 0,
+        "tov": 2
+      },
+      "description": "Valid overtime exposure line at 53.5 total minutes (48 regulation + 5.5 overtime), paired with the exposure cases.",
+      "expected": {
+        "alternate": 34.8,
+        "minute_weighted": 80.0,
+        "primary": 17.4,
+        "probes": {
+          "decimal_half_up_probe": 23.35,
+          "defect_min_plus_pts": 71.5,
+          "negative_minute_probe": 24.75
+        }
+      },
+      "id": "overtime_53_5_minutes",
+      "minutes": 53.5
+    },
+    {
+      "counts": {
+        "ast": 0,
+        "blk": 0,
+        "dreb": 0,
+        "ff": 0,
+        "fg3a": 0,
+        "fg3m": 0,
+        "fga": 0,
+        "fgm": 0,
+        "fta": 0,
+        "ftm": 0,
+        "oreb": 0,
+        "pf": 0,
+        "pts": 0,
+        "stl": 0,
+        "tf": 0,
+        "tov": 0
+      },
+      "description": "Played appearance with all zero counted stats and 18.5 fractional minutes; minute-weighted configs score 18.5 from minutes alone while non-minute configs score 0.0.",
+      "expected": {
+        "alternate": 0.0,
+        "minute_weighted": 18.5,
+        "primary": 0.0,
+        "probes": {
+          "decimal_half_up_probe": 1.85,
+          "defect_min_plus_pts": 18.5,
+          "negative_minute_probe": 9.25
+        }
+      },
+      "id": "zero_counts_fractional_minutes",
+      "minutes": 18.5
+    }
+  ],
+  "conditionalExposureExample": {
+    "boxScoreDraws": {
+      "ast": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "blk": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "dreb": [
+        3,
+        3,
+        3,
+        3
+      ],
+      "ff": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fg3a": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "fg3m": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "fga": [
+        8,
+        8,
+        8,
+        8
+      ],
+      "fgm": [
+        4,
+        4,
+        4,
+        4
+      ],
+      "fta": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "ftm": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "oreb": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "pf": [
+        2,
+        2,
+        2,
+        2
+      ],
+      "pts": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "stl": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "tf": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "tov": [
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "componentMinutePools": {
+      "A": [
+        20.0,
+        20.0
+      ],
+      "B": [
+        35.0,
+        35.0
+      ]
+    },
+    "description": "Two conditional exposures (component A minutes 20.0, component B minutes 35.0) produce their own minute-weighted scores; averaging minutes to 27.5 or rounding/using another component is invalid.",
+    "expectedMinuteWeightedScores": [
+      36.3,
+      51.3,
+      36.3,
+      51.3
+    ],
+    "forbiddenMeanMinutes": 27.5,
+    "forbiddenMeanMinutesScores": [
+      43.8,
+      43.8,
+      43.8,
+      43.8
+    ],
+    "minutesDraws": [
+      20.0,
+      35.0,
+      20.0,
+      35.0
+    ]
+  },
+  "contract": {
+    "aliases": {
+      "to": "tov",
+      "tpa": "fg3a",
+      "tpm": "fg3m",
+      "trb": "reb"
+    },
+    "countFields": [
+      "pts",
+      "fgm",
+      "fga",
+      "fg3m",
+      "fg3a",
+      "ftm",
+      "fta",
+      "oreb",
+      "dreb",
+      "ast",
+      "stl",
+      "blk",
+      "tov",
+      "pf",
+      "tf",
+      "ff"
+    ],
+    "derivedFields": [
+      "reb",
+      "fgmi",
+      "ftmi",
+      "dd",
+      "td",
+      "bonus_pt_40p",
+      "bonus_pt_50p",
+      "bonus_ast_15p",
+      "bonus_reb_20p"
+    ],
+    "minutesConstants": {
+      "MAX_WHOLE_GAME_FALLBACK_MINUTES": 60.0,
+      "MIN_POSITIVE_MINUTES": 0.001,
+      "PERIOD_MAX_MINUTES": 12.0,
+      "RECONCILIATION_TOLERANCE_MINUTES": 0.05,
+      "REGULATION_MAX_MINUTES": 48.0
+    },
+    "module": "fantasy_projections.scoring_line",
+    "periodProfileKeys": [
+      "q1Minutes",
+      "q2Minutes",
+      "q3Minutes",
+      "q4Minutes",
+      "overtimeMinutes"
+    ],
+    "scoringFieldNames": [
+      "ast",
+      "blk",
+      "bonus_ast_15p",
+      "bonus_pt_40p",
+      "bonus_pt_50p",
+      "bonus_reb_20p",
+      "dd",
+      "dreb",
+      "ff",
+      "fg3a",
+      "fg3m",
+      "fga",
+      "fgm",
+      "fgmi",
+      "fta",
+      "ftm",
+      "ftmi",
+      "oreb",
+      "pf",
+      "pts",
+      "reb",
+      "stl",
+      "td",
+      "tf",
+      "to",
+      "tov",
+      "tpa",
+      "tpm",
+      "trb"
+    ],
+    "scoringRules": {
+      "derivedIdentityChecks": [
+        "dd",
+        "td",
+        "bonus_pt_40p",
+        "bonus_pt_50p",
+        "bonus_ast_15p",
+        "bonus_reb_20p"
+      ],
+      "exactReleasedDecimalHalfUp": true,
+      "exposurePolicy": "positive regulation minutes <= 48, nonnegative overtime, total = regulation + overtime <= 60, five-period profiles reconcile to regulation/overtime/total",
+      "finiteNonnegativeMinutes": true,
+      "madeAttemptRules": [
+        "fgm <= fga",
+        "fg3m <= fg3a",
+        "ftm <= fta",
+        "fg3m <= fgm",
+        "fg3a <= fga"
+      ],
+      "minutesSeparateFromIntegerCounts": true,
+      "missIdentities": [
+        "fgmi = fga - fgm",
+        "ftmi = fta - ftm"
+      ],
+      "missingDisciplinePolicy": "preserve missing fields as explicit None; never zero-fill; incomplete/missing-minute outcomes are explicit unavailable",
+      "pointsIdentity": "pts = 2*fgm + fg3m + ftm",
+      "reboundIdentity": "reb = oreb + dreb",
+      "scoreOnlyPolicy": "score-only outputs never invent raw minutes and cannot be rescored under different weights",
+      "twoPointInequality": "fgm - fg3m <= fga - fg3a"
+    },
+    "versionedPublicApi": [
+      "ScoringLineError",
+      "validate_minutes_value",
+      "validate_minutes_array",
+      "validate_scoring_line",
+      "resolve_box_arrays",
+      "validate_exposure_arrays",
+      "requires_minutes",
+      "scoring_line_for_minutes",
+      "score_scoring_line",
+      "score_box_arrays"
+    ]
+  },
+  "defectReproduction": {
+    "baselineBuggyCountsOnlyScore": 10.0,
+    "expectedOutcomeScore": 42.5,
+    "note": "Before A16a, ml_features.score_outcome returned counts-only 10.0 for a 32.5-minute 10-point row under {min:1,pts:1}; released model.score with paired minutes is exactly 42.5 and the corrected outcome scorer must return 42.5.",
+    "releasedModelScorePairedWithMinutes": 42.5,
+    "row": {
+      "ast": 2,
+      "blk": 0,
+      "date": "2026-01-10",
+      "dreb": 3,
+      "ff": 0,
+      "fg3a": 2,
+      "fg3m": 1,
+      "fga": 8,
+      "fgm": 4,
+      "fta": 2,
+      "ftm": 1,
+      "game": "synthetic-g1",
+      "min": 32.5,
+      "opponent": "SYO",
+      "oreb": 1,
+      "pf": 2,
+      "player": "synthetic-p1",
+      "pts": 10,
+      "status": "played",
+      "stl": 1,
+      "team": "SYN",
+      "tf": 0,
+      "tov": 1
+    },
+    "weights": {
+      "min": 1.0,
+      "pts": 1.0
+    }
+  },
+  "derivedFieldExamples": {
+    "acceptedAliasAndDerivedLine": {
+      "line": {
+        "ast": 15,
+        "blk": 1,
+        "bonus_ast_15p": 1,
+        "bonus_pt_40p": 1,
+        "bonus_pt_50p": 0,
+        "bonus_reb_20p": 1,
+        "dd": 1,
+        "dreb": 12,
+        "ff": 1,
+        "fga": 24,
+        "fgm": 14,
+        "fgmi": 10,
+        "fta": 9,
+        "ftm": 8,
+        "ftmi": 1,
+        "oreb": 8,
+        "pf": 3,
+        "pts": 40,
+        "reb": 20,
+        "stl": 2,
+        "td": 1,
+        "tf": 1,
+        "to": 5,
+        "tpa": 9,
+        "tpm": 4,
+        "trb": 20
+      },
+      "note": "Aliases resolve to canonical counts; supplied derived fields are verified and omitted from returned counts so model.score recomputes them from coherent inputs.",
+      "returnedCanonicalCounts": {
+        "ast": 15,
+        "blk": 1,
+        "dreb": 12,
+        "ff": 1,
+        "fg3a": 9,
+        "fg3m": 4,
+        "fga": 24,
+        "fgm": 14,
+        "fta": 9,
+        "ftm": 8,
+        "oreb": 8,
+        "pf": 3,
+        "pts": 40,
+        "stl": 2,
+        "tf": 1,
+        "tov": 5
+      }
+    },
+    "rejectedConflictingExamples": [
+      {
+        "expectedCode": "conflicting_alias_values",
+        "id": "fg3m_vs_tpm_conflict",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1,
+          "tpm": 2
+        }
+      },
+      {
+        "expectedCode": "conflicting_alias_values",
+        "id": "tov_vs_to_conflict",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "to": 2,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "conflicting_alias_values",
+        "id": "reb_vs_trb_conflict",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "reb": 4,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1,
+          "trb": 5
+        }
+      },
+      {
+        "expectedCode": "rebound_identity_failed",
+        "id": "reb_identity_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "reb": 5,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "fgmi_identity_failed",
+        "id": "fgmi_identity_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fgmi": 3,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "ftmi_identity_failed",
+        "id": "ftmi_identity_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "ftmi": 0,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "derived_field_mismatch",
+        "id": "dd_derived_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dd": 1,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "derived_field_mismatch",
+        "id": "td_derived_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "td": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "derived_field_mismatch",
+        "id": "bonus_pt_40p_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "bonus_pt_40p": 1,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "derived_field_mismatch",
+        "id": "bonus_ast_15p_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "bonus_ast_15p": 1,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "derived_field_mismatch",
+        "id": "bonus_reb_20p_mismatch",
+        "line": {
+          "ast": 2,
+          "blk": 0,
+          "bonus_reb_20p": 1,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        }
+      },
+      {
+        "expectedCode": "derived_field_dependency_missing",
+        "id": "reb_dependency_missing",
+        "line": {
+          "reb": 4
+        },
+        "requireComplete": false
+      },
+      {
+        "expectedCode": "derived_field_dependency_missing",
+        "id": "dd_dependency_missing",
+        "line": {
+          "dd": 1
+        },
+        "requireComplete": false
+      }
+    ]
+  },
+  "exposureCases": {
+    "invalid": [
+      {
+        "description": "Total minutes must be positive.",
+        "expectedCode": "nonpositive_minutes",
+        "id": "negative_game_minutes",
+        "payload": {
+          "gameMinutes": [
+            -1.0
+          ],
+          "overtimeMinutes": [
+            0.0
+          ],
+          "regulationMinutes": [
+            1.0
+          ]
+        }
+      },
+      {
+        "description": "Positive regulation exposure required.",
+        "expectedCode": "nonpositive_minutes",
+        "id": "zero_regulation_minutes",
+        "payload": {
+          "gameMinutes": [
+            0.0
+          ],
+          "overtimeMinutes": [
+            0.0
+          ],
+          "regulationMinutes": [
+            0.0
+          ]
+        }
+      },
+      {
+        "description": "Regulation cap is 48 minutes.",
+        "expectedCode": "minutes_exceed_cap",
+        "id": "regulation_exceeds_48",
+        "payload": {
+          "gameMinutes": [
+            49.0
+          ],
+          "overtimeMinutes": [
+            0.0
+          ],
+          "regulationMinutes": [
+            49.0
+          ]
+        }
+      },
+      {
+        "description": "Whole-game cap is 60 minutes.",
+        "expectedCode": "minutes_exceed_cap",
+        "id": "game_exceeds_60",
+        "payload": {
+          "gameMinutes": [
+            61.0
+          ],
+          "overtimeMinutes": [
+            5.0
+          ],
+          "regulationMinutes": [
+            56.0
+          ]
+        }
+      },
+      {
+        "description": "Overtime minutes must be nonnegative.",
+        "expectedCode": "negative_minutes",
+        "id": "negative_overtime",
+        "payload": {
+          "gameMinutes": [
+            40.0
+          ],
+          "overtimeMinutes": [
+            -1.0
+          ],
+          "regulationMinutes": [
+            40.0
+          ]
+        }
+      },
+      {
+        "description": "Total must equal regulation + overtime.",
+        "expectedCode": "exposure_identity_failed",
+        "id": "sum_identity_failed",
+        "payload": {
+          "gameMinutes": [
+            41.0
+          ],
+          "overtimeMinutes": [
+            0.0
+          ],
+          "regulationMinutes": [
+            40.0
+          ]
+        }
+      },
+      {
+        "description": "Each regulation quarter is capped at 12.",
+        "expectedCode": "period_exceeds_cap",
+        "id": "period_exceeds_12",
+        "payload": {
+          "gameMinutes": [
+            40.0
+          ],
+          "overtimeMinutes": [
+            0.0
+          ],
+          "periodProfiles": [
+            [
+              13.0,
+              9.0,
+              9.0,
+              9.0,
+              0.0
+            ]
+          ],
+          "regulationMinutes": [
+            40.0
+          ]
+        }
+      },
+      {
+        "description": "Quarter profile sum must reconcile to regulationMinutes.",
+        "expectedCode": "period_profile_regulation_mismatch",
+        "id": "period_regulation_mismatch",
+        "payload": {
+          "gameMinutes": [
+            40.0
+          ],
+          "overtimeMinutes": [
+            0.0
+          ],
+          "periodProfiles": [
+            [
+              10.0,
+              10.0,
+              10.0,
+              9.0,
+              0.0
+            ]
+          ],
+          "regulationMinutes": [
+            40.0
+          ]
+        }
+      },
+      {
+        "description": "Profile overtime cell must reconcile to overtimeMinutes.",
+        "expectedCode": "period_profile_overtime_mismatch",
+        "id": "period_overtime_mismatch",
+        "payload": {
+          "gameMinutes": [
+            45.0
+          ],
+          "overtimeMinutes": [
+            5.0
+          ],
+          "periodProfiles": [
+            [
+              10.0,
+              10.0,
+              10.0,
+              10.0,
+              4.0
+            ]
+          ],
+          "regulationMinutes": [
+            40.0
+          ]
+        }
+      }
+    ],
+    "valid": [
+      {
+        "description": "Fractional regulation exposure, one 48-minute regulation draw and one 53.5-minute overtime draw with reconciled five-period profiles.",
+        "expected": {
+          "drawCount": 5,
+          "maxGameMinutes": 53.5,
+          "overtimeDrawCount": 1,
+          "valid": true
+        },
+        "gameMinutes": [
+          32.5,
+          36.0,
+          40.0,
+          48.0,
+          53.5
+        ],
+        "id": "valid_regulation_fractional_and_overtime_profile",
+        "overtimeMinutes": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          5.5
+        ],
+        "periodProfiles": [
+          {
+            "overtimeMinutes": 0.0,
+            "q1Minutes": 8.0,
+            "q2Minutes": 8.0,
+            "q3Minutes": 8.0,
+            "q4Minutes": 8.5
+          },
+          {
+            "overtimeMinutes": 0.0,
+            "q1Minutes": 9.0,
+            "q2Minutes": 9.0,
+            "q3Minutes": 9.0,
+            "q4Minutes": 9.0
+          },
+          {
+            "overtimeMinutes": 0.0,
+            "q1Minutes": 10.0,
+            "q2Minutes": 10.0,
+            "q3Minutes": 10.0,
+            "q4Minutes": 10.0
+          },
+          {
+            "overtimeMinutes": 0.0,
+            "q1Minutes": 12.0,
+            "q2Minutes": 12.0,
+            "q3Minutes": 12.0,
+            "q4Minutes": 12.0
+          },
+          {
+            "overtimeMinutes": 5.5,
+            "q1Minutes": 12.0,
+            "q2Minutes": 12.0,
+            "q3Minutes": 12.0,
+            "q4Minutes": 12.0
+          }
+        ],
+        "regulationMinutes": [
+          32.5,
+          36.0,
+          40.0,
+          48.0,
+          48.0
+        ]
+      }
+    ]
+  },
+  "fixtureVersion": "a16a-canonical-scoring-line-fixture-1",
+  "notRealEvidence": true,
+  "note": "SYNTHETIC CONTRACT FIXTURE ONLY \u2014 not real player/game evidence. Published for A05 exposure bounds/profiles, A03a line export, A16a central validation and A16b scoring adapters. Do not import into production/real evidence or count toward coverage or release gates. One real-league element is the scoring configuration under scoringConfigs.primary, copied verbatim from ml_replay canonical league metadata; minute_weighted weights are copied verbatim from shared A17a alternate_minute_weighted. All rows/cases are synthetic.",
+  "probeConfigs": {
+    "decimal_half_up_probe": {
+      "description": "Non-integer weight plus fractional minutes exercising released Decimal ROUND_HALF_UP scoring precision.",
+      "requiresMinutes": true,
+      "weights": {
+        "min": 0.1,
+        "pts": 1.0
+      }
+    },
+    "defect_min_plus_pts": {
+      "description": "Exact reproduction configuration from the A16a finding: a 32.5-minute 10-point row must score 42.5, not 10.0.",
+      "requiresMinutes": true,
+      "weights": {
+        "min": 1.0,
+        "pts": 1.0
+      }
+    },
+    "negative_minute_probe": {
+      "description": "Negative terms plus fractional-minute term for negative-score precision checks.",
+      "requiresMinutes": true,
+      "weights": {
+        "ff": -0.5,
+        "min": 0.5,
+        "tf": -0.5,
+        "to": -1.0
+      }
+    }
+  },
+  "rejectionCases": [
+    {
+      "description": "FGM=5 FGA=5 3PM=0 3PA=4 PTS=10: five two-point makes on one two-point attempt; must fail FGM-3PM <= FGA-3PA.",
+      "expectedCode": "two_point_makes_exceed_attempts",
+      "id": "impossible_two_point_line",
+      "line": {
+        "ast": 0,
+        "blk": 0,
+        "dreb": 0,
+        "ff": 0,
+        "fg3a": 4,
+        "fg3m": 0,
+        "fga": 5,
+        "fgm": 5,
+        "fta": 0,
+        "ftm": 0,
+        "oreb": 0,
+        "pf": 0,
+        "pts": 10,
+        "stl": 0,
+        "tf": 0,
+        "tov": 0
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Fractional minutes placed inside integer counts.",
+      "expectedCode": "minutes_in_count_line",
+      "id": "minutes_in_count_line",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "min": 32.5,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Complete validator rejects missing count.",
+      "expectedCode": "missing_required_scoring_fields",
+      "id": "partial_counts_missing_ast",
+      "line": {
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Fractional counted stat.",
+      "expectedCode": "invalid_count:ast",
+      "id": "fractional_count_ast",
+      "line": {
+        "ast": 1.5,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Negative counted stat.",
+      "expectedCode": "invalid_count:ast",
+      "id": "negative_count_ast",
+      "line": {
+        "ast": -1,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Boolean is not an integer count.",
+      "expectedCode": "invalid_count:ast",
+      "id": "boolean_count_ast",
+      "line": {
+        "ast": true,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Unknown scorer field is rejected.",
+      "expectedCode": "unsupported_scoring_field",
+      "id": "unsupported_scoring_field",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "mystery_bonus": 2.0,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "FGM > FGA.",
+      "expectedCode": "makes_exceed_attempts",
+      "id": "makes_exceed_attempts_fgm_fga",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 9,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 20,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "3PM > 3PA.",
+      "expectedCode": "makes_exceed_attempts",
+      "id": "makes_exceed_attempts_fg3m_fg3a",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 3,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 12,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "FTM > FTA.",
+      "expectedCode": "makes_exceed_attempts",
+      "id": "makes_exceed_attempts_ftm_fta",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 3,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 12,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "3PM > FGM.",
+      "expectedCode": "three_point_fields_exceed_totals",
+      "id": "threes_exceed_total_fg3m_fgm",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 5,
+        "fg3m": 5,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 14,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "3PA > FGA.",
+      "expectedCode": "three_point_fields_exceed_totals",
+      "id": "threes_exceed_total_fg3a_fga",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 9,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Points identity mismatch.",
+      "expectedCode": "points_identity_failed",
+      "id": "points_identity_failed",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 11,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "validate_scoring_line"
+    },
+    {
+      "description": "Minute-weighted scoring with no paired minutes is explicitly unavailable.",
+      "expectedCode": "missing_minutes",
+      "id": "missing_minutes_for_minute_rule",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "score_scoring_line"
+    },
+    {
+      "description": "Negative minutes rejected.",
+      "expectedCode": "negative_minutes",
+      "id": "negative_minutes_for_minute_rule",
+      "line": {
+        "ast": 2,
+        "blk": 0,
+        "dreb": 3,
+        "ff": 0,
+        "fg3a": 2,
+        "fg3m": 1,
+        "fga": 8,
+        "fgm": 4,
+        "fta": 2,
+        "ftm": 1,
+        "oreb": 1,
+        "pf": 2,
+        "pts": 10,
+        "stl": 1,
+        "tf": 0,
+        "tov": 1
+      },
+      "operation": "score_scoring_line"
+    }
+  ],
+  "roundingAndTie": {
+    "halfUpCases": [
+      {
+        "counts": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        },
+        "description": "13.225 rounds half-up to 13.23 under released Decimal scorer.",
+        "expectedExact": 13.23,
+        "id": "positive_decimal_half_up",
+        "minutes": 32.25,
+        "weights": {
+          "min": 0.1,
+          "pts": 1.0
+        }
+      },
+      {
+        "counts": {
+          "ast": 0,
+          "blk": 0,
+          "dreb": 0,
+          "ff": 0,
+          "fg3a": 0,
+          "fg3m": 0,
+          "fga": 0,
+          "fgm": 0,
+          "fta": 0,
+          "ftm": 0,
+          "oreb": 0,
+          "pf": 0,
+          "pts": 0,
+          "stl": 0,
+          "tf": 0,
+          "tov": 1
+        },
+        "description": "-1 + 0.325 = -0.675 rounds half-up away from zero to -0.68.",
+        "expectedExact": -0.68,
+        "id": "negative_decimal_half_up",
+        "minutes": 3.25,
+        "weights": {
+          "min": 0.1,
+          "to": -1.0
+        }
+      },
+      {
+        "counts": {
+          "ast": 2,
+          "blk": 0,
+          "dreb": 3,
+          "ff": 0,
+          "fg3a": 2,
+          "fg3m": 1,
+          "fga": 8,
+          "fgm": 4,
+          "fta": 2,
+          "ftm": 1,
+          "oreb": 1,
+          "pf": 2,
+          "pts": 10,
+          "stl": 1,
+          "tf": 0,
+          "tov": 1
+        },
+        "description": "Exact 42.5; no floating binary drift.",
+        "expectedExact": 42.5,
+        "id": "defect_exact_42_5",
+        "minutes": 32.5,
+        "weights": {
+          "min": 1.0,
+          "pts": 1.0
+        }
+      }
+    ],
+    "strictTie": {
+      "actual": 22.0,
+      "draws": [
+        22.0,
+        22.0,
+        22.01,
+        22.0
+      ],
+      "expectedStrictBeatBrier": 0.0625,
+      "expectedStrictBeatProbability": 0.25,
+      "note": "Threshold 22.0 requires FPTS > 22.0; an exact 22.0 outcome/draw does not beat it (only the 22.01 draw counts as a beat).",
+      "threshold": 22.0,
+      "tieIsNotABeat": true
+    }
+  },
+  "scoringConfigs": {
+    "alternate": {
+      "label": "alternate",
+      "leagueId": "part2-task1-alternate-weighted",
+      "requiresMinutes": false,
+      "scoringVersion": "4effbd2a355f2e82",
+      "source": "frozen canonical alternate weights from ml_replay.CANONICAL_LEAGUES; existing alternate rules unchanged",
+      "weights": {
+        "ast": 1.2,
+        "blk": 2.0,
+        "dreb": 1.0,
+        "fg3m": 0.5,
+        "oreb": 0.2,
+        "pts": 1.0,
+        "reb": 1.2,
+        "stl": 2.0,
+        "to": -1.0
+      }
+    },
+    "minute_weighted": {
+      "label": "minute",
+      "leagueId": "part2-task1-minute-weighted",
+      "requiresMinutes": true,
+      "scoringVersion": "cda6783d3aec2c7e",
+      "source": "copied verbatim from shared A17a fixtures/a17a/result_evidence_fixture.json scoringConfigs.alternate_minute_weighted.weights",
+      "weights": {
+        "ast": 0.5,
+        "blk": 1.0,
+        "bonus_ast_15p": 2.0,
+        "bonus_pt_40p": 2.0,
+        "bonus_reb_20p": 2.0,
+        "dd": 1.0,
+        "ff": 0.0,
+        "fg3m": 0.5,
+        "min": 1.0,
+        "pts": 1.0,
+        "reb": 1.2,
+        "stl": 1.0,
+        "td": 1.5,
+        "tf": -0.5,
+        "to": -1.0
+      }
+    },
+    "primary": {
+      "label": "primary",
+      "leagueId": "1411448359499075584",
+      "requiresMinutes": false,
+      "scoringVersion": "37f110a6426b573b",
+      "source": "frozen canonical primary league weights from ml_replay.CANONICAL_LEAGUES; existing league rules unchanged",
+      "weights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      }
+    }
+  },
+  "syntheticOnly": true,
+  "syntheticRecordsOnly": true,
+  "title": "A16a canonical scoring-line + paired fractional minutes fixture",
+  "wholeDrawRescore": {
+    "boxScoreDraws": {
+      "ast": [
+        2,
+        15,
+        0,
+        0
+      ],
+      "blk": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "dreb": [
+        3,
+        12,
+        1,
+        0
+      ],
+      "ff": [
+        0,
+        1,
+        1,
+        0
+      ],
+      "fg3a": [
+        2,
+        9,
+        3,
+        0
+      ],
+      "fg3m": [
+        1,
+        4,
+        0,
+        0
+      ],
+      "fga": [
+        8,
+        24,
+        4,
+        0
+      ],
+      "fgm": [
+        4,
+        14,
+        0,
+        0
+      ],
+      "fta": [
+        2,
+        9,
+        0,
+        0
+      ],
+      "ftm": [
+        1,
+        8,
+        0,
+        0
+      ],
+      "oreb": [
+        1,
+        8,
+        0,
+        0
+      ],
+      "pf": [
+        2,
+        3,
+        4,
+        0
+      ],
+      "pts": [
+        10,
+        40,
+        0,
+        0
+      ],
+      "stl": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "tf": [
+        0,
+        1,
+        2,
+        0
+      ],
+      "tov": [
+        1,
+        5,
+        5,
+        0
+      ]
+    },
+    "drawCount": 4,
+    "expectedScores": {
+      "alternate": [
+        21.9,
+        98.6,
+        -2.8,
+        0.0
+      ],
+      "minute_weighted": [
+        48.8,
+        118.25,
+        7.45,
+        18.5
+      ],
+      "primary": [
+        10.5,
+        58.8,
+        -4.2,
+        0.0
+      ],
+      "probes": {
+        "defect_min_plus_pts": [
+          42.5,
+          78.75,
+          12.25,
+          18.5
+        ]
+      }
+    },
+    "minutesDraws": [
+      32.5,
+      38.75,
+      12.25,
+      18.5
+    ],
+    "validationNotes": "Every draw row is validated as a complete 16-count canonical line and paired with its aligned float minutes value; minute rules never average or round minutes."
+  }
+}

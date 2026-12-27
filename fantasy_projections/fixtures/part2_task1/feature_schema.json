@@ -1,0 +1,2901 @@
+{
+  "aliases": {
+    "core": "core_box_history",
+    "core_plus": "core_plus_matchup_role_quarter",
+    "full": "optional_advanced_opportunity"
+  },
+  "canonicalScoringConfigs": {
+    "alternate_weighted": {
+      "leagueId": "part2-task1-alternate-weighted",
+      "leagueName": "Alternate rebound/assist weighted test league",
+      "primary": false,
+      "scoringVersion": "4effbd2a355f2e82",
+      "source": "frozen_part2_task1_alternate_scoring_configuration",
+      "weights": {
+        "ast": 1.2,
+        "blk": 2.0,
+        "dreb": 1.0,
+        "fg3m": 0.5,
+        "oreb": 0.2,
+        "pts": 1.0,
+        "reb": 1.2,
+        "stl": 2.0,
+        "to": -1.0
+      }
+    },
+    "minute_weighted": {
+      "leagueId": "part2-task1-minute-weighted",
+      "leagueName": "Minute-weighted synthetic scoring test configuration",
+      "primary": false,
+      "scoringVersion": "cda6783d3aec2c7e",
+      "source": "shared_a17a_result_evidence_fixture_alternate_minute_weighted_scoring_configuration",
+      "weights": {
+        "ast": 0.5,
+        "blk": 1.0,
+        "bonus_ast_15p": 2.0,
+        "bonus_pt_40p": 2.0,
+        "bonus_reb_20p": 2.0,
+        "dd": 1.0,
+        "ff": 0.0,
+        "fg3m": 0.5,
+        "min": 1.0,
+        "pts": 1.0,
+        "reb": 1.2,
+        "stl": 1.0,
+        "td": 1.5,
+        "tf": -0.5,
+        "to": -1.0
+      }
+    },
+    "primary_sleeper": {
+      "leagueId": "1411448359499075584",
+      "leagueName": "Fantasy",
+      "primary": true,
+      "scoringVersion": "37f110a6426b573b",
+      "source": "saved_snapshot_scoringWeights_2026-12-17T10:27:02+00:00",
+      "weights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      }
+    }
+  },
+  "contractVersion": "part2-task1-shared-contract-2",
+  "featureColumns": [
+    "hist_minutes_mean_l3",
+    "hist_minutes_std_l3",
+    "hist_fga2_mean_l3",
+    "hist_fga2_std_l3",
+    "hist_fga3_mean_l3",
+    "hist_fga3_std_l3",
+    "hist_fta_mean_l3",
+    "hist_fta_std_l3",
+    "hist_oreb_mean_l3",
+    "hist_oreb_std_l3",
+    "hist_dreb_mean_l3",
+    "hist_dreb_std_l3",
+    "hist_ast_mean_l3",
+    "hist_ast_std_l3",
+    "hist_stl_mean_l3",
+    "hist_stl_std_l3",
+    "hist_blk_mean_l3",
+    "hist_blk_std_l3",
+    "hist_tov_mean_l3",
+    "hist_tov_std_l3",
+    "hist_fg2_pct_l3",
+    "hist_fg3_pct_l3",
+    "hist_ft_pct_l3",
+    "hist_fga2_rate36_l3",
+    "hist_fga3_rate36_l3",
+    "hist_fta_rate36_l3",
+    "hist_oreb_rate36_l3",
+    "hist_dreb_rate36_l3",
+    "hist_ast_rate36_l3",
+    "hist_stl_rate36_l3",
+    "hist_blk_rate36_l3",
+    "hist_tov_rate36_l3",
+    "hist_games_l3",
+    "hist_minutes_total_l3",
+    "hist_starts_l3",
+    "hist_starts_rate_l3",
+    "hist_attempts_fga2_l3",
+    "hist_attempts_fga3_l3",
+    "hist_attempts_fta_l3",
+    "hist_minutes_mean_l8",
+    "hist_minutes_std_l8",
+    "hist_fga2_mean_l8",
+    "hist_fga2_std_l8",
+    "hist_fga3_mean_l8",
+    "hist_fga3_std_l8",
+    "hist_fta_mean_l8",
+    "hist_fta_std_l8",
+    "hist_oreb_mean_l8",
+    "hist_oreb_std_l8",
+    "hist_dreb_mean_l8",
+    "hist_dreb_std_l8",
+    "hist_ast_mean_l8",
+    "hist_ast_std_l8",
+    "hist_stl_mean_l8",
+    "hist_stl_std_l8",
+    "hist_blk_mean_l8",
+    "hist_blk_std_l8",
+    "hist_tov_mean_l8",
+    "hist_tov_std_l8",
+    "hist_fg2_pct_l8",
+    "hist_fg3_pct_l8",
+    "hist_ft_pct_l8",
+    "hist_fga2_rate36_l8",
+    "hist_fga3_rate36_l8",
+    "hist_fta_rate36_l8",
+    "hist_oreb_rate36_l8",
+    "hist_dreb_rate36_l8",
+    "hist_ast_rate36_l8",
+    "hist_stl_rate36_l8",
+    "hist_blk_rate36_l8",
+    "hist_tov_rate36_l8",
+    "hist_games_l8",
+    "hist_minutes_total_l8",
+    "hist_starts_l8",
+    "hist_starts_rate_l8",
+    "hist_attempts_fga2_l8",
+    "hist_attempts_fga3_l8",
+    "hist_attempts_fta_l8",
+    "hist_minutes_mean_l20",
+    "hist_minutes_std_l20",
+    "hist_fga2_mean_l20",
+    "hist_fga2_std_l20",
+    "hist_fga3_mean_l20",
+    "hist_fga3_std_l20",
+    "hist_fta_mean_l20",
+    "hist_fta_std_l20",
+    "hist_oreb_mean_l20",
+    "hist_oreb_std_l20",
+    "hist_dreb_mean_l20",
+    "hist_dreb_std_l20",
+    "hist_ast_mean_l20",
+    "hist_ast_std_l20",
+    "hist_stl_mean_l20",
+    "hist_stl_std_l20",
+    "hist_blk_mean_l20",
+    "hist_blk_std_l20",
+    "hist_tov_mean_l20",
+    "hist_tov_std_l20",
+    "hist_fg2_pct_l20",
+    "hist_fg3_pct_l20",
+    "hist_ft_pct_l20",
+    "hist_fga2_rate36_l20",
+    "hist_fga3_rate36_l20",
+    "hist_fta_rate36_l20",
+    "hist_oreb_rate36_l20",
+    "hist_dreb_rate36_l20",
+    "hist_ast_rate36_l20",
+    "hist_stl_rate36_l20",
+    "hist_blk_rate36_l20",
+    "hist_tov_rate36_l20",
+    "hist_games_l20",
+    "hist_minutes_total_l20",
+    "hist_starts_l20",
+    "hist_starts_rate_l20",
+    "hist_attempts_fga2_l20",
+    "hist_attempts_fga3_l20",
+    "hist_attempts_fta_l20",
+    "ew_minutes_mean",
+    "ew_fga2_mean",
+    "ew_fga3_mean",
+    "ew_fta_mean",
+    "ew_oreb_mean",
+    "ew_dreb_mean",
+    "ew_ast_mean",
+    "ew_stl_mean",
+    "ew_blk_mean",
+    "ew_tov_mean",
+    "ew_fg2_pct",
+    "ew_fg3_pct",
+    "ew_ft_pct",
+    "ew_fga2_rate36",
+    "ew_fga3_rate36",
+    "ew_fta_rate36",
+    "ew_oreb_rate36",
+    "ew_dreb_rate36",
+    "ew_ast_rate36",
+    "ew_stl_rate36",
+    "ew_blk_rate36",
+    "ew_tov_rate36",
+    "ew_games",
+    "ew_minutes",
+    "ew_starts",
+    "ew_starts_rate",
+    "ew_fga2_total",
+    "ew_fga3_total",
+    "ew_fta_total",
+    "trend_minutes_l3_minus_l8",
+    "trend_minutes_l8_minus_l20",
+    "trend_fga2_l3_minus_l8",
+    "trend_fga2_l8_minus_l20",
+    "trend_fga3_l3_minus_l8",
+    "trend_fga3_l8_minus_l20",
+    "trend_fta_l3_minus_l8",
+    "trend_fta_l8_minus_l20",
+    "trend_oreb_l3_minus_l8",
+    "trend_oreb_l8_minus_l20",
+    "trend_dreb_l3_minus_l8",
+    "trend_dreb_l8_minus_l20",
+    "trend_ast_l3_minus_l8",
+    "trend_ast_l8_minus_l20",
+    "trend_stl_l3_minus_l8",
+    "trend_stl_l8_minus_l20",
+    "trend_blk_l3_minus_l8",
+    "trend_blk_l8_minus_l20",
+    "trend_tov_l3_minus_l8",
+    "trend_tov_l8_minus_l20",
+    "trend_fg2_pct_l3_minus_l8",
+    "trend_fg2_pct_l8_minus_l20",
+    "trend_fg3_pct_l3_minus_l8",
+    "trend_fg3_pct_l8_minus_l20",
+    "trend_ft_pct_l3_minus_l8",
+    "trend_ft_pct_l8_minus_l20",
+    "history_played_count",
+    "history_played_count_log1p",
+    "history_sparse_lt3",
+    "history_sparse_lt8",
+    "history_sparse_lt20",
+    "history_zero",
+    "history_last_played_days_gap",
+    "history_team_changed_count",
+    "current_team_games",
+    "current_team_starts",
+    "current_team_start_rate",
+    "current_team_minutes_mean",
+    "current_team_games_last3",
+    "current_team_games_last8",
+    "current_team_start_rate_last8",
+    "prior_team_games",
+    "prior_team_starts",
+    "prior_team_start_rate",
+    "prior_team_minutes_mean",
+    "prior_team_share_of_history",
+    "has_prior_team_history",
+    "team_spell_games",
+    "team_spell_days",
+    "team_changed_recent",
+    "team_change_count",
+    "recent_starts_rate_l3",
+    "recent_starts_rate_l8",
+    "recent_starts_rate_l20",
+    "recent_start_known_games",
+    "hmm_state_reduced",
+    "hmm_state_typical",
+    "hmm_state_expanded",
+    "hmm_expected_minutes",
+    "hmm_start_probability",
+    "hmm_predictive_p10",
+    "hmm_predictive_p50",
+    "hmm_predictive_p90",
+    "hmm_evidence_games",
+    "role_events_known_count",
+    "role_event_starter_active",
+    "role_event_bench_active",
+    "role_event_trade_known_recent",
+    "role_event_manual_known",
+    "forecast_lead_hours",
+    "target_scheduled_tipoff_known",
+    "rest_days_gap",
+    "back_to_back",
+    "home_away",
+    "home_away_known",
+    "target_team_known",
+    "target_opponent_known",
+    "origin_schedule_matchup_confirmed",
+    "origin_team_membership_verified",
+    "status_reported",
+    "known_status_out",
+    "known_status_doubtful",
+    "known_status_questionable",
+    "known_status_other",
+    "status_override",
+    "team_pace",
+    "team_off_rating",
+    "team_def_rating",
+    "opponent_pace",
+    "opponent_off_rating",
+    "opponent_def_rating",
+    "context_estimated_pace",
+    "context_opponent_defensive_rating",
+    "context_opponent_turnovers_per100",
+    "context_opponent_missed_fg_per100",
+    "context_attempts_factor",
+    "context_free_throws_factor",
+    "context_rebounds_factor",
+    "context_assists_factor",
+    "context_steals_factor",
+    "context_turnovers_factor",
+    "context_sample_games_team",
+    "context_sample_games_opponent",
+    "context_available",
+    "quarter_games_available",
+    "quarter_q4_minutes_mean",
+    "quarter_q4_minutes_share_mean",
+    "quarter_q4_fga_per_min",
+    "quarter_q4_counts_per_min",
+    "quarter_ot_minutes_mean",
+    "quarter_ot_game_rate",
+    "quarter_available",
+    "closing_games_available",
+    "closing_minutes_mean",
+    "closing_usage_rate",
+    "closing_available",
+    "adv_minutesPerGame",
+    "adv_pace",
+    "adv_offRtg",
+    "adv_defRtg",
+    "adv_usgPct",
+    "adv_eUsgPct",
+    "adv_fgaPer36",
+    "adv_ftaPer36",
+    "adv_tovPer36",
+    "adv_astPct",
+    "adv_rebPct",
+    "adv_fg3aPer36",
+    "adv_tsPct",
+    "adv_stlPer36",
+    "adv_blkPer36",
+    "adv_opponentDefRtg",
+    "adv_opponentPace",
+    "opp_live_ball_turnovers_committed_per100",
+    "opp_near_rim_fga_per100",
+    "advanced_available",
+    "opportunity_available"
+  ],
+  "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+  "featureContractVersion": "origin-only-feature-contract-1",
+  "featureGroups": {
+    "advanced_opportunity": [
+      "adv_minutesPerGame",
+      "adv_pace",
+      "adv_offRtg",
+      "adv_defRtg",
+      "adv_usgPct",
+      "adv_eUsgPct",
+      "adv_fgaPer36",
+      "adv_ftaPer36",
+      "adv_tovPer36",
+      "adv_astPct",
+      "adv_rebPct",
+      "adv_fg3aPer36",
+      "adv_tsPct",
+      "adv_stlPer36",
+      "adv_blkPer36",
+      "adv_opponentDefRtg",
+      "adv_opponentPace",
+      "opp_live_ball_turnovers_committed_per100",
+      "opp_near_rim_fga_per100",
+      "advanced_available",
+      "opportunity_available"
+    ],
+    "core_history": [
+      "hist_minutes_mean_l3",
+      "hist_minutes_std_l3",
+      "hist_fga2_mean_l3",
+      "hist_fga2_std_l3",
+      "hist_fga3_mean_l3",
+      "hist_fga3_std_l3",
+      "hist_fta_mean_l3",
+      "hist_fta_std_l3",
+      "hist_oreb_mean_l3",
+      "hist_oreb_std_l3",
+      "hist_dreb_mean_l3",
+      "hist_dreb_std_l3",
+      "hist_ast_mean_l3",
+      "hist_ast_std_l3",
+      "hist_stl_mean_l3",
+      "hist_stl_std_l3",
+      "hist_blk_mean_l3",
+      "hist_blk_std_l3",
+      "hist_tov_mean_l3",
+      "hist_tov_std_l3",
+      "hist_fg2_pct_l3",
+      "hist_fg3_pct_l3",
+      "hist_ft_pct_l3",
+      "hist_fga2_rate36_l3",
+      "hist_fga3_rate36_l3",
+      "hist_fta_rate36_l3",
+      "hist_oreb_rate36_l3",
+      "hist_dreb_rate36_l3",
+      "hist_ast_rate36_l3",
+      "hist_stl_rate36_l3",
+      "hist_blk_rate36_l3",
+      "hist_tov_rate36_l3",
+      "hist_games_l3",
+      "hist_minutes_total_l3",
+      "hist_starts_l3",
+      "hist_starts_rate_l3",
+      "hist_attempts_fga2_l3",
+      "hist_attempts_fga3_l3",
+      "hist_attempts_fta_l3",
+      "hist_minutes_mean_l8",
+      "hist_minutes_std_l8",
+      "hist_fga2_mean_l8",
+      "hist_fga2_std_l8",
+      "hist_fga3_mean_l8",
+      "hist_fga3_std_l8",
+      "hist_fta_mean_l8",
+      "hist_fta_std_l8",
+      "hist_oreb_mean_l8",
+      "hist_oreb_std_l8",
+      "hist_dreb_mean_l8",
+      "hist_dreb_std_l8",
+      "hist_ast_mean_l8",
+      "hist_ast_std_l8",
+      "hist_stl_mean_l8",
+      "hist_stl_std_l8",
+      "hist_blk_mean_l8",
+      "hist_blk_std_l8",
+      "hist_tov_mean_l8",
+      "hist_tov_std_l8",
+      "hist_fg2_pct_l8",
+      "hist_fg3_pct_l8",
+      "hist_ft_pct_l8",
+      "hist_fga2_rate36_l8",
+      "hist_fga3_rate36_l8",
+      "hist_fta_rate36_l8",
+      "hist_oreb_rate36_l8",
+      "hist_dreb_rate36_l8",
+      "hist_ast_rate36_l8",
+      "hist_stl_rate36_l8",
+      "hist_blk_rate36_l8",
+      "hist_tov_rate36_l8",
+      "hist_games_l8",
+      "hist_minutes_total_l8",
+      "hist_starts_l8",
+      "hist_starts_rate_l8",
+      "hist_attempts_fga2_l8",
+      "hist_attempts_fga3_l8",
+      "hist_attempts_fta_l8",
+      "hist_minutes_mean_l20",
+      "hist_minutes_std_l20",
+      "hist_fga2_mean_l20",
+      "hist_fga2_std_l20",
+      "hist_fga3_mean_l20",
+      "hist_fga3_std_l20",
+      "hist_fta_mean_l20",
+      "hist_fta_std_l20",
+      "hist_oreb_mean_l20",
+      "hist_oreb_std_l20",
+      "hist_dreb_mean_l20",
+      "hist_dreb_std_l20",
+      "hist_ast_mean_l20",
+      "hist_ast_std_l20",
+      "hist_stl_mean_l20",
+      "hist_stl_std_l20",
+      "hist_blk_mean_l20",
+      "hist_blk_std_l20",
+      "hist_tov_mean_l20",
+      "hist_tov_std_l20",
+      "hist_fg2_pct_l20",
+      "hist_fg3_pct_l20",
+      "hist_ft_pct_l20",
+      "hist_fga2_rate36_l20",
+      "hist_fga3_rate36_l20",
+      "hist_fta_rate36_l20",
+      "hist_oreb_rate36_l20",
+      "hist_dreb_rate36_l20",
+      "hist_ast_rate36_l20",
+      "hist_stl_rate36_l20",
+      "hist_blk_rate36_l20",
+      "hist_tov_rate36_l20",
+      "hist_games_l20",
+      "hist_minutes_total_l20",
+      "hist_starts_l20",
+      "hist_starts_rate_l20",
+      "hist_attempts_fga2_l20",
+      "hist_attempts_fga3_l20",
+      "hist_attempts_fta_l20",
+      "ew_minutes_mean",
+      "ew_fga2_mean",
+      "ew_fga3_mean",
+      "ew_fta_mean",
+      "ew_oreb_mean",
+      "ew_dreb_mean",
+      "ew_ast_mean",
+      "ew_stl_mean",
+      "ew_blk_mean",
+      "ew_tov_mean",
+      "ew_fg2_pct",
+      "ew_fg3_pct",
+      "ew_ft_pct",
+      "ew_fga2_rate36",
+      "ew_fga3_rate36",
+      "ew_fta_rate36",
+      "ew_oreb_rate36",
+      "ew_dreb_rate36",
+      "ew_ast_rate36",
+      "ew_stl_rate36",
+      "ew_blk_rate36",
+      "ew_tov_rate36",
+      "ew_games",
+      "ew_minutes",
+      "ew_starts",
+      "ew_starts_rate",
+      "ew_fga2_total",
+      "ew_fga3_total",
+      "ew_fta_total",
+      "trend_minutes_l3_minus_l8",
+      "trend_minutes_l8_minus_l20",
+      "trend_fga2_l3_minus_l8",
+      "trend_fga2_l8_minus_l20",
+      "trend_fga3_l3_minus_l8",
+      "trend_fga3_l8_minus_l20",
+      "trend_fta_l3_minus_l8",
+      "trend_fta_l8_minus_l20",
+      "trend_oreb_l3_minus_l8",
+      "trend_oreb_l8_minus_l20",
+      "trend_dreb_l3_minus_l8",
+      "trend_dreb_l8_minus_l20",
+      "trend_ast_l3_minus_l8",
+      "trend_ast_l8_minus_l20",
+      "trend_stl_l3_minus_l8",
+      "trend_stl_l8_minus_l20",
+      "trend_blk_l3_minus_l8",
+      "trend_blk_l8_minus_l20",
+      "trend_tov_l3_minus_l8",
+      "trend_tov_l8_minus_l20",
+      "trend_fg2_pct_l3_minus_l8",
+      "trend_fg2_pct_l8_minus_l20",
+      "trend_fg3_pct_l3_minus_l8",
+      "trend_fg3_pct_l8_minus_l20",
+      "trend_ft_pct_l3_minus_l8",
+      "trend_ft_pct_l8_minus_l20",
+      "history_played_count",
+      "history_played_count_log1p",
+      "history_sparse_lt3",
+      "history_sparse_lt8",
+      "history_sparse_lt20",
+      "history_zero",
+      "history_last_played_days_gap",
+      "history_team_changed_count"
+    ],
+    "game_state": [
+      "forecast_lead_hours",
+      "target_scheduled_tipoff_known",
+      "rest_days_gap",
+      "back_to_back",
+      "home_away",
+      "home_away_known",
+      "target_team_known",
+      "target_opponent_known",
+      "origin_schedule_matchup_confirmed",
+      "origin_team_membership_verified",
+      "status_reported",
+      "known_status_out",
+      "known_status_doubtful",
+      "known_status_questionable",
+      "known_status_other",
+      "status_override"
+    ],
+    "matchup_quarter": [
+      "team_pace",
+      "team_off_rating",
+      "team_def_rating",
+      "opponent_pace",
+      "opponent_off_rating",
+      "opponent_def_rating",
+      "context_estimated_pace",
+      "context_opponent_defensive_rating",
+      "context_opponent_turnovers_per100",
+      "context_opponent_missed_fg_per100",
+      "context_attempts_factor",
+      "context_free_throws_factor",
+      "context_rebounds_factor",
+      "context_assists_factor",
+      "context_steals_factor",
+      "context_turnovers_factor",
+      "context_sample_games_team",
+      "context_sample_games_opponent",
+      "context_available",
+      "quarter_games_available",
+      "quarter_q4_minutes_mean",
+      "quarter_q4_minutes_share_mean",
+      "quarter_q4_fga_per_min",
+      "quarter_q4_counts_per_min",
+      "quarter_ot_minutes_mean",
+      "quarter_ot_game_rate",
+      "quarter_available",
+      "closing_games_available",
+      "closing_minutes_mean",
+      "closing_usage_rate",
+      "closing_available"
+    ],
+    "role_context": [
+      "current_team_games",
+      "current_team_starts",
+      "current_team_start_rate",
+      "current_team_minutes_mean",
+      "current_team_games_last3",
+      "current_team_games_last8",
+      "current_team_start_rate_last8",
+      "prior_team_games",
+      "prior_team_starts",
+      "prior_team_start_rate",
+      "prior_team_minutes_mean",
+      "prior_team_share_of_history",
+      "has_prior_team_history",
+      "team_spell_games",
+      "team_spell_days",
+      "team_changed_recent",
+      "team_change_count",
+      "recent_starts_rate_l3",
+      "recent_starts_rate_l8",
+      "recent_starts_rate_l20",
+      "recent_start_known_games",
+      "hmm_state_reduced",
+      "hmm_state_typical",
+      "hmm_state_expanded",
+      "hmm_expected_minutes",
+      "hmm_start_probability",
+      "hmm_predictive_p10",
+      "hmm_predictive_p50",
+      "hmm_predictive_p90",
+      "hmm_evidence_games",
+      "role_events_known_count",
+      "role_event_starter_active",
+      "role_event_bench_active",
+      "role_event_trade_known_recent",
+      "role_event_manual_known"
+    ]
+  },
+  "featureLevels": {
+    "core_box_history": [
+      "hist_minutes_mean_l3",
+      "hist_minutes_std_l3",
+      "hist_fga2_mean_l3",
+      "hist_fga2_std_l3",
+      "hist_fga3_mean_l3",
+      "hist_fga3_std_l3",
+      "hist_fta_mean_l3",
+      "hist_fta_std_l3",
+      "hist_oreb_mean_l3",
+      "hist_oreb_std_l3",
+      "hist_dreb_mean_l3",
+      "hist_dreb_std_l3",
+      "hist_ast_mean_l3",
+      "hist_ast_std_l3",
+      "hist_stl_mean_l3",
+      "hist_stl_std_l3",
+      "hist_blk_mean_l3",
+      "hist_blk_std_l3",
+      "hist_tov_mean_l3",
+      "hist_tov_std_l3",
+      "hist_fg2_pct_l3",
+      "hist_fg3_pct_l3",
+      "hist_ft_pct_l3",
+      "hist_fga2_rate36_l3",
+      "hist_fga3_rate36_l3",
+      "hist_fta_rate36_l3",
+      "hist_oreb_rate36_l3",
+      "hist_dreb_rate36_l3",
+      "hist_ast_rate36_l3",
+      "hist_stl_rate36_l3",
+      "hist_blk_rate36_l3",
+      "hist_tov_rate36_l3",
+      "hist_games_l3",
+      "hist_minutes_total_l3",
+      "hist_starts_l3",
+      "hist_starts_rate_l3",
+      "hist_attempts_fga2_l3",
+      "hist_attempts_fga3_l3",
+      "hist_attempts_fta_l3",
+      "hist_minutes_mean_l8",
+      "hist_minutes_std_l8",
+      "hist_fga2_mean_l8",
+      "hist_fga2_std_l8",
+      "hist_fga3_mean_l8",
+      "hist_fga3_std_l8",
+      "hist_fta_mean_l8",
+      "hist_fta_std_l8",
+      "hist_oreb_mean_l8",
+      "hist_oreb_std_l8",
+      "hist_dreb_mean_l8",
+      "hist_dreb_std_l8",
+      "hist_ast_mean_l8",
+      "hist_ast_std_l8",
+      "hist_stl_mean_l8",
+      "hist_stl_std_l8",
+      "hist_blk_mean_l8",
+      "hist_blk_std_l8",
+      "hist_tov_mean_l8",
+      "hist_tov_std_l8",
+      "hist_fg2_pct_l8",
+      "hist_fg3_pct_l8",
+      "hist_ft_pct_l8",
+      "hist_fga2_rate36_l8",
+      "hist_fga3_rate36_l8",
+      "hist_fta_rate36_l8",
+      "hist_oreb_rate36_l8",
+      "hist_dreb_rate36_l8",
+      "hist_ast_rate36_l8",
+      "hist_stl_rate36_l8",
+      "hist_blk_rate36_l8",
+      "hist_tov_rate36_l8",
+      "hist_games_l8",
+      "hist_minutes_total_l8",
+      "hist_starts_l8",
+      "hist_starts_rate_l8",
+      "hist_attempts_fga2_l8",
+      "hist_attempts_fga3_l8",
+      "hist_attempts_fta_l8",
+      "hist_minutes_mean_l20",
+      "hist_minutes_std_l20",
+      "hist_fga2_mean_l20",
+      "hist_fga2_std_l20",
+      "hist_fga3_mean_l20",
+      "hist_fga3_std_l20",
+      "hist_fta_mean_l20",
+      "hist_fta_std_l20",
+      "hist_oreb_mean_l20",
+      "hist_oreb_std_l20",
+      "hist_dreb_mean_l20",
+      "hist_dreb_std_l20",
+      "hist_ast_mean_l20",
+      "hist_ast_std_l20",
+      "hist_stl_mean_l20",
+      "hist_stl_std_l20",
+      "hist_blk_mean_l20",
+      "hist_blk_std_l20",
+      "hist_tov_mean_l20",
+      "hist_tov_std_l20",
+      "hist_fg2_pct_l20",
+      "hist_fg3_pct_l20",
+      "hist_ft_pct_l20",
+      "hist_fga2_rate36_l20",
+      "hist_fga3_rate36_l20",
+      "hist_fta_rate36_l20",
+      "hist_oreb_rate36_l20",
+      "hist_dreb_rate36_l20",
+      "hist_ast_rate36_l20",
+      "hist_stl_rate36_l20",
+      "hist_blk_rate36_l20",
+      "hist_tov_rate36_l20",
+      "hist_games_l20",
+      "hist_minutes_total_l20",
+      "hist_starts_l20",
+      "hist_starts_rate_l20",
+      "hist_attempts_fga2_l20",
+      "hist_attempts_fga3_l20",
+      "hist_attempts_fta_l20",
+      "ew_minutes_mean",
+      "ew_fga2_mean",
+      "ew_fga3_mean",
+      "ew_fta_mean",
+      "ew_oreb_mean",
+      "ew_dreb_mean",
+      "ew_ast_mean",
+      "ew_stl_mean",
+      "ew_blk_mean",
+      "ew_tov_mean",
+      "ew_fg2_pct",
+      "ew_fg3_pct",
+      "ew_ft_pct",
+      "ew_fga2_rate36",
+      "ew_fga3_rate36",
+      "ew_fta_rate36",
+      "ew_oreb_rate36",
+      "ew_dreb_rate36",
+      "ew_ast_rate36",
+      "ew_stl_rate36",
+      "ew_blk_rate36",
+      "ew_tov_rate36",
+      "ew_games",
+      "ew_minutes",
+      "ew_starts",
+      "ew_starts_rate",
+      "ew_fga2_total",
+      "ew_fga3_total",
+      "ew_fta_total",
+      "trend_minutes_l3_minus_l8",
+      "trend_minutes_l8_minus_l20",
+      "trend_fga2_l3_minus_l8",
+      "trend_fga2_l8_minus_l20",
+      "trend_fga3_l3_minus_l8",
+      "trend_fga3_l8_minus_l20",
+      "trend_fta_l3_minus_l8",
+      "trend_fta_l8_minus_l20",
+      "trend_oreb_l3_minus_l8",
+      "trend_oreb_l8_minus_l20",
+      "trend_dreb_l3_minus_l8",
+      "trend_dreb_l8_minus_l20",
+      "trend_ast_l3_minus_l8",
+      "trend_ast_l8_minus_l20",
+      "trend_stl_l3_minus_l8",
+      "trend_stl_l8_minus_l20",
+      "trend_blk_l3_minus_l8",
+      "trend_blk_l8_minus_l20",
+      "trend_tov_l3_minus_l8",
+      "trend_tov_l8_minus_l20",
+      "trend_fg2_pct_l3_minus_l8",
+      "trend_fg2_pct_l8_minus_l20",
+      "trend_fg3_pct_l3_minus_l8",
+      "trend_fg3_pct_l8_minus_l20",
+      "trend_ft_pct_l3_minus_l8",
+      "trend_ft_pct_l8_minus_l20",
+      "history_played_count",
+      "history_played_count_log1p",
+      "history_sparse_lt3",
+      "history_sparse_lt8",
+      "history_sparse_lt20",
+      "history_zero",
+      "history_last_played_days_gap",
+      "history_team_changed_count"
+    ],
+    "core_plus_matchup_role_quarter": [
+      "hist_minutes_mean_l3",
+      "hist_minutes_std_l3",
+      "hist_fga2_mean_l3",
+      "hist_fga2_std_l3",
+      "hist_fga3_mean_l3",
+      "hist_fga3_std_l3",
+      "hist_fta_mean_l3",
+      "hist_fta_std_l3",
+      "hist_oreb_mean_l3",
+      "hist_oreb_std_l3",
+      "hist_dreb_mean_l3",
+      "hist_dreb_std_l3",
+      "hist_ast_mean_l3",
+      "hist_ast_std_l3",
+      "hist_stl_mean_l3",
+      "hist_stl_std_l3",
+      "hist_blk_mean_l3",
+      "hist_blk_std_l3",
+      "hist_tov_mean_l3",
+      "hist_tov_std_l3",
+      "hist_fg2_pct_l3",
+      "hist_fg3_pct_l3",
+      "hist_ft_pct_l3",
+      "hist_fga2_rate36_l3",
+      "hist_fga3_rate36_l3",
+      "hist_fta_rate36_l3",
+      "hist_oreb_rate36_l3",
+      "hist_dreb_rate36_l3",
+      "hist_ast_rate36_l3",
+      "hist_stl_rate36_l3",
+      "hist_blk_rate36_l3",
+      "hist_tov_rate36_l3",
+      "hist_games_l3",
+      "hist_minutes_total_l3",
+      "hist_starts_l3",
+      "hist_starts_rate_l3",
+      "hist_attempts_fga2_l3",
+      "hist_attempts_fga3_l3",
+      "hist_attempts_fta_l3",
+      "hist_minutes_mean_l8",
+      "hist_minutes_std_l8",
+      "hist_fga2_mean_l8",
+      "hist_fga2_std_l8",
+      "hist_fga3_mean_l8",
+      "hist_fga3_std_l8",
+      "hist_fta_mean_l8",
+      "hist_fta_std_l8",
+      "hist_oreb_mean_l8",
+      "hist_oreb_std_l8",
+      "hist_dreb_mean_l8",
+      "hist_dreb_std_l8",
+      "hist_ast_mean_l8",
+      "hist_ast_std_l8",
+      "hist_stl_mean_l8",
+      "hist_stl_std_l8",
+      "hist_blk_mean_l8",
+      "hist_blk_std_l8",
+      "hist_tov_mean_l8",
+      "hist_tov_std_l8",
+      "hist_fg2_pct_l8",
+      "hist_fg3_pct_l8",
+      "hist_ft_pct_l8",
+      "hist_fga2_rate36_l8",
+      "hist_fga3_rate36_l8",
+      "hist_fta_rate36_l8",
+      "hist_oreb_rate36_l8",
+      "hist_dreb_rate36_l8",
+      "hist_ast_rate36_l8",
+      "hist_stl_rate36_l8",
+      "hist_blk_rate36_l8",
+      "hist_tov_rate36_l8",
+      "hist_games_l8",
+      "hist_minutes_total_l8",
+      "hist_starts_l8",
+      "hist_starts_rate_l8",
+      "hist_attempts_fga2_l8",
+      "hist_attempts_fga3_l8",
+      "hist_attempts_fta_l8",
+      "hist_minutes_mean_l20",
+      "hist_minutes_std_l20",
+      "hist_fga2_mean_l20",
+      "hist_fga2_std_l20",
+      "hist_fga3_mean_l20",
+      "hist_fga3_std_l20",
+      "hist_fta_mean_l20",
+      "hist_fta_std_l20",
+      "hist_oreb_mean_l20",
+      "hist_oreb_std_l20",
+      "hist_dreb_mean_l20",
+      "hist_dreb_std_l20",
+      "hist_ast_mean_l20",
+      "hist_ast_std_l20",
+      "hist_stl_mean_l20",
+      "hist_stl_std_l20",
+      "hist_blk_mean_l20",
+      "hist_blk_std_l20",
+      "hist_tov_mean_l20",
+      "hist_tov_std_l20",
+      "hist_fg2_pct_l20",
+      "hist_fg3_pct_l20",
+      "hist_ft_pct_l20",
+      "hist_fga2_rate36_l20",
+      "hist_fga3_rate36_l20",
+      "hist_fta_rate36_l20",
+      "hist_oreb_rate36_l20",
+      "hist_dreb_rate36_l20",
+      "hist_ast_rate36_l20",
+      "hist_stl_rate36_l20",
+      "hist_blk_rate36_l20",
+      "hist_tov_rate36_l20",
+      "hist_games_l20",
+      "hist_minutes_total_l20",
+      "hist_starts_l20",
+      "hist_starts_rate_l20",
+      "hist_attempts_fga2_l20",
+      "hist_attempts_fga3_l20",
+      "hist_attempts_fta_l20",
+      "ew_minutes_mean",
+      "ew_fga2_mean",
+      "ew_fga3_mean",
+      "ew_fta_mean",
+      "ew_oreb_mean",
+      "ew_dreb_mean",
+      "ew_ast_mean",
+      "ew_stl_mean",
+      "ew_blk_mean",
+      "ew_tov_mean",
+      "ew_fg2_pct",
+      "ew_fg3_pct",
+      "ew_ft_pct",
+      "ew_fga2_rate36",
+      "ew_fga3_rate36",
+      "ew_fta_rate36",
+      "ew_oreb_rate36",
+      "ew_dreb_rate36",
+      "ew_ast_rate36",
+      "ew_stl_rate36",
+      "ew_blk_rate36",
+      "ew_tov_rate36",
+      "ew_games",
+      "ew_minutes",
+      "ew_starts",
+      "ew_starts_rate",
+      "ew_fga2_total",
+      "ew_fga3_total",
+      "ew_fta_total",
+      "trend_minutes_l3_minus_l8",
+      "trend_minutes_l8_minus_l20",
+      "trend_fga2_l3_minus_l8",
+      "trend_fga2_l8_minus_l20",
+      "trend_fga3_l3_minus_l8",
+      "trend_fga3_l8_minus_l20",
+      "trend_fta_l3_minus_l8",
+      "trend_fta_l8_minus_l20",
+      "trend_oreb_l3_minus_l8",
+      "trend_oreb_l8_minus_l20",
+      "trend_dreb_l3_minus_l8",
+      "trend_dreb_l8_minus_l20",
+      "trend_ast_l3_minus_l8",
+      "trend_ast_l8_minus_l20",
+      "trend_stl_l3_minus_l8",
+      "trend_stl_l8_minus_l20",
+      "trend_blk_l3_minus_l8",
+      "trend_blk_l8_minus_l20",
+      "trend_tov_l3_minus_l8",
+      "trend_tov_l8_minus_l20",
+      "trend_fg2_pct_l3_minus_l8",
+      "trend_fg2_pct_l8_minus_l20",
+      "trend_fg3_pct_l3_minus_l8",
+      "trend_fg3_pct_l8_minus_l20",
+      "trend_ft_pct_l3_minus_l8",
+      "trend_ft_pct_l8_minus_l20",
+      "history_played_count",
+      "history_played_count_log1p",
+      "history_sparse_lt3",
+      "history_sparse_lt8",
+      "history_sparse_lt20",
+      "history_zero",
+      "history_last_played_days_gap",
+      "history_team_changed_count",
+      "current_team_games",
+      "current_team_starts",
+      "current_team_start_rate",
+      "current_team_minutes_mean",
+      "current_team_games_last3",
+      "current_team_games_last8",
+      "current_team_start_rate_last8",
+      "prior_team_games",
+      "prior_team_starts",
+      "prior_team_start_rate",
+      "prior_team_minutes_mean",
+      "prior_team_share_of_history",
+      "has_prior_team_history",
+      "team_spell_games",
+      "team_spell_days",
+      "team_changed_recent",
+      "team_change_count",
+      "recent_starts_rate_l3",
+      "recent_starts_rate_l8",
+      "recent_starts_rate_l20",
+      "recent_start_known_games",
+      "hmm_state_reduced",
+      "hmm_state_typical",
+      "hmm_state_expanded",
+      "hmm_expected_minutes",
+      "hmm_start_probability",
+      "hmm_predictive_p10",
+      "hmm_predictive_p50",
+      "hmm_predictive_p90",
+      "hmm_evidence_games",
+      "role_events_known_count",
+      "role_event_starter_active",
+      "role_event_bench_active",
+      "role_event_trade_known_recent",
+      "role_event_manual_known",
+      "forecast_lead_hours",
+      "target_scheduled_tipoff_known",
+      "rest_days_gap",
+      "back_to_back",
+      "home_away",
+      "home_away_known",
+      "target_team_known",
+      "target_opponent_known",
+      "origin_schedule_matchup_confirmed",
+      "origin_team_membership_verified",
+      "status_reported",
+      "known_status_out",
+      "known_status_doubtful",
+      "known_status_questionable",
+      "known_status_other",
+      "status_override",
+      "team_pace",
+      "team_off_rating",
+      "team_def_rating",
+      "opponent_pace",
+      "opponent_off_rating",
+      "opponent_def_rating",
+      "context_estimated_pace",
+      "context_opponent_defensive_rating",
+      "context_opponent_turnovers_per100",
+      "context_opponent_missed_fg_per100",
+      "context_attempts_factor",
+      "context_free_throws_factor",
+      "context_rebounds_factor",
+      "context_assists_factor",
+      "context_steals_factor",
+      "context_turnovers_factor",
+      "context_sample_games_team",
+      "context_sample_games_opponent",
+      "context_available",
+      "quarter_games_available",
+      "quarter_q4_minutes_mean",
+      "quarter_q4_minutes_share_mean",
+      "quarter_q4_fga_per_min",
+      "quarter_q4_counts_per_min",
+      "quarter_ot_minutes_mean",
+      "quarter_ot_game_rate",
+      "quarter_available",
+      "closing_games_available",
+      "closing_minutes_mean",
+      "closing_usage_rate",
+      "closing_available"
+    ],
+    "optional_advanced_opportunity": [
+      "hist_minutes_mean_l3",
+      "hist_minutes_std_l3",
+      "hist_fga2_mean_l3",
+      "hist_fga2_std_l3",
+      "hist_fga3_mean_l3",
+      "hist_fga3_std_l3",
+      "hist_fta_mean_l3",
+      "hist_fta_std_l3",
+      "hist_oreb_mean_l3",
+      "hist_oreb_std_l3",
+      "hist_dreb_mean_l3",
+      "hist_dreb_std_l3",
+      "hist_ast_mean_l3",
+      "hist_ast_std_l3",
+      "hist_stl_mean_l3",
+      "hist_stl_std_l3",
+      "hist_blk_mean_l3",
+      "hist_blk_std_l3",
+      "hist_tov_mean_l3",
+      "hist_tov_std_l3",
+      "hist_fg2_pct_l3",
+      "hist_fg3_pct_l3",
+      "hist_ft_pct_l3",
+      "hist_fga2_rate36_l3",
+      "hist_fga3_rate36_l3",
+      "hist_fta_rate36_l3",
+      "hist_oreb_rate36_l3",
+      "hist_dreb_rate36_l3",
+      "hist_ast_rate36_l3",
+      "hist_stl_rate36_l3",
+      "hist_blk_rate36_l3",
+      "hist_tov_rate36_l3",
+      "hist_games_l3",
+      "hist_minutes_total_l3",
+      "hist_starts_l3",
+      "hist_starts_rate_l3",
+      "hist_attempts_fga2_l3",
+      "hist_attempts_fga3_l3",
+      "hist_attempts_fta_l3",
+      "hist_minutes_mean_l8",
+      "hist_minutes_std_l8",
+      "hist_fga2_mean_l8",
+      "hist_fga2_std_l8",
+      "hist_fga3_mean_l8",
+      "hist_fga3_std_l8",
+      "hist_fta_mean_l8",
+      "hist_fta_std_l8",
+      "hist_oreb_mean_l8",
+      "hist_oreb_std_l8",
+      "hist_dreb_mean_l8",
+      "hist_dreb_std_l8",
+      "hist_ast_mean_l8",
+      "hist_ast_std_l8",
+      "hist_stl_mean_l8",
+      "hist_stl_std_l8",
+      "hist_blk_mean_l8",
+      "hist_blk_std_l8",
+      "hist_tov_mean_l8",
+      "hist_tov_std_l8",
+      "hist_fg2_pct_l8",
+      "hist_fg3_pct_l8",
+      "hist_ft_pct_l8",
+      "hist_fga2_rate36_l8",
+      "hist_fga3_rate36_l8",
+      "hist_fta_rate36_l8",
+      "hist_oreb_rate36_l8",
+      "hist_dreb_rate36_l8",
+      "hist_ast_rate36_l8",
+      "hist_stl_rate36_l8",
+      "hist_blk_rate36_l8",
+      "hist_tov_rate36_l8",
+      "hist_games_l8",
+      "hist_minutes_total_l8",
+      "hist_starts_l8",
+      "hist_starts_rate_l8",
+      "hist_attempts_fga2_l8",
+      "hist_attempts_fga3_l8",
+      "hist_attempts_fta_l8",
+      "hist_minutes_mean_l20",
+      "hist_minutes_std_l20",
+      "hist_fga2_mean_l20",
+      "hist_fga2_std_l20",
+      "hist_fga3_mean_l20",
+      "hist_fga3_std_l20",
+      "hist_fta_mean_l20",
+      "hist_fta_std_l20",
+      "hist_oreb_mean_l20",
+      "hist_oreb_std_l20",
+      "hist_dreb_mean_l20",
+      "hist_dreb_std_l20",
+      "hist_ast_mean_l20",
+      "hist_ast_std_l20",
+      "hist_stl_mean_l20",
+      "hist_stl_std_l20",
+      "hist_blk_mean_l20",
+      "hist_blk_std_l20",
+      "hist_tov_mean_l20",
+      "hist_tov_std_l20",
+      "hist_fg2_pct_l20",
+      "hist_fg3_pct_l20",
+      "hist_ft_pct_l20",
+      "hist_fga2_rate36_l20",
+      "hist_fga3_rate36_l20",
+      "hist_fta_rate36_l20",
+      "hist_oreb_rate36_l20",
+      "hist_dreb_rate36_l20",
+      "hist_ast_rate36_l20",
+      "hist_stl_rate36_l20",
+      "hist_blk_rate36_l20",
+      "hist_tov_rate36_l20",
+      "hist_games_l20",
+      "hist_minutes_total_l20",
+      "hist_starts_l20",
+      "hist_starts_rate_l20",
+      "hist_attempts_fga2_l20",
+      "hist_attempts_fga3_l20",
+      "hist_attempts_fta_l20",
+      "ew_minutes_mean",
+      "ew_fga2_mean",
+      "ew_fga3_mean",
+      "ew_fta_mean",
+      "ew_oreb_mean",
+      "ew_dreb_mean",
+      "ew_ast_mean",
+      "ew_stl_mean",
+      "ew_blk_mean",
+      "ew_tov_mean",
+      "ew_fg2_pct",
+      "ew_fg3_pct",
+      "ew_ft_pct",
+      "ew_fga2_rate36",
+      "ew_fga3_rate36",
+      "ew_fta_rate36",
+      "ew_oreb_rate36",
+      "ew_dreb_rate36",
+      "ew_ast_rate36",
+      "ew_stl_rate36",
+      "ew_blk_rate36",
+      "ew_tov_rate36",
+      "ew_games",
+      "ew_minutes",
+      "ew_starts",
+      "ew_starts_rate",
+      "ew_fga2_total",
+      "ew_fga3_total",
+      "ew_fta_total",
+      "trend_minutes_l3_minus_l8",
+      "trend_minutes_l8_minus_l20",
+      "trend_fga2_l3_minus_l8",
+      "trend_fga2_l8_minus_l20",
+      "trend_fga3_l3_minus_l8",
+      "trend_fga3_l8_minus_l20",
+      "trend_fta_l3_minus_l8",
+      "trend_fta_l8_minus_l20",
+      "trend_oreb_l3_minus_l8",
+      "trend_oreb_l8_minus_l20",
+      "trend_dreb_l3_minus_l8",
+      "trend_dreb_l8_minus_l20",
+      "trend_ast_l3_minus_l8",
+      "trend_ast_l8_minus_l20",
+      "trend_stl_l3_minus_l8",
+      "trend_stl_l8_minus_l20",
+      "trend_blk_l3_minus_l8",
+      "trend_blk_l8_minus_l20",
+      "trend_tov_l3_minus_l8",
+      "trend_tov_l8_minus_l20",
+      "trend_fg2_pct_l3_minus_l8",
+      "trend_fg2_pct_l8_minus_l20",
+      "trend_fg3_pct_l3_minus_l8",
+      "trend_fg3_pct_l8_minus_l20",
+      "trend_ft_pct_l3_minus_l8",
+      "trend_ft_pct_l8_minus_l20",
+      "history_played_count",
+      "history_played_count_log1p",
+      "history_sparse_lt3",
+      "history_sparse_lt8",
+      "history_sparse_lt20",
+      "history_zero",
+      "history_last_played_days_gap",
+      "history_team_changed_count",
+      "current_team_games",
+      "current_team_starts",
+      "current_team_start_rate",
+      "current_team_minutes_mean",
+      "current_team_games_last3",
+      "current_team_games_last8",
+      "current_team_start_rate_last8",
+      "prior_team_games",
+      "prior_team_starts",
+      "prior_team_start_rate",
+      "prior_team_minutes_mean",
+      "prior_team_share_of_history",
+      "has_prior_team_history",
+      "team_spell_games",
+      "team_spell_days",
+      "team_changed_recent",
+      "team_change_count",
+      "recent_starts_rate_l3",
+      "recent_starts_rate_l8",
+      "recent_starts_rate_l20",
+      "recent_start_known_games",
+      "hmm_state_reduced",
+      "hmm_state_typical",
+      "hmm_state_expanded",
+      "hmm_expected_minutes",
+      "hmm_start_probability",
+      "hmm_predictive_p10",
+      "hmm_predictive_p50",
+      "hmm_predictive_p90",
+      "hmm_evidence_games",
+      "role_events_known_count",
+      "role_event_starter_active",
+      "role_event_bench_active",
+      "role_event_trade_known_recent",
+      "role_event_manual_known",
+      "forecast_lead_hours",
+      "target_scheduled_tipoff_known",
+      "rest_days_gap",
+      "back_to_back",
+      "home_away",
+      "home_away_known",
+      "target_team_known",
+      "target_opponent_known",
+      "origin_schedule_matchup_confirmed",
+      "origin_team_membership_verified",
+      "status_reported",
+      "known_status_out",
+      "known_status_doubtful",
+      "known_status_questionable",
+      "known_status_other",
+      "status_override",
+      "team_pace",
+      "team_off_rating",
+      "team_def_rating",
+      "opponent_pace",
+      "opponent_off_rating",
+      "opponent_def_rating",
+      "context_estimated_pace",
+      "context_opponent_defensive_rating",
+      "context_opponent_turnovers_per100",
+      "context_opponent_missed_fg_per100",
+      "context_attempts_factor",
+      "context_free_throws_factor",
+      "context_rebounds_factor",
+      "context_assists_factor",
+      "context_steals_factor",
+      "context_turnovers_factor",
+      "context_sample_games_team",
+      "context_sample_games_opponent",
+      "context_available",
+      "quarter_games_available",
+      "quarter_q4_minutes_mean",
+      "quarter_q4_minutes_share_mean",
+      "quarter_q4_fga_per_min",
+      "quarter_q4_counts_per_min",
+      "quarter_ot_minutes_mean",
+      "quarter_ot_game_rate",
+      "quarter_available",
+      "closing_games_available",
+      "closing_minutes_mean",
+      "closing_usage_rate",
+      "closing_available",
+      "adv_minutesPerGame",
+      "adv_pace",
+      "adv_offRtg",
+      "adv_defRtg",
+      "adv_usgPct",
+      "adv_eUsgPct",
+      "adv_fgaPer36",
+      "adv_ftaPer36",
+      "adv_tovPer36",
+      "adv_astPct",
+      "adv_rebPct",
+      "adv_fg3aPer36",
+      "adv_tsPct",
+      "adv_stlPer36",
+      "adv_blkPer36",
+      "adv_opponentDefRtg",
+      "adv_opponentPace",
+      "opp_live_ball_turnovers_committed_per100",
+      "opp_near_rim_fga_per100",
+      "advanced_available",
+      "opportunity_available"
+    ]
+  },
+  "featureSpecs": [
+    {
+      "description": "mean minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_minutes_mean_l3"
+    },
+    {
+      "description": "population std of minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_minutes_std_l3"
+    },
+    {
+      "description": "mean fga2 over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fga2_mean_l3"
+    },
+    {
+      "description": "population std of fga2 over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fga2_std_l3"
+    },
+    {
+      "description": "mean fga3 over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fga3_mean_l3"
+    },
+    {
+      "description": "population std of fga3 over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fga3_std_l3"
+    },
+    {
+      "description": "mean fta over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fta_mean_l3"
+    },
+    {
+      "description": "population std of fta over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fta_std_l3"
+    },
+    {
+      "description": "mean oreb over last 3 played games",
+      "group": "core_history",
+      "name": "hist_oreb_mean_l3"
+    },
+    {
+      "description": "population std of oreb over last 3 played games",
+      "group": "core_history",
+      "name": "hist_oreb_std_l3"
+    },
+    {
+      "description": "mean dreb over last 3 played games",
+      "group": "core_history",
+      "name": "hist_dreb_mean_l3"
+    },
+    {
+      "description": "population std of dreb over last 3 played games",
+      "group": "core_history",
+      "name": "hist_dreb_std_l3"
+    },
+    {
+      "description": "mean ast over last 3 played games",
+      "group": "core_history",
+      "name": "hist_ast_mean_l3"
+    },
+    {
+      "description": "population std of ast over last 3 played games",
+      "group": "core_history",
+      "name": "hist_ast_std_l3"
+    },
+    {
+      "description": "mean stl over last 3 played games",
+      "group": "core_history",
+      "name": "hist_stl_mean_l3"
+    },
+    {
+      "description": "population std of stl over last 3 played games",
+      "group": "core_history",
+      "name": "hist_stl_std_l3"
+    },
+    {
+      "description": "mean blk over last 3 played games",
+      "group": "core_history",
+      "name": "hist_blk_mean_l3"
+    },
+    {
+      "description": "population std of blk over last 3 played games",
+      "group": "core_history",
+      "name": "hist_blk_std_l3"
+    },
+    {
+      "description": "mean tov over last 3 played games",
+      "group": "core_history",
+      "name": "hist_tov_mean_l3"
+    },
+    {
+      "description": "population std of tov over last 3 played games",
+      "group": "core_history",
+      "name": "hist_tov_std_l3"
+    },
+    {
+      "description": "conversion fg2_pct over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fg2_pct_l3"
+    },
+    {
+      "description": "conversion fg3_pct over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fg3_pct_l3"
+    },
+    {
+      "description": "conversion ft_pct over last 3 played games",
+      "group": "core_history",
+      "name": "hist_ft_pct_l3"
+    },
+    {
+      "description": "fga2 per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fga2_rate36_l3"
+    },
+    {
+      "description": "fga3 per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fga3_rate36_l3"
+    },
+    {
+      "description": "fta per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_fta_rate36_l3"
+    },
+    {
+      "description": "oreb per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_oreb_rate36_l3"
+    },
+    {
+      "description": "dreb per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_dreb_rate36_l3"
+    },
+    {
+      "description": "ast per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_ast_rate36_l3"
+    },
+    {
+      "description": "stl per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_stl_rate36_l3"
+    },
+    {
+      "description": "blk per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_blk_rate36_l3"
+    },
+    {
+      "description": "tov per 36 minutes over last 3 played games",
+      "group": "core_history",
+      "name": "hist_tov_rate36_l3"
+    },
+    {
+      "description": "played games observed in window",
+      "group": "core_history",
+      "name": "hist_games_l3"
+    },
+    {
+      "description": "total minutes in window",
+      "group": "core_history",
+      "name": "hist_minutes_total_l3"
+    },
+    {
+      "description": "starts in window when starter verified",
+      "group": "core_history",
+      "name": "hist_starts_l3"
+    },
+    {
+      "description": "start rate in window",
+      "group": "core_history",
+      "name": "hist_starts_rate_l3"
+    },
+    {
+      "description": "two-point attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fga2_l3"
+    },
+    {
+      "description": "three-point attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fga3_l3"
+    },
+    {
+      "description": "free-throw attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fta_l3"
+    },
+    {
+      "description": "mean minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_minutes_mean_l8"
+    },
+    {
+      "description": "population std of minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_minutes_std_l8"
+    },
+    {
+      "description": "mean fga2 over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fga2_mean_l8"
+    },
+    {
+      "description": "population std of fga2 over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fga2_std_l8"
+    },
+    {
+      "description": "mean fga3 over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fga3_mean_l8"
+    },
+    {
+      "description": "population std of fga3 over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fga3_std_l8"
+    },
+    {
+      "description": "mean fta over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fta_mean_l8"
+    },
+    {
+      "description": "population std of fta over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fta_std_l8"
+    },
+    {
+      "description": "mean oreb over last 8 played games",
+      "group": "core_history",
+      "name": "hist_oreb_mean_l8"
+    },
+    {
+      "description": "population std of oreb over last 8 played games",
+      "group": "core_history",
+      "name": "hist_oreb_std_l8"
+    },
+    {
+      "description": "mean dreb over last 8 played games",
+      "group": "core_history",
+      "name": "hist_dreb_mean_l8"
+    },
+    {
+      "description": "population std of dreb over last 8 played games",
+      "group": "core_history",
+      "name": "hist_dreb_std_l8"
+    },
+    {
+      "description": "mean ast over last 8 played games",
+      "group": "core_history",
+      "name": "hist_ast_mean_l8"
+    },
+    {
+      "description": "population std of ast over last 8 played games",
+      "group": "core_history",
+      "name": "hist_ast_std_l8"
+    },
+    {
+      "description": "mean stl over last 8 played games",
+      "group": "core_history",
+      "name": "hist_stl_mean_l8"
+    },
+    {
+      "description": "population std of stl over last 8 played games",
+      "group": "core_history",
+      "name": "hist_stl_std_l8"
+    },
+    {
+      "description": "mean blk over last 8 played games",
+      "group": "core_history",
+      "name": "hist_blk_mean_l8"
+    },
+    {
+      "description": "population std of blk over last 8 played games",
+      "group": "core_history",
+      "name": "hist_blk_std_l8"
+    },
+    {
+      "description": "mean tov over last 8 played games",
+      "group": "core_history",
+      "name": "hist_tov_mean_l8"
+    },
+    {
+      "description": "population std of tov over last 8 played games",
+      "group": "core_history",
+      "name": "hist_tov_std_l8"
+    },
+    {
+      "description": "conversion fg2_pct over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fg2_pct_l8"
+    },
+    {
+      "description": "conversion fg3_pct over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fg3_pct_l8"
+    },
+    {
+      "description": "conversion ft_pct over last 8 played games",
+      "group": "core_history",
+      "name": "hist_ft_pct_l8"
+    },
+    {
+      "description": "fga2 per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fga2_rate36_l8"
+    },
+    {
+      "description": "fga3 per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fga3_rate36_l8"
+    },
+    {
+      "description": "fta per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_fta_rate36_l8"
+    },
+    {
+      "description": "oreb per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_oreb_rate36_l8"
+    },
+    {
+      "description": "dreb per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_dreb_rate36_l8"
+    },
+    {
+      "description": "ast per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_ast_rate36_l8"
+    },
+    {
+      "description": "stl per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_stl_rate36_l8"
+    },
+    {
+      "description": "blk per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_blk_rate36_l8"
+    },
+    {
+      "description": "tov per 36 minutes over last 8 played games",
+      "group": "core_history",
+      "name": "hist_tov_rate36_l8"
+    },
+    {
+      "description": "played games observed in window",
+      "group": "core_history",
+      "name": "hist_games_l8"
+    },
+    {
+      "description": "total minutes in window",
+      "group": "core_history",
+      "name": "hist_minutes_total_l8"
+    },
+    {
+      "description": "starts in window when starter verified",
+      "group": "core_history",
+      "name": "hist_starts_l8"
+    },
+    {
+      "description": "start rate in window",
+      "group": "core_history",
+      "name": "hist_starts_rate_l8"
+    },
+    {
+      "description": "two-point attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fga2_l8"
+    },
+    {
+      "description": "three-point attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fga3_l8"
+    },
+    {
+      "description": "free-throw attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fta_l8"
+    },
+    {
+      "description": "mean minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_minutes_mean_l20"
+    },
+    {
+      "description": "population std of minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_minutes_std_l20"
+    },
+    {
+      "description": "mean fga2 over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fga2_mean_l20"
+    },
+    {
+      "description": "population std of fga2 over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fga2_std_l20"
+    },
+    {
+      "description": "mean fga3 over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fga3_mean_l20"
+    },
+    {
+      "description": "population std of fga3 over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fga3_std_l20"
+    },
+    {
+      "description": "mean fta over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fta_mean_l20"
+    },
+    {
+      "description": "population std of fta over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fta_std_l20"
+    },
+    {
+      "description": "mean oreb over last 20 played games",
+      "group": "core_history",
+      "name": "hist_oreb_mean_l20"
+    },
+    {
+      "description": "population std of oreb over last 20 played games",
+      "group": "core_history",
+      "name": "hist_oreb_std_l20"
+    },
+    {
+      "description": "mean dreb over last 20 played games",
+      "group": "core_history",
+      "name": "hist_dreb_mean_l20"
+    },
+    {
+      "description": "population std of dreb over last 20 played games",
+      "group": "core_history",
+      "name": "hist_dreb_std_l20"
+    },
+    {
+      "description": "mean ast over last 20 played games",
+      "group": "core_history",
+      "name": "hist_ast_mean_l20"
+    },
+    {
+      "description": "population std of ast over last 20 played games",
+      "group": "core_history",
+      "name": "hist_ast_std_l20"
+    },
+    {
+      "description": "mean stl over last 20 played games",
+      "group": "core_history",
+      "name": "hist_stl_mean_l20"
+    },
+    {
+      "description": "population std of stl over last 20 played games",
+      "group": "core_history",
+      "name": "hist_stl_std_l20"
+    },
+    {
+      "description": "mean blk over last 20 played games",
+      "group": "core_history",
+      "name": "hist_blk_mean_l20"
+    },
+    {
+      "description": "population std of blk over last 20 played games",
+      "group": "core_history",
+      "name": "hist_blk_std_l20"
+    },
+    {
+      "description": "mean tov over last 20 played games",
+      "group": "core_history",
+      "name": "hist_tov_mean_l20"
+    },
+    {
+      "description": "population std of tov over last 20 played games",
+      "group": "core_history",
+      "name": "hist_tov_std_l20"
+    },
+    {
+      "description": "conversion fg2_pct over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fg2_pct_l20"
+    },
+    {
+      "description": "conversion fg3_pct over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fg3_pct_l20"
+    },
+    {
+      "description": "conversion ft_pct over last 20 played games",
+      "group": "core_history",
+      "name": "hist_ft_pct_l20"
+    },
+    {
+      "description": "fga2 per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fga2_rate36_l20"
+    },
+    {
+      "description": "fga3 per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fga3_rate36_l20"
+    },
+    {
+      "description": "fta per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_fta_rate36_l20"
+    },
+    {
+      "description": "oreb per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_oreb_rate36_l20"
+    },
+    {
+      "description": "dreb per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_dreb_rate36_l20"
+    },
+    {
+      "description": "ast per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_ast_rate36_l20"
+    },
+    {
+      "description": "stl per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_stl_rate36_l20"
+    },
+    {
+      "description": "blk per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_blk_rate36_l20"
+    },
+    {
+      "description": "tov per 36 minutes over last 20 played games",
+      "group": "core_history",
+      "name": "hist_tov_rate36_l20"
+    },
+    {
+      "description": "played games observed in window",
+      "group": "core_history",
+      "name": "hist_games_l20"
+    },
+    {
+      "description": "total minutes in window",
+      "group": "core_history",
+      "name": "hist_minutes_total_l20"
+    },
+    {
+      "description": "starts in window when starter verified",
+      "group": "core_history",
+      "name": "hist_starts_l20"
+    },
+    {
+      "description": "start rate in window",
+      "group": "core_history",
+      "name": "hist_starts_rate_l20"
+    },
+    {
+      "description": "two-point attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fga2_l20"
+    },
+    {
+      "description": "three-point attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fga3_l20"
+    },
+    {
+      "description": "free-throw attempts in window",
+      "group": "core_history",
+      "name": "hist_attempts_fta_l20"
+    },
+    {
+      "description": "exponentially weighted minutes mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_minutes_mean"
+    },
+    {
+      "description": "exponentially weighted fga2 mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_fga2_mean"
+    },
+    {
+      "description": "exponentially weighted fga3 mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_fga3_mean"
+    },
+    {
+      "description": "exponentially weighted fta mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_fta_mean"
+    },
+    {
+      "description": "exponentially weighted oreb mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_oreb_mean"
+    },
+    {
+      "description": "exponentially weighted dreb mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_dreb_mean"
+    },
+    {
+      "description": "exponentially weighted ast mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_ast_mean"
+    },
+    {
+      "description": "exponentially weighted stl mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_stl_mean"
+    },
+    {
+      "description": "exponentially weighted blk mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_blk_mean"
+    },
+    {
+      "description": "exponentially weighted tov mean (half-life 5.0 played games)",
+      "group": "core_history",
+      "name": "ew_tov_mean"
+    },
+    {
+      "description": "exponentially weighted fg2_pct",
+      "group": "core_history",
+      "name": "ew_fg2_pct"
+    },
+    {
+      "description": "exponentially weighted fg3_pct",
+      "group": "core_history",
+      "name": "ew_fg3_pct"
+    },
+    {
+      "description": "exponentially weighted ft_pct",
+      "group": "core_history",
+      "name": "ew_ft_pct"
+    },
+    {
+      "description": "exponentially weighted fga2 per 36",
+      "group": "core_history",
+      "name": "ew_fga2_rate36"
+    },
+    {
+      "description": "exponentially weighted fga3 per 36",
+      "group": "core_history",
+      "name": "ew_fga3_rate36"
+    },
+    {
+      "description": "exponentially weighted fta per 36",
+      "group": "core_history",
+      "name": "ew_fta_rate36"
+    },
+    {
+      "description": "exponentially weighted oreb per 36",
+      "group": "core_history",
+      "name": "ew_oreb_rate36"
+    },
+    {
+      "description": "exponentially weighted dreb per 36",
+      "group": "core_history",
+      "name": "ew_dreb_rate36"
+    },
+    {
+      "description": "exponentially weighted ast per 36",
+      "group": "core_history",
+      "name": "ew_ast_rate36"
+    },
+    {
+      "description": "exponentially weighted stl per 36",
+      "group": "core_history",
+      "name": "ew_stl_rate36"
+    },
+    {
+      "description": "exponentially weighted blk per 36",
+      "group": "core_history",
+      "name": "ew_blk_rate36"
+    },
+    {
+      "description": "exponentially weighted tov per 36",
+      "group": "core_history",
+      "name": "ew_tov_rate36"
+    },
+    {
+      "description": "effective sample size of EW played games",
+      "group": "core_history",
+      "name": "ew_games"
+    },
+    {
+      "description": "EW total minutes exposure",
+      "group": "core_history",
+      "name": "ew_minutes"
+    },
+    {
+      "description": "EW starts",
+      "group": "core_history",
+      "name": "ew_starts"
+    },
+    {
+      "description": "EW start rate",
+      "group": "core_history",
+      "name": "ew_starts_rate"
+    },
+    {
+      "description": "EW two-point attempt exposure",
+      "group": "core_history",
+      "name": "ew_fga2_total"
+    },
+    {
+      "description": "EW three-point attempt exposure",
+      "group": "core_history",
+      "name": "ew_fga3_total"
+    },
+    {
+      "description": "EW free-throw attempt exposure",
+      "group": "core_history",
+      "name": "ew_fta_total"
+    },
+    {
+      "description": "minutes mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_minutes_l3_minus_l8"
+    },
+    {
+      "description": "minutes mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_minutes_l8_minus_l20"
+    },
+    {
+      "description": "fga2 mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_fga2_l3_minus_l8"
+    },
+    {
+      "description": "fga2 mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_fga2_l8_minus_l20"
+    },
+    {
+      "description": "fga3 mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_fga3_l3_minus_l8"
+    },
+    {
+      "description": "fga3 mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_fga3_l8_minus_l20"
+    },
+    {
+      "description": "fta mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_fta_l3_minus_l8"
+    },
+    {
+      "description": "fta mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_fta_l8_minus_l20"
+    },
+    {
+      "description": "oreb mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_oreb_l3_minus_l8"
+    },
+    {
+      "description": "oreb mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_oreb_l8_minus_l20"
+    },
+    {
+      "description": "dreb mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_dreb_l3_minus_l8"
+    },
+    {
+      "description": "dreb mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_dreb_l8_minus_l20"
+    },
+    {
+      "description": "ast mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_ast_l3_minus_l8"
+    },
+    {
+      "description": "ast mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_ast_l8_minus_l20"
+    },
+    {
+      "description": "stl mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_stl_l3_minus_l8"
+    },
+    {
+      "description": "stl mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_stl_l8_minus_l20"
+    },
+    {
+      "description": "blk mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_blk_l3_minus_l8"
+    },
+    {
+      "description": "blk mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_blk_l8_minus_l20"
+    },
+    {
+      "description": "tov mean trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_tov_l3_minus_l8"
+    },
+    {
+      "description": "tov mean trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_tov_l8_minus_l20"
+    },
+    {
+      "description": "fg2_pct trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_fg2_pct_l3_minus_l8"
+    },
+    {
+      "description": "fg2_pct trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_fg2_pct_l8_minus_l20"
+    },
+    {
+      "description": "fg3_pct trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_fg3_pct_l3_minus_l8"
+    },
+    {
+      "description": "fg3_pct trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_fg3_pct_l8_minus_l20"
+    },
+    {
+      "description": "ft_pct trend last 3 minus last 8",
+      "group": "core_history",
+      "name": "trend_ft_pct_l3_minus_l8"
+    },
+    {
+      "description": "ft_pct trend last 8 minus last 20",
+      "group": "core_history",
+      "name": "trend_ft_pct_l8_minus_l20"
+    },
+    {
+      "description": "count of verified positive-minute appearances before origin",
+      "group": "core_history",
+      "name": "history_played_count"
+    },
+    {
+      "description": "log1p of prior verified positive-minute appearances",
+      "group": "core_history",
+      "name": "history_played_count_log1p"
+    },
+    {
+      "description": "indicator fewer than 3 prior played games",
+      "group": "core_history",
+      "name": "history_sparse_lt3"
+    },
+    {
+      "description": "indicator fewer than 8 prior played games",
+      "group": "core_history",
+      "name": "history_sparse_lt8"
+    },
+    {
+      "description": "indicator fewer than 20 prior played games",
+      "group": "core_history",
+      "name": "history_sparse_lt20"
+    },
+    {
+      "description": "indicator zero prior played games",
+      "group": "core_history",
+      "name": "history_zero"
+    },
+    {
+      "description": "calendar days from last prior played game to target date",
+      "group": "core_history",
+      "name": "history_last_played_days_gap"
+    },
+    {
+      "description": "number of prior team changes in played history",
+      "group": "core_history",
+      "name": "history_team_changed_count"
+    },
+    {
+      "description": "prior played games for origin-known current team",
+      "group": "role_context",
+      "name": "current_team_games"
+    },
+    {
+      "description": "prior starts for origin-known current team",
+      "group": "role_context",
+      "name": "current_team_starts"
+    },
+    {
+      "description": "start rate for origin-known current team",
+      "group": "role_context",
+      "name": "current_team_start_rate"
+    },
+    {
+      "description": "mean minutes for origin-known current team",
+      "group": "role_context",
+      "name": "current_team_minutes_mean"
+    },
+    {
+      "description": "current-team played games in last 3 played",
+      "group": "role_context",
+      "name": "current_team_games_last3"
+    },
+    {
+      "description": "current-team played games in last 8 played",
+      "group": "role_context",
+      "name": "current_team_games_last8"
+    },
+    {
+      "description": "current-team start rate in last 8 played",
+      "group": "role_context",
+      "name": "current_team_start_rate_last8"
+    },
+    {
+      "description": "played games before current team spell",
+      "group": "role_context",
+      "name": "prior_team_games"
+    },
+    {
+      "description": "starts before current team spell",
+      "group": "role_context",
+      "name": "prior_team_starts"
+    },
+    {
+      "description": "start rate before current team spell",
+      "group": "role_context",
+      "name": "prior_team_start_rate"
+    },
+    {
+      "description": "mean minutes before current team spell",
+      "group": "role_context",
+      "name": "prior_team_minutes_mean"
+    },
+    {
+      "description": "fraction of played history before current team spell",
+      "group": "role_context",
+      "name": "prior_team_share_of_history"
+    },
+    {
+      "description": "indicator prior team spell exists",
+      "group": "role_context",
+      "name": "has_prior_team_history"
+    },
+    {
+      "description": "consecutive latest played games for current team",
+      "group": "role_context",
+      "name": "team_spell_games"
+    },
+    {
+      "description": "calendar days since current team spell began",
+      "group": "role_context",
+      "name": "team_spell_days"
+    },
+    {
+      "description": "team change within last 20 played games or known trade event",
+      "group": "role_context",
+      "name": "team_changed_recent"
+    },
+    {
+      "description": "count of team changes in played history",
+      "group": "role_context",
+      "name": "team_change_count"
+    },
+    {
+      "description": "recent start rate last 3 played games",
+      "group": "role_context",
+      "name": "recent_starts_rate_l3"
+    },
+    {
+      "description": "recent start rate last 8 played games",
+      "group": "role_context",
+      "name": "recent_starts_rate_l8"
+    },
+    {
+      "description": "recent start rate last 20 played games",
+      "group": "role_context",
+      "name": "recent_starts_rate_l20"
+    },
+    {
+      "description": "played games with verified starter flag",
+      "group": "role_context",
+      "name": "recent_start_known_games"
+    },
+    {
+      "description": "HMM prior probability reduced role state",
+      "group": "role_context",
+      "name": "hmm_state_reduced"
+    },
+    {
+      "description": "HMM prior probability typical role state",
+      "group": "role_context",
+      "name": "hmm_state_typical"
+    },
+    {
+      "description": "HMM prior probability expanded role state",
+      "group": "role_context",
+      "name": "hmm_state_expanded"
+    },
+    {
+      "description": "HMM expected regulation minutes",
+      "group": "role_context",
+      "name": "hmm_expected_minutes"
+    },
+    {
+      "description": "HMM/start-model start probability",
+      "group": "role_context",
+      "name": "hmm_start_probability"
+    },
+    {
+      "description": "HMM predictive minutes p10",
+      "group": "role_context",
+      "name": "hmm_predictive_p10"
+    },
+    {
+      "description": "HMM predictive minutes p50",
+      "group": "role_context",
+      "name": "hmm_predictive_p50"
+    },
+    {
+      "description": "HMM predictive minutes p90",
+      "group": "role_context",
+      "name": "hmm_predictive_p90"
+    },
+    {
+      "description": "verified regulation-minute games in HMM state",
+      "group": "role_context",
+      "name": "hmm_evidence_games"
+    },
+    {
+      "description": "role events known at origin",
+      "group": "role_context",
+      "name": "role_events_known_count"
+    },
+    {
+      "description": "active starter role event known at origin",
+      "group": "role_context",
+      "name": "role_event_starter_active"
+    },
+    {
+      "description": "active bench role event known at origin",
+      "group": "role_context",
+      "name": "role_event_bench_active"
+    },
+    {
+      "description": "known trade event within 60 days",
+      "group": "role_context",
+      "name": "role_event_trade_known_recent"
+    },
+    {
+      "description": "manual role event known at origin",
+      "group": "role_context",
+      "name": "role_event_manual_known"
+    },
+    {
+      "description": "scheduled target tipoff minus origin in hours",
+      "group": "game_state",
+      "name": "forecast_lead_hours"
+    },
+    {
+      "description": "scheduled tipoff known at origin",
+      "group": "game_state",
+      "name": "target_scheduled_tipoff_known"
+    },
+    {
+      "description": "days between last prior played game and target date",
+      "group": "game_state",
+      "name": "rest_days_gap"
+    },
+    {
+      "description": "indicator rest days gap == 1",
+      "group": "game_state",
+      "name": "back_to_back"
+    },
+    {
+      "description": "1 home, 0 away; missing when schedule side unknown",
+      "group": "game_state",
+      "name": "home_away"
+    },
+    {
+      "description": "home/away known at origin",
+      "group": "game_state",
+      "name": "home_away_known"
+    },
+    {
+      "description": "origin-known target team available",
+      "group": "game_state",
+      "name": "target_team_known"
+    },
+    {
+      "description": "origin-scheduled target opponent available",
+      "group": "game_state",
+      "name": "target_opponent_known"
+    },
+    {
+      "description": "origin team membership agrees with authoritative origin schedule",
+      "group": "game_state",
+      "name": "origin_schedule_matchup_confirmed"
+    },
+    {
+      "description": "origin roster/history/trade team membership verified",
+      "group": "game_state",
+      "name": "origin_team_membership_verified"
+    },
+    {
+      "description": "dated injury report known at origin",
+      "group": "game_state",
+      "name": "status_reported"
+    },
+    {
+      "description": "known report status Out",
+      "group": "game_state",
+      "name": "known_status_out"
+    },
+    {
+      "description": "known report status Doubtful",
+      "group": "game_state",
+      "name": "known_status_doubtful"
+    },
+    {
+      "description": "known report status Questionable",
+      "group": "game_state",
+      "name": "known_status_questionable"
+    },
+    {
+      "description": "known report status other non-unknown category",
+      "group": "game_state",
+      "name": "known_status_other"
+    },
+    {
+      "description": "Doubtful/Out pregame override active",
+      "group": "game_state",
+      "name": "status_override"
+    },
+    {
+      "description": "own team recent prior pace",
+      "group": "matchup_quarter",
+      "name": "team_pace"
+    },
+    {
+      "description": "own team recent prior offensive rating",
+      "group": "matchup_quarter",
+      "name": "team_off_rating"
+    },
+    {
+      "description": "own team recent prior defensive rating",
+      "group": "matchup_quarter",
+      "name": "team_def_rating"
+    },
+    {
+      "description": "opponent recent prior pace",
+      "group": "matchup_quarter",
+      "name": "opponent_pace"
+    },
+    {
+      "description": "opponent recent prior offensive rating",
+      "group": "matchup_quarter",
+      "name": "opponent_off_rating"
+    },
+    {
+      "description": "opponent recent prior defensive rating",
+      "group": "matchup_quarter",
+      "name": "opponent_def_rating"
+    },
+    {
+      "description": "TeamHistory context estimated pace",
+      "group": "matchup_quarter",
+      "name": "context_estimated_pace"
+    },
+    {
+      "description": "TeamHistory opponent defensive rating",
+      "group": "matchup_quarter",
+      "name": "context_opponent_defensive_rating"
+    },
+    {
+      "description": "TeamHistory opponent turnovers per 100",
+      "group": "matchup_quarter",
+      "name": "context_opponent_turnovers_per100"
+    },
+    {
+      "description": "TeamHistory opponent missed FG per 100",
+      "group": "matchup_quarter",
+      "name": "context_opponent_missed_fg_per100"
+    },
+    {
+      "description": "TeamHistory attempts factor",
+      "group": "matchup_quarter",
+      "name": "context_attempts_factor"
+    },
+    {
+      "description": "TeamHistory free-throw factor",
+      "group": "matchup_quarter",
+      "name": "context_free_throws_factor"
+    },
+    {
+      "description": "TeamHistory rebound factor",
+      "group": "matchup_quarter",
+      "name": "context_rebounds_factor"
+    },
+    {
+      "description": "TeamHistory assist factor",
+      "group": "matchup_quarter",
+      "name": "context_assists_factor"
+    },
+    {
+      "description": "TeamHistory steal factor",
+      "group": "matchup_quarter",
+      "name": "context_steals_factor"
+    },
+    {
+      "description": "TeamHistory turnover factor",
+      "group": "matchup_quarter",
+      "name": "context_turnovers_factor"
+    },
+    {
+      "description": "own prior team games in context sample",
+      "group": "matchup_quarter",
+      "name": "context_sample_games_team"
+    },
+    {
+      "description": "opponent prior team games in context sample",
+      "group": "matchup_quarter",
+      "name": "context_sample_games_opponent"
+    },
+    {
+      "description": "matchup context available",
+      "group": "matchup_quarter",
+      "name": "context_available"
+    },
+    {
+      "description": "prior played games with quarter data",
+      "group": "matchup_quarter",
+      "name": "quarter_games_available"
+    },
+    {
+      "description": "mean Q4 minutes when quarter known",
+      "group": "matchup_quarter",
+      "name": "quarter_q4_minutes_mean"
+    },
+    {
+      "description": "mean Q4 share of regulation minutes",
+      "group": "matchup_quarter",
+      "name": "quarter_q4_minutes_share_mean"
+    },
+    {
+      "description": "Q4 FGA per minute when quarter known",
+      "group": "matchup_quarter",
+      "name": "quarter_q4_fga_per_min"
+    },
+    {
+      "description": "Q4 non-shooting counts per minute",
+      "group": "matchup_quarter",
+      "name": "quarter_q4_counts_per_min"
+    },
+    {
+      "description": "mean overtime minutes when quarter known",
+      "group": "matchup_quarter",
+      "name": "quarter_ot_minutes_mean"
+    },
+    {
+      "description": "rate of prior games with overtime minutes",
+      "group": "matchup_quarter",
+      "name": "quarter_ot_game_rate"
+    },
+    {
+      "description": "historical quarter usage available",
+      "group": "matchup_quarter",
+      "name": "quarter_available"
+    },
+    {
+      "description": "prior games with usable reconciled closing feature",
+      "group": "matchup_quarter",
+      "name": "closing_games_available"
+    },
+    {
+      "description": "mean closing-window minutes",
+      "group": "matchup_quarter",
+      "name": "closing_minutes_mean"
+    },
+    {
+      "description": "recency-decayed closing usage per minute",
+      "group": "matchup_quarter",
+      "name": "closing_usage_rate"
+    },
+    {
+      "description": "reconciled closing usage available",
+      "group": "matchup_quarter",
+      "name": "closing_available"
+    },
+    {
+      "description": "Part I advanced player feature minutesPerGame when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_minutesPerGame"
+    },
+    {
+      "description": "Part I advanced player feature pace when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_pace"
+    },
+    {
+      "description": "Part I advanced player feature offRtg when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_offRtg"
+    },
+    {
+      "description": "Part I advanced player feature defRtg when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_defRtg"
+    },
+    {
+      "description": "Part I advanced player feature usgPct when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_usgPct"
+    },
+    {
+      "description": "Part I advanced player feature eUsgPct when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_eUsgPct"
+    },
+    {
+      "description": "Part I advanced player feature fgaPer36 when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_fgaPer36"
+    },
+    {
+      "description": "Part I advanced player feature ftaPer36 when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_ftaPer36"
+    },
+    {
+      "description": "Part I advanced player feature tovPer36 when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_tovPer36"
+    },
+    {
+      "description": "Part I advanced player feature astPct when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_astPct"
+    },
+    {
+      "description": "Part I advanced player feature rebPct when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_rebPct"
+    },
+    {
+      "description": "Part I advanced player feature fg3aPer36 when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_fg3aPer36"
+    },
+    {
+      "description": "Part I advanced player feature tsPct when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_tsPct"
+    },
+    {
+      "description": "Part I advanced player feature stlPer36 when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_stlPer36"
+    },
+    {
+      "description": "Part I advanced player feature blkPer36 when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_blkPer36"
+    },
+    {
+      "description": "Part I advanced player feature opponentDefRtg when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_opponentDefRtg"
+    },
+    {
+      "description": "Part I advanced player feature opponentPace when known at origin",
+      "group": "advanced_opportunity",
+      "name": "adv_opponentPace"
+    },
+    {
+      "description": "Part I opportunity feature when known at origin",
+      "group": "advanced_opportunity",
+      "name": "opp_live_ball_turnovers_committed_per100"
+    },
+    {
+      "description": "Part I opportunity feature when known at origin",
+      "group": "advanced_opportunity",
+      "name": "opp_near_rim_fga_per100"
+    },
+    {
+      "description": "any Part I advanced feature available",
+      "group": "advanced_opportunity",
+      "name": "advanced_available"
+    },
+    {
+      "description": "any Part I opportunity feature available",
+      "group": "advanced_opportunity",
+      "name": "opportunity_available"
+    }
+  ],
+  "featureVersion": "pit-ml-features-2",
+  "leadBuckets": [
+    {
+      "highHoursExclusive": 48.0,
+      "lowHoursInclusive": 0.0,
+      "name": "lead_0_48h"
+    },
+    {
+      "highHoursExclusive": 120.0,
+      "lowHoursInclusive": 48.0,
+      "name": "lead_48_120h"
+    },
+    {
+      "highHoursExclusive": null,
+      "lowHoursInclusive": 120.0,
+      "name": "lead_120h_plus"
+    }
+  ],
+  "levels": [
+    "core_box_history",
+    "core_plus_matchup_role_quarter",
+    "optional_advanced_opportunity"
+  ],
+  "missingValuePolicy": "JSON null / NaN in compressed matrix; aligned missingness entry 1; observed zero is 0.0 with missingness 0",
+  "originLeadOffsetsDays": [
+    1,
+    3,
+    7
+  ],
+  "originOnlyConfidenceColumns": [
+    "origin_schedule_matchup_confirmed",
+    "origin_team_membership_verified"
+  ],
+  "retiredLeakedColumns": [
+    "team_origin_confirmed",
+    "team_identity_outcome_fallback"
+  ],
+  "rollingFolds": [
+    {
+      "fold": 1,
+      "trainEnd": "2025-12-31",
+      "validationEnd": "2026-01-28",
+      "validationStart": "2026-01-01"
+    },
+    {
+      "fold": 2,
+      "trainEnd": "2026-01-28",
+      "validationEnd": "2026-02-25",
+      "validationStart": "2026-01-29"
+    },
+    {
+      "fold": 3,
+      "trainEnd": "2026-02-25",
+      "validationEnd": "2026-03-25",
+      "validationStart": "2026-02-26"
+    },
+    {
+      "fold": 4,
+      "trainEnd": "2026-03-25",
+      "validationEnd": "2026-04-30",
+      "validationStart": "2026-03-26"
+    },
+    {
+      "fold": 5,
+      "trainEnd": "2026-09-30",
+      "validationEnd": "2026-10-28",
+      "validationStart": "2026-10-01"
+    },
+    {
+      "fold": 6,
+      "trainEnd": "2026-10-28",
+      "validationEnd": "2026-11-30",
+      "validationStart": "2026-10-29"
+    }
+  ],
+  "splitDefinitions": {
+    "development": {
+      "end": "2026-11-30",
+      "start": "2026-10-01"
+    },
+    "reserved_diagnostic": {
+      "end": "2026-12-15",
+      "start": "2026-12-01"
+    },
+    "training": {
+      "end": "2026-09-30",
+      "start": "2025-10-21"
+    }
+  }
+}

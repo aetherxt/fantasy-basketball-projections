@@ -1,0 +1,1691 @@
+{
+  "byBlock": {
+    "fold_1": {
+      "blockId": "fold_1",
+      "commonScoredCases": 28,
+      "distinctScoredOutcomes": 24,
+      "fitFold": 1,
+      "forest": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 0.4583333333333333,
+          "coverage80": 0.5,
+          "crps": 2.495751953125,
+          "medianMae": 3.645833333333334,
+          "p10Error": -5.2875000000000005,
+          "p90Error": 0.4847222222222209,
+          "pinballMedian": 1.8889322916666667,
+          "strictBeatBrier": 0.346046730324074,
+          "width50": 4.487152777777778,
+          "width80": 5.772222222222223
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.2881401909722222,
+          "18.7": 0.5,
+          "19.85": 0.25
+        },
+        "weightSum": 24.0
+      },
+      "fullCases": 28,
+      "isEarlierFitFold": true,
+      "pairedComparison": {
+        "commonCases": 28,
+        "crpsWinTieLoss": {
+          "losses": 11,
+          "rule": "win when forest CRPS < released CRPS",
+          "ties": 0,
+          "wins": 17
+        },
+        "pairedBlockBootstrap": {
+          "cases": 28,
+          "dateBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.2625,
+                "ciLower95": -0.5,
+                "ciUpper95": 0.0,
+                "observed": -0.25,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.15621880425347187,
+                "ciLower95": -0.43116319444444384,
+                "ciUpper95": 0.14766710069444447,
+                "observed": -0.14174804687499967,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 0.8805208333333334,
+                "ciLower95": 0.677083333333333,
+                "ciUpper95": 1.0645833333333339,
+                "observed": 0.8708333333333335,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.6923459201388887,
+                "ciLower95": -0.8116319444444442,
+                "ciUpper95": -0.5605034722222223,
+                "observed": -0.6860677083333333,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": 0.09190809461805553,
+                "ciLower95": 0.013274016203703708,
+                "ciUpper95": 0.17881944444444442,
+                "observed": 0.09604673032407407,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.276284722222222,
+                "ciLower95": -4.3076388888888895,
+                "ciUpper95": -4.247916666666668,
+                "observed": -4.277777777777779,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          },
+          "metrics": {},
+          "replicates": 20,
+          "seed": 20261220,
+          "weekBlockBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.25,
+                "ciLower95": -0.5,
+                "ciUpper95": 0.0,
+                "observed": -0.25,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.14174804687499967,
+                "ciLower95": -0.43116319444444384,
+                "ciUpper95": 0.14766710069444447,
+                "observed": -0.14174804687499967,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 0.8708333333333333,
+                "ciLower95": 0.677083333333333,
+                "ciUpper95": 1.0645833333333339,
+                "observed": 0.8708333333333335,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.6860677083333333,
+                "ciLower95": -0.8116319444444442,
+                "ciUpper95": -0.5605034722222223,
+                "observed": -0.6860677083333333,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": 0.09604673032407407,
+                "ciLower95": 0.013274016203703708,
+                "ciUpper95": 0.17881944444444442,
+                "observed": 0.09604673032407407,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.277777777777779,
+                "ciLower95": -4.3076388888888895,
+                "ciUpper95": -4.247916666666668,
+                "observed": -4.277777777777779,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          }
+        },
+        "weightSum": 24.0,
+        "weightedMetricDifferences": {
+          "coverage80": -0.25,
+          "crps": -0.14174804687499967,
+          "medianMae": 0.8708333333333332,
+          "pinballMedian": -0.6860677083333333,
+          "strictBeatBrier": 0.09604673032407407,
+          "width80": -4.277777777777778
+        }
+      },
+      "released": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 0.75,
+          "coverage80": 0.75,
+          "crps": 2.637500000000001,
+          "medianMae": 2.7750000000000004,
+          "p10Error": -7.637500000000004,
+          "p90Error": 2.412499999999999,
+          "pinballMedian": 2.575000000000001,
+          "strictBeatBrier": 0.25,
+          "width50": 10.050000000000004,
+          "width80": 10.050000000000004
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.25,
+          "18.7": 0.25,
+          "19.85": 0.25
+        },
+        "weightSum": 24.0
+      }
+    },
+    "fold_2": {
+      "blockId": "fold_2",
+      "commonScoredCases": 28,
+      "distinctScoredOutcomes": 24,
+      "fitFold": 2,
+      "forest": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 0.5,
+          "coverage80": 0.5,
+          "crps": 2.4257459852430565,
+          "medianMae": 3.5541666666666685,
+          "p10Error": -0.48749999999999954,
+          "p90Error": 5.14236111111111,
+          "pinballMedian": 1.8326171874999997,
+          "strictBeatBrier": 0.16554090711805555,
+          "width50": 4.244965277777778,
+          "width80": 5.6298611111111105
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.2860785590277778,
+          "18.99": 0.2912868923611111,
+          "19.85": 0.08479817708333333,
+          "21.0": 0.0
+        },
+        "weightSum": 24.0
+      },
+      "fullCases": 28,
+      "isEarlierFitFold": true,
+      "pairedComparison": {
+        "commonCases": 28,
+        "crpsWinTieLoss": {
+          "losses": 14,
+          "rule": "win when forest CRPS < released CRPS",
+          "ties": 0,
+          "wins": 14
+        },
+        "pairedBlockBootstrap": {
+          "cases": 28,
+          "dateBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.5,
+                "ciLower95": -0.5,
+                "ciUpper95": -0.5,
+                "observed": -0.5,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.06921129014756891,
+                "ciLower95": -0.43760850694444375,
+                "ciUpper95": 0.2641004774305559,
+                "observed": -0.0867540147569439,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 1.1913888888888897,
+                "ciLower95": 0.6722222222222233,
+                "ciUpper95": 1.6611111111111114,
+                "observed": 1.1666666666666672,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.6718413628472224,
+                "ciLower95": -0.8407118055555554,
+                "ciUpper95": -0.5190538194444445,
+                "observed": -0.6798828124999999,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": -0.021521674262152773,
+                "ciLower95": -0.030707465277777776,
+                "ciUpper95": -0.01321072048611111,
+                "observed": -0.021959092881944444,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.42545138888889,
+                "ciLower95": -4.5263888888888895,
+                "ciUpper95": -4.313888888888891,
+                "observed": -4.42013888888889,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          },
+          "metrics": {},
+          "replicates": 20,
+          "seed": 20261220,
+          "weekBlockBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.5,
+                "ciLower95": -0.5,
+                "ciUpper95": -0.5,
+                "observed": -0.5,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.0867540147569439,
+                "ciLower95": -0.43760850694444375,
+                "ciUpper95": 0.2641004774305559,
+                "observed": -0.0867540147569439,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 1.1666666666666674,
+                "ciLower95": 0.6722222222222233,
+                "ciUpper95": 1.6611111111111114,
+                "observed": 1.1666666666666672,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.6798828125,
+                "ciLower95": -0.8407118055555554,
+                "ciUpper95": -0.5190538194444445,
+                "observed": -0.6798828124999999,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": -0.02195909288194444,
+                "ciLower95": -0.030707465277777776,
+                "ciUpper95": -0.01321072048611111,
+                "observed": -0.021959092881944444,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.42013888888889,
+                "ciLower95": -4.5263888888888895,
+                "ciUpper95": -4.313888888888891,
+                "observed": -4.42013888888889,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          }
+        },
+        "weightSum": 24.0,
+        "weightedMetricDifferences": {
+          "coverage80": -0.5,
+          "crps": -0.0867540147569439,
+          "medianMae": 1.1666666666666676,
+          "pinballMedian": -0.6798828124999999,
+          "strictBeatBrier": -0.021959092881944444,
+          "width80": -4.42013888888889
+        }
+      },
+      "released": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 1.0,
+          "coverage80": 1.0,
+          "crps": 2.512500000000001,
+          "medianMae": 2.3875000000000006,
+          "p10Error": -5.2875000000000005,
+          "p90Error": 4.762499999999999,
+          "pinballMedian": 2.512500000000001,
+          "strictBeatBrier": 0.1875,
+          "width50": 10.050000000000004,
+          "width80": 10.050000000000004
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.25,
+          "18.99": 0.25,
+          "19.85": 0.25,
+          "21.0": 0.0
+        },
+        "weightSum": 24.0
+      }
+    },
+    "fold_3": {
+      "blockId": "fold_3",
+      "commonScoredCases": 28,
+      "distinctScoredOutcomes": 24,
+      "fitFold": 3,
+      "forest": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 0.4305555555555555,
+          "coverage80": 0.5,
+          "crps": 2.249660915798612,
+          "medianMae": 3.1291666666666678,
+          "p10Error": -5.079166666666667,
+          "p90Error": 0.5166666666666654,
+          "pinballMedian": 1.7583984375000004,
+          "strictBeatBrier": 0.32415093315972227,
+          "width50": 4.558159722222221,
+          "width80": 5.595833333333334
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.2966037326388889,
+          "18.7": 0.5,
+          "19.85": 0.25,
+          "19.97": 0.25
+        },
+        "weightSum": 24.0
+      },
+      "fullCases": 28,
+      "isEarlierFitFold": true,
+      "pairedComparison": {
+        "commonCases": 28,
+        "crpsWinTieLoss": {
+          "losses": 11,
+          "rule": "win when forest CRPS < released CRPS",
+          "ties": 0,
+          "wins": 17
+        },
+        "pairedBlockBootstrap": {
+          "cases": 28,
+          "dateBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.2625,
+                "ciLower95": -0.5,
+                "ciUpper95": 0.0,
+                "observed": -0.25,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.3917408582899303,
+                "ciLower95": -0.4658745659722216,
+                "ciUpper95": -0.3098036024305557,
+                "observed": -0.38783908420138863,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 0.37895833333333295,
+                "ciLower95": -0.14166666666666794,
+                "ciUpper95": 0.8500000000000004,
+                "observed": 0.35416666666666624,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.8179155815972221,
+                "ciLower95": -0.8428819444444442,
+                "ciUpper95": -0.7903211805555556,
+                "observed": -0.8166015624999998,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": 0.06755710177951392,
+                "ciLower95": -0.05772569444444444,
+                "ciUpper95": 0.20602756076388892,
+                "observed": 0.07415093315972224,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.454479166666667,
+                "ciLower95": -4.460416666666668,
+                "ciUpper95": -4.447916666666667,
+                "observed": -4.4541666666666675,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          },
+          "metrics": {},
+          "replicates": 20,
+          "seed": 20261220,
+          "weekBlockBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.25,
+                "ciLower95": -0.5,
+                "ciUpper95": 0.0,
+                "observed": -0.25,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.38783908420138863,
+                "ciLower95": -0.4658745659722216,
+                "ciUpper95": -0.3098036024305557,
+                "observed": -0.38783908420138863,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 0.35416666666666624,
+                "ciLower95": -0.14166666666666794,
+                "ciUpper95": 0.8500000000000004,
+                "observed": 0.35416666666666624,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.8166015624999998,
+                "ciLower95": -0.8428819444444442,
+                "ciUpper95": -0.7903211805555556,
+                "observed": -0.8166015624999998,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": 0.07415093315972224,
+                "ciLower95": -0.05772569444444444,
+                "ciUpper95": 0.20602756076388892,
+                "observed": 0.07415093315972224,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.4541666666666675,
+                "ciLower95": -4.460416666666668,
+                "ciUpper95": -4.447916666666667,
+                "observed": -4.4541666666666675,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          }
+        },
+        "weightSum": 24.0,
+        "weightedMetricDifferences": {
+          "coverage80": -0.25,
+          "crps": -0.38783908420138874,
+          "medianMae": 0.35416666666666624,
+          "pinballMedian": -0.8166015624999999,
+          "strictBeatBrier": 0.07415093315972222,
+          "width80": -4.454166666666667
+        }
+      },
+      "released": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 0.75,
+          "coverage80": 0.75,
+          "crps": 2.637500000000001,
+          "medianMae": 2.7750000000000004,
+          "p10Error": -7.637500000000004,
+          "p90Error": 2.412499999999999,
+          "pinballMedian": 2.575000000000001,
+          "strictBeatBrier": 0.25,
+          "width50": 10.050000000000004,
+          "width80": 10.050000000000004
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.25,
+          "18.7": 0.25,
+          "19.85": 0.25,
+          "19.97": 0.25
+        },
+        "weightSum": 24.0
+      }
+    },
+    "fold_4": {
+      "blockId": "fold_4",
+      "commonScoredCases": 28,
+      "distinctScoredOutcomes": 24,
+      "fitFold": 4,
+      "forest": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 0.5,
+          "coverage80": 0.5972222222222222,
+          "crps": 1.8641004774305558,
+          "medianMae": 2.598958333333332,
+          "p10Error": -1.3125,
+          "p90Error": 4.534722222222221,
+          "pinballMedian": 1.584027777777778,
+          "strictBeatBrier": 0.09648980034722222,
+          "width50": 4.015798611111112,
+          "width80": 5.847222222222222
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.2521158854166667,
+          "18.99": 0.1037868923611111,
+          "19.85": 0.03005642361111111,
+          "21.0": 0.0
+        },
+        "weightSum": 24.0
+      },
+      "fullCases": 28,
+      "isEarlierFitFold": true,
+      "pairedComparison": {
+        "commonCases": 28,
+        "crpsWinTieLoss": {
+          "losses": 8,
+          "rule": "win when forest CRPS < released CRPS",
+          "ties": 0,
+          "wins": 20
+        },
+        "pairedBlockBootstrap": {
+          "cases": 28,
+          "dateBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.40763888888888883,
+                "ciLower95": -0.5,
+                "ciUpper95": -0.3055555555555555,
+                "observed": -0.40277777777777773,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.6355335828993057,
+                "ciLower95": -0.905718315972222,
+                "ciUpper95": -0.3910807291666669,
+                "observed": -0.6483995225694444,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 0.21887152777777738,
+                "ciLower95": 0.0631944444444444,
+                "ciUpper95": 0.3597222222222216,
+                "observed": 0.211458333333333,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.9231770833333336,
+                "ciLower95": -1.034375,
+                "ciUpper95": -0.8225694444444448,
+                "observed": -0.9284722222222225,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": -0.09139133029513886,
+                "ciLower95": -0.0986328125,
+                "ciUpper95": -0.08338758680555554,
+                "observed": -0.09101019965277778,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.211770833333334,
+                "ciLower95": -4.382638888888889,
+                "ciUpper95": -4.022916666666666,
+                "observed": -4.202777777777778,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          },
+          "metrics": {},
+          "replicates": 20,
+          "seed": 20261220,
+          "weekBlockBootstrap": {
+            "blocks": 2,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.4027777777777778,
+                "ciLower95": -0.5,
+                "ciUpper95": -0.3055555555555555,
+                "observed": -0.40277777777777773,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.6483995225694444,
+                "ciLower95": -0.905718315972222,
+                "ciUpper95": -0.3910807291666669,
+                "observed": -0.6483995225694444,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": 0.211458333333333,
+                "ciLower95": 0.0631944444444444,
+                "ciUpper95": 0.3597222222222216,
+                "observed": 0.211458333333333,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -0.9284722222222225,
+                "ciLower95": -1.034375,
+                "ciUpper95": -0.8225694444444448,
+                "observed": -0.9284722222222225,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": -0.09101019965277776,
+                "ciLower95": -0.0986328125,
+                "ciUpper95": -0.08338758680555554,
+                "observed": -0.09101019965277778,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -4.2027777777777775,
+                "ciLower95": -4.382638888888889,
+                "ciUpper95": -4.022916666666666,
+                "observed": -4.202777777777778,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          }
+        },
+        "weightSum": 24.0,
+        "weightedMetricDifferences": {
+          "coverage80": -0.40277777777777773,
+          "crps": -0.6483995225694444,
+          "medianMae": 0.21145833333333294,
+          "pinballMedian": -0.9284722222222225,
+          "strictBeatBrier": -0.09101019965277778,
+          "width80": -4.202777777777778
+        }
+      },
+      "released": {
+        "cases": 28,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 24,
+        "metrics": {
+          "coverage50": 1.0,
+          "coverage80": 1.0,
+          "crps": 2.512500000000001,
+          "medianMae": 2.3875000000000006,
+          "p10Error": -5.2875000000000005,
+          "p90Error": 4.762499999999999,
+          "pinballMedian": 2.512500000000001,
+          "strictBeatBrier": 0.1875,
+          "width50": 10.050000000000004,
+          "width80": 10.050000000000004
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.25,
+          "18.99": 0.25,
+          "19.85": 0.25,
+          "21.0": 0.0
+        },
+        "weightSum": 24.0
+      }
+    },
+    "split_development": {
+      "blockId": "split_development",
+      "commonScoredCases": 42,
+      "distinctScoredOutcomes": 36,
+      "fitFold": 0,
+      "forest": {
+        "cases": 42,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 36,
+        "metrics": {
+          "coverage50": 0.6018518518518519,
+          "coverage80": 0.8333333333333333,
+          "crps": 1.5499674479166667,
+          "medianMae": 2.3009259259259265,
+          "p10Error": -2.7194444444444454,
+          "p90Error": 3.7965277777777775,
+          "pinballMedian": 1.494299768518518,
+          "strictBeatBrier": 0.1023582175925926,
+          "width50": 4.217592592592593,
+          "width80": 6.515972222222224
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.24529803240740738,
+          "18.99": 0.14699074074074073,
+          "19.85": 0.01714409722222222,
+          "21.0": 0.0
+        },
+        "weightSum": 36.0
+      },
+      "fullCases": 42,
+      "isEarlierFitFold": false,
+      "pairedComparison": {
+        "commonCases": 42,
+        "crpsWinTieLoss": {
+          "losses": 5,
+          "rule": "win when forest CRPS < released CRPS",
+          "ties": 0,
+          "wins": 37
+        },
+        "pairedBlockBootstrap": {
+          "cases": 42,
+          "dateBootstrap": {
+            "blocks": 3,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.1638888888888889,
+                "ciLower95": -0.24074074074074073,
+                "ciUpper95": -0.0877314814814815,
+                "observed": -0.16666666666666666,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.965268825954861,
+                "ciLower95": -1.0686977810329856,
+                "ciUpper95": -0.8670627170138889,
+                "observed": -0.9625325520833332,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": -0.06717592592592601,
+                "ciLower95": -0.15706018518518508,
+                "ciUpper95": 0.06388888888888873,
+                "observed": -0.07407407407407417,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -1.0209512442129631,
+                "ciLower95": -1.073220486111111,
+                "ciUpper95": -0.975607638888889,
+                "observed": -1.0182002314814815,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": -0.08619339554398148,
+                "ciLower95": -0.10617404513888888,
+                "ciUpper95": -0.055556233723958355,
+                "observed": -0.0851417824074074,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -3.5582638888888893,
+                "ciLower95": -4.018750000000001,
+                "ciUpper95": -3.2081481481481484,
+                "observed": -3.534027777777778,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          },
+          "metrics": {},
+          "replicates": 20,
+          "seed": 20261220,
+          "weekBlockBootstrap": {
+            "blocks": 3,
+            "metrics": {
+              "coverage80": {
+                "bootstrapMean": -0.17361111111111108,
+                "ciLower95": -0.2747685185185185,
+                "ciUpper95": -0.0877314814814815,
+                "observed": -0.16666666666666666,
+                "replicates": 20
+              },
+              "crps": {
+                "bootstrapMean": -0.9540041775173608,
+                "ciLower95": -1.0686977810329856,
+                "ciUpper95": -0.8276364474826391,
+                "observed": -0.9625325520833332,
+                "replicates": 20
+              },
+              "medianMae": {
+                "bootstrapMean": -0.07561342592592606,
+                "ciLower95": -0.16915509259259234,
+                "ciUpper95": -0.004456018518518685,
+                "observed": -0.07407407407407417,
+                "replicates": 20
+              },
+              "pinballMedian": {
+                "bootstrapMean": -1.0145623553240743,
+                "ciLower95": -1.060792824074074,
+                "ciUpper95": -0.9597710503472224,
+                "observed": -1.0182002314814815,
+                "replicates": 20
+              },
+              "strictBeatBrier": {
+                "bootstrapMean": -0.08604555483217592,
+                "ciLower95": -0.10472027813946759,
+                "ciUpper95": -0.055088071469907435,
+                "observed": -0.0851417824074074,
+                "replicates": 20
+              },
+              "width80": {
+                "bootstrapMean": -3.5332986111111118,
+                "ciLower95": -3.7801851851851853,
+                "ciUpper95": -3.1360185185185188,
+                "observed": -3.534027777777778,
+                "replicates": 20
+              }
+            },
+            "replicates": 20
+          }
+        },
+        "weightSum": 36.0,
+        "weightedMetricDifferences": {
+          "coverage80": -0.16666666666666666,
+          "crps": -0.9625325520833332,
+          "medianMae": -0.07407407407407415,
+          "pinballMedian": -1.0182002314814813,
+          "strictBeatBrier": -0.0851417824074074,
+          "width80": -3.534027777777778
+        }
+      },
+      "released": {
+        "cases": 42,
+        "countDiagnosticsAvailable": true,
+        "countDiagnosticsUnavailableCases": 0,
+        "distinctOutcomes": 36,
+        "metrics": {
+          "coverage50": 1.0,
+          "coverage80": 1.0,
+          "crps": 2.512500000000001,
+          "medianMae": 2.375000000000001,
+          "p10Error": -5.874999999999999,
+          "p90Error": 4.175,
+          "pinballMedian": 2.512500000000001,
+          "strictBeatBrier": 0.1875,
+          "width50": 10.050000000000004,
+          "width80": 10.050000000000004
+        },
+        "strictBeatBrierByThreshold": {
+          "16.95": 0.25,
+          "18.99": 0.25,
+          "19.85": 0.25,
+          "21.0": 0.0
+        },
+        "weightSum": 36.0
+      }
+    }
+  },
+  "cohort": {
+    "baselineStatusCounts": {
+      "usable": 154
+    },
+    "commonScoredCases": 154,
+    "distinctScoredOutcomes": 132,
+    "excludedReasons": {},
+    "forest_available_played_rows": 154,
+    "fullExportedCases": 154
+  },
+  "comparatorClassification": "fixture_stub_non_production",
+  "evidenceKind": "synthetic_fixture",
+  "fixtureStubComparator": true,
+  "forestExport": {
+    "directory": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a08-20261221-022627/implementation/artifacts/a08-forest-oof-20261223/synthetic_fixture/export",
+    "drawCount": 16,
+    "manifestFileSha256": "317a9ce3af2b7e3caeafee77c393c3a3f2c7a4eaa28d89908fbff19bb118cf44",
+    "manifestSha256": "c975b3999891f7f4f12b6c5f31f68ff72319535fb732acd70681b3b0bb39dd68"
+  },
+  "gradingVersion": "corrective-a08-forest-grading-1",
+  "metrics": {
+    "forest": {
+      "cases": 154,
+      "countDiagnosticsAvailable": true,
+      "countDiagnosticsUnavailableCases": 0,
+      "distinctOutcomes": 132,
+      "metrics": {
+        "coverage50": 0.5075757575757578,
+        "coverage80": 0.6085858585858588,
+        "crps": 2.065492818813133,
+        "medianMae": 2.9780934343434358,
+        "p10Error": -2.9537878787878813,
+        "p90Error": 2.9769570707070705,
+        "pinballMedian": 1.6918955176767685,
+        "strictBeatBrier": 0.19741194497053882,
+        "width50": 4.296811868686872,
+        "width80": 5.930744949494951
+      },
+      "strictBeatBrierByThreshold": {
+        "16.95": 0.2710700757575758,
+        "18.7": 0.49999999999999994,
+        "18.99": 0.175874255952381,
+        "19.85": 0.11646740845959606,
+        "19.97": 0.25,
+        "21.0": 0.0
+      },
+      "weightSum": 131.99999999999994
+    },
+    "released": {
+      "cases": 154,
+      "countDiagnosticsAvailable": true,
+      "countDiagnosticsUnavailableCases": 0,
+      "distinctOutcomes": 132,
+      "metrics": {
+        "coverage50": 0.9090909090909092,
+        "coverage80": 0.9090909090909092,
+        "crps": 2.5579545454545407,
+        "medianMae": 2.525,
+        "p10Error": -6.302272727272727,
+        "p90Error": 3.7477272727272766,
+        "pinballMedian": 2.535227272727268,
+        "strictBeatBrier": 0.21022727272727285,
+        "width50": 10.04999999999998,
+        "width80": 10.04999999999998
+      },
+      "strictBeatBrierByThreshold": {
+        "16.95": 0.25,
+        "18.7": 0.25,
+        "18.99": 0.25,
+        "19.85": 0.25,
+        "19.97": 0.25,
+        "21.0": 0.0
+      },
+      "weightSum": 131.99999999999994
+    }
+  },
+  "notRealEvidence": true,
+  "notes": [
+    "Matched on exact canonical case IDs and scored played outcomes.",
+    "Count/rare-stat diagnostics require complete released box lines; score-only releases explicitly record unavailable count diagnostics.",
+    "A fixture-stub comparator is non-production diagnostic evidence only."
+  ],
+  "pairedComparisons": {
+    "forest_minus_released": {
+      "commonCases": 154,
+      "crpsWinTieLoss": {
+        "losses": 49,
+        "rule": "win when forest CRPS < released CRPS",
+        "ties": 0,
+        "wins": 105
+      },
+      "pairedBlockBootstrap": {
+        "cases": 154,
+        "dateBootstrap": {
+          "blocks": 11,
+          "metrics": {
+            "coverage80": {
+              "bootstrapMean": -0.27752525252525256,
+              "ciLower95": -0.3347853535353535,
+              "ciUpper95": -0.18162878787878795,
+              "observed": -0.3005050505050505,
+              "replicates": 20
+            },
+            "crps": {
+              "bootstrapMean": -0.489175347222222,
+              "ciLower95": -0.6323758335306185,
+              "ciUpper95": -0.29171459467724115,
+              "observed": -0.4924617266414139,
+              "replicates": 20
+            },
+            "medianMae": {
+              "bootstrapMean": 0.43526515151515144,
+              "ciLower95": 0.30775094696969685,
+              "ciUpper95": 0.6112768308080805,
+              "observed": 0.4530934343434343,
+              "replicates": 20
+            },
+            "pinballMedian": {
+              "bootstrapMean": -0.8430208333333334,
+              "ciLower95": -0.9026361268939395,
+              "ciUpper95": -0.7643322877209597,
+              "observed": -0.8433317550505051,
+              "replicates": 20
+            },
+            "strictBeatBrier": {
+              "bootstrapMean": -0.001991718947285348,
+              "ciLower95": -0.033128074363425915,
+              "ciUpper95": 0.05234619551636149,
+              "observed": -0.012815327756734,
+              "replicates": 20
+            },
+            "width80": {
+              "bootstrapMean": -4.141767676767679,
+              "ciLower95": -4.320669191919194,
+              "ciUpper95": -3.9661442550505055,
+              "observed": -4.119255050505052,
+              "replicates": 20
+            }
+          },
+          "replicates": 20
+        },
+        "metrics": {},
+        "replicates": 20,
+        "seed": 20261220,
+        "weekBlockBootstrap": {
+          "blocks": 11,
+          "metrics": {
+            "coverage80": {
+              "bootstrapMean": -0.30946969696969695,
+              "ciLower95": -0.4196969696969697,
+              "ciUpper95": -0.2320707070707071,
+              "observed": -0.3005050505050505,
+              "replicates": 20
+            },
+            "crps": {
+              "bootstrapMean": -0.5054306739267675,
+              "ciLower95": -0.6354938668915717,
+              "ciUpper95": -0.2862259558475378,
+              "observed": -0.4924617266414139,
+              "replicates": 20
+            },
+            "medianMae": {
+              "bootstrapMean": 0.4640151515151514,
+              "ciLower95": 0.28835069444444433,
+              "ciUpper95": 0.6489630681818181,
+              "observed": 0.4530934343434343,
+              "replicates": 20
+            },
+            "pinballMedian": {
+              "bootstrapMean": -0.8474502840909091,
+              "ciLower95": -0.9047878196022728,
+              "ciUpper95": -0.7584343434343435,
+              "observed": -0.8433317550505051,
+              "replicates": 20
+            },
+            "strictBeatBrier": {
+              "bootstrapMean": -0.01707052622579966,
+              "ciLower95": -0.054388407183817336,
+              "ciUpper95": 0.03222421973642675,
+              "observed": -0.012815327756734,
+              "replicates": 20
+            },
+            "width80": {
+              "bootstrapMean": -4.105609217171718,
+              "ciLower95": -4.247144886363636,
+              "ciUpper95": -3.9298532196969704,
+              "observed": -4.119255050505052,
+              "replicates": 20
+            }
+          },
+          "replicates": 20
+        }
+      },
+      "weightSum": 132.0,
+      "weightedMetricDifferences": {
+        "coverage80": -0.3005050505050505,
+        "crps": -0.4924617266414139,
+        "medianMae": 0.4530934343434341,
+        "pinballMedian": -0.843331755050505,
+        "strictBeatBrier": -0.012815327756734012,
+        "width80": -4.119255050505052
+      }
+    }
+  },
+  "productionComparator": false,
+  "releasedComparator": {
+    "drawCount": 16,
+    "exportChecksum": "120706f2d28f5214ca574a624602f702f27e4e9cf5bf7083e7c556f0a5829b2e",
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-track-goal-corrective-a08-20261221-022627/implementation/artifacts/a08-forest-oof-20261223/synthetic_fixture/synthetic_released_comparator_export.json",
+    "providerId": "a08_test_fixture_released",
+    "providerKind": "fixture_stub",
+    "providerVersion": "a08-fixture-stub-1",
+    "scoringVersion": "37f110a6426b573b",
+    "source": "export_path",
+    "sourceFitManifestSha256": "704c89ae76e7564ce6fd1e41815032b60286e77f836d73d7ac54789d54cc265a"
+  },
+  "scoring": {
+    "scoringVersion": "37f110a6426b573b",
+    "scoringWeights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    },
+    "strictBeatRule": "FPTS > threshold (ties do not beat)",
+    "thresholdsByBlock": {
+      "fold_1": [
+        16.95,
+        18.7,
+        19.85
+      ],
+      "fold_2": [
+        16.95,
+        18.99,
+        19.85,
+        21.0
+      ],
+      "fold_3": [
+        16.95,
+        18.7,
+        19.85,
+        19.97
+      ],
+      "fold_4": [
+        16.95,
+        18.99,
+        19.85,
+        21.0
+      ],
+      "split_development": [
+        16.95,
+        18.99,
+        19.85,
+        21.0
+      ]
+    }
+  },
+  "statMarginalDiagnostics": {
+    "forest": {
+      "ast": {
+        "actualMean": 3.0000000000000013,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 3.0000000000000013,
+        "rare": {
+          "ast>=5": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "blk": {
+        "actualMean": 0.0,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 0.0,
+        "rare": {
+          "blk>=1": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          },
+          "blk>=2": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "fg3m": {
+        "actualMean": 2.0,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 2.0,
+        "rare": {
+          "fg3m>=2": {
+            "actualFrequency": 1.0,
+            "brier": 0.0,
+            "predictedProbability": 1.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "fga": {
+        "actualMean": 16.681818181818183,
+        "bias": 0.0069444444444501895,
+        "cases": 154,
+        "coverage50": 0.7651515151515154,
+        "coverage80": 0.8106060606060609,
+        "drawCrps": 0.6960621843434349,
+        "meanAbsError": 0.9955808080808086,
+        "predictedMean": 16.688762626262633,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 1.2152777777777781,
+        "width80": 1.900252525252526
+      },
+      "fgm": {
+        "actualMean": 7.363636363636367,
+        "bias": 0.0029987373737359398,
+        "cases": 154,
+        "coverage50": 0.5075757575757578,
+        "coverage80": 0.6085858585858588,
+        "drawCrps": 1.7502466066919198,
+        "meanAbsError": 2.2406881313131324,
+        "predictedMean": 7.366635101010103,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 3.6313131313131324,
+        "width80": 5.021464646464649
+      },
+      "fta": {
+        "actualMean": 3.0000000000000013,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 3.0000000000000013,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "ftm": {
+        "actualMean": 2.0,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 2.0,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "minutes": {
+        "actualMean": 27.00000000000001,
+        "bias": -0.053188131313132485,
+        "cases": 154,
+        "coverage50": 0.5631313131313134,
+        "coverage80": 0.8434343434343436,
+        "drawCrps": 1.2998638731060608,
+        "meanAbsError": 2.0140467171717176,
+        "predictedMean": 26.94681186868688,
+        "rare": {
+          "minutes>=25": {
+            "actualFrequency": 0.8333333333333337,
+            "brier": 0.14609966856060616,
+            "predictedProbability": 0.8293876262626269,
+            "weight": 131.99999999999994
+          },
+          "minutes>=30": {
+            "actualFrequency": 0.16666666666666674,
+            "brier": 0.1428050031565657,
+            "predictedProbability": 0.15735479797979807,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 3.582702020202021,
+        "width80": 5.2070707070707085
+      },
+      "pts": {
+        "actualMean": 18.72727272727274,
+        "bias": 0.005997474747473601,
+        "cases": 154,
+        "coverage50": 0.5075757575757578,
+        "coverage80": 0.6085858585858588,
+        "drawCrps": 3.5004932133838396,
+        "meanAbsError": 4.481376262626265,
+        "predictedMean": 18.733270202020215,
+        "rare": {
+          "pts>=10": {
+            "actualFrequency": 1.0,
+            "brier": 0.0,
+            "predictedProbability": 1.0,
+            "weight": 131.99999999999994
+          },
+          "pts>=20": {
+            "actualFrequency": 0.5000000000000002,
+            "brier": 0.2710700757575758,
+            "predictedProbability": 0.4927398989898991,
+            "weight": 131.99999999999994
+          },
+          "pts>=30": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 7.262626262626265,
+        "width80": 10.042929292929298
+      },
+      "reb": {
+        "actualMean": 5.000000000000002,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 5.000000000000002,
+        "rare": {
+          "reb>=10": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          },
+          "reb>=5": {
+            "actualFrequency": 1.0,
+            "brier": 0.0,
+            "predictedProbability": 1.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "stl": {
+        "actualMean": 1.0,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 1.0,
+        "rare": {
+          "stl>=1": {
+            "actualFrequency": 1.0,
+            "brier": 0.0,
+            "predictedProbability": 1.0,
+            "weight": 131.99999999999994
+          },
+          "stl>=2": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "tov": {
+        "actualMean": 1.0,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 1.0,
+        "rare": {
+          "tov>=3": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      }
+    },
+    "released": {
+      "ast": {
+        "actualMean": 3.0000000000000013,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.5,
+        "meanAbsError": 0.0,
+        "predictedMean": 3.0000000000000013,
+        "rare": {
+          "ast>=5": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 2.0,
+        "width80": 2.0
+      },
+      "blk": {
+        "actualMean": 0.0,
+        "bias": 0.5,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.25,
+        "meanAbsError": 0.5,
+        "predictedMean": 0.5,
+        "rare": {
+          "blk>=1": {
+            "actualFrequency": 0.0,
+            "brier": 0.25,
+            "predictedProbability": 0.5,
+            "weight": 131.99999999999994
+          },
+          "blk>=2": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 1.0,
+        "width80": 1.0
+      },
+      "fg3m": {
+        "actualMean": 2.0,
+        "bias": -0.49999999999999933,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.25,
+        "meanAbsError": 0.5,
+        "predictedMean": 1.5000000000000007,
+        "rare": {
+          "fg3m>=2": {
+            "actualFrequency": 1.0,
+            "brier": 0.25,
+            "predictedProbability": 0.5,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 1.0,
+        "width80": 1.0
+      },
+      "fga": {
+        "actualMean": 16.681818181818183,
+        "bias": -4.181818181818172,
+        "cases": 154,
+        "coverage50": 0.6363636363636367,
+        "coverage80": 0.6363636363636367,
+        "drawCrps": 2.4318181818181825,
+        "meanAbsError": 4.181818181818185,
+        "predictedMean": 12.50000000000001,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 7.000000000000004,
+        "width80": 7.000000000000004
+      },
+      "fgm": {
+        "actualMean": 7.363636363636367,
+        "bias": -1.3636363636363642,
+        "cases": 154,
+        "coverage50": 0.6363636363636367,
+        "coverage80": 0.6363636363636367,
+        "drawCrps": 1.6818181818181832,
+        "meanAbsError": 2.1818181818181825,
+        "predictedMean": 6.000000000000003,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 4.0,
+        "width80": 4.0
+      },
+      "fta": {
+        "actualMean": 3.0000000000000013,
+        "bias": -1.0000000000000013,
+        "cases": 154,
+        "coverage50": 0.0,
+        "coverage80": 0.0,
+        "drawCrps": 1.0,
+        "meanAbsError": 1.0,
+        "predictedMean": 2.0,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "ftm": {
+        "actualMean": 2.0,
+        "bias": -0.49999999999999933,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.25,
+        "meanAbsError": 0.5,
+        "predictedMean": 1.5000000000000007,
+        "rare": {},
+        "weight": 131.99999999999994,
+        "width50": 1.0,
+        "width80": 1.0
+      },
+      "minutes": {
+        "actualMean": 27.00000000000001,
+        "bias": -2.531250000000001,
+        "cases": 154,
+        "coverage50": 0.33333333333333354,
+        "coverage80": 0.33333333333333354,
+        "drawCrps": 2.462890625000001,
+        "meanAbsError": 2.6875000000000013,
+        "predictedMean": 24.46875000000001,
+        "rare": {
+          "minutes>=25": {
+            "actualFrequency": 0.8333333333333337,
+            "brier": 0.41015625000000033,
+            "predictedProbability": 0.3125000000000001,
+            "weight": 131.99999999999994
+          },
+          "minutes>=30": {
+            "actualFrequency": 0.16666666666666674,
+            "brier": 0.16666666666666674,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 1.0,
+        "width80": 1.0
+      },
+      "pts": {
+        "actualMean": 18.72727272727274,
+        "bias": -3.727272727272736,
+        "cases": 154,
+        "coverage50": 0.6363636363636367,
+        "coverage80": 0.6363636363636367,
+        "drawCrps": 3.863636363636364,
+        "meanAbsError": 4.818181818181822,
+        "predictedMean": 15.000000000000007,
+        "rare": {
+          "pts>=10": {
+            "actualFrequency": 1.0,
+            "brier": 0.0,
+            "predictedProbability": 1.0,
+            "weight": 131.99999999999994
+          },
+          "pts>=20": {
+            "actualFrequency": 0.5000000000000002,
+            "brier": 0.25,
+            "predictedProbability": 0.5,
+            "weight": 131.99999999999994
+          },
+          "pts>=30": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 10.000000000000004,
+        "width80": 10.000000000000004
+      },
+      "reb": {
+        "actualMean": 5.000000000000002,
+        "bias": 0.5000000000000011,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.7500000000000003,
+        "meanAbsError": 0.5,
+        "predictedMean": 5.5000000000000036,
+        "rare": {
+          "reb>=10": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          },
+          "reb>=5": {
+            "actualFrequency": 1.0,
+            "brier": 0.25,
+            "predictedProbability": 0.5,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 3.0000000000000013,
+        "width80": 3.0000000000000013
+      },
+      "stl": {
+        "actualMean": 1.0,
+        "bias": 0.0,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.0,
+        "meanAbsError": 0.0,
+        "predictedMean": 1.0,
+        "rare": {
+          "stl>=1": {
+            "actualFrequency": 1.0,
+            "brier": 0.0,
+            "predictedProbability": 1.0,
+            "weight": 131.99999999999994
+          },
+          "stl>=2": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 0.0,
+        "width80": 0.0
+      },
+      "tov": {
+        "actualMean": 1.0,
+        "bias": 0.5000000000000007,
+        "cases": 154,
+        "coverage50": 1.0,
+        "coverage80": 1.0,
+        "drawCrps": 0.25,
+        "meanAbsError": 0.5,
+        "predictedMean": 1.5000000000000007,
+        "rare": {
+          "tov>=3": {
+            "actualFrequency": 0.0,
+            "brier": 0.0,
+            "predictedProbability": 0.0,
+            "weight": 131.99999999999994
+          }
+        },
+        "weight": 131.99999999999994,
+        "width50": 1.0,
+        "width80": 1.0
+      }
+    }
+  },
+  "syntheticOnly": true
+}

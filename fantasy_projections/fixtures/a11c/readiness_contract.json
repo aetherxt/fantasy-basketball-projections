@@ -1,0 +1,597 @@
+{
+  "fixtureVersion": "a11c-readiness-fixture-1",
+  "contractVersion": "a11c-readiness-contract-1",
+  "assignment": "A11c — Part I replay and prospective-readiness adapters",
+  "syntheticOnly": true,
+  "notRealEvidence": true,
+  "syntheticRecordsOnly": true,
+  "note": "SYNTHETIC CONTRACT FIXTURE ONLY — not real player/game evidence, decisions, reports, advanced stats, timing or holdout outcomes. Consumers must never import these records into a real evidence database or count them toward a real prospective sample/gate.",
+  "statusVocabulary": [
+    "READY_REAL_EVIDENCE",
+    "PARTIAL_REAL_EVIDENCE",
+    "ENGINEERING_VERIFIED_EVIDENCE_PENDING",
+    "BLOCKED_MISSING_SOURCE_EVIDENCE",
+    "BLOCKED_MISSING_CONTRACT"
+  ],
+  "itemKeys": [
+    "task1Form",
+    "task4Scorecard",
+    "task6AbsencePilot",
+    "task7JointSimulator",
+    "task11Advanced",
+    "task12Closing",
+    "task13Thresholds",
+    "task14LeadTimeCalibration",
+    "prospectiveDecisionEvidence"
+  ],
+  "itemRequirements": {
+    "task1Form": {
+      "holdoutWindow": [
+        "2026-12-16",
+        "2026-12-31"
+      ],
+      "minGameCases": 200,
+      "minDistinctGamePlayers": 30,
+      "minGameBlocks": 2,
+      "minBlocksWithAtLeast40Cases": 2,
+      "minUpdatedCases": 50,
+      "minUpdatedPlayers": 10,
+      "minUpdatedBlocks": 2,
+      "minWeeklyCases": 100,
+      "minWeeklyPlayers": 30,
+      "minWeeklyBlocks": 2,
+      "minSingleGameCases": 25,
+      "prospectiveWeeklyEvents": 100,
+      "prospectiveDistinctPlayers": 30,
+      "prospectiveIndependentWeeks": 2,
+      "prospectiveSingleGameGraded": 25,
+      "gateOutcomeWhenUnavailable": "INSUFFICIENT_SAMPLE_OR_UNTOUCHED_HOLDOUT_UNAVAILABLE"
+    },
+    "task4Scorecard": {
+      "pruningDefault": "off",
+      "proposedLiveRetentionDays": 14,
+      "expiryRequiresExplicitOptIn": true,
+      "correctionAuditAppendOnly": true,
+      "thresholdReconstructionFromCompactEvidence": true
+    },
+    "task6AbsencePilot": {
+      "version": "pooled-absence-pregame-2",
+      "holdoutBlock": [
+        "2026-12-01",
+        "2026-12-15"
+      ],
+      "minHoldoutTeamGamesForGate": 30,
+      "gateReasonBelowMinimum": "INSUFFICIENT_HOLDOUT_SAMPLE",
+      "candidateActive": false
+    },
+    "task7JointSimulator": {
+      "evaluationWindow": [
+        "2026-12-02",
+        "2026-12-15"
+      ],
+      "requiresOriginKnownPeriodCounts": true,
+      "periodFeatureVersion": "quarter-period-1",
+      "jointDefaultEnabled": false
+    },
+    "task11Advanced": {
+      "defaultFeatureVersion": "advanced-box-pbp-1",
+      "explanatoryFeatureVersion": "advanced-pbpstats-cache-1",
+      "defaultForecastAffected": false,
+      "rawPbpPolicy": "temporary_only"
+    },
+    "task12Closing": {
+      "closingFeatureVersion": "closing-features-3",
+      "closingModelVersion": "closing-scenario-2",
+      "periodFeatureVersion": "quarter-period-1",
+      "defaultModelChangedByReplay": false
+    },
+    "task13Thresholds": {
+      "operator": ">=",
+      "fptsThresholds": [
+        20.0,
+        22.0,
+        25.0,
+        30.0
+      ],
+      "minutesThresholds": [
+        25.0,
+        30.0
+      ],
+      "minimumReliableSample": 30,
+      "savedForecastMinutesDrawsRequired": true
+    },
+    "task14LeadTimeCalibration": {
+      "minHoldoutCases": 150,
+      "minHoldoutBucketCases": 40,
+      "buckets": [
+        "nearTip",
+        "twoToFourDays",
+        "fivePlusDays"
+      ],
+      "minHoldoutWeekBlocks": 4,
+      "minHoldoutDateBlocks": 6,
+      "minVerifiedTimingCoverage": 0.8,
+      "productionCandidateActivated": false
+    },
+    "prospectiveDecisionEvidence": {
+      "authoritativeSources": [
+        "sleeper_verified",
+        "sleeper_matchup_calendar",
+        "sleeper_official_export",
+        "sleeper_api_archive",
+        "nba_official_record",
+        "nba_official_schedule",
+        "nba_official_final"
+      ],
+      "fixtureExcluded": true,
+      "selfReportedLabelOnly": true,
+      "formProspectiveSample": {
+        "matchedWeeklyEvents": 100,
+        "distinctPlayers": 30,
+        "independentWeeks": 2,
+        "singleGameGraded": 25
+      }
+    }
+  },
+  "contractDependencies": {
+    "A01a": {
+      "module": "replay_origin",
+      "expectedVersion": "pit-cutoff-1",
+      "required": [
+        "validate_information_cutoff",
+        "validate_artifact_cutoffs",
+        "normalize_input_provenance",
+        "resolve_cutoff"
+      ]
+    },
+    "A02a": {
+      "module": "periods",
+      "expectedVersion": "quarter-period-1",
+      "required": [
+        "period_coverage_summary",
+        "period_audit",
+        "merge_archive_row"
+      ]
+    },
+    "A03b": {
+      "module": "replay_origin",
+      "expectedVersion": "released-comparator-provider-1",
+      "required": [
+        "ReleasedProductionComparatorProvider",
+        "FixtureReleasedComparatorProvider"
+      ]
+    },
+    "A11a": {
+      "module": "schedule",
+      "expectedVersion": "a11a-calendar-timing-sources",
+      "required": [
+        "BKA_WEEK_SPAN_SOURCE",
+        "boundary_assignment_source"
+      ]
+    },
+    "A11b": {
+      "module": "source_coverage",
+      "expectedVersion": "source-coverage-a11b-1",
+      "required": [
+        "build_coverage_manifest",
+        "import_pbpstats_cache",
+        "store_report_edition"
+      ]
+    },
+    "A13a": {
+      "module": "revision_store",
+      "expectedVersion": "a13a-revision-store-1",
+      "required": [
+        "RevisionResolver",
+        "resolve_at",
+        "revision_history"
+      ]
+    },
+    "A14": {
+      "module": "injury_report_history",
+      "expectedVersion": "a14b-injury-report-history-1",
+      "required": [
+        "coverage_report",
+        "status_as_of",
+        "report_rows_as_of"
+      ]
+    },
+    "A17a": {
+      "module": "result_evidence",
+      "expectedVersion": "result-evidence-1",
+      "required": [
+        "classify_result",
+        "map_source_status",
+        "authoritative_grade"
+      ]
+    },
+    "A18a": {
+      "module": "lock_in",
+      "expectedVersion": "lock-in-decision-evidence-1",
+      "required": [
+        "import_evidence_batch",
+        "attach_evidence",
+        "decision_selection_report",
+        "PROSPECTIVE_ELIGIBILITY_VERSION"
+      ]
+    },
+    "A19a": {
+      "module": "game_sets",
+      "expectedVersion": "lockin-game-set-coverage-1",
+      "required": [
+        "resolve_game_set",
+        "coverage_from_odds",
+        "coverage_from_entries"
+      ]
+    }
+  },
+  "consumerCases": {
+    "pitCutoff": [
+      {
+        "id": "date_only_valid",
+        "cutoff": "2026-11-15",
+        "origin": "2026-11-16T12:00:00+00:00",
+        "targetDate": "2026-11-16",
+        "expectValid": true,
+        "expectBoundary": "2026-11-16T00:00:00+00:00"
+      },
+      {
+        "id": "date_only_same_day_noon_invalid",
+        "cutoff": "2026-11-16",
+        "origin": "2026-11-16T12:00:00+00:00",
+        "targetDate": "2026-11-17",
+        "expectValid": false
+      },
+      {
+        "id": "timestamp_equality_invalid",
+        "cutoff": "2026-11-16T12:00:00+00:00",
+        "origin": "2026-11-16T12:00:00+00:00",
+        "targetDate": "2026-11-17",
+        "expectValid": false
+      },
+      {
+        "id": "target_date_leakage_invalid",
+        "cutoff": "2026-12-15",
+        "origin": "2026-12-17T10:27:02+00:00",
+        "targetDate": "2026-12-15",
+        "expectValid": false
+      },
+      {
+        "id": "lead_fit_cutoff_valid",
+        "cutoff": "2026-11-15",
+        "origin": "2026-12-01T00:00:00+00:00",
+        "targetDate": "2026-12-01",
+        "expectValid": true,
+        "expectBoundary": "2026-11-16T00:00:00+00:00"
+      }
+    ],
+    "resultEvidence": [
+      {
+        "id": "authoritative_played",
+        "classification": {
+          "resultState": "verified_played",
+          "scoringStatus": "verified_complete",
+          "gradeAvailability": "authoritative",
+          "gradeStatus": "graded",
+          "authoritativeGradeAvailable": true,
+          "authoritativeEligible": true,
+          "provisionalSummaryEligible": false,
+          "reasons": []
+        },
+        "expectAuthoritative": true
+      },
+      {
+        "id": "provisional_discipline",
+        "classification": {
+          "resultState": "verified_played",
+          "scoringStatus": "provisional_unverified_discipline",
+          "gradeAvailability": "provisional_summary_only",
+          "gradeStatus": "provisional",
+          "authoritativeGradeAvailable": false,
+          "authoritativeEligible": false,
+          "provisionalSummaryEligible": true,
+          "reasons": [
+            "DISCIPLINE_UNVERIFIED_REQUIRED"
+          ]
+        },
+        "expectAuthoritative": false
+      },
+      {
+        "id": "verified_dnp_excluded",
+        "classification": {
+          "resultState": "verified_dnp",
+          "gradeAvailability": "excluded_verified_nonappearance",
+          "gradeStatus": "excluded",
+          "authoritativeGradeAvailable": false,
+          "excludedNonappearance": true,
+          "reasons": []
+        },
+        "expectAuthoritative": false
+      },
+      {
+        "id": "missing_final_pending",
+        "classification": {
+          "resultState": "missing_final",
+          "gradeAvailability": "pending_missing_final",
+          "gradeStatus": "pending",
+          "authoritativeGradeAvailable": false,
+          "reasons": []
+        },
+        "expectAuthoritative": false
+      }
+    ],
+    "decisionEvidence": [
+      {
+        "id": "reproduction_retrospective_self_reported",
+        "decision": {
+          "decisionId": "li_synthetic_repro_initial",
+          "evidenceClass": "retrospective_local",
+          "timingClass": "retrospective",
+          "verificationStatus": "self_reported_unverified",
+          "authoritativeVerified": false,
+          "prospectiveEligible": false,
+          "authoritativeProspectiveEligible": false,
+          "prospectiveBlockers": [
+            "NOT_CONTEMPORANEOUS",
+            "RECORDED_AT_OR_AFTER_RELEVANT_CUTOFF"
+          ]
+        },
+        "expectGenuineAuthoritative": false,
+        "expectExcluded": false,
+        "expectSelfReported": true
+      },
+      {
+        "id": "independently_verified_contemporaneous",
+        "decision": {
+          "decisionId": "li_synthetic_verified",
+          "evidenceClass": "independently_verified_contemporaneous",
+          "timingClass": "contemporaneous",
+          "verificationStatus": "independently_verified",
+          "authoritativeVerified": true,
+          "prospectiveEligible": true,
+          "authoritativeProspectiveEligible": true,
+          "prospectiveBlockers": []
+        },
+        "expectGenuineAuthoritative": true,
+        "expectExcluded": false,
+        "expectSelfReported": false
+      },
+      {
+        "id": "excluded_fixture",
+        "decision": {
+          "decisionId": "li_synthetic_fixture",
+          "caseKind": "fixture",
+          "caseLabel": "synthetic-contract-only",
+          "evidenceClass": "excluded_fixture",
+          "timingClass": "excluded",
+          "verificationStatus": "excluded",
+          "authoritativeVerified": false,
+          "prospectiveEligible": false,
+          "authoritativeProspectiveEligible": false,
+          "prospectiveBlockers": [
+            "EXCLUDED_FIXTURE"
+          ]
+        },
+        "expectGenuineAuthoritative": false,
+        "expectExcluded": true,
+        "expectSelfReported": false
+      },
+      {
+        "id": "contemporaneous_local_self_reported",
+        "decision": {
+          "decisionId": "li_synthetic_local",
+          "evidenceClass": "contemporaneous_local",
+          "timingClass": "contemporaneous",
+          "verificationStatus": "self_reported_unverified",
+          "authoritativeVerified": false,
+          "prospectiveEligible": true,
+          "authoritativeProspectiveEligible": false,
+          "prospectiveBlockers": []
+        },
+        "expectGenuineAuthoritative": false,
+        "expectExcluded": false,
+        "expectSelfReported": true
+      }
+    ],
+    "gameSetCoverage": [
+      {
+        "id": "partial_mixed_requested_set",
+        "record": {
+          "requestedGameIds": [
+            "0022600001",
+            "0022600999"
+          ],
+          "requestedGameIdsRaw": [
+            "0022600001",
+            "0022600999"
+          ],
+          "requestedGameSetSource": "explicit",
+          "usableGameIds": [
+            "0022600001"
+          ],
+          "unrecognizedGameIds": [
+            "0022600999"
+          ],
+          "missingGameIds": [
+            "0022600999"
+          ],
+          "omittedGameIds": [
+            "0022600999"
+          ],
+          "omitted": [
+            {
+              "gameId": "0022600999",
+              "reason": "unrecognized_game_id",
+              "detail": "synthetic"
+            }
+          ],
+          "omittedByReason": {
+            "unrecognized_game_id": [
+              "0022600999"
+            ]
+          },
+          "coverageStatus": "partial",
+          "complete": false,
+          "partial": true,
+          "probabilityStatus": "available",
+          "probabilityGameIds": [
+            "0022600001"
+          ],
+          "gameSetCoverage": {
+            "schemaVersion": "lockin-game-set-coverage-1",
+            "semanticsVersion": "lockin-game-set-semantics-1",
+            "status": "partial"
+          }
+        },
+        "expectCoverageStatus": "partial",
+        "expectComplete": false,
+        "expectPartial": true,
+        "expectProbabilityStatus": "available"
+      },
+      {
+        "id": "official_status_zero_only",
+        "record": {
+          "requestedGameIds": [
+            "g_zero"
+          ],
+          "usableGameIds": [],
+          "officialStatusZeroGameIds": [
+            "g_zero"
+          ],
+          "missingGameIds": [],
+          "omittedGameIds": [],
+          "coverageStatus": "unavailable",
+          "complete": false,
+          "partial": false,
+          "probabilityStatus": "unavailable",
+          "probabilityGameIds": [],
+          "gameSetCoverage": {
+            "schemaVersion": "lockin-game-set-coverage-1",
+            "status": "unavailable"
+          }
+        },
+        "expectCoverageStatus": "unavailable",
+        "expectComplete": false,
+        "expectPartial": false,
+        "expectProbabilityStatus": "unavailable"
+      },
+      {
+        "id": "complete_subset",
+        "record": {
+          "usableGameIds": [
+            "g1"
+          ],
+          "missingGameIds": [],
+          "omittedGameIds": [],
+          "coverageStatus": "complete",
+          "complete": true,
+          "partial": false,
+          "probabilityStatus": "available",
+          "probabilityGameIds": [
+            "g1"
+          ],
+          "gameSetCoverage": {
+            "schemaVersion": "lockin-game-set-coverage-1",
+            "status": "complete"
+          }
+        },
+        "expectCoverageStatus": "complete",
+        "expectComplete": true,
+        "expectPartial": false,
+        "expectProbabilityStatus": "available"
+      }
+    ],
+    "revisionInterval": [
+      {
+        "id": "period_counts_only_visible_after_observation",
+        "current": {
+          "knownFrom": "2026-12-16T12:00:00+00:00",
+          "hasPeriodCounts": true,
+          "hasQuarter": true,
+          "played": true
+        },
+        "revision": {
+          "knownFrom": "",
+          "knownUntil": "2026-12-16T12:00:00+00:00",
+          "hasPeriodCounts": false,
+          "hasQuarter": true,
+          "played": true
+        },
+        "origins": [
+          {
+            "origin": "2026-12-15T00:00:00+00:00",
+            "expectPeriodCountRows": 0,
+            "expectQuarterRows": 1,
+            "expectPlayedRows": 1
+          },
+          {
+            "origin": "2026-12-17T00:00:00+00:00",
+            "expectPeriodCountRows": 1,
+            "expectQuarterRows": 1,
+            "expectPlayedRows": 1
+          }
+        ]
+      }
+    ],
+    "calendar": [
+      {
+        "id": "bka_provisional",
+        "source": "bka_league_week_span",
+        "verified": false,
+        "expectLabel": "bka_league_week_span_provisional",
+        "expectVerified": false
+      },
+      {
+        "id": "sleeper_verified",
+        "source": "sleeper_matchup_calendar",
+        "verified": true,
+        "expectLabel": "sleeper_matchup_boundaries",
+        "expectVerified": true
+      },
+      {
+        "id": "other_provisional",
+        "source": "other_source",
+        "verified": false,
+        "expectLabel": "sleeper_matchup_boundaries_provisional",
+        "expectVerified": false
+      }
+    ],
+    "reportEdition": [
+      {
+        "id": "single_synthetic_edition",
+        "payload": {
+          "schemaVersion": "report-edition-a11b-1",
+          "editionId": "synthetic-edition-1",
+          "issuedUtc": "2026-11-16T07:15:00+00:00",
+          "observedAt": "2026-11-16T08:37:13+00:00",
+          "reportDates": [
+            "2026-11-16",
+            "2026-11-17"
+          ],
+          "games": [
+            {
+              "gameId": "synthetic"
+            }
+          ],
+          "submittedPairs": 1,
+          "notYetSubmittedPairs": 1
+        },
+        "expectPayloads": 1,
+        "expectReportDatesInPayloads": 2,
+        "expectReportDatesCovered": 1
+      }
+    ]
+  },
+  "invariantsExpected": {
+    "defaultModelUnchanged": true,
+    "jointDefaultEnabled": false,
+    "jointCandidateInactive": true,
+    "pruningDefaultOff": true,
+    "refreshPolicy": "user_requested_only",
+    "refreshPerformedByReadiness": false,
+    "strictLockInRule": "FPTS > scoreToBeat",
+    "attainmentOperator": ">=",
+    "rawPbpPolicy": "temporary_only",
+    "noActivationPerformed": true
+  }
+}

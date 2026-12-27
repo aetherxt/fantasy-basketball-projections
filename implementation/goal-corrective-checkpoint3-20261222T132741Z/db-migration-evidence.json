@@ -1,0 +1,535 @@
+{
+  "afterConnectTwice": {
+    "counts": {
+      "appearance_coverage": 42546,
+      "appearance_revisions": 70010,
+      "appearances": 42546,
+      "closing_evidence": 0,
+      "feature_revisions": 0,
+      "lock_in_decision_evidence": 0,
+      "lock_in_decision_results": 0,
+      "lock_in_decisions": 0,
+      "lock_in_evidence_records": 0,
+      "snapshots": 10,
+      "team_game_revisions": 0,
+      "team_games": 3224
+    },
+    "foreignKeyCheck": [],
+    "integrity": "ok",
+    "migrationLedgers": {
+      "closing_evidence_migrations": [
+        [
+          1,
+          "a02b_closing_evidence_v1",
+          "2026-12-22T13:26:24.697679+00:00",
+          "{\"contractVersion\": \"closing-evidence-revisions-1\", \"coverageSeeded\": 0, \"currentRows\": 0, \"evidenceVersion\": \"closing-evidence-1\", \"metadataSeeded\": 0, \"normalizedTimestamps\": 0}"
+        ]
+      ],
+      "feature_revision_migrations": [
+        [
+          1,
+          "a13b_feature_revisions_v1",
+          "2026-12-22T13:26:24+00:00",
+          "{\"conflicts\":0,\"kinds\":{\"advanced_player\":{\"conflicts\":0,\"entities\":0,\"rows\":0},\"advanced_team\":{\"conflicts\":0,\"entities\":0,\"rows\":0},\"closing\":{\"conflicts\":0,\"entities\":0,\"rows\":0},\"opportunity\":{\"conflicts\":0,\"entities\":0,\"rows\":0}},\"legacyRows\":0}"
+        ]
+      ],
+      "final_coverage_migrations": [
+        [
+          1,
+          "a14a_final_coverage",
+          "2026-12-22T13:26:24+00:00",
+          "{\"contractVersion\":\"a14a-final-coverage-1\",\"tables\":[\"final_game_coverage\",\"final_player_coverage\",\"final_source_observations\",\"final_retry_backlog\"]}"
+        ]
+      ],
+      "import_unit_migrations": [
+        [
+          1,
+          "a14c_import_integrity_v1",
+          "2026-12-22T13:26:24.780859+00:00",
+          "{\"contractVersion\":\"a14c-import-integrity-1\",\"tables\":[\"import_unit_attempts\",\"import_unit_state\"]}"
+        ]
+      ],
+      "injury_report_history_migrations": [
+        [
+          1,
+          "a14b_injury_report_history_v1",
+          "2026-12-22T13:26:24.761650+00:00",
+          "{\"a11bConflicts\":0,\"a11bDuplicates\":0,\"a11bEditionsCreated\":0,\"a11bPayloadsSeen\":0,\"clearCount\":0,\"conflictCount\":0,\"contractVersion\":\"a14b-injury-report-history-1\",\"editionCount\":0,\"legacyFutureInjuryRows\":0,\"legacyInjuryInputKeys\":[\"future_injuries\"],\"observationCount\":0,\"rejectionCount\":0,\"schemaVersion\":1,\"statusCount\":0,\"teamSlotCount\":0}"
+        ]
+      ],
+      "input_retention_migrations": [
+        [
+          1,
+          "a13c_input_retention_v1",
+          "2026-12-22T13:26:34+00:00",
+          "{\"contractVersion\":\"a13c-input-retention-1\",\"tables\":[\"compact_input_expirations\",\"compact_input_pins\",\"input_retention_runs\"]}"
+        ]
+      ],
+      "revision_store_migrations": [
+        [
+          1,
+          "a13a_revision_store_v1",
+          "2026-12-22T13:26:24.781651+00:00",
+          "{\"appearanceConflictRows\":0,\"appearanceCurrent\":42546,\"appearanceMetadataRows\":112556,\"appearanceRevisions\":70010,\"formStates\":579,\"snapshots\":10,\"teamConflictRows\":0,\"teamCurrent\":3224,\"teamMetadataRows\":3224,\"teamRevisions\":0}"
+        ]
+      ]
+    },
+    "rowHashes": {
+      "lock_in_decision_results": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "lock_in_decisions": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "snapshots": {
+        "rows": 10,
+        "sha256": "f88485e7a3cb71e0a3c79626e3e5696d4f48d9e49ccd0d33f7d19ef21f9eb499"
+      }
+    },
+    "tableCount": 69,
+    "tables": [
+      "appearance_coverage",
+      "appearance_revisions",
+      "appearances",
+      "closing_evidence",
+      "closing_evidence_conflicts",
+      "closing_evidence_coverage",
+      "closing_evidence_meta",
+      "closing_evidence_migrations",
+      "closing_evidence_rejections",
+      "closing_evidence_revisions",
+      "compact_input_expirations",
+      "compact_input_pins",
+      "feature_revision_conflicts",
+      "feature_revision_coverage",
+      "feature_revision_definitions",
+      "feature_revision_expirations",
+      "feature_revision_migrations",
+      "feature_revision_rejections",
+      "feature_revisions",
+      "final_coverage_migrations",
+      "final_game_coverage",
+      "final_player_coverage",
+      "final_retry_backlog",
+      "final_source_observations",
+      "form_states",
+      "import_unit_attempts",
+      "import_unit_migrations",
+      "import_unit_state",
+      "injury_report_clears",
+      "injury_report_edition_conflicts",
+      "injury_report_edition_games",
+      "injury_report_edition_observations",
+      "injury_report_edition_rejections",
+      "injury_report_editions",
+      "injury_report_history_migrations",
+      "injury_report_player_statuses",
+      "injury_report_team_submissions",
+      "injury_report_unmatched_statuses",
+      "input_retention_migrations",
+      "input_retention_runs",
+      "inputs",
+      "lock_in_decision_evidence",
+      "lock_in_decision_results",
+      "lock_in_decisions",
+      "lock_in_evidence_records",
+      "matchup_week_boundaries",
+      "opportunity_features",
+      "player_advanced_features",
+      "publication_conflicts",
+      "publication_identity",
+      "revision_store_migrations",
+      "role_events",
+      "schedule_revisions",
+      "scorecard_distribution_evidence",
+      "scorecard_grade_audit",
+      "scorecard_grid_evidence",
+      "scorecard_inputs",
+      "scorecard_records",
+      "scorecard_thresholds",
+      "snapshots",
+      "source_revision_conflicts",
+      "source_revision_expirations",
+      "source_revision_meta",
+      "source_revision_rejections",
+      "team_advanced_features",
+      "team_game_availability",
+      "team_game_coverage",
+      "team_game_revisions",
+      "team_games"
+    ]
+  },
+  "afterExplicitMigratorsTwice": {
+    "counts": {
+      "appearance_coverage": 42546,
+      "appearance_revisions": 70010,
+      "appearances": 42546,
+      "closing_evidence": 0,
+      "feature_revisions": 0,
+      "lock_in_decision_evidence": 0,
+      "lock_in_decision_results": 0,
+      "lock_in_decisions": 0,
+      "lock_in_evidence_records": 0,
+      "snapshots": 10,
+      "team_game_revisions": 0,
+      "team_games": 3224
+    },
+    "foreignKeyCheck": [],
+    "integrity": "ok",
+    "migrationLedgers": {
+      "closing_evidence_migrations": [
+        [
+          1,
+          "a02b_closing_evidence_v1",
+          "2026-12-22T13:26:24.697679+00:00",
+          "{\"contractVersion\": \"closing-evidence-revisions-1\", \"coverageSeeded\": 0, \"currentRows\": 0, \"evidenceVersion\": \"closing-evidence-1\", \"metadataSeeded\": 0, \"normalizedTimestamps\": 0}"
+        ]
+      ],
+      "feature_revision_migrations": [
+        [
+          1,
+          "a13b_feature_revisions_v1",
+          "2026-12-22T13:26:24+00:00",
+          "{\"conflicts\":0,\"kinds\":{\"advanced_player\":{\"conflicts\":0,\"entities\":0,\"rows\":0},\"advanced_team\":{\"conflicts\":0,\"entities\":0,\"rows\":0},\"closing\":{\"conflicts\":0,\"entities\":0,\"rows\":0},\"opportunity\":{\"conflicts\":0,\"entities\":0,\"rows\":0}},\"legacyRows\":0}"
+        ]
+      ],
+      "final_coverage_migrations": [
+        [
+          1,
+          "a14a_final_coverage",
+          "2026-12-22T13:26:24+00:00",
+          "{\"contractVersion\":\"a14a-final-coverage-1\",\"tables\":[\"final_game_coverage\",\"final_player_coverage\",\"final_source_observations\",\"final_retry_backlog\"]}"
+        ]
+      ],
+      "import_unit_migrations": [
+        [
+          1,
+          "a14c_import_integrity_v1",
+          "2026-12-22T13:26:24.780859+00:00",
+          "{\"contractVersion\":\"a14c-import-integrity-1\",\"tables\":[\"import_unit_attempts\",\"import_unit_state\"]}"
+        ]
+      ],
+      "injury_report_history_migrations": [
+        [
+          1,
+          "a14b_injury_report_history_v1",
+          "2026-12-22T13:26:24.761650+00:00",
+          "{\"a11bConflicts\":0,\"a11bDuplicates\":0,\"a11bEditionsCreated\":0,\"a11bPayloadsSeen\":0,\"clearCount\":0,\"conflictCount\":0,\"contractVersion\":\"a14b-injury-report-history-1\",\"editionCount\":0,\"legacyFutureInjuryRows\":0,\"legacyInjuryInputKeys\":[\"future_injuries\"],\"observationCount\":0,\"rejectionCount\":0,\"schemaVersion\":1,\"statusCount\":0,\"teamSlotCount\":0}"
+        ]
+      ],
+      "input_retention_migrations": [
+        [
+          1,
+          "a13c_input_retention_v1",
+          "2026-12-22T13:26:34+00:00",
+          "{\"contractVersion\":\"a13c-input-retention-1\",\"tables\":[\"compact_input_expirations\",\"compact_input_pins\",\"input_retention_runs\"]}"
+        ]
+      ],
+      "revision_store_migrations": [
+        [
+          1,
+          "a13a_revision_store_v1",
+          "2026-12-22T13:26:24.781651+00:00",
+          "{\"appearanceConflictRows\":0,\"appearanceCurrent\":42546,\"appearanceMetadataRows\":112556,\"appearanceRevisions\":70010,\"formStates\":579,\"snapshots\":10,\"teamConflictRows\":0,\"teamCurrent\":3224,\"teamMetadataRows\":3224,\"teamRevisions\":0}"
+        ]
+      ]
+    },
+    "rowHashes": {
+      "lock_in_decision_results": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "lock_in_decisions": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "snapshots": {
+        "rows": 10,
+        "sha256": "f88485e7a3cb71e0a3c79626e3e5696d4f48d9e49ccd0d33f7d19ef21f9eb499"
+      }
+    },
+    "tableCount": 69,
+    "tables": [
+      "appearance_coverage",
+      "appearance_revisions",
+      "appearances",
+      "closing_evidence",
+      "closing_evidence_conflicts",
+      "closing_evidence_coverage",
+      "closing_evidence_meta",
+      "closing_evidence_migrations",
+      "closing_evidence_rejections",
+      "closing_evidence_revisions",
+      "compact_input_expirations",
+      "compact_input_pins",
+      "feature_revision_conflicts",
+      "feature_revision_coverage",
+      "feature_revision_definitions",
+      "feature_revision_expirations",
+      "feature_revision_migrations",
+      "feature_revision_rejections",
+      "feature_revisions",
+      "final_coverage_migrations",
+      "final_game_coverage",
+      "final_player_coverage",
+      "final_retry_backlog",
+      "final_source_observations",
+      "form_states",
+      "import_unit_attempts",
+      "import_unit_migrations",
+      "import_unit_state",
+      "injury_report_clears",
+      "injury_report_edition_conflicts",
+      "injury_report_edition_games",
+      "injury_report_edition_observations",
+      "injury_report_edition_rejections",
+      "injury_report_editions",
+      "injury_report_history_migrations",
+      "injury_report_player_statuses",
+      "injury_report_team_submissions",
+      "injury_report_unmatched_statuses",
+      "input_retention_migrations",
+      "input_retention_runs",
+      "inputs",
+      "lock_in_decision_evidence",
+      "lock_in_decision_results",
+      "lock_in_decisions",
+      "lock_in_evidence_records",
+      "matchup_week_boundaries",
+      "opportunity_features",
+      "player_advanced_features",
+      "publication_conflicts",
+      "publication_identity",
+      "revision_store_migrations",
+      "role_events",
+      "schedule_revisions",
+      "scorecard_distribution_evidence",
+      "scorecard_grade_audit",
+      "scorecard_grid_evidence",
+      "scorecard_inputs",
+      "scorecard_records",
+      "scorecard_thresholds",
+      "snapshots",
+      "source_revision_conflicts",
+      "source_revision_expirations",
+      "source_revision_meta",
+      "source_revision_rejections",
+      "team_advanced_features",
+      "team_game_availability",
+      "team_game_coverage",
+      "team_game_revisions",
+      "team_games"
+    ]
+  },
+  "baselineDbPath": "/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/subagent_work/fantasy-projections-baseline-goal-corrective-20261221-022627/data/player-projections.sqlite3",
+  "baselineDbSha256": "28b9d07a1a2c5fe6a1c858c5ba2374b116fd650cbea5a48286b108bc3926a1c7",
+  "baselineMatchesFrozenHash": true,
+  "before": {
+    "counts": {
+      "appearance_coverage": 42546,
+      "appearance_revisions": 70010,
+      "appearances": 42546,
+      "closing_evidence": 0,
+      "lock_in_decision_results": 0,
+      "lock_in_decisions": 0,
+      "snapshots": 10,
+      "team_game_revisions": 0,
+      "team_games": 3224
+    },
+    "foreignKeyCheck": [],
+    "integrity": "ok",
+    "migrationLedgers": {},
+    "rowHashes": {
+      "lock_in_decision_results": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "lock_in_decisions": {
+        "rows": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "snapshots": {
+        "rows": 10,
+        "sha256": "f88485e7a3cb71e0a3c79626e3e5696d4f48d9e49ccd0d33f7d19ef21f9eb499"
+      }
+    },
+    "tableCount": 24,
+    "tables": [
+      "appearance_coverage",
+      "appearance_revisions",
+      "appearances",
+      "closing_evidence",
+      "form_states",
+      "inputs",
+      "lock_in_decision_results",
+      "lock_in_decisions",
+      "matchup_week_boundaries",
+      "opportunity_features",
+      "player_advanced_features",
+      "role_events",
+      "schedule_revisions",
+      "scorecard_distribution_evidence",
+      "scorecard_grade_audit",
+      "scorecard_grid_evidence",
+      "scorecard_inputs",
+      "scorecard_records",
+      "scorecard_thresholds",
+      "snapshots",
+      "team_advanced_features",
+      "team_game_availability",
+      "team_game_revisions",
+      "team_games"
+    ]
+  },
+  "copyAfterConnectTwiceSha256": "420d0e2608b7ce0c4b4a6149a614186e48a0b5945e639d435391a6f91e8ccaa2",
+  "copyAfterExplicitMigratorsTwiceSha256": "420d0e2608b7ce0c4b4a6149a614186e48a0b5945e639d435391a6f91e8ccaa2",
+  "copyBeforeSha256": "28b9d07a1a2c5fe6a1c858c5ba2374b116fd650cbea5a48286b108bc3926a1c7",
+  "existingTableCountComparison": {
+    "appearance_coverage": {
+      "after": 42546,
+      "before": 42546,
+      "equal": true
+    },
+    "appearance_revisions": {
+      "after": 70010,
+      "before": 70010,
+      "equal": true
+    },
+    "appearances": {
+      "after": 42546,
+      "before": 42546,
+      "equal": true
+    },
+    "closing_evidence": {
+      "after": 0,
+      "before": 0,
+      "equal": true
+    },
+    "lock_in_decision_results": {
+      "after": 0,
+      "before": 0,
+      "equal": true
+    },
+    "lock_in_decisions": {
+      "after": 0,
+      "before": 0,
+      "equal": true
+    },
+    "snapshots": {
+      "after": 10,
+      "before": 10,
+      "equal": true
+    },
+    "team_game_revisions": {
+      "after": 0,
+      "before": 0,
+      "equal": true
+    },
+    "team_games": {
+      "after": 3224,
+      "before": 3224,
+      "equal": true
+    }
+  },
+  "explicitMigratorCalls": [
+    {
+      "iterations": 2,
+      "name": "lock_in_migrations",
+      "status": "ok"
+    },
+    {
+      "iterations": 2,
+      "name": "import_integrity",
+      "status": "ok"
+    },
+    {
+      "iterations": 2,
+      "name": "final_coverage",
+      "status": "ok"
+    },
+    {
+      "iterations": 2,
+      "name": "revision_store",
+      "status": "ok"
+    },
+    {
+      "iterations": 2,
+      "name": "input_retention",
+      "status": "ok"
+    }
+  ],
+  "foreignKeyCheckEmpty": true,
+  "generatedAtUtc": "2026-12-22T13:26:36Z",
+  "integrityOk": true,
+  "migrationLedgerRowsPerTable": {
+    "closing_evidence_migrations": 1,
+    "feature_revision_migrations": 1,
+    "final_coverage_migrations": 1,
+    "import_unit_migrations": 1,
+    "injury_report_history_migrations": 1,
+    "input_retention_migrations": 1,
+    "revision_store_migrations": 1
+  },
+  "newTableCountsAfter": {
+    "feature_revisions": 0,
+    "lock_in_decision_evidence": 0,
+    "lock_in_evidence_records": 0
+  },
+  "newTablesIntroduced": [
+    "closing_evidence_conflicts",
+    "closing_evidence_coverage",
+    "closing_evidence_meta",
+    "closing_evidence_migrations",
+    "closing_evidence_rejections",
+    "closing_evidence_revisions",
+    "compact_input_expirations",
+    "compact_input_pins",
+    "feature_revision_conflicts",
+    "feature_revision_coverage",
+    "feature_revision_definitions",
+    "feature_revision_expirations",
+    "feature_revision_migrations",
+    "feature_revision_rejections",
+    "feature_revisions",
+    "final_coverage_migrations",
+    "final_game_coverage",
+    "final_player_coverage",
+    "final_retry_backlog",
+    "final_source_observations",
+    "import_unit_attempts",
+    "import_unit_migrations",
+    "import_unit_state",
+    "injury_report_clears",
+    "injury_report_edition_conflicts",
+    "injury_report_edition_games",
+    "injury_report_edition_observations",
+    "injury_report_edition_rejections",
+    "injury_report_editions",
+    "injury_report_history_migrations",
+    "injury_report_player_statuses",
+    "injury_report_team_submissions",
+    "injury_report_unmatched_statuses",
+    "input_retention_migrations",
+    "input_retention_runs",
+    "lock_in_decision_evidence",
+    "lock_in_evidence_records",
+    "publication_conflicts",
+    "publication_identity",
+    "revision_store_migrations",
+    "source_revision_conflicts",
+    "source_revision_expirations",
+    "source_revision_meta",
+    "source_revision_rejections",
+    "team_game_coverage"
+  ],
+  "notes": [
+    "Migrations ran on a fresh writable copy under /tmp/opencode/int-final-db; baseline DB and integration data symlink were never written.",
+    "Read-only production CLI checks after migration did not mutate the copy; migration ledger timestamps make byte hashes run-specific.",
+    "New tables introduced by migrations are empty (lock_in_decision_evidence, lock_in_evidence_records, feature_revisions); all pre-existing table row counts were preserved exactly."
+  ],
+  "preservedDecisionRows": true,
+  "preservedExistingTableCounts": true,
+  "preservedSnapshotRows": true
+}

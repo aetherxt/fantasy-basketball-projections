@@ -1,0 +1,216 @@
+{
+  "assignment": "C23a",
+  "authoritativeDonorRequirements": {
+    "cutoff": "Fit cutoff strictly before all evaluated origins (equality rejected) and every selected source's own fit/input boundary checked; donor actual exact availability <= cutoff inclusive. Legacy date-only source cutoffs are conservatively mapped to their latest allowed instant and marked sourceFitCutoffDateOnly; independent donor manifest cutoffs must be exact.",
+    "evidenceKind": "real (no synthetic/fixture/diagnostic markers); C02 markers always propagate and win over authority claims",
+    "identity": "outcomeId/gameId/playerId/targetDate nonempty and coherent; optional expected league/season/roster scope match",
+    "line": "complete coherent 16-field canonical scoring line validated by scoring_line.validate_scoring_line; positive finite minutes",
+    "membership": "head training intersection (never silent union) and disjoint from evaluated/heldout outcome IDs; independent donor pool requires its own verified fit ledger/cutoff/disjoint membership",
+    "modelIdentity": "declared modelVersion/scoring identity must match expected when supplied and be internally consistent across manifest/ledger entries",
+    "participationAndCompletion": "playedVerified and shared A17a/A17b authoritative played classification under exact active league scoring weights; explicit pending/stale/incomplete/unverified completion rejected; completion_check hook supported",
+    "revision": "explicit revisionId + outcome revision hash/bodySha256 + exact observation timestamp; resolved from frozen OutcomeRevisionStore as-of donor cutoff or independently verified donor manifest, never latest corrected current outcome map",
+    "scoringDiscipline": "exact active league scoring config (scoringVersion + scoringWeightsSha256); unverified/missing discipline rejected when weights require it, permitted only when disciplineRequired=false while still never zero-filling missing discipline fields in sample lines"
+  },
+  "baseline": {
+    "baselineDbSha256": "0b3f8b7a8205bc03312904da81fcfafc675606450a8d447ca5ff39330f621987",
+    "planSha256": "4be4d68565b7d3b95990f45347c1b4dd916f9d2cb600454d2fe325997d0c9ac8",
+    "runStamp": "20261223-180348"
+  },
+  "blockers": {
+    "defaults": "Default forecast, scoring, exposure, representation, artifact membership, retention and activation unchanged; candidates remain inactive.",
+    "realEvidence": "No authoritative real composed-head donor pool/fold artifacts or frozen real OOF donor ledger exists in this run; real runs remain blocked on genuine frozen earlier-fold component artifacts and authoritative source/revision evidence."
+  },
+  "canonicalModule": "fantasy_projections/ml_composer_evidence.py",
+  "consumers": {
+    "A10/A10b/reviewer": "Consume export donorEvidence/ledger/donorSources and fallback donor bindings; fixture exports never satisfy real evidence; no candidate activation.",
+    "C19a/C19b/C21a/C21b/C25": "Earlier-fold training/tuning selectors and label snapshots should use exact revision resolution at cutoff and the shared strict-before-origin/availability semantics; donor/residual pools never relax their own evaluation disjointness.",
+    "C23b": "Reuse shared cutoff/availability/revision helpers and compatible ledger versions; extent residual ledger fields with C23b own prediction artifact/fit ledger/digest/OOF membership; do not fabricate strict history for date-only/unknown timestamps."
+  },
+  "contractVersion": "c23-composer-earlier-evidence-1",
+  "cutoffContractVersion": "c23-composer-evidence-cutoff-1",
+  "donorLedgerEntryFields": [
+    "donorId",
+    "outcomeId",
+    "revisionId",
+    "revisionHash",
+    "revisionSource",
+    "revisionKnownFrom",
+    "availabilityKind",
+    "targetDate",
+    "gameId",
+    "playerId",
+    "league",
+    "season",
+    "minutes",
+    "starter",
+    "disciplineVerified",
+    "disciplineComplete",
+    "disciplineMissingFields",
+    "authoritative",
+    "diagnosticOnly",
+    "strictEarlierEligible",
+    "evidenceKind",
+    "scoringVersion",
+    "completionVerified",
+    "lineSha256",
+    "source",
+    "sourceManifestSha256"
+  ],
+  "donorLedgerFields": [
+    "contractVersion",
+    "cutoffContractVersion",
+    "ledgerVersion",
+    "sourceType",
+    "source",
+    "policy",
+    "available",
+    "authoritative",
+    "diagnosticOnly",
+    "evidenceKind",
+    "syntheticOnly",
+    "notRealEvidence",
+    "fixtureMarkers",
+    "evidenceDisposition",
+    "blockId",
+    "fitInformationCutoff",
+    "donorFitInformationCutoff",
+    "fitInformationCutoffBoundary",
+    "fitInformationCutoffSemantics",
+    "fitInformationCutoffDateOnly",
+    "fitInformationCutoffSource",
+    "cutoffSourceBoundaries",
+    "cutoffStrictlyBeforeEverySelectedSource",
+    "cutoffStrictlyBeforeAllEvaluatedOrigins",
+    "originValidation",
+    "maxInputAvailability",
+    "donorMaxAvailability",
+    "headTrainingIntersectionCount",
+    "headTrainingIntersectionSha256",
+    "headTrainingUnionUsed",
+    "headTrainingUnionCount",
+    "missingSharedDonorSet",
+    "evaluationMembership",
+    "evaluationMembershipDisjoint",
+    "donorOutcomeIdsSha256",
+    "donorCount",
+    "completeDisciplineDonorCount",
+    "scope",
+    "scoreConfig",
+    "representation",
+    "model",
+    "ledgerSha256",
+    "ledger",
+    "sourceFitCutoffDateOnly",
+    "sourceFitCutoffRaw"
+  ],
+  "donorLedgerVersion": "c23a-composed-donor-ledger-1",
+  "donorManifestVersion": "c23a-composed-donor-manifest-1",
+  "exportBinding": {
+    "armManifestFields": [
+      "artifactIdentities.donorSources",
+      "donorEvidence",
+      "donorEvidenceContractVersion",
+      "donorLedgerVersion"
+    ],
+    "exportManifestFields": [
+      "artifactIdentities.donorSources",
+      "donorEvidence",
+      "donorEvidenceContractVersion",
+      "donorLedgerVersion",
+      "donorEvidenceValidation"
+    ],
+    "fallbackBinding": "Every fallback record/metadata must bind approved donorIdentitySha256, donorSourceIdentity, donorLedgerSha256 and donorAuthoritative matching the block donor identity.",
+    "legacyValidation": "Old/incomplete manifests (legacy export/arm versions or missing donor evidence) validate only as non-authoritative diagnostic with donorEvidenceValidation.status=legacy_incomplete_diagnostic; authoritative claim or require_authoritative rejects with legacy_incomplete_donor_manifest; tampered hashes/bindings reject.",
+    "perCaseFields": [
+      "artifactIdentities.donorIdentitySha256",
+      "donorEvidenceBinding",
+      "donor"
+    ],
+    "resultFields": [
+      "blockPreparation.donor",
+      "donorEvidence"
+    ],
+    "versions": {
+      "currentArmManifestVersion": "goal-corrective-a09d-arm-manifest-2",
+      "currentExportVersion": "goal-corrective-a09d-export-2",
+      "legacyArmManifestVersions": [
+        "goal-corrective-a09d-arm-manifest-1"
+      ],
+      "legacyExportVersions": [
+        "goal-corrective-a09d-export-1"
+      ]
+    }
+  },
+  "independentDonorManifestSchema": {
+    "buildHelper": "ml_composer_evidence.build_donor_evidence_manifest(...) default embed_outcomes=false compact references; embed_outcomes=true only for small standalone contract fixtures",
+    "ledgerEntryRequired": [
+      "outcomeId",
+      "revisionId",
+      "revisionHash/bodySha256",
+      "revisionKnownFrom/availableAt",
+      "targetDate",
+      "gameId",
+      "playerId",
+      "lineSha256"
+    ],
+    "manifestVersion": "c23a-composed-donor-manifest-1",
+    "requiredAuthoritativeFields": [
+      "contractVersion",
+      "ledgerVersion",
+      "evidenceKind",
+      "authoritative",
+      "syntheticOnly",
+      "notRealEvidence",
+      "diagnosticOnly",
+      "source",
+      "fitInformationCutoff",
+      "donorFitInformationCutoff",
+      "maxInputAvailability",
+      "scope",
+      "scoringConfig",
+      "modelVersion/model.modelVersion",
+      "representation",
+      "membership.fitOutcomeIds",
+      "membership.evaluationOutcomeIds",
+      "ledger",
+      "manifestSha256"
+    ],
+    "resolutionPrecedence": [
+      "frozen OutcomeRevisionStore resolve_as_of(cutoff, require_authoritative=True)",
+      "explicit embedded/outcome-referenced revision body with hash + lineSha256 verification",
+      "reject missing/unverified revision body"
+    ]
+  },
+  "notRealEvidence": true,
+  "ownerModules": [
+    "fantasy_projections/ml_components_a09d.py",
+    "fantasy_projections/ml_components_real.py",
+    "fantasy_projections/ml_components.py",
+    "fantasy_projections/ml_composer_evidence.py"
+  ],
+  "representation": {
+    "compactReferencesOnly": true,
+    "noRawDuplicateDatasetsInExport": true,
+    "requiredRescoreable": "rescoreable_box_complete_16_field_line",
+    "scoreOnlyForbiddenForAuthoritative": true
+  },
+  "residualLedgerVersion": "c23b-composed-residual-ledger-1",
+  "sharedCutoffSemanticsForC23bAndC19C21": {
+    "availability": "Only an exact canonical UTC observation timestamp establishes strict-earlier availability; date-only or unknown observation timestamps are diagnostic-only and strictEarlierEligible=false (never strict-earlier true). Conservative date-only head/source cutoffs bound by the last allowed UTC instant are not observation timestamps and still require exact donor availability.",
+    "c23bHandoff": "Use the shared cutoff/availability helpers plus revisions/ledger fields below for earlier OOF prediction/residual ledgers; no missing/date-only observation timestamp may enter real dependence fit or assert strict earlier history; resolve exact earlier outcome revision at the current fit information cutoff and keep diagnostic rows authoritative=false with unavailable reason.",
+    "donorFitCutoff": "Independently computed as the minimum of every selected head/source fit cutoff and its own maxInputAvailability boundary, or an independently verified donor manifest's own fit ledger cutoff; never a raw max head cutoff shortcut.",
+    "evaluatedOrigin": "Every evaluated origin must be strictly later than the fit cutoff boundary; equality is rejected (same_origin_equality).",
+    "fitCutoff": "Exact UTC inclusive instant at the applicable actual fit information cutoff. Independent donor manifests and direct pool cutoffs require exact UTC cutoffs; legacy date-only head/source fit cutoffs are conservatively resolved to their last allowed UTC-day instant for donor availability filtering with next-midnight origin boundaries and marked sourceFitCutoffDateOnly, while donor observation timestamps must still be exact. Direct date-only cutoff helper calls are diagnostic-only.",
+    "helpers": {
+      "classify_availability": "ml_composer_evidence.classify_availability(value) -> {availabilityKind: exact_timestamp|date_only|unknown|invalid, strictEarlierEligible, canonical/latestAllowedAvailability}",
+      "combine_source_cutoff_boundaries": "ml_composer_evidence.combine_source_cutoff_boundaries([{name, cutoff, maxInputAvailability}], require_exact=True) -> minimum effective boundary + per-source checks",
+      "extract_revision_metadata": "ml_composer_evidence.extract_revision_metadata(outcome) -> explicit revisionId/revisionHash/revisionSource/exact timestamp; never fabricates identity",
+      "inspect_evidence_document": "ml_composer_evidence.inspect_evidence_document(document) -> C02 delegation when integrated, deterministic standalone marker summary",
+      "resolve_evidence_cutoff": "ml_composer_evidence.resolve_evidence_cutoff(value, require_exact=False) -> exact inclusive boundary plus latestAllowedAvailability",
+      "validate_authoritative_outcome": "ml_composer_evidence.validate_authoritative_outcome(outcome, scoring_info=..., cutoff=..., ...) -> reusable C23b label/outcome revision validation",
+      "validate_cutoff_before_origins": "ml_composer_evidence.validate_cutoff_before_origins(cutoff, origins) -> strict-before validation with equality rejection"
+    }
+  },
+  "status": "implementation_contract_synthetic_only",
+  "syntheticOnly": true
+}
