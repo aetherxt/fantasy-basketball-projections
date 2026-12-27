@@ -1,97 +1,120 @@
 # Model evaluation status (2026-12-27)
 
-This note records what was re-checked for the active model-evaluation goal. No
-code, model default, scoring rule, candidate artifact or database row was
-changed.
+**Status:** the full retrospective/development evaluation that can be built from the
+available data is now complete. The frozen protocol as a whole is still
+**incomplete**, because authoritative historical provenance and the protected
+future outcomes are unavailable. All new numbers below are retrospective
+diagnostic evidence, not authoritative release-gate evidence, and no model was
+activated.
 
-## Current data and evidence
+## Data and evidence boundary
 
-- Main database: `data/player-projections.sqlite3`, SHA-256
-  `3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693`.
-  It contains 42,546 `appearances` rows dated 2025-10-21 through 2026-12-15,
-  70,010 `appearance_revisions` rows and 3,224 `team_games` rows. The dated
-  evaluation inputs remain absent: `schedule_revisions=0`,
-  `team_game_revisions=0`, `opportunity_features=0`,
-  `player_advanced_features=0`, `team_advanced_features=0`,
-  `team_game_availability=0`, `closing_evidence=0`, `role_events=0`,
-  `scorecard_records=0` and `lock_in_decisions=0`.
-- There are ten saved `snapshots`, all published from 2026-12-16T11:14:37Z
-  through 2026-12-17T10:27:02Z. Their target dates reach 2026-12-18, and their
-  result sections still end 2026-12-15. These are saved pre-tip forecasts in the
-  confirmation window but have no verified confirmation outcomes to grade.
-  The final holdout window (2027-02-01 through 2027-03-31) is entirely in the
-  future as of the current date.
-- The current read-only probe output is
-  [`evaluation-run-20261227/a09d-real-blockers-20261227.json`](evaluation-run-20261227/a09d-real-blockers-20261227.json).
-  It again reports `authoritativeClaim=false`, `activationAllowed=false` and
-  the missing-evidence blockers: no authoritative historical origin
-  roster/schedule revisions, closing/advanced/opportunity/injury archives,
-  final status evidence, verified required discipline for all rows, current
-  contract real fold heads, genuine earlier OOF packages, earlier outcome
-  revisions at the fold cutoffs, or a released whole-line comparator.
+- Main DB `data/player-projections.sqlite3`, SHA-256
+  `3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693`, ends
+  **2026-12-15** (42,546 appearances; 70,010 appearance revisions; 3,224 team
+  games). Dated evaluation inputs remain absent: `schedule_revisions=0`,
+  `team_game_revisions=0`, `opportunity_features=0`, `player_advanced_features=0`,
+  `team_advanced_features=0`, `team_game_availability=0`, `closing_evidence=0`,
+  `role_events=0`, `scorecard_records=0`, `lock_in_decisions=0`.
+- Ten saved snapshots exist (published 2026-12-16T11:14:37Z through
+  2026-12-17T10:27:02Z), with target dates through 2026-12-18 but no result
+  rows after 2026-12-15. The final holdout (2027-02-01 through 2027-03-31) has
+  not occurred.
+- The current-feature diagnostic dataset was built read-only from the main DB:
+  `data/eval/20261227/v2-diagnostic-full` (`part2-task1-feature-dataset-2`,
+  `pit-ml-features-2`, 127,638 cases, 42,546 outcomes, 283 columns, folds 1-6).
+  It lacks corrected per-case `inputProvenance`; it is retrospective diagnostic
+  material, not an authoritative point-in-time dataset.
+- The archived 2026-12-20 dataset was re-hashed and is complete, but it is the
+  retired leaked `pit-ml-features-1` dataset and cannot be used for the current
+  contract.
 
-## Archived full feature dataset
+## Completed diagnostic evaluations
 
-The completed-work archive contains the full 2026-12-20 prepared dataset, not
-only its audit summary. Its ZIP members were streamed and re-hashed against the
-recorded dataset audit:
+All scripts are in `implementation/scripts/` and full reports are in
+`implementation/evaluation-run-20261227/`:
 
-| File | Bytes | SHA-256 |
-| --- | ---: | --- |
-| `manifest.json` | 47,223 | `a8614d05e43d4a95332182bb51cdac117fd35ba358cc35909cef03026843eb5b` |
-| `cases.jsonl.gz` | 17,634,427 | `023640db00c164db5e9598c7fb250b08c7fd4b91c3da58dc4d5164ace87c71c3` |
-| `features.npz` | 58,606,468 | `7d9c8c312892abc36b158699d9b67cc0b047302c8a2f5407cfdad01962455ab5` |
-| `outcomes.jsonl.gz` | 1,212,093 | `c0d0c308f0adfdcfa2684b8b606026e22c13092e0818377ab2db67d3ae3bdecc` |
+| Component | Scope | Report |
+|---|---|---|
+| Direct score quantiles | OOF folds 1-6 + already-inspected Dec 1-15 diagnostic | [direct-oof-report.md](evaluation-run-20261227/direct-oof-report.md) |
+| Forest box model | OOF folds 1-6 + Dec 1-15 diagnostic; complete coherent lines | [forest-oof-report.md](evaluation-run-20261227/forest-oof-report.md) |
+| Minutes head | OOF folds 1-4 + diagnostic, 320 shared exposures | [minutes-oof-report.md](evaluation-run-20261227/minutes-oof-report.md) |
+| Shooting head | OOF folds 1-4 + diagnostic, 320 draws | [shooting-oof-report.md](evaluation-run-20261227/shooting-oof-report.md) |
+| Non-shooting counts head | OOF folds 1-4 + diagnostic, six count heads | [counts-oof-report.md](evaluation-run-20261227/counts-oof-report.md) |
+| Composed box model | OOF folds 1-4 + diagnostic, 16-field coherent lines | [composed-oof-report.md](evaluation-run-20261227/composed-oof-report.md) |
+| Recent-empirical reference | OOF folds 1-6 + diagnostic, score-only reference | [recent-baseline-report.md](evaluation-run-20261227/recent-baseline-report.md) |
+| Released-model comparator | 1,268-case task 7 cohort, 320 complete-line draws | [released-comparator-report.md](evaluation-run-20261227/released-comparator-report.md) |
+| Common scorecard and ensembles | direct/forest/recent/composed score mixtures + coherent-box mixture | [scorecard-oof-report.md](evaluation-run-20261227/scorecard-oof-report.md) |
+| 1,268 cohort gate audit | task 7 candidate vs released diagnostic comparator | [cohort-1268-scorecard-report.md](evaluation-run-20261227/cohort-1268-scorecard-report.md) |
 
-That dataset is `part2-task1-feature-dataset-1` / `pit-ml-features-1`: 127,638
-cases and 42,546 outcomes with the old training, development and reserved
-diagnostic split. Feature version `pit-ml-features-1` is explicitly retired as
-leaked. The dataset cannot supply the current contract
-(`part2-task1-feature-dataset-2` / `pit-ml-features-2`, origin-only inputs and
-validated per-case provenance) or authoritative earlier outcome revisions.
-Recovering it does not make genuine earlier-fold component OOF evidence
-available.
+Every fold script applied a static fit cutoff strictly before the earliest
+validation origin (for example fold 1: earliest origin 2025-12-25T12:00Z,
+cutoff 2025-12-25T11:59:59.999999Z), rather than the legacy `trainEnd`, and
+excluded lead-offset training rows. The Dec 1-15 block is explicitly
+already-inspected development diagnostic, never untouched holdout.
 
-## Consequence for the evaluation
+## Main diagnostic results
 
-The frozen protocol requires genuine earlier out-of-fold distributions for
-folds 1-4, a true released whole-line comparator on the same canonical cases,
-and separate confirmation and untouched holdout outcomes. None can be produced
-from the available authoritative inputs. In particular:
+- Folds 1-6 common universe: 40,239 cases, 13,493 outcomes, 22 ISO weeks.
+  Pooled CRPS: direct `3.208798`, forest `3.238106`, recent reference
+  `3.614294`, fitted score-only mixture `3.193328`. Paired direct-minus-recent
+  CRPS `-0.405496` (95% CI `[-0.466182, -0.349460]`); forest-minus-recent
+  `-0.376189` (`[-0.448713, -0.313258]`).
+- Development folds 5-6 (12,050 cases, 4,057 outcomes, 7 weeks): direct
+  `3.289394`, forest `3.268076`, recent `3.775836`, frozen mixture `3.256126`.
+  The base score mixture was fit only on folds 1-4 (weights: direct `0.714637`,
+  forest `0.218887`, recent `0.066476`).
+- Dec 1-15 diagnostic (2,890 cases, 966 outcomes, 3 weeks): direct `2.897207`,
+  forest `2.973687`, recent `3.197670`, frozen mixture `2.898091`. This block
+  is descriptive only and below the 4-week subgroup rule.
+- Extended composed universe folds 1-4: 28,189 cases, 9,436 outcomes, 15 weeks.
+  Direct `3.174346`, forest `3.225294`, recent `3.545240`, composed `3.185872`,
+  4-arm mixture `3.153280`. Extended mixture weights: direct `0.430968`, forest
+  `0.143148`, recent `0.036632`, composed `0.389252`.
+- Coherent-box mixture (fold 1-4 fit): forest `0.368330` / composed `0.631670`;
+  CRPS folds 1-4 `3.165563`, diagnostic `2.890683`. The score-only mixture is
+  not a coherent-box ensemble.
+- 1,268-case task 7 cohort: candidate CRPS `3.268032` vs released diagnostic
+  comparator `3.266629`, paired difference `+0.001403`, week-block bootstrap
+  95% CI `[-0.052786, +0.053907]`. The crude development gate **fails**:
+  7 of 8 required weeks, CRPS improvement `-0.043%`, bootstrap upper endpoint
+  above zero, plus secondary pinball/per-threshold Brier/Lock-In calibration
+  failures. The released comparator is `non_authoritative_uncalibrated_diagnostic`
+  (no eligible calibration artifact at historical origins; missing schedule/
+  roster context), not a verified production reference.
 
-1. The archived real dataset has retired leaked features and no current-contract
-   provenance, so it is diagnostic retrospective material only.
-2. Current history rows have no authoritative origin-known roster/schedule
-   revisions, and all historical appearance and team-game revisions carry
-   blank or post-origin availability. Fit labels therefore cannot be resolved at
-   the earlier fold cutoffs as authoritative evidence.
-3. Confirmation outcomes are absent through 2026-12-15; the holdout block has
-   not occurred.
-4. The existing 1,268-case matched benchmark is a seven-week development
-   diagnostic against the recent-score reference, not against the released
-   model. The existing task 8 result remains inactive with
-   `activationAllowed=false`.
+## What remains and what we are waiting for
 
-The existing implementation therefore continues to fail closed for
-authoritative real fits. Completing the requested model comparison requires new
-authoritative historical source revisions and later protected outcomes. The
-released default remains unchanged and no candidate may be activated from the
-available diagnostic evidence.
+The remaining work is evidence acquisition, not more implementation or more
+parallel retrospective fits:
 
-## Reproduction checks
+1. **Confirmation and final holdout outcomes.** The confirmation window
+   (2026-12-16 through 2027-01-31) has no verified outcomes in the DB; the final
+   holdout (2027-02-01 through 2027-03-31) is in the future. Both need the
+   predeclared minimum matched outcomes/weeks and must only be opened after a
+   frozen candidate and valid comparator exist.
+2. **Authoritative historical source history.** Dated origin-known roster/
+   schedule/calendar revisions, verified finals and discipline evidence,
+   closing/advanced/opportunity histories, and genuine as-of-rule label
+   revisions for the fit cutoffs. Current history rows are blank or
+   post-origin.
+3. **A genuine released-model comparator.** A verified production reference
+   whose per-case configuration is authoritative on the evaluation origins, not
+   the uncalibrated historical diagnostic used here. The existing 1,268 cohort
+   lacks team/opponent/homeAway at origin and has no eligible calibration
+   artifact before its origins.
 
-```bash
-cd /home/aether/Documents/fantasy/fantasy-projections
-sha256sum data/player-projections.sqlite3
-PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python -m fantasy_projections \
-  ml a09d-real-blockers --db data/player-projections.sqlite3 \
-  --output implementation/evaluation-run-20261227/a09d-real-blockers-20261227.json
-```
+Until those arrive, no candidate satisfies the activation rules. The released
+default (`quarter-role-closing-6`), strict Lock-In `FPTS > scoreToBeat`,
+Doubtful/Out zero, Sleeper bonuses, refresh-on-request, pruning off by default
+and inactive experimental status remain unchanged.
 
-The archive member digests were verified by streaming the four dataset members
-from `implementation/artifacts/historical-work-archive/completed-work.zip`
-through SHA-256 and comparing them with the recorded dataset audit. A direct
-`ml corrected-audit` attempt did not produce authoritative evaluation evidence;
-the full run stopped on the non-authoritative training-label snapshot
-validation, and a bounded diagnostic attempt timed out without writing an
-output. No result from those attempts is used as evaluation evidence.
+## Reproduction
+
+Run each evaluation script from the project root with
+`fantasy_projections/.venv/bin/python` and `PYTHONDONTWRITEBYTECODE=1`; the
+exact commands, input hashes, fold cutoffs, counts and limitations are in the
+linked reports and in `data/eval/20261227/*/manifest.json`. No main DB rows,
+model defaults, scoring rules or plan files were changed. The read-only current
+blocker probe is
+[`evaluation-run-20261227/a09d-real-blockers-20261227.json`](evaluation-run-20261227/a09d-real-blockers-20261227.json).
