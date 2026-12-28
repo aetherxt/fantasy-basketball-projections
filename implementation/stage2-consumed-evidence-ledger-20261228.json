@@ -1,0 +1,2649 @@
+{
+  "arms": {
+    "direct": {
+      "artifactClass": "draft_stage2_candidate_artifact_pending_live_capture_approval",
+      "artifactFiles": [
+        {
+          "path": "data/eval/20261227/direct-oof/folds/fold6/payload.json",
+          "sha256": "08272dca8028e1a40960c527d7df65833442de4842283352cf2284ac923a3a49",
+          "sizeBytes": 1055860
+        },
+        {
+          "path": "data/eval/20261227/direct-oof/folds/fold6/arrays.npz",
+          "sha256": "464fe0fc07c0780995a00b2219e9a89ffb46807a23bafecded392182e761bcb3",
+          "sizeBytes": 1710684
+        },
+        {
+          "path": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json",
+          "sha256": "1ede25b9515dfff5cb87d3057152d718a27721331f345ead86d7222cac75f5c4",
+          "sizeBytes": 1239174
+        }
+      ],
+      "artifactLayout": {
+        "arrayFile": "arrays.npz",
+        "baselinePerQuantile": [
+          -0.05,
+          0.0,
+          0.6,
+          1.95,
+          3.2,
+          4.4,
+          5.55,
+          6.65,
+          7.8,
+          8.8,
+          9.8,
+          10.8,
+          11.9,
+          12.95,
+          14.1,
+          15.3,
+          16.75,
+          18.3,
+          20.1,
+          22.45,
+          26.3,
+          29.35,
+          34.0
+        ],
+        "nodeArrays": [
+          "left",
+          "right",
+          "feature",
+          "threshold",
+          "missingLeft",
+          "isLeaf",
+          "value"
+        ],
+        "nodeCount": 133400,
+        "quantileCount": 23,
+        "rootsArray": "roots",
+        "rootsShape": [
+          23,
+          200
+        ],
+        "thresholdRule": "internal thresholds must be non-NaN; +/-inf thresholds from sklearn missingness-only splits are preserved and evaluated literally (finite x <= +inf goes left; missing follows missingLeft)",
+        "traversalRule": "missing x[feature] follows missingLeft; otherwise x[feature] <= threshold goes left; leaf sum + baseline",
+        "treeCount": 200,
+        "verification": {
+          "maxAbsDifference": 4.973799150320701e-14,
+          "passed": true,
+          "reference": "sklearn HistGradientBoostingRegressor.predict",
+          "sampleCount": 12,
+          "sampleIndices": [
+            0,
+            4322,
+            8644,
+            12967,
+            17289,
+            21611,
+            25933,
+            30255,
+            34577,
+            38900,
+            43222,
+            47544
+          ],
+          "tolerance": 1e-06
+        }
+      },
+      "artifactManifest": {
+        "arrayFile": "arrays.npz",
+        "artifactContractVersion": "part2-task1-artifact-2",
+        "artifactManifestFileSha256": "1ede25b9515dfff5cb87d3057152d718a27721331f345ead86d7222cac75f5c4",
+        "availableAt": null,
+        "calibrationVersion": "none",
+        "candidateId": "direct_gbdt_score_quantile",
+        "candidateVersion": "part2-task2-direct-quantile-2",
+        "computedManifestSelfSha256": "209ab24386641af1e36ec1081cb7b20ef39a54793bb12580f0005da187280440",
+        "cutoffContractVersion": "pit-cutoff-1",
+        "declaredManifestSelfSha256": "209ab24386641af1e36ec1081cb7b20ef39a54793bb12580f0005da187280440",
+        "executionTimestamp": "2026-12-27T11:25:37.697940+00:00",
+        "featureVersion": "pit-ml-features-2",
+        "featureVersionInFit": "pit-ml-features-2",
+        "files": {
+          "arrays.npz": "464fe0fc07c0780995a00b2219e9a89ffb46807a23bafecded392182e761bcb3",
+          "payload.json": "08272dca8028e1a40960c527d7df65833442de4842283352cf2284ac923a3a49"
+        },
+        "fitManifest": {
+          "authoritative": false,
+          "calibrationVersion": "none",
+          "cutoffContractVersion": "pit-cutoff-1",
+          "executionTimestamp": "2026-12-27T11:25:37.697940+00:00",
+          "featureVersion": "pit-ml-features-2",
+          "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+          "fitInformationCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+          "fitInformationCutoffDateOnly": false,
+          "fitInformationCutoffLatestIncludedDate": "2026-10-22",
+          "fitInformationCutoffSemantics": "exact_timestamp_strictly_before_origin",
+          "fitManifestVersion": "pit-fit-manifest-1",
+          "fitType": "retrospective_reconstruction",
+          "inputs": [],
+          "maxInputAvailability": "2026-10-22T11:59:59.999999+00:00",
+          "maxInputAvailabilityEvidenceQuality": "derived_conservative_bound",
+          "maxInputAvailabilitySource": "derived_conservative_bound_from_fit_cutoff",
+          "modelVersion": "part2-task2-direct-quantile-2",
+          "preprocessingVersion": "direct_gbdt_quantile_preprocessing_1",
+          "retrospective": true,
+          "trainingOutcomeDateRange": {
+            "from": "2025-10-23",
+            "to": "2026-10-21"
+          },
+          "trainingOutcomeIdsSummary": {
+            "availability": {
+              "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+              "jsonPointer": "/fitManifest/trainingOutcomeIds",
+              "path": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json"
+            },
+            "count": 16303,
+            "dateRange": {
+              "from": "2025-10-23",
+              "to": "2026-10-21"
+            },
+            "sha256CanonicalSortedCompactJson": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89",
+            "sha256NewlineJoinedUtf8": "e20941a762717ebe5ed0680f354112ff6ec6647909d1a5346d24007ee97a1d81"
+          }
+        },
+        "fitManifestVersion": "pit-fit-manifest-1",
+        "fitType": "retrospective_reconstruction",
+        "manifestSha256": "209ab24386641af1e36ec1081cb7b20ef39a54793bb12580f0005da187280440",
+        "maxInputAvailability": "2026-10-22T11:59:59.999999+00:00",
+        "maxInputAvailabilityEvidenceQuality": "derived_conservative_bound",
+        "maxInputAvailabilitySource": "derived_conservative_bound_from_fit_cutoff",
+        "modelVersion": "part2-task2-direct-quantile-2",
+        "payloadFile": "payload.json",
+        "preprocessingVersion": "direct_gbdt_quantile_preprocessing_1",
+        "retrospective": true,
+        "scoringVersion": "37f110a6426b573b",
+        "sourceVersions": {
+          "activationEvidence": false,
+          "authoritative": false,
+          "calibrationMode": "none",
+          "candidateId": "direct_gbdt_score_quantile",
+          "candidateVersion": "part2-task2-direct-quantile-2",
+          "datasetManifestSha256": "3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580",
+          "datasetPath": "data/eval/20261227/v2-diagnostic-full",
+          "datasetVersion": "part2-task1-feature-dataset-2",
+          "diagnosticOnly": true,
+          "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+          "featureDatasetVersion": "part2-task1-feature-dataset-2",
+          "featureLevel": "core_plus_matchup_role_quarter",
+          "featureVersion": "pit-ml-features-2",
+          "modelConfigSha256": "ef420e53e97b3601bd37ad67450762b38eec0613b33d51bcf6c21f62205ba23c",
+          "numpy": "2.5.5",
+          "predeclaredConfigSource": "implementation/artifacts/part2/task2-direct/summaries/tuning.json",
+          "python": "3.14.10",
+          "releaseGateEvidence": false,
+          "retunedForThisRun": false,
+          "schemaVersion": "part2-task2-direct-quantile-artifact-2",
+          "scikitLearn": "1.10.0",
+          "scoringVersion": "37f110a6426b573b",
+          "trainingWindowRule": "static_fit_cutoff_strictly_before_earliest_validation_origin",
+          "tuningVersion": "part2-task2-direct-tuning-2"
+        },
+        "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+        "trainingCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+        "trainingCutoffDateOnly": false,
+        "trainingCutoffSemantics": "exact_timestamp_strictly_before_origin",
+        "trainingOutcomeDateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "trainingOutcomeIdsSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/trainingOutcomeIds",
+            "path": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json"
+          },
+          "count": 16303,
+          "dateRange": {
+            "from": "2025-10-23",
+            "to": "2026-10-21"
+          },
+          "sha256CanonicalSortedCompactJson": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89",
+          "sha256NewlineJoinedUtf8": "e20941a762717ebe5ed0680f354112ff6ec6647909d1a5346d24007ee97a1d81"
+        }
+      },
+      "artifactSourceDirectory": "data/eval/20261227/direct-oof/folds/fold6",
+      "authoritative": false,
+      "bundleDirectory": "implementation/stage2-candidate-bundles-20261228/direct",
+      "bundleManifest": {
+        "path": "implementation/stage2-candidate-bundles-20261228/direct/bundle_manifest.json",
+        "sha256": "374f00de0545252d06cc83d6ece35b16ee1b588f1752836085d803a77e24016e",
+        "sizeBytes": 8009
+      },
+      "calibration": {
+        "allProducingFitsAuthoritative": false,
+        "artifactFileSha256": "4ccdb164addc689ff596c3df17380b117ff2afc0d184313efbcdfd79324b312c",
+        "authoritativeFitEligible": false,
+        "calibrationArtifactSha256": "8317a2804c95962d2308b25c894934c1df11cd2d6fa5242765033033725ac376",
+        "calibrationInformationCutoff": "2026-10-21",
+        "calibrationInformationCutoffAuthoritative": false,
+        "calibrationInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+        "calibrationInformationCutoffDateOnly": true,
+        "calibrationInformationCutoffLatestIncludedDate": "2026-10-21",
+        "calibrationInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+        "calibrationInformationCutoffSource": "legacy_through_date_alias",
+        "calibrationOutcomeDateRange": [
+          "2026-01-01",
+          "2026-10-21"
+        ],
+        "calibrationOutcomeIdsSha256": "b0c01679e14c4efce7daf6f43d1907cbfd60382413d43e206d385dd8ef8786b6",
+        "calibrationOutcomeIdsSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/calibrationOutcomeIds",
+            "path": "data/eval/20261227/direct-oof/calibration/fold6.json"
+          },
+          "count": 9571,
+          "dateRange": [
+            "2026-01-01",
+            "2026-10-21"
+          ],
+          "declaredCalibrationOutcomeIdsSha256": "b0c01679e14c4efce7daf6f43d1907cbfd60382413d43e206d385dd8ef8786b6",
+          "sha256CanonicalSortedCompactJson": "b0c01679e14c4efce7daf6f43d1907cbfd60382413d43e206d385dd8ef8786b6"
+        },
+        "calibrationVersion": "direct-pit-calibration-2",
+        "computedSelfContentSha256": "8317a2804c95962d2308b25c894934c1df11cd2d6fa5242765033033725ac376",
+        "declaredSelfContentSha256": "8317a2804c95962d2308b25c894934c1df11cd2d6fa5242765033033725ac376",
+        "diagnosticOnly": true,
+        "distinctOutcomeCount": 9571,
+        "evaluationOutcomesUsed": false,
+        "evidenceContractVersion": "c21a-earlier-label-cutoff-1",
+        "fitMetadata": {
+          "authoritativeFitEligible": false,
+          "calibrationInformationCutoff": "2026-10-21",
+          "calibrationInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+          "calibrationInformationCutoffDateOnly": true,
+          "calibrationInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+          "calibrationInformationCutoffSource": "legacy_through_date_alias",
+          "calibrationVersion": "direct-pit-calibration-2",
+          "conservativeLabelTargetDateEnd": "2026-10-21",
+          "diagnosticOnly": true,
+          "distinctOutcomeCount": 9571,
+          "evaluationOutcomesUsed": false,
+          "evaluationStartDate": "2026-10-29",
+          "evidenceContractVersion": "c21a-earlier-label-cutoff-1",
+          "evidenceKind": "diagnostic_retrospective_v2",
+          "excludedAfterThroughDateRecords": 2141,
+          "excludedEvaluationDateRecords": 0,
+          "excludedOtherFoldRecords": 0,
+          "fold": 6,
+          "ignoredAfterThroughDate": 0,
+          "ignoredTargetDateAfterInformationCutoff": 0,
+          "informationCutoff": "2026-10-21",
+          "informationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+          "informationCutoffDateOnly": true,
+          "informationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+          "informationCutoffSource": "legacy_through_date_alias",
+          "labelEvidenceSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "labelResolutionInformationCutoff": "2026-10-21",
+          "labelResolutionInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+          "labelResolutionInformationCutoffDateOnly": true,
+          "labelResolutionInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+          "legacyDiagnosticProducingFitEvidence": false,
+          "legacyDiagnosticRecords": true,
+          "legacyMissingProducingFitEvidenceCount": 0,
+          "maxConsumedLabelAvailableAt": null,
+          "notRealEvidence": false,
+          "predictionEvidenceSha256": "488e62bc60a8bb632094d4279851d7b30b70b45593cee394d045b94c2dfdc176",
+          "producingFitEvidenceEntries": 0,
+          "producingFitEvidenceVersion": null,
+          "requireProducingFitEvidence": false,
+          "run": "direct-oof-20261227",
+          "sampleCaseCount": 28594,
+          "scoringVersion": null,
+          "sourceCaseCount": 28594,
+          "sourceDistinctOutcomeCount": 9571,
+          "sourceFolds": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "sourceTargetDateRange": [
+            "2026-01-01",
+            "2026-10-21"
+          ],
+          "staticFitCutoff": "2026-10-22T11:59:59.999999+00:00",
+          "syntheticOnly": false,
+          "throughDate": "2026-10-21",
+          "weightSum": 9531.333333333332
+        },
+        "ignoredAfterThroughDate": 0,
+        "ignoredTargetDateAfterInformationCutoff": 0,
+        "inversePitKnotsSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps([float(v) for v in knots], sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/inversePitKnots",
+            "path": "data/eval/20261227/direct-oof/calibration/fold6.json"
+          },
+          "count": 1001,
+          "declaredKnotsSha256": "9a6c90a3a08fc67578dfab07acc9a638d3ffe1f640509e1d6d1cea2564801446",
+          "sha256CanonicalSortedCompactJson": "9a6c90a3a08fc67578dfab07acc9a638d3ffe1f640509e1d6d1cea2564801446"
+        },
+        "knotsSha256": "9a6c90a3a08fc67578dfab07acc9a638d3ffe1f640509e1d6d1cea2564801446",
+        "labelEvidence": {
+          "allLabelsAuthoritative": false,
+          "allProducingFitsAuthoritative": false,
+          "evidenceContractVersion": "c21a-earlier-label-cutoff-1",
+          "informationCutoff": "2026-10-21",
+          "informationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+          "informationCutoffDateOnly": true,
+          "informationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+          "labelEvidenceVersion": "c21a-calibration-label-evidence-1",
+          "labelRevisionIds": [],
+          "labelRevisions": [],
+          "labelRevisionsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "laterCorrectionExcludedCount": 0,
+          "latestAllowedInputAvailability": "2026-10-21T23:59:59.999999+00:00",
+          "legacyDiagnosticProducingFitEvidence": false,
+          "legacyDiagnosticRecordCount": 28594,
+          "legacyDiagnosticRecords": true,
+          "legacyMissingProducingFitEvidenceCount": 0,
+          "maxConsumedLabelAvailableAt": null,
+          "outcomeRevisionIdsByOutcome": {},
+          "preservedEarlierRevisionCount": 0,
+          "producingFitEvidenceEntryCount": 0,
+          "producingFitEvidenceVersion": null
+        },
+        "labelEvidenceSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "labelResolutionInformationCutoff": "2026-10-21",
+        "labelResolutionInformationCutoffAuthoritative": false,
+        "labelResolutionInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+        "labelResolutionInformationCutoffDateOnly": true,
+        "labelResolutionInformationCutoffLatestIncludedDate": "2026-10-21",
+        "labelResolutionInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+        "labelResolutionInformationCutoffSource": "legacy_through_date_alias",
+        "legacyDiagnosticRecords": true,
+        "legacyMissingProducingFitEvidenceCount": 0,
+        "maxConsumedLabelAvailableAt": null,
+        "maxConsumedLabelAvailableAtSource": "unavailable_legacy_diagnostic_records",
+        "method": "weighted_empirical_pit_inverse_map",
+        "mode": "earlier_block_pit",
+        "notRealEvidence": false,
+        "pitSummary": {
+          "max": 1.0,
+          "mean": 0.5056873222080651,
+          "min": 0.0,
+          "quantiles": {
+            "p05": 0.03561519983928889,
+            "p25": 0.23220313183897048,
+            "p50": 0.5062196088257671,
+            "p75": 0.7795034579925737,
+            "p95": 0.9696340396809947
+          },
+          "std": 0.3064704394896956
+        },
+        "predictionEvidence": {
+          "evidenceContractVersion": "c21a-earlier-label-cutoff-1",
+          "issuedHistoricalForecast": false,
+          "legacyDiagnosticRecords": true,
+          "legacyMissingProducingFitEvidenceCount": 0,
+          "perCasePredictionContentSha256s": [],
+          "predictionBasis": "reconstructed_earlier_fold_oof_predictions_not_issued_historical_forecasts",
+          "predictionCount": 28594,
+          "predictionEvidenceVersion": "c21a-calibration-prediction-evidence-1",
+          "predictionMembershipSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "predictionSetIds": [],
+          "producingFitEvidenceEntryCount": 0,
+          "producingFitEvidenceVersion": null,
+          "reconstructionExecutionTimestamp": "2026-12-27T11:29:10.758998+00:00",
+          "reconstructionTimeSemantics": "replay reconstruction execution instant; never source information availability and never backdated",
+          "sourceFitManifestSha256s": [],
+          "sourceModelStateSha256s": []
+        },
+        "predictionEvidenceSha256": "488e62bc60a8bb632094d4279851d7b30b70b45593cee394d045b94c2dfdc176",
+        "probabilityGrid": {
+          "count": 1001,
+          "spacing": 0.001,
+          "start": 0.0,
+          "stop": 1.0
+        },
+        "probabilityGridSha256": "f507c0b923b88d8bb2bcd38b7810c83c65051845157aea452971570c5069d134",
+        "procedure": "Q_cal(u)=Q_raw(H^{-1}(u)); U=F_raw(Y) on earlier-block out-of-fold predictions; H empirical weighted CDF of U; H^{-1} linear interpolation of weighted empirical PIT quantiles",
+        "producerFitEvidenceContractVersion": null,
+        "producingFitEvidenceEntryCount": 0,
+        "sampleCaseCount": 28594,
+        "syntheticOnly": false,
+        "tails": "H^{-1} clamps at observed PIT minimum/maximum; Q_raw clamps at p01/p99",
+        "targetDateRange": [
+          "2026-01-01",
+          "2026-10-21"
+        ],
+        "throughDate": "2026-10-21",
+        "weightSum": 9531.333333333332
+      },
+      "calibrationEmbeddedInPayload": {
+        "mode": "none"
+      },
+      "calibrationInformationCutoff": "2026-10-21",
+      "calibrationInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+      "calibrationInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+      "calibrationInformationCutoffSource": "legacy_through_date_alias",
+      "calibrationSourceFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "calibrationSourceTargetDateRange": [
+        "2026-01-01",
+        "2026-10-21"
+      ],
+      "calibrationVersion": "direct-pit-calibration-2",
+      "candidateId": "direct_gbdt_score_quantile",
+      "candidateVersion": "part2-task2-direct-quantile-2",
+      "fallbackPolicy": {
+        "conditions": [
+          "not_fitted_or_no_eligible_training_rows",
+          "missing_or_invalid_features_or_feature_columns",
+          "coverage.usableForPlayedModeling_false",
+          "feature_version_or_schema_mismatch",
+          "targetDate_not_strictly_after_trainingCutoff"
+        ],
+        "contractVersion": "shared-prediction-outcome-1",
+        "kind": "shared_prediction_outcome_contract",
+        "officialOverride": "official Out/Doubtful status override emits status=official_status_zero with explicit zero scoreDraws and official provenance",
+        "policy": {
+          "boxOrMinutesFallbackAllowed": false,
+          "candidate": "direct_gbdt_score_quantile",
+          "deterministicZeroForUnavailable": false,
+          "incompatibleScoringArtifacts": "reject_no_silent_rescore",
+          "officialStatusBehavior": "official_status_zero with valid zero draws",
+          "officialStatusZeroAllowed": true,
+          "realPlayedZeroAllowed": true,
+          "scoreOnly": true,
+          "staleFitVersions": "reject_no_silent_rescore",
+          "unavailableBehavior": "return structured unavailable outcome with no scoreDraws, boxScoreDraws or minutesDraws; central replay may apply the origin-valid released comparator fallback",
+          "unavailableReasons": [
+            "not_fitted",
+            "no_eligible_training_rows",
+            "coverage_unusable_for_played_modeling",
+            "missing_features",
+            "invalid_features",
+            "feature_vector_length_mismatch",
+            "missing_feature_columns",
+            "feature_schema_mismatch",
+            "no_valid_features",
+            "feature_version_mismatch",
+            "missing_target_date",
+            "target_date_not_after_training_cutoff",
+            "nonfinite_model_output"
+          ]
+        },
+        "scoringRule": "score-only candidate; rescoring under different scoring weights or scoringVersion is rejected with ValueError; boxScoreDraws and minutesDraws are never emitted",
+        "unavailableBehavior": "emit predictionOutcome.status=excluded/rawStatus=unavailable with forecastBasis=direct_gbdt_quantile_unavailable and NO scoreDraws, boxScoreDraws or minutesDraws; the shared replay policy may delegate to an origin-valid released comparator or explicitly exclude the case"
+      },
+      "featureColumnsCount": 262,
+      "featureColumnsNote": "payload.featureColumns stores the 262-column core_plus_matchup_role_quarter level; requiredFeatureVectorLength=283 and featureColumnsSha256 refer to the full pit-ml-features-2 contract (the v2 manifest featureColumnsSha256).",
+      "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+      "featureLevel": "core_plus_matchup_role_quarter",
+      "featureVersion": "pit-ml-features-2",
+      "fitCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "fitCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+      "fitCutoffSemantics": "exact_timestamp_strictly_before_origin",
+      "fitManifest": {
+        "authoritative": false,
+        "calibrationVersion": "none",
+        "cutoffContractVersion": "pit-cutoff-1",
+        "executionTimestamp": "2026-12-27T11:25:37.697940+00:00",
+        "featureVersion": "pit-ml-features-2",
+        "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+        "fitInformationCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+        "fitInformationCutoffDateOnly": false,
+        "fitInformationCutoffLatestIncludedDate": "2026-10-22",
+        "fitInformationCutoffSemantics": "exact_timestamp_strictly_before_origin",
+        "fitManifestVersion": "pit-fit-manifest-1",
+        "fitType": "retrospective_reconstruction",
+        "inputs": [],
+        "maxInputAvailability": "2026-10-22T11:59:59.999999+00:00",
+        "maxInputAvailabilityEvidenceQuality": "derived_conservative_bound",
+        "maxInputAvailabilitySource": "derived_conservative_bound_from_fit_cutoff",
+        "modelVersion": "part2-task2-direct-quantile-2",
+        "preprocessingVersion": "direct_gbdt_quantile_preprocessing_1",
+        "retrospective": true,
+        "trainingOutcomeDateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "trainingOutcomeIdsSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/fitManifest/trainingOutcomeIds",
+            "path": "data/eval/20261227/direct-oof/folds/fold6/payload.json"
+          },
+          "count": 16303,
+          "dateRange": {
+            "from": "2025-10-23",
+            "to": "2026-10-21"
+          },
+          "sha256CanonicalSortedCompactJson": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89",
+          "sha256NewlineJoinedUtf8": "e20941a762717ebe5ed0680f354112ff6ec6647909d1a5346d24007ee97a1d81"
+        }
+      },
+      "fitManifestSha256Computed": "98463557d6d8b821dc6fac9169752fcdf5b02ec947086ffe82f9a1094efb0378",
+      "fitManifestSha256Declared": "98463557d6d8b821dc6fac9169752fcdf5b02ec947086ffe82f9a1094efb0378",
+      "fitType": "retrospective_reconstruction",
+      "interpolation": {
+        "betweenQuantiles": "linear interpolation between grid quantiles",
+        "calibrationInverseMap": "Q_cal(u)=Q_raw(H^{-1}(u)) using the stored monotone PIT knots when calibration.mode=earlier_block_pit",
+        "drawDeterminism": "deterministic probability grid; seed is recorded and validated but does not perturb the numerical grid",
+        "method": "monotone_rearrangement_then_linear_inverse_cdf",
+        "monotoneRearrangement": "sort predicted quantiles ascending",
+        "negativeScores": "kept; negative FPTS are never truncated",
+        "probabilityGrid": "u_i=(i+0.5)/N for deterministic draws i=0..N-1",
+        "rounding": {
+          "decimals": 2,
+          "halfAwayFromZero": true,
+          "mode": "ROUND_HALF_UP",
+          "scorerConvention": "matches model.score two-decimal rounding"
+        },
+        "tailApproximation": "Outside the .01-.99 grid the inverse CDF is held flat; extreme tail probabilities are not extrapolated",
+        "tailHandling": "flat clamp at fitted .01/.99 quantile values",
+        "tieConvention": "strict greater-than: FPTS > threshold wins; an exact tie (e.g. 22.00 vs threshold 22) does not beat"
+      },
+      "modelConfiguration": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "loss": "quantile",
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      },
+      "quantileCount": 23,
+      "quantileGrid": [
+        0.01,
+        0.025,
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95,
+        0.975,
+        0.99
+      ],
+      "requiredFeatureVectorLength": 283,
+      "retrospectiveDiagnostic": true,
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "seed": 20261220,
+      "servedOutputRepresentation": "score_only",
+      "sourceVersions": {
+        "activationEvidence": false,
+        "authoritative": false,
+        "calibrationMode": "none",
+        "candidateId": "direct_gbdt_score_quantile",
+        "candidateVersion": "part2-task2-direct-quantile-2",
+        "datasetManifestSha256": "3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580",
+        "datasetPath": "data/eval/20261227/v2-diagnostic-full",
+        "datasetVersion": "part2-task1-feature-dataset-2",
+        "diagnosticOnly": true,
+        "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+        "featureDatasetVersion": "part2-task1-feature-dataset-2",
+        "featureLevel": "core_plus_matchup_role_quarter",
+        "featureVersion": "pit-ml-features-2",
+        "modelConfigSha256": "ef420e53e97b3601bd37ad67450762b38eec0613b33d51bcf6c21f62205ba23c",
+        "numpy": "2.5.5",
+        "predeclaredConfigSource": "implementation/artifacts/part2/task2-direct/summaries/tuning.json",
+        "python": "3.14.10",
+        "releaseGateEvidence": false,
+        "retunedForThisRun": false,
+        "schemaVersion": "part2-task2-direct-quantile-artifact-2",
+        "scikitLearn": "1.10.0",
+        "scoringVersion": "37f110a6426b573b",
+        "trainingWindowRule": "static_fit_cutoff_strictly_before_earliest_validation_origin",
+        "tuningVersion": "part2-task2-direct-tuning-2"
+      },
+      "training": {
+        "eligibleCaseCount": 47545,
+        "eligibleDateRange": [
+          "2025-10-23",
+          "2026-10-21"
+        ],
+        "eligibleDistinctOutcomeCount": 16303,
+        "eligibleOutcomeIdsSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/training/eligibleOutcomeIds",
+            "path": "data/eval/20261227/direct-oof/folds/fold6/payload.json"
+          },
+          "count": 16303,
+          "dateRange": [
+            "2025-10-23",
+            "2026-10-21"
+          ],
+          "sha256CanonicalSortedCompactJson": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89",
+          "sha256NewlineJoinedUtf8": "e20941a762717ebe5ed0680f354112ff6ec6647909d1a5346d24007ee97a1d81"
+        },
+        "excludedCounts": {
+          "coverage_unusable_for_played_modeling": 2594,
+          "outcome_not_played": 17043,
+          "provisional_unverified_discipline": 30774
+        },
+        "inputCaseCount": 97956,
+        "inputDateRange": [
+          "2025-10-21",
+          "2026-10-21"
+        ],
+        "inputOutcomeCount": 32652,
+        "leagueCounts": {
+          "1411448359499075584": 97956
+        },
+        "leagueLabels": [
+          "1411448359499075584"
+        ],
+        "outcomeWeightSummary": {
+          "max": 1.0,
+          "maxAbsMinusOne": 0.6666666666666667,
+          "mean": 0.9721114723261568,
+          "min": 0.3333333333333333,
+          "nearOneCount": 15293,
+          "originCountDistribution": {
+            "1": 354,
+            "2": 656,
+            "3": 15293
+          },
+          "outcomes": 16303
+        },
+        "targetSummary": {
+          "distinctOutcomeFractionalCount": 15156,
+          "distinctOutcomeMax": 56.95,
+          "distinctOutcomeMin": -2.65,
+          "distinctOutcomeNegativeCount": 282,
+          "fractionalCaseCount": 44220,
+          "max": 56.95,
+          "mean": 11.745386475970133,
+          "min": -2.65,
+          "negativeCaseCount": 810
+        },
+        "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+        "trainingStart": "2025-10-21",
+        "weightSum": 15848.333333333334
+      },
+      "trainingOutcomeIdsSummary": {
+        "availability": {
+          "alsoAvailableAt": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json#/trainingOutcomeIds",
+          "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+          "jsonPointer": "/fitManifest/trainingOutcomeIds",
+          "path": "data/eval/20261227/direct-oof/folds/fold6/payload.json"
+        },
+        "count": 16303,
+        "dateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "sha256CanonicalSortedCompactJson": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89",
+        "sha256NewlineJoinedUtf8": "e20941a762717ebe5ed0680f354112ff6ec6647909d1a5346d24007ee97a1d81"
+      },
+      "trainingTargetDateRange": {
+        "from": "2025-10-23",
+        "to": "2026-10-21"
+      },
+      "tuningSelection": {
+        "candidateId": "direct_gbdt_score_quantile",
+        "candidateVersion": "part2-task2-direct-quantile-1",
+        "currentFeatureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+        "currentFeatureVersion": "pit-ml-features-2",
+        "fixedSettings": {
+          "early_stopping": false,
+          "l2_regularization": 1.0,
+          "learning_rate": 0.05,
+          "loss": "quantile",
+          "max_iter": 200,
+          "random_state": 20261220
+        },
+        "note": "Hyperparameters taken from the predeclared selectedConfig/fixedSettings. The tuning artifact was produced on pit-ml-features-1; this diagnostic run uses the current pit-ml-features-2 dataset and does not retune.",
+        "predeclared": true,
+        "retunedForThisRun": false,
+        "selectedConfig": {
+          "maxLeafNodes": 15,
+          "minSamplesLeaf": 80,
+          "overallMeanPinball": 1.5361892940877384,
+          "pooledWeightedMeanPinball": 1.5253067227789932,
+          "rank": 1,
+          "selectionRule": "lowest overallMeanPinball; ties smaller leaves then smaller min_samples_leaf"
+        },
+        "selectionRule": "lowest overallMeanPinball; ties smaller leaves then smaller min_samples_leaf",
+        "source": "implementation/artifacts/part2/task2-direct/summaries/tuning.json",
+        "sourceSha256": "0f08ac3cefddc4cad4213c14c6d819cc8fe22f5df8e1bfcd11a9a3195a56ef80",
+        "tuningFeatureColumnsSha256": "f611dd0990e71aca77ea0bc86e6b3c210278b19075e5d95e17d3ab60972113ef",
+        "tuningFeatureVersion": "pit-ml-features-1",
+        "tuningVersion": "part2-task2-direct-tuning-1"
+      },
+      "tuningVersion": "part2-task2-direct-tuning-2"
+    },
+    "forest": {
+      "artifactClass": "draft_stage2_candidate_artifact_pending_live_capture_approval",
+      "artifactFiles": [
+        {
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json",
+          "sha256": "fc476caf22b4c092583dc9c24d2c77d7f478e2c7664926ff3f16dd93629b46a2",
+          "sizeBytes": 853622
+        },
+        {
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/arrays.npz",
+          "sha256": "08977642435df6bb185d46f3b29e001b8b809440f153f1d13a38b1d491ddc0fd",
+          "sizeBytes": 7166413
+        },
+        {
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json",
+          "sha256": "02f7a2655a57428b5ed9e681e4b5e3818f45cab22c3dc273e8227ef278ef9cc0",
+          "sizeBytes": 1997403
+        }
+      ],
+      "artifactManifest": {
+        "arrayFile": "arrays.npz",
+        "artifactContractVersion": "part2-task1-artifact-2",
+        "artifactManifestFileSha256": "02f7a2655a57428b5ed9e681e4b5e3818f45cab22c3dc273e8227ef278ef9cc0",
+        "availableAt": null,
+        "calibrationVersion": "none",
+        "candidateId": "forest_historical_box_score_simulator",
+        "candidateVersion": "part2-task3-forest-weighted-box-lines-2",
+        "computedManifestSelfSha256": "3d38bc1c243f60029017b3561832bbd21ce07a946d234771e47144b5cb8f1ae0",
+        "cutoffContractVersion": "pit-cutoff-1",
+        "declaredManifestSelfSha256": "3d38bc1c243f60029017b3561832bbd21ce07a946d234771e47144b5cb8f1ae0",
+        "executionTimestamp": "2026-12-27T11:44:16.163710+00:00",
+        "featureVersion": "pit-ml-features-2",
+        "featureVersionInFit": "pit-ml-features-2",
+        "files": {
+          "arrays.npz": "08977642435df6bb185d46f3b29e001b8b809440f153f1d13a38b1d491ddc0fd",
+          "payload.json": "fc476caf22b4c092583dc9c24d2c77d7f478e2c7664926ff3f16dd93629b46a2"
+        },
+        "fitManifest": {
+          "authoritative": false,
+          "calibrationVersion": "none",
+          "cutoffContractVersion": "pit-cutoff-1",
+          "executionTimestamp": "2026-12-27T11:44:16.163710+00:00",
+          "featureVersion": "pit-ml-features-2",
+          "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+          "fitInformationCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+          "fitInformationCutoffDateOnly": false,
+          "fitInformationCutoffLatestIncludedDate": "2026-10-22",
+          "fitInformationCutoffSemantics": "exact_timestamp_strictly_before_origin",
+          "fitManifestVersion": "pit-fit-manifest-1",
+          "fitType": "retrospective_reconstruction",
+          "inputs": [],
+          "maxInputAvailability": "2026-10-22T11:59:59.999999+00:00",
+          "maxInputAvailabilityEvidenceQuality": "derived_conservative_bound",
+          "maxInputAvailabilitySource": "derived_conservative_bound_from_fit_cutoff",
+          "modelVersion": "part2-task3-forest-weighted-box-lines-2",
+          "preprocessingVersion": "forest_growth_median_flag_preprocessing_1",
+          "retrospective": true,
+          "trainingOutcomeDateRange": {
+            "from": "2025-10-23",
+            "to": "2026-10-21"
+          },
+          "trainingOutcomeIdsSummary": {
+            "availability": {
+              "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+              "jsonPointer": "/fitManifest/trainingOutcomeIds",
+              "path": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json"
+            },
+            "count": 26321,
+            "dateRange": {
+              "from": "2025-10-23",
+              "to": "2026-10-21"
+            },
+            "sha256CanonicalSortedCompactJson": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+            "sha256NewlineJoinedUtf8": "04d927595780a4888196e2e81ba42dd45679c5030772928f2dcdd00dcc83cfe3"
+          }
+        },
+        "fitManifestVersion": "pit-fit-manifest-1",
+        "fitType": "retrospective_reconstruction",
+        "manifestSha256": "3d38bc1c243f60029017b3561832bbd21ce07a946d234771e47144b5cb8f1ae0",
+        "maxInputAvailability": "2026-10-22T11:59:59.999999+00:00",
+        "maxInputAvailabilityEvidenceQuality": "derived_conservative_bound",
+        "maxInputAvailabilitySource": "derived_conservative_bound_from_fit_cutoff",
+        "modelVersion": "part2-task3-forest-weighted-box-lines-2",
+        "payloadFile": "payload.json",
+        "preprocessingVersion": "forest_growth_median_flag_preprocessing_1",
+        "retrospective": true,
+        "scoringVersion": null,
+        "sourceVersions": {
+          "contractVersion": "part2-task1-shared-contract-2",
+          "featureVersion": "pit-ml-features-2",
+          "forestArtifactVersion": "part2-task3-forest-artifact-2",
+          "forestImplementationVersion": "part2-task3-forest-weighted-box-lines-2",
+          "forestVersion": "part2-task3-forest-artifact-2",
+          "modelVersion": "quarter-role-closing-6",
+          "numpyVersion": "2.5.5",
+          "rawSimulatorVersion": "part2-task3-recency-role-raw-simulator-2",
+          "scikitLearnVersion": "1.10.0"
+        },
+        "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+        "trainingCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+        "trainingCutoffDateOnly": false,
+        "trainingCutoffSemantics": "exact_timestamp_strictly_before_origin",
+        "trainingOutcomeDateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "trainingOutcomeIdsSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/trainingOutcomeIds",
+            "path": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json"
+          },
+          "count": 26321,
+          "dateRange": {
+            "from": "2025-10-23",
+            "to": "2026-10-21"
+          },
+          "sha256CanonicalSortedCompactJson": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+          "sha256NewlineJoinedUtf8": "04d927595780a4888196e2e81ba42dd45679c5030772928f2dcdd00dcc83cfe3"
+        }
+      },
+      "artifactSourceDirectory": "data/eval/20261227/forest-oof/artifacts/fold6",
+      "authoritative": false,
+      "bundleDirectory": "implementation/stage2-candidate-bundles-20261228/forest",
+      "bundleManifest": {
+        "path": "implementation/stage2-candidate-bundles-20261228/forest/bundle_manifest.json",
+        "sha256": "7bc106734fd809923014bd6787efef468648f0aa322c948d31badb0a0941ec10",
+        "sizeBytes": 5919
+      },
+      "calibration": {
+        "calibrationVersion": "none",
+        "note": "No separate calibration artifact is declared or required.",
+        "present": false
+      },
+      "candidateId": "forest_historical_box_score_simulator",
+      "candidateVersion": "part2-task3-forest-weighted-box-lines-2",
+      "disciplinePolicy": {
+        "linePolicy": "all_16_scorer_fields_required_complete_line",
+        "numericUnverifiedValues": "retained_verbatim",
+        "tagCondition": "sampled line disciplineVerified=false and active scoring weights include tf or ff",
+        "unverifiedScoringTag": "DISCIPLINE_PARTIALLY_VERIFIED"
+      },
+      "donorCount": 5620,
+      "experimentalInactive": true,
+      "featureVersion": "pit-ml-features-2",
+      "fitCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "fitCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+      "fitCutoffSemantics": "exact_timestamp_strictly_before_origin",
+      "fitId": "6f127a33a882dd2e7fd9658732d1635d",
+      "fitManifest": {
+        "authoritative": false,
+        "calibrationVersion": "none",
+        "cutoffContractVersion": "pit-cutoff-1",
+        "executionTimestamp": "2026-12-27T11:44:16.163710+00:00",
+        "featureVersion": "pit-ml-features-2",
+        "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+        "fitInformationCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+        "fitInformationCutoffDateOnly": false,
+        "fitInformationCutoffLatestIncludedDate": "2026-10-22",
+        "fitInformationCutoffSemantics": "exact_timestamp_strictly_before_origin",
+        "fitManifestVersion": "pit-fit-manifest-1",
+        "fitType": "retrospective_reconstruction",
+        "inputs": [],
+        "maxInputAvailability": "2026-10-22T11:59:59.999999+00:00",
+        "maxInputAvailabilityEvidenceQuality": "derived_conservative_bound",
+        "maxInputAvailabilitySource": "derived_conservative_bound_from_fit_cutoff",
+        "modelVersion": "part2-task3-forest-weighted-box-lines-2",
+        "preprocessingVersion": "forest_growth_median_flag_preprocessing_1",
+        "retrospective": true,
+        "trainingOutcomeDateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "trainingOutcomeIdsSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/fitManifest/trainingOutcomeIds",
+            "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json"
+          },
+          "count": 26321,
+          "dateRange": {
+            "from": "2025-10-23",
+            "to": "2026-10-21"
+          },
+          "sha256CanonicalSortedCompactJson": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+          "sha256NewlineJoinedUtf8": "04d927595780a4888196e2e81ba42dd45679c5030772928f2dcdd00dcc83cfe3"
+        }
+      },
+      "fitManifestSha256Computed": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f",
+      "fitManifestSha256Declared": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f",
+      "fitType": "retrospective_reconstruction",
+      "forestVersion": "part2-task3-forest-artifact-2",
+      "missingFlagColumnsCount": 35,
+      "modelConfiguration": {
+        "bootstrap": true,
+        "criterion": "squared_error",
+        "maxDepth": 10,
+        "maxFeatures": 0.75,
+        "minSamplesLeaf": 40,
+        "nEstimators": 200,
+        "nJobs": 2,
+        "randomState": 20261220
+      },
+      "partition": {
+        "donorDateCount": 33,
+        "donorDateRange": [
+          "2026-03-12",
+          "2026-10-21"
+        ],
+        "donorDatesSha256": "d4b9148226713c1d185cdf85693c950fcacf174ff3b68b50562d8351e2ab9547",
+        "donorDatesSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/donorDates",
+            "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json"
+          },
+          "count": 33,
+          "sha256CanonicalSortedCompactJson": "d4b9148226713c1d185cdf85693c950fcacf174ff3b68b50562d8351e2ab9547",
+          "sha256NewlineJoinedUtf8": "e87ce724ac224894be186fdc0d3aa01ad30984f50b389b8aacd2876f6664272c"
+        },
+        "donorLeaf": {
+          "leafEntryCount": 1940750,
+          "nodeCount": 165388,
+          "treeCount": 200,
+          "uniqueLeafCount": 77630
+        },
+        "donorOriginRowCount": 16769,
+        "donorOutcomeCount": 5620,
+        "donorOutcomeIdsSha256": "3c99704bbba3ca82e25cf375f6a2deda99e6a7506148758a70ce3737ff3ea0f8",
+        "eligibleCaseIdsSha256": "e2e69e5d902db5b15c841d9c2368a481ab7c9d167788e45f63ad3ca7f1a37904",
+        "eligibleDates": 164,
+        "eligibleOutcomeIdsSha256": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+        "eligibleRowWeightSum": 26321.0,
+        "featurePreprocessing": {
+          "fitOn": "tree_growth_rows_only",
+          "medianImputation": true,
+          "missingFlagColumns": 35,
+          "selectedRawFeatures": 283,
+          "transformedFeatureCount": 318
+        },
+        "fitCutoff": "2026-10-22T11:59:59.999999+00:00",
+        "fitCutoffBoundary": "2026-10-22T11:59:59.999999+00:00",
+        "fitCutoffLatestIncludedDate": "2026-10-22",
+        "fitManifestSha256": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f",
+        "fitManifestSource": "consumer_default",
+        "fitManifestTrainingOutcomeIdsSha256": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+        "growthDateCount": 131,
+        "growthDateRange": [
+          "2025-10-23",
+          "2026-03-11"
+        ],
+        "growthDatesSha256": "b4bf6c4bef31abd07b615968cdac669c533edc475d2f9fec29caf23f4d26c8ab",
+        "growthDatesSummary": {
+          "availability": {
+            "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+            "jsonPointer": "/growthDates",
+            "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json"
+          },
+          "count": 131,
+          "sha256CanonicalSortedCompactJson": "b4bf6c4bef31abd07b615968cdac669c533edc475d2f9fec29caf23f4d26c8ab",
+          "sha256NewlineJoinedUtf8": "e6a1e93e548108625071543109e436add3147f9c4c96b302ac47d75179e52048"
+        },
+        "growthOutcomeCount": 20701,
+        "growthOutcomeIdsSha256": "a5cf5f2f3a6068faea784f908f6fa22d082b1ec852526d775554e08e322711c4",
+        "growthOutcomeWeightSum": 20701.0,
+        "growthRowCount": 60249,
+        "originWeightRule": "each outcome total weight 1 distributed across its eligible origin rows; repeated origins do not multiply weight",
+        "poolInvalidReasons": {},
+        "rejections": {
+          "non_played_outcome": 17043,
+          "not_usable_for_played_modeling": 3895
+        },
+        "responseStandardization": {
+          "fitOn": "tree_growth_rows_only",
+          "means": [
+            22.415108051585616,
+            10.715331374794602,
+            4.081611313050839,
+            2.473684210526316,
+            0.7812577802121197,
+            0.452837391491975,
+            1.2805025809557005
+          ],
+          "minimumScale": 1.0,
+          "scales": [
+            10.225537066482318,
+            8.684441248558224,
+            3.32183709552694,
+            2.550043621913375,
+            1.0,
+            1.0,
+            1.3931870228113652
+          ]
+        },
+        "rule": "earlier_80_percent_of_eligible_training_dates_grow_trees;remaining_20_percent_supply_leaf_donors",
+        "strictOriginBeforeCutoffEnforced": true,
+        "trainingCaseCount": 77018,
+        "trainingOutcomeCount": 26321
+      },
+      "rawSimulator": {
+        "commissionedQuarterComponents": "unavailable_in_shared_tabular_outcomes;game-total empirical profile fallback explicit",
+        "leagueFallbackRowLimit": 200,
+        "playerRowLimit": 85,
+        "poolOutcomeCount": 26971,
+        "profileRule": "emulated current recency/role empirical profile weights over complete observed whole lines",
+        "recencyHalfLifeDays": 45.0,
+        "strictCutoff": "outcome targetDate strictly before case targetDate",
+        "teamMismatchWeight": 0.33,
+        "usualMinutesScale": 18.0,
+        "version": "part2-task3-recency-role-raw-simulator-2"
+      },
+      "responseMean": [
+        22.415108051585616,
+        10.715331374794602,
+        4.081611313050839,
+        2.473684210526316,
+        0.7812577802121197,
+        0.452837391491975,
+        1.2805025809557005
+      ],
+      "responseNames": [
+        "minutes",
+        "pts",
+        "trb",
+        "ast",
+        "stl",
+        "blk",
+        "tov"
+      ],
+      "responseScale": [
+        10.225537066482318,
+        8.684441248558224,
+        3.32183709552694,
+        2.550043621913375,
+        1.0,
+        1.0,
+        1.3931870228113652
+      ],
+      "retrospectiveDiagnostic": true,
+      "scoringAgnostic": true,
+      "scoringAgnosticDonorDistribution": true,
+      "scoringVersion": null,
+      "seed": 20261220,
+      "selectedColumnsCount": 283,
+      "selectedColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+      "servedOutputRepresentation": "coherent_16_field_box_lines",
+      "sourceVersions": {
+        "contractVersion": "part2-task1-shared-contract-2",
+        "featureVersion": "pit-ml-features-2",
+        "forestArtifactVersion": "part2-task3-forest-artifact-2",
+        "forestImplementationVersion": "part2-task3-forest-weighted-box-lines-2",
+        "forestVersion": "part2-task3-forest-artifact-2",
+        "modelVersion": "quarter-role-closing-6",
+        "numpyVersion": "2.5.5",
+        "rawSimulatorVersion": "part2-task3-recency-role-raw-simulator-2",
+        "scikitLearnVersion": "1.10.0"
+      },
+      "trainingOutcomeIdsSummary": {
+        "availability": {
+          "alsoAvailableAt": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json#/trainingOutcomeIds",
+          "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+          "jsonPointer": "/fitManifest/trainingOutcomeIds",
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json"
+        },
+        "count": 26321,
+        "dateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "sha256CanonicalSortedCompactJson": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+        "sha256NewlineJoinedUtf8": "04d927595780a4888196e2e81ba42dd45679c5030772928f2dcdd00dcc83cfe3"
+      },
+      "trainingTargetDateRange": {
+        "from": "2025-10-23",
+        "to": "2026-10-21"
+      }
+    },
+    "releasedComparator": {
+      "authoritativeForReleaseGate": false,
+      "calibrationMode": "artifact_then_uncalibrated",
+      "classification": "non_authoritative_uncalibrated_diagnostic",
+      "comparatorManifestSummary": {
+        "caseCount": 1268,
+        "classification": "non_authoritative_uncalibrated_diagnostic",
+        "drawCount": 320,
+        "historicalCalibrationSelectionAvailable": false,
+        "limitations": [
+          "Diagnostic comparator only; not release-gate, activation or model winner-selection evidence. Default forecast/model selection is unchanged.",
+          "Canonical task7 cases contain no team/opponent/homeAway. The primary run does not synthesize them; origin roster/snapshot identity is unavailable at every cohort origin and the provider records ROSTER_AT_ORIGIN_UNAVAILABLE/TEAM_ID_MAP_FROM_AFTER_ORIGIN_SCHEDULE where applicable. Matchup context is therefore unavailable. A separately labelled sensitivity export may add post-origin team context; it must not be merged with primary.",
+          "No origin league snapshot exists for the Oct-Nov 2026 cohort origins (saved snapshots start 2026-12-16). Scoring comes from the provider requested-weights fallback labelled NO_ORIGIN_SNAPSHOT_FALLBACK_LEAGUE_WEIGHTS, not an origin snapshot.",
+          "Schedule revisions are absent (schedule_revisions=0). The provider is instantiated with include_schedule=False; any legacy saved schedule use is labelled as a post-origin approximation.",
+          "All stored calibration artifacts have fitCutoff 2026-12-15, after every cohort origin; historical calibration selection finds no eligible artifact. Every case is classified non_authoritative_uncalibrated_diagnostic. Stored calibration artifacts are legacy quarter-role-closing-5/quarter-conditional-* while the current released VERSION is quarter-role-closing-6.",
+          "Coverage is fallback where required discipline evidence is only partially verified; legacy appearance/team rows have blank known_from/availability labels.",
+          "Actuals are reconstructed from final main-DB appearances and validated against stored task7 candidate metrics; this is outcome-evaluation truth, not pre-tip evidence for the forecast.",
+          "Official Out/Doubtful external-zero override is only applied when the canonical case carries coverage.statusOverride and knownStatus category out/doubtful. The task7 cases do not carry such status; no boxes are fabricated and no played-game line is invented for unavailable cases."
+        ],
+        "manifestChecksum": "9684fb74b34fd94aec0c003db55eb3399cafb43f6167b79dffb192dcece49150",
+        "path": "data/eval/20261227/released-comparator/comparator_manifest.json",
+        "providerSourceFitManifestCanonicalSha256": "d2b94e471911162adbdaebf74e803cb09d08246a22280c1fbbbac7892fc81d4e",
+        "providerSourceFitManifestSha256": null,
+        "sha256": "cad0d440b091511ac15cb64adfe21bb39c5674d23b49f0d34377cd2ed1d28bf5",
+        "sizeBytes": 418039
+      },
+      "files": {
+        "cases.jsonl.gz": {
+          "path": "data/eval/20261227/released-comparator/cases.jsonl.gz",
+          "sha256": "13b42b38c9a28f3f5d877cac75f417839214115d2d8c78009a47bdede1748f0f",
+          "sizeBytes": 379915
+        },
+        "comparator_arrays.npz": {
+          "path": "data/eval/20261227/released-comparator/comparator_arrays.npz",
+          "sha256": "0ca093cc13556569589be23fdd9a2090fa9cc2ae470a51a0cae830509ba8a304",
+          "sizeBytes": 4492238
+        },
+        "comparator_manifest.json": {
+          "path": "data/eval/20261227/released-comparator/comparator_manifest.json",
+          "sha256": "cad0d440b091511ac15cb64adfe21bb39c5674d23b49f0d34377cd2ed1d28bf5",
+          "sizeBytes": 418039
+        },
+        "provider_describe.json": {
+          "path": "data/eval/20261227/released-comparator/provider_describe.json",
+          "sha256": "cf2cd60e69655f1b092d2f34b9c26c8c5d2a4ff9420e82a7e22cc900a19da29d",
+          "sizeBytes": 981
+        },
+        "provider_source_fit_manifest.json": {
+          "path": "data/eval/20261227/released-comparator/provider_source_fit_manifest.json",
+          "sha256": "ea4289b6de3654d6683eb07f586e5e749913f3a95f175f3a2909124680846629",
+          "sizeBytes": 4001
+        }
+      },
+      "note": "The retained released-comparator export is explicitly diagnostic/non-authoritative and mostly fallback. It is included as the released comparator arm but is not a verified authoritative production reference. Per-origin released-model artifact selection must be recorded at live capture.",
+      "productionEquivalent": true,
+      "providerDescribe": {
+        "authoritative": true,
+        "calibrationMode": "artifact_then_uncalibrated",
+        "capabilities": {
+          "alternateScoringWeights": true,
+          "completeLines": true,
+          "coveragePolicy": true,
+          "deterministicSeed": true,
+          "disciplineEvidence": true,
+          "minutes": true,
+          "officialStatusZero": true,
+          "originAware": true,
+          "productionEquivalent": true,
+          "rescoreableView": true,
+          "scoreOnlyView": true,
+          "stub": false
+        },
+        "contractVersion": "released-comparator-provider-1",
+        "historicalReference": true,
+        "modelVersion": "quarter-role-closing-6",
+        "productionEquivalent": true,
+        "providerId": "released_production_comparator",
+        "providerKind": "production",
+        "providerVersion": "a03b-released-comparator-1",
+        "scoringMode": "origin_snapshot",
+        "sourceFingerprint": "0d2ad5d501d7d1527538ad08f0746ad7d82c847fdc403401b01cfbe5d9fa0c3d",
+        "sourceFitManifestSha256": "d2b94e471911162adbdaebf74e803cb09d08246a22280c1fbbbac7892fc81d4e",
+        "stub": false
+      },
+      "providerId": "released_production_comparator",
+      "providerKind": "production",
+      "providerSourceFitManifest": {
+        "artifactManifest": [
+          {
+            "availableAt": null,
+            "fitCutoff": "2026-12-17",
+            "key": "closing_model:closing-scenario-1",
+            "kind": "closing_model",
+            "legacy": true,
+            "modelVersion": "closing-scenario-1",
+            "payloadSha256": "3860b8ede0212c5b301a90f47c85f682eea548cfb88c952fb85da4a19a362aeb",
+            "scoringVersion": null,
+            "strictProspectiveFlag": false,
+            "version": "closing-scenario-1"
+          },
+          {
+            "availableAt": null,
+            "fitCutoff": "2026-12-17",
+            "key": "form_hmm:role-hmm-4",
+            "kind": "form_hmm",
+            "legacy": true,
+            "modelVersion": "role-hmm-4",
+            "payloadSha256": "35dee794e8031ed7fe50aacee6e0691f791bedf0b2c6a7f12319d1660dd1d238",
+            "scoringVersion": null,
+            "strictProspectiveFlag": false,
+            "version": "role-hmm-4"
+          },
+          {
+            "availableAt": null,
+            "fitCutoff": "2026-12-15",
+            "key": "validation:37f110a6426b573b:quarter-conditional-2",
+            "kind": "calibration",
+            "legacy": true,
+            "modelVersion": "quarter-conditional-2",
+            "payloadSha256": "17c2da947d76f6cf92b1718e6fe0b1f0299290d42c1a4065a4268c22c397c4df",
+            "scoringVersion": "37f110a6426b573b",
+            "strictProspectiveFlag": false,
+            "version": "quarter-conditional-2"
+          },
+          {
+            "availableAt": null,
+            "fitCutoff": "2026-12-15",
+            "key": "validation:37f110a6426b573b:quarter-conditional-3",
+            "kind": "calibration",
+            "legacy": true,
+            "modelVersion": "quarter-conditional-3",
+            "payloadSha256": "048eb53f4412edbc952aff8465d6bad77e410b545c6bca0f69d01fa41ea662a5",
+            "scoringVersion": "37f110a6426b573b",
+            "strictProspectiveFlag": false,
+            "version": "quarter-conditional-3"
+          },
+          {
+            "availableAt": null,
+            "fitCutoff": "2026-12-15",
+            "key": "validation:37f110a6426b573b:quarter-conditional-4",
+            "kind": "calibration",
+            "legacy": true,
+            "modelVersion": "quarter-conditional-4",
+            "payloadSha256": "39cc053e4628fc591faa8de5e07010d76cfea9b537450811d57554745ec29213",
+            "scoringVersion": "37f110a6426b573b",
+            "strictProspectiveFlag": false,
+            "version": "quarter-conditional-4"
+          },
+          {
+            "availableAt": null,
+            "fitCutoff": "2026-12-15",
+            "key": "validation:37f110a6426b573b:quarter-role-closing-5",
+            "kind": "calibration",
+            "legacy": true,
+            "modelVersion": "quarter-role-closing-5",
+            "payloadSha256": "dac2dcdc0acb35b480837107edee5a843a5d7ea0e553db2cc6782e4f3ee9ecb5",
+            "scoringVersion": "37f110a6426b573b",
+            "strictProspectiveFlag": false,
+            "version": "quarter-role-closing-5"
+          }
+        ],
+        "artifactsOnly": false,
+        "calibrationMode": "artifact_then_uncalibrated",
+        "contractVersion": "released-comparator-provider-1",
+        "extra": {},
+        "fitMode": "retrospective_prefix_fit",
+        "fitModels": true,
+        "historicalReference": true,
+        "include": {
+          "calibration": true,
+          "closing": true,
+          "context": true,
+          "injuries": true,
+          "role": true,
+          "roleEvents": true,
+          "schedule": false,
+          "team": true
+        },
+        "inputNames": [
+          "archive:2026",
+          "archive:2027",
+          "closing_model:closing-scenario-1",
+          "form_hmm:role-hmm-4",
+          "future_injuries",
+          "schedule",
+          "sleeper:1411448359499075584:aetherxt",
+          "validation:37f110a6426b573b:quarter-conditional-2",
+          "validation:37f110a6426b573b:quarter-conditional-3",
+          "validation:37f110a6426b573b:quarter-conditional-4",
+          "validation:37f110a6426b573b:quarter-role-closing-5"
+        ],
+        "modelVersion": "quarter-role-closing-6",
+        "policy": "strict",
+        "providerId": "released_production_comparator",
+        "providerKind": "production",
+        "providerVersion": "a03b-released-comparator-1",
+        "scoringMode": "origin_snapshot",
+        "sourceCounts": {
+          "appearanceRecords": 112556,
+          "artifactRecords": 6,
+          "snapshots": 10,
+          "teamGameRecords": 3224
+        },
+        "sourceFingerprint": "0d2ad5d501d7d1527538ad08f0746ad7d82c847fdc403401b01cfbe5d9fa0c3d",
+        "sourceKind": "evidence_index"
+      },
+      "providerSourceFitManifestCanonicalSha256": "d2b94e471911162adbdaebf74e803cb09d08246a22280c1fbbbac7892fc81d4e",
+      "providerVersion": "a03b-released-comparator-1",
+      "scoringMode": "origin_snapshot",
+      "scoringVersion": "37f110a6426b573b",
+      "scoringWeights": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "version": "quarter-role-closing-6"
+    }
+  },
+  "authoritative": false,
+  "blockersAndLimitations": [
+    {
+      "detail": "Explicit live-capture approval is still required from the reviewer. This package and ledger do not authorize capture, opening protected outcomes, or activation.",
+      "id": "live_capture_approval_required",
+      "severity": "blocker_for_live_capture"
+    },
+    {
+      "detail": "The reviewer's Stage 2 package requires a clean committed code version. At verification time HEAD is 431d11b721f673171454e05746e475df57c1b205, but the working tree is dirty (plan/tasks.md modified; Stage 2 decisions and this package/ledger/audit untracked). No commit was created per task instruction.",
+      "id": "clean_committed_code_required",
+      "severity": "blocker_for_live_capture"
+    },
+    {
+      "detail": "Both candidate fit manifests declare authoritative=false, retrospective=true, fitType=retrospective_reconstruction, and inputs=[]; the direct calibration is diagnosticOnly=true with authoritativeFitEligible=false and producing-fit evidence count 0. This is retrospective diagnostic evidence, not authoritative provenance or release-gate credit.",
+      "id": "candidate_fit_evidence_retrospective_diagnostic",
+      "severity": "provenance_limitation"
+    },
+    {
+      "detail": "The retained released-comparator export is classification=non_authoritative_uncalibrated_diagnostic and historical calibration selection is unavailable. The dry-run serving check exercised the production-equivalent provider, but per-origin released-model artifact selection must be recorded at live capture.",
+      "id": "released_comparator_diagnostic",
+      "severity": "provenance_limitation"
+    },
+    {
+      "detail": "Composed and other excluded arms are not bundled. A documented freeze amendment would be required to add any arm later.",
+      "id": "composed_arm_excluded",
+      "severity": "scope_note"
+    }
+  ],
+  "calibrationEvidence": {
+    "direct": {
+      "artifactPath": "data/eval/20261227/direct-oof/calibration/fold6.json",
+      "authoritativeFitEligible": false,
+      "bundlePath": "direct/calibration/fold6.json",
+      "calibrationInformationCutoff": "2026-10-21",
+      "calibrationInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+      "calibrationInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+      "calibrationInformationCutoffSource": "legacy_through_date_alias",
+      "calibrationOutcomeDateRange": [
+        "2026-01-01",
+        "2026-10-21"
+      ],
+      "calibrationOutcomeIdsSummary": {
+        "availability": {
+          "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+          "jsonPointer": "/calibrationOutcomeIds",
+          "path": "data/eval/20261227/direct-oof/calibration/fold6.json"
+        },
+        "count": 9571,
+        "declaredSha256": "b0c01679e14c4efce7daf6f43d1907cbfd60382413d43e206d385dd8ef8786b6",
+        "sha256CanonicalSortedCompactJson": "b0c01679e14c4efce7daf6f43d1907cbfd60382413d43e206d385dd8ef8786b6"
+      },
+      "calibrationVersion": "direct-pit-calibration-2",
+      "diagnosticOnly": true,
+      "distinctOutcomeCount": 9571,
+      "evaluationOutcomesUsed": false,
+      "fileSha256": "4ccdb164addc689ff596c3df17380b117ff2afc0d184313efbcdfd79324b312c",
+      "fitMetadata": {
+        "authoritativeFitEligible": false,
+        "calibrationInformationCutoff": "2026-10-21",
+        "calibrationInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+        "calibrationInformationCutoffDateOnly": true,
+        "calibrationInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+        "calibrationInformationCutoffSource": "legacy_through_date_alias",
+        "calibrationVersion": "direct-pit-calibration-2",
+        "conservativeLabelTargetDateEnd": "2026-10-21",
+        "diagnosticOnly": true,
+        "distinctOutcomeCount": 9571,
+        "evaluationOutcomesUsed": false,
+        "evaluationStartDate": "2026-10-29",
+        "evidenceContractVersion": "c21a-earlier-label-cutoff-1",
+        "evidenceKind": "diagnostic_retrospective_v2",
+        "excludedAfterThroughDateRecords": 2141,
+        "excludedEvaluationDateRecords": 0,
+        "excludedOtherFoldRecords": 0,
+        "fold": 6,
+        "ignoredAfterThroughDate": 0,
+        "ignoredTargetDateAfterInformationCutoff": 0,
+        "informationCutoff": "2026-10-21",
+        "informationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+        "informationCutoffDateOnly": true,
+        "informationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+        "informationCutoffSource": "legacy_through_date_alias",
+        "labelEvidenceSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "labelResolutionInformationCutoff": "2026-10-21",
+        "labelResolutionInformationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+        "labelResolutionInformationCutoffDateOnly": true,
+        "labelResolutionInformationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+        "legacyDiagnosticProducingFitEvidence": false,
+        "legacyDiagnosticRecords": true,
+        "legacyMissingProducingFitEvidenceCount": 0,
+        "maxConsumedLabelAvailableAt": null,
+        "notRealEvidence": false,
+        "predictionEvidenceSha256": "488e62bc60a8bb632094d4279851d7b30b70b45593cee394d045b94c2dfdc176",
+        "producingFitEvidenceEntries": 0,
+        "producingFitEvidenceVersion": null,
+        "requireProducingFitEvidence": false,
+        "run": "direct-oof-20261227",
+        "sampleCaseCount": 28594,
+        "scoringVersion": null,
+        "sourceCaseCount": 28594,
+        "sourceDistinctOutcomeCount": 9571,
+        "sourceFolds": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "sourceTargetDateRange": [
+          "2026-01-01",
+          "2026-10-21"
+        ],
+        "staticFitCutoff": "2026-10-22T11:59:59.999999+00:00",
+        "syntheticOnly": false,
+        "throughDate": "2026-10-21",
+        "weightSum": 9531.333333333332
+      },
+      "knotsCount": 1001,
+      "knotsSha256": "9a6c90a3a08fc67578dfab07acc9a638d3ffe1f640509e1d6d1cea2564801446",
+      "labelEvidence": {
+        "allLabelsAuthoritative": false,
+        "allProducingFitsAuthoritative": false,
+        "evidenceContractVersion": "c21a-earlier-label-cutoff-1",
+        "informationCutoff": "2026-10-21",
+        "informationCutoffBoundary": "2026-10-22T00:00:00+00:00",
+        "informationCutoffDateOnly": true,
+        "informationCutoffSemantics": "date_only_inclusive_end_of_utc_day",
+        "labelEvidenceVersion": "c21a-calibration-label-evidence-1",
+        "labelRevisionIds": [],
+        "labelRevisions": [],
+        "labelRevisionsSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "laterCorrectionExcludedCount": 0,
+        "latestAllowedInputAvailability": "2026-10-21T23:59:59.999999+00:00",
+        "legacyDiagnosticProducingFitEvidence": false,
+        "legacyDiagnosticRecordCount": 28594,
+        "legacyDiagnosticRecords": true,
+        "legacyMissingProducingFitEvidenceCount": 0,
+        "maxConsumedLabelAvailableAt": null,
+        "outcomeRevisionIdsByOutcome": {},
+        "preservedEarlierRevisionCount": 0,
+        "producingFitEvidenceEntryCount": 0,
+        "producingFitEvidenceVersion": null
+      },
+      "labelEvidenceHashRecipe": "sha256 canonical JSON of labelEvidence.labelRevisions (empty list hashes to 4f53cda1...)",
+      "labelEvidenceSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "method": "weighted_empirical_pit_inverse_map",
+      "mode": "earlier_block_pit",
+      "pitSummary": {
+        "max": 1.0,
+        "mean": 0.5056873222080651,
+        "min": 0.0,
+        "quantiles": {
+          "p05": 0.03561519983928889,
+          "p25": 0.23220313183897048,
+          "p50": 0.5062196088257671,
+          "p75": 0.7795034579925737,
+          "p95": 0.9696340396809947
+        },
+        "std": 0.3064704394896956
+      },
+      "predictionEvidence": {
+        "evidenceContractVersion": "c21a-earlier-label-cutoff-1",
+        "issuedHistoricalForecast": false,
+        "legacyDiagnosticRecords": true,
+        "legacyMissingProducingFitEvidenceCount": 0,
+        "perCasePredictionContentSha256s": [],
+        "predictionBasis": "reconstructed_earlier_fold_oof_predictions_not_issued_historical_forecasts",
+        "predictionCount": 28594,
+        "predictionEvidenceVersion": "c21a-calibration-prediction-evidence-1",
+        "predictionMembershipSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "predictionSetIds": [],
+        "producingFitEvidenceEntryCount": 0,
+        "producingFitEvidenceVersion": null,
+        "reconstructionExecutionTimestamp": "2026-12-27T11:29:10.758998+00:00",
+        "reconstructionTimeSemantics": "replay reconstruction execution instant; never source information availability and never backdated",
+        "sourceFitManifestSha256s": [],
+        "sourceModelStateSha256s": []
+      },
+      "predictionEvidenceSha256": "488e62bc60a8bb632094d4279851d7b30b70b45593cee394d045b94c2dfdc176",
+      "probabilityGrid": {
+        "count": 1001,
+        "spacing": 0.001,
+        "start": 0.0,
+        "stop": 1.0
+      },
+      "probabilityGridSha256": "f507c0b923b88d8bb2bcd38b7810c83c65051845157aea452971570c5069d134",
+      "procedure": "Q_cal(u)=Q_raw(H^{-1}(u)); U=F_raw(Y) on earlier-block out-of-fold predictions; H empirical weighted CDF of U; H^{-1} linear interpolation of weighted empirical PIT quantiles",
+      "sampleCaseCount": 28594,
+      "selfContentSha256Computed": "8317a2804c95962d2308b25c894934c1df11cd2d6fa5242765033033725ac376",
+      "selfContentSha256Declared": "8317a2804c95962d2308b25c894934c1df11cd2d6fa5242765033033725ac376",
+      "sourceFolds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "sourceTargetDateRange": [
+        "2026-01-01",
+        "2026-10-21"
+      ],
+      "weightSum": 9531.333333333332
+    },
+    "forest": {
+      "calibrationVersion": "none",
+      "note": "No calibration artifact is declared or required.",
+      "present": false
+    }
+  },
+  "candidateBundles": {
+    "direct": {
+      "bundleManifestPath": "implementation/stage2-candidate-bundles-20261228/direct/bundle_manifest.json",
+      "bundleManifestSha256": "374f00de0545252d06cc83d6ece35b16ee1b588f1752836085d803a77e24016e",
+      "bundleManifestSizeBytes": 8009,
+      "bundledFiles": [
+        {
+          "bundleRelativePath": "payload.json",
+          "role": "artifact_payload",
+          "sha256": "08272dca8028e1a40960c527d7df65833442de4842283352cf2284ac923a3a49",
+          "sizeBytes": 1055860,
+          "sourcePath": "data/eval/20261227/direct-oof/folds/fold6/payload.json"
+        },
+        {
+          "bundleRelativePath": "arrays.npz",
+          "role": "artifact_arrays",
+          "sha256": "464fe0fc07c0780995a00b2219e9a89ffb46807a23bafecded392182e761bcb3",
+          "sizeBytes": 1710684,
+          "sourcePath": "data/eval/20261227/direct-oof/folds/fold6/arrays.npz"
+        },
+        {
+          "bundleRelativePath": "artifact_manifest.json",
+          "role": "artifact_manifest",
+          "sha256": "1ede25b9515dfff5cb87d3057152d718a27721331f345ead86d7222cac75f5c4",
+          "sizeBytes": 1239174,
+          "sourcePath": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json"
+        },
+        {
+          "bundleRelativePath": "calibration/fold6.json",
+          "role": "earlier_fold_calibration_block",
+          "sha256": "4ccdb164addc689ff596c3df17380b117ff2afc0d184313efbcdfd79324b312c",
+          "sizeBytes": 384532,
+          "sourcePath": "data/eval/20261227/direct-oof/calibration/fold6.json"
+        }
+      ],
+      "directory": "implementation/stage2-candidate-bundles-20261228/direct"
+    },
+    "forest": {
+      "bundleManifestPath": "implementation/stage2-candidate-bundles-20261228/forest/bundle_manifest.json",
+      "bundleManifestSha256": "7bc106734fd809923014bd6787efef468648f0aa322c948d31badb0a0941ec10",
+      "bundleManifestSizeBytes": 5919,
+      "bundledFiles": [
+        {
+          "bundleRelativePath": "payload.json",
+          "role": "artifact_payload",
+          "sha256": "fc476caf22b4c092583dc9c24d2c77d7f478e2c7664926ff3f16dd93629b46a2",
+          "sizeBytes": 853622,
+          "sourcePath": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json"
+        },
+        {
+          "bundleRelativePath": "arrays.npz",
+          "role": "artifact_arrays",
+          "sha256": "08977642435df6bb185d46f3b29e001b8b809440f153f1d13a38b1d491ddc0fd",
+          "sizeBytes": 7166413,
+          "sourcePath": "data/eval/20261227/forest-oof/artifacts/fold6/arrays.npz"
+        },
+        {
+          "bundleRelativePath": "artifact_manifest.json",
+          "role": "artifact_manifest",
+          "sha256": "02f7a2655a57428b5ed9e681e4b5e3818f45cab22c3dc273e8227ef278ef9cc0",
+          "sizeBytes": 1997403,
+          "sourcePath": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json"
+        }
+      ],
+      "directory": "implementation/stage2-candidate-bundles-20261228/forest"
+    }
+  },
+  "codeAndScripts": {
+    "files": {
+      "fantasy_projections/ml_direct.py": {
+        "path": "fantasy_projections/ml_direct.py",
+        "sha256": "4548e9a9ef4317c80da2fad2b6b300fa81b7c1c2d3ccbc05711936271ecc80b0",
+        "sizeBytes": 253661
+      },
+      "fantasy_projections/ml_ensemble.py": {
+        "path": "fantasy_projections/ml_ensemble.py",
+        "sha256": "e927898297d1f673ad1fa724caaa7fabd60f7ddb20a42c83cf6c904b1188aaf2",
+        "sizeBytes": 423158
+      },
+      "fantasy_projections/ml_features.py": {
+        "path": "fantasy_projections/ml_features.py",
+        "sha256": "bb1aacee3e1fc9579903f186ccdf40e85484a5ec92488ee58c643bfd0497b6a1",
+        "sizeBytes": 670281
+      },
+      "fantasy_projections/ml_forest.py": {
+        "path": "fantasy_projections/ml_forest.py",
+        "sha256": "4bf6e8cd8b246b4fb4a007d1a42ff2ee78684e87aa8b601b61461cdb62581450",
+        "sizeBytes": 268910
+      },
+      "fantasy_projections/ml_prediction_contract.py": {
+        "path": "fantasy_projections/ml_prediction_contract.py",
+        "sha256": "4cc62aa601a11ff935bfaf4cbac23d163380f45ddc4f374da61bc4b276d7edad",
+        "sizeBytes": 94329
+      },
+      "fantasy_projections/ml_replay.py": {
+        "path": "fantasy_projections/ml_replay.py",
+        "sha256": "cb483c625c02a0666d690d564c68af844fd3bc17b0acd78ce3b6adec893a7674",
+        "sizeBytes": 694392
+      },
+      "fantasy_projections/ml_scoring_adapters.py": {
+        "path": "fantasy_projections/ml_scoring_adapters.py",
+        "sha256": "75307e03229ef55e3758b7db2ed19f012d391eb89367fa9d166a7921243042cb",
+        "sizeBytes": 25918
+      },
+      "fantasy_projections/model.py": {
+        "path": "fantasy_projections/model.py",
+        "sha256": "7aa6a6a5d3641972aa9185f9799451017aa28a43f991f4685d954d296404a6a0",
+        "sizeBytes": 121199
+      },
+      "fantasy_projections/replay_origin.py": {
+        "path": "fantasy_projections/replay_origin.py",
+        "sha256": "8b293abd8fcb38554f2a747a3b43e2239c1a62625269d1561e233751daa5a360",
+        "sizeBytes": 606093
+      },
+      "fantasy_projections/scoring_line.py": {
+        "path": "fantasy_projections/scoring_line.py",
+        "sha256": "3b2a24fb5b50cc3af974aa1e80c64c213a0660b93c1d44aa3ac3e6fc193807d0",
+        "sizeBytes": 37423
+      },
+      "fantasy_projections/service.py": {
+        "path": "fantasy_projections/service.py",
+        "sha256": "c18b1171bed8a9c1c0f8a9fd0c7851313e72d0d9f2c79a16a33ca4c4d6678eb5",
+        "sizeBytes": 338838
+      },
+      "implementation/scripts/eval_capture_dryrun_20261228.py": {
+        "path": "implementation/scripts/eval_capture_dryrun_20261228.py",
+        "sha256": "2743bec8b8c3ce3a176d83154d85ab6de208c006b3616d079761bb22eaf2162a",
+        "sizeBytes": 159136
+      },
+      "implementation/scripts/eval_common_scorecard_v2.py": {
+        "path": "implementation/scripts/eval_common_scorecard_v2.py",
+        "sha256": "ed9bbfe38a5b822fd52244fc398cbe5e65fcf9c28e36e9b63d6988dd06c775bf",
+        "sizeBytes": 119343
+      },
+      "implementation/scripts/eval_direct_oof_v2.py": {
+        "path": "implementation/scripts/eval_direct_oof_v2.py",
+        "sha256": "3f4643c78adaac55ea755d73db2733699506988a270257735aed7dca0475c9ab",
+        "sizeBytes": 98904
+      },
+      "implementation/scripts/eval_forest_oof_v2.py": {
+        "path": "implementation/scripts/eval_forest_oof_v2.py",
+        "sha256": "09c27208f7098f7e88e7f1a0e4549ae5c579faf8756d7927bb06d45aea56a7a2",
+        "sizeBytes": 69594
+      },
+      "implementation/scripts/eval_released_comparator_1268.py": {
+        "path": "implementation/scripts/eval_released_comparator_1268.py",
+        "sha256": "e643788f475ada27c6866dc499231523304a8de36e3e782ad3a12fc30848c1d9",
+        "sizeBytes": 97272
+      },
+      "implementation/scripts/eval_stage2_pre_capture_20261228.py": {
+        "path": "implementation/scripts/eval_stage2_pre_capture_20261228.py",
+        "sha256": "86527f1aad67ae9a7ff050ce44e07ae97e71c46a79170a7c0befcd3c4114070f",
+        "sizeBytes": 67644
+      },
+      "implementation/scripts/stage2_serving_adapters_20261228.py": {
+        "path": "implementation/scripts/stage2_serving_adapters_20261228.py",
+        "sha256": "62b1dd067457a0b6199dcc8b794335091ca4dfa4d220acb2663da9ebafeaa0c7",
+        "sizeBytes": 37869
+      }
+    },
+    "note": "Hashes computed from the checked-out files at verification time. Serving/evaluation modules are listed separately from the packaging script."
+  },
+  "createdAtUtc": "2026-12-28T02:07:42Z",
+  "forestDonorEvidence": {
+    "donorCount": 5620,
+    "donorDateCount": 33,
+    "donorDateRange": [
+      "2026-03-12",
+      "2026-10-21"
+    ],
+    "donorDatesSha256": "d4b9148226713c1d185cdf85693c950fcacf174ff3b68b50562d8351e2ab9547",
+    "donorLeaf": {
+      "leafEntryCount": 1940750,
+      "nodeCount": 165388,
+      "treeCount": 200,
+      "uniqueLeafCount": 77630
+    },
+    "donorOriginRowCount": 16769,
+    "donorOutcomeCount": 5620,
+    "donorOutcomeIdsSha256": "3c99704bbba3ca82e25cf375f6a2deda99e6a7506148758a70ce3737ff3ea0f8",
+    "featurePreprocessing": {
+      "fitOn": "tree_growth_rows_only",
+      "medianImputation": true,
+      "missingFlagColumns": 35,
+      "selectedRawFeatures": 283,
+      "transformedFeatureCount": 318
+    },
+    "featureVersion": "pit-ml-features-2",
+    "fitCutoff": "2026-10-22T11:59:59.999999+00:00",
+    "fitManifestSha256": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f",
+    "forestVersion": "part2-task3-forest-artifact-2",
+    "growthDateCount": 131,
+    "growthDateRange": [
+      "2025-10-23",
+      "2026-03-11"
+    ],
+    "growthDatesSha256": "b4bf6c4bef31abd07b615968cdac669c533edc475d2f9fec29caf23f4d26c8ab",
+    "growthOutcomeCount": 20701,
+    "growthOutcomeIdsSha256": "a5cf5f2f3a6068faea784f908f6fa22d082b1ec852526d775554e08e322711c4",
+    "poolOutcomeCount": 26971,
+    "rawSimulator": {
+      "commissionedQuarterComponents": "unavailable_in_shared_tabular_outcomes;game-total empirical profile fallback explicit",
+      "leagueFallbackRowLimit": 200,
+      "playerRowLimit": 85,
+      "poolOutcomeCount": 26971,
+      "profileRule": "emulated current recency/role empirical profile weights over complete observed whole lines",
+      "recencyHalfLifeDays": 45.0,
+      "strictCutoff": "outcome targetDate strictly before case targetDate",
+      "teamMismatchWeight": 0.33,
+      "usualMinutesScale": 18.0,
+      "version": "part2-task3-recency-role-raw-simulator-2"
+    },
+    "rawSimulatorVersion": "part2-task3-recency-role-raw-simulator-2",
+    "responseStandardization": {
+      "fitOn": "tree_growth_rows_only",
+      "means": [
+        22.415108051585616,
+        10.715331374794602,
+        4.081611313050839,
+        2.473684210526316,
+        0.7812577802121197,
+        0.452837391491975,
+        1.2805025809557005
+      ],
+      "minimumScale": 1.0,
+      "scales": [
+        10.225537066482318,
+        8.684441248558224,
+        3.32183709552694,
+        2.550043621913375,
+        1.0,
+        1.0,
+        1.3931870228113652
+      ]
+    },
+    "rule": "earlier_80_percent_of_eligible_training_dates_grow_trees;remaining_20_percent_supply_leaf_donors",
+    "scoringVersion": null,
+    "strictOriginBeforeCutoffEnforced": true
+  },
+  "ledgerVersion": "stage2-consumed-evidence-ledger-1",
+  "note": "Draft Stage 2 consumed-evidence ledger pending explicit live-capture approval. Candidate fit evidence is retrospective diagnostic, not authoritative. No live or protected outcomes were collected or opened. Full large ID lists are not duplicated here; their deterministic hashes, counts and availability paths/recipes are recorded so they remain auditable.",
+  "perArmFitManifestSha256": {
+    "direct": {
+      "computed": "98463557d6d8b821dc6fac9169752fcdf5b02ec947086ffe82f9a1094efb0378",
+      "payloadFitManifestSha256": "98463557d6d8b821dc6fac9169752fcdf5b02ec947086ffe82f9a1094efb0378"
+    },
+    "forest": {
+      "computed": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f",
+      "payloadFitManifestSha256": "cb64ac7932d5f86bb527a3962230534d70bcfc57bedbfb6d58099cf53b63829f"
+    },
+    "releasedComparator": {
+      "providerSourceFitManifestCanonicalSha256": "d2b94e471911162adbdaebf74e803cb09d08246a22280c1fbbbac7892fc81d4e",
+      "providerSourceFitManifestFileSha256": "ea4289b6de3654d6683eb07f586e5e749913f3a95f175f3a2909124680846629"
+    }
+  },
+  "projectRoot": "/home/aether/Documents/fantasy/fantasy-projections",
+  "protocolReferences": {
+    "implementation/candidate-freeze-manifest-draft-20261228.json": {
+      "path": "implementation/candidate-freeze-manifest-draft-20261228.json",
+      "sha256": "29415f3e1750039696237babf60d74f8f89280be154238b4ae6b33e434b3c79c",
+      "sizeBytes": 8989
+    },
+    "implementation/evaluation-run-20261228/capture-dryrun-report.md": {
+      "path": "implementation/evaluation-run-20261228/capture-dryrun-report.md",
+      "sha256": "2fe6e78702f09a3b99835a6dcc0b5f2cfc1a3ca61ce7a6ca192ad226cdc58494",
+      "sizeBytes": 13307
+    },
+    "implementation/evaluation-run-20261228/predeclaration-review-v2.md": {
+      "path": "implementation/evaluation-run-20261228/predeclaration-review-v2.md",
+      "sha256": "79d8a6fe5380db864f508b7413c251f243ea5c9be891a38a9cef62cd703de8d2",
+      "sizeBytes": 15213
+    },
+    "implementation/prospective-predeclaration-draft-20261228.md": {
+      "path": "implementation/prospective-predeclaration-draft-20261228.md",
+      "sha256": "0219cdad307aa4ff01e014382718a7396a4365aad36fdd4765b777b4302a961a",
+      "sizeBytes": 35461
+    },
+    "implementation/stage2-provisional-protocol-decisions-20261228.md": {
+      "path": "implementation/stage2-provisional-protocol-decisions-20261228.md",
+      "sha256": "b76d72afd7297348ab601129bf09b277aa1ecbbc8ad7b33e6e13eb41bed548ec",
+      "sizeBytes": 6425
+    },
+    "plan/tasks.md": {
+      "path": "plan/tasks.md",
+      "sha256": "6bce2f3ca7f20d12a9be28bcb24b556183390725fb2a73208cacd91af89ed178",
+      "sizeBytes": 19040
+    }
+  },
+  "repository": {
+    "draftFreezeManifestCommit": "4c0c928d0d0b8a6da8fc24af453467d48e5a0326",
+    "draftFreezeManifestCommitIsAncestorOfHead": true,
+    "gitStatusPorcelain": [
+      "M plan/tasks.md",
+      "?? implementation/evaluation-run-20261228/stage2-ledger-audit.md",
+      "?? implementation/scripts/eval_stage2_pre_capture_20261228.py",
+      "?? implementation/scripts/stage2_serving_adapters_20261228.py",
+      "?? implementation/stage2-candidate-bundles-20261228/",
+      "?? implementation/stage2-consumed-evidence-ledger-20261228.json",
+      "?? implementation/stage2-consumed-evidence-ledger-20261228.md",
+      "?? implementation/stage2-provisional-protocol-decisions-20261228.md"
+    ],
+    "headCommit": "431d11b721f673171454e05746e475df57c1b205",
+    "headCommitDetails": "431d11b721f673171454e05746e475df57c1b205\t2026-12-28T04:09:34+08:00\tBind approval package to code commit and refresh hashes",
+    "note": "The commit of the checked-out code at verification time is recorded here. The working tree is not clean: plan/tasks.md is modified and the Stage 2 provisional decisions, package, ledger and audit files are untracked. No commit was created by this task per instruction. The reviewer's clean-committed-code prerequisite therefore remains for the parent/reviewer to satisfy.",
+    "trackedCodeClean": true,
+    "trackedCodeDiffPathsFromHead": [],
+    "workingTreeDirty": true
+  },
+  "retrospectiveDiagnostic": true,
+  "scope": {
+    "caseIdRule": "origin|targetDate|playerId|gameId via replay_origin.case_id",
+    "excludedArms": [
+      "composed",
+      "coherent-box mixture",
+      "score-only mixtures",
+      "recent reference"
+    ],
+    "forecastHorizon": "H24",
+    "includedArms": [
+      {
+        "arm": "released_comparator",
+        "path": "ordinary production-equivalent released provider path",
+        "version": "quarter-role-closing-6"
+      },
+      {
+        "arm": "direct",
+        "candidateId": "direct_gbdt_score_quantile",
+        "candidateVersion": "part2-task2-direct-quantile-2"
+      },
+      {
+        "arm": "forest",
+        "candidateId": "forest_historical_box_score_simulator",
+        "candidateVersion": "part2-task3-forest-weighted-box-lines-2"
+      }
+    ],
+    "lead": "forest",
+    "outcomeIdRule": "targetDate|gameId|playerId",
+    "scoringVersion": "37f110a6426b573b",
+    "thresholdRule": "strict FPTS > threshold; fixed grid [10.6, 16.5, 19.95, 22.35]",
+    "windows": {
+      "confirmation": "2027-01-04T00:00Z..2027-01-31T23:59:59Z",
+      "firstCaptureOrigin": "2027-01-04T00:00:00Z",
+      "holdout": "2027-02-01..2027-03-31"
+    }
+  },
+  "scoring": {
+    "note": "The direct artifact declares and binds scoringVersion 37f110a6426b573b. The forest artifact is scoring-agnostic (manifest scoringVersion null) but is evaluated under the same primary weights/scoring version.",
+    "primaryWeights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    },
+    "primaryWeightsCanonicalSha256": "37f110a6426b573bd1e42b5d6234e085c25ab31bffbf1e705c93c9050830ec10",
+    "scoringVersion": "37f110a6426b573b"
+  },
+  "sourceDatabase": {
+    "dataThrough": "2026-12-15",
+    "dataThroughEvidence": {
+      "mainDbAppearancesMaxDate": "2026-12-15",
+      "mainDbAppearancesMinDate": "2025-10-21",
+      "mainDbAppearancesRowCount": 42546,
+      "method": "read-only sqlite connection (mode=ro, query_only=ON)",
+      "v2DatasetManifestSourceRequestedEnd": "2026-12-15"
+    },
+    "draftFreezeManifestSha256": "3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693",
+    "path": "data/player-projections.sqlite3",
+    "sha256": "3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693",
+    "sizeBytes": 106184704
+  },
+  "sourceV2Dataset": {
+    "canonicalScoringWeights": {
+      "active": {
+        "ast": 0.75,
+        "blk": 1.5,
+        "bonus_ast_15p": 3.0,
+        "bonus_pt_40p": 2.5,
+        "bonus_pt_50p": 5.0,
+        "bonus_reb_20p": 3.0,
+        "dd": 1.25,
+        "dreb": 0.5,
+        "ff": -1.0,
+        "fga": 0.15,
+        "fgmi": -0.2,
+        "oreb": 0.7,
+        "pts": 0.5,
+        "reb": 0.0,
+        "stl": 1.5,
+        "td": 2.5,
+        "tf": -0.5,
+        "to": -0.5,
+        "tpm": 0.4
+      },
+      "alternate": {
+        "leagueId": "part2-task1-alternate-weighted",
+        "scoringVersion": "4effbd2a355f2e82",
+        "weights": {
+          "ast": 1.2,
+          "blk": 2.0,
+          "dreb": 1.0,
+          "fg3m": 0.5,
+          "oreb": 0.2,
+          "pts": 1.0,
+          "reb": 1.2,
+          "stl": 2.0,
+          "to": -1.0
+        }
+      },
+      "minute": {
+        "leagueId": "part2-task1-minute-weighted",
+        "scoringVersion": "cda6783d3aec2c7e",
+        "weights": {
+          "ast": 0.5,
+          "blk": 1.0,
+          "bonus_ast_15p": 2.0,
+          "bonus_pt_40p": 2.0,
+          "bonus_reb_20p": 2.0,
+          "dd": 1.0,
+          "ff": 0.0,
+          "fg3m": 0.5,
+          "min": 1.0,
+          "pts": 1.0,
+          "reb": 1.2,
+          "stl": 1.0,
+          "td": 1.5,
+          "tf": -0.5,
+          "to": -1.0
+        }
+      },
+      "primary": {
+        "leagueId": "1411448359499075584",
+        "scoringVersion": "37f110a6426b573b",
+        "weights": {
+          "ast": 0.75,
+          "blk": 1.5,
+          "bonus_ast_15p": 3.0,
+          "bonus_pt_40p": 2.5,
+          "bonus_pt_50p": 5.0,
+          "bonus_reb_20p": 3.0,
+          "dd": 1.25,
+          "dreb": 0.5,
+          "ff": -1.0,
+          "fga": 0.15,
+          "fgmi": -0.2,
+          "oreb": 0.7,
+          "pts": 0.5,
+          "reb": 0.0,
+          "stl": 1.5,
+          "td": 2.5,
+          "tf": -0.5,
+          "to": -0.5,
+          "tpm": 0.4
+        }
+      }
+    },
+    "caseIdRule": "origin|targetDate|playerId|gameId via replay_origin.case_id",
+    "caseUniverseVersion": "origin-only-case-universe-1",
+    "caseWeights": {
+      "countsByCaseWeight": {
+        "0.333333": 127638
+      },
+      "formula": "caseWeight = 1 / originsPerOutcome",
+      "originsPerOutcome": 3,
+      "perCaseWeightsStoredIn": "feature dataset cases metadata",
+      "rule": "each outcome allocates total training weight 1 across all its origins",
+      "weightSumBySplit": {
+        "development": 8348.999999997,
+        "reserved_diagnostic": 2030.0,
+        "training": 32166.999999954
+      }
+    },
+    "datasetVersion": "part2-task1-feature-dataset-2",
+    "featureColumnsCount": 283,
+    "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+    "featureContractVersion": "origin-only-feature-contract-1",
+    "featureLevels": [
+      "core_box_history",
+      "core_plus_matchup_role_quarter",
+      "optional_advanced_opportunity"
+    ],
+    "featureVersion": "pit-ml-features-2",
+    "files": {
+      "cases.jsonl.gz": {
+        "path": "data/eval/20261227/v2-diagnostic-full/cases.jsonl.gz",
+        "sha256": "36677d821dadb8eee59cb28f640b41f1d78ba2e5c116cbd7008aa0ee0d63a7f6",
+        "sizeBytes": 26201374
+      },
+      "features.npz": {
+        "path": "data/eval/20261227/v2-diagnostic-full/features.npz",
+        "sha256": "3343a1d029e687d52f91e76e0db873b7ffa2d250d0052b9e046b1767925ef16d",
+        "sizeBytes": 58125643
+      },
+      "manifest.json": {
+        "path": "data/eval/20261227/v2-diagnostic-full/manifest.json",
+        "sha256": "3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580",
+        "sizeBytes": 49541
+      },
+      "outcomes.jsonl.gz": {
+        "path": "data/eval/20261227/v2-diagnostic-full/outcomes.jsonl.gz",
+        "sha256": "18520e26af67d4391adc5da643d8b87ecc9beff2bf118e6f2843547779c54324",
+        "sizeBytes": 4178945
+      }
+    },
+    "frozenThresholds": {
+      "development": {
+        "excludedOutcomeCount": 5518,
+        "excludedOutcomeReasons": {
+          "DOCUMENTED_NONAPPEARANCE_STATUS": 5518
+        },
+        "invalidOutcomeCount": 0,
+        "provisionalDiagnosticSourceCount": 10086,
+        "provisionalDiagnosticThresholds": [
+          10.5,
+          16.35,
+          19.75,
+          22.25
+        ],
+        "provisionalOutcomeCount": 10086,
+        "quantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "rounding": "2_decimal_round_half_up_from_outcome_scores",
+        "sourceOutcomeCount": 16563,
+        "sourceSplitNames": [
+          "training"
+        ],
+        "sourceThrough": "2026-04-12",
+        "strictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.7,
+          16.65,
+          20.0,
+          22.4
+        ]
+      },
+      "reserved_diagnostic": {
+        "excludedOutcomeCount": 7139,
+        "excludedOutcomeReasons": {
+          "DOCUMENTED_NONAPPEARANCE_STATUS": 7139
+        },
+        "invalidOutcomeCount": 0,
+        "provisionalDiagnosticSourceCount": 12721,
+        "provisionalDiagnosticThresholds": [
+          10.35,
+          16.3,
+          19.65,
+          22.1
+        ],
+        "provisionalOutcomeCount": 12721,
+        "quantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "rounding": "2_decimal_round_half_up_from_outcome_scores",
+        "sourceOutcomeCount": 20656,
+        "sourceSplitNames": [
+          "training",
+          "development"
+        ],
+        "sourceThrough": "2026-11-30",
+        "strictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.55,
+          16.5,
+          19.95,
+          22.35
+        ]
+      },
+      "training": {
+        "quantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "reason": "no_preceding_contract_training_dates_for_initial_training_split",
+        "sourceOutcomeCount": 0,
+        "strictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": []
+      }
+    },
+    "outcomeIdRule": "targetDate|gameId|playerId",
+    "path": "data/eval/20261227/v2-diagnostic-full",
+    "rollingFolds": [
+      {
+        "fold": 1,
+        "outcomeIdsDisjoint": true,
+        "thresholdQuantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "thresholdSourceOutcomeCount": 7080,
+        "thresholdStrictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.38,
+          16.7,
+          20.2,
+          22.8
+        ],
+        "trainCutoff": "2025-12-31",
+        "trainEnd": "2025-12-31",
+        "trainingCaseCount": 38799,
+        "trainingOutcomeCount": 12933,
+        "trainingOutcomeIdsSha256": "617045a6266759ae92471982af8ca24bc4b8c9066839068c99fb107d241ed6e8",
+        "validationCaseCount": 16398,
+        "validationEnd": "2026-01-28",
+        "validationOutcomeCount": 5466,
+        "validationOutcomeIdsSha256": "e0073d61d027d4c43b8ec36e7ea018394112cf875cb26cc37e6b3ef2c87cf252",
+        "validationStart": "2026-01-01"
+      },
+      {
+        "fold": 2,
+        "outcomeIdsDisjoint": true,
+        "thresholdQuantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "thresholdSourceOutcomeCount": 9893,
+        "thresholdStrictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.5,
+          16.65,
+          20.15,
+          22.7
+        ],
+        "trainCutoff": "2026-01-28",
+        "trainEnd": "2026-01-28",
+        "trainingCaseCount": 55197,
+        "trainingOutcomeCount": 18399,
+        "trainingOutcomeIdsSha256": "602c6845de5147d18ac9af5387d3900112e092f04f29970b242bf3dc946fd886",
+        "validationCaseCount": 13167,
+        "validationEnd": "2026-02-25",
+        "validationOutcomeCount": 4389,
+        "validationOutcomeIdsSha256": "d5d9fa07577b56c5a3285765cfc8795c683919ef3f55db0ac0e5ab30f9fb863c",
+        "validationStart": "2026-01-29"
+      },
+      {
+        "fold": 3,
+        "outcomeIdsDisjoint": true,
+        "thresholdQuantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "thresholdSourceOutcomeCount": 12088,
+        "thresholdStrictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.55,
+          16.6,
+          20.05,
+          22.55
+        ],
+        "trainCutoff": "2026-02-25",
+        "trainEnd": "2026-02-25",
+        "trainingCaseCount": 68364,
+        "trainingOutcomeCount": 22788,
+        "trainingOutcomeIdsSha256": "c4387a969f0317d87a2946f079a4dd1f6178f39f27e82bde3224653c4a395061",
+        "validationCaseCount": 17025,
+        "validationEnd": "2026-03-25",
+        "validationOutcomeCount": 5675,
+        "validationOutcomeIdsSha256": "0deb445bd2c8b692bcd8e8f5337117a509745bb732ab2f7b30106e6592f28e6a",
+        "validationStart": "2026-02-26"
+      },
+      {
+        "fold": 4,
+        "outcomeIdsDisjoint": true,
+        "thresholdQuantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "thresholdSourceOutcomeCount": 14745,
+        "thresholdStrictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.6,
+          16.6,
+          20.0,
+          22.45
+        ],
+        "trainCutoff": "2026-03-25",
+        "trainEnd": "2026-03-25",
+        "trainingCaseCount": 85389,
+        "trainingOutcomeCount": 28463,
+        "trainingOutcomeIdsSha256": "dc3f68b846a64994def006534009dda88e770cb86568675f1569145a300fa2ee",
+        "validationCaseCount": 11112,
+        "validationEnd": "2026-04-30",
+        "validationOutcomeCount": 3704,
+        "validationOutcomeIdsSha256": "39a065bfd61b95d60e836d38d3d963eacda087158028b868b07fa512367ddf63",
+        "validationStart": "2026-03-26"
+      },
+      {
+        "fold": 5,
+        "outcomeIdsDisjoint": true,
+        "thresholdQuantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "thresholdSourceOutcomeCount": 16563,
+        "thresholdStrictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.7,
+          16.65,
+          20.0,
+          22.4
+        ],
+        "trainCutoff": "2026-09-30",
+        "trainEnd": "2026-09-30",
+        "trainingCaseCount": 96501,
+        "trainingOutcomeCount": 32167,
+        "trainingOutcomeIdsSha256": "a9395b38203db080c574a29998be9937f6fac6fbeebcdd68480b9974df1326e4",
+        "validationCaseCount": 6660,
+        "validationEnd": "2026-10-28",
+        "validationOutcomeCount": 2220,
+        "validationOutcomeIdsSha256": "046ce87d21b5f0cc89c6c7721ec2c4455d0dfe5c157c72ac037ed2e5c4d7ddc5",
+        "validationStart": "2026-10-01"
+      },
+      {
+        "fold": 6,
+        "outcomeIdsDisjoint": true,
+        "thresholdQuantiles": [
+          0.5,
+          0.75,
+          0.85,
+          0.9
+        ],
+        "thresholdSourceOutcomeCount": 17475,
+        "thresholdStrictRule": "FPTS > threshold (ties do not beat)",
+        "thresholds": [
+          10.65,
+          16.6,
+          20.0,
+          22.4
+        ],
+        "trainCutoff": "2026-10-28",
+        "trainEnd": "2026-10-28",
+        "trainingCaseCount": 103161,
+        "trainingOutcomeCount": 34387,
+        "trainingOutcomeIdsSha256": "33dafb2be970d81946e671384ec8fa6a01627b73c351ec3313b1622b59d7fe12",
+        "validationCaseCount": 18387,
+        "validationEnd": "2026-11-30",
+        "validationOutcomeCount": 6129,
+        "validationOutcomeIdsSha256": "fff39d1e448a76d5ec7a717d924ee85cabe8ba847a7f973a4bb57002636852de",
+        "validationStart": "2026-10-29"
+      }
+    ],
+    "scoringVersion": "37f110a6426b573b",
+    "source": {
+      "builderSummaries": {
+        "cases": 127638,
+        "cohort:diagnostic_retrospective_schedule_unavailable": 122897,
+        "cohort:diagnostic_retrospective_unknown_identity": 4741,
+        "diagnosticRetrospectiveCases": 127638,
+        "fallbackCases": 127638,
+        "gradingExcludedCases": 6279,
+        "gradingExclusion:TEAM_CHANGED_OR_ROSTER_UNAVAILABLE": 1538,
+        "gradingExclusion:TEAM_UNAVAILABLE": 4741,
+        "gradingRecords": 127638,
+        "originIdentityCertifiedCases": 122897
+      },
+      "dbReadOnly": true,
+      "effectiveLeague": "1411448359499075584",
+      "leagueScopeSource": "canonical_primary_default",
+      "requestedEnd": "2026-12-15",
+      "requestedLeague": null,
+      "requestedRoster": null,
+      "requestedSeason": null,
+      "requestedStart": "2025-10-21",
+      "rule": "origin snapshot weights where known at origin; otherwise labelled static canonical primary fallback",
+      "scoringConfigurationClass": "historical_origin_snapshot_or_predeclared_fallback",
+      "scoringProvenance": "origin_snapshot_if_known_else_LEAGUE_WEIGHTS_NO_ORIGIN_SNAPSHOT_STATIC_CONFIGURATION",
+      "scoringScopeContractVersion": "c24-league-season-scope-1"
+    },
+    "splits": {
+      "development": {
+        "caseCount": 25047,
+        "dateCount": 40,
+        "datesDisjoint": true,
+        "end": "2026-11-30",
+        "maxDate": "2026-11-30",
+        "minDate": "2026-10-20",
+        "outcomeCount": 8349,
+        "outcomeIdsDisjoint": true,
+        "outcomeIdsSha256": "667fa2c9722fddaa638bff650fdd21b651952a6dcfbf47fe2b3235526e3fc00a",
+        "playedOutcomeCount": 6728,
+        "start": "2026-10-01"
+      },
+      "reserved_diagnostic": {
+        "caseCount": 6090,
+        "dateCount": 13,
+        "datesDisjoint": true,
+        "diagnosticOnly": true,
+        "end": "2026-12-15",
+        "maxDate": "2026-12-15",
+        "minDate": "2026-12-01",
+        "outcomeCount": 2030,
+        "outcomeIdsDisjoint": true,
+        "outcomeIdsSha256": "86aea20ad809aa4f891534504c257976257c1178b8c7096b59811634df4b37ed",
+        "playedOutcomeCount": 1707,
+        "restrictionReason": "Earlier December results were inspected in Part I; pending a fresh future block",
+        "start": "2026-12-01",
+        "untouchedHoldout": false
+      },
+      "training": {
+        "caseCount": 96501,
+        "dateCount": 164,
+        "datesDisjoint": true,
+        "end": "2026-09-30",
+        "maxDate": "2026-04-12",
+        "minDate": "2025-10-21",
+        "outcomeCount": 32167,
+        "outcomeIdsDisjoint": true,
+        "outcomeIdsSha256": "a9395b38203db080c574a29998be9937f6fac6fbeebcdd68480b9974df1326e4",
+        "playedOutcomeCount": 26649,
+        "start": "2025-10-21"
+      }
+    }
+  },
+  "status": "draft_pending_live_capture_approval",
+  "trainingCaseAndWeightSummary": {
+    "direct": {
+      "eligibleCaseCount": 47545,
+      "eligibleDateRange": [
+        "2025-10-23",
+        "2026-10-21"
+      ],
+      "eligibleDistinctOutcomeCount": 16303,
+      "excludedCounts": {
+        "coverage_unusable_for_played_modeling": 2594,
+        "outcome_not_played": 17043,
+        "provisional_unverified_discipline": 30774
+      },
+      "inputCaseCount": 97956,
+      "inputDateRange": [
+        "2025-10-21",
+        "2026-10-21"
+      ],
+      "inputOutcomeCount": 32652,
+      "leagueCounts": {
+        "1411448359499075584": 97956
+      },
+      "outcomeWeightSummary": {
+        "max": 1.0,
+        "maxAbsMinusOne": 0.6666666666666667,
+        "mean": 0.9721114723261568,
+        "min": 0.3333333333333333,
+        "nearOneCount": 15293,
+        "originCountDistribution": {
+          "1": 354,
+          "2": 656,
+          "3": 15293
+        },
+        "outcomes": 16303
+      },
+      "targetSummary": {
+        "distinctOutcomeFractionalCount": 15156,
+        "distinctOutcomeMax": 56.95,
+        "distinctOutcomeMin": -2.65,
+        "distinctOutcomeNegativeCount": 282,
+        "fractionalCaseCount": 44220,
+        "max": 56.95,
+        "mean": 11.745386475970133,
+        "min": -2.65,
+        "negativeCaseCount": 810
+      },
+      "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "trainingStart": "2025-10-21",
+      "weightSum": 15848.333333333334
+    },
+    "forest": {
+      "donorDateCount": 33,
+      "donorDateRange": [
+        "2026-03-12",
+        "2026-10-21"
+      ],
+      "donorDatesSha256": "d4b9148226713c1d185cdf85693c950fcacf174ff3b68b50562d8351e2ab9547",
+      "donorOriginRowCount": 16769,
+      "donorOutcomeCount": 5620,
+      "donorOutcomeIdsSha256": "3c99704bbba3ca82e25cf375f6a2deda99e6a7506148758a70ce3737ff3ea0f8",
+      "eligibleCaseIdsSha256": "e2e69e5d902db5b15c841d9c2368a481ab7c9d167788e45f63ad3ca7f1a37904",
+      "eligibleDates": 164,
+      "eligibleOutcomeIdsSha256": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+      "eligibleRowWeightSum": 26321.0,
+      "growthDateCount": 131,
+      "growthDateRange": [
+        "2025-10-23",
+        "2026-03-11"
+      ],
+      "growthOutcomeCount": 20701,
+      "growthOutcomeIdsSha256": "a5cf5f2f3a6068faea784f908f6fa22d082b1ec852526d775554e08e322711c4",
+      "growthOutcomeWeightSum": 20701.0,
+      "growthRowCount": 60249,
+      "note": "The forest payload has no training object; its fit/training summary is carried in fitManifest, partition and rawSimulator.",
+      "originWeightRule": "each outcome total weight 1 distributed across its eligible origin rows; repeated origins do not multiply weight",
+      "poolOutcomeCount": 26971,
+      "trainingCaseCount": 77018,
+      "trainingOutcomeCount": 26321
+    }
+  },
+  "trainingOutcomeIds": {
+    "direct": {
+      "availability": {
+        "alsoAvailableAt": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json#/trainingOutcomeIds",
+        "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+        "jsonPointer": "/fitManifest/trainingOutcomeIds",
+        "path": "data/eval/20261227/direct-oof/folds/fold6/payload.json"
+      },
+      "count": 16303,
+      "dateRange": {
+        "from": "2025-10-23",
+        "to": "2026-10-21"
+      },
+      "sha256CanonicalSortedCompactJson": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89",
+      "sha256NewlineJoinedUtf8": "e20941a762717ebe5ed0680f354112ff6ec6647909d1a5346d24007ee97a1d81"
+    },
+    "forest": {
+      "availability": {
+        "alsoAvailableAt": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json#/trainingOutcomeIds",
+        "hashRecipe": "sha256(json.dumps(list, sort_keys=True, separators=(',',':')).encode('utf-8'))",
+        "jsonPointer": "/fitManifest/trainingOutcomeIds",
+        "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json"
+      },
+      "count": 26321,
+      "dateRange": {
+        "from": "2025-10-23",
+        "to": "2026-10-21"
+      },
+      "sha256CanonicalSortedCompactJson": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e",
+      "sha256NewlineJoinedUtf8": "04d927595780a4888196e2e81ba42dd45679c5030772928f2dcdd00dcc83cfe3"
+    }
+  },
+  "verification": {
+    "allChecksPassed": true,
+    "checkCount": 81,
+    "failedChecks": [],
+    "path": "implementation/stage2-candidate-bundles-20261228/verification-20261228.json",
+    "servingCheck": {
+      "caseId": "2026-10-28T12:00:00+00:00|2026-10-29|1626209|0022600144",
+      "direct": {
+        "calibratedAllFinite": true,
+        "calibratedMean": 9.03046875,
+        "calibratedShape": [
+          320
+        ],
+        "calibrationInformationCutoff": "2026-10-21",
+        "calibrationMode": "earlier_block_pit",
+        "outputKind": "score_only",
+        "rawAllFinite": true,
+        "rawMean": 8.811375000000002,
+        "rawShape": [
+          320
+        ]
+      },
+      "drawCount": 320,
+      "featureColumnsSha256": "f4c64fb0c4049f254058c0ae9035266ad4698026638968f4c6d232be87c7246d",
+      "featureRowIndex": 103161,
+      "featureVersion": "pit-ml-features-2",
+      "forest": {
+        "boxAllFinite": true,
+        "boxFieldCount": 16,
+        "boxFieldShapes": {
+          "ast": [
+            320
+          ],
+          "blk": [
+            320
+          ],
+          "dreb": [
+            320
+          ],
+          "ff": [
+            320
+          ],
+          "fg3a": [
+            320
+          ],
+          "fg3m": [
+            320
+          ],
+          "fga": [
+            320
+          ],
+          "fgm": [
+            320
+          ],
+          "fta": [
+            320
+          ],
+          "ftm": [
+            320
+          ],
+          "oreb": [
+            320
+          ],
+          "pf": [
+            320
+          ],
+          "pts": [
+            320
+          ],
+          "stl": [
+            320
+          ],
+          "tf": [
+            320
+          ],
+          "tov": [
+            320
+          ]
+        },
+        "boxFields": [
+          "ast",
+          "blk",
+          "dreb",
+          "ff",
+          "fg3a",
+          "fg3m",
+          "fga",
+          "fgm",
+          "fta",
+          "ftm",
+          "oreb",
+          "pf",
+          "pts",
+          "stl",
+          "tf",
+          "tov"
+        ],
+        "forecastBasis": "forest_weighted_historical_box_lines",
+        "minutesAllFinite": true,
+        "minutesMean": 17.559395833333333,
+        "minutesShape": [
+          320
+        ],
+        "outputKind": "rescoreable_box",
+        "scoreAllFinite": true,
+        "scoreMean": 8.66203125,
+        "scoreShape": [
+          320
+        ]
+      },
+      "origin": "2026-10-28T12:00:00+00:00",
+      "outcomeId": "2026-10-29|0022600144|1626209",
+      "seed": 1715033078834685628,
+      "targetDate": "2026-10-29"
+    }
+  },
+  "workspaceRoot": "/home/aether/Documents/fantasy"
+}

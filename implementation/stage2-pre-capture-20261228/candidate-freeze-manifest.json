@@ -1,0 +1,516 @@
+{
+  "bootstrap": {
+    "replicates": 2000,
+    "seed": 20261220,
+    "unit": "ISO week"
+  },
+  "candidates": {
+    "direct": {
+      "artifactFiles": {
+        "arrays.npz": {
+          "bytes": 1710684,
+          "path": "data/eval/20261227/direct-oof/folds/fold6/arrays.npz",
+          "sha256": "464fe0fc07c0780995a00b2219e9a89ffb46807a23bafecded392182e761bcb3"
+        },
+        "artifact_manifest.json": {
+          "bytes": 1239174,
+          "path": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json",
+          "sha256": "1ede25b9515dfff5cb87d3057152d718a27721331f345ead86d7222cac75f5c4"
+        },
+        "payload.json": {
+          "bytes": 1055860,
+          "path": "data/eval/20261227/direct-oof/folds/fold6/payload.json",
+          "sha256": "08272dca8028e1a40960c527d7df65833442de4842283352cf2284ac923a3a49"
+        }
+      },
+      "artifactPath": "data/eval/20261227/direct-oof/folds/fold6",
+      "calibration": {
+        "artifactPath": "data/eval/20261227/direct-oof/calibration/fold6.json",
+        "artifactSha256": "4ccdb164addc689ff596c3df17380b117ff2afc0d184313efbcdfd79324b312c",
+        "calibrationVersion": "direct-pit-calibration-2",
+        "informationCutoff": "2026-10-21",
+        "mode": "earlier_block_pit",
+        "outcomeCount": 9571,
+        "outcomeIdsFile": "ledgers/direct_fold6_calibration_outcomes.txt.gz",
+        "outcomeIdsSha256": "b0c01679e14c4efce7daf6f43d1907cbfd60382413d43e206d385dd8ef8786b6",
+        "throughDate": "2026-10-21"
+      },
+      "candidateId": "direct_gbdt_score_quantile",
+      "candidateVersion": "part2-task2-direct-quantile-2",
+      "featureVersion": "pit-ml-features-2",
+      "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "modelConfig": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "loss": "quantile",
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      },
+      "scoringVersion": "37f110a6426b573b",
+      "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "trainingOutcomes": {
+        "count": 16303,
+        "dateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "file": "ledgers/direct_fold6_training_outcomes.txt.gz",
+        "sha256": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89"
+      }
+    },
+    "forest": {
+      "artifactFiles": {
+        "arrays.npz": {
+          "bytes": 7166413,
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/arrays.npz",
+          "sha256": "08977642435df6bb185d46f3b29e001b8b809440f153f1d13a38b1d491ddc0fd"
+        },
+        "artifact_manifest.json": {
+          "bytes": 1997403,
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json",
+          "sha256": "02f7a2655a57428b5ed9e681e4b5e3818f45cab22c3dc273e8227ef278ef9cc0"
+        },
+        "payload.json": {
+          "bytes": 853622,
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json",
+          "sha256": "fc476caf22b4c092583dc9c24d2c77d7f478e2c7664926ff3f16dd93629b46a2"
+        }
+      },
+      "artifactPath": "data/eval/20261227/forest-oof/artifacts/fold6",
+      "candidateId": "forest_historical_box_score_simulator",
+      "candidateVersion": "part2-task3-forest-weighted-box-lines-2",
+      "featureVersion": "pit-ml-features-2",
+      "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "modelConfig": {
+        "bootstrap": true,
+        "criterion": "squared_error",
+        "maxDepth": 10,
+        "maxFeatures": 0.75,
+        "minSamplesLeaf": 40,
+        "nEstimators": 200,
+        "nJobs": 2,
+        "randomState": 20261220
+      },
+      "scoringVersion": null,
+      "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "trainingOutcomes": {
+        "count": 26321,
+        "dateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "file": "ledgers/forest_fold6_training_outcomes.txt.gz",
+        "sha256": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e"
+      }
+    },
+    "released_comparator": {
+      "databasePath": "data/player-projections.sqlite3",
+      "databaseSha256": "3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693",
+      "freshOriginConfigurationClassifications": [
+        "non_authoritative_uncalibrated_diagnostic",
+        "non_authoritative_uncalibrated_diagnostic",
+        "non_authoritative_uncalibrated_diagnostic",
+        "non_authoritative_uncalibrated_diagnostic",
+        "non_authoritative_uncalibrated_diagnostic",
+        "non_authoritative_uncalibrated_diagnostic"
+      ],
+      "freshOriginDirectProductionPathVerified": true,
+      "modelVersion": "quarter-role-closing-6",
+      "providerConfig": {
+        "allow_legacy": true,
+        "artifacts_only": false,
+        "calibration_mode": "artifact_then_uncalibrated",
+        "fit_mode": "retrospective_prefix_fit",
+        "fit_models": true,
+        "historical_reference": true,
+        "include_calibration": true,
+        "include_closing": true,
+        "include_context": true,
+        "include_injuries": true,
+        "include_role": true,
+        "include_role_events": true,
+        "include_schedule": false,
+        "include_team": true,
+        "model_version": null,
+        "policy": "strict",
+        "scoring_mode": "origin_snapshot"
+      },
+      "providerDescriptorSha256": "9bc1974f11b36d68478d13acefbac457c88569f5859603947cab4c9a9faca83d",
+      "providerId": "released_production_comparator",
+      "providerKind": "production",
+      "providerSourceFitManifestSha256": "d2b94e471911162adbdaebf74e803cb09d08246a22280c1fbbbac7892fc81d4e",
+      "providerVersion": "a03b-released-comparator-1"
+    }
+  },
+  "codeHashes": {
+    "files": {
+      "fantasy_projections/grading_evidence.py": {
+        "bytes": 11094,
+        "path": "fantasy_projections/grading_evidence.py",
+        "sha256": "5152edb5f38c68d6bebd41dbabf0861f8a548fd8ac2909cbb8d57b5c762b746a"
+      },
+      "fantasy_projections/ml_direct.py": {
+        "bytes": 253661,
+        "path": "fantasy_projections/ml_direct.py",
+        "sha256": "4548e9a9ef4317c80da2fad2b6b300fa81b7c1c2d3ccbc05711936271ecc80b0"
+      },
+      "fantasy_projections/ml_features.py": {
+        "bytes": 670281,
+        "path": "fantasy_projections/ml_features.py",
+        "sha256": "bb1aacee3e1fc9579903f186ccdf40e85484a5ec92488ee58c643bfd0497b6a1"
+      },
+      "fantasy_projections/ml_forest.py": {
+        "bytes": 268910,
+        "path": "fantasy_projections/ml_forest.py",
+        "sha256": "4bf6e8cd8b246b4fb4a007d1a42ff2ee78684e87aa8b601b61461cdb62581450"
+      },
+      "fantasy_projections/ml_replay.py": {
+        "bytes": 694392,
+        "path": "fantasy_projections/ml_replay.py",
+        "sha256": "cb483c625c02a0666d690d564c68af844fd3bc17b0acd78ce3b6adec893a7674"
+      },
+      "fantasy_projections/model.py": {
+        "bytes": 121199,
+        "path": "fantasy_projections/model.py",
+        "sha256": "7aa6a6a5d3641972aa9185f9799451017aa28a43f991f4685d954d296404a6a0"
+      },
+      "fantasy_projections/replay_origin.py": {
+        "bytes": 606093,
+        "path": "fantasy_projections/replay_origin.py",
+        "sha256": "8b293abd8fcb38554f2a747a3b43e2239c1a62625269d1561e233751daa5a360"
+      },
+      "fantasy_projections/result_evidence.py": {
+        "bytes": 77100,
+        "path": "fantasy_projections/result_evidence.py",
+        "sha256": "875773e3d65b7f80f93fcb908dc22e389530f3067008e9a5add1dbe25fdb604f"
+      },
+      "fantasy_projections/scoring_line.py": {
+        "bytes": 37423,
+        "path": "fantasy_projections/scoring_line.py",
+        "sha256": "3b2a24fb5b50cc3af974aa1e80c64c213a0660b93c1d44aa3ac3e6fc193807d0"
+      },
+      "implementation/scripts/eval_capture_dryrun_20261228.py": {
+        "bytes": 159136,
+        "path": "implementation/scripts/eval_capture_dryrun_20261228.py",
+        "sha256": "2743bec8b8c3ce3a176d83154d85ab6de208c006b3616d079761bb22eaf2162a"
+      },
+      "implementation/scripts/eval_common_scorecard_v2.py": {
+        "bytes": 119343,
+        "path": "implementation/scripts/eval_common_scorecard_v2.py",
+        "sha256": "ed9bbfe38a5b822fd52244fc398cbe5e65fcf9c28e36e9b63d6988dd06c775bf"
+      },
+      "implementation/scripts/eval_stage2_pre_capture_20261228.py": {
+        "bytes": 69877,
+        "path": "implementation/scripts/eval_stage2_pre_capture_20261228.py",
+        "sha256": "baa213510fa71abb7d959b4022f2a311d700d195be165bd9dfb4b39ddd9ae29d"
+      },
+      "implementation/scripts/stage2_serving_adapters_20261228.py": {
+        "bytes": 37869,
+        "path": "implementation/scripts/stage2_serving_adapters_20261228.py",
+        "sha256": "62b1dd067457a0b6199dcc8b794335091ca4dfa4d220acb2663da9ebafeaa0c7"
+      }
+    },
+    "numpy": "2.5.5",
+    "python": "3.14.10",
+    "sha256": "03ae782552e3eae6d3570eac850b7e89a9d660d3abc2d8019aca7e4846e62dbb",
+    "stage2PreCapture": true
+  },
+  "completedCandidateBundles": {
+    "bundleDirectory": "implementation/stage2-candidate-bundles-20261228",
+    "bundleTreeSha256": "ad89a4e630391b6016864d0881e336d31bdffaba3a404cb707d019ec90e4860f",
+    "consumedEvidenceLedgerPath": "implementation/stage2-consumed-evidence-ledger-20261228.json",
+    "consumedEvidenceLedgerSha256": "87303f58d70ac87152f98950521be818fdd962519bc59528826328467cb8c944",
+    "note": "Completed candidate bundle and consumed-evidence ledger produced by the ledger workstream; referenced by path/hash, not copied.",
+    "verificationPath": "implementation/stage2-candidate-bundles-20261228/verification-20261228.json",
+    "verificationSha256": "86e956be44e32ee6223f637d74ccccb5e0571ca3f4d6aab755ed2c9be9eb926f"
+  },
+  "consumedEvidenceLedger": {
+    "direct": {
+      "artifactFiles": {
+        "arrays.npz": {
+          "bytes": 1710684,
+          "path": "data/eval/20261227/direct-oof/folds/fold6/arrays.npz",
+          "sha256": "464fe0fc07c0780995a00b2219e9a89ffb46807a23bafecded392182e761bcb3"
+        },
+        "artifact_manifest.json": {
+          "bytes": 1239174,
+          "path": "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json",
+          "sha256": "1ede25b9515dfff5cb87d3057152d718a27721331f345ead86d7222cac75f5c4"
+        },
+        "payload.json": {
+          "bytes": 1055860,
+          "path": "data/eval/20261227/direct-oof/folds/fold6/payload.json",
+          "sha256": "08272dca8028e1a40960c527d7df65833442de4842283352cf2284ac923a3a49"
+        }
+      },
+      "artifactPath": "data/eval/20261227/direct-oof/folds/fold6",
+      "calibration": {
+        "artifactPath": "data/eval/20261227/direct-oof/calibration/fold6.json",
+        "artifactSha256": "4ccdb164addc689ff596c3df17380b117ff2afc0d184313efbcdfd79324b312c",
+        "calibrationVersion": "direct-pit-calibration-2",
+        "informationCutoff": "2026-10-21",
+        "mode": "earlier_block_pit",
+        "outcomeCount": 9571,
+        "outcomeIdsFile": "ledgers/direct_fold6_calibration_outcomes.txt.gz",
+        "outcomeIdsSha256": "b0c01679e14c4efce7daf6f43d1907cbfd60382413d43e206d385dd8ef8786b6",
+        "throughDate": "2026-10-21"
+      },
+      "candidateId": "direct_gbdt_score_quantile",
+      "candidateVersion": "part2-task2-direct-quantile-2",
+      "featureVersion": "pit-ml-features-2",
+      "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "modelConfig": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "loss": "quantile",
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      },
+      "scoringVersion": "37f110a6426b573b",
+      "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "trainingOutcomes": {
+        "count": 16303,
+        "dateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "file": "ledgers/direct_fold6_training_outcomes.txt.gz",
+        "sha256": "06f90ad1ed3580367f6518990ad0890a1c875e732c36fe287a5e812ad5962d89"
+      }
+    },
+    "forest": {
+      "artifactFiles": {
+        "arrays.npz": {
+          "bytes": 7166413,
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/arrays.npz",
+          "sha256": "08977642435df6bb185d46f3b29e001b8b809440f153f1d13a38b1d491ddc0fd"
+        },
+        "artifact_manifest.json": {
+          "bytes": 1997403,
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json",
+          "sha256": "02f7a2655a57428b5ed9e681e4b5e3818f45cab22c3dc273e8227ef278ef9cc0"
+        },
+        "payload.json": {
+          "bytes": 853622,
+          "path": "data/eval/20261227/forest-oof/artifacts/fold6/payload.json",
+          "sha256": "fc476caf22b4c092583dc9c24d2c77d7f478e2c7664926ff3f16dd93629b46a2"
+        }
+      },
+      "artifactPath": "data/eval/20261227/forest-oof/artifacts/fold6",
+      "candidateId": "forest_historical_box_score_simulator",
+      "candidateVersion": "part2-task3-forest-weighted-box-lines-2",
+      "featureVersion": "pit-ml-features-2",
+      "fitInformationCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "modelConfig": {
+        "bootstrap": true,
+        "criterion": "squared_error",
+        "maxDepth": 10,
+        "maxFeatures": 0.75,
+        "minSamplesLeaf": 40,
+        "nEstimators": 200,
+        "nJobs": 2,
+        "randomState": 20261220
+      },
+      "scoringVersion": null,
+      "trainingCutoff": "2026-10-22T11:59:59.999999+00:00",
+      "trainingOutcomes": {
+        "count": 26321,
+        "dateRange": {
+          "from": "2025-10-23",
+          "to": "2026-10-21"
+        },
+        "file": "ledgers/forest_fold6_training_outcomes.txt.gz",
+        "sha256": "f3e0bb0dcbd5c4c8988643a8bf6bf6b0b58182bbe19f9e4f4ee0aa419acc259e"
+      }
+    },
+    "ledgerFiles": {
+      "direct_fold6_calibration_outcomes.txt.gz": {
+        "bytes": 31987,
+        "path": "implementation/stage2-pre-capture-20261228/ledgers/direct_fold6_calibration_outcomes.txt.gz",
+        "sha256": "6e158aade15bc8870092637a85b37c971795201717a77bd67c661633af1680a1"
+      },
+      "direct_fold6_training_outcomes.txt.gz": {
+        "bytes": 54434,
+        "path": "implementation/stage2-pre-capture-20261228/ledgers/direct_fold6_training_outcomes.txt.gz",
+        "sha256": "828bb4a2dcf8b7c71d49158936a4a056c9829afe907f4e06b5ee1db7169109d6"
+      },
+      "forest_fold6_training_outcomes.txt.gz": {
+        "bytes": 86795,
+        "path": "implementation/stage2-pre-capture-20261228/ledgers/forest_fold6_training_outcomes.txt.gz",
+        "sha256": "71bf875c0d87f026b386475a59b7f88ace53b62f2e44641c2e3b2b6fc8a67a96"
+      }
+    }
+  },
+  "excludedFromLiveCapture": [
+    "composed",
+    "base_3arm_score_mixture",
+    "extended_4arm_score_mixture",
+    "box_line_mixture_forest_composed",
+    "recent"
+  ],
+  "generatedAtUtc": "2026-12-28T02:15:17.284914+00:00",
+  "horizon": {
+    "H2Excluded": true,
+    "preTipRequired": true,
+    "primary": "H24",
+    "publicationWindowMinutes": 30
+  },
+  "labels": {
+    "activationAllowed": false,
+    "artifactKind": "stage2_pre_capture_fresh_origin_dryrun_fixture_only",
+    "authoritative": false,
+    "developmentOnly": true,
+    "dryRun": true,
+    "fixtureOnly": true,
+    "label": "Stage 2 pre-capture fixture-only dry run for explicit live-capture approval. Uses the already-inspected v2 development diagnostic block. Not live capture, not scored evidence and not activation.",
+    "liveCapture": false,
+    "protectedWindowsTouched": false,
+    "releaseGateEvidence": false,
+    "scoredEvidence": false,
+    "stage2PreCapture": true
+  },
+  "lead": "forest",
+  "lineup": [
+    "released_comparator",
+    "direct",
+    "forest"
+  ],
+  "remainingLivePrerequisites": [
+    "explicit reviewer live-capture approval before first H24 capture",
+    "origin-known source adapter/scheduler and real publication clock",
+    "storage/retention capacity and restore record for data/eval/prospective-2027",
+    "commit/freeze final code and artifacts",
+    "comparator remains non-authoritative under provisional path",
+    "holdout outcomes remain sealed until confirmation review",
+    "Lock-In gates remain pending"
+  ],
+  "scoringVersion": "37f110a6426b573b",
+  "sourceHashes": {
+    "files": {
+      "data/eval/20261227/direct-oof/calibration/fold6.json": {
+        "bytes": 384532,
+        "roles": [
+          "direct_fold6_calibration"
+        ],
+        "sha256": "4ccdb164addc689ff596c3df17380b117ff2afc0d184313efbcdfd79324b312c"
+      },
+      "data/eval/20261227/direct-oof/folds/fold6/arrays.npz": {
+        "bytes": 1710684,
+        "roles": [
+          "direct_fold6_artifact_arrays"
+        ],
+        "sha256": "464fe0fc07c0780995a00b2219e9a89ffb46807a23bafecded392182e761bcb3"
+      },
+      "data/eval/20261227/direct-oof/folds/fold6/artifact_manifest.json": {
+        "bytes": 1239174,
+        "roles": [
+          "direct_fold6_artifact_manifest"
+        ],
+        "sha256": "1ede25b9515dfff5cb87d3057152d718a27721331f345ead86d7222cac75f5c4"
+      },
+      "data/eval/20261227/direct-oof/folds/fold6/payload.json": {
+        "bytes": 1055860,
+        "roles": [
+          "direct_fold6_artifact_payload"
+        ],
+        "sha256": "08272dca8028e1a40960c527d7df65833442de4842283352cf2284ac923a3a49"
+      },
+      "data/eval/20261227/forest-oof/artifacts/fold6/arrays.npz": {
+        "bytes": 7166413,
+        "roles": [
+          "forest_fold6_artifact_arrays"
+        ],
+        "sha256": "08977642435df6bb185d46f3b29e001b8b809440f153f1d13a38b1d491ddc0fd"
+      },
+      "data/eval/20261227/forest-oof/artifacts/fold6/artifact_manifest.json": {
+        "bytes": 1997403,
+        "roles": [
+          "forest_fold6_artifact_manifest"
+        ],
+        "sha256": "02f7a2655a57428b5ed9e681e4b5e3818f45cab22c3dc273e8227ef278ef9cc0"
+      },
+      "data/eval/20261227/forest-oof/artifacts/fold6/payload.json": {
+        "bytes": 853622,
+        "roles": [
+          "forest_fold6_artifact_payload"
+        ],
+        "sha256": "fc476caf22b4c092583dc9c24d2c77d7f478e2c7664926ff3f16dd93629b46a2"
+      },
+      "data/eval/20261227/v2-diagnostic-full/cases.jsonl.gz": {
+        "bytes": 26201374,
+        "roles": [
+          "v2_development_dataset_cases"
+        ],
+        "sha256": "36677d821dadb8eee59cb28f640b41f1d78ba2e5c116cbd7008aa0ee0d63a7f6"
+      },
+      "data/eval/20261227/v2-diagnostic-full/features.npz": {
+        "bytes": 58125643,
+        "roles": [
+          "v2_development_dataset_features"
+        ],
+        "sha256": "3343a1d029e687d52f91e76e0db873b7ffa2d250d0052b9e046b1767925ef16d"
+      },
+      "data/eval/20261227/v2-diagnostic-full/manifest.json": {
+        "bytes": 49541,
+        "roles": [
+          "v2_development_dataset_manifest"
+        ],
+        "sha256": "3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580"
+      },
+      "data/eval/20261227/v2-diagnostic-full/outcomes.jsonl.gz": {
+        "bytes": 4178945,
+        "roles": [
+          "v2_development_dataset_outcomes"
+        ],
+        "sha256": "18520e26af67d4391adc5da643d8b87ecc9beff2bf118e6f2843547779c54324"
+      },
+      "data/eval/20261228/stage2-pre-capture/serving/provider-describe.json": {
+        "bytes": 981,
+        "roles": [
+          "fresh_origin_provider_descriptor"
+        ],
+        "sha256": "cf2cd60e69655f1b092d2f34b9c26c8c5d2a4ff9420e82a7e22cc900a19da29d"
+      },
+      "data/eval/20261228/stage2-pre-capture/serving/provider-path-verification.json": {
+        "bytes": 5637,
+        "roles": [
+          "fresh_origin_provider_path_verification"
+        ],
+        "sha256": "38ab1f6cf3c64ae6e1eb04138ce7a8edfa1312f556dc1c89255da4e0aa2793cf"
+      },
+      "data/eval/20261228/stage2-pre-capture/serving/provider-source-fit-manifest.json": {
+        "bytes": 4001,
+        "roles": [
+          "fresh_origin_provider_source_fit_manifest"
+        ],
+        "sha256": "ea4289b6de3654d6683eb07f586e5e749913f3a95f175f3a2909124680846629"
+      },
+      "data/player-projections.sqlite3": {
+        "bytes": 106184704,
+        "roles": [
+          "main_database_source_read_only_isolated_copy"
+        ],
+        "sha256": "3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693"
+      }
+    },
+    "schemaVersion": "stage2-source-bundle-1",
+    "sha256": "f145c5d04f11f11f154a5e4d47596be8b1d2b57c7897f37c256cfb505103f022"
+  },
+  "thresholds": [
+    10.6,
+    16.5,
+    19.95,
+    22.35
+  ],
+  "windows": {
+    "confirmation": "2027-01-04T00:00:00Z..2027-01-31T23:59:59Z",
+    "holdout": "2027-02-01..2027-03-31",
+    "holdoutOutcomesSealedUntilConfirmationReview": true
+  }
+}
