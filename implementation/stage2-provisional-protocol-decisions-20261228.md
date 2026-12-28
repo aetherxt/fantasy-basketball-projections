@@ -124,7 +124,7 @@ or is authorized by these decisions.
 - **Refresh lead time:** because the ordinary production refresh recomputes the
   prefix models and full snapshot (measured 50.5 minutes for the first full
   preparation refresh on 2026-12-28), the operator begins the refresh during a
-  prep window from 22:00-23:59 UTC on the preceding date. The completed state
+  prep window from 22:30-23:59 UTC on the preceding date. The completed state
   is held unchanged until the batch date's 00:00 UTC (or until completion if
   later), which is the shared origin/freeze. All raw source observations
   precede the origin and their retrieval times are recorded. The H24 per-game
@@ -174,8 +174,9 @@ The implementation decisions for the live runner are recorded in
 - To keep sealed block outcomes from becoming readable through the capture
   store, raw NBA schedule scores/standings and raw Sleeper roster fantasy
   totals/wins/losses are hashed and logged but **not** retained. Metadata
-  projections, raw non-outcome metadata (player directory, user, injury
-  reports) and raw hashes are retained with retrieval/publication evidence.
+  projections, raw non-outcome metadata (player directory and injury reports),
+  a Sleeper-user identity projection with account fields redacted, and raw
+  hashes are retained with retrieval/publication evidence.
   Box-score and archive bodies remain out of the capture store. The private
   working DB may contain history and prior block results for automated
   point-in-time feature construction, as already authorized, and is not part

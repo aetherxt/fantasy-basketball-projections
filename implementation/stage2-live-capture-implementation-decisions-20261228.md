@@ -25,7 +25,7 @@ does not authorize activation, outcome grading, or creation of a scheduled task.
 ## Timing and batch selection
 
 - A live batch's target date is the UTC date of the batch. Its refresh may
-  start during the prep window 22:00-23:59 UTC on the preceding date; the
+  start during the prep window 22:30-23:59 UTC on the preceding date; the
   shared origin/freeze is the batch date's 00:00 UTC or the post-refresh
   completion time if later. Starts from 00:00-00:30 UTC target the current
   date. See "Operational refresh lead time" below.
@@ -52,7 +52,7 @@ started at 00:00 UTC would therefore not reliably freeze and publish within the
 per-game H24 +/-30-minute window.
 
 The live runner therefore begins the refresh during a prep window before the
-nominal UTC midnight: starts from 22:00-23:59 UTC target the next UTC date, and
+nominal UTC midnight: starts from 22:30-23:59 UTC target the next UTC date, and
 starts from 00:00-00:30 UTC target the current date. The completed refresh
 state is held unchanged until the batch date's **00:00 UTC** (or until the
 refresh completes, if later). The shared origin is that freeze time. All raw
@@ -88,8 +88,11 @@ outcome-bearing payloads:
   (roster id/owner, players, starters, reserve/taxi, keepers) are retained.
 - **Sleeper league:** only league/scoring configuration and roster-position
   metadata are retained.
-- **Sleeper player directory, user, and NBA injury report index/PDF:** retained
-  as source snapshots (they contain no observed game outcomes); raw hashes and
+- **Sleeper user:** only the identity projection (`user_id`, `display_name`,
+  `username`, `is_bot`) is retained; account/email/session fields are redacted.
+  Raw hashes and retrieval times are logged.
+- **Sleeper player directory and NBA injury report index/PDF:** retained as
+  source snapshots (they contain no observed game outcomes); raw hashes and
   retrieval times are logged.
 - **Box scores and history archive parquet:** fetched by the production refresh
   for automated history ingestion, but their bodies are neither retained in the

@@ -20,7 +20,7 @@ been opened.**
   amendments. Amendment 1 in §8 records the later implementation commit used
   for live capture; the candidate line-up, artifacts, windows, thresholds and
   gates are unchanged.
-- **Stage 2 package:** [stage2-pre-capture-report.md](evaluation-run-20261228/stage2-pre-capture-report.md)
+- **Stage 2 package:** [stage2-pre-capture-report.md](stage2-pre-capture-20261228/stage2-pre-capture-report.md)
   and `implementation/stage2-pre-capture-20261228/`.
 - **Status snapshot:** [evaluation-status-20261227.md](evaluation-status-20261227.md).
 
@@ -67,7 +67,7 @@ because no frozen side-by-side captures exist.
   verification.
 
 Exact artifact/calibration hashes, bundle paths and the consumed-evidence ledger:
-[stage2/pre-capture report](evaluation-run-20261228/stage2-pre-capture-report.md),
+[stage2/pre-capture report](stage2-pre-capture-20261228/stage2-pre-capture-report.md),
 `implementation/stage2-pre-capture-20261228/candidate-freeze-manifest.json`, and
 `implementation/stage2-consumed-evidence-ledger-20261228.json`.
 
@@ -235,14 +235,17 @@ it does not alter the provisional protocol design:
   retained and that arm is stored as an explicit missing record with its
   coverage reason. The batch fails only if an included arm has no present
   forecasts at all or if released direct-production-path verification fails.
-- **Freeze:** the final live-capture code baseline is the commit that includes
-  this amendment, the runner, its tests and the core fix. The live runner
-  refuses publication when critical code is uncommitted and verifies the
-  candidate freeze manifest before serving.
+- **Freeze:** the final live-capture code baseline comprises the core fix
+  commit `a745c60` and the final live-runner commit `3133ac8` (which includes
+  this amendment, the runner and its tests; it supersedes the initial runner
+  commit `75f7451`). The live runner refuses publication when critical code is
+  uncommitted and verifies the candidate freeze manifest before serving. The
+  readiness report records the code-hash values that the live runner verifies
+  at capture time.
 - **Refresh lead time:** the ordinary production refresh recomputes prefix
   models and the full snapshot and measured 50.5 minutes on the first full
   preparation refresh. The live process may therefore begin its refresh at
-  22:00-23:59 UTC on the preceding date; the completed state is frozen at the
+  22:30-23:59 UTC on the preceding date; the completed state is frozen at the
   batch date's 00:00 UTC (or later completion) as the shared origin. Raw source
   observations all precede that origin and their retrieval times are recorded.
   The H24 ±30-minute rule and pre-tip rule are unchanged; 23:10 UTC is the
