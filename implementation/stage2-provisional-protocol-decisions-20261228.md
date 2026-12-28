@@ -109,3 +109,41 @@ approval is required before the first scored origin.
 
 No live collection, no protected outcome opening and no activation has occurred
 or is authorized by these decisions.
+
+## Capture cadence and history policy (added for live-source implementation)
+
+- **Daily H24 batch:** the operator/scheduler runs one capture batch each day at
+  `00:00 UTC`. A game is in that batch only if its origin-known scheduled tipoff
+  is in the `00:00-00:30 UTC` window on the following UTC day (the main
+  East-Coast evening slate), and only if the actual publication time gives lead
+  time within 24 hours ±30 minutes and before tipoff. The audited schedule has
+  77 such games over 4 ISO weeks in the proposed confirmation window and 130
+  over 9 ISO weeks in the holdout window, which is sufficient planned volume
+  above the 200-outcome/4-week minimum. Games outside a batch's H24 window are
+  excluded with reason; they are not retroactively captured.
+- **Origin and publication:** the batch's shared origin is the timestamp at
+  which its source snapshot is frozen. The actual publication wall-clock is
+  recorded, must be before tipoff, and must fall within the per-game H24
+  ±30-minute lead-time tolerance. A batch that misses the window does not
+  backfill.
+- **Point-in-time history:** the automated feature builder may consume NBA
+  results/finals known before each origin, including prior games within the
+  same confirmation or holdout block, because those are legitimate
+  point-in-time model inputs for later origins. This is distinct from grading:
+  the evaluation agent will not inspect protected outcome values, report them
+  or use them for candidate tuning/selection until the reviewer opens the
+  corresponding block for grading. No target-game or after-origin result may
+  enter a case's features. If a stricter block-start history freeze is
+  intended, it must be decided and documented before the first live capture.
+- **Scheduling:** the daily trigger is an operator/scheduler responsibility
+  until an approved scheduled-task mechanism is explicitly authorized and
+  configured. The source adapter may be run manually by an operator at the
+  capture time.
+
+## Source-adapter status
+
+The reference origin-known source adapter is implemented and verified in
+fixture/rehearsal mode (synthetic origin-universe fixture, synthetic data,
+zero outcome rows). It is not a live NBA/Sleeper fetcher. Live fetching,
+durable origin snapshots, injury ingestion and the H24 trigger remain required
+before the first scored capture.

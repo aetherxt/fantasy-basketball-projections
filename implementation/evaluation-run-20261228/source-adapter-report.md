@@ -109,3 +109,15 @@ At a live origin the same `FeatureDatasetBuilder.build_origin_universe_cases` pa
 - **Scope of fixture chain:** the chain command is bounded to one target date per origin; the bundle builder supports a target-date window. Live capture must handle multi-game/multi-tipoff slates and per-game H24 origins.
 
 No live capture, scored-case collection, activation, main-DB write, production-default change, plan change or shared package source modification was performed.
+
+## Live-input rehearsal extension (2026-12-28)
+
+A sibling script, `implementation/scripts/stage2_live_input_rehearsal_20261228.py`, now exercises the same origin-known path with **live metadata only**:
+
+- fetched current official NBA schedule metadata and Sleeper league/roster/player metadata;
+- copied the main DB read-only to a temporary DB and retained history only through game date `2026-12-15`;
+- inserted the live schedule revision and origin snapshot (579 people) into the isolated DB;
+- enumerated 676 certified origin-known cases for target `2027-01-04..2027-01-05` with H24 origins `2027-01-04T00:00:00+00:00` and `2027-01-05T00:00:00+00:00`, producing 283-column features and zero outcome rows;
+- served a 6-case bounded subset through all three Stage 2 adapters (direct/forest usable; released fallback but production-path verified) with no capture-store publication.
+
+No NBA box scores, finals, results, play-by-play or protected outcomes were fetched. The main DB hash remained unchanged. See `implementation/evaluation-run-20261228/live-input-rehearsal-report.md` and output root `data/eval/20261228/stage2-live-input-rehearsal` for URLs, retrieval times, hashes, serving results and remaining blockers.

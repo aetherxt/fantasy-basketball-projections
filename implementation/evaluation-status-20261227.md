@@ -206,3 +206,18 @@ append-only, idempotency, late-publication, conflicting-duplicate, missing-arm
 and store checks. The main DB remained unchanged. Live NBA/Sleeper fetching,
 source-snapshot durability, injury ingestion and the H24 scheduler are still
 required before live capture.
+
+A bounded live-input rehearsal is recorded in
+[live-input-rehearsal-report.md](evaluation-run-20261228/live-input-rehearsal-report.md).
+It fetched only official NBA schedule metadata and Sleeper user/league/roster/
+player metadata, copied the main DB read-only and retained history through
+2026-12-15, inserted a live schedule revision and 579-person origin snapshot in
+a temporary DB, and enumerated 676 certified origin-known cases for targets
+2027-01-04..2027-01-05 (273 + 403; 15 games; 602 players; 283 features; zero
+outcome rows). A six-case subset was served through all three Stage 2 arms
+with 320 draws; direct production-path verification passed 6/6. No NBA box
+score/final/play-by-play endpoint or injury PDF was fetched, no official
+capture-store publication occurred, and the main DB hash remained unchanged.
+Origin-time refetch/publication validation, injury ingestion, the H24
+scheduler, storage/retention verification and final live-capture start
+confirmation remain required.

@@ -177,13 +177,24 @@ The committed Stage 2 package delivered:
   production-path verification and append-only store checks all passing. This
   validates the adapter -> case bundle -> serving -> capture chain but does not
   implement live NBA/Sleeper fetching or scheduling.
+- a live-input rehearsal (metadata only) that fetched the current official NBA
+  schedule and Sleeper user/league/rosters/players, copied the main DB read-only
+  and restricted history to through 2026-12-15, inserted the live schedule
+  revision and a 579-person origin snapshot only in a temporary DB, and built
+  676 certified origin-known cases for targets 2027-01-04..2027-01-05 (273 +
+  403; 15 games; 602 players; 283 feature columns; zero outcome rows). A
+  bounded six-case subset was served through all three Stage 2 arms with 320
+  draws and the released production path verified 6/6. No result/box-score/
+  injury endpoint was fetched, no official capture-store publication occurred,
+  and the main DB remained unchanged.
 
-Remaining live prerequisites: live fetch/snapshot/scheduler implementation for
-the origin-known schedule, roster, injury and scoring evidence (the fixture
-adapter is the reference path), storage capacity/retention record for
-`data/eval/prospective-2027/{confirmation,holdout}`, a final live-source
-serving smoke check, final freeze/hash verification and recorded final
-live-capture start confirmation, a verified production comparator (current
-historical comparator is non-authoritative), and sealed holdout/Lock-In
-handling. No live collection or activation is authorized by this document
-until those are completed and recorded.
+Remaining live prerequisites: an origin-time refetch and immutable source-
+snapshot capture for schedule, roster, injury and scoring evidence (the
+metadata-only rehearsal does not prove origin-time publication), injury-report
+ingestion/validation, an H24 scheduler/trigger, storage capacity/retention
+record for `data/eval/prospective-2027/{confirmation,holdout}`, a final
+live-source serving smoke check, final freeze/hash verification and recorded
+final live-capture start confirmation, a verified production comparator
+(current historical comparator is non-authoritative), and sealed holdout/
+Lock-In handling. No live collection or activation is authorized by this
+document until those are completed and recorded.
