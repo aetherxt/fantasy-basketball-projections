@@ -1,8 +1,12 @@
 # Final provisional predeclaration — Stage 2 pre-capture package
 
-**Status:** finalized provisional predeclaration and serving evidence, submitted
-for explicit live-capture approval. **Not live-capture approved; no scored cases
-have been collected and no protected outcomes have been opened.**
+**Status:** finalized provisional predeclaration and serving evidence. A
+conditional Stage 2 approval decision, made under the delegated decision
+authority below, is recorded at
+`implementation/stage2-pre-capture-20261228/stage2-approval-decision-20261228.md`.
+**Live capture is not yet authorized until its pre-first-origin conditions are
+verified; no scored cases have been collected and no protected outcomes have
+been opened.**
 
 - **Decision authority:** reviewer direction in `plan/tasks.md` (2026-12-28
   handoff) plus the execution-agent decisions documented in
@@ -33,11 +37,13 @@ scoring, Doubtful/Out, Lock-In or retention rule changes are authorized.
 | Confirmation | `2027-01-04T00:00Z..2027-01-31T23:59:59Z` | >=200 distinct matched played outcomes over >=4 ISO weeks | Includes the first H24 capture at 2027-01-04T00:00Z for the earliest 2027-01-04 game tipoff |
 | Holdout | `2027-02-01..2027-03-31` | >=200 outcomes over >=4 ISO weeks | Holdout forecasts captured on schedule; outcomes remain sealed until confirmation passes |
 
-The first H24 capture requires explicit live-capture approval and a working
-origin-known source adapter before `2027-01-04T00:00:00Z`. If either is not
-ready, this window is withdrawn and a new future window is proposed and frozen
-with sufficient room. The original `2026-12-16..2027-01-03` period is excluded
-from this challenger comparison because no frozen side-by-side captures exist.
+The first H24 capture requires the pre-first-origin conditions in the Stage 2
+approval decision to be verified, including a working origin-known source
+adapter and a recorded final live-capture start confirmation, before
+`2027-01-04T00:00:00Z`. If these are not ready, this window is withdrawn and a
+new future window is proposed and frozen with sufficient room. The original
+`2026-12-16..2027-01-03` period is excluded from this challenger comparison
+because no frozen side-by-side captures exist.
 
 ## 3. Frozen lineup
 
@@ -134,10 +140,11 @@ saved draws. Missing/pending/unverified finals are counted and excluded, never
 zero-filled; genuine DNPs are classified separately; official Out/Doubtful zero
 is the separate status override.
 
-1. Obtain explicit live-capture approval of this Stage 2 package.
-2. Complete and verify the origin-known source adapter/scheduler, live serving
-   package and storage/retention capacity check. Do not start live capture until
-   these pass.
+1. Complete and verify the pre-first-origin conditions in the Stage 2 approval
+   decision (origin-known source adapter/scheduler, storage/retention capacity
+   check, final serving smoke test and final freeze/hash verification) and record
+   the final live-capture start confirmation.
+2. Do not start live capture until those conditions pass and are recorded.
 3. Capture confirmation and, later, holdout forecasts on schedule before tipoff;
    holdout outcomes remain sealed.
 4. After the confirmation window closes, verify capture coverage and, only after
@@ -163,11 +170,11 @@ The committed Stage 2 package delivered:
 - the released provider classification recorded as
   `non_authoritative_uncalibrated_diagnostic` at that historical origin.
 
-Remaining live prerequisites: **explicit live-capture approval**, an
-origin-known source adapter/scheduler for the live origin universe and source
-revisions, storage capacity/retention record for
-`data/eval/prospective-2027/{confirmation,holdout}`, final live serving smoke
-check, verified production comparator (current historical comparator is
-non-authoritative), and sealed holdout/Lock-In handling. No live collection or
-activation is authorized by this document until those are completed and
-approved.
+Remaining live prerequisites: a verified origin-known source adapter/scheduler
+for the live origin universe and source revisions, storage capacity/retention
+record for `data/eval/prospective-2027/{confirmation,holdout}`, final live
+serving smoke check, final freeze/hash verification and recorded final
+live-capture start confirmation, a verified production comparator (current
+historical comparator is non-authoritative), and sealed holdout/Lock-In
+handling. No live collection or activation is authorized by this document
+until those are completed and recorded.
