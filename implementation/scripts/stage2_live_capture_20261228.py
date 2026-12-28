@@ -799,15 +799,17 @@ def _batch_date_for_start(start: datetime) -> tuple[str, datetime]:
     current_time = start.timetz().replace(tzinfo=None)
     if current_time <= clock_time(0, 30, 0):
         batch_date = start.date()
-        wait_until = datetime.combine(batch_date, clock_time(0, 0), tzinfo=timezone.utc)
-    elif current_time >= clock_time(23, 30, 0):
+        freeze_floor = datetime.combine(
+            batch_date, clock_time(0, 0), tzinfo=timezone.utc)
+    elif current_time >= clock_time(22, 30, 0):
         batch_date = (start + timedelta(days=1)).date()
-        wait_until = datetime.combine(batch_date, clock_time(0, 0), tzinfo=timezone.utc)
+        freeze_floor = datetime.combine(
+            batch_date, clock_time(0, 0), tzinfo=timezone.utc)
     else:
         raise RuntimeError(
-            "live capture must start at 00:00-00:30 UTC or after 23:30 UTC "
+            "live capture must start at 00:00-00:30 UTC or after 22:30 UTC "
             "for the next batch")
-    return batch_date.isoformat(), wait_until
+    return batch_date.isoformat(), freeze_floor
 
 
 def _schedule_case_groups(cases: list[dict]) -> dict[str, dict]:
@@ -1046,26 +1048,88 @@ def _safe_snapshot_identity(snapshot_body: dict) -> dict:
 
 
 def _arm_invocation(
-    outputs: list[dict],
     *,
     arm: str,
     arm_role: str,
     cases: list[dict],
+    outputs: dict[str, dict],
+    errors: dict[str, dict],
+    expected_model_version: str | None = None,
 ) -> dict:
+    present_ids: list[str] = []
     draws = []
     coverage = []
-    for output in outputs:
+    seeds = []
+    missing: dict[str, dict] = {}
+    for case in cases:
+        case_id = str(case["caseId"])
+        if case_id in errors:
+            error = errors[case_id]
+            reason = f"SERVING_ERROR:{error.get('errorType') or 'Error'}"
+            missing[case_id] = {
+                "reason": reason,
+                "status": "error",
+                "coverage": {"status": "error", "reason": reason},
+                "errorType": error.get("errorType"),
+                "error": error.get("error"),
+            }
+            continue
+        output = outputs.get(case_id)
+        if output is None:
+            missing[case_id] = {
+                "reason": "NO_SERVING_OUTPUT",
+                "status": "missing",
+                "coverage": {"status": "missing", "reason": "NO_SERVING_OUTPUT"},
+            }
+            continue
+        coverage_info = dict(output.get("coverage") or {})
         array = output.get("scoreDraws")
         if array is None:
-            raise RuntimeError(f"{arm} produced no score draws")
+            reason = (
+                coverage_info.get("reason")
+                or coverage_info.get("status")
+                or "NO_SCORE_DRAWS")
+            missing[case_id] = {
+                "reason": f"NO_SCORE_DRAWS:{reason}",
+                "status": output.get("status"),
+                "coverage": coverage_info,
+                "modelVersion": output.get("modelVersion"),
+                "modelHash": output.get("modelHash"),
+                "forecastBasis": output.get("forecastBasis"),
+            }
+            continue
         array = np.asarray(array, dtype=np.float64)
         if array.shape != (DRAW_COUNT,):
-            raise RuntimeError(f"unexpected {arm} draw shape {array.shape}")
+            missing[case_id] = {
+                "reason": "INVALID_SCORE_DRAWS",
+                "status": output.get("status"),
+                "coverage": coverage_info,
+                "modelVersion": output.get("modelVersion"),
+                "modelHash": output.get("modelHash"),
+                "forecastBasis": output.get("forecastBasis"),
+            }
+            continue
         if not np.isfinite(array).all():
-            raise RuntimeError(f"{arm} produced non-finite draws")
+            missing[case_id] = {
+                "reason": "NON_FINITE_SCORE_DRAWS",
+                "status": output.get("status"),
+                "coverage": coverage_info,
+                "modelVersion": output.get("modelVersion"),
+                "modelHash": output.get("modelHash"),
+                "forecastBasis": output.get("forecastBasis"),
+            }
+            continue
+        present_ids.append(case_id)
         draws.append(array)
-        coverage.append(dict(output.get("coverage") or {}))
-    first = outputs[0]
+        coverage.append(coverage_info)
+        seeds.append(int(output.get("seed", case.get("seed", 0))))
+    first = None
+    for case in cases:
+        output = outputs.get(str(case["caseId"]))
+        if output is not None:
+            first = output
+            break
+    first = first or {}
     metadata = first.get("metadata") or {}
     extra = {
         "servingMode": metadata.get("servingMode"),
@@ -1089,14 +1153,19 @@ def _arm_invocation(
             "directProductionPathVerification"),
     }
     return {
-        "draws": np.stack(draws),
+        "presentCaseIds": present_ids,
+        "draws": (
+            np.stack(draws) if draws
+            else np.empty((0, DRAW_COUNT), dtype=np.float64)),
         "coverage": coverage,
+        "seeds": seeds,
+        "missing": missing,
         "armRole": arm_role,
-        "modelVersion": str(first.get("modelVersion")),
-        "modelHash": str(first.get("modelHash")),
+        "modelVersion": str(
+            first.get("modelVersion") or expected_model_version or ""),
+        "modelHash": str(first.get("modelHash") or ""),
         "sourceArtifact": first.get("sourceArtifact"),
         "sourceManifest": first.get("sourceManifest"),
-        "seeds": [int(case.get("seed", 0)) for case in cases],
         "extra": extra,
     }
 
@@ -1105,51 +1174,124 @@ def serve_cases(
     cases: list[dict],
     db_path: Path,
     *,
-    verification_case_ids: set[str] | None = None,
+    verify_all: bool = False,
+    model_versions: dict | None = None,
 ) -> dict:
+    cases = sorted(cases, key=lambda case: str(case["caseId"]))
     direct = adapters.DirectFold6Adapter()
     forest = adapters.ForestFold6Adapter()
-    verification_case_ids = verification_case_ids or set()
-    outputs = {arm: [] for arm in LINEUP}
+    model_versions = dict(model_versions or {})
+    arm_roles = {
+        "released_comparator": "released_model_comparator",
+        "direct": "challenger_direct",
+        "forest": "challenger_lead_forest",
+    }
+    outputs = {arm: {} for arm in LINEUP}
+    errors = {arm: {} for arm in LINEUP}
     verification_records = []
     started = utc_now()
     with adapters.open_isolated_released_adapter(
             db_path, database_copy=db_path) as released:
+        predictors = (
+            ("released_comparator", released),
+            ("direct", direct),
+            ("forest", forest),
+        )
         for case in cases:
             case_id = str(case["caseId"])
-            verify = case_id in verification_case_ids
-            released_out = released.predict_case(
-                case, draw_count=DRAW_COUNT, seed=case.get("seed"),
-                verify_direct_production_path=verify,
+            for arm, predictor in predictors:
+                try:
+                    if arm == "released_comparator":
+                        output = predictor.predict_case(
+                            case, draw_count=DRAW_COUNT,
+                            seed=case.get("seed"),
+                            verify_direct_production_path=False,
+                        )
+                    else:
+                        output = predictor.predict_case(
+                            case, draw_count=DRAW_COUNT,
+                            seed=case.get("seed"))
+                except Exception as error:
+                    errors[arm][case_id] = {
+                        "errorType": type(error).__name__,
+                        "error": str(error)[:300],
+                    }
+                else:
+                    outputs[arm][case_id] = output
+        invoked = {
+            arm: _arm_invocation(
+                arm=arm,
+                arm_role=arm_roles[arm],
+                cases=cases,
+                outputs=outputs[arm],
+                errors=errors[arm],
+                expected_model_version=model_versions.get(arm),
             )
-            outputs["released_comparator"].append(released_out)
-            if verify:
-                verification = (released_out.get("metadata") or {}).get(
-                    "directProductionPathVerification") or {}
+            for arm in LINEUP
+        }
+        present_released_ids = invoked["released_comparator"]["presentCaseIds"]
+        case_by_id = {str(case["caseId"]): case for case in cases}
+        if verify_all:
+            verification_ids = list(present_released_ids)
+        elif present_released_ids:
+            verification_ids = [present_released_ids[0]]
+            if len(present_released_ids) > 1:
+                verification_ids.append(present_released_ids[-1])
+        else:
+            verification_ids = []
+        for case_id in verification_ids:
+            case = case_by_id[case_id]
+            try:
+                verified_output = released.predict_case(
+                    case, draw_count=DRAW_COUNT, seed=case.get("seed"),
+                    verify_direct_production_path=True,
+                )
+            except Exception as error:
                 verification_records.append({
                     "caseId": case_id,
-                    "verified": verification.get("verified"),
-                    "checks": verification.get("checks"),
-                    "scoreDrawsMaxAbsDiff": verification.get(
-                        "scoreDrawsMaxAbsDiff"),
-                    "boxLinesMaxAbsDiff": verification.get("boxLinesMaxAbsDiff"),
+                    "verified": False,
+                    "capturedScoreDrawsPresent": False,
+                    "capturedDrawsMatch": False,
+                    "errorType": type(error).__name__,
+                    "error": str(error)[:300],
                 })
-            outputs["direct"].append(direct.predict_case(
-                case, draw_count=DRAW_COUNT, seed=case.get("seed")))
-            outputs["forest"].append(forest.predict_case(
-                case, draw_count=DRAW_COUNT, seed=case.get("seed")))
+                continue
+            verification = (verified_output.get("metadata") or {}).get(
+                "directProductionPathVerification") or {}
+            original = outputs["released_comparator"].get(case_id) or {}
+            original_draws = original.get("scoreDraws")
+            verified_draws = verified_output.get("scoreDraws")
+            captured_present = (
+                original_draws is not None and verified_draws is not None)
+            captured_match = False
+            if captured_present:
+                original_array = np.asarray(original_draws, dtype=np.float64)
+                verified_array = np.asarray(verified_draws, dtype=np.float64)
+                captured_match = (
+                    original_array.shape == verified_array.shape
+                    and np.array_equal(original_array, verified_array))
+            verification_records.append({
+                "caseId": case_id,
+                "verified": bool(verification.get("verified")),
+                "checks": verification.get("checks"),
+                "scoreDrawsMaxAbsDiff": verification.get(
+                    "scoreDrawsMaxAbsDiff"),
+                "boxLinesMaxAbsDiff": verification.get("boxLinesMaxAbsDiff"),
+                "providerModelVersion": verification.get(
+                    "providerModelVersion"),
+                "directModelVersion": verification.get("directModelVersion"),
+                "providerClassification": verification.get(
+                    "providerClassification"),
+                "directClassification": verification.get(
+                    "directClassification"),
+                "providerForecastBasis": verification.get(
+                    "providerForecastBasis"),
+                "directForecastBasis": verification.get(
+                    "directForecastBasis"),
+                "capturedScoreDrawsPresent": bool(captured_present),
+                "capturedDrawsMatch": bool(captured_match),
+            })
     finished = utc_now()
-    invoked = {
-        "released_comparator": _arm_invocation(
-            outputs["released_comparator"], arm="released_comparator",
-            arm_role="released_model_comparator", cases=cases),
-        "direct": _arm_invocation(
-            outputs["direct"], arm="direct",
-            arm_role="challenger_direct", cases=cases),
-        "forest": _arm_invocation(
-            outputs["forest"], arm="forest",
-            arm_role="challenger_lead_forest", cases=cases),
-    }
     return {
         "invoked": invoked,
         "verification": verification_records,
@@ -1196,10 +1338,38 @@ def build_capture_manifest(
     blob_meta: dict[str, dict] = {}
     row_by_arm: dict[str, dict[str, int]] = {}
     row_hashes: dict[str, dict[str, str]] = {}
+    arm_present_ids: dict[str, list[str]] = {}
+    arm_missing: dict[str, dict[str, dict]] = {}
+    arm_arrays: dict[str, dict] = {}
     for arm, data in invoked.items():
+        current_ids = [
+            str(item) for item in data.get("presentCaseIds", case_ids)]
         draws = np.asarray(data["draws"], dtype=np.float64)
-        if draws.shape != (len(case_ids), DRAW_COUNT) or not np.isfinite(draws).all():
+        if (draws.ndim != 2 or draws.shape != (len(current_ids), DRAW_COUNT)
+                or len(set(current_ids)) != len(current_ids)
+                or not np.isfinite(draws).all()):
             raise ValueError(f"invalid live capture draws for {arm}: {draws.shape}")
+        coverage = list(data.get("coverage") or [])
+        seeds = list(data.get("seeds") or [])
+        if len(coverage) != len(current_ids) or len(seeds) != len(current_ids):
+            raise ValueError(
+                f"coverage/seed rows do not align with present cases for {arm}")
+        order = sorted(
+            range(len(current_ids)), key=lambda index: current_ids[index])
+        present_ids = [current_ids[index] for index in order]
+        draws = draws[order]
+        coverage = [coverage[index] for index in order]
+        seeds = [seeds[index] for index in order]
+        arm_present_ids[arm] = present_ids
+        arm_missing[arm] = {
+            str(key): value
+            for key, value in (data.get("missing") or {}).items()
+        }
+        arm_arrays[arm] = {
+            "draws": draws,
+            "coverage": coverage,
+            "seeds": seeds,
+        }
         blob = capture_dryrun.npy_bytes(draws)
         digest = sha256_bytes(blob)
         blobs[digest] = blob
@@ -1207,11 +1377,12 @@ def build_capture_manifest(
             "sha256": digest,
             "shape": list(draws.shape),
             "dtype": "float64",
-            "presentCases": len(case_ids),
-            "caseIdsSha256": sha256_bytes("\n".join(case_ids).encode("utf-8")),
+            "presentCases": len(present_ids),
+            "caseIdsSha256": sha256_bytes(
+                "\n".join(present_ids).encode("utf-8")),
         }
         row_by_arm[arm] = {
-            case_id: index for index, case_id in enumerate(case_ids)
+            case_id: index for index, case_id in enumerate(present_ids)
         }
         row_hashes[arm] = {
             case_id: sha256_bytes(
@@ -1238,9 +1409,30 @@ def build_capture_manifest(
                     "expectedRepresentation": "score_draws",
                 }
                 continue
+            missing_info = arm_missing.get(arm, {}).get(case_id)
+            if missing_info is not None:
+                missing_record = {
+                    "status": "missing",
+                    "reason": missing_info.get(
+                        "reason", "NO_SCORE_DRAWS:UNKNOWN"),
+                    "expectedRepresentation": "score_draws",
+                }
+                if missing_info.get("status") is not None:
+                    missing_record["servingStatus"] = missing_info.get("status")
+                for key in (
+                        "coverage", "modelVersion", "modelHash",
+                        "forecastBasis", "errorType", "error"):
+                    if missing_info.get(key) is not None:
+                        missing_record[key] = missing_info[key]
+                arms_record[arm] = missing_record
+                continue
             data = invoked[arm]
-            index = row_by_arm[arm][case_id]
-            coverage = data["coverage"][index]
+            index = row_by_arm[arm].get(case_id)
+            if index is None:
+                raise ValueError(
+                    f"{arm} has neither a draw row nor a missing record for "
+                    f"{case_id}")
+            coverage = arm_arrays[arm]["coverage"][index]
             arms_record[arm] = {
                 "status": "present",
                 "representation": "score_draws",
@@ -1249,7 +1441,7 @@ def build_capture_manifest(
                 "modelHash": data["modelHash"],
                 "sourceArtifact": data["sourceArtifact"],
                 "sourceManifest": data.get("sourceManifest"),
-                "seed": str(data["seeds"][index]),
+                "seed": str(arm_arrays[arm]["seeds"][index]),
                 "drawCount": DRAW_COUNT,
                 "scoringVersion": SCORING_VERSION,
                 "blobSha256": blob_meta[arm]["sha256"],
@@ -1297,8 +1489,11 @@ def build_capture_manifest(
     for arm in capture_dryrun.ALL_ARMS:
         if arm in invoked:
             data = invoked[arm]
-            arms_meta[arm] = {
-                "status": "present",
+            present_count = len(arm_present_ids.get(arm, []))
+            arm_meta = {
+                "status": "present" if present_count else "missing",
+                "presentCases": present_count,
+                "missingCases": len(case_ids) - present_count,
                 "armRole": data["armRole"],
                 "representation": "score_draws",
                 "modelVersion": data["modelVersion"],
@@ -1309,6 +1504,9 @@ def build_capture_manifest(
                 "scoringVersion": SCORING_VERSION,
                 "invocationMetadata": data["extra"],
             }
+            if present_count == 0:
+                arm_meta["reason"] = "NO_PRESENT_DRAWS"
+            arms_meta[arm] = arm_meta
         else:
             arms_meta[arm] = {
                 "status": "missing",
@@ -1777,24 +1975,34 @@ def _injury_evidence_at(db, origin: str) -> dict:
 
 def _subset_invoked(
     invoked: dict,
-    source_cases: list[dict],
     final_cases: list[dict],
 ) -> dict:
-    index = {
-        str(case["caseId"]): position
-        for position, case in enumerate(source_cases)
-    }
-    selected = [str(case["caseId"]) for case in final_cases]
-    if any(case_id not in index for case_id in selected):
-        raise RuntimeError("final case was not served in the pre-selected batch")
-    rows = [index[case_id] for case_id in selected]
+    final_ids = {str(case["caseId"]) for case in final_cases}
     result = {}
     for arm, data in invoked.items():
+        present_ids = [
+            str(case_id) for case_id in data.get("presentCaseIds", [])
+            if str(case_id) in final_ids
+        ]
+        source_present = [
+            str(case_id) for case_id in data.get("presentCaseIds", [])]
+        index = {
+            case_id: position
+            for position, case_id in enumerate(source_present)
+        }
+        rows = [index[case_id] for case_id in present_ids]
+        missing = {
+            str(case_id): detail
+            for case_id, detail in (data.get("missing") or {}).items()
+            if str(case_id) in final_ids
+        }
         result[arm] = {
             **data,
+            "presentCaseIds": present_ids,
             "draws": np.asarray(data["draws"], dtype=np.float64)[rows],
             "coverage": [data["coverage"][position] for position in rows],
             "seeds": [data["seeds"][position] for position in rows],
+            "missing": missing,
         }
     return result
 
@@ -1864,16 +2072,12 @@ def run_capture(args) -> dict:
     start_dt = datetime.now(timezone.utc)
     batch_date = None
     if not rehearsal:
-        batch_date, wait_until = _batch_date_for_start(start_dt)
+        batch_date, freeze_floor = _batch_date_for_start(start_dt)
         window_start, window_end = WINDOWS[window]
         if not (window_start <= batch_date <= window_end):
             raise RuntimeError(
                 f"batch date {batch_date} is outside the {window} window "
                 f"{window_start}..{window_end}")
-        if wait_until > start_dt:
-            time.sleep(max(0.0, (
-                wait_until - datetime.now(timezone.utc)).total_seconds()))
-            start_dt = datetime.now(timezone.utc)
 
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     run_dir = run_root / run_id
@@ -1940,17 +2144,32 @@ def run_capture(args) -> dict:
                         raise RuntimeError(
                             "rehearsal origin predates captured source "
                             "observations; this would leak later information")
+                    freeze_basis = "rehearsal_explicit_origin"
                 else:
                     origin_dt = max(
                         datetime.now(timezone.utc),
                         earliest_allowed_origin)
                     if not rehearsal and batch_date:
-                        midnight = datetime.combine(
-                            date.fromisoformat(batch_date),
-                            clock_time(0, 0), tzinfo=timezone.utc)
-                        if origin_dt < midnight:
-                            origin_dt = midnight
+                        if origin_dt < freeze_floor:
+                            origin_dt = freeze_floor
+                        freeze_basis = (
+                            "batch_midnight_after_precomputation"
+                            if origin_dt == freeze_floor
+                            else "refresh_completion")
+                    elif rehearsal:
+                        freeze_basis = "rehearsal_actual_clock"
+                    else:
+                        freeze_basis = "refresh_completion"
+                    if (not rehearsal
+                            and origin_dt > datetime.now(timezone.utc)):
+                        time.sleep(max(0.0, (
+                            origin_dt
+                            - datetime.now(timezone.utc)).total_seconds()))
+                        origin_dt = datetime.now(timezone.utc)
                 origin = origin_dt.isoformat()
+                source_age_seconds = max(
+                    0.0,
+                    (origin_dt - earliest_allowed_origin).total_seconds())
                 if (not rehearsal and batch_date
                         and origin_dt.astimezone(timezone.utc).date().isoformat()
                         != batch_date):
@@ -1989,24 +2208,37 @@ def run_capture(args) -> dict:
                         "no origin-known H24 games in the next-day "
                         "00:00-00:30 UTC slate")
                 pre_ids = [str(case["caseId"]) for case in pre_cases]
-                verify_ids = (
-                    set(pre_ids) if args.verify_all or len(pre_ids) <= 6
-                    else {pre_ids[0], pre_ids[-1]})
-                served = serve_cases(
-                    pre_cases, refresh_info["db_path"],
-                    verification_case_ids=verify_ids)
-                verification = served.get("verification") or []
-                if (len(verification) != len(verify_ids)
-                        or any(not item.get("verified")
-                               for item in verification)):
-                    raise RuntimeError(
-                        "released direct production-path verification failed "
-                        "or was incomplete")
                 expected_versions = {
                     "released_comparator": freeze["releasedModelVersion"],
                     "direct": freeze["directModelVersion"],
                     "forest": freeze["forestModelVersion"],
                 }
+                served = serve_cases(
+                    pre_cases, refresh_info["db_path"],
+                    verify_all=bool(args.verify_all),
+                    model_versions=expected_versions)
+                verification = served.get("verification") or []
+                for arm in LINEUP:
+                    if not served["invoked"][arm]["presentCaseIds"]:
+                        raise RuntimeError(
+                            f"{arm} produced no usable forecasts for the batch")
+                present_released_count = len(
+                    served["invoked"]["released_comparator"]["presentCaseIds"])
+                expected_verify_count = (
+                    present_released_count if args.verify_all
+                    else min(2, present_released_count))
+                if len(verification) != expected_verify_count:
+                    raise RuntimeError(
+                        "released direct production-path verification count "
+                        f"{len(verification)} != expected "
+                        f"{expected_verify_count}")
+                if any(
+                        not item.get("verified")
+                        or not item.get("capturedScoreDrawsPresent")
+                        or not item.get("capturedDrawsMatch")
+                        for item in verification):
+                    raise RuntimeError(
+                        "released direct production-path verification failed")
                 for arm, expected in expected_versions.items():
                     actual = served["invoked"][arm]["modelVersion"]
                     if actual != expected:
@@ -2048,7 +2280,21 @@ def run_capture(args) -> dict:
                     if str(item.get("gameId")) in final_game_ids
                 ]
                 invoked = _subset_invoked(
-                    served["invoked"], pre_cases, final_cases)
+                    served["invoked"], final_cases)
+                final_case_ids = {
+                    str(case["caseId"]) for case in final_cases}
+                verification_final = [
+                    item for item in verification
+                    if str(item.get("caseId")) in final_case_ids
+                ]
+                arm_present_counts = {
+                    arm: len(invoked[arm]["presentCaseIds"])
+                    for arm in invoked
+                }
+                arm_missing_counts = {
+                    arm: len(final_cases) - arm_present_counts[arm]
+                    for arm in invoked
+                }
 
                 schedule = evidence["schedule_info"] or {}
                 enumeration = evidence["enumeration"] or {}
@@ -2077,6 +2323,18 @@ def run_capture(args) -> dict:
                     "scoringVersion": evidence["scoring_version"],
                     "scoringWeightsSha256": adapters.canonical_json_sha256(
                         evidence["weights"]),
+                    "freeze": {
+                        "origin": origin,
+                        "rawSourceRetrievalLatest": (
+                            earliest_allowed_origin.isoformat()),
+                        "sourceAgeAtOriginSeconds": round(
+                            source_age_seconds, 3),
+                        "freezeBasis": freeze_basis,
+                        "refreshStartedAt": (
+                            refresh_info["refresh_started_at"]),
+                        "refreshFinishedAt": (
+                            refresh_info["refresh_finished_at"]),
+                    },
                     "historyCounts": history_counts,
                     "injuryEvidence": injury_evidence,
                 }
@@ -2251,8 +2509,16 @@ def run_capture(args) -> dict:
                         else "actual_source_snapshot_freeze"),
                     "sourceObservationLatest": (
                         earliest_allowed_origin.isoformat()),
+                    "sourceAgeAtOriginSeconds": round(
+                        source_age_seconds, 3),
+                    "sourceSnapshotFreezeBasis": freeze_basis,
                     "rehearsal": rehearsal,
                     "directProductionPathVerification": verification,
+                    "verificationScope": "pre_selected_served_cases",
+                    "directProductionPathVerificationFinalCaseCount": len(
+                        verification_final),
+                    "armPresentCaseCounts": arm_present_counts,
+                    "armMissingCaseCounts": arm_missing_counts,
                     "modelVersions": {
                         arm: served["invoked"][arm]["modelVersion"]
                         for arm in invoked
@@ -2326,7 +2592,12 @@ def run_capture(args) -> dict:
                         arm: invoked[arm]["modelVersion"]
                         for arm in invoked
                     },
+                    "armPresentCaseCounts": arm_present_counts,
+                    "armMissingCaseCounts": arm_missing_counts,
+                    "verificationFinalCaseCount": len(verification_final),
                     "verification": verification,
+                    "missingReasonCounts": (
+                        manifest["counts"].get("missingReasonCounts") or {}),
                     "preServedGames": sorted({
                         str(case["gameId"]) for case in pre_cases}),
                     "finalGames": sorted(final_game_ids),
@@ -2388,7 +2659,11 @@ def run_capture(args) -> dict:
                         "minimumReserveBytes": int(args.min_free_bytes),
                     },
                     "originEvidence": origin_evidence,
+                    "sourceFreeze": origin_evidence.get("freeze"),
                     "h24ExcludedGameCount": len(final_excluded),
+                    "armPresentCaseCounts": arm_present_counts,
+                    "armMissingCaseCounts": arm_missing_counts,
+                    "verificationFinalCaseCount": len(verification_final),
                     "verification": verification,
                     "labels": labels,
                 })

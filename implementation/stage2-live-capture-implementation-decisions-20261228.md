@@ -24,9 +24,11 @@ does not authorize activation, outcome grading, or creation of a scheduled task.
 
 ## Timing and batch selection
 
-- A live batch starts at 00:00-00:30 UTC (or may be launched after 23:30 UTC
-  and wait for the next UTC midnight). The batch date is the UTC date of the
-  origin.
+- A live batch's target date is the UTC date of the batch. Its refresh may
+  start during the prep window 22:00-23:59 UTC on the preceding date; the
+  shared origin/freeze is the batch date's 00:00 UTC or the post-refresh
+  completion time if later. Starts from 00:00-00:30 UTC target the current
+  date. See "Operational refresh lead time" below.
 - Target games are the origin-known scheduled games whose scheduled tipoff is
   00:00-00:30 UTC on the following UTC day. Games outside this window are
   excluded and recorded; they are never backfilled.
@@ -39,6 +41,37 @@ does not authorize activation, outcome grading, or creation of a scheduled task.
   nothing is published.
 - One published batch per window/target date is enforced. An existing batch
   stops a later live invocation with `already_captured`.
+
+### Operational refresh lead time (added after the first prepare measurement)
+
+The ordinary production refresh recomputes the prefix form/role/closing models
+and the full user-facing snapshot on every refresh. The live preparation run on
+2026-12-28 took **3,033.1 s (50.5 min)** including both archive partitions; the
+heavy model/snapshot fitting alone took roughly 28 minutes. A full refresh
+started at 00:00 UTC would therefore not reliably freeze and publish within the
+per-game H24 +/-30-minute window.
+
+The live runner therefore begins the refresh during a prep window before the
+nominal UTC midnight: starts from 22:00-23:59 UTC target the next UTC date, and
+starts from 00:00-00:30 UTC target the current date. The completed refresh
+state is held unchanged until the batch date's **00:00 UTC** (or until the
+refresh completes, if later). The shared origin is that freeze time. All raw
+source observations precede the freeze and their actual retrieval times are
+recorded; no post-origin source data are used. The H24 per-game check still
+requires both the origin/freeze and completed publication to be within 24h
++/-30m of tipoff and publication before tipoff. A batch that misses this
+window is not backfilled.
+
+This is a deliberate conservative timing decision: the snapshot can be older
+than a hypothetical literal 00:00 fetch by the refresh runtime, but every
+observation was known before the origin and the origin/publication window is
+met. A start earlier than 23:00 UTC gives additional margin for a slow
+refit/first run; the operator should start around 23:10 UTC for a normal warm
+run. This decision was made under the delegated authority to document
+operational decisions; it does not change the H24 window or the origin-known
+rule. If a future reviewer requires raw source retrieval at the exact origin,
+the refresh path would need a persistent prefix-fit/snapshot cache or a
+different approved serving path before that can be satisfied.
 
 ## Outcome-safe source snapshots
 
@@ -117,7 +150,14 @@ The core refresh/coverage conflict fix is committed separately before live use.
 ## Serving and publication checks
 
 - All certified forecast opportunities for eligible target games are served,
-  including frozen fallback cases.
+  including frozen fallback cases. An included arm can legitimately return no
+  score draws for an individual forecast opportunity (for example, a player
+  with no played history). The runner records that case/arm as an explicit
+  `missing` arm with the coverage reason (`NO_SCORE_DRAWS:<reason>`) and keeps
+  the case in the capture; it does not abort the whole batch. A serving
+  exception is recorded as `SERVING_ERROR:<Type>` with the same explicit
+  missing status. At least one present case is required for each included arm
+  before the batch can be published.
 - The released comparator is invoked through its production-equivalent
   provider path. A deterministic subset of cases (or all with `--verify-all`)
   is independently checked against direct `production_forecast`.

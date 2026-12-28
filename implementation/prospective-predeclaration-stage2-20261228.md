@@ -230,10 +230,23 @@ it does not alter the provisional protocol design:
   retained in the capture store; metadata projections are retained instead so
   sealed outcomes remain sealed. The private working DB is outside the capture
   stores and may contain authorized history for automated feature construction.
+- **Per-case missing arms:** if an included arm returns no score draws for an
+  individual forecast opportunity (for example, no played history), the case is
+  retained and that arm is stored as an explicit missing record with its
+  coverage reason. The batch fails only if an included arm has no present
+  forecasts at all or if released direct-production-path verification fails.
 - **Freeze:** the final live-capture code baseline is the commit that includes
   this amendment, the runner, its tests and the core fix. The live runner
   refuses publication when critical code is uncommitted and verifies the
   candidate freeze manifest before serving.
+- **Refresh lead time:** the ordinary production refresh recomputes prefix
+  models and the full snapshot and measured 50.5 minutes on the first full
+  preparation refresh. The live process may therefore begin its refresh at
+  22:00-23:59 UTC on the preceding date; the completed state is frozen at the
+  batch date's 00:00 UTC (or later completion) as the shared origin. Raw source
+  observations all precede that origin and their retrieval times are recorded.
+  The H24 ±30-minute rule and pre-tip rule are unchanged; 23:10 UTC is the
+  recommended warm-run start.
 - **Scheduler:** no daily scheduled task has been created. The protocol still
   requires an explicit scheduled-task authorization or an operator-run trigger
   before the first live origin.

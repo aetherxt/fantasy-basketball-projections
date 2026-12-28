@@ -121,6 +121,16 @@ or is authorized by these decisions.
   over 9 ISO weeks in the holdout window, which is sufficient planned volume
   above the 200-outcome/4-week minimum. Games outside a batch's H24 window are
   excluded with reason; they are not retroactively captured.
+- **Refresh lead time:** because the ordinary production refresh recomputes the
+  prefix models and full snapshot (measured 50.5 minutes for the first full
+  preparation refresh on 2026-12-28), the operator begins the refresh during a
+  prep window from 22:00-23:59 UTC on the preceding date. The completed state
+  is held unchanged until the batch date's 00:00 UTC (or until completion if
+  later), which is the shared origin/freeze. All raw source observations
+  precede the origin and their retrieval times are recorded. The H24 per-game
+  origin/publication rule is unchanged; this avoids failing the window solely
+  because of the production refresh runtime. A start around 23:10 UTC is the
+  recommended warm-run lead time.
 - **Origin and publication:** the batch's shared origin is the timestamp at
   which its source snapshot is frozen. The actual publication wall-clock is
   recorded, must be before tipoff, and must fall within the per-game H24
