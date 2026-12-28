@@ -36,6 +36,17 @@ amendments; this report does not change them.
   remain pending, and the historical comparator remains
   `non_authoritative_uncalibrated_diagnostic`. Holdout outcomes stay sealed
   until the confirmation review passes.
+- **Current slate audit (schedule metadata only, active revision
+  `sched-2026-0e33a8afb90ed274-51eecab4`, known from
+  `2026-12-28T12:50:34Z`):** the confirmation window has 77 H24-selected games
+  on 27 dates across ISO weeks 1-4; the holdout window has 130 games on 48
+  dates across ISO weeks 5-13. The first batch for target date `2027-01-04`
+  expects two games, `0022600510` CHI at IND and `0022600511` ATL at PHI, both
+  with scheduled tipoff `2027-01-05T00:00:00Z`. The zero-game dates are
+  `2027-01-17` in confirmation and `2027-02-14`, `2027-02-19..24`,
+  `2027-02-27`, `2027-03-13`, `2027-03-21` and `2027-03-28` in holdout; no
+  missed window is backfilled. This is a metadata snapshot, not a guarantee
+  against a later schedule revision.
 - **Authority:** conditional Stage 2 approval in
   `implementation/stage2-pre-capture-20261228/stage2-approval-decision-20261228.md`;
   protocol decisions in
