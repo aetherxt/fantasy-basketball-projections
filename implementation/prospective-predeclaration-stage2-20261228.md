@@ -169,10 +169,19 @@ The committed Stage 2 package delivered:
   corrected/missing-final checks, and all 18 Stage 2 checks passing;
 - the released provider classification recorded as
   `non_authoritative_uncalibrated_diagnostic` at that historical origin.
+- a fixture/rehearsal origin-known source adapter pass
+  (`implementation/scripts/stage2_origin_source_adapter_20261228.py`) using a
+  synthetic origin-universe fixture shifted to the fresh development origin
+  2026-12-03T00:30Z / target 2026-12-04: seven origin-known cases, 283
+  feature columns, zero outcome rows, all three arms invoked with 320 draws,
+  production-path verification and append-only store checks all passing. This
+  validates the adapter -> case bundle -> serving -> capture chain but does not
+  implement live NBA/Sleeper fetching or scheduling.
 
-Remaining live prerequisites: a verified origin-known source adapter/scheduler
-for the live origin universe and source revisions, storage capacity/retention
-record for `data/eval/prospective-2027/{confirmation,holdout}`, final live
+Remaining live prerequisites: live fetch/snapshot/scheduler implementation for
+the origin-known schedule, roster, injury and scoring evidence (the fixture
+adapter is the reference path), storage capacity/retention record for
+`data/eval/prospective-2027/{confirmation,holdout}`, a final live-source
 serving smoke check, final freeze/hash verification and recorded final
 live-capture start confirmation, a verified production comparator (current
 historical comparator is non-authoritative), and sealed holdout/Lock-In

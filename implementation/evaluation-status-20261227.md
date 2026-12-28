@@ -194,3 +194,15 @@ Before the first scored capture, the origin-known source adapter/scheduler,
 storage/retention check, final live-serving smoke check, and final commit/hash
 verification must still be completed. No live capture or activation is
 authorized yet.
+
+The origin-known source adapter is implemented in fixture/rehearsal mode at
+`implementation/scripts/stage2_origin_source_adapter_20261228.py`, with the
+[source-adapter report](evaluation-run-20261228/source-adapter-report.md).
+Using the shared synthetic origin-universe fixture shifted to a fresh
+development origin (2026-12-03T00:30Z / target 2026-12-04), it enumerated seven
+origin-known cases, wrote a 283-feature case bundle with zero outcome rows,
+invoked all three live-lineup arms at 320 draws, and passed production-path,
+append-only, idempotency, late-publication, conflicting-duplicate, missing-arm
+and store checks. The main DB remained unchanged. Live NBA/Sleeper fetching,
+source-snapshot durability, injury ingestion and the H24 scheduler are still
+required before live capture.
