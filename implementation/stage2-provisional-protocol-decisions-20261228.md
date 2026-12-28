@@ -144,6 +144,38 @@ or is authorized by these decisions.
 
 The reference origin-known source adapter is implemented and verified in
 fixture/rehearsal mode (synthetic origin-universe fixture, synthetic data,
-zero outcome rows). It is not a live NBA/Sleeper fetcher. Live fetching,
-durable origin snapshots, injury ingestion and the H24 trigger remain required
-before the first scored capture.
+zero outcome rows). The fixture adapter itself is not a live fetcher; the live
+runner described below implements live fetching, durable origin snapshots,
+injury ingestion and H24 timing. Final rehearsal evidence and the absence of a
+scheduled trigger remain prerequisites before the first scored capture.
+
+## Live implementation decisions added 2026-12-28
+
+The implementation decisions for the live runner are recorded in
+`stage2-live-capture-implementation-decisions-20261228.md`. In summary:
+
+- The runner is `implementation/scripts/stage2_live_capture_20261228.py` with
+  prepare, capture and labelled rehearsal modes. It promotes a private working
+  DB under `data/eval/prospective-2027/working/` and never writes the main DB.
+- Official stores are `data/eval/prospective-2027/confirmation/` and
+  `data/eval/prospective-2027/holdout/`, using the existing append-only
+  `index.jsonl` + capture-manifest + content-addressed blob format plus
+  content-addressed source and prepared-bundle artifacts.
+- To keep sealed block outcomes from becoming readable through the capture
+  store, raw NBA schedule scores/standings and raw Sleeper roster fantasy
+  totals/wins/losses are hashed and logged but **not** retained. Metadata
+  projections, raw non-outcome metadata (player directory, user, injury
+  reports) and raw hashes are retained with retrieval/publication evidence.
+  Box-score and archive bodies remain out of the capture store. The private
+  working DB may contain history and prior block results for automated
+  point-in-time feature construction, as already authorized, and is not part
+  of the capture stores.
+- The shared origin is the source-snapshot freeze time after the live refresh.
+  For each included game, origin and actual publication must be within 24h
+  +/-30 minutes of the origin-known scheduled tipoff and publication before
+  tipoff. One batch is allowed per window/target date; later invocations do
+  not backfill.
+- The runner verifies the candidate freeze manifest and records all production
+  code hashes plus the Git commit. Live capture requires clean critical code.
+- A daily scheduled task has **not** been created; the harness and reviewer
+  direction require an explicit scheduled-task request before configuring one.

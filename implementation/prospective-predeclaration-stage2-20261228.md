@@ -17,7 +17,9 @@ been opened.**
   `edc16cff5eeeec8107aa42cfc078ed216e134335` (Stage 2 serving package,
   candidate bundles, ledgers and scripts). This document records the code
   baseline; later commits may add only approval metadata or explicit protocol
-  amendments.
+  amendments. Amendment 1 in §8 records the later implementation commit used
+  for live capture; the candidate line-up, artifacts, windows, thresholds and
+  gates are unchanged.
 - **Stage 2 package:** [stage2-pre-capture-report.md](evaluation-run-20261228/stage2-pre-capture-report.md)
   and `implementation/stage2-pre-capture-20261228/`.
 - **Status snapshot:** [evaluation-status-20261227.md](evaluation-status-20261227.md).
@@ -198,3 +200,40 @@ final live-capture start confirmation, a verified production comparator
 (current historical comparator is non-authoritative), and sealed holdout/
 Lock-In handling. No live collection or activation is authorized by this
 document until those are completed and recorded.
+
+## 8. Amendment 1 — implementation fixes and live runner (2026-12-28)
+
+The live capture implementation required fixes to the existing refresh/final-
+coverage path and a new runner. This amendment records that change explicitly;
+it does not alter the provisional protocol design:
+
+- **Unchanged:** windows, H24 horizon and ±30-minute tolerance, three-arm
+  lineup, forest lead, candidate artifact hashes and calibration, scoring
+  version `37f110a6426b573b`, metrics, minima, gates, threshold grid, ISO-week
+  bootstrap and holdout seal.
+- **Core fix:** commit `a745c60` fixes archive/final-coverage schedule metadata
+  consistency and same-instant conflicts. The fixes include schedule-before-
+  archive ordering, end-year/start-year coverage lookup alignment, idempotent
+  schedule status-text normalization, preservation of verified final player
+  coverage during schedule sync, and schedule-derived metadata on archive
+  complete and missing-player final states. The production-equivalent released
+  comparator now fits and serves through the corrected path; direct and forest
+  artifacts are unchanged.
+- **Live runner:** `implementation/scripts/stage2_live_capture_20261228.py`
+  implements prepare, capture and rehearsal modes, outcome-safe source-snapshot
+  retention, candidate/code freeze checks, H24 validation, three-arm serving,
+  append-only publication and content-addressed source/prepared-bundle storage.
+  Implementation decisions are recorded in
+  `stage2-live-capture-implementation-decisions-20261228.md`.
+- **Outcome-safe source projections:** raw NBA schedule scores/standings and
+  raw Sleeper roster fantasy totals/wins/losses are hashed and logged but not
+  retained in the capture store; metadata projections are retained instead so
+  sealed outcomes remain sealed. The private working DB is outside the capture
+  stores and may contain authorized history for automated feature construction.
+- **Freeze:** the final live-capture code baseline is the commit that includes
+  this amendment, the runner, its tests and the core fix. The live runner
+  refuses publication when critical code is uncommitted and verifies the
+  candidate freeze manifest before serving.
+- **Scheduler:** no daily scheduled task has been created. The protocol still
+  requires an explicit scheduled-task authorization or an operator-run trigger
+  before the first live origin.
