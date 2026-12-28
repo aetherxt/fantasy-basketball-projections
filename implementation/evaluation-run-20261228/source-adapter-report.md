@@ -121,3 +121,16 @@ A sibling script, `implementation/scripts/stage2_live_input_rehearsal_20261228.p
 - served a 6-case bounded subset through all three Stage 2 adapters (direct/forest usable; released fallback but production-path verified) with no capture-store publication.
 
 No NBA box scores, finals, results, play-by-play or protected outcomes were fetched. The main DB hash remained unchanged. See `implementation/evaluation-run-20261228/live-input-rehearsal-report.md` and output root `data/eval/20261228/stage2-live-input-rehearsal` for URLs, retrieval times, hashes, serving results and remaining blockers.
+
+## Production-equivalent live-refresh rehearsal extension (2026-12-28)
+
+Sibling script `implementation/scripts/stage2_live_refresh_rehearsal_20261228.py` (SHA-256 `80b70c32b74898cac17dd3b9ef862f54316828c8bdd8c4600b84b88080d61d64`) runs `service.refresh` on an isolated temp DB copy:
+
+- live NBA schedule and Sleeper user/league/rosters/players metadata fetched;
+- the production refresh automatically ingested 12 NBA box-score payloads as model history and one NBA injury report (11 status rows); **no outcome values were printed, saved by the script, selected from, or used for grading**;
+- refreshed origin `2026-12-28T05:55:37.183488+00:00`; schedule revision `sched-2026-0e33a8afb90ed274`; origin snapshot with 579 people; scoring version `37f110a6426b573b`;
+- history after refresh: 42,968 appearances through `2026-12-27`, 3,224 team games, 11 snapshots, 1 schedule revision;
+- enumerated 680 certified origin-known cases for `2026-12-29..2026-12-30` at H24 origins `2026-12-29T00:00:00+00:00` and `2026-12-30T00:00:00+00:00`, 283 features each, zero outcome rows;
+- served 4 cases with 320 draws through all three Stage 2 adapters (direct/forest usable; released fallback `DISCIPLINE_PARTIALLY_VERIFIED` but production-path verified); no capture-store publication.
+
+The normal full production refresh with archive import still failed on an isolated copy with `FinalCoverageError: Conflicting verified coverage state for game 0022600001 ...`. The successful rehearsal used the explicit rehearsal-only `--skip-archive-import` workaround; this is not a production fix. See `implementation/evaluation-run-20261228/live-refresh-rehearsal-report.md` and output root `data/eval/20261228/stage2-live-refresh-rehearsal` for full URLs, retrieval times, hashes, failed-attempt details and remaining blockers.
