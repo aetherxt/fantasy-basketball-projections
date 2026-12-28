@@ -23,6 +23,7 @@ Historical records and checksummed artifact paths are retained in place so saved
 - [Live-refresh rehearsal](evaluation-run-20261228/live-refresh-rehearsal-report.md)
 - [Archive/final-coverage conflict fix](evaluation-run-20261228/archive-refresh-conflict-fix.md)
 - [Live-capture runner](scripts/stage2_live_capture_20261228.py) and [focused tests](../tests/test_stage2_live_capture.py)
+- [Live-capture preflight/start-confirmation tool](scripts/stage2_live_preflight_20261228.py) and [tests](../tests/test_stage2_live_preflight.py)
 - [Live-capture operator runbook](stage2-live-capture-runbook-20261228.md)
 - [Storage, capacity and retention record](stage2-storage-retention-20261228.md)
 - [Final live-capture rehearsal smoke](evaluation-run-20261228/live-capture-smoke-report.md)

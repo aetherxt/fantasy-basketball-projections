@@ -131,9 +131,9 @@ working DB. It wrote only under
   source age at the origin is set by the refresh duration and is recorded in
   the capture's origin evidence.
 - Verification on 2026-12-28 UTC: the focused `test_stage2_live_capture` module
-  passed 12/12 tests; the broader Stage 2/core regression set passed 153/153
-  tests in 45.9 s; the read-only store audit exited 0 and reproduced the hashes
-  and counts above.
+  passed 12/12 tests; the new `test_stage2_live_preflight` module passed 10/10
+  tests; the broader Stage 2/core regression set passed 163/163 tests in 45.3 s;
+  the read-only store audit exited 0 and reproduced the hashes and counts above.
 
 The source audit and dry-run evidence remain in
 `implementation/evaluation-run-20261228/`; the production-path release-gate
@@ -174,39 +174,53 @@ official capture has been published. Rehearsal data is isolated under
 | 2. Capacity, retention and restore record | Verified | See section 4 and `stage2-storage-retention-20261228.md`. Recheck free space and working-DB state at the live start. |
 | 3. Final live serving smoke at a fresh non-protected origin | Verified at rehearsal level | Final smoke used the actual source path with a future non-protected rehearsal origin and simulated publication; all 132 present released cases matched the production path. No official origin has been captured yet. |
 | 4. Final code/artifacts committed; package hashes re-verified | Critical baseline committed | Critical baseline is `3133ac8`; candidate freeze manifest is re-verified. This report's evidence commit does not alter critical files. Re-run the critical-code check at the live start. |
-| 5. Final live-capture start confirmation with exact origin and storage state | **Open until actual start** | Must be recorded before the first official publication with the actual live start time, origin, DB hashes, free space, store state and runner command. Use the runbook and section 6. |
+| 5. Final live-capture start confirmation with exact origin and storage state | **Open until actual start** | Read-only preflight tooling is ready and its inspect run passes against the current state. The actual confirmation must still be recorded before the first official publication with the live start time, origin, DB hashes, free space, store state and runner command. Use the preflight command in the runbook and section 6. |
 
 ## 6. Operator live-start procedure
 
 At about `2027-01-03T23:00Z` (no later than the preparation window), from
 `/home/aether/Documents/fantasy/fantasy-projections`:
 
-1. Verify the frozen baseline before running:
+1. Run the read-only preflight utility to check the frozen critical files,
+   candidate/package manifests, main-DB hash, working-DB `PRAGMA quick_check`,
+   free-space reserve and official-store state:
 
    ```bash
-   PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python - <<'PY'
-   import sys
-   sys.path.insert(0, "implementation/scripts")
-   import stage2_live_capture_20261228 as lc
-   code = lc.build_code_hashes()
-   print(code["gitCommit"], code["sha256"], len(code["dirtyCriticalFiles"]))
-   PY
+   PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \
+     implementation/scripts/stage2_live_preflight_20261228.py \
+     --window confirmation --mode inspect --first-capture
    ```
 
-   Expected: zero dirty critical files, the runner SHA-256
-   `d61bf1079823c36eec4f55a36ddaf4d40a730937f94dc4c7f6b6aa3282bc068d`, and the
-   candidate freeze manifest SHA-256
-   `ec1b28cc08356391b8b644f9eb75cef122a3d3ff073517efb4d8ca0716b253e5`. The
-   aggregate code-object hash includes the Git commit and is recorded for the
-   actual live HEAD; at baseline `3133ac8` it was
+   Expected: exit 0 with zero dirty critical files, runner SHA-256
+   `d61bf1079823c36eec4f55a36ddaf4d40a730937f94dc4c7f6b6aa3282bc068d`, candidate
+   freeze manifest SHA-256
+   `ec1b28cc08356391b8b644f9eb75cef122a3d3ff073517efb4d8ca0716b253e5`,
+   package manifest SHA-256
+   `f56e2f99c94559bdc8b72d3f68777722f243f73a1ace4aff25929cb4b9703b2e`
+   and no published official captures. The aggregate code-object hash includes
+   the Git commit and is recomputed for the actual live HEAD; at baseline
+   `3133ac8` it was
    `7b709f11ecd6ba7de4718457dccc05b371c4fffa06404d6c8b7c397540458530`. Later
    documentation/evidence commits change that aggregate hash but must not
-   change the critical-file hashes above.
+   change the critical-file hashes above. Do not open protected outcome values.
 
-2. Check `df -h` and the official stores. Both official stores must still have
-   no published capture; the runner is the only publication path. Check the
-   main DB hash and the working DB `PRAGMA quick_check`; do not open protected
-   outcome values.
+2. At the actual start, record the live-start confirmation before publishing
+   the first capture:
+
+   ```bash
+   PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \
+     implementation/scripts/stage2_live_preflight_20261228.py \
+     --window confirmation --mode confirm-start \
+     --expected-batch-date 2027-01-04 --first-capture
+   ```
+
+   This requires the actual UTC start window and writes a timestamped
+   `pre-start-confirmation-<batchDate>-<timestamp>.json` plus `.sha256` under
+   `data/eval/prospective-2027/runs/confirmation/`. It records the live start
+   time, batch date/origin, Git HEAD, full critical-code hash object, main/working
+   DB hashes and integrity, free bytes, official-store state and the capture
+   command. For later batches omit `--first-capture`; use `--window holdout` for
+   holdout. If this exits nonzero, do not start the capture.
 
 3. Start the capture during the preparation window. For confirmation:
 
@@ -221,14 +235,10 @@ At about `2027-01-03T23:00Z` (no later than the preparation window), from
    needed, serves the three arms, verifies the production comparator path and
    publishes only a complete valid capture.
 
-4. Record the live-start confirmation in the audit trail **before** publishing
-   the first capture: UTC start time, actual origin, target date, Git HEAD,
-   critical-code hash and dirty-check result, main-DB and working-DB SHA-256,
-   `PRAGMA quick_check`, free bytes, official-store state, and the exact
-   command. After the run, record only the run summary, capture ID, manifest
-   SHA-256, source-bundle SHA-256, case/game counts, arm present/missing
-   counts, verification result and store audit result. Do not inspect or grade
-   protected outcomes.
+4. Retain the pre-start confirmation record and sidecar. After the run, record
+   only the run summary, capture ID, manifest SHA-256, source-bundle SHA-256,
+   case/game counts, arm present/missing counts, verification result and store
+   audit result. Do not inspect or grade protected outcomes.
 
 ## 7. Remaining work and stop conditions
 

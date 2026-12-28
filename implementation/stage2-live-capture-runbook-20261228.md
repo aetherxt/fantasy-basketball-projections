@@ -9,6 +9,8 @@ pre-start confirmation record.
 
 - Project root: `/home/aether/Documents/fantasy/fantasy-projections`
 - Runner: `implementation/scripts/stage2_live_capture_20261228.py`
+- Read-only preflight/start-confirmation tool:
+  `implementation/scripts/stage2_live_preflight_20261228.py`
 - Main DB (never written by the runner):
   `data/player-projections.sqlite3`
 - Private working DB:
@@ -114,13 +116,47 @@ fantasy_projections/.venv/bin/python \
 
 Rehearsal output is non-official and never counts as scored evidence.
 
+## Preflight and start confirmation
+
+Run the read-only preflight utility before capture. It never fetches sources,
+publishes captures, or reads outcomes. It verifies the frozen critical-code and
+candidate/package hashes, main-DB hash, working-DB `PRAGMA quick_check`, free
+space reserve, official-store state and UTC start window. A passing
+`confirm-start` run writes a timestamped JSON start-confirmation record and
+`.sha256` sidecar; a failing run exits 1 and writes no confirmation record.
+
+Safe inspection any time before the start window:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \
+  implementation/scripts/stage2_live_preflight_20261228.py \
+  --window confirmation --mode inspect --first-capture
+```
+
+At the actual first start, during the preparation window:
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \
+  implementation/scripts/stage2_live_preflight_20261228.py \
+  --window confirmation --mode confirm-start \
+  --expected-batch-date 2027-01-04 --first-capture
+```
+
+This writes the start confirmation under
+`data/eval/prospective-2027/runs/confirmation/pre-start-confirmation-<batchDate>-<timestamp>.json`
+and prints its path and SHA-256. For a later batch omit `--first-capture`; for
+the holdout window use `--window holdout`. If the first batch was missed, use
+`--first-capture` with the actual first batch date. Do not run the capture if
+preflight exits nonzero.
+
 ## Pre-flight and post-flight
 
-- Run `df -h` and verify the free-space reserve. The runner refuses publication
-  if free space is below `--min-free-bytes` after the refresh.
-- Confirm the working DB `PRAGMA quick_check` and the committed code state.
-  Live capture rejects dirty critical code files. Do not modify the runner or
-  model code after the final freeze without a new commit and verification.
+- Run the preflight utility above and `df -h`; verify the free-space reserve.
+  The runner also refuses publication if free space is below
+  `--min-free-bytes` after the refresh.
+- Live capture rejects dirty critical code files. Do not modify the runner,
+  model code, candidate artifacts or the candidate freeze manifest after the
+  final freeze without a new commit and verification.
 - Do not open protected outcome values in the working DB, main DB or raw
   assets. The source fetch log records aggregate retrieval metadata only.
 - After a live capture, inspect only the run summary and store integrity. If
