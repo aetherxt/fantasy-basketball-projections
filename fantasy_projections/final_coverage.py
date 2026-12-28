@@ -782,7 +782,8 @@ def normalize_schedule_game(game):
     if not date_text and tipoff:
         date_text = _timestamp(tipoff).date().isoformat()
     marker = str(game.get("postponedStatus") or "").strip().upper()
-    status_text = str(game.get("statusText") or "").strip()
+    status_text = str(
+        game.get("statusText") or game.get("status_text") or "").strip()
     label = status_text.casefold()
     postponed = (bool(game.get("postponed")) or marker in {"P", "POSTPONED"}
                  or label in {"postponed", "postponed game"})
@@ -4116,6 +4117,86 @@ def sync_schedule_coverage(db, schedule_games, now, *, season=None,
             existing_verified and not stale
             and existing_source in VERIFIED_FINAL_SOURCES)
 
+        if source_verified and state == "final" and cov:
+            # A schedule observation may refresh game metadata, but it must
+            # not rewrite player-level coverage already verified by an
+            # archive or official final at the same observation instant.
+            # Re-deriving the state from schedule-only context can label a
+            # missing-player archive final with different team-coverage
+            # reasons and produce a same-timestamp conflict.  Preserve the
+            # verified final state and update only schedule metadata.
+            row = _coverage_from_existing(cov)
+            row.update(
+                game=game_id,
+                season=(str(season) if season is not None
+                        else (cov.get("season") if cov else None)),
+                date=game.get("date") or (cov.get("date") if cov else None),
+                tipoff=game.get("tipoff") or (cov.get("tipoff") if cov else None),
+                week=(game.get("week") if game.get("week") is not None
+                      else (cov.get("week") if cov else None)),
+                home_team=(game.get("home_team") or cov.get("home_team")),
+                away_team=(game.get("away_team") or cov.get("away_team")),
+                teams_inferred=(0 if game.get("home_team") and game.get("away_team")
+                                else cov.get("teams_inferred")),
+                scheduled_status=int(game.get("status") or 0),
+                schedule_state=state,
+                schedule_status_text=(
+                    game.get("status_text")
+                    if game.get("status_text") is not None
+                    else (cov.get("schedule_status_text") if cov else None)),
+                schedule_revision_id=(schedule_revision_id
+                                      or cov.get("schedule_revision_id")),
+                schedule_source=(schedule_source
+                                 or cov.get("schedule_source")),
+                schedule_known_from=(schedule_known_from
+                                     or cov.get("schedule_known_from")),
+                updated_at=now_iso)
+            if not row.get("first_observed_at"):
+                row["first_observed_at"] = now_iso
+            sync = _sync_coverage_state(
+                db, game_id, row, player_items=None,
+                now_iso=now_iso, source=existing_source,
+                source_revision=(row.get("final_revision")
+                                 or schedule_revision_id),
+                payload_hash=row.get("final_payload_hash"),
+                change_reason="schedule_sync_preserve_verified_final",
+                existing_cov=cov, existing_players=prior_players,
+                update_players=False,
+                change_details={
+                    "scheduleState": state,
+                    "scheduleRevisionId": schedule_revision_id,
+                    "preservedFinalSource": existing_source,
+                    "preservedCoverageStatus": row.get("coverage_status"),
+                })
+            row = sync["row"]
+            _replace_row(db, "final_game_coverage", row)
+            if str(row.get("coverage_status")) == COVERAGE_COMPLETE:
+                _write_backlog(
+                    db, {**game, "season": row.get("season")}, row,
+                    state=BACKLOG_RESOLVED, reasons=[], reason="complete",
+                    priority=(existing_backlog.get("priority")
+                              if existing_backlog else 50),
+                    priority_class=(existing_backlog.get("priority_class")
+                                    if existing_backlog else "recheck"),
+                    now_iso=now_iso, existing=backlog_row,
+                    required_players=_json_list(row.get("required_players")),
+                    available_players=_json_list(row.get("available_players")))
+            else:
+                reasons = (_json_list(row.get("unresolved_reasons"))
+                           or [row.get("coverage_status") or "coverage_incomplete"])
+                _write_backlog(
+                    db, {**game, "season": row.get("season")}, row,
+                    state=BACKLOG_PENDING, reasons=reasons,
+                    reason=reasons[0],
+                    priority=(existing_backlog.get("priority")
+                              if existing_backlog else 180),
+                    priority_class=(existing_backlog.get("priority_class")
+                                    if existing_backlog else "coverage_gap"),
+                    now_iso=now_iso, existing=backlog_row,
+                    required_players=_json_list(row.get("required_players")),
+                    available_players=_json_list(row.get("available_players")))
+            continue
+
         if state in {COVERAGE_POSTPONED, COVERAGE_CANCELLED} or (
                 not due and not existing_verified):
             row = _coverage_from_existing(cov)
@@ -7049,16 +7130,42 @@ def _archive_record_coverage_games(db, *, season, now_iso, grouped,
     cutoff_date = now_dt.astimezone(sources.ET).date().isoformat()
     schedule_games = {}
     try:
-        for raw in _schedule_games_from_db(
-                db, season=season, cutoff=now_iso) or ():
+        # Archive partitions use the season end year (2027 = 2026-27), while
+        # schedule revisions normally use the season start year (2026).
+        # Prefer the start-year mapping and fall back to the supplied label for
+        # older fixtures.  Do not let a current-season schedule label an
+        # earlier archive season: NBA regular-season game ids encode the season
+        # end year in the 002YY prefix.
+        candidate_schedule_seasons = []
+        try:
+            candidate_schedule_seasons.append(str(int(season) - 1))
+        except (TypeError, ValueError):
+            pass
+        candidate_schedule_seasons.append(str(season))
+        archive_prefix = None
+        try:
+            archive_prefix = f"002{(int(season) - 1) % 100:02d}"
+        except (TypeError, ValueError):
+            archive_prefix = None
+        raw_schedule_games = []
+        for schedule_season in dict.fromkeys(candidate_schedule_seasons):
+            raw_schedule_games = _schedule_games_from_db(
+                db, season=schedule_season, cutoff=now_iso) or []
+            if raw_schedule_games:
+                break
+        for raw in raw_schedule_games:
             try:
                 normalized = normalize_schedule_game(raw)
             except (TypeError, ValueError):
                 continue
             if isinstance(normalized.get("season"), str) and normalized.get("season"):
-                if str(normalized["season"]) != str(season):
+                if str(normalized["season"]) not in set(candidate_schedule_seasons):
                     continue
-            schedule_games[normalized["id"]] = normalized
+            game_id = str(normalized["id"])
+            if (archive_prefix is not None and game_id.startswith("002")
+                    and len(game_id) >= 5 and not game_id.startswith(archive_prefix)):
+                continue
+            schedule_games[game_id] = normalized
     except Exception:
         schedule_games = {}
     expected_ids = set(grouped)
@@ -7178,31 +7285,42 @@ def _archive_record_coverage_games(db, *, season, now_iso, grouped,
                 "missingPlayerCoverage": True,
                 "missingPlayerCoverageGame": game_id,
             }
+            schedule = game_schedule if isinstance(game_schedule, dict) else {}
+            missing_schedule_state = schedule.get("state")
+            if missing_schedule_state in {
+                    None, COVERAGE_POSTPONED, COVERAGE_CANCELLED}:
+                missing_schedule_state = (
+                    existing_cov.get("schedule_state")
+                    if existing_cov and existing_cov.get("schedule_state")
+                    not in {None, COVERAGE_POSTPONED, COVERAGE_CANCELLED}
+                    else "final")
             row = _coverage_from_existing(existing_cov)
             row.update(
                 game=game_id,
                 season=(str(season) if season is not None
                         else (existing_cov.get("season")
                               if existing_cov else None)),
-                date=(existing_cov.get("date") if existing_cov
-                      and existing_cov.get("date") else date_value),
-                tipoff=(existing_cov.get("tipoff") if existing_cov else
-                        (game_schedule.get("tipoff")
-                         if isinstance(game_schedule, dict) else None)),
-                week=(existing_cov.get("week") if existing_cov else
-                      (game_schedule.get("week")
-                       if isinstance(game_schedule, dict) else None)),
+                date=(schedule.get("date")
+                      or (existing_cov.get("date") if existing_cov
+                          and existing_cov.get("date") else date_value)),
+                tipoff=(schedule.get("tipoff")
+                        or (existing_cov.get("tipoff") if existing_cov else None)),
+                week=(schedule.get("week")
+                      if schedule.get("week") is not None
+                      else (existing_cov.get("week") if existing_cov else None)),
                 home_team=home, away_team=away,
                 teams_inferred=teams_inferred,
-                scheduled_status=(int(existing_cov.get("scheduled_status") or 0)
-                                  if existing_cov else (
-                                      3 if game_schedule else 0)),
-                schedule_state=(existing_cov.get("schedule_state")
-                                if existing_cov
-                                and existing_cov.get("schedule_state")
-                                not in {None, COVERAGE_POSTPONED,
-                                        COVERAGE_CANCELLED}
-                                else "final"),
+                scheduled_status=(
+                    int(schedule.get("status"))
+                    if schedule.get("status") is not None
+                    else (int(existing_cov.get("scheduled_status") or 0)
+                          if existing_cov else (3 if game_schedule else 0))),
+                schedule_state=missing_schedule_state,
+                schedule_status_text=(
+                    schedule.get("status_text")
+                    if schedule.get("status_text") is not None
+                    else (existing_cov.get("schedule_status_text")
+                          if existing_cov else None)),
                 schedule_revision_id=(existing_cov.get("schedule_revision_id")
                                       if existing_cov else None),
                 schedule_source=(existing_cov.get("schedule_source")
@@ -7326,24 +7444,40 @@ def _archive_record_coverage_games(db, *, season, now_iso, grouped,
             teams_inferred = 0
         else:
             teams_inferred = 1 if len(expected_teams) >= 2 else 0
+        schedule = game_schedule if isinstance(game_schedule, dict) else {}
+        schedule_state = schedule.get("state")
+        if schedule_state in {None, COVERAGE_POSTPONED, COVERAGE_CANCELLED}:
+            schedule_state = (existing_cov.get("schedule_state")
+                              if existing_cov and existing_cov.get("schedule_state")
+                              not in {None, COVERAGE_POSTPONED, COVERAGE_CANCELLED}
+                              else "final")
         row.update(
             game=game_id,
             season=(str(season) if season is not None
                     else (existing_cov.get("season") if existing_cov else None)),
-            date=(existing_cov.get("date")
-                  if existing_cov and existing_cov.get("date")
-                  else date_value),
-            tipoff=(existing_cov.get("tipoff") if existing_cov else None),
-            week=(existing_cov.get("week") if existing_cov else None),
+            date=(schedule.get("date")
+                  or (existing_cov.get("date")
+                      if existing_cov and existing_cov.get("date")
+                      else date_value)),
+            tipoff=(schedule.get("tipoff")
+                    or (existing_cov.get("tipoff") if existing_cov else None)),
+            week=(schedule.get("week")
+                  if schedule.get("week") is not None
+                  else (existing_cov.get("week") if existing_cov else None)),
             home_team=(expected_teams[0] if len(expected_teams) >= 1 else None),
             away_team=(expected_teams[1] if len(expected_teams) >= 2 else None),
             teams_inferred=teams_inferred,
-            scheduled_status=(int(existing_cov.get("scheduled_status") or 0)
-                              if existing_cov else 0),
-            schedule_state=(existing_cov.get("schedule_state")
-                            if existing_cov and existing_cov.get("schedule_state")
-                            not in {None, COVERAGE_POSTPONED, COVERAGE_CANCELLED}
-                            else "final"),
+            scheduled_status=(
+                int(schedule.get("status"))
+                if schedule.get("status") is not None
+                else (int(existing_cov.get("scheduled_status") or 0)
+                      if existing_cov else 0)),
+            schedule_state=schedule_state,
+            schedule_status_text=(
+                schedule.get("status_text")
+                if schedule.get("status_text") is not None
+                else (existing_cov.get("schedule_status_text")
+                      if existing_cov else None)),
             schedule_revision_id=(existing_cov.get("schedule_revision_id")
                                   if existing_cov else None),
             schedule_source=(existing_cov.get("schedule_source")

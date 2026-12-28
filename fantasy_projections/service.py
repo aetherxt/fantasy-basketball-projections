@@ -4278,6 +4278,25 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
     calendar = window_state["calendar"]
     current_end_year = int(settings["season"]) + 1
 
+    focus_players = _refresh_focus_players(
+        db, league, roster, chosen[0], as_of=visibility_at)
+    # Sync schedule coverage before archive import so a verified archive final
+    # inherits this refresh's schedule identity (tipoff/status/week) at the
+    # shared observation instant.  Without this ordering, a rebuild from an
+    # empty final-coverage state records an archive final without schedule
+    # fields and the subsequent catch-up sync rejects the same-instant state
+    # change as a conflicting verified final.  Coverage seasons use the NBA
+    # season end year (matching archive partitions) rather than the Sleeper
+    # start-year label used by snapshots.
+    coverage_season = str(current_end_year)
+    schedule_games_for_coverage = parsed_schedule.get("games") or []
+    final_coverage.sync_schedule_coverage(
+        db, schedule_games_for_coverage, now, season=coverage_season,
+        focus_players=focus_players,
+        schedule_revision_id=schedule_revision.get("revisionId"),
+        schedule_source=schedule_revision.get("source"),
+        schedule_known_from=schedule_revision.get("knownFrom"))
+
     same_day_finals = {g["id"] for g in games if g["date"] == et_day.isoformat()
                        and g["status"] == 3 and ts(g["tipoff"]) < now}
     reports, archives = _import_archive(db, (current_end_year - 1, current_end_year), now, archive_dir, offline,
@@ -4285,10 +4304,8 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
     source_status["archive"] = archives or [_source("saved")]
     source_status["recentFinals"] = _catch_up_finals(
         db, games, now, schedule_games=parsed_schedule.get("games") or [],
-        offline=offline,
-        focus_players=_refresh_focus_players(
-            db, league, roster, chosen[0], as_of=visibility_at),
-        season=str(settings["season"]), schedule_revision=schedule_revision)
+        offline=offline, focus_players=focus_players,
+        season=coverage_season, schedule_revision=schedule_revision)
     if not db.execute("SELECT 1 FROM appearances LIMIT 1").fetchone():
         raise LookupError("No training history loaded. Refresh with network access or a local --archive-dir.")
     latest = {}

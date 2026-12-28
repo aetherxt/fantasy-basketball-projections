@@ -1100,7 +1100,16 @@ class ImportIntegrityArchiveTest(unittest.TestCase):
             db = service.connect(tmp / "refresh.db")
             try:
                 fixture = build_refresh_fixture(db)
-                raw_schedule = service._get(db, "schedule")[0]
+                raw_schedule, schedule_known = service._get(db, "schedule")
+                # The archive fixture contains only 0022600001.  Keep the
+                # shared synthetic schedule's other game scheduled so the
+                # archive is complete for this retry test.
+                for game_date in raw_schedule["leagueSchedule"]["gameDates"]:
+                    for game in game_date.get("games") or []:
+                        if str(game.get("gameId")) == "0022600901":
+                            game["gameStatus"] = 1
+                service._put(db, "schedule", [raw_schedule, schedule_known])
+                db.commit()
                 issued = service.ts(fixture["issued"])
                 archive = tmp / "archive"
                 _write_archive(archive, 2027)

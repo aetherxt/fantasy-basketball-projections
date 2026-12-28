@@ -17,6 +17,7 @@ from . import closing as closing_model
 from . import final_coverage as fc
 from . import periods
 from . import revision_store
+from . import schedule as schedule_model
 from . import service
 from . import sources
 
@@ -1747,6 +1748,150 @@ class FinalCoverageHistoryTest(unittest.TestCase):
                     fc.resolve_game_coverage_at(
                         db, game_id, "2026-12-06T12:00:00+00:00")
                     ["finalKnownFrom"], t5.isoformat())
+            finally:
+                db.close()
+
+    def test_schedule_sync_before_archive_rebuilds_same_instant_final(self):
+        with TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            archive = tmp / "archive"
+            game_id = "0022600001"
+            _write_archive(archive, 2027, game_id, "2026-12-01")
+            db = service.connect(tmp / "rebuild.db")
+            try:
+                t2 = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+                schedule = [_schedule_game(
+                    game_id, "2026-12-01", status=3,
+                    home="1", away="2")]
+                # Production refresh syncs schedule coverage before archive
+                # import so the archive final inherits the same schedule
+                # identity at the shared observation instant.
+                fc.sync_schedule_coverage(
+                    db, schedule, t2, season="2027")
+                _, states = service._import_archive(
+                    db, (2027,), t2, archive, False, set())
+                self.assertEqual(states[0]["status"], "ok")
+                history = fc.coverage_history(db, game=game_id)["game"]
+                self.assertEqual(len(history), 1)
+                cov = fc.load_coverage(db, game_id)
+                self.assertEqual(cov["season"], "2027")
+                self.assertEqual(cov["tipoff"], "2026-12-01T23:00:00+00:00")
+                self.assertEqual(cov["scheduled_status"], 3)
+                self.assertEqual(cov["verified_final"], 1)
+                self.assertEqual(cov["coverage_status"], "complete")
+                self.assertEqual(cov["final_known_from"], t2.isoformat())
+                # Catch-up schedule synchronization at the same instant is
+                # idempotent instead of conflicting with the archive final.
+                fc.sync_schedule_coverage(
+                    db, schedule, t2, season="2027")
+                self.assertEqual(
+                    len(fc.coverage_history(db, game=game_id)["game"]), 1)
+                cov = fc.load_coverage(db, game_id)
+                self.assertEqual(cov["verified_final"], 1)
+                self.assertEqual(cov["final_known_from"], t2.isoformat())
+            finally:
+                db.close()
+
+    def test_archive_import_does_not_relabel_current_schedule_for_prior_season(self):
+        with TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            archive = tmp / "archive"
+            _write_archive(archive, 2026, "0022500001", "2026-11-20")
+            _write_archive(archive, 2027, "0022600001", "2026-12-01")
+            db = service.connect(tmp / "seasons.db")
+            try:
+                t = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+                current_game = _schedule_game(
+                    "0022600001", "2026-12-01", status=3,
+                    home="1", away="2")
+                # Production stores the current 2026-27 schedule under the
+                # Sleeper start-year label 2026, while the archive partition
+                # and final-coverage season label are end-year 2027.
+                schedule_model.store_schedule_revision(
+                    db, {"season": "2026", "games": [current_game]},
+                    source="nba_official_schedule",
+                    known_from=t.isoformat(), season="2026")
+                fc.sync_schedule_coverage(
+                    db, [current_game], t, season="2027")
+                _, states = service._import_archive(
+                    db, (2026, 2027), t, archive, False, set())
+                self.assertEqual([state["status"] for state in states],
+                                 ["ok", "ok"])
+                cov = fc.load_coverage(db, "0022600001")
+                self.assertEqual(cov["season"], "2027")
+                self.assertEqual(cov["final_source"], "archive")
+                self.assertEqual(cov["verified_final"], 1)
+                self.assertEqual(cov["coverage_status"], "complete")
+                revisions = fc.coverage_history(
+                    db, game="0022600001")["game"]
+                self.assertEqual(len(revisions), 1)
+                self.assertEqual(revisions[0]["season"], "2027")
+                prior = fc.load_coverage(db, "0022500001")
+                self.assertEqual(prior["season"], "2026")
+                self.assertEqual(prior["coverage_status"], "complete")
+            finally:
+                db.close()
+
+    def test_archive_missing_final_survives_schedule_resync(self):
+        with TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            archive = tmp / "archive"
+            _write_archive(archive, 2027, "0022600001", "2026-12-01")
+            db = service.connect(tmp / "missing-final.db")
+            try:
+                t = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
+                known = (t - timedelta(seconds=1)).isoformat()
+                games = [
+                    _schedule_game(
+                        "0022600001", "2026-12-01", status=3,
+                        home="1", away="2"),
+                    _schedule_game(
+                        "0022600002", "2026-12-01", status=3,
+                        home="1", away="2"),
+                ]
+                for game in games:
+                    game["statusText"] = "Final"
+                schedule_model.store_schedule_revision(
+                    db, {"season": "2026", "games": games},
+                    source="nba_official_schedule",
+                    known_from=known, season="2026")
+                _, states = service._import_archive(
+                    db, (2027,), t, archive, False, set())
+                self.assertEqual(states[0]["status"], "partial")
+                missing = fc.load_coverage(db, "0022600002")
+                self.assertEqual(missing["verified_final"], 1)
+                self.assertEqual(missing["coverage_status"], "incomplete")
+                self.assertEqual(
+                    json.loads(missing["unresolved_reasons"]),
+                    ["missing_player_coverage"])
+                # The same-instant schedule sync must preserve the archive's
+                # verified missing-player final instead of re-deriving team
+                # coverage reasons and raising a timestamp conflict.
+                # The real catch-up path normalizes schedule games before
+                # sync_schedule_coverage normalizes them again.  Reuse that
+                # double-normalized shape to verify status text is not lost.
+                normalized_games = [
+                    fc.normalize_schedule_game(game) for game in games]
+                self.assertEqual(
+                    fc.normalize_schedule_game(
+                        normalized_games[0])["status_text"], "Final")
+                fc.sync_schedule_coverage(
+                    db, normalized_games, t, season="2027",
+                    schedule_revision_id=(
+                        db.execute(
+                            "SELECT revision_id FROM schedule_revisions "
+                            "ORDER BY known_from DESC LIMIT 1").fetchone()[0]),
+                    schedule_source="nba_official_schedule",
+                    schedule_known_from=known)
+                after = fc.load_coverage(db, "0022600002")
+                self.assertEqual(after["verified_final"], 1)
+                self.assertEqual(after["coverage_status"], "incomplete")
+                self.assertEqual(
+                    json.loads(after["unresolved_reasons"]),
+                    ["missing_player_coverage"])
+                self.assertEqual(
+                    len(fc.coverage_history(
+                        db, game="0022600002")["game"]), 1)
             finally:
                 db.close()
 
