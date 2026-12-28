@@ -162,3 +162,35 @@ bundle remains unresolved. It does not authorize live capture; the live source
 adapter, compatible composed serving bundle, full approved serving calls and
 reviewer approval remain outstanding. No prospective scored cases have been
 collected.
+
+## Stage 2 pre-capture package (2026-12-28)
+
+The updated reviewer decisions in `plan/tasks.md` authorize the provisional
+blind comparison and Stage 2 preparation. The execution-agent decisions and
+the final provisional predeclaration are recorded in
+[stage2-provisional-protocol-decisions-20261228.md](stage2-provisional-protocol-decisions-20261228.md)
+and
+[prospective-predeclaration-stage2-20261228.md](prospective-predeclaration-stage2-20261228.md).
+The frozen live lineup is released comparator + direct fold-6 + forest fold-6;
+forest is the lead. Composed, the coherent-box mixture, the score mixtures and
+the recent reference are excluded from live capture and remain retrospective
+diagnostics. The capture horizon is H24 only (±30 minutes); windows are
+2027-01-04..2027-01-31 confirmation and 2027-02-01..2027-03-31 holdout.
+
+The Stage 2 package is in
+[stage2-pre-capture-report.md](evaluation-run-20261228/stage2-pre-capture-report.md)
+and `implementation/stage2-pre-capture-20261228/`. It includes runnable
+serving adapters, complete direct/forest candidate bundles, consumed-evidence
+ledgers, source/dataset/artifact hashes, and a fresh-origin fixture-only dry
+run (2026-12-01/2026-12-02, six development cases). All 18 Stage 2 checks
+passed; the released provider matched direct `production_forecast` 6/6 with
+max difference 0.0, direct and forest fold-6 were invoked, and the store,
+idempotency, late/conflict, missing-arm and corrected/missing-final checks
+passed. Code baseline `edc16cf` is committed.
+
+The Stage 2 conditional approval decision is documented in
+`implementation/stage2-pre-capture-20261228/stage2-approval-decision-20261228.md`.
+Before the first scored capture, the origin-known source adapter/scheduler,
+storage/retention check, final live-serving smoke check, and final commit/hash
+verification must still be completed. No live capture or activation is
+authorized yet.

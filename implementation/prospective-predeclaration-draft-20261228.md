@@ -1,5 +1,10 @@
 # Revised draft prospective evaluation predeclaration — 2026-27 late-season comparison
 
+> **Historical draft (superseded).** The final provisional predeclaration for
+> the Stage 2 package is
+> [prospective-predeclaration-stage2-20261228.md](prospective-predeclaration-stage2-20261228.md).
+> This revision is retained for the review history.
+
 **Status: DRAFT REVISION 2 for reviewer approval. Not approved.** No prospective
 scored cases have been collected, no protected outcome values have been opened
 for grading, and no candidate has been frozen for release. The reviewer must

@@ -1,0 +1,173 @@
+# Final provisional predeclaration — Stage 2 pre-capture package
+
+**Status:** finalized provisional predeclaration and serving evidence, submitted
+for explicit live-capture approval. **Not live-capture approved; no scored cases
+have been collected and no protected outcomes have been opened.**
+
+- **Decision authority:** reviewer direction in `plan/tasks.md` (2026-12-28
+  handoff) plus the execution-agent decisions documented in
+  [stage2-provisional-protocol-decisions-20261228.md](stage2-provisional-protocol-decisions-20261228.md),
+  made under the user's instruction to make and document decisions for the
+  remainder of the goal.
+- **Code baseline:** commit
+  `edc16cff5eeeec8107aa42cfc078ed216e134335` (Stage 2 serving package,
+  candidate bundles, ledgers and scripts). This document records the code
+  baseline; later commits may add only approval metadata or explicit protocol
+  amendments.
+- **Stage 2 package:** [stage2-pre-capture-report.md](evaluation-run-20261228/stage2-pre-capture-report.md)
+  and `implementation/stage2-pre-capture-20261228/`.
+- **Status snapshot:** [evaluation-status-20261227.md](evaluation-status-20261227.md).
+
+## 1. Objective and activation status
+
+This is a **provisional blind comparison**. The authoritative developmental
+intersection remains 0 cases; the development gate is unmet and **activation is
+impossible** from this provisional run. The default remains the released
+`quarter-role-closing-6` model. No candidate is active, and no serving,
+scoring, Doubtful/Out, Lock-In or retention rule changes are authorized.
+
+## 2. Windows and deadlines
+
+| Block | Window | Minimum | Notes |
+|---|---|---:|---|
+| Confirmation | `2027-01-04T00:00Z..2027-01-31T23:59:59Z` | >=200 distinct matched played outcomes over >=4 ISO weeks | Includes the first H24 capture at 2027-01-04T00:00Z for the earliest 2027-01-04 game tipoff |
+| Holdout | `2027-02-01..2027-03-31` | >=200 outcomes over >=4 ISO weeks | Holdout forecasts captured on schedule; outcomes remain sealed until confirmation passes |
+
+The first H24 capture requires explicit live-capture approval and a working
+origin-known source adapter before `2027-01-04T00:00:00Z`. If either is not
+ready, this window is withdrawn and a new future window is proposed and frozen
+with sufficient room. The original `2026-12-16..2027-01-03` period is excluded
+from this challenger comparison because no frozen side-by-side captures exist.
+
+## 3. Frozen lineup
+
+- **Released comparator:** `quarter-role-closing-6`, ordinary
+  production-equivalent path (A03b provider for capture; independently verified
+  against direct `production_forecast` at the fresh origin).
+- **Direct:** `direct_gbdt_score_quantile` / `part2-task2-direct-quantile-2`,
+  fold-6 artifact plus fold-6 earlier-block PIT calibration, score-only, 320
+  draws.
+- **Forest:** `forest_historical_box_score_simulator` /
+  `part2-task3-forest-weighted-box-lines-2`, fold-6 artifact, coherent 16-field
+  box lines and aligned minutes, 320 draws.
+- **Lead challenger:** **forest**. Composed is excluded from the Stage 2 live
+  lineup because no frozen compatible serving bundle is available; direct and
+  forest serving calls passed verification. The coherent-box mixture and other
+  blends remain retrospective diagnostics and are excluded because their
+  frozen capture path/gate representation is not ready.
+- Any later addition requires a documented freeze amendment and a new package
+  verification.
+
+Exact artifact/calibration hashes, bundle paths and the consumed-evidence ledger:
+[stage2/pre-capture report](evaluation-run-20261228/stage2-pre-capture-report.md),
+`implementation/stage2-pre-capture-20261228/candidate-freeze-manifest.json`, and
+`implementation/stage2-consumed-evidence-ledger-20261228.json`.
+
+## 4. Case universe, origin and sources
+
+- **Identity:** `caseId = origin|targetDate|playerId|gameId` (`replay_origin.case_id`),
+  `outcomeId = targetDate|gameId|playerId`, scoring version
+  `37f110a6426b573b`, unique `(outcomeId, origin)`.
+- **Population:** all players in the canonical player mapping with an
+  origin-known team assignment and a scheduled NBA regular-season game at the
+  origin. The user's Sleeper roster is reported separately. Two-way players on
+  origin-known NBA rosters are included; G-League-only and no-team players are
+  excluded with reasons. Suspended/inactive/Out/Doubtful players remain in the
+  requested universe and are classified by status.
+- **Games:** regular-season games only, using the origin-known official schedule
+  revision. Pre-origin postponed games are not opportunities. After-capture
+  postponements/reschedules preserve the capture and are graded only under the
+  canonical final game identity with final tipoff after publication; otherwise
+  they are excluded with reason.
+- **Horizon:** **H24 only**, target 24 hours before scheduled tipoff. A primary
+  origin requires the shared source snapshot and completed publication within
+  ±30 minutes of H24 and before tipoff. H2 is not part of this provisional
+  protocol. Captures outside tolerance are recorded with reason and excluded
+  from primary metrics.
+- **Source rules:** official NBA schedule, finals/box scores, team/roster
+  snapshots, official injury-report editions, Sleeper scoring settings, and
+  role/closing/calibration artifacts are captured at the origin with retrieval
+  time, any supported publication/Last-Modified time, hashes and fields used.
+  Later observations are never backdated. Date-only evidence is conservative and
+  labelled non-authoritative. Protected outcome payloads are never used for
+  tuning; endpoints that can contain protected outcomes are accessed for
+  metadata only until reviewer-approved grading.
+- **Publication:** all arms must be written and hashed before tipoff and within
+  the H24 tolerance. Record actual issuance clock and per-arm coverage. Late,
+  duplicate/conflicting or post-tip publications are ineligible.
+
+## 5. Scoring, metrics, minima and gates
+
+- Canonical primary Sleepers weights for scoring version `37f110a6426b573b`:
+  exact map `pts 0.5`, `reb 0.0`, `ast 0.75`, `stl 1.5`, `blk 1.5`, `to -0.5`,
+  `tpm 0.4`, `fga 0.15`, `fgmi -0.2`, `oreb 0.7`, `dreb 0.5`, `dd 1.25`,
+  `td 2.5`, `tf -0.5`, `ff -1.0`, `bonus_ast_15p 3.0`, `bonus_pt_40p 2.5`,
+  `bonus_pt_50p 5.0`, `bonus_reb_20p 3.0` (no separate `ftm` or `pf` weight).
+  The served manifest weight hash governs.
+- **ISO week blocks** are binding for sample counts and paired bootstrap; NBA
+  schedule weeks are reported alongside. Fixed strict Brier grid
+  `[10.6, 16.5, 19.95, 22.35]` with `FPTS > threshold`; future-block threshold
+  refreeze belongs to an activation-eligible predeclaration.
+- Primary metrics: paired CRPS, median MAE, pinball at 0.10/0.50/0.90,
+  50%/80% coverage and width, strict-threshold Brier/reliability; paired
+  week-block bootstrap 2,000 replicates, seed `20261220`. Subgroup claims require
+  >=50 distinct outcomes and >=4 weeks; reported canonical strata from the
+  existing feature builder.
+- Gate tolerances and minima are those in `plan/tasks.md`: confirmation/holdout
+  >=200 outcomes and >=4 ISO weeks each; primary CRPS improvement >=1%, strict
+  Brier deterioration <=0.001, coverage error deterioration <=0.02 at 50% and
+  80%, bootstrap CRPS upper endpoint <0; all secondary criteria (median MAE,
+  pinball, per-threshold Brier, Lock-In Brier/calibration, worst subgroup) must
+  pass. Development remains unmet (0 authoritative cases), so activation is
+  blocked regardless of this provisional result.
+- **Lock-In** gates remain pending. No synthetic/backfilled decisions are
+  created. Once genuinely contemporaneous decisions exist, use the existing
+  CLI/API and require independent timing evidence; activate only after its
+  predeclared minima and all other gates pass.
+
+## 6. Outcome policy and opening sequence
+
+Verified final revisions use the shared authoritative classifier and final
+coverage evidence. Later valid corrections supersede earlier revisions as of the
+declared grading cutoff, preserving audit and recomputing affected cases from
+saved draws. Missing/pending/unverified finals are counted and excluded, never
+zero-filled; genuine DNPs are classified separately; official Out/Doubtful zero
+is the separate status override.
+
+1. Obtain explicit live-capture approval of this Stage 2 package.
+2. Complete and verify the origin-known source adapter/scheduler, live serving
+   package and storage/retention capacity check. Do not start live capture until
+   these pass.
+3. Capture confirmation and, later, holdout forecasts on schedule before tipoff;
+   holdout outcomes remain sealed.
+4. After the confirmation window closes, verify capture coverage and, only after
+   approval, open confirmation outcomes. If the confirmation gate fails or has
+   fewer than 200 outcomes or fewer than 4 usable ISO weeks, stop; do not open
+   holdout; do not tune on it.
+5. Only after confirmation passes may the reviewer open holdout outcomes. If
+   holdout fails, no activation. Activation is a separate decision and remains
+   blocked by the development gate, pending Lock-In and missing verified
+   production comparator.
+
+## 7. Stage 2 verification and remaining live prerequisites
+
+The committed Stage 2 package delivered:
+- runnable released/direct/forest serving adapters and operator CLI;
+- complete direct and forest artifact bundles with calibration and hashes;
+- consumed-evidence ledgers, main DB/v2 dataset hashes and code/artifact hashes;
+- a fresh-origin (2026-12-01, target 2026-12-02) actual-serving dry run on six
+  development cases: released provider 6/6 verified against direct
+  `production_forecast` (max diff 0.0), direct/forest invoked, 320 draws,
+  append-only capture, idempotent recapture, late/conflict/missing-arm and
+  corrected/missing-final checks, and all 18 Stage 2 checks passing;
+- the released provider classification recorded as
+  `non_authoritative_uncalibrated_diagnostic` at that historical origin.
+
+Remaining live prerequisites: **explicit live-capture approval**, an
+origin-known source adapter/scheduler for the live origin universe and source
+revisions, storage capacity/retention record for
+`data/eval/prospective-2027/{confirmation,holdout}`, final live serving smoke
+check, verified production comparator (current historical comparator is
+non-authoritative), and sealed holdout/Lock-In handling. No live collection or
+activation is authorized by this document until those are completed and
+approved.
