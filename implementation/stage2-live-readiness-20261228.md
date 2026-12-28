@@ -182,10 +182,15 @@ At about `2027-01-03T23:00Z` (no later than the preparation window), from
    PY
    ```
 
-   Expected: commit `3133ac8` (or a later documented evidence commit with the
-   same critical-code hash), aggregate hash
-   `7b709f11ecd6ba7de4718457dccc05b371c4fffa06404d6c8b7c397540458530`, and
-   zero dirty critical files.
+   Expected: zero dirty critical files, the runner SHA-256
+   `d61bf1079823c36eec4f55a36ddaf4d40a730937f94dc4c7f6b6aa3282bc068d`, and the
+   candidate freeze manifest SHA-256
+   `ec1b28cc08356391b8b644f9eb75cef122a3d3ff073517efb4d8ca0716b253e5`. The
+   aggregate code-object hash includes the Git commit and is recorded for the
+   actual live HEAD; at baseline `3133ac8` it was
+   `7b709f11ecd6ba7de4718457dccc05b371c4fffa06404d6c8b7c397540458530`. Later
+   documentation/evidence commits change that aggregate hash but must not
+   change the critical-file hashes above.
 
 2. Check `df -h` and the official stores. Both official stores must still have
    no published capture; the runner is the only publication path. Check the
