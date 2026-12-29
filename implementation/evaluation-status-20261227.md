@@ -178,7 +178,7 @@ diagnostics. The capture horizon is H24 only (±30 minutes); windows are
 2027-01-04..2027-01-31 confirmation and 2027-02-01..2027-03-31 holdout.
 
 The Stage 2 package is in
-[stage2-pre-capture-report.md](evaluation-run-20261228/stage2-pre-capture-report.md)
+[stage2-pre-capture-report.md](stage2-pre-capture-20261228/stage2-pre-capture-report.md)
 and `implementation/stage2-pre-capture-20261228/`. It includes runnable
 serving adapters, complete direct/forest candidate bundles, consumed-evidence
 ledgers, source/dataset/artifact hashes, and a fresh-origin fixture-only dry
@@ -221,3 +221,34 @@ capture-store publication occurred, and the main DB hash remained unchanged.
 Origin-time refetch/publication validation, injury ingestion, the H24
 scheduler, storage/retention verification and final live-capture start
 confirmation remain required.
+
+## Backtest-only completion (2026-12-29)
+
+On 2026-12-29 the user directed that the scheduled prospective capture be
+skipped and that the goal continue with the retrospective backtest. Both
+scheduled capture tasks were deleted; no official capture was published and no
+future confirmation or holdout evidence is claimed.
+
+The rolling-origin OOF methodology was re-verified from the retained direct and
+forest manifests: each fold's fit cutoff precedes its earliest validation
+origin, training target dates end before the cutoff, and training/validation
+case and outcome sets do not overlap. On 2026-12-29 the common scorecard and
+the 1,268-case comparator gate audit were independently recomputed:
+
+- the common-scorecard `metrics.json` was byte-identical to the retained file
+  (SHA-256 `79fcfb0d553bafdf48c1a65efff8312a60bada0ef78564efee8db9a0d56f05d7`);
+- the comparator gate reproduced primary gate false, secondary gate false,
+  development launch gate false and activation disallowed;
+- development folds 5-6 (12,050 cases, 4,057 outcomes, 7 ISO weeks) give CRPS:
+  direct `3.289394`, forest `3.268076`, composed `3.254636`, base 3-arm
+  mixture `3.256126`, extended 4-arm mixture `3.231504`, coherent-box mixture
+  `3.222759`;
+- the 1,268-case released-comparator diagnostic remains a failed gate:
+  candidate `3.268032` versus comparator `3.266629`, paired difference
+  `+0.001403` (95% CI `[-0.052786, +0.053907]`), only 7 weeks, comparator
+  non-authoritative.
+
+The evaluation is complete for the backtest-only scope. No candidate is
+activated; the released model remains the default. The full completion record,
+methodology, reproducibility commands and limitations is
+[backtest-completion-report.md](evaluation-run-20261229/backtest-completion-report.md).
