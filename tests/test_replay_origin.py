@@ -2278,6 +2278,114 @@ class RefreshArtifactProvenanceTest(unittest.TestCase):
             finally:
                 db.close()
 
+    def test_completed_current_week_game_does_not_shadow_origin_evidence(self):
+        # Regression: grading a completed game inside the current forecast
+        # week must not replace the outer origin evidence dict used for the
+        # next player's production_forecast call.
+        with TemporaryDirectory() as tmp:
+            db = connect(Path(tmp) / "refresh-evidence-shadow.db")
+            try:
+                fixture = build_refresh_fixture(db)
+                fixture["people"]["67890"] = {
+                    "id": "67890", "name": "Second Player", "team": "DEN",
+                }
+                fixture["bySleeper"]["sleeper2"] = "67890"
+                fixture["rosters"][0]["players"].append("sleeper2")
+                fixture["rosters"][0].setdefault("starters", []).append(
+                    "sleeper2")
+                fixture["directory"]["sleeper2"] = {
+                    "full_name": "Second Player", "team": "DEN",
+                    "active": True,
+                }
+                save_time = "2026-12-12T00:00:00+00:00"
+                team_id, opponent_id = "1610612743", "1610612747"
+                _save_appearances(db, [
+                    make_row(
+                        "2026-12-11", game="0022600902", player="12345",
+                        team=team_id, opponent=opponent_id),
+                    make_row(
+                        "2026-12-11", game="0022600902", player="67890",
+                        team=team_id, opponent=opponent_id),
+                    make_row(
+                        "2026-12-01", game="h15", player="67890",
+                        team=team_id, opponent=opponent_id),
+                ], save_time)
+                _save_team_games(
+                    db, team_fixture_rows(
+                        "0022600902", "2026-12-11"),
+                    save_time)
+                schedule_input = {
+                    "leagueSchedule": {
+                        "seasonYear": "2026-27",
+                        "gameDates": [
+                            {
+                                "gameDate": "2026-12-11",
+                                "games": [{
+                                    "gameId": "0022600902",
+                                    "gameDateEst": "2026-12-11T00:00:00",
+                                    "gameDateTimeUTC": "2026-12-12T00:30:00Z",
+                                    "gameStatus": 3, "weekNumber": 8,
+                                    "homeTeam": {
+                                        "teamId": int(team_id),
+                                        "teamTricode": "DEN",
+                                        "teamCity": "Denver",
+                                        "teamName": "Nuggets",
+                                    },
+                                    "awayTeam": {
+                                        "teamId": int(opponent_id),
+                                        "teamTricode": "LAL",
+                                        "teamCity": "Los Angeles",
+                                        "teamName": "Lakers",
+                                    },
+                                }],
+                            },
+                            {
+                                "gameDate": "2026-12-14",
+                                "games": [{
+                                    "gameId": "0022600903",
+                                    "gameDateEst": "2026-12-14T00:00:00",
+                                    "gameDateTimeUTC": "2026-12-15T00:30:00Z",
+                                    "gameStatus": 1, "weekNumber": 8,
+                                    "homeTeam": {
+                                        "teamId": int(team_id),
+                                        "teamTricode": "DEN",
+                                        "teamCity": "Denver",
+                                        "teamName": "Nuggets",
+                                    },
+                                    "awayTeam": {
+                                        "teamId": int(opponent_id),
+                                        "teamTricode": "LAL",
+                                        "teamCity": "Los Angeles",
+                                        "teamName": "Lakers",
+                                    },
+                                }],
+                            },
+                        ],
+                    },
+                }
+                service._put(
+                    db, "schedule",
+                    [schedule_input, "2026-12-12T00:00:00+00:00"])
+                db.commit()
+                fixture["issued"] = "2026-12-12T18:00:00+00:00"
+                fit_mock = mock.Mock(return_value=None)
+                response = run_refresh(db, fixture, fit_mock)
+                self.assertEqual(response["modelVersion"], VERSION)
+                snapshot = self._snapshot(db, fixture["issued"])
+                self.assertTrue(any(
+                    row.get("gameId") == "0022600902"
+                    for row in (snapshot.get("results") or {}).get(
+                        "12345", [])
+                ))
+                second_forecasts = (snapshot.get("forecasts") or {}).get(
+                    "67890", [])
+                self.assertTrue(any(
+                    row.get("gameId") == "0022600903"
+                    for row in second_forecasts
+                ))
+            finally:
+                db.close()
+
 
 class LegacyTask8OriginTest(unittest.TestCase):
     def _seed_legacy_db(self, db):

@@ -5429,17 +5429,17 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
             classification = grading_evidence.classify(
                 r, scoring_weights=weights,
                 source=r.get("statusSource") or r.get("boxSource") or "appearance")
-            evidence = grading_evidence.evidence_summary(classification)
+            grading_summary = grading_evidence.evidence_summary(classification)
             authoritative = grading_evidence.is_authoritative_played(classification)
             provisional = grading_evidence.is_provisional_played(classification)
             result_rows.append({
                 "gameId": r["game"], "date": r["date"],
                 "week": week_by_game[r["game"]],
                 "fpts": (score(r, weights) if authoritative else None),
-                "authoritativeFpts": (evidence.get("authoritativeFpts")
+                "authoritativeFpts": (grading_summary.get("authoritativeFpts")
                                       if authoritative else None),
-                "provisionalFpts": evidence.get("provisionalFpts"),
-                "computedFpts": evidence.get("computedFpts"),
+                "provisionalFpts": grading_summary.get("provisionalFpts"),
+                "computedFpts": grading_summary.get("computedFpts"),
                 "provisional": bool(provisional),
                 "authoritative": bool(authoritative or
                                       classification.get("resultState") == "verified_dnp"),
@@ -5448,12 +5448,13 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
                 "reason": r.get("reason"),
                 "prefinalForecastId": old_ids.get((pid, r["game"])),
                 "resultState": classification.get("resultState"),
-                "gradeAvailability": evidence.get("gradeAvailability"),
-                "gradeStatus": evidence.get("gradeStatus"),
-                "scoringEvidenceStatus": evidence.get("scoringEvidenceStatus"),
-                "scoringEvidenceReason": evidence.get("scoringReason"),
-                "scoringStatus": evidence.get("scoringEvidenceStatus"),
-                "evidence": evidence,
+                "gradeAvailability": grading_summary.get("gradeAvailability"),
+                "gradeStatus": grading_summary.get("gradeStatus"),
+                "scoringEvidenceStatus": grading_summary.get(
+                    "scoringEvidenceStatus"),
+                "scoringEvidenceReason": grading_summary.get("scoringReason"),
+                "scoringStatus": grading_summary.get("scoringEvidenceStatus"),
+                "evidence": grading_summary,
             })
         results[pid] = result_rows
     forms = {}
