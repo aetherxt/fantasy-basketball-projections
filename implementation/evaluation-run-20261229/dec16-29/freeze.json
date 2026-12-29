@@ -1,0 +1,343 @@
+{
+  "arms": {
+    "composed": {
+      "armConfig": {
+        "ablation": "combined",
+        "arm": "independent_heads",
+        "dependenceMode": "donor_rank",
+        "fallbackMode": "exclude"
+      },
+      "baselineExposureProvider": {
+        "donorRowCount": 35084,
+        "sourceVersion": "part2-task4-minutes-comparator-1",
+        "trainingCutoff": "2026-12-16T11:59:59.999999+00:00"
+      },
+      "candidateId": "boosted_components_composer",
+      "candidateVersion": "part2-task7-real-heads-dec16-29-1",
+      "componentArtifacts": {
+        "counts": {
+          "arrays.npz": {
+            "bytes": 1531773,
+            "path": "data/eval/20261229/dec16-29/final-fit/counts/arrays.npz",
+            "sha256": "99c2d9108c5829c06d40d8564b4b0a473764e55e29ec44caf6590bebebadce03"
+          },
+          "artifact_manifest.json": {
+            "bytes": 2668614,
+            "path": "data/eval/20261229/dec16-29/final-fit/counts/artifact_manifest.json",
+            "sha256": "8324c23da3842ee445f832d6416b3d46fd19951addf5bf4c2853655d58d24700"
+          },
+          "payload.json": {
+            "bytes": 1209362,
+            "path": "data/eval/20261229/dec16-29/final-fit/counts/payload.json",
+            "sha256": "1c50f11df3da6af89f12f8088688720a83eb790fc0f134bc2e6af3fb26b4d91f"
+          }
+        },
+        "minutes": {
+          "arrays.npz": {
+            "bytes": 536919,
+            "path": "data/eval/20261229/dec16-29/final-fit/minutes/arrays.npz",
+            "sha256": "8950a1330c95ddd7f673e6190c184cc94ceab52462d162f045ef4fab63a61fb4"
+          },
+          "artifact_manifest.json": {
+            "bytes": 1630803,
+            "path": "data/eval/20261229/dec16-29/final-fit/minutes/artifact_manifest.json",
+            "sha256": "8461ebe3bd10e35f9db33683bde0e5b024b2411877a02f6a351ec59e4d63294e"
+          },
+          "payload.json": {
+            "bytes": 700894,
+            "path": "data/eval/20261229/dec16-29/final-fit/minutes/payload.json",
+            "sha256": "8997832ac149c52cfb3ff9d7b39060ce9bce638948d178b98f5fe32a5aeff53e"
+          }
+        },
+        "shooting": {
+          "artifact_manifest.json": {
+            "bytes": 2662745,
+            "path": "data/eval/20261229/dec16-29/final-fit/shooting/artifact_manifest.json",
+            "sha256": "d881fadc7bb7782dbc881bc17ac4a625bd3073e54039c32c8a2d733206877922"
+          },
+          "models.pkl": {
+            "bytes": 3834157,
+            "path": "data/eval/20261229/dec16-29/final-fit/shooting/models.pkl",
+            "sha256": "f8c6894a4983c7df23a04b1eb306bed6ff79fc3c96fe76ef72e29a3b18298fd7"
+          },
+          "payload.json": {
+            "bytes": 1134413,
+            "path": "data/eval/20261229/dec16-29/final-fit/shooting/payload.json",
+            "sha256": "51ae523861287f323dc5eb740c42f72e0e1ac4aabc40f8dcd531234044a6c3c4"
+          }
+        }
+      },
+      "donorPool": {
+        "count": 35084,
+        "identity": {
+          "authoritative": false,
+          "available": true,
+          "blockers": [
+            "no_authoritative_donor_rows"
+          ],
+          "completeDisciplineDonorCount": 35084,
+          "contractVersion": "c23-composer-earlier-evidence-1",
+          "cutoffStrictlyBeforeAllEvaluatedOrigins": null,
+          "diagnosticOnly": true,
+          "donorCount": 35084,
+          "donorFitInformationCutoff": null,
+          "donorOutcomeIdsSha256": "83485545ecb78445d0eba3f96c02cb760e67b40f362d5858c236f7643bbccdde",
+          "evaluationMembershipDisjoint": null,
+          "evidenceKind": "retrospective_diagnostic_v2",
+          "exclusionCounts": {},
+          "fitInformationCutoff": "2026-12-16T11:59:59.999999+00:00",
+          "fitInformationCutoffBoundary": "2026-12-16T11:59:59.999999+00:00",
+          "fixtureMarkers": [],
+          "headTrainingIntersectionCount": null,
+          "headTrainingUnionUsed": false,
+          "independentSourceVerified": false,
+          "ledgerSha256": "b964880a297369f8e708bd4a7eb818dc43fcd6ef8e02130843d9754d84fb42c6",
+          "ledgerVersion": "c23a-composed-donor-ledger-1",
+          "maxInputAvailability": null,
+          "missingSharedDonorSet": false,
+          "notRealEvidence": false,
+          "policy": "diagnostic_donors_strict_timestamp_when_known",
+          "reason": "non_authoritative_donor_rows",
+          "representation": "rescoreable_box_complete_16_field_line",
+          "requireAuthoritativeRequested": false,
+          "resolutionSource": "unverified_outcomes_diagnostic_only",
+          "scope": null,
+          "scoreConfig": {
+            "disciplineRequired": true,
+            "scoringVersion": "37f110a6426b573b",
+            "scoringWeightsSha256": "37f110a6426b573bd1e42b5d6234e085c25ab31bffbf1e705c93c9050830ec10"
+          },
+          "source": "training_split_played_outcomes_strictly_before_origin_donor_pool",
+          "sourceType": "diagnostic_outcome_rows",
+          "sourceVerificationContractVersion": "d23-donor-source-verification-1",
+          "strictEarlierRule": "diagnostic: exact revisionKnownFrom < origin when known, otherwise targetDate < origin day; never strict authority",
+          "syntheticOnly": true
+        },
+        "identitySha256": "95936d9daa4d43c4b9d7b240a76e6fe20a28cd288c21c89fac680ea4121ebb59"
+      },
+      "fitManifestSha256": "185848f0b00ef9c6ccad67e02f55cbe0d431b81f59d018cc784f088ee8dd9478",
+      "summary": {
+        "bytes": 5083,
+        "path": "data/eval/20261229/dec16-29/final-fit/composed-fit-summary.json",
+        "sha256": "1e55f38e4f4f686cfe2926db3498598c4500386cdf6ec9d9efd9f7f8bdf13cc5"
+      }
+    },
+    "direct": {
+      "artifactDir": "data/eval/20261229/dec16-29/final-fit/direct",
+      "artifactManifestSha256": "5dde6b962163c61e52ebb6b6e8c112ed0c2503f6c621454624182da1e3bef576",
+      "calibrationInformationCutoff": "2026-11-23",
+      "calibrationSource": "data/eval/20261227/direct-oof/diagnostic/calibration.json",
+      "calibrationSourceSha256": "7622f2874f5dbfd463acee392c7a0bb7c999d0af3be126f114b7d61dffe1cb7d",
+      "candidateId": "direct_gbdt_score_quantile",
+      "candidateVersion": "part2-task2-direct-quantile-2",
+      "config": {
+        "early_stopping": false,
+        "l2_regularization": 1.0,
+        "learning_rate": 0.05,
+        "loss": "quantile",
+        "max_iter": 200,
+        "max_leaf_nodes": 15,
+        "min_samples_leaf": 80,
+        "random_state": 20261220
+      },
+      "files": {
+        "arrays.npz": {
+          "bytes": 1710006,
+          "path": "data/eval/20261229/dec16-29/final-fit/direct/arrays.npz",
+          "sha256": "fe3f060bf564d15910521ae051b68446a57b60f059bfb5fb8f32312b78ad981a"
+        },
+        "artifact_manifest.json": {
+          "bytes": 1609918,
+          "path": "data/eval/20261229/dec16-29/final-fit/direct/artifact_manifest.json",
+          "sha256": "801543d95635624865b6fc99b2bfd48b6fd52555f85ac1ca1325637b474f0d24"
+        },
+        "payload.json": {
+          "bytes": 1804171,
+          "path": "data/eval/20261229/dec16-29/final-fit/direct/payload.json",
+          "sha256": "1bd093ccedd1b7bcb7a0566f6d957838190967b4d240dcd593d405f1f9a1eee6"
+        }
+      },
+      "fitManifestSha256": "611a44a5b9d8dd6d2445eea58d9e8c748a236162c49d9d187ced6d5571952e70"
+    },
+    "forest": {
+      "artifactDir": "data/eval/20261229/dec16-29/final-fit/forest",
+      "artifactManifestSha256": "9e2d60b204d64a7745dbd9e51beffb1b069b5763056d50cbebc76946c4c5fc33",
+      "candidateId": "forest_historical_box_score_simulator",
+      "candidateVersion": "part2-task3-forest-weighted-box-lines-2",
+      "config": {
+        "maxDepth": 10,
+        "maxFeatures": 0.75,
+        "minSamplesLeaf": 40,
+        "nEstimators": 200,
+        "nJobs": 2,
+        "randomState": 20261220
+      },
+      "files": {
+        "arrays.npz": {
+          "bytes": 8628728,
+          "path": "data/eval/20261229/dec16-29/final-fit/forest/arrays.npz",
+          "sha256": "6472454db467adc6e790b5591fc778abec8ebab8aec76e0daa19db62699dbc8c"
+        },
+        "artifact_manifest.json": {
+          "bytes": 2609375,
+          "path": "data/eval/20261229/dec16-29/final-fit/forest/artifact_manifest.json",
+          "sha256": "c99e069979b2e5ea54d6516b3f88e9fd83a3aac43aadcce63e299a2c9adf552c"
+        },
+        "payload.json": {
+          "bytes": 1111840,
+          "path": "data/eval/20261229/dec16-29/final-fit/forest/payload.json",
+          "sha256": "990655008a331b092a86b386a0b9db7a1552c2c24035c7e19af15f93c1122c25"
+        }
+      },
+      "fitId": "f76d1dafdd3ad00683fce53f8e17b91b",
+      "fitManifestSha256": "25a1f6353b6805abebde1a09c6d04d4745111c349f5d0f43d5c1775431233e4f"
+    },
+    "frozen_blend": {
+      "components": [
+        "direct",
+        "forest",
+        "recent",
+        "composed"
+      ],
+      "fitCaseCount": 28189,
+      "fitFolds": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fitOutcomeCount": 9436,
+      "kind": "extended_4arm_score_mixture",
+      "recentComponent": {
+        "class": "RecentEmpiricalBaseline",
+        "fitOutcomeTargetDateEnd": "2026-12-15",
+        "source": "strictly earlier played outcomes per origin, last 20 player scores or league-pool fallback"
+      },
+      "source": {
+        "bytes": 5706,
+        "path": "data/eval/20261227/scorecard-oof/weights.json",
+        "sha256": "48ac6c619db4f4f5d2ef4e31da2be049fecd9e83be3bd7fcb3068351f7bac75a"
+      },
+      "weights": {
+        "composed": 0.3892523256848343,
+        "direct": 0.43096811210011515,
+        "forest": 0.14314790925872772,
+        "recent": 0.03663165295632291
+      }
+    }
+  },
+  "createdAtUtc": "2026-12-29T05:24:52.388115+00:00",
+  "evaluationPlan": {
+    "bytes": 7003,
+    "path": "implementation/evaluation-run-20261229/dec16-29/evaluation-plan.md",
+    "sha256": "7fe500a35c862c87af25079f3dd13c722aa931ea06502bdedae04d9e26cf5ce0"
+  },
+  "mainDatabase": {
+    "bytes": 106184704,
+    "path": "data/player-projections.sqlite3",
+    "sha256": "3b8ae1819d50515bc90b14da9da36d4eda9c64871c50eab850010fc5bb916693"
+  },
+  "roleHmmAblation": {
+    "cohortDefinitions": "See evaluation-plan.md; frozen before test outcome inspection",
+    "disabledArm": "same released provider with include_role=false; role signal disabled",
+    "enabledArm": "released production-equivalent path with role-hmm-4"
+  },
+  "schemaVersion": "dec16-29-freeze-1",
+  "scoringVersion": "37f110a6426b573b",
+  "scripts": {
+    "eval_dec16_29_build_composed.py": {
+      "bytes": 7368,
+      "path": "implementation/scripts/eval_dec16_29_build_composed.py",
+      "sha256": "b12dc4c1598ce6aeffe4d5b859910ff209f84da1a7ecdc4d243c1f810c28a288"
+    },
+    "eval_dec16_29_component_fit.py": {
+      "bytes": 12872,
+      "path": "implementation/scripts/eval_dec16_29_component_fit.py",
+      "sha256": "0de696efa29fff372e9c9e18d9174f0cabc784aa9ad5aa5f9eb8f9223de7e838"
+    },
+    "eval_dec16_29_final_fit.py": {
+      "bytes": 7726,
+      "path": "implementation/scripts/eval_dec16_29_final_fit.py",
+      "sha256": "e50ec66694554d81813ba1c12756e2217c22e4b889d8b22bce68c99c8233902e"
+    },
+    "eval_dec16_29_freeze.py": {
+      "bytes": 8095,
+      "path": "implementation/scripts/eval_dec16_29_freeze.py",
+      "sha256": "3d66bf092e5ec14a8f4f16e2f6895ff61d471f49ee5959d50a6e18d6b8c10a5b"
+    }
+  },
+  "sourceSummaries": {
+    "composed-fit-summary.json": {
+      "bytes": 5083,
+      "path": "data/eval/20261229/dec16-29/final-fit/composed-fit-summary.json",
+      "sha256": "1e55f38e4f4f686cfe2926db3498598c4500386cdf6ec9d9efd9f7f8bdf13cc5"
+    },
+    "counts-fit-summary.json": {
+      "bytes": 55002,
+      "path": "data/eval/20261229/dec16-29/final-fit/counts-fit-summary.json",
+      "sha256": "d377907b71cb5824314cfc5be5c92a2fdc64bd3f416b14a15f52a5d71eb3af1f"
+    },
+    "direct-fit-summary.json": {
+      "bytes": 871901,
+      "path": "data/eval/20261229/dec16-29/final-fit/direct-fit-summary.json",
+      "sha256": "ec46d5ec0faf9a3a6fcca64bf1f0d83e4b27cafa94d0b103997b178944809b31"
+    },
+    "forest-fit-summary.json": {
+      "bytes": 4760,
+      "path": "data/eval/20261229/dec16-29/final-fit/forest-fit-summary.json",
+      "sha256": "64eef8d5579ebb30c05d82e3b71c8eeaa3b443fb5edc73a8d526ccfde8f3f246"
+    },
+    "minutes-fit-summary.json": {
+      "bytes": 3190,
+      "path": "data/eval/20261229/dec16-29/final-fit/minutes-fit-summary.json",
+      "sha256": "a6e6f0598f9537c692b7b0699e1aba3ec021573feedb147c2d5933c4f4550820"
+    },
+    "shooting-fit-summary.json": {
+      "bytes": 1971,
+      "path": "data/eval/20261229/dec16-29/final-fit/shooting-fit-summary.json",
+      "sha256": "5176ff3424cca6f7cebd1cd4583d299c3ce1e5d1071fb0f9b77d2ad306cf22db"
+    }
+  },
+  "status": "frozen_before_test_outcomes_opened",
+  "testOutcomesOpened": false,
+  "testWindow": {
+    "leadOffsetsDays": [
+      1,
+      3,
+      7
+    ],
+    "originRule": "targetDate minus lead offset days at 12:00 UTC; origin must be strictly after the training cutoff and before tipoff",
+    "originTimeOfDayUtc": "12:00:00",
+    "targetDateEnd": "2026-12-29",
+    "targetDateStart": "2026-12-16"
+  },
+  "trainingCutoff": "2026-12-16T11:59:59.999999+00:00",
+  "trainingDataset": {
+    "datasetVersion": "part2-task1-feature-dataset-2",
+    "featureVersion": "pit-ml-features-2",
+    "files": {
+      "cases.jsonl.gz": {
+        "bytes": 26201374,
+        "path": "data/eval/20261227/v2-diagnostic-full/cases.jsonl.gz",
+        "sha256": "36677d821dadb8eee59cb28f640b41f1d78ba2e5c116cbd7008aa0ee0d63a7f6"
+      },
+      "features.npz": {
+        "bytes": 58125643,
+        "path": "data/eval/20261227/v2-diagnostic-full/features.npz",
+        "sha256": "3343a1d029e687d52f91e76e0db873b7ffa2d250d0052b9e046b1767925ef16d"
+      },
+      "manifest.json": {
+        "bytes": 49541,
+        "path": "data/eval/20261227/v2-diagnostic-full/manifest.json",
+        "sha256": "3c5cc071c5e38d51290036be7872b47c962f1bae3257e01891012f1108b6d580"
+      },
+      "outcomes.jsonl.gz": {
+        "bytes": 4178945,
+        "path": "data/eval/20261227/v2-diagnostic-full/outcomes.jsonl.gz",
+        "sha256": "18520e26af67d4391adc5da643d8b87ecc9beff2bf118e6f2843547779c54324"
+      }
+    },
+    "path": "data/eval/20261227/v2-diagnostic-full"
+  },
+  "trainingTargetDateEnd": "2026-12-15"
+}

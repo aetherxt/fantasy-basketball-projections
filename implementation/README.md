@@ -30,3 +30,9 @@ Historical records and checksummed artifact paths are retained in place so saved
 - [Live-capture readiness and start checklist](stage2-live-readiness-20261228.md)
 - [Backtest-only evaluation completion](evaluation-run-20261229/backtest-completion-report.md)
 - Official append-only stores: `data/eval/prospective-2027/confirmation/` and `data/eval/prospective-2027/holdout/`
+
+## December 16-29 short-window evaluation (2026-12-29)
+
+- [Evaluation plan and predeclared cohorts](evaluation-run-20261229/dec16-29/evaluation-plan.md)
+- [Frozen model/config manifest](evaluation-run-20261229/dec16-29/freeze.json)
+- Final fit scripts: [direct/forest](scripts/eval_dec16_29_final_fit.py), [component heads](scripts/eval_dec16_29_component_fit.py), [composed candidate](scripts/eval_dec16_29_build_composed.py), [freeze manifest](scripts/eval_dec16_29_freeze.py)
