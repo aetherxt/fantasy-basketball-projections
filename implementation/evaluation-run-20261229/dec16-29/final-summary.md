@@ -66,6 +66,15 @@ are pending and are not in the scored sample. All scored finals are dated
   game in the window; no game has more than one revision, and
   `final_coverage_conflicts` is empty. Thus there are no disputed or corrected
   finals in this window; December 29 is pending.
+- **Per-game audit:** `official-game-audit.json` lists all 108 scheduled games
+  with official game ids, tipoffs, matchups, final-coverage states, player
+  box-score row counts/hashes, and team points computed from the verified
+  box-score rows. It records 0 games with missing players, 0 with unresolved
+  reasons, 0 stale finals, 0 conflicts and 0 games with multiple coverage
+  revisions; the nine December 29 game ids and tipoffs are listed as pending.
+  Forty-nine of the 99 verified-final games have optional discipline status
+  `unverified`; this is the result-evidence gap that leaves their played
+  outcomes provisional under the shared classifier.
 - Player coverage for games dated December 16-28: 2,163 `verified_played` and
   365 `verified_dnp`.
 - **Strict authoritative scoring sample:** the shared classifier leaves 1,058
@@ -286,9 +295,11 @@ predeclared follow-up work, not immediate serving edits:
 - [Role-HMM detail](role-hmm-detail.json) — SHA-256 `81166f59007dcf1439afe42c9114b41f219c29eebe6f12087c30e364e7c68447`.
 - [Primary scorecard case labels](case-labels.jsonl.gz) — SHA-256 `52167629ec7ba260b6c6662ed33211294c44edb250fd26e015f9f3a9ad1330bd`.
 - [Refresh source fetch log](refresh-source-fetch-log.json) — SHA-256 `ec621f11483a9ad7d41c0ca054bb7ff811c32fa2a5e550cd0f3ae3ac921b649f`.
+- [Official per-game game audit](official-game-audit.json) — SHA-256 `f91ac6ea5e4aad29035b145bee9e368073b2ffb3ec2aa97c6a47b208d2d8617f`.
 - [Refresh prepare summary](refresh-prepare-summary.json); [failed first refresh summary](failed-refresh-prepare-summary.json); [test dataset manifest](test-dataset-manifest.json); [challenger prediction summary](challenger-predictions-summary.json); [released prediction summary](released-predictions-summary.json).
 
 The full reproduction commands are in
 [the scorecard report](scorecard-report.md#reproduction). The final evidence
 files record the model, source, database and prediction hashes in addition to
-this summary.
+this summary. The supplemental per-game audit can be regenerated with
+`PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python implementation/scripts/eval_dec16_29_game_audit.py`.

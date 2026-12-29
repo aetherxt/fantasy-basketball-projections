@@ -37,6 +37,6 @@ Historical records and checksummed artifact paths are retained in place so saved
 - [Frozen model/config manifest](evaluation-run-20261229/dec16-29/freeze.json)
 - [Evaluation summary and decision](evaluation-run-20261229/dec16-29/final-summary.md)
 - [Scorecard report](evaluation-run-20261229/dec16-29/scorecard-report.md) and [scorecard JSON](evaluation-run-20261229/dec16-29/scorecard.json)
-- [Source verification](evaluation-run-20261229/dec16-29/source-verification.json) and [role-HMM detail](evaluation-run-20261229/dec16-29/role-hmm-detail.json)
+- [Source verification](evaluation-run-20261229/dec16-29/source-verification.json), [per-game official audit](evaluation-run-20261229/dec16-29/official-game-audit.json), and [role-HMM detail](evaluation-run-20261229/dec16-29/role-hmm-detail.json)
 - Final fit scripts: [direct/forest](scripts/eval_dec16_29_final_fit.py), [component heads](scripts/eval_dec16_29_component_fit.py), [composed candidate](scripts/eval_dec16_29_build_composed.py), [freeze manifest](scripts/eval_dec16_29_freeze.py)
-- Evaluation scripts: [challenger predictions](scripts/eval_dec16_29_predict_challengers.py), [released role-HMM predictions](scripts/eval_dec16_29_predict_released.py), [grading/scorecard](scripts/eval_dec16_29_grade.py)
+- Evaluation scripts: [challenger predictions](scripts/eval_dec16_29_predict_challengers.py), [released role-HMM predictions](scripts/eval_dec16_29_predict_released.py), [grading/scorecard](scripts/eval_dec16_29_grade.py), [per-game official audit](scripts/eval_dec16_29_game_audit.py)
