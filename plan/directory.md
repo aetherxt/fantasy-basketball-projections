@@ -9,8 +9,8 @@ Start with [usage.md](../usage.md) for CLI and HTTP examples, [runbook.md](runbo
 | [fantasy_projections/](../fantasy_projections/) | Runtime pipeline, experimental modules, API contract and shared fixtures. The test-name entries here are compatibility links. |
 | [tests/](../tests/README.md) | Editable regression suites and instructions for running them. |
 | [plan/](README.md) | Main plan, task queue, directory map and completed task indexes. |
-| [research-notes/](../research-notes/README.md) | Forecast methodology, data sources, interface design and player lookup research. Earlier plan paths still resolve. |
-| [implementation/](../implementation/README.md) | Implementation reports, audits, merge history and evidence. |
+| [research-notes/](../research-notes/README.md) | Forecast methodology, data sources, interface design and player lookup research. Use the canonical files in this directory. |
+| [implementation/](../implementation/README.md) | Current evaluation evidence and files required by tests and replay. |
 | [data/](../data/) | Active SQLite database and retained backups. |
 
 ## Main pipeline
@@ -94,41 +94,26 @@ These files share the package but have a different purpose from everyday roster 
 | `ml_components.py`, `ml_components_real.py`, `ml_components_a09d.py`, `ml_composer_evidence.py` | Compose coherent box-score draws, export real or contract-fixture components, and verify consumed donor evidence. |
 | `ml_prediction_contract.py`, `ml_scoring_adapters.py` | Prediction formats and common scoring adapters for matched comparisons. |
 | `ml_candidate_identity.py`, `ml_ensemble.py`, `ml_ensemble_a10b.py`, `ml_ensemble_evidence.py`, `ml_ensemble_fit_ledger.py` | Candidate binding, distribution ensembles, comparison runners and fit/evidence validation. |
-| `test_*.py`, `fixtures/` | Regression tests and checked-in fixtures. Letter-number tests trace corrective assignments. Some use durable backup databases or a local HTTP server. |
+| `fixtures/` | Shared checked-in fixtures used by regression tests and replay tools. |
 
 ## Documentation map
 
 | Document | What it covers |
 | --- | --- |
-| [plan.md](plan.md) | Project scope, implementation direction and research map. |
-| [research-and-model.md](../research-notes/research-and-model.md) | Model design and research rationale. |
-| [algorithm-research.md](../research-notes/algorithm-research.md) | Detailed forecasting, ensemble and statistical methodology. |
-| [data-acquisition.md](../research-notes/data-acquisition.md) | Source choices, Python access, evidence quality and storage tradeoffs. |
-| [local-json-interface.md](../research-notes/local-json-interface.md) | Design for roster/player HTTP and JSON interfaces. Use `openapi.json` and [usage.md](../usage.md) for the live contract. |
-| [player-lookup-form.md](../research-notes/player-lookup-form.md) | Player lookup and interpretation of role changes versus anomalous games. |
-| [tasks.md](tasks.md) | Active backlog and evaluation gates. [Project workflow](workflow.md) covers audit, merge and cleanup instructions. The old `next-model-improvements.md` name is a compatibility symlink. |
-| [next-model-improvements-legacy.md](next-model-improvements-legacy.md), [corrective-d-legacy.md](corrective-d-legacy.md) | Completed assignments, archived acceptance criteria and links to merge evidence. |
-| `corrective-audit/`, `corrective-followup/`, `corrective-second-followup/` | A, B and C assignment briefs kept for traceability. Use the legacy roadmap to navigate by goal. |
-| `implementation/part-*-task-*.md`, `implementation/feature-*.md` | Feature and model implementation reports, experiments and predeclarations. |
-| `implementation/goal-corrective-*.md`, `audit-*.md`, `merge*.md` | Per-assignment reports, independent findings and integration checkpoints. Use the summaries below before opening individual artifacts. |
+| [Project plan](plan.md) | Product scope and future dashboard, retraining and Lock-In decisions. |
+| [Active tasks](tasks.md) | Current assignments, dependencies and acceptance checks. |
+| [Workflow](workflow.md) | Task specification, audit, merge, file placement and cleanup. |
+| [Runbook](runbook.md) · [API usage](../usage.md) | Local operation, maintenance commands and consumer examples. The [OpenAPI file](../fantasy_projections/openapi.json) defines the HTTP contract. |
+| [Research notes](../research-notes/README.md) | Model, data-source, interface and player lookup design notes. |
+| [Completed work](next-model-improvements-legacy.md) | Completed work summaries, historical release gates and commands for retrieving retired docs from Git. |
+| [Implementation index](../implementation/README.md) | Retained evaluations, verification artifacts and support layout. |
 
-## Historical run summaries
+The [completed work index](next-model-improvements-legacy.md#recover-older-reports) gives Git recovery commands for historical debugging reports and handoffs.
 
-| Run | Result and where to look |
-| --- | --- |
-| Parts I–II and early merges, Dec 19–20 | Added scoring and lookup improvements, role/form and schedule features, and model challengers. Keep the predeclarations and experimental exports for matched evaluation. The [legacy roadmap](next-model-improvements-legacy.md) indexes the task reports. |
-| A corrective merge, Dec 22 | Integrated the first broad evidence, artifact and point-in-time repair wave. Retired assignment worktrees into a content-addressed archive. [Merge](../implementation/merge-20261222-210553.md) · [Archive index](../implementation/artifacts/historical-work-archive/README.md) |
-| B corrective follow-up, Dec 23 | Integrated follow-up evidence and replay fixes. [Merge](../implementation/merge-20261223-101609.md) |
-| C corrective follow-up, Dec 24 | Integrated source authority, provenance, grading and replay fixes. [Merge](../implementation/merge-20261224-192318.md) |
-| D staging and promotion, Dec 26 | Merged 50 assignment patches, promoted staging onto main, and restored compatibility with legacy snapshot hashes. The broad staging failures are historical evidence for the subsequent debugging batch. [Checkpoint](../implementation/merge-checkpoint-d-20261226T144500Z.md) · [Promotion](../implementation/merge-20261226-163115.md) |
-| D verification and repair, Dec 27 | Reproduced and grouped 59 failure/error entries and D31b archive findings, then repaired product and fixture issues. The final run also checked non-D suites and retired the D worktrees. [Audit](../implementation/audit-main-verification-20261227-022400.md) · [Repair merge](../implementation/merge-20261227-051122.md) |
-| D51, Dec 27 | Optimized repeat saved-snapshot reads with checked identity summaries and preserved cutoff, conflict and fallback behavior. [Merge](../implementation/merge-20261227-083143.md) |
+## Storage and archives
 
-## Storage, archives and cleanup
-
-- **Runtime state:** `data/player-projections.sqlite3` is the active database. SQLite WAL/SHM sidecars and `player-projections.refresh.lock` are managed by SQLite or refresh. Preserve them during cleanup. `requirements.txt` describes runtime dependencies and `fantasy_projections/.venv/` is the pinned local interpreter and dependency environment.
-- **Restore and regression inputs:** `data/backups/` held about 874 MiB at inventory time. Keep the pre-D promotion rollback and the Dec 21 backup used by retained-data regression tests. Older snapshots may contain unique historical observations. Before retiring an individual backup, resolve references in test code, replay commands, source manifests and the historical archive inventory, then confirm a verified replacement exists.
-- **Historical archive:** `implementation/artifacts/historical-work-archive/` held about 446 MiB. Its ZIP already deduplicates identical file bytes and references durable backups where possible. Use the archive index to recover individual files into a temporary directory.
-- **Evaluation inputs:** `implementation/artifacts/part2/` held about 42 MiB. Other named artifact folders contain fitted samples, replay evidence or synthetic validation fixtures. The `implementation/contract/`, `fixtures/`, `manifest/` and `scripts/` folders are support material for reproductions and integrity checks. Preserve them while model evaluation is pending.
-- **Run evidence:** The remaining folders under `implementation/` contain checkpoint and merge evidence, archived handoffs, assignment patches, checksums and logs. The D staging and debugging logs are small relative to the databases and compressed history. The summaries above provide the short route through those records. Signed or checksummed manifests, rollback patches and referenced artifacts remain available at their original paths.
-- **Working copies:** `fantasy_projections/subagent_work/` contains its README and three symlinks into the shared workspace. The completed D copies are already retired. Never follow these symlinks when cleaning. Root `BASELINE_PATH.txt` and `BASELINE_RUN_STAMP.txt` identify the retired D baseline for historical tooling and checksums. The baseline path is no longer an active checkout.
+- Keep the active SQLite store under `data/`, along with the sidecars SQLite and refresh manage. `data/backups/` holds local restore points and test inputs. Check executable references and verify a replacement before retiring an individual backup.
+- `fantasy_projections/.venv/` is the shared local environment. [requirements.txt](../requirements.txt) lists core dependencies.
+- Evaluation inputs and durable reports live under `implementation/`. Existing manifests, fixtures and frozen reports may require their recorded relative paths. Use the implementation index to distinguish those from historical drafts and progress reports available through Git.
+- `fantasy_projections/subagent_work/` is temporary checkout space. Its README and layout links are the standing contents. Root `BASELINE_PATH.txt` and `BASELINE_RUN_STAMP.txt` are retained references for historical reproduction tools. New runs use their own scratch and metadata.
+- The work archive contains unique pre-Git artifacts and references to retained backups. Use the [archive inventory](../implementation/artifacts/historical-work-archive/README.md) to extract only what a reproduction needs.

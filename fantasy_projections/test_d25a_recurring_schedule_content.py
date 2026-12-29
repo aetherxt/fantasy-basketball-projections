@@ -1,1 +1,0 @@
-../tests/test_d25a_recurring_schedule_content.py

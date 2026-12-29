@@ -1,1 +1,0 @@
-../tests/test_d04c_weekly_candidate_identity.py

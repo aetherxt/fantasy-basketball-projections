@@ -1556,18 +1556,10 @@ class SimulationAndCandidateTest(unittest.TestCase):
             scoring_weights=mr.PRIMARY_WEIGHTS,
             expected_seed=int(exposure["seed"]), allow_rescore=False)
 
-        # Lazy top-level imports remain unchanged for default paths.
-        package_dir = Path(__file__).resolve().parent
-        main_source = (package_dir / "__main__.py").read_text()
-        self.assertNotIn("\nfrom . import ml_replay", main_source)
-        self.assertNotIn("\nfrom . import ml_shooting", main_source)
-        self.assertGreaterEqual(main_source.count("from . import ml_replay"), 1)
-        replay_source = (package_dir / "ml_replay.py").read_text()
-        self.assertIn("from . import ml_shooting", replay_source)
-        self.assertNotIn("\nfrom . import ml_shooting", replay_source)
         lazy = subprocess.run(
             [sys.executable, "-c",
              "import sys; from fantasy_projections import model, form, replay_origin; "
+             "import fantasy_projections.__main__; "
              "assert 'fantasy_projections.ml_replay' not in sys.modules; "
              "assert 'fantasy_projections.ml_shooting' not in sys.modules; "
              "print('lazy')"],

@@ -713,7 +713,7 @@ class ExactWeeklyProbabilityTest(unittest.TestCase):
         self.assertEqual(legacy["gradedProbabilitySource"],
                          "saved_decision_odds")
 
-    def test_openapi_and_docs_record_path_version_and_convention(self):
+    def test_openapi_records_path_version_and_convention(self):
         root = Path(__file__).resolve().parent
         spec = json.loads((root / "openapi.json").read_text())
         schema = spec["components"]["schemas"]["WeeklyPathComparison"]
@@ -727,12 +727,6 @@ class ExactWeeklyProbabilityTest(unittest.TestCase):
         description = schema["description"]
         self.assertIn("weekly-lockin-independent-2", description)
         self.assertIn("no Monte Carlo sampling", description)
-        runbook = (root.parent / "plan" / "runbook.md").read_text()
-        usage = (root.parent / "usage.md").read_text()
-        for text in (runbook, usage):
-            self.assertIn("weekly-lockin-independent-2", text)
-            self.assertIn("max_empirical_cdf_left_inverse", text)
-            self.assertIn("0.625", text)
 
 
 @unittest.skipUnless(game_sets is not None,

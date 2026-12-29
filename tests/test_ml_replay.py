@@ -1880,16 +1880,13 @@ class FixtureAndCliIntegrationTest(unittest.TestCase):
         lazy = subprocess.run(
             [sys.executable, "-c",
              "import sys; from fantasy_projections import model, form, replay_origin; "
+             "import fantasy_projections.__main__; "
              "assert 'fantasy_projections.ml_replay' not in sys.modules; "
              "assert 'fantasy_projections.ml_features' not in sys.modules; print('lazy')"],
             cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
             capture_output=True, text=True, timeout=60)
         self.assertEqual(lazy.returncode, 0, lazy.stderr)
         self.assertEqual(lazy.stdout.strip(), "lazy")
-        main_source = (Path(__file__).resolve().parent / "__main__.py").read_text()
-        self.assertNotIn("\nfrom . import ml_replay", main_source)
-        self.assertGreaterEqual(main_source.count("from . import ml_replay"), 1)
-        self.assertGreaterEqual(main_source.count("from . import ml_features"), 0)
         # Canonical scoring configurations and alternate weights are frozen and
         # match the existing scorer's version hash.
         self.assertEqual(model.scoring_version(mr.PRIMARY_WEIGHTS),

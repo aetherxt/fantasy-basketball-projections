@@ -2,6 +2,7 @@
 
 - [Forecast model design](research-and-model.md)
 - [Algorithm research](algorithm-research.md)
+- [Online role update research and draft backtest specification](online-role-updates.md)
 - [Data acquisition and source quality](data-acquisition.md)
 - [Local JSON interface design](local-json-interface.md)
 - [Player lookup and form analysis](player-lookup-form.md)

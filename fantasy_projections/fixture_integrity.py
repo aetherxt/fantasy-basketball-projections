@@ -102,6 +102,9 @@ ROOT_RELATIVE_MANIFESTS = {
 # fixture bytes.  Their own sidecars are verified, but they are intentionally
 # excluded from live-source comparison; new manifests are published instead.
 HISTORICAL_SOURCE_MANIFESTS = {
+    "implementation/integration-source-manifest-git-20261227-093247.json": (
+        "historical standalone repository snapshot; verify its archived "
+        "checksum without comparing it to the current working tree"),
     "implementation/integration-source-manifest-scratch-20261227-085513.json": (
         "historical source manifest superseded by the standalone Git setup "
         "and runbook relocation"),
@@ -1148,8 +1151,13 @@ def verify_sidecars(project_root):
         try:
             parsed = checksums.parse_sidecar_file(sidecar)
             filename = parsed.get("filename")
-            target = (sidecar.parent / filename) if filename else \
-                sidecar.with_suffix("")
+            sibling = sidecar.with_suffix("")
+            # Some frozen evaluation sidecars name the adjacent file from
+            # the project root. Bind that exact spelling to the same file.
+            if filename is None or filename == sibling.relative_to(root).as_posix():
+                target = sibling
+            else:
+                target = sidecar.parent / filename
             target = target.resolve()
             report["targetPath"] = str(target)
             report["expected"] = parsed["digest"]

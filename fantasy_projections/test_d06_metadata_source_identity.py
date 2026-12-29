@@ -1,1 +1,0 @@
-../tests/test_d06_metadata_source_identity.py

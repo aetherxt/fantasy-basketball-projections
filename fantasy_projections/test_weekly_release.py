@@ -1,0 +1,1 @@
+../tests/test_weekly_release.py

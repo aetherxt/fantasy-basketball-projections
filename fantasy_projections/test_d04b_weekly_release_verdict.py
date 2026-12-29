@@ -1,1 +1,0 @@
-../tests/test_d04b_weekly_release_verdict.py

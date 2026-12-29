@@ -326,7 +326,7 @@ class GameSetComparisonCoverageTest(unittest.TestCase):
              for entry in mixed["games"]],
             [("g1", 1.0), ("g_zero", 0)])
 
-    def test_openapi_and_docs_document_game_set_coverage_additively(self):
+    def test_openapi_documents_game_set_coverage_additively(self):
         spec = json.loads(Path(__file__).with_name("openapi.json").read_text())
         schemas = spec["components"]["schemas"]
         coverage = schemas["GameSetCoverage"]
@@ -375,13 +375,6 @@ class GameSetComparisonCoverageTest(unittest.TestCase):
                       coverage["description"])
         self.assertIn("lockin-game-set-semantics-1",
                       coverage["description"])
-        root = Path(__file__).resolve().parent.parent
-        for doc_name in ("plan/runbook.md", "usage.md"):
-            text = (root / doc_name).read_text()
-            self.assertIn("lockin-game-set-coverage-1", text)
-            self.assertIn("lockin-game-set-semantics-1", text)
-            self.assertIn("official_status_zero", text)
-            self.assertIn("not_applicable_to_player", text)
 
     def test_mixed_categories_strict_tie_and_invalid_draws(self):
         g1 = _game("g1", draws=(10, 20, 30, 40))

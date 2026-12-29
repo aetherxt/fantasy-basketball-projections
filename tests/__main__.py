@@ -1,1 +1,0 @@
-../fantasy_projections/__main__.py

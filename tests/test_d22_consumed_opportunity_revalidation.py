@@ -24,7 +24,7 @@ from . import replay_origin as replay
 from .test_ml_counts import (
     fit_small, future_case, marginal_exposure, synthetic_training_set)
 from .test_ml_counts_oof import fit_fold_for_tests
-from .test_opportunity_denominator_c20 import (
+from .test_opportunity_and_matchup_rates import (
     CUTOFF, OBSERVED, _outcome, _real_shaped_exposures_copy,
     _real_shaped_outcome_copy, _record)
 

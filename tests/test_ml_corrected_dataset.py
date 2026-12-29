@@ -1608,7 +1608,7 @@ class CorrectedReplayTest(unittest.TestCase):
 
 
 class CorrectedCliAndDefaultSeparationTest(unittest.TestCase):
-    def test_cli_help_lists_corrected_commands_and_lazy_imports_unchanged(self):
+    def test_cli_help_lists_corrected_commands(self):
         import os
         import subprocess
         import sys
@@ -1622,9 +1622,6 @@ class CorrectedCliAndDefaultSeparationTest(unittest.TestCase):
                         "build-corrected-features", "corrected-audit",
                         "corrected-replay"):
             self.assertIn(command, result.stdout)
-        main_source = (Path(__file__).resolve().parent / "__main__.py").read_text()
-        self.assertNotIn("\nfrom . import ml_replay", main_source)
-        self.assertGreaterEqual(main_source.count("from . import ml_replay"), 1)
 
     def test_legacy_split_manifest_defaults_unchanged(self):
         # Integration compatibility-version resolution: A16a/A12b bumped the

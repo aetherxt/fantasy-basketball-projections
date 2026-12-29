@@ -1,1 +1,0 @@
-../tests/test_d33_raw_box_validation.py

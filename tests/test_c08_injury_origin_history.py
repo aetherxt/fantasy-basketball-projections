@@ -19,9 +19,10 @@ from unittest import mock
 from . import injury_report_history as history
 from . import ml_features as mf
 from . import model
+from . import test_injury_report_history as injury_tests
 from . import replay_origin
 from . import service
-from .test_injury_report_history import RefreshEntrypointTest, make_edition
+from .test_injury_report_history import make_edition
 
 GAME_ID = "0022600902"
 PLAYER_ID = "12345"
@@ -36,12 +37,12 @@ TARGET = {"player": PLAYER_ID, "game": GAME_ID, "date": TARGET_DATE}
 
 class C08InjuryOriginTest(unittest.TestCase):
     # Reuse the B08 refresh fixture wiring without re-inheriting its tests.
-    _make_row = staticmethod(RefreshEntrypointTest._make_row)
-    _seed_refresh_fixture = RefreshEntrypointTest._seed_refresh_fixture
-    _layout = RefreshEntrypointTest._layout
-    _layout_variant = RefreshEntrypointTest._layout_variant
-    _refresh = RefreshEntrypointTest._refresh
-    _forecast_for = RefreshEntrypointTest._forecast_for
+    _make_row = staticmethod(injury_tests.RefreshEntrypointTest._make_row)
+    _seed_refresh_fixture = injury_tests.RefreshEntrypointTest._seed_refresh_fixture
+    _layout = injury_tests.RefreshEntrypointTest._layout
+    _layout_variant = injury_tests.RefreshEntrypointTest._layout_variant
+    _refresh = injury_tests.RefreshEntrypointTest._refresh
+    _forecast_for = injury_tests.RefreshEntrypointTest._forecast_for
 
     def _weights(self, fixture):
         return {key: float(value)

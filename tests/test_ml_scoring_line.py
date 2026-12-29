@@ -38,7 +38,7 @@ from . import model
 from . import replay_origin
 from . import scoring_line as sl
 from . import test_ml_components as components_tests
-from . import test_ml_components_real as components_real_tests
+from . import test_ml_components_a09d as components_real_tests
 from . import test_ml_counts as counts_tests
 from . import test_ml_direct as direct_tests
 from . import test_ml_ensemble as ensemble_tests

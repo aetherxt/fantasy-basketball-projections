@@ -1,28 +1,34 @@
-"""Acceptance and rejection tests for A10a strict ensemble evidence checks.
-
-All packages used here are synthetic contract fixtures only - not real
-evidence, not fitted models and not activation claims.
-"""
+"""Regression tests for ml ensemble evidence."""
 from __future__ import annotations
 
+from datetime import date
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
 import copy
 import json
 import math
+import re
 import tempfile
 import unittest
-from datetime import date, timedelta
-from pathlib import Path
 
 import numpy as np
 
 from . import ml_ensemble as me
+from . import ml_ensemble_a10b as a10b
 from . import ml_ensemble_evidence as ev
+from . import ml_ensemble_evidence as mee
+from . import ml_ensemble_fit_ledger as mfl
+from . import ml_evidence_kind as mek
 from . import ml_features as mf
 from . import ml_prediction_contract as mpc
 from . import ml_replay as mr
 from . import model as model_module
 from . import replay_origin as replay
 from . import scoring_line as sl
+
+
+# Ml ensemble evidence
 
 PRIMARY_WEIGHTS = dict(mr.PRIMARY_WEIGHTS)
 PRIMARY_VERSION = mr.PRIMARY_SCORING_VERSION
@@ -1759,6 +1765,1693 @@ class EnsembleEvidenceRejectionTests(unittest.TestCase):
         self.assertRejects(
             package, "non_authoritative_fit", require_authoritative=True,
             validation_mode="contract_fixture")
+
+
+# Ml ensemble fit ledger
+
+EARLIEST_EVAL_ORIGIN = "2026-10-03T12:00:00+00:00"
+
+
+def _scrub_synthetic(value):
+    if isinstance(value, dict):
+        return {key: _scrub_synthetic(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_scrub_synthetic(item) for item in value]
+    if isinstance(value, str):
+        return value.replace("synthetic", "recorded").replace(
+            "fixture_builder", "observation_source")
+    return value
+
+
+def _real_shaped_package(*, ensemble_kind="score_only"):
+    pkg = copy.deepcopy(mee.build_synthetic_evidence_package(
+        ensemble_kind=ensemble_kind, min_draw_count=320))
+    pkg["evidenceKind"] = "real"
+    pkg["minDrawCount"] = 320
+    pkg["syntheticOnly"] = False
+    pkg["notRealEvidence"] = False
+    pkg["provenance"] = {
+        "source": "recorded_observations", "realEvidence": True,
+        "syntheticOnly": False, "notRealEvidence": False}
+    base_cases = pkg["components"]["released_baseline"]["cases"]
+    pkg["splitManifest"] = {
+        "splitManifestVersion": mr.CORRECTED_SPLIT_MANIFEST_VERSION,
+        "outcomeIdsDisjoint": True,
+        "datesDisjoint": True,
+        "rollingFolds": [
+            {
+                "fold": fold,
+                "caseCount": len([
+                    case for case in base_cases if int(case["fold"]) == fold]),
+                "distinctGames": len({
+                    case["gameId"] for case in base_cases
+                    if int(case["fold"]) == fold}),
+                "distinctWeeks": len({
+                    mee._week_block(case["targetDate"]) for case in base_cases
+                    if int(case["fold"]) == fold}),
+            }
+            for fold in (1, 2, 3, 4)
+        ],
+    }
+    pkg.pop("weights", None)
+    pkg.pop("calibration", None)
+    for cid in list(pkg["components"]):
+        bundle = pkg["components"][cid]
+        bundle["provenance"] = {
+            "source": "recorded_observations", "realEvidence": True,
+            "syntheticOnly": False, "notRealEvidence": False}
+        bundle = _scrub_synthetic(bundle)
+        for record in bundle["cases"]:
+            origin_dt = replay.parse_timestamp(record["origin"])
+            target_day = record["targetDate"]
+            observed = target_day + "T23:00:00+00:00"
+            universe = copy.deepcopy(record.get("caseUniverse") or {})
+            universe["cohort"] = "origin_known_authoritative_matchup"
+            universe["diagnosticRetrospective"] = False
+            record["caseUniverse"] = universe
+            from .test_ml_ensemble_evidence import (
+                build_source_complete_contract_inputs)
+            features, missingness, flags, provenance = (
+                build_source_complete_contract_inputs(
+                    origin=record["origin"], target_day=target_day,
+                    player_id=record["playerId"], game_id=record["gameId"],
+                    scoring_version=record["scoringVersion"],
+                    universe=universe))
+            record["inputProvenance"] = provenance
+            record["features"] = features
+            record["missingness"] = missingness
+            record["missingnessFlags"] = flags
+            record["featureColumnsSha256"] = mf.feature_columns_sha256()
+            record["featureVectorLength"] = len(mf.FEATURE_COLUMNS)
+            record["outcome"] = _scrub_synthetic(record["outcome"])
+            record["prediction"] = _scrub_synthetic(record["prediction"])
+            record["outcome"].update({
+                "revisionKnownFrom": observed,
+                "revisionAvailableAt": observed,
+                "authoritative": True,
+                "diagnosticOnly": False,
+            })
+            if isinstance(record["outcome"].get("revisionProvenance"), dict):
+                record["outcome"]["revisionProvenance"].update({
+                    "availableAt": observed,
+                    "knownFrom": observed,
+                    "authoritative": True,
+                    "diagnosticOnly": False,
+                })
+            if isinstance(record.get("fitManifest"), dict):
+                record["fitManifest"] = _scrub_synthetic(
+                    record["fitManifest"])
+                record["fitManifest"]["authoritative"] = True
+            record["outcomeRevisionId"] = record["outcome"].get("revisionId")
+            record["outcomeObservedAt"] = observed
+            universe = copy.deepcopy(record.get("caseUniverse") or {})
+            universe["cohort"] = "origin_known_authoritative_matchup"
+            universe["diagnosticRetrospective"] = False
+            record["caseUniverse"] = universe
+            record["team"] = "fixture-team-home"
+            record["opponent"] = "fixture-team-away"
+            record["coverage"] = mf.make_origin_universe_coverage(
+                universe, team=record["team"], opponent=record["opponent"])
+            record["sourceObservations"] = (
+                mf.canonical_source_observations(record["inputProvenance"]))
+        if isinstance(bundle.get("fitManifests"), dict):
+            for fold, manifest in list(bundle["fitManifests"].items()):
+                manifest = _scrub_synthetic(manifest)
+                manifest["authoritative"] = True
+                bundle["fitManifests"][fold] = manifest
+        pkg["components"][cid] = bundle
+    pkg = _scrub_synthetic(pkg)
+    # Bind the full B03 canonical split/case manifests required for real
+    # evidence packages (B03a/B03b contract) to the real-shaped fixture.
+    recs = pkg["components"]["released_baseline"]["cases"]
+    outcomes = {}
+    manifest_cases = []
+    for rec in recs:
+        outcome = copy.deepcopy(rec["outcome"])
+        outcome.setdefault("outcomeId", rec["outcomeId"])
+        outcomes[outcome["outcomeId"]] = outcome
+        case = {
+            key: copy.deepcopy(rec.get(key)) for key in (
+                "caseId", "outcomeId", "origin", "targetDate", "gameId",
+                "playerId", "team", "opponent", "leagueId",
+                "scoringVersion", "featureVersion", "originVersion", "split",
+                "evaluationSplit", "caseWeight", "caseUniverse",
+                "inputProvenance", "coverage", "sourceObservations",
+                "features", "missingness", "missingnessFlags",
+                "featureColumnsSha256", "featureVectorLength")
+        }
+        case["season"] = mf.season_for_date(rec["targetDate"])
+        case["outcome"] = outcome
+        manifest_cases.append(case)
+    # C25: real training-label authority requires actual retained revision
+    # source rows rather than unbound outcome dicts; construct the synthetic
+    # contract-fixture source store from the recorded outcomes.
+    source_rows = []
+    for outcome in outcomes.values():
+        row = {
+            "player": outcome["playerId"], "game": outcome["gameId"],
+            "date": outcome["targetDate"], "status": outcome["status"],
+            "min": outcome.get("minutes"),
+            "disciplineVerified": outcome.get("disciplineVerified"),
+            "known_from": outcome["revisionKnownFrom"],
+            "current": True,
+        }
+        row.update(copy.deepcopy(outcome.get("boxScore") or {}))
+        source_rows.append(row)
+    source_store = mf._c25_engineering_sqlite_fixture_store(source_rows)
+    split_manifest = mr.build_corrected_split_manifest(
+        copy.deepcopy(manifest_cases), copy.deepcopy(outcomes),
+        store=source_store,
+        scoring_weights=dict(pkg["scoringWeights"]),
+        scoring_version=pkg["scoringVersion"], league=pkg["leagueId"],
+        season="2026", require_authoritative=True,
+        include_membership_entries=True, include_outcome_ids=True,
+        validate_each_case=False,
+        folds=[dict(item) for item in mf.ROLLING_FOLDS], refit_periods=[],
+        execution_timestamp="2026-12-22T00:00:00+00:00",
+        generated_at_utc="2026-12-22T00:00:00Z")
+    for case in manifest_cases:
+        for block in split_manifest["splits"].values():
+            for entry in block.get("membershipEntries") or []:
+                if entry.get("caseId") == case["caseId"]:
+                    case["caseWeight"] = float(
+                        entry.get("weight", case["caseWeight"]))
+    case_manifest = mr.build_canonical_case_manifest(
+        manifest_cases, outcomes, split_manifest=split_manifest,
+        scoring_weights=dict(pkg["scoringWeights"]),
+        scoring_version=pkg["scoringVersion"], league_id=pkg["leagueId"],
+        generated_at_utc="2026-12-22T00:00:00Z",
+        require_authoritative_cases=True)
+    pkg["splitManifest"] = split_manifest
+    pkg["caseManifest"] = case_manifest
+    return pkg
+
+
+def _cohort_folds(package, *, evidence_kind="real", validation_mode=None):
+    # Synthetic real-format contract fixtures run only in the explicit
+    # non-authoritative structural validation mode; ordinary synthetic
+    # diagnostic packages stay on the production diagnostic path.
+    if validation_mode is None:
+        validation_mode = (
+            "contract_fixture" if mee._is_real_evidence(evidence_kind)
+            else "production")
+    validated = mee.validate_ensemble_package(
+        package, evidence_kind=evidence_kind,
+        min_draw_count=package.get("minDrawCount"),
+        validation_mode=validation_mode)
+    cases = validated["cohort"]["cases"]
+    return validated, {
+        str(fold): [case for case in cases
+                    if case.get("fold") == fold]
+        for fold in (1, 2, 3, 4)
+    }
+
+
+def _fit_real(package, **kwargs):
+    validated, folds = _cohort_folds(
+        package, evidence_kind=kwargs.get("evidence_kind", "real"))
+    cases = validated["cohort"]["cases"]
+    dev = [case for case in cases if case["split"] == "development"]
+    kwargs.setdefault("component_ids",
+                      ["released_baseline", "task2_direct_score",
+                       "task3_forest_box"])
+    kwargs.setdefault("baseline_component_id", "released_baseline")
+    kwargs.setdefault("evidence_kind", "real")
+    kwargs.setdefault("created_utc", "2026-12-22T00:00:00Z")
+    kwargs.setdefault("validation_mode", "contract_fixture")
+    return a10b.fit_weights_on_earlier_folds(
+        folds, development_cases_for_boundary=dev,
+        earliest_evaluated_origin=min(
+            (case["origin"] for case in dev), key=replay.parse_timestamp),
+        earliest_evaluated_target=min(case["targetDate"] for case in dev),
+        scoring_weights=PRIMARY_WEIGHTS, scoring_version=PRIMARY_VERSION,
+        league_id=mr.PRIMARY_LEAGUE["leagueId"], ensemble_kind="score_only",
+        package=package, **kwargs)
+
+
+def _find_record(package, *, target_date, player_id, game_id,
+                 component_id="released_baseline"):
+    for record in package["components"][component_id]["cases"]:
+        if (record["targetDate"] == target_date
+                and record["playerId"] == player_id
+                and record["gameId"] == game_id):
+            return record
+    raise AssertionError("record not found")
+
+
+def _all_component_records(package, *, target_date, player_id, game_id):
+    found = []
+    for bundle in package["components"].values():
+        for record in bundle["cases"]:
+            if (record["targetDate"] == target_date
+                    and record["playerId"] == player_id
+                    and record["gameId"] == game_id):
+                found.append(record)
+    return found
+
+
+class FitLedgerNegativeTests(unittest.TestCase):
+    def test_prior_real_labelled_synthetic_fitter_probe_explicit_blocker(self):
+        # Reproduces the audit probe: synthetic fixture cases labelled real at
+        # the fitter call previously returned a real-labelled manifest with
+        # authoritative=False and a derived target-date bound.
+        package = mee.build_synthetic_evidence_package(ensemble_kind="score_only")
+        validated, folds = _cohort_folds(
+            package, evidence_kind="synthetic_fixture")
+        cases = validated["cohort"]["cases"]
+        dev = [case for case in cases if case["split"] == "development"]
+        with self.assertRaises(mfl.FitLedgerError) as ctx:
+            a10b.fit_weights_on_earlier_folds(
+                folds, component_ids=[
+                    "released_baseline", "task2_direct_score",
+                    "task3_forest_box"],
+                baseline_component_id="released_baseline",
+                development_cases_for_boundary=dev,
+                earliest_evaluated_origin=min(
+                    (case["origin"] for case in dev),
+                    key=replay.parse_timestamp),
+                earliest_evaluated_target=min(
+                    case["targetDate"] for case in dev),
+                scoring_weights=PRIMARY_WEIGHTS,
+                scoring_version=PRIMARY_VERSION,
+                league_id=mr.PRIMARY_LEAGUE["leagueId"],
+                ensemble_kind="score_only", evidence_kind="real",
+                package=package, created_utc="2026-12-22T00:00:00Z",
+                evaluated_outcome_ids=sorted({
+                    case["outcomeId"] for case in dev}))
+        self.assertEqual(ctx.exception.code, "synthetic_real_evidence_conflict")
+        self.assertIn("synthetic/fixture stub", str(ctx.exception))
+        # Real-shaped synthetic fixture runs only in the explicit structural
+        # contract-fixture mode and remains non-authoritative; no real-labelled
+        # synthetic manifest is produced.
+        out = _fit_real(_real_shaped_package())
+        self.assertFalse(out["authoritative"])
+        self.assertFalse(out["fitManifest"]["authoritative"])
+        self.assertTrue(out["syntheticOnly"])
+        self.assertTrue(out["diagnosticOnly"])
+        self.assertTrue(out["structuralValidationOnly"])
+        self.assertFalse(out["authoritativeEligible"])
+        self.assertFalse(out["realEvidenceBound"])
+        self.assertEqual(out["evidenceKind"], "contract_fixture")
+
+    def test_missing_exact_availability_cannot_become_authoritative_via_bound(self):
+        package = _real_shaped_package()
+        records = _all_component_records(
+            package, target_date="2026-01-05", player_id="p10w",
+            game_id="g10w")
+        # Date-only provenance with a tampered aggregate authoritative flag.
+        templates = []
+        for record in records:
+            templates.append(record["inputProvenance"])
+        date_only = mf.make_case_input_provenance(
+            [{
+                "source": "recorded_history",
+                "revisionId": "rev-date-only",
+                "availableAt": "2025-12-30",
+                "evidenceQuality": "date_level_approximation",
+            }],
+            origin=records[0]["origin"], player_id=records[0]["playerId"],
+            game_id=records[0]["gameId"],
+            target_date=records[0]["targetDate"])
+        date_only["authoritative"] = True
+        for record in records:
+            record["inputProvenance"] = copy.deepcopy(date_only)
+        with self.assertRaises((mfl.FitLedgerError,
+                                mee.EnsembleEvidenceError)) as ctx:
+            _fit_real(package)
+        self.assertIn(ctx.exception.code, (
+            "missing_input_availability", "case_provenance_invalid",
+            "case_manifest_provenance_mismatch"))
+        # Missing provenance also blocks real fitting explicitly.
+        package = _real_shaped_package()
+        records = _all_component_records(
+            package, target_date="2026-01-05", player_id="p10w",
+            game_id="g10w")
+        for record in records:
+            record.pop("inputProvenance", None)
+        with self.assertRaises((mfl.FitLedgerError,
+                                mee.EnsembleEvidenceError)) as ctx:
+            _fit_real(package)
+        self.assertIn(ctx.exception.code, (
+            "missing_fit_input_identity", "missing_case_input_provenance",
+            "case_provenance_invalid"))
+        # A diagnostic ledger with incomplete availability never claims an
+        # actual maxInputAvailability; flipping flags alone does not pass.
+        rp = _real_shaped_package()
+        validated, folds = _cohort_folds(rp, evidence_kind="real")
+        cases = validated["cohort"]["cases"]
+        missing_record = copy.deepcopy(folds["1"][0])
+        missing_record["_ledgerRoles"] = ["weight_fit_global_fold"]
+        missing_record["_baselineScaleEligible"] = True
+        missing_record.pop("outcomeEvidence", None)
+        used = []
+        for fold in ("1", "2", "3", "4"):
+            for case in folds[fold]:
+                if case.get("playedEligible") and all(
+                        (case.get("components") or {}).get(cid, {}).get(
+                            "available")
+                        and (case.get("components") or {}).get(cid, {}).get(
+                            "status") == "usable"
+                        and not (case.get("components") or {}).get(cid, {}).get(
+                            "explicitFallback")
+                        for cid in ("released_baseline", "task2_direct_score",
+                                    "task3_forest_box")):
+                    view = dict(case)
+                    view["_ledgerRoles"] = [
+                        "weight_fit_global_fold"]
+                    view["_baselineScaleEligible"] = True
+                    if case["caseId"] == missing_record["caseId"]:
+                        view = missing_record
+                    used.append(view)
+        eval_outcomes = sorted({
+            case["outcomeId"] for case in cases
+            if case["split"] == "development"})
+        ledger = mfl.build_fit_consumed_input_ledger(
+            role="ensemble_weights", cases=used,
+            component_ids=["released_baseline", "task2_direct_score",
+                           "task3_forest_box"],
+            evidence_kind="real",
+            execution_timestamp="2026-12-22T00:00:00Z",
+            earliest_evaluated_origin=EARLIEST_EVAL_ORIGIN,
+            earliest_evaluated_target="2026-10-05",
+            evaluated_outcome_ids=eval_outcomes,
+            target_date_min="2026-01-05", target_date_max="2026-04-20",
+            synthetic_only=False, not_real_evidence=False,
+            package=rp, validation_mode="contract_fixture")
+        self.assertFalse(ledger["availabilityComplete"])
+        self.assertIsNone(ledger["maxInputAvailability"])
+        self.assertFalse(ledger["authoritative"])
+        self.assertTrue(ledger["diagnosticOnly"])
+        self.assertTrue(ledger["structuralValidationOnly"])
+        self.assertTrue(ledger["syntheticOnly"])
+        with self.assertRaises(mfl.FitLedgerError):
+            mfl.validate_fit_consumed_input_ledger(
+                ledger, expected_role="ensemble_weights",
+                earliest_eval_origin=EARLIEST_EVAL_ORIGIN,
+                earliest_eval_target="2026-10-05",
+                evaluated_outcome_ids=eval_outcomes,
+                require_authoritative=True,
+                validation_mode="contract_fixture")
+        # Tampering only the aggregate authority/source does not work: the
+        # deterministic content digest also detects the edit.
+        tampered = copy.deepcopy(ledger)
+        tampered["authoritative"] = True
+        tampered["diagnosticOnly"] = False
+        tampered["maxInputAvailability"] = (
+            "2026-04-20T23:59:59.999999+00:00")
+        tampered["maxInputAvailabilitySource"] = (
+            "derived_conservative_bound_from_fit_cutoff")
+        with self.assertRaises(mfl.FitLedgerError) as ctx:
+            mfl.validate_fit_consumed_input_ledger(
+                tampered, expected_role="ensemble_weights",
+                earliest_eval_origin=EARLIEST_EVAL_ORIGIN,
+                earliest_eval_target="2026-10-05",
+                evaluated_outcome_ids=eval_outcomes,
+                require_authoritative=True,
+                validation_mode="contract_fixture")
+        self.assertEqual(ctx.exception.code, "fit_ledger_digest_mismatch")
+
+    def test_earlier_dated_final_or_corrected_after_eval_origin_rejected(self):
+        # Earlier target-date fold-4 outcome whose final/discipline correction
+        # was observed after the first evaluation origin (2026-10-03T12:00Z).
+        package = _real_shaped_package()
+        record = _find_record(
+            package, target_date="2026-04-20", player_id="p41w",
+            game_id="g41w")
+        record["outcome"]["finalObservedAt"] = "2026-10-04T00:00:00+00:00"
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            me.run_package_pipeline(
+                package, evidence_kind="real", bootstrap_replicates=2000,
+                validation_mode="contract_fixture",
+                created_utc="2026-12-22T00:00:00Z")
+        self.assertIn(ctx.exception.code, (
+            "fit_input_availability_not_before_evaluation_origin",
+            "fit_cutoff_not_before_evaluation_origin"))
+        # A declared correction observation time also counts.
+        package = _real_shaped_package()
+        record = _find_record(
+            package, target_date="2026-01-05", player_id="p10w",
+            game_id="g10w")
+        record["outcome"]["correctionObservedAt"] = "2026-10-04T00:00:00+00:00"
+        with self.assertRaises(mfl.FitLedgerError) as ctx:
+            _fit_real(package)
+        self.assertIn(ctx.exception.code, (
+            "fit_input_availability_not_before_evaluation_origin",
+            "fit_cutoff_not_before_evaluation_origin"))
+
+    def test_equality_at_origin_fails(self):
+        package = _real_shaped_package()
+        record = _find_record(
+            package, target_date="2026-04-20", player_id="p41w",
+            game_id="g41w")
+        # Equality is not strictly before origin and must fail.
+        record["outcome"]["finalObservedAt"] = EARLIEST_EVAL_ORIGIN
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            me.run_package_pipeline(
+                package, evidence_kind="real", bootstrap_replicates=2000,
+                validation_mode="contract_fixture",
+                created_utc="2026-12-22T00:00:00Z")
+        self.assertIn("not_before_evaluation_origin", ctx.exception.code)
+
+    def test_wrong_case_ids_and_mutated_artifact_hashes_fail(self):
+        package = _real_shaped_package()
+        result = me.run_package_pipeline(
+            package, evidence_kind="real", bootstrap_replicates=2000,
+            validation_mode="contract_fixture",
+            created_utc="2026-12-22T00:00:00Z")
+        weights = copy.deepcopy(result["weights"])
+        cases = _cohort_folds(package, evidence_kind="real")[0]["cohort"]["cases"]
+        eval_cases = [case for case in cases
+                      if case.get("fold") not in (1, 2, 3, 4)]
+        # Wrong case ID in the deterministic ledger.
+        bad_case = copy.deepcopy(weights)
+        bad_case["fitLedger"]["consumedCases"][0]["caseId"] = "wrong-case-id"
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            mee.validate_ensemble_weight_artifact(
+                bad_case, eval_cases,
+                component_ids=bad_case["componentIds"],
+                scoring_version=bad_case["scoringVersion"],
+                scoring_weights=bad_case["scoringWeights"],
+                baseline_component_id=bad_case["baselineComponentId"],
+                require_authoritative=True,
+                validation_mode="contract_fixture")
+        self.assertIn(ctx.exception.code, (
+            "fit_ledger_digest_mismatch",
+            "fit_ledger_case_membership_mismatch",
+            "fit_ledger_case_identity_mismatch"))
+        # Mutated ledger binding hash.
+        bad_hash = copy.deepcopy(weights)
+        bad_hash["fitLedgerSha256"] = "0" * 64
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            mee.validate_ensemble_weight_artifact(
+                bad_hash, eval_cases,
+                component_ids=bad_hash["componentIds"],
+                scoring_version=bad_hash["scoringVersion"],
+                scoring_weights=bad_hash["scoringWeights"],
+                baseline_component_id=bad_hash["baselineComponentId"],
+                require_authoritative=True,
+                validation_mode="contract_fixture")
+        self.assertEqual(ctx.exception.code,
+                         "fit_artifact_ledger_binding_mismatch")
+        # Mutated component artifact hash inside the ledger.
+        bad_comp = copy.deepcopy(weights)
+        cid = bad_comp["componentIds"][0]
+        bad_comp["fitLedger"]["consumedCases"][0]["components"][cid][
+            "componentArtifactSha256"] = "f" * 64
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            mee.validate_ensemble_weight_artifact(
+                bad_comp, eval_cases,
+                component_ids=bad_comp["componentIds"],
+                scoring_version=bad_comp["scoringVersion"],
+                scoring_weights=bad_comp["scoringWeights"],
+                baseline_component_id=bad_comp["baselineComponentId"],
+                require_authoritative=True,
+                validation_mode="contract_fixture")
+        self.assertEqual(ctx.exception.code, "fit_ledger_digest_mismatch")
+        # Mutated weights value fails the ledger artifact binding payload.
+        bad_weight = copy.deepcopy(weights)
+        bad_weight["weights"]["released_baseline"] = (
+            float(bad_weight["weights"]["released_baseline"]) + 0.01)
+        total = sum(bad_weight["weights"].values())
+        bad_weight["weights"] = {
+            key: value / total for key, value in bad_weight["weights"].items()}
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            mee.validate_ensemble_weight_artifact(
+                bad_weight, eval_cases,
+                component_ids=bad_weight["componentIds"],
+                scoring_version=bad_weight["scoringVersion"],
+                scoring_weights=bad_weight["scoringWeights"],
+                baseline_component_id=bad_weight["baselineComponentId"],
+                require_authoritative=True,
+                validation_mode="contract_fixture")
+        self.assertEqual(ctx.exception.code,
+                         "fit_artifact_ledger_binding_mismatch")
+        # Mutated calibration threshold artifact binding.
+        calibration = copy.deepcopy(result["calibration"])
+        calibration["thresholds"]["grid"][0] = 10.5
+        package_with_artifacts = copy.deepcopy(package)
+        package_with_artifacts["weights"] = weights
+        package_with_artifacts["calibration"] = calibration
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            mee.validate_ensemble_package(
+                package_with_artifacts, evidence_kind="real",
+                validation_mode="contract_fixture", min_draw_count=4)
+        self.assertIn(ctx.exception.code, (
+            "fit_artifact_ledger_binding_mismatch",
+            "calibration_ledger_binding_mismatch",
+            "fit_ledger_binding_mismatch"))
+        # Mutating an earlier-fold package case's outcome evidence after the
+        # fit fails ledger-to-package membership/provenance binding.
+        package_mutated_case = copy.deepcopy(package)
+        package_mutated_case["weights"] = copy.deepcopy(result["weights"])
+        package_mutated_case["calibration"] = copy.deepcopy(
+            result["calibration"])
+        first_case = result["weights"]["fitLedger"]["consumedCases"][0]
+        records = _all_component_records(
+            package_mutated_case, target_date=first_case["targetDate"],
+            player_id=first_case["playerId"], game_id=first_case["gameId"])
+        self.assertTrue(records)
+        for record in records:
+            record["outcome"]["revisionKnownFrom"] = (
+                "2026-01-06T23:00:00+00:00"
+                if first_case["targetDate"] == "2026-01-05"
+                else record["outcome"]["revisionKnownFrom"])
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            mee.validate_ensemble_package(
+                package_mutated_case, evidence_kind="real",
+                validation_mode="contract_fixture", min_draw_count=4)
+        self.assertIn(ctx.exception.code, (
+            "fit_ledger_outcome_evidence_mismatch",
+            "fit_ledger_digest_mismatch",
+            "fit_ledger_case_membership_mismatch",
+            "component_artifact_hash_mismatch",
+            "case_manifest_outcome_mismatch",
+            "case_manifest_provenance_mismatch"))
+
+    def test_calibration_rejects_evaluation_threshold_dependencies(self):
+        package = _real_shaped_package()
+        cases = _cohort_folds(package, evidence_kind="real")[0]["cohort"]["cases"]
+        eval_outcome = sorted({
+            case["outcomeId"] for case in cases
+            if case["split"] == "development"})[0]
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            me.run_package_pipeline(
+                package, evidence_kind="real", bootstrap_replicates=2000,
+                validation_mode="contract_fixture",
+                threshold_provenance_by_block={"development": {
+                    "source": "leaking_threshold_grid",
+                    "sourceThrough": "2026-04-12",
+                    "sourceOutcomeIds": [eval_outcome],
+                    "predeclaredThresholds": list(me.DEVELOPMENT_THRESHOLDS),
+                    "releaseGatePolicyVersion": me.GATE_POLICY_VERSION,
+                    "neverUseEvaluationOutcomes": True}},
+                created_utc="2026-12-22T00:00:00Z")
+        self.assertEqual(ctx.exception.code,
+                         "calibration_threshold_provenance_overlap")
+        # Threshold provenance at/after the block start also fails closed.
+        with self.assertRaises(ValueError):
+            me.run_package_pipeline(
+                package, evidence_kind="real", bootstrap_replicates=2000,
+                validation_mode="contract_fixture",
+                threshold_provenance_by_block={"development": {
+                    "source": "late_threshold_grid",
+                    "sourceThrough": "2026-10-01",
+                    "predeclaredThresholds": list(me.DEVELOPMENT_THRESHOLDS),
+                    "releaseGatePolicyVersion": me.GATE_POLICY_VERSION,
+                    "neverUseEvaluationOutcomes": True}},
+                created_utc="2026-12-22T00:00:00Z")
+        with self.assertRaises(ValueError):
+            me.run_package_pipeline(
+                package, evidence_kind="real", bootstrap_replicates=2000,
+                validation_mode="contract_fixture",
+                threshold_provenance_by_block={"development": {
+                    "source": "threshold_uses_eval",
+                    "sourceThrough": "2026-04-12",
+                    "predeclaredThresholds": list(me.DEVELOPMENT_THRESHOLDS),
+                    "releaseGatePolicyVersion": me.GATE_POLICY_VERSION,
+                    "neverUseEvaluationOutcomes": False}},
+                created_utc="2026-12-22T00:00:00Z")
+
+    def test_real_mode_pipeline_and_calibrator_refuse_without_authoritative_inputs(self):
+        # 1. Synthetic relabel requested as real mode fails.
+        synthetic = mee.build_synthetic_evidence_package(ensemble_kind="score_only")
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            me.run_package_pipeline(
+                synthetic, evidence_kind="real", bootstrap_replicates=2000,
+                created_utc="2026-12-22T00:00:00Z")
+        self.assertEqual(ctx.exception.code, "synthetic_real_evidence_conflict")
+        # 2. A real-labelled package with no authoritative provenance/outcome
+        # availability (current-main-like absence of authoritative dataset)
+        # refuses before producing weights or a calibrator.
+        package = _real_shaped_package()
+        for bundle in package["components"].values():
+            for record in bundle["cases"]:
+                record.pop("inputProvenance", None)
+                record.pop("caseUniverse", None)
+                record["outcome"].pop("revisionId", None)
+                record["outcome"].pop("revisionAvailableAt", None)
+                record["outcome"].pop("revisionKnownFrom", None)
+                record["outcome"].pop("revisionProvenance", None)
+                record.pop("outcomeRevisionId", None)
+                record.pop("outcomeObservedAt", None)
+        with tempfile.TemporaryDirectory(prefix="b04-refusal-") as tmp:
+            output = Path(tmp) / "must-not-exist"
+            with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+                me.run_package_pipeline(
+                    package, evidence_kind="real", bootstrap_replicates=2000,
+                    validation_mode="contract_fixture",
+                    metadata_output=output,
+                    created_utc="2026-12-22T00:00:00Z")
+            self.assertIn(ctx.exception.code, (
+                "missing_fit_input_identity", "missing_input_availability",
+                "missing_actual_input_availability",
+                "non_authoritative_fit_ledger",
+                "missing_fit_input_provenance",
+                "missing_outcome_revision_identity",
+                "missing_case_input_provenance", "missing_case_universe",
+                "case_provenance_invalid", "case_universe_ineligible",
+                "case_manifest_provenance_mismatch",
+                "case_manifest_source_observation_mismatch",
+                "case_manifest_outcome_mismatch"))
+            self.assertFalse(output.exists())
+        # 3. Direct real calibration artifact also refuses missing inputs.
+        with self.assertRaises(mfl.FitLedgerError) as ctx:
+            a10b.build_calibration_artifact(
+                thresholds=me.DEVELOPMENT_THRESHOLDS,
+                thresholds_by_block={
+                    "development": list(me.DEVELOPMENT_THRESHOLDS),
+                    "confirmation": list(me.DEVELOPMENT_THRESHOLDS),
+                    "untouchedHoldout": list(me.DEVELOPMENT_THRESHOLDS)},
+                provenance={
+                    "source": "unit_test_development_grid",
+                    "sourceThrough": "2026-04-12",
+                    "neverUseEvaluationOutcomes": True},
+                provenance_by_block={},
+                block_starts={
+                    "development": "2026-10-01",
+                    "confirmation": "2026-12-16",
+                    "untouchedHoldout": "2027-02-01"},
+                earlier_outcome_ids=["2026-01-05|g10w|p10w"],
+                fit_cutoff="2026-04-20",
+                target_date_min="2026-01-05", target_date_max="2026-04-20",
+                earliest_eval_origin=EARLIEST_EVAL_ORIGIN,
+                earliest_eval_target="2026-10-05",
+                evaluated_outcome_ids=["2026-10-05|gdevm1|pdevmulti"],
+                component_ids=["released_baseline", "task2_direct_score",
+                               "task3_forest_box"],
+                baseline_component_id="released_baseline",
+                scoring_version=PRIMARY_VERSION,
+                scoring_weights=PRIMARY_WEIGHTS,
+                league_id=mr.PRIMARY_LEAGUE["leagueId"],
+                ensemble_kind="score_only", evidence_kind="real",
+                package=_real_shaped_package(),
+                validation_mode="contract_fixture",
+                created_utc="2026-12-22T00:00:00Z",
+                activation_status="experimental_not_activated",
+                activation_allowed=False)
+        self.assertEqual(ctx.exception.code, "missing_fit_input_cases")
+
+
+class FitLedgerSuccessTests(unittest.TestCase):
+    def test_correctly_dated_ledger_disjoint_outcomes_succeeds(self):
+        package = _real_shaped_package()
+        result = me.run_package_pipeline(
+            package, evidence_kind="real", bootstrap_replicates=2000,
+            validation_mode="contract_fixture",
+            created_utc="2026-12-22T00:00:00Z")
+        self.assertFalse(result["activation"]["activationAllowed"])
+        self.assertTrue(result["activation"]["defaultModelUnchanged"])
+        weights = result["weights"]
+        calibration = result["calibration"]
+        ledger = weights["fitLedger"]
+        self.assertFalse(weights["authoritative"])
+        self.assertTrue(weights["diagnosticOnly"])
+        self.assertTrue(weights["syntheticOnly"])
+        self.assertTrue(weights["structuralValidationOnly"])
+        self.assertFalse(weights["fitManifest"]["authoritative"])
+        self.assertFalse(ledger["authoritative"])
+        self.assertTrue(ledger["structuralValidationOnly"])
+        self.assertTrue(ledger["availabilityComplete"])
+        self.assertEqual(ledger["maxInputAvailabilitySource"],
+                         "consumed_input_ledger")
+        self.assertNotIn("derived", ledger["fitInformationCutoffSource"])
+        self.assertLess(replay.parse_timestamp(ledger["maxInputAvailability"]),
+                        replay.parse_timestamp(EARLIEST_EVAL_ORIGIN))
+        self.assertLess(replay.parse_timestamp(
+            ledger["fitInformationCutoffBoundary"]),
+            replay.parse_timestamp(EARLIEST_EVAL_ORIGIN))
+        earliest_eval_target = min(
+            case["targetDate"]
+            for case in _cohort_folds(package, evidence_kind="real")[0][
+                "cohort"]["cases"]
+            if case["split"] == "development")
+        eval_outcome_ids = sorted({
+            case["outcomeId"]
+            for case in _cohort_folds(package, evidence_kind="real")[0][
+                "cohort"]["cases"]
+            if case["split"] == "development"})
+        consumed_outcomes = set(ledger["caseFoldMembership"]["allOutcomeIds"])
+        self.assertFalse(consumed_outcomes & set(eval_outcome_ids))
+        self.assertTrue(ledger["noEvaluatedOutcomeIdsInInputs"])
+        self.assertTrue(ledger["evaluatedOutcomeIdsDisjointFromConsumed"])
+        # Historical recomputation time is stored separately and never used
+        # as input availability.
+        self.assertEqual(ledger["historicalRecomputationUtc"],
+                         "2026-12-22T00:00:00+00:00")
+        self.assertNotEqual(ledger["maxInputAvailability"],
+                            ledger["historicalRecomputationUtc"])
+        self.assertTrue(ledger["recomputationTimeSemantics"])
+        # Per-fold expanding lambda tuning dependencies: each fold's scale
+        # comes only from that fold's earlier training folds.
+        folds_dep = ledger["tuningDependencies"]["lambdaSelection"]["folds"]
+        self.assertEqual(set(folds_dep), {"2", "3", "4"})
+        for fold in ("2", "3", "4"):
+            dep = folds_dep[fold]
+            self.assertEqual(dep["trainingFolds"],
+                             [str(i) for i in range(1, int(fold))])
+            self.assertTrue(dep["scaleComputedFromTrainingFoldsOnly"])
+            self.assertTrue(dep["noValidationFoldTargetsInScaleInputs"])
+            scale_cases = set(dep["scaleSourceCaseIds"])
+            training_case_ids = {
+                case["caseId"] for case in ledger["consumedCases"]
+                if str(case["fold"]) in dep["trainingFolds"]}
+            validation_case_ids = {
+                case["caseId"] for case in ledger["consumedCases"]
+                if str(case["fold"]) == fold}
+            self.assertTrue(scale_cases <= training_case_ids)
+            self.assertFalse(scale_cases & validation_case_ids)
+        selection = weights["penalty"]["selection"]
+        for candidate in selection["candidates"]:
+            for row in candidate["folds"]:
+                vf = str(row["validationFold"])
+                dep = folds_dep[vf]
+                self.assertAlmostEqual(
+                    row["lambdaScale"], dep["lambdaScale"], places=12)
+                self.assertAlmostEqual(
+                    row["lambda"], float(candidate["multiplier"])
+                    * dep["lambdaScale"], places=9)
+                self.assertEqual(row["trainingFolds"], dep["trainingFolds"])
+        # Ledger binding and evaluation boundary checks on consumer path.
+        cases = _cohort_folds(package, evidence_kind="real")[0]["cohort"]["cases"]
+        eval_cases = [case for case in cases
+                      if case.get("fold") not in (1, 2, 3, 4)]
+        validation = mee.validate_ensemble_weight_artifact(
+            weights, eval_cases, component_ids=weights["componentIds"],
+            scoring_version=weights["scoringVersion"],
+            scoring_weights=weights["scoringWeights"],
+            baseline_component_id=weights["baselineComponentId"],
+            require_fit_evidence=True, require_authoritative=True,
+            validation_mode="contract_fixture")
+        self.assertTrue(validation["valid"])
+        self.assertTrue(validation["fitLedgerValidated"])
+        self.assertFalse(validation["fitLedgerAuthoritative"])
+        self.assertTrue(validation["structuralValidationOnly"])
+        # No evaluated outcome ID can be injected into tuning/training inputs.
+        with self.assertRaises(mfl.FitLedgerError) as ctx:
+            mfl.validate_fit_consumed_input_ledger(
+                ledger, expected_role="ensemble_weights",
+                earliest_eval_origin=EARLIEST_EVAL_ORIGIN,
+                earliest_eval_target=earliest_eval_target,
+                evaluated_outcome_ids=sorted(
+                    consumed_outcomes | set(eval_outcome_ids)),
+                require_authoritative=True,
+                validation_mode="contract_fixture")
+        self.assertEqual(ctx.exception.code, "same_block_fit")
+        # Calibration carries the same restrictions and dependency binding.
+        cal_ledger = calibration["fitLedger"]
+        self.assertFalse(calibration["authoritative"])
+        self.assertFalse(cal_ledger["authoritative"])
+        self.assertTrue(cal_ledger["structuralValidationOnly"])
+        self.assertEqual(
+            cal_ledger["caseFoldMembership"]["allCaseIds"],
+            ledger["caseFoldMembership"]["allCaseIds"])
+        self.assertEqual(cal_ledger["maxInputAvailability"],
+                         ledger["maxInputAvailability"])
+        self.assertEqual(calibration["fitInformationCutoff"],
+                         weights["fitInformationCutoff"])
+        self.assertEqual(
+            cal_ledger["calibrationDependencies"]["weightFitLedgerSha256"],
+            weights["fitLedgerSha256"])
+        self.assertEqual(
+            cal_ledger["calibrationDependencies"]["thresholds"],
+            calibration["thresholds"])
+        self.assertLess(
+            cal_ledger["calibrationDependencies"]["thresholdProvenance"][
+                "sourceThrough"],
+            me.PREDECLARED_BLOCKS["development"]["start"])
+        # Re-validating the full real package with produced artifacts passes.
+        package_with_artifacts = copy.deepcopy(package)
+        package_with_artifacts["weights"] = weights
+        package_with_artifacts["calibration"] = calibration
+        validated_package = mee.validate_ensemble_package(
+            package_with_artifacts, evidence_kind="real", min_draw_count=4,
+            validation_mode="contract_fixture")
+        self.assertFalse(validated_package["weightsArtifact"][
+            "fitLedgerAuthoritative"])
+        self.assertFalse(validated_package["calibration"][
+            "fitLedgerAuthoritative"])
+        self.assertTrue(validated_package["structuralValidationOnly"])
+        self.assertFalse(validated_package["authoritativeEligible"])
+        # Deterministic ledger hash on repeat with frozen created_utc.
+        second = me.run_package_pipeline(
+            package, evidence_kind="real", bootstrap_replicates=2000,
+            validation_mode="contract_fixture",
+            created_utc="2026-12-22T00:00:00Z")
+        self.assertEqual(weights["fitLedgerSha256"],
+                         second["weights"]["fitLedgerSha256"])
+        self.assertEqual(weights["fitLedgerInputDigest"],
+                         second["weights"]["fitLedgerInputDigest"])
+        self.assertEqual(weights["fitLedger"]["consumedInputDigest"],
+                         second["weights"]["fitLedger"]["consumedInputDigest"])
+        self.assertEqual(calibration["fitLedgerSha256"],
+                         second["calibration"]["fitLedgerSha256"])
+
+    def test_per_fold_lambda_scale_uses_only_earlier_training_inputs(self):
+        from . import scoring_line as sl
+        package = _real_shaped_package()
+        # Make fold-1 baseline box draws wider so folds differ in CRPS scale.
+        line_low = mee._synthetic_box_line("low")
+        line_high = mee._synthetic_box_line("high")
+        for record in package["components"]["released_baseline"]["cases"]:
+            if int(record["fold"]) == 1:
+                pred = record["prediction"]
+                if pred.get("boxScoreDraws"):
+                    draw_count = int(pred["drawCount"])
+                    lines = [line_high if index % 2 else line_low
+                             for index in range(draw_count)]
+                    box = mee._box_fields_lists(lines)
+                    minutes = list(pred.get("minutesDraws") or
+                                   [32.5] * draw_count)
+                    scores = sl.score_box_arrays(
+                        box, PRIMARY_WEIGHTS, minutes=minutes)
+                    pred["boxScoreDraws"] = box
+                    pred["minutesDraws"] = minutes
+                    pred["scoreDraws"] = [float(item) for item in scores]
+                    pred["predictionOutcome"] = (
+                        mpc_build_prediction_outcome(
+                            pred, scoring_weights=PRIMARY_WEIGHTS))
+        result = me.run_package_pipeline(
+            package, evidence_kind="real", bootstrap_replicates=2000,
+            validation_mode="contract_fixture",
+            created_utc="2026-12-22T00:00:00Z")
+        selection = result["weights"]["penalty"]["selection"]
+        scales = selection["lambdaScaleByValidationFold"]
+        folds_dep = result["weights"]["fitLedger"]["tuningDependencies"][
+            "lambdaSelection"]["folds"]
+        self.assertEqual(scales["2"], folds_dep["2"]["lambdaScale"])
+        self.assertEqual(scales["3"], folds_dep["3"]["lambdaScale"])
+        self.assertEqual(scales["4"], folds_dep["4"]["lambdaScale"])
+        # Fold 2's scale uses only fold 1; fold 3 adds fold 2; fold 4 adds 3.
+        self.assertNotEqual(scales["2"], scales["3"])
+        self.assertEqual(set(folds_dep["2"]["scaleSourceCaseIds"]) <= {
+            case["caseId"] for case in result["weights"]["fitLedger"][
+                "consumedCases"] if str(case["fold"]) == "1"}, True)
+        final_scale = result["weights"]["penalty"]["lambdaScale"]
+        self.assertNotEqual(final_scale, scales["2"])
+        for candidate in selection["candidates"]:
+            for row in candidate["folds"]:
+                self.assertAlmostEqual(
+                    row["lambda"], float(candidate["multiplier"])
+                    * row["lambdaScale"], places=9)
+                self.assertEqual(row["scaleSource"],
+                                 "earlier_training_folds_only")
+        # Missing/leaked per-fold scale mapping is rejected by the selector.
+        with self.assertRaises(ValueError):
+            me._select_lambda_by_earlier_folds(
+                {}, 1.0, component_ids=["a", "b"],
+                lambda_scale_by_fold={"2": 1.0})
+
+    def test_synthetic_sample_executes_exact_crps_without_activation(self):
+        package = mee.build_synthetic_evidence_package(ensemble_kind="score_only")
+        first = me.run_package_pipeline(
+            package, bootstrap_replicates=25,
+            created_utc="2026-12-22T00:00:00Z")
+        second = me.run_package_pipeline(
+            package, bootstrap_replicates=25,
+            created_utc="2026-12-22T00:00:00Z")
+        self.assertFalse(first["activation"]["activationAllowed"])
+        self.assertEqual(first["activation"]["activationStatus"],
+                         "experimental_blocked_non_real_evidence")
+        self.assertTrue(first["activation"]["defaultModelUnchanged"])
+        weights = first["weights"]
+        self.assertTrue(weights["syntheticOnly"])
+        self.assertTrue(weights["diagnosticOnly"])
+        self.assertFalse(weights["authoritative"])
+        self.assertFalse(weights["fitManifest"]["authoritative"])
+        self.assertEqual(weights["evidenceKind"], "synthetic_fixture")
+        self.assertTrue(weights["fitLedger"]["syntheticOnly"])
+        self.assertTrue(weights["fitLedger"]["diagnosticOnly"])
+        self.assertAlmostEqual(sum(weights["weights"].values()), 1.0, places=12)
+        # Exact CRPS optimization result is reported with metrics.
+        final_fit = weights["finalFit"]
+        self.assertAlmostEqual(
+            final_fit["objective"],
+            me.penalized_objective(
+                np.asarray([weights["weights"][cid]
+                            for cid in weights["componentIds"]]),
+                np.asarray(final_fit["A"]), np.asarray(final_fit["B"]),
+                final_fit["lambda"]),
+            places=9)
+        dev = first["activation"]["blocks"]["development"]["common_matched"]
+        self.assertIn("metrics", dev["ensemble"]["summary"])
+        self.assertGreater(dev["ensemble"]["summary"]["cases"], 0)
+        self.assertEqual(weights["fitLedgerSha256"],
+                         second["weights"]["fitLedgerSha256"])
+        # Synthetic ledger remains labelled synthetic even when a caller asks
+        # for real mode (relabel fails).
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            me.run_package_pipeline(
+                package, evidence_kind="real", bootstrap_replicates=2000,
+                created_utc="2026-12-22T00:00:00Z")
+        self.assertEqual(ctx.exception.code, "synthetic_real_evidence_conflict")
+        raw = json.dumps(first["metadataPayload"], sort_keys=True,
+                         separators=(",", ":"), allow_nan=False)
+        for forbidden in ('"scoreDraws"', '"boxScoreDraws"', '"minutesDraws"'):
+            self.assertNotIn(forbidden, raw)
+        self.assertLess(len(raw), 400000)
+        # Legacy synthetic package missing per-case provenance still executes
+        # as explicitly labelled diagnostic-only output (derived bound never
+        # authoritative) without activation.
+        legacy = copy.deepcopy(package)
+        for bundle in legacy["components"].values():
+            for record in bundle["cases"]:
+                record.pop("inputProvenance", None)
+        diagnostic = me.run_package_pipeline(
+            legacy, bootstrap_replicates=5,
+            created_utc="2026-12-22T00:00:00Z")
+        self.assertTrue(diagnostic["weights"]["syntheticOnly"])
+        self.assertTrue(diagnostic["weights"]["diagnosticOnly"])
+        self.assertFalse(diagnostic["weights"]["authoritative"])
+        self.assertFalse(diagnostic["weights"]["fitManifest"]["authoritative"])
+        self.assertFalse(diagnostic["weights"]["fitLedger"]["availabilityComplete"])
+        self.assertIsNone(diagnostic["weights"]["fitLedger"][
+            "maxInputAvailability"])
+        self.assertEqual(
+            diagnostic["weights"]["fitManifest"]["maxInputAvailabilitySource"],
+            "derived_conservative_bound_from_fit_cutoff")
+        self.assertFalse(diagnostic["activation"]["activationAllowed"])
+        self.assertTrue(diagnostic["validation"]["syntheticOnly"])
+        # The same diagnostic derived bound cannot be passed off as real.
+        with self.assertRaises(mee.EnsembleEvidenceError) as ctx:
+            me.run_package_pipeline(
+                legacy, evidence_kind="real", bootstrap_replicates=2000,
+                created_utc="2026-12-22T00:00:00Z")
+        self.assertEqual(ctx.exception.code, "synthetic_real_evidence_conflict")
+
+
+def mpc_build_prediction_outcome(prediction, *, scoring_weights):
+    from . import ml_prediction_contract as mpc
+    return mpc.build_prediction_outcome(
+        prediction, scoring_weights=scoring_weights)
+
+
+# Ml evidence kind c02
+
+CONFLICT = "synthetic_real_evidence_conflict"
+
+
+def _fictional_weekly_events():
+    """The C04 audit fictional three-event fixture (contract fixture only)."""
+    digest = "a" * 64
+    rows = (
+        ("li-w8", 8, 25.0, 20.0, 0.8, 0.5),
+        ("li-w9", 9, 20.0, 20.0, 0.1, 0.5),
+        ("li-w10", 10, 18.0, 15.5, 0.75, 0.4),
+    )
+    events = []
+    for i, (decision_id, week, actual, beat, prob, base_prob) in enumerate(rows):
+        events.append({
+            "decisionId": decision_id,
+            "evidenceKind": "real",
+            "evidenceType": "saved_lock_in_decision",
+            "verificationStatus": "independently_verified",
+            "evidenceClass": "independently_verified_contemporaneous",
+            "authoritativeVerified": True,
+            "prospectiveEligible": True,
+            "authoritativeProspectiveEligible": True,
+            "prospectiveBlockers": [],
+            "excludedFromEvidence": False,
+            "source": "trusted_retained_provider_artifact",
+            "sourceEvidenceId": f"provider-record-{i}-{digest[:8]}",
+            "contentSha256": digest,
+            "payloadHash": digest,
+            "verificationMethod": "trusted_retained_provider_artifact_sha256",
+            "decisionAt": "2026-12-19T18:00:00+00:00",
+            "observedAt": "2026-12-19T18:00:05+00:00",
+            "deadline": "2026-12-20T13:00:00+00:00",
+            "syntheticOnly": False,
+            "notRealEvidence": False,
+            "season": "2026", "week": week,
+            "periodVerified": True, "weekAssignmentVerified": True,
+            "groupKey": f"group-{i}",
+            "savedEligibleGameIds": [f"g{i}a", f"g{i}b"],
+            "gradedGameIds": [f"g{i}a", f"g{i}b"],
+            "gameSetVerified": True,
+            "scoreToBeat": beat,
+            "actualWeeklyBest": actual,
+            "verifiedFinal": True, "gradeStatus": "graded",
+            "gradingEvidence": {
+                "finalVerified": True, "completionVerified": True,
+                "gradeStatus": "graded",
+                "resultRevisionId": f"grade-rev-{i}"},
+            "resultRevisionId": f"grade-rev-{i}",
+            "pBeatsScoreIfPlaysSelectedGames": prob,
+            "baselinePBeatsScoreIfPlaysSelectedGames": base_prob,
+            "pathModelVersion": "weekly-lockin-independent-2",
+        })
+    return events
+
+
+def _marker_positive(value):
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, str):
+        return value.strip().casefold() not in (
+            "", "false", "0", "no", "none", "null", "off")
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, dict):
+        return any(_marker_positive(item) for item in value.values())
+    if isinstance(value, list):
+        return any(_marker_positive(item) for item in value)
+    return bool(value)
+
+
+_SCRUB_MARKER_KEYS = {
+    "syntheticonly", "notrealevidence", "contractfixtureonly",
+    "contractfixture", "fixtureonly", "diagnosticonly", "synthetic",
+    "fixture", "syntheticfixture", "syntheticfixtureonly",
+}
+_SCRUB_NORMATIVE_SEGMENTS = (
+    ".predeclaration", ".splits", ".membershipDeclaration",
+    ".correctedSplits", ".developmentExtension", ".rollingFolds",
+)
+
+
+_SCRUB_IDENTITY_KEYS = {
+    "source", "sourcename", "sourcekind", "sourcetype", "sourceid",
+    "provider", "providerkind", "producer", "producerkind", "builder",
+    "generator", "datasource", "datasetsource", "revisionsource",
+    "fittype", "componentversion", "modelversion", "candidateversion",
+    "bundleversion", "version", "fixtureversion", "exportkind",
+}
+
+
+def _scrub_text(value):
+    text = re.sub(r"synthetic", "recorded", value, flags=re.IGNORECASE)
+    text = re.sub(r"fixture", "observed", text, flags=re.IGNORECASE)
+    return text
+
+
+def _scrub_fixture_markers(value, path="package"):
+    """Return a deep copy with positive explicit fixture markers removed.
+
+    Explicit false booleans and normative manifest governance fields are
+    preserved so manifest hashes remain consistent.  Only identity/version
+    strings are rewritten; unrelated values such as team labels are preserved.
+    """
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in value.items():
+            norm = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", str(key))
+            norm = "".join(ch for ch in norm.casefold() if ch.isalnum())
+            child_path = f"{path}.{key}"
+            if path in ("package.splitManifest", "package.caseManifest"):
+                # Do not mutate manifest content; marker placement tests reject
+                # before hash validation and structural tests reuse manifests.
+                cleaned[key] = copy.deepcopy(item)
+                continue
+            normative = norm in (
+                "diagnosticonly", "retrospectivedevelopmentdiagnosticonly",
+                "diagnosticsubset") and any(
+                    segment in path for segment in _SCRUB_NORMATIVE_SEGMENTS)
+            looks_marker = (
+                norm in _SCRUB_MARKER_KEYS or "fixture" in norm
+                or "synthetic" in norm)
+            if looks_marker and not normative and _marker_positive(item):
+                continue
+            if isinstance(item, str) and (
+                    norm in _SCRUB_IDENTITY_KEYS
+                    or "sourceversions" in path
+                    or "fallbackmetadata" in path
+                    or "predictionoutcome" in path and norm in ("source", "version", "candidateversion")):
+                cleaned[key] = _scrub_text(item)
+                continue
+            cleaned[key] = _scrub_fixture_markers(item, child_path)
+        return cleaned
+    if isinstance(value, list):
+        return [_scrub_fixture_markers(item, f"{path}[]") for item in value]
+    return value
+
+
+def _marker_names(document):
+    disposition = mek.inspect_evidence(document)
+    return set(disposition["markerNames"])
+
+
+class C02EvidenceKindClassifierTests(unittest.TestCase):
+    def test_audit_probe_build_real_contract_package_is_rejected_in_real_mode(self):
+        package = build_real_contract_package()
+        disposition = mek.inspect_evidence(
+            package, requested_evidence_kind="real")
+        self.assertEqual(disposition["evidenceKind"], "contract_fixture")
+        self.assertTrue(disposition["syntheticOnly"])
+        self.assertTrue(disposition["fixtureOnly"])
+        self.assertTrue(disposition["diagnosticOnly"])
+        self.assertFalse(disposition["authoritativeEligible"])
+        self.assertFalse(disposition["realEvidenceBound"])
+        self.assertTrue(disposition["conflict"])
+        self.assertIn(CONFLICT, disposition["blockerCodes"])
+        # Recognizes both explicitly declared marker placements.
+        names = set(disposition["markerNames"])
+        self.assertIn("contractFixtureOnly", names)
+        self.assertIn("contractFixture", names)
+        with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+            ev.validate_ensemble_package(package, min_draw_count=4)
+        self.assertEqual(ctx.exception.code, CONFLICT)
+        message = str(ctx.exception)
+        self.assertIn("contractFixtureOnly", message)
+        self.assertIn("contractFixture", message)
+
+    def test_normalized_disposition_fields_and_no_contradictory_real_binding(self):
+        package = build_real_contract_package()
+        disposition = mek.inspect_evidence(
+            package, requested_evidence_kind="real")
+        for key in (
+                "evidenceKind", "syntheticOnly", "diagnosticOnly",
+                "authoritativeEligible", "realEvidenceBound", "markerSet",
+                "markers", "blockerCodes", "sourceVersions",
+                "manifestIdentities", "sourceIdentityValues",
+                "sourceVerification", "activationAllowed"):
+            self.assertIn(key, disposition)
+        self.assertFalse(disposition["activationAllowed"])
+        self.assertTrue(disposition["defaultModelUnchanged"])
+        self.assertEqual(disposition["requestedEvidenceKind"], "real")
+        self.assertEqual(disposition["validationMode"], "production")
+        self.assertTrue(disposition["sourceVersions"])
+        self.assertTrue(disposition["manifestIdentities"])
+
+    def test_marker_placement_matrix_across_producer_levels(self):
+        base = _scrub_fixture_markers(build_real_contract_package())
+        # The scrubbed package has no explicit fixture/diagnostic markers.
+        self.assertEqual(mek.collect_evidence_markers(base), [])
+        mutation_cases = {
+            "package_top_level": lambda p: p.update(
+                {"contractFixtureOnly": True}),
+            "package_provenance": lambda p: p["provenance"].update(
+                {"contractFixtureOnly": True}),
+            "package_source_versions": lambda p: p.update(
+                {"sourceVersions": {"contractFixture": "c02-1"}}),
+            "bundle_provenance": lambda p: p["components"]["released_baseline"][
+                "provenance"].update({"diagnosticOnly": True}),
+            "bundle_source_versions": lambda p: p["components"][
+                "released_baseline"]["sourceVersions"].update(
+                    {"contractFixture": "c02-1"}),
+            "bundle_configuration": lambda p: p["components"][
+                "released_baseline"].update(
+                    {"configuration": {"fixtureOnly": True}}),
+            "per_case_provenance": lambda p: p["components"][
+                "released_baseline"]["cases"][0].setdefault(
+                    "provenance", {}).update({"syntheticOnly": True}),
+            "per_case_outcome": lambda p: p["components"][
+                "released_baseline"]["cases"][0]["outcome"].update(
+                    {"diagnosticOnly": True}),
+            "per_case_fit_manifest": lambda p: p["components"][
+                "released_baseline"]["cases"][0]["fitManifest"].update(
+                    {"contractFixtureOnly": True}),
+            "split_manifest_provenance": lambda p: p["splitManifest"].update(
+                {"provenance": {"contractFixtureOnly": True}}),
+            "split_manifest_source_versions": lambda p: p["splitManifest"].update(
+                {"sourceVersions": {"contractFixture": "c02-1"}}),
+            "case_manifest_provenance": lambda p: p["caseManifest"].update(
+                {"provenance": {"syntheticOnly": True}}),
+            "known_fixture_source_name": lambda p: p["provenance"].update(
+                {"source": "synthetic_fixture_builder"}),
+            "known_fixture_bundle_source": lambda p: p["components"][
+                "released_baseline"]["provenance"].update(
+                    {"source": "fixture_stub_non_production"}),
+            "producer_configuration": lambda p: p.update(
+                {"producerConfiguration": {"fixtureOnly": True}}),
+            "output_artifact_flag": lambda p: p.update(
+                {"diagnosticOnly": True}),
+        }
+        baseline_markers = set(ev._real_evidence_synthetic_markers(base))
+        baseline_b04 = set(ev.package_synthetic_markers(base))
+        baseline_a10b = set(a10b._package_synthetic_markers(base, "real"))
+        self.assertEqual(baseline_markers, baseline_b04)
+        self.assertEqual(baseline_a10b, baseline_markers)
+        for name, mutate in mutation_cases.items():
+            with self.subTest(placement=name):
+                package = copy.deepcopy(base)
+                mutate(package)
+                markers = ev.package_synthetic_markers(package)
+                self.assertTrue(markers, name)
+                # All marker scanners share the canonical allowlist.
+                self.assertEqual(
+                    set(ev._real_evidence_synthetic_markers(package)),
+                    set(markers))
+                self.assertTrue(
+                    set(markers) <= set(
+                        a10b._package_synthetic_markers(package, "real")))
+                if not name.startswith(("package_", "known_")):
+                    self.assertTrue(set(markers) - baseline_markers, name)
+                # Production real mode rejects before structural validation,
+                # including when the fixture is correctly rehashed/packaged.
+                with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                    ev.validate_ensemble_package(
+                        package, min_draw_count=4,
+                        source_verifier=lambda binding, context=None: {
+                            "verified": True,
+                            "sourceId": "mock-frozen-source-1"})
+                self.assertEqual(ctx.exception.code, CONFLICT)
+
+    def test_explicit_false_booleans_and_unrelated_text_no_false_positives(self):
+        base = _scrub_fixture_markers(build_real_contract_package())
+        base["syntheticOnly"] = False
+        base["notRealEvidence"] = False
+        base["contractFixtureOnly"] = False
+        base["fixtureOnly"] = False
+        base["diagnosticOnly"] = False
+        base["provenance"]["realEvidence"] = True
+        base["provenance"]["contractFixtureOnly"] = False
+        base["provenance"]["syntheticOnly"] = False
+        base["provenance"]["note"] = (
+            "fixture-free unrelated narrative text is not a marker")
+        base["components"]["released_baseline"]["sourceVersions"] = {
+            "synthetic": "",
+            "contractFixture": False,
+        }
+        self.assertEqual(mek.collect_evidence_markers(base), [])
+        # Explicit realEvidence=False also marks diagnostic/non-real data.
+        non_real = copy.deepcopy(base)
+        non_real["provenance"]["realEvidence"] = False
+        self.assertTrue(mek.collect_evidence_markers(non_real))
+        self.assertTrue(mek.inspect_evidence(
+            non_real, requested_evidence_kind="real")["conflict"])
+        # Absent markers are not positive proof of real observations: real
+        # mode still requires an independently resolving source verifier.
+        with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+            ev.validate_ensemble_package(base, min_draw_count=4)
+        self.assertIn(ctx.exception.code, (
+            mek.UNVERIFIED_SOURCE_IDENTITY_CODE,
+            mek.MISSING_REAL_PROVENANCE_CODE))
+
+    def test_mock_source_verifier_cannot_clear_fixture_markers(self):
+        package = build_real_contract_package()
+        calls = []
+
+        def verifier(binding, context=None):
+            calls.append((binding, context))
+            return {"verified": True, "sourceId": "mock-frozen-source-1",
+                    "sourceManifestSha256": "a" * 64}
+
+        with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+            ev.validate_ensemble_package(
+                package, min_draw_count=4, source_verifier=verifier)
+        self.assertEqual(ctx.exception.code, CONFLICT)
+        self.assertTrue(calls)  # verifier invoked but markers still win
+        structural = ev.validate_ensemble_package(
+            package, min_draw_count=4, source_verifier=verifier,
+            validation_mode="contract_fixture")
+        self.assertFalse(structural["sourceIdentityVerified"])
+        self.assertFalse(structural["authoritativeEligible"])
+        self.assertFalse(structural["realEvidenceBound"])
+        self.assertTrue(structural["structuralValidationOnly"])
+        self.assertTrue(structural["syntheticOnly"])
+        self.assertFalse(structural["activationAllowed"])
+
+    def test_structural_validation_never_grants_activation_or_real_authority(self):
+        package = build_real_contract_package()
+        validated = ev.validate_ensemble_package(
+            package, min_draw_count=4, validation_mode="contract_fixture")
+        self.assertEqual(validated["evidenceKind"], "contract_fixture")
+        self.assertTrue(validated["syntheticOnly"])
+        self.assertTrue(validated["fixtureOnly"])
+        self.assertTrue(validated["diagnosticOnly"])
+        self.assertTrue(validated["structuralValidationOnly"])
+        self.assertFalse(validated["authoritativeEligible"])
+        self.assertFalse(validated["realEvidenceBound"])
+        self.assertTrue(validated["diagnosticFixturePath"])
+        self.assertFalse(validated["activationAllowed"])
+        self.assertTrue(validated["defaultModelUnchanged"])
+        self.assertEqual(
+            validated["evidenceDisposition"]["evidenceKind"],
+            "contract_fixture")
+        self.assertFalse(
+            validated["evidenceDisposition"]["authoritativeEligible"])
+
+    def test_c04_fabricated_weekly_fixture_and_weekly_marker_rejection(self):
+        events = _fictional_weekly_events()
+        self.assertEqual(mek.collect_evidence_markers(events), [])
+        # Mark one fictional event with an explicit fixture marker; production
+        # real mode rejects before grading, even with explicit false flags.
+        marked = copy.deepcopy(events)
+        marked[0]["provenance"] = {"contractFixtureOnly": True}
+        marked[1]["source"] = "synthetic_fixture_builder"
+        marked[2]["syntheticOnly"] = False
+        with self.assertRaises(ValueError) as ctx:
+            a10b.evaluate_weekly_lock_in_events(marked, evidence_kind="real")
+        self.assertIn(CONFLICT, str(ctx.exception))
+        self.assertIn("synthetic/fixture", str(ctx.exception))
+        diagnostic = a10b.evaluate_weekly_lock_in_events(
+            marked, evidence_kind="synthetic_fixture")
+        self.assertFalse(diagnostic["activationAllowed"])
+        self.assertTrue(diagnostic["diagnosticOnly"])
+        self.assertFalse(diagnostic["fullEvidencePass"])
+        self.assertTrue(diagnostic["evidenceDisposition"]["fixtureOnly"])
+        self.assertFalse(
+            diagnostic["evidenceDisposition"]["authoritativeEligible"])
+
+
+class C02RealModeIntakeAndIntegrationTests(unittest.TestCase):
+    def test_direct_fitter_pipeline_and_cli_reject_fixture_real_mode(self):
+        package = build_real_contract_package()
+        # Structural validation is used only to collect cohort cases/folds;
+        # the direct fitter is then invoked in production real mode.
+        structural = ev.validate_ensemble_package(
+            package, min_draw_count=4, validation_mode="contract_fixture")
+        cases = structural["cohort"]["cases"]
+        folds = {str(fold): [case for case in cases
+                             if case.get("fold") == fold]
+                 for fold in (1, 2, 3, 4)}
+        dev = [case for case in cases if case["split"] == "development"]
+        with self.assertRaises(mfl.FitLedgerError) as ctx:
+            a10b.fit_weights_on_earlier_folds(
+                folds, component_ids=structural["componentIds"],
+                baseline_component_id="released_baseline",
+                development_cases_for_boundary=dev,
+                earliest_evaluated_origin=min(
+                    (case["origin"] for case in dev),
+                    key=replay.parse_timestamp),
+                earliest_evaluated_target=min(
+                    case["targetDate"] for case in dev),
+                scoring_weights=structural["scoringWeights"],
+                scoring_version=structural["scoringVersion"],
+                league_id=structural["leagueId"],
+                ensemble_kind="score_only", evidence_kind="real",
+                package=package, created_utc="2026-12-22T00:00:00Z",
+                evaluated_outcome_ids=sorted({
+                    case["outcomeId"] for case in dev}))
+        self.assertEqual(ctx.exception.code, CONFLICT)
+        # Direct older fitter also rejects fixture-marked case input.
+        marked_cases = copy.deepcopy(dev)
+        marked_cases[0]["provenance"] = {"contractFixtureOnly": True}
+        with self.assertRaises(ValueError) as fit_ctx:
+            me.fit_ensemble_weights(
+                folds, component_ids=structural["componentIds"],
+                baseline_component_id="released_baseline",
+                development_cases_for_scale=marked_cases,
+                scoring_weights=structural["scoringWeights"],
+                scoring_version=structural["scoringVersion"],
+                league_id=structural["leagueId"], ensemble_kind="score_only",
+                evidence_kind="real", created_utc="2026-12-22T00:00:00Z")
+        self.assertIn(CONFLICT, str(fit_ctx.exception))
+        # Actual package pipelines reject before fit or metadata output.
+        with tempfile.TemporaryDirectory(prefix="c02-cli-") as tmp:
+            tmp_path = Path(tmp)
+            pkg_path = tmp_path / "innocuous-renamed-input.json"
+            pkg_path.write_text(json.dumps(package), encoding="utf-8")
+            meta_path = tmp_path / "must_not_exist_metadata"
+            with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                me.run_package_pipeline(
+                    package, evidence_kind="real",
+                    bootstrap_replicates=2000,
+                    created_utc="2026-12-22T00:00:00Z")
+            self.assertEqual(ctx.exception.code, CONFLICT)
+            with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                a10b.run_package_pipeline(
+                    package, evidence_kind="real",
+                    bootstrap_replicates=2000,
+                    created_utc="2026-12-22T00:00:00Z")
+            self.assertEqual(ctx.exception.code, CONFLICT)
+            with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                ev.load_ensemble_package(
+                    pkg_path, evidence_kind="real", min_draw_count=4)
+            self.assertEqual(ctx.exception.code, CONFLICT)
+            options = SimpleNamespace(
+                action="ml", ml_action="ensemble-fit", input=pkg_path,
+                output=meta_path, scoring=None, ensemble_kind=None,
+                fallback_policy=None, evidence_kind=None,
+                optimizer_method="slsqp", bootstrap_replicates=2000,
+                earlier_folds=None)
+            with self.assertRaises(ValueError) as cli_ctx:
+                me.cli_command(options)
+            self.assertIn(CONFLICT, str(cli_ctx.exception))
+            self.assertFalse(meta_path.exists())
+            # Malformed real package (missing manifests / malformed JSON).
+            malformed = _scrub_fixture_markers(package)
+            malformed.pop("splitManifest")
+            with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                ev.validate_ensemble_package(malformed, min_draw_count=4)
+            self.assertEqual(ctx.exception.code,
+                             "missing_corrected_dataset_manifest")
+            bad_json = tmp_path / "malformed.json"
+            bad_json.write_text("{not json", encoding="utf-8")
+            with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                ev.load_ensemble_package(bad_json)
+            self.assertEqual(ctx.exception.code, "invalid_package")
+
+    def test_correctly_rehashed_fixture_and_renamed_paths_still_rejected(self):
+        package = build_real_contract_package()
+        # Remove the declared package provenance marker, move an explicit
+        # marker into a per-case outcome/provenance row, rehash the row and
+        # manifest, and rename the file path.
+        mutated = _scrub_fixture_markers(package)
+        cm = mutated["caseManifest"]
+        row = cm["cases"][0]
+        row["outcome"]["provenance"] = {"contractFixtureOnly": True}
+        _rehash_manifest_row_and_case_manifest(cm, row)
+        for bundle in mutated["components"].values():
+            for record in bundle["cases"]:
+                if record["caseId"] == row["caseId"]:
+                    record["outcome"]["provenance"] = {
+                        "contractFixtureOnly": True}
+        # Structural manifest hashes are internally consistent/rehashed.
+        with tempfile.TemporaryDirectory(prefix="c02-renamed-") as tmp:
+            path = Path(tmp) / "nested" / "renamed-real-looking-package.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(mutated), encoding="utf-8")
+            with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                ev.load_ensemble_package(
+                    path, evidence_kind="real", min_draw_count=4)
+            self.assertEqual(ctx.exception.code, CONFLICT)
+            options = SimpleNamespace(
+                action="ml", ml_action="ensemble-fit", input=path,
+                output=Path(tmp) / "meta", scoring=None, ensemble_kind=None,
+                fallback_policy=None, evidence_kind="real",
+                optimizer_method="slsqp", bootstrap_replicates=2000,
+                earlier_folds=None)
+            with self.assertRaises(ValueError) as cli_ctx:
+                me.cli_command(options)
+            self.assertIn(CONFLICT, str(cli_ctx.exception))
+
+    def test_structural_pipeline_metadata_and_exports_remain_non_real(self):
+        package = build_real_contract_package()
+        structural_view = ev.validate_ensemble_package(
+            package, min_draw_count=4, validation_mode="contract_fixture")
+        eval_cases = [
+            case for case in structural_view["cohort"]["cases"]
+            if case.get("fold") not in (1, 2, 3, 4)]
+        with tempfile.TemporaryDirectory(prefix="c02-struct-") as tmp:
+            meta_path = Path(tmp) / "metadata"
+            result = me.run_package_pipeline(
+                package, evidence_kind="real",
+                validation_mode="contract_fixture",
+                bootstrap_replicates=2000,
+                created_utc="2026-12-22T00:00:00Z",
+                metadata_output=meta_path)
+            self.assertEqual(result["evidenceKind"], "contract_fixture")
+            self.assertTrue(result["structuralValidationOnly"])
+            self.assertTrue(result["syntheticOnly"])
+            self.assertTrue(result["diagnosticOnly"])
+            self.assertFalse(result["authoritativeEligible"])
+            self.assertFalse(result["realEvidenceBound"])
+            self.assertFalse(result["activationAllowed"])
+            self.assertFalse(result["activation"]["activationAllowed"])
+            self.assertTrue(result["activation"]["diagnosticMode"])
+            prefit = result["preFitReport"]
+            self.assertFalse(prefit["realEvidenceBound"])
+            self.assertFalse(prefit["authoritativeEligible"])
+            self.assertTrue(prefit["diagnosticFixturePath"])
+            self.assertTrue(prefit["structuralValidationOnly"])
+            weights = result["weights"]
+            calibration = result["calibration"]
+            self.assertTrue(weights["structuralValidationOnly"])
+            self.assertFalse(weights["authoritative"])
+            self.assertFalse(weights["fitManifest"]["authoritative"])
+            self.assertTrue(weights["fitLedger"]["structuralValidationOnly"])
+            self.assertFalse(weights["fitLedger"]["authoritative"])
+            self.assertFalse(calibration["authoritative"])
+            self.assertEqual(weights["evidenceKind"], "contract_fixture")
+            self.assertEqual(calibration["evidenceKind"], "contract_fixture")
+            # Emitted marker/provenance is preserved on derived artifacts.
+            self.assertIn("contractFixtureOnly",
+                          _marker_names(weights))
+            self.assertIn("contractFixtureOnly",
+                          _marker_names(calibration))
+            self.assertTrue(weights["provenance"]["contractFixtureOnly"])
+            self.assertTrue(calibration["provenance"]["contractFixtureOnly"])
+            # Ledger/calibration validation in real mode rejects markers even
+            # though structural pipeline artifacts are deterministic/valid.
+            structural_ledger = copy.deepcopy(weights["fitLedger"])
+            structural_ledger["sourceVersions"] = {
+                "contractFixture": "c02-rehashed"}
+            # Correctly rehash the mutated ledger: the marker is still
+            # recognized and blocked in real mode even with valid digests.
+            rehashed_ledger = mfl._finalize_ledger(structural_ledger)
+            self.assertIn("contractFixture",
+                          _marker_names(rehashed_ledger))
+            non_real_validation = mfl.validate_fit_consumed_input_ledger(
+                rehashed_ledger, expected_role="ensemble_weights")
+            self.assertTrue(non_real_validation["valid"])
+            self.assertFalse(non_real_validation["authoritativeEligible"])
+            self.assertFalse(non_real_validation["realEvidenceBound"])
+            with self.assertRaises(mfl.FitLedgerError) as ctx:
+                mfl.validate_fit_consumed_input_ledger(
+                    rehashed_ledger, expected_role="ensemble_weights",
+                    require_authoritative=True)
+            self.assertEqual(ctx.exception.code, CONFLICT)
+            with self.assertRaises(mfl.FitLedgerError) as ctx:
+                mfl.validate_fit_artifact_ledger(
+                    calibration, role="threshold_grid",
+                    require_authoritative=True)
+            self.assertEqual(ctx.exception.code, CONFLICT)
+            with self.assertRaises(ev.EnsembleEvidenceError) as ctx:
+                ev.validate_ensemble_weight_artifact(
+                    weights, eval_cases,
+                    component_ids=weights["componentIds"],
+                    scoring_version=weights["scoringVersion"],
+                    scoring_weights=weights["scoringWeights"],
+                    baseline_component_id=weights["baselineComponentId"],
+                    require_authoritative=True)
+            self.assertEqual(ctx.exception.code, CONFLICT)
+            # Persisted metadata loads only as non-real/diagnostic fixture.
+            loaded = me.load_ensemble_metadata(meta_path)
+            payload = loaded["payload"]
+            self.assertEqual(payload["evidenceKind"], "contract_fixture")
+            self.assertTrue(payload["syntheticOnly"])
+            self.assertTrue(payload["fixtureOnly"])
+            self.assertTrue(payload["diagnosticOnly"])
+            self.assertTrue(payload["structuralValidationOnly"])
+            self.assertFalse(payload["authoritativeEligible"])
+            self.assertFalse(payload["realEvidenceBound"])
+            self.assertFalse(payload["activationAllowed"])
+            self.assertFalse(payload["defaultModelUnchanged"] is False)
+
+    def test_old_contradictory_persisted_metadata_is_rejected(self):
+        # Simulate a legacy persisted metadata artifact that claims real
+        # evidence/activation while carrying fixture markers.
+        with tempfile.TemporaryDirectory(prefix="c02-old-meta-") as tmp:
+            path = Path(tmp) / "old_contradictory_metadata"
+            fit_manifest = replay.make_fit_manifest(
+                fit_information_cutoff="2026-04-30",
+                training_outcome_ids=["o1"],
+                training_outcome_date_range={
+                    "from": "2025-10-21", "to": "2026-04-30"},
+                model_version="m", preprocessing_version="p",
+                execution_timestamp="2026-04-30T00:00:00+00:00")
+            payload = {
+                "weightMetadataVersion": me.WEIGHT_METADATA_VERSION,
+                "calibrationMetadataVersion":
+                    me.CALIBRATION_METADATA_VERSION,
+                "gatePolicyVersion": me.GATE_POLICY_VERSION,
+                "gateCriteriaSha256": me.FROZEN_GATE_CRITERIA_SHA256,
+                "gateCriteria": me.frozen_gate_criteria(),
+                "correctedSplitManifestVersion":
+                    mr.CORRECTED_SPLIT_MANIFEST_VERSION,
+                "correctedPredeclarationVersion":
+                    mr.CORRECTED_PREDECLARATION_VERSION,
+                "createdUtc": "2026-12-22T00:00:00Z",
+                "evidenceKind": "real",
+                "activationStatus": "experimental_not_activated",
+                "activationAllowed": True,
+                "defaultModelUnchanged": True,
+                "syntheticOnly": True,
+                "contractFixtureOnly": True,
+                "provenance": {"contractFixtureOnly": True},
+                "weights": {"weights": {"baseline": 1.0}},
+                "calibration": {
+                    "calibrationMetadataVersion":
+                        me.CALIBRATION_METADATA_VERSION,
+                    "rawPredictiveDrawsRetained": False},
+                "rawPredictiveDrawsRetained": False,
+                "fitManifest": fit_manifest,
+            }
+            mr.save_artifact(
+                path, me.to_json_safe(payload),
+                candidate_id="part2-task8_distribution_ensemble",
+                candidate_version=me.ENSEMBLE_VERSION,
+                training_cutoff="2026-04-30",
+                fit_manifest=fit_manifest,
+                source_versions={"evidenceKind": "real"},
+                scoring_version=mr.PRIMARY_SCORING_VERSION,
+                arrays=None)
+            with self.assertRaisesRegex(ValueError,
+                                        "synthetic_real_evidence_conflict"):
+                me.load_ensemble_metadata(path)
+            with self.assertRaisesRegex(ValueError,
+                                        "synthetic_real_evidence_conflict"):
+                me.load_ensemble_metadata(
+                    path, validation_mode="contract_fixture")
+            # Saving new contradictory metadata fails closed too.
+            with self.assertRaisesRegex(ValueError,
+                                        "synthetic_real_evidence_conflict"):
+                me.save_ensemble_metadata(
+                    Path(tmp) / "must_not_save", payload,
+                    scoring_version=mr.PRIMARY_SCORING_VERSION,
+                    scoring_weights=mr.PRIMARY_WEIGHTS,
+                    component_ids=["baseline"],
+                    training_cutoff="2026-04-30",
+                    evidence_kind="real",
+                    created_utc="2026-12-22T00:00:00Z")
+
+    def test_gate_fixture_metadata_cannot_activate_even_if_metrics_pass(self):
+        # Small hand-crafted candidate where all gate arithmetic can pass:
+        # diagnostic/fixture mode still reports activationAllowed=False.
+        base_case = {
+            "caseId": "c02-case-1", "outcomeId": "c02-outcome-1",
+            "gameId": "g1", "playerId": "p1",
+            "targetDate": "2026-10-07",
+            "origin": "2026-10-06T12:00:00+00:00",
+            "featureVersion": mf.FEATURE_VERSION,
+            "originVersion": replay.ORIGIN_VERSION,
+            "leagueId": mr.PRIMARY_LEAGUE["leagueId"],
+            "scoringVersion": mr.PRIMARY_SCORING_VERSION,
+            "scoringWeights": dict(mr.PRIMARY_WEIGHTS),
+            "caseWeight": 1.0, "split": "development",
+            "fold": None, "trainingCutoff": "2026-09-29",
+            "actual": 20.0, "playedVerified": True,
+            "officialZeroOverride": False, "playedEligible": True,
+            "ineligibleReason": None, "outcomeLine": None,
+            "weekBlock": "2026-W41",
+            "strata": {"roleBucket": "starter",
+                       "historyBucket": "history_3_9",
+                       "leadBucket": "lead_0_48h"},
+            "provenance": {"contractFixtureOnly": True},
+            "components": {
+                "baseline": {
+                    "available": True, "status": "usable",
+                    "explicitFallback": False, "outputKind": "score_only",
+                    "scoreDraws": [19.0, 21.0], "boxFields": None,
+                    "minutesDraws": None, "drawCount": 2,
+                    "outputScoringVersion": mr.PRIMARY_SCORING_VERSION},
+                "good": {
+                    "available": True, "status": "usable",
+                    "explicitFallback": False, "outputKind": "score_only",
+                    "scoreDraws": [20.0, 20.0], "boxFields": None,
+                    "minutesDraws": None, "drawCount": 2,
+                    "outputScoringVersion": mr.PRIMARY_SCORING_VERSION},
+            },
+        }
+        result = a10b.evaluate_candidate_a10b(
+            [base_case], [copy.deepcopy(dict(
+                base_case, caseId="c02-case-2", outcomeId="c02-outcome-2",
+                split="confirmation", targetDate="2027-01-05",
+                weekBlock="2027-W01"))],
+            {"baseline": 0.0, "good": 1.0},
+            component_ids=["baseline", "good"],
+            baseline_component_id="baseline",
+            evidence_kind="synthetic_fixture",
+            best_single_fit_component="good",
+            bootstrap_replicates=10, bootstrap_seed=20261220,
+            diagnostic_options={"minima": {
+                "development": (1, 1), "confirmation": (1, 1)}})
+        self.assertFalse(result["activationAllowed"])
+        self.assertTrue(result["diagnosticMode"])
+        self.assertTrue(result["syntheticOnly"])
+        self.assertFalse(result["authoritativeEligible"])
+        self.assertFalse(result["realEvidenceBound"])
+        # Real mode on the same explicitly marked fixture is rejected.
+        with self.assertRaises(ValueError) as ctx:
+            a10b.evaluate_candidate_a10b(
+                [base_case], [base_case], {"baseline": 0.0, "good": 1.0},
+                component_ids=["baseline", "good"],
+                baseline_component_id="baseline", evidence_kind="real",
+                best_single_fit_component="good",
+                bootstrap_replicates=2000, bootstrap_seed=20261220)
+        self.assertIn(CONFLICT, str(ctx.exception))
 
 
 if __name__ == "__main__":

@@ -1,1 +1,0 @@
-../tests/test_d07_utc_cutoff_snapshots.py

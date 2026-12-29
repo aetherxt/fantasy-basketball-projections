@@ -1,1 +1,0 @@
-../tests/test_stage2_live_capture.py

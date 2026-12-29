@@ -1,1 +1,0 @@
-../tests/test_d17_strict_artifact_checks.py
