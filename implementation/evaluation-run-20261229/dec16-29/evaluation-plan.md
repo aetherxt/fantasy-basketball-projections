@@ -126,17 +126,23 @@ Predeclared cohorts:
 
 - **Rookie:** no prior completed NBA game in the origin-known history.
 - **Thin history:** 1-7 prior completed NBA games at the origin.
-- **Established recent role change:** at least 8 prior completed games and,
-  in the most recently completed game before the origin, either a start after
-  a low prior start rate or a minutes jump of at least 8 minutes above the
-  prior five-game mean with at least 24 minutes played. Both conditions use
-  only data visible at the origin.
-- **One-game spike:** a completed game with at least 24 minutes and at least
-  8 minutes above the player's prior five-game mean.
-- **Upward revision / false breakout:** the HMM-enabled median minutes
-  forecast for the next game exceeds the prior five-game mean by at least 3
-  minutes, and the next completed game fails to sustain the spike (minutes
-  below the prior five-game mean plus 4).
+- **Established recent role change:** at least 8 prior completed games in the
+  origin-known history, and the most recent detected role-change event is
+  one to five player-games before the target game. A role-change event is
+  either (a) a completed game with at least 24 minutes and at least 8 minutes
+  above the mean of the previous five completed games, or (b) a completed
+  game in which the player started while the prior eight-game start rate was
+  below 0.25. Detection uses only data visible at the origin. Cases are
+  grouped by forecast index 1-5 after the change.
+- **One-game spike:** the most recent completed game in the origin-known
+  history is a minutes-jump event (at least 24 minutes and at least 8 above
+  the player's previous five-game mean).
+- **Upward revision / false breakout:** for a one-game-spike case with a
+  valid HMM-enabled forecast, the HMM-enabled median minutes forecast for the
+  target game exceeds the prior five-game mean by at least 3 minutes. A
+  false breakout is a verified played target game whose minutes are below
+  the prior five-game mean plus 4. Non-played outcomes and missing finals are
+  reported separately, never counted as sustained or zero-filled.
 
 Report paired minutes MAE, fantasy-point CRPS, interval coverage/width, lag
 after a documented role change, upward-revision frequency and false-breakout
