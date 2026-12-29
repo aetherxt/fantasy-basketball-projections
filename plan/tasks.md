@@ -19,6 +19,10 @@
 - Audited the current HMM, the December results, and the local data available for replay. Shortlisted an HMM dispersion adjustment and a pooled online update for minutes and opportunities, with the current model and a recent-workload baseline as controls.
 - Delivered the research report and draft backtest specification. [Online role update research](../research-notes/online-role-updates.md) · [Draft backtest specification](../research-notes/online-role-updates.md#backtest-specification-for-task-2)
 
+### Cross-domain modeling literature review — complete
+
+Reviewed evidence from macroeconomics, retail, ecology, industrial process control, longitudinal studies, weather forecasting and forecast evaluation. The review documents how to test data vintages, missing observations, partial pooling, regime persistence, calibration and coherent simulations. [Cross-domain literature review](../research-notes/cross-domain-data-modeling.md)
+
 ## Active work
 
 ### Task 2. Backtest the shortlisted online updates against the current forecast — pending
