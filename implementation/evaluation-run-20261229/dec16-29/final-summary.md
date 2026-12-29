@@ -119,6 +119,18 @@ Common headline cases: **2,189**; distinct outcomes: **937**; ISO weeks: **3**.
 | recent | 3.209561 | 4.505231 | 0.4655 | 0.7597 | 7.2401 | 13.6031 | 0.115684 |
 | frozen_blend | 2.963490 | 4.241797 | 0.5002 | 0.8013 | 6.9653 | 13.2286 | 0.105691 |
 
+Strict-threshold Brier scores for the same common set (FPTS thresholds
+10.6, 16.5, 19.95 and 22.35):
+
+| Arm | Brier@10.6 | Brier@16.5 | Brier@19.95 | Brier@22.35 | Mean Brier |
+|---|---:|---:|---:|---:|---:|
+| released | 0.157161 | 0.120051 | 0.088855 | 0.058899 | 0.106241 |
+| direct | 0.156878 | 0.122254 | 0.087575 | 0.058265 | 0.106243 |
+| forest | 0.160353 | 0.122781 | 0.089715 | 0.059011 | 0.107965 |
+| composed | 0.152660 | 0.124099 | 0.089266 | 0.058757 | 0.106196 |
+| recent | 0.171777 | 0.132456 | 0.096930 | 0.061573 | 0.115684 |
+| frozen_blend | 0.154536 | 0.122083 | 0.088042 | 0.058104 | 0.105691 |
+
 Paired CRPS differences versus released (arm minus released; negative is better;
 ISO-week-block bootstrap, 2,000 replicates, seed `20261220`):
 
