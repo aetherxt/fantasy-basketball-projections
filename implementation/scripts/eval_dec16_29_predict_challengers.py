@@ -12,11 +12,18 @@ import gzip
 import hashlib
 import json
 import math
+import multiprocessing as mp
+import os
 import sys
 import time
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("MKL_NUM_THREADS", "1")
+os.environ.setdefault("NUMEXPR_NUM_THREADS", "1")
 
 import numpy as np
 
@@ -42,6 +49,8 @@ FREEZE = (
 )
 TRAIN_TARGET_END = "2026-12-15"
 DRAW_COUNT = 320
+_WORKER_COMPOSED = None
+_WORKER_CASES = None
 
 
 def sha256_file(path: Path) -> str:
@@ -174,6 +183,28 @@ def _score_draws_from_output(output) -> tuple[np.ndarray | None, str | None, str
     return array, None, status or None
 
 
+def _predict_composed_chunk(indices: list[int]) -> list[tuple]:
+    results = []
+    composed = _WORKER_COMPOSED
+    cases = _WORKER_CASES
+    for index in indices:
+        case = cases[index]
+        try:
+            output = composed.predict(
+                case, draw_count=DRAW_COUNT, seed=int(case.get("seed")),
+                scoring_weights=dict(mr.PRIMARY_WEIGHTS),
+            )
+        except Exception as error:
+            results.append((
+                index, None,
+                f"ERROR:{type(error).__name__}:{error}", None,
+            ))
+            continue
+        draws, reason, status = _score_draws_from_output(output)
+        results.append((index, draws, reason, status))
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -185,6 +216,10 @@ def main(argv: list[str] | None = None) -> int:
         "--output-dir",
         type=Path,
         default=ROOT / "data/eval/20261229/dec16-29/predictions",
+    )
+    parser.add_argument(
+        "--workers", type=int, default=12,
+        help="parallel workers for the composed predictor",
     )
     args = parser.parse_args(argv)
     started = time.perf_counter()
@@ -226,14 +261,14 @@ def main(argv: list[str] | None = None) -> int:
     status_counts = {arm: Counter() for arm in arms if arm != "released_comparator"}
     for index, case in enumerate(eligible_cases):
         seed = int(case.get("seed"))
-        for arm in ("direct", "forest", "composed", "recent"):
+        for arm in ("direct", "forest", "recent"):
             try:
                 if arm == "direct":
                     output = candidates[arm].predict(
                         case, draw_count=DRAW_COUNT, seed=seed,
                         scoring_weights=dict(mr.PRIMARY_WEIGHTS),
                     )
-                elif arm in ("forest", "composed"):
+                elif arm == "forest":
                     output = candidates[arm].predict(
                         case, draw_count=DRAW_COUNT, seed=seed,
                         scoring_weights=dict(mr.PRIMARY_WEIGHTS),
@@ -256,6 +291,45 @@ def main(argv: list[str] | None = None) -> int:
             arrays[f"{arm}_present"][index] = True
         if index and index % 250 == 0:
             print(f"[predict] {index}/{len(eligible_cases)}", flush=True)
+    global _WORKER_COMPOSED, _WORKER_CASES
+    _WORKER_COMPOSED = candidates["composed"]
+    _WORKER_CASES = eligible_cases
+    composed_indices = list(range(len(eligible_cases)))
+    if args.workers > 1 and len(composed_indices) > 1:
+        workers = min(int(args.workers), len(composed_indices))
+        target_chunks = max(workers, workers * 4)
+        chunk_size = max(1, math.ceil(len(composed_indices) / target_chunks))
+        chunks = [
+            composed_indices[start:start + chunk_size]
+            for start in range(0, len(composed_indices), chunk_size)
+        ]
+        context = mp.get_context("fork")
+        completed = 0
+        with context.Pool(processes=workers) as pool:
+            for result in pool.imap_unordered(_predict_composed_chunk, chunks):
+                for index, draws, reason, status in result:
+                    if status:
+                        status_counts["composed"][status] += 1
+                    if draws is None:
+                        missing_reasons["composed"][str(reason)] += 1
+                        continue
+                    arrays["composed_scoreDraws"][index] = draws
+                    arrays["composed_present"][index] = True
+                completed += len(result)
+                print(
+                    f"[predict] composed {completed}/{len(composed_indices)}",
+                    flush=True,
+                )
+    else:
+        for index, draws, reason, status in _predict_composed_chunk(
+                composed_indices):
+            if status:
+                status_counts["composed"][status] += 1
+            if draws is None:
+                missing_reasons["composed"][str(reason)] += 1
+                continue
+            arrays["composed_scoreDraws"][index] = draws
+            arrays["composed_present"][index] = True
     args.output_dir.mkdir(parents=True, exist_ok=True)
     npz_path = args.output_dir / "challengers.npz"
     np.savez_compressed(npz_path, **arrays)
@@ -288,6 +362,7 @@ def main(argv: list[str] | None = None) -> int:
             arm: dict(counter) for arm, counter in status_counts.items()
         },
         "scoreDrawCount": DRAW_COUNT,
+        "composedWorkers": int(args.workers),
         "elapsedSeconds": round(time.perf_counter() - started, 3),
     }
     summary_path = args.output_dir / "challenger-predictions-summary.json"
