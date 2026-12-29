@@ -174,6 +174,9 @@ def main() -> int:
                 "eval_dec16_29_final_fit.py",
                 "eval_dec16_29_component_fit.py",
                 "eval_dec16_29_build_composed.py",
+                "eval_dec16_29_predict_challengers.py",
+                "eval_dec16_29_predict_released.py",
+                "eval_dec16_29_grade.py",
                 "eval_dec16_29_freeze.py",
             )
         },

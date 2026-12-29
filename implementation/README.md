@@ -36,3 +36,4 @@ Historical records and checksummed artifact paths are retained in place so saved
 - [Evaluation plan and predeclared cohorts](evaluation-run-20261229/dec16-29/evaluation-plan.md)
 - [Frozen model/config manifest](evaluation-run-20261229/dec16-29/freeze.json)
 - Final fit scripts: [direct/forest](scripts/eval_dec16_29_final_fit.py), [component heads](scripts/eval_dec16_29_component_fit.py), [composed candidate](scripts/eval_dec16_29_build_composed.py), [freeze manifest](scripts/eval_dec16_29_freeze.py)
+- Evaluation scripts: [challenger predictions](scripts/eval_dec16_29_predict_challengers.py), [released role-HMM predictions](scripts/eval_dec16_29_predict_released.py), [grading/scorecard](scripts/eval_dec16_29_grade.py)
