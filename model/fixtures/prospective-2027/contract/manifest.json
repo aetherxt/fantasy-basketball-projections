@@ -1,0 +1,99 @@
+{
+  "candidateArtifacts": {
+    "recent_workload": {
+      "sha256": "dbad082549e7cc088c957bfbaded8f64bc60e27ff2bbdb5927426a60a2cd080f",
+      "version": "recent-workload-ref-1"
+    },
+    "released_baseline": {
+      "sha256": "f53c5457d2bed5e84f69d5e310ef30ac14c0ed80454b6eb00b3f2fbcc89bbad1",
+      "version": "quarter-role-closing-6"
+    }
+  },
+  "contractVersion": "prospective-2027-contract-1",
+  "cutoffPolicy": {
+    "consumedSourceCutoff": "not after the scheduled origin slot",
+    "fitCutoff": "strictly before the first origin",
+    "lateCorrections": "retain original forecasts"
+  },
+  "drawCount": 320,
+  "eligibility": {
+    "headlineMinimum": {
+      "distinctVerifiedPlayedOutcomes": 500,
+      "isoWeeks": 8
+    },
+    "season": "2027",
+    "seasonType": "regular"
+  },
+  "fitHashes": {
+    "recent_workload": {
+      "cutoffUtc": "2026-12-30T00:00:00Z",
+      "sha256": "2e224f38aac2c34100b31d36a3c539097d2979f177abfd7d2ecf9683bd71f255"
+    },
+    "released_baseline": {
+      "cutoffUtc": "2026-12-16T00:00:00Z",
+      "sha256": "9ddbcc431f18308d005a7afe053ab816bb8ad4912c8e77fb9dad4b431b9cdb86"
+    }
+  },
+  "labels": {
+    "example": true,
+    "finalLabelPackage": "separate"
+  },
+  "manifestVersion": "prospective-2027-manifest-1",
+  "originPolicy": {
+    "primarySlot": "H24",
+    "publicationToleranceMinutes": 30,
+    "requirePublicationBeforeTipoff": true,
+    "secondarySlots": [],
+    "slotOffsetHours": 24
+  },
+  "protocol": {
+    "id": "prospective-contract-example",
+    "name": "Contract example: normal pair, official zero, abstention",
+    "part": "example",
+    "status": "draft",
+    "version": 1
+  },
+  "representation": {
+    "drawCount": 320,
+    "drawIds": "0..319",
+    "fields": [
+      "minutes",
+      "fpts"
+    ],
+    "jointGroupIds": "optional",
+    "version": "aligned-draws-1"
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "seed": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "caseSeedPolicy": "deterministic per canonical case; identical aligned draw IDs across arms"
+  },
+  "sourceHashes": {
+    "example:catalog": "4256596b517eb77eb950f02bbb206e460dc322370fba71f38e60fa1ed7147571"
+  }
+}
