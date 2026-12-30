@@ -62,8 +62,9 @@ updates). Origin-known inputs only were used; no confirmation or final
 validation outcome entered a forecast or a fit.
 
 **Coverage.** The current HMM path produced 0 usable debut forecasts
-(1,616 unavailable cases overall; 85,537/87,153 usable), while the candidate
-arms produced 87,153/87,153 usable forecasts. On authoritative eligible cases
+(1,616 unavailable cases among the 87,153 scored-block cases; development was
+tuning-only and not predicted; 85,537/87,153 usable), while the candidate arms
+produced 87,153/87,153 usable forecasts. On authoritative eligible cases
 the usable rates are 76.02% for the HMM arms and 76.77% for the candidate arms
 (36,139 vs 36,495 of 47,538). The gap is concentrated in zero-history debuts;
 see the rookie section below.
@@ -360,8 +361,9 @@ this run is retrospective and non-authoritative.
   parameters. The transform now handles both forms; the diagnostic block was
   rerun and merged by case ID (zero failures). The initial summary is retained
   as [predictions-initial-summary.json](predictions-initial-summary.json) for
-  transparency; no model setting changed after the freeze. Candidate
-  predictions were unaffected.
+  transparency; no tuned setting changed after selection, and the freeze
+  manifest was refreshed for the corrected code hashes before scoring.
+  Candidate predictions were unaffected.
 - **Limitations:** all pre-2026-12-16 origins use legacy appearance/team
   revision bodies and lack verified original ingestion vintages, starter
   evidence and verified period evidence; archived injury reports are
