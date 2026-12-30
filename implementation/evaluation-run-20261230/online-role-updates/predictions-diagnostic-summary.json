@@ -1,0 +1,112 @@
+{
+  "armPresentCounts": {
+    "hmm_current": 7549,
+    "hmm_dispersion": 7549,
+    "hmm_role_off": 7549,
+    "online_update": 7584,
+    "pooled_fixed": 7584,
+    "recent_workload": 7584
+  },
+  "armStatusCounts": {
+    "hmm_current": {
+      "unavailable": 35,
+      "usable": 7549
+    },
+    "hmm_dispersion": {
+      "unavailable": 35,
+      "usable": 7549
+    },
+    "hmm_role_off": {
+      "unavailable": 35,
+      "usable": 7549
+    },
+    "online_update": {
+      "usable": 7584
+    },
+    "pooled_fixed": {
+      "usable": 7584
+    },
+    "recent_workload": {
+      "usable": 7584
+    }
+  },
+  "arms": [
+    "hmm_current",
+    "hmm_role_off",
+    "hmm_dispersion",
+    "recent_workload",
+    "pooled_fixed",
+    "online_update"
+  ],
+  "blocks": [
+    "diagnostic"
+  ],
+  "caseCount": 7584,
+  "caseSeedRule": "prepared case seed (ml_features.case_seed) shared by every arm",
+  "cases": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/cases/cases.jsonl.gz",
+  "casesSha256": "9017aaee489dff2e3253037599007059d79e1501b5428fe5e222e3381959f9d0",
+  "database": {
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261229/dec16-29/working/coverage.sqlite3",
+    "sha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d"
+  },
+  "drawCount": 320,
+  "elapsedSeconds": 520.173,
+  "failureCount": 0,
+  "failures": [],
+  "generatedAtUtc": "2026-12-30T04:24:22.244260+00:00",
+  "groupCount": 19,
+  "labels": {
+    "activationAllowed": false,
+    "authoritative": false,
+    "retrospective": true,
+    "testOutcomesUsedForPrediction": false
+  },
+  "output": {
+    "path": "data/eval/20261230/online-role-updates/predictions/predictions-diagnostic.npz",
+    "sha256": "7ae2a670ae4759e075bd2ac8fb1242679f945ea210ba40eb45480dfee8f2c55e"
+  },
+  "priorPools": {
+    "diagnostic": "2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9"
+  },
+  "runtimeBenchmark": {
+    "arms": {
+      "hmm_current": {
+        "caseCount": 7584,
+        "millisecondsPerCase": 53.434,
+        "totalSeconds": 405.244
+      },
+      "hmm_dispersion": {
+        "caseCount": 7584,
+        "millisecondsPerCase": 12.5371,
+        "totalSeconds": 95.082
+      },
+      "hmm_role_off": {
+        "caseCount": 7584,
+        "millisecondsPerCase": 52.8098,
+        "totalSeconds": 400.51
+      },
+      "online_update": {
+        "caseCount": 7584,
+        "millisecondsPerCase": 46.8059,
+        "totalSeconds": 354.976
+      },
+      "pooled_fixed": {
+        "caseCount": 7584,
+        "millisecondsPerCase": 49.5904,
+        "totalSeconds": 376.093
+      },
+      "recent_workload": {
+        "caseCount": 7584,
+        "millisecondsPerCase": 40.6553,
+        "totalSeconds": 308.33
+      }
+    },
+    "caseLoopSeconds": 34173318851.689,
+    "evidenceAndModelAttachSeconds": 323.597,
+    "groupCount": 19,
+    "note": "Per-case arm timings exclude origin evidence/model attach; parallel wall time is in elapsedSeconds."
+  },
+  "schemaVersion": "online-role-predictions-1",
+  "tuning": "/home/aether/Documents/fantasy/fantasy-projections/implementation/evaluation-run-20261230/online-role-updates/tuning.json",
+  "tuningSha256": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+}

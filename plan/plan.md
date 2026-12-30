@@ -42,9 +42,13 @@ Forecast how the players on my fantasy basketball roster will perform in upcomin
 
 **Two forecast APIs.** The roster API returns the selected Sleeper roster's projections and Lock-In comparisons. The player-lookup API resolves an NBA player by name or ID and returns that player's projections and historical stats under the selected league's scoring, including players outside the roster. Both read the same model and scoring revision. Lookup can show a player's league ownership when the snapshot contains it.
 
+## Planned model improvements and tests
+
+Start by verifying historical input timing and missing-data handling. Then compare the existing model with a minutes-calibration variant, pooled rookie and return priors, and updates that learn from each verified appearance. Evaluate role persistence, joint team minutes and adaptive ensembles in separate follow-up experiments. [Model experiment plan](model-experiments.md) · [Cross-domain literature review](../research-notes/cross-domain-data-modeling.md)
+
 ## Future roadmap after model selection
 
-Start dashboard work after the forecast model and serving contract are selected. Keep the December 16–29 comparison in the active task list. The dashboard can display the selected model’s forecasts while evidence for Lock-In decision evaluation accumulates. [Active tasks](tasks.md)
+Start dashboard work after the forecast model and serving contract are selected. The December 16–29 comparison and the Task 2 online-role backtest are complete; both were retrospective diagnostics and the serving model is unchanged. The dashboard can display the selected model’s forecasts while evidence for Lock-In decision evaluation accumulates. [Active tasks](tasks.md) · [Task 2 results](../implementation/evaluation-run-20261230/online-role-updates/final-summary.md)
 
 ### Hosted Sleeper dashboard
 

@@ -1,0 +1,324 @@
+{
+  "developmentCases": 11043,
+  "elapsedSeconds": 28.802,
+  "generatedAtUtc": "2026-12-30T02:44:53.977006+00:00",
+  "grids": {
+    "pooled": {
+      "conversionHalfLives": [
+        120,
+        300,
+        1000
+      ],
+      "conversionPriorAttempts": [
+        25,
+        50,
+        100
+      ],
+      "minutesHalfLives": [
+        7,
+        14,
+        21,
+        28,
+        45
+      ],
+      "minutesPriorGames": [
+        2,
+        4,
+        6,
+        8,
+        12,
+        16
+      ],
+      "rateHalfLives": [
+        14,
+        21,
+        28,
+        45,
+        60
+      ],
+      "ratePriorMinutes": [
+        60,
+        90,
+        120,
+        180,
+        240
+      ],
+      "returnExtraSigma": 2.5,
+      "returnHalfLifeMultiplier": 3.0,
+      "returnSigmaDecay": 0.6,
+      "rookiePoolMaxRows": 1200,
+      "rookiePoolMinimumRows": 200,
+      "rookiePoolRecencyHalfLifeDays": 45.0,
+      "rookiePriorGames": 10,
+      "sigmaS0": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "sigmaS1": [
+        5,
+        10,
+        15,
+        20,
+        25,
+        30
+      ]
+    },
+    "recent": {
+      "conversionHalfLives": [
+        120,
+        300,
+        1000
+      ],
+      "conversionPriorAttempts": [
+        10,
+        25,
+        50
+      ],
+      "longRunConversionPriorAttempts": 50.0,
+      "longRunHalfLifeDays": 365.0,
+      "longRunMinutesPriorGames": 4.0,
+      "longRunRatePriorMinutes": 120.0,
+      "minutesHalfLives": [
+        7,
+        14,
+        21,
+        28,
+        45
+      ],
+      "minutesPriorGames": [
+        1,
+        2,
+        4,
+        6,
+        8
+      ],
+      "rateHalfLives": [
+        7,
+        14,
+        28,
+        45
+      ],
+      "ratePriorMinutes": [
+        15,
+        30,
+        60,
+        120
+      ],
+      "sigmaS0": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "sigmaS1": [
+        5,
+        10,
+        15,
+        20,
+        25,
+        30
+      ]
+    }
+  },
+  "inputs": {
+    "cases": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/cases/cases.jsonl.gz",
+      "sha256": "9017aaee489dff2e3253037599007059d79e1501b5428fe5e222e3381959f9d0"
+    },
+    "database": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261229/dec16-29/working/coverage.sqlite3",
+      "sha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d"
+    },
+    "outcomes": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/cases/outcomes.jsonl.gz",
+      "sha256": "0aadce05137f3a51799340d0d578507d85fbe1b83987aeffa6e6615d296de5e4"
+    },
+    "priors": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/priors/development.pkl",
+      "sha256": "9861a133565913049daa1188ed1f54a647463442ced085da2792ebf7aa9c9f50"
+    },
+    "script": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/scripts/eval_online_20261230_tune.py",
+      "sha256": "31457115177acc9fac5478db9895277ee208d71797ed67daed4d9cb77f9f556c"
+    }
+  },
+  "labels": {
+    "confirmationOutcomesOpened": false,
+    "finalValidationOutcomesOpened": false,
+    "tunedOn": "development"
+  },
+  "objectives": {
+    "pooledConvNllGrid": [
+      [
+        24743.888603147174,
+        24720.41285157564,
+        24713.535307809732
+      ],
+      [
+        24745.55385067373,
+        24720.84485306656,
+        24712.473598578035
+      ],
+      [
+        24746.53861522327,
+        24721.211076754364,
+        24712.077072938602
+      ]
+    ],
+    "pooledConversion": {
+      "conversionHalfLifeDays": 1000,
+      "conversionPriorAttempts": 100,
+      "value": 24712.077072938602
+    },
+    "pooledMinutes": {
+      "hi": 4,
+      "mae": 5.11193642696007,
+      "minutesHalfLifeDays": 45,
+      "minutesPriorGames": 2,
+      "ni": 0,
+      "rmse": 6.5289577842097986,
+      "sigmaNll": 12084.352097783352,
+      "sigmaS0": 5,
+      "sigmaS1": 15
+    },
+    "pooledRateNllGrid": [
+      [
+        -17671.934332186174,
+        -17471.022045477454,
+        -17264.334286966463,
+        -16884.47697988541,
+        -16561.996996119662
+      ],
+      [
+        -17814.869607194138,
+        -17667.55630991473,
+        -17505.06262025206,
+        -17186.80642599094,
+        -16900.064580226768
+      ],
+      [
+        -17868.720813835334,
+        -17748.719306712977,
+        -17610.4313083173,
+        -17329.534713508998,
+        -17067.91791883688
+      ],
+      [
+        -17909.563819063434,
+        -17819.73321918397,
+        -17709.395002880618,
+        -17474.497628725207,
+        -17246.668710882812
+      ],
+      [
+        -17918.989492401142,
+        -17841.05961214045,
+        -17742.075088179055,
+        -17526.693985695205,
+        -17314.056331851523
+      ]
+    ],
+    "pooledRates": {
+      "rateHalfLifeDays": 60,
+      "ratePriorMinutes": 60,
+      "value": -17918.989492401142
+    },
+    "recentConvNllGrid": [
+      [
+        24830.984849741406,
+        24793.50505324079,
+        24773.44972585511
+      ],
+      [
+        24832.78215404709,
+        24794.95882482707,
+        24774.42513413489
+      ],
+      [
+        24833.97050859669,
+        24795.88044924556,
+        24775.036094046645
+      ]
+    ],
+    "recentConversion": {
+      "conversionHalfLifeDays": 120,
+      "conversionPriorAttempts": 50,
+      "value": 24773.44972585511
+    },
+    "recentMinutes": {
+      "hi": 1,
+      "mae": 4.943012176075918,
+      "minutesHalfLifeDays": 14,
+      "minutesPriorGames": 1,
+      "ni": 0,
+      "rmse": 6.402866792673001,
+      "sigmaNll": 12015.84654281556,
+      "sigmaS0": 5,
+      "sigmaS1": 10
+    },
+    "recentRateNllGrid": [
+      [
+        -17266.28932711209,
+        -17511.1485079636,
+        -17670.338583804656,
+        -17728.906591549094
+      ],
+      [
+        -17609.91591335235,
+        -17720.847763537633,
+        -17794.073165388952,
+        -17814.63294207384
+      ],
+      [
+        -17757.36636307957,
+        -17830.906064051418,
+        -17872.994186834436,
+        -17875.104988282365
+      ],
+      [
+        -17775.30376121569,
+        -17845.635725928,
+        -17885.767889815754,
+        -17888.909549794098
+      ]
+    ],
+    "recentRates": {
+      "rateHalfLifeDays": 45,
+      "ratePriorMinutes": 120,
+      "value": -17888.909549794098
+    }
+  },
+  "pooled": {
+    "conversionHalfLifeDays": 1000,
+    "conversionPriorAttempts": 100,
+    "minutesHalfLifeDays": 45,
+    "minutesPriorGames": 2,
+    "rateHalfLifeDays": 60,
+    "ratePriorMinutes": 60,
+    "returnExtraSigma": 2.5,
+    "returnHalfLifeMultiplier": 3.0,
+    "returnSigmaDecay": 0.6,
+    "sigmaS0": 5,
+    "sigmaS1": 15
+  },
+  "recent": {
+    "conversionHalfLifeDays": 120,
+    "conversionPriorAttempts": 50,
+    "longRunConversionPriorAttempts": 50.0,
+    "longRunHalfLifeDays": 365.0,
+    "longRunMinutesPriorGames": 4.0,
+    "longRunRatePriorMinutes": 120.0,
+    "minutesHalfLifeDays": 14,
+    "minutesPriorGames": 1,
+    "rateHalfLifeDays": 45,
+    "ratePriorMinutes": 120,
+    "sigmaS0": 5,
+    "sigmaS1": 10
+  },
+  "schemaVersion": "online-role-tuning-params-1",
+  "weightSum": 3681.0
+}

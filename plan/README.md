@@ -3,6 +3,7 @@
 - [Active tasks](tasks.md)
 - [Project workflow](workflow.md)
 - [Project plan](plan.md)
+- [Planned model improvements and tests](model-experiments.md)
 - [Local runbook](runbook.md)
 - [Directory and pipeline map](directory.md)
 - [Research and design notes](../research-notes/README.md)

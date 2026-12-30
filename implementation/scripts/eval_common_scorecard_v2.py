@@ -31,9 +31,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fantasy_projections import grading_evidence as ge
-from fantasy_projections import ml_features as mf
-from fantasy_projections import ml_replay as mr
+from model import grading_evidence as ge
+from model import ml_features as mf
+from model import ml_replay as mr
 
 try:
     from scipy.optimize import minimize

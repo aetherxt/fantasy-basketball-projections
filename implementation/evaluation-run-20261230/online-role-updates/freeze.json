@@ -1,0 +1,510 @@
+{
+  "arms": [
+    "hmm_current",
+    "hmm_role_off",
+    "hmm_dispersion",
+    "recent_workload",
+    "pooled_fixed",
+    "online_update"
+  ],
+  "blocks": [
+    {
+      "end": "2026-01-15",
+      "name": "development",
+      "priorFitOrigin": "2025-11-15T12:00:00+00:00",
+      "start": "2025-11-22"
+    },
+    {
+      "end": "2026-04-15",
+      "name": "confirmation",
+      "priorFitOrigin": "2026-01-09T12:00:00+00:00",
+      "start": "2026-01-16"
+    },
+    {
+      "end": "2026-12-15",
+      "name": "final_validation",
+      "priorFitOrigin": "2026-10-14T12:00:00+00:00",
+      "start": "2026-10-21"
+    },
+    {
+      "end": "2026-12-28",
+      "name": "diagnostic",
+      "priorFitOrigin": "2026-12-09T12:00:00+00:00",
+      "start": "2026-12-16"
+    }
+  ],
+  "candidateSettings": {
+    "dispersion": {
+      "factor": 1.5,
+      "selected": {
+        "factor": 1.5,
+        "fptsCoverage50": 0.44028145846659966,
+        "fptsCoverage80": 0.7281367083980634,
+        "fptsCrps": 3.1356393493914494,
+        "fptsMeanBrier": 0.11099968033931511,
+        "fptsWidth80": 12.560323951384447,
+        "minutesCoverage50": 0.4369003015626427,
+        "minutesCoverage80": 0.7145206981632101,
+        "minutesCrps": 3.6836777765297675,
+        "minutesWidth80": 13.6908152091139,
+        "objective": 6.819317125921217
+      },
+      "selectionRule": "lowest weighted (FPTS CRPS + minutes CRPS); tie-break lower weighted FPTS mean Brier"
+    },
+    "pooled": {
+      "conversionHalfLifeDays": 1000,
+      "conversionPriorAttempts": 100,
+      "minutesHalfLifeDays": 45,
+      "minutesPriorGames": 2,
+      "rateHalfLifeDays": 60,
+      "ratePriorMinutes": 60,
+      "returnExtraSigma": 2.5,
+      "returnHalfLifeMultiplier": 3.0,
+      "returnSigmaDecay": 0.6,
+      "sigmaS0": 5,
+      "sigmaS1": 15
+    },
+    "recent": {
+      "conversionHalfLifeDays": 120,
+      "conversionPriorAttempts": 50,
+      "longRunConversionPriorAttempts": 50.0,
+      "longRunHalfLifeDays": 365.0,
+      "longRunMinutesPriorGames": 4.0,
+      "longRunRatePriorMinutes": 120.0,
+      "minutesHalfLifeDays": 14,
+      "minutesPriorGames": 1,
+      "rateHalfLifeDays": 45,
+      "ratePriorMinutes": 120,
+      "sigmaS0": 5,
+      "sigmaS1": 10
+    }
+  },
+  "cohortModule": {
+    "bytes": 60760,
+    "exists": true,
+    "path": "model/online_cohorts.py",
+    "sha256": "88c157d403df261b28112d3d7797940cf8e6e2225c3f600613fae90bf7b75514"
+  },
+  "confirmationOutcomesOpened": false,
+  "createdAtUtc": "2026-12-30T04:35:14.181701+00:00",
+  "developmentOutcomesUsedForTuning": true,
+  "finalValidationOutcomesOpened": false,
+  "freezeId": "task2-online-role-20261230",
+  "inputs": {
+    "bios": {
+      "bytes": 60273,
+      "exists": true,
+      "path": "data/eval/20261230/online-role-updates/player-bios/bios.jsonl.gz",
+      "sha256": "56c935d457f1bfd27e27ce702f72fffc543d91dbec3826324b9cb86abe2c36ef"
+    },
+    "database": {
+      "bytes": 353742848,
+      "exists": true,
+      "path": "data/eval/20261229/dec16-29/working/coverage.sqlite3",
+      "sha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d"
+    },
+    "dataset": {
+      "cases.jsonl.gz": {
+        "bytes": 28177697,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/dataset/cases.jsonl.gz",
+        "sha256": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea"
+      },
+      "features.npz": {
+        "bytes": 62056743,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/dataset/features.npz",
+        "sha256": "4040798b2208e23aa8bd75cc25b140945c591c194df4e65229baafe3fc59443a"
+      },
+      "manifest.json": {
+        "bytes": 49696,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/dataset/manifest.json",
+        "sha256": "c879f8fcd4f8c5f84729e651ae8f9f98578d096bd172cd3fabed07a25a245e86"
+      },
+      "outcomes.jsonl.gz": {
+        "bytes": 4448899,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/dataset/outcomes.jsonl.gz",
+        "sha256": "1c732d133e2d1b1a3a18b6c3dd8d43d81e3604efe2ebca1f76036a389405d9e4"
+      }
+    },
+    "preparedCases": {
+      "cases.jsonl.gz": {
+        "bytes": 10152380,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/cases/cases.jsonl.gz",
+        "sha256": "9017aaee489dff2e3253037599007059d79e1501b5428fe5e222e3381959f9d0"
+      },
+      "episodes.jsonl.gz": {
+        "bytes": 834587,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/cases/episodes.jsonl.gz",
+        "sha256": "2b0e86888fcac7bbeb85ebe42ddebe3d3185a87dffcb670ebfbfe4839c766cc0"
+      },
+      "manifest.json": {
+        "bytes": 43685,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/cases/manifest.json",
+        "sha256": "8250903e2a1ae14e0ca193c9b3d827e54c4c9bad84b2b3862e57ca0ca6719dbb"
+      },
+      "outcomes.jsonl.gz": {
+        "bytes": 3949541,
+        "exists": true,
+        "path": "data/eval/20261230/online-role-updates/cases/outcomes.jsonl.gz",
+        "sha256": "0aadce05137f3a51799340d0d578507d85fbe1b83987aeffa6e6615d296de5e4"
+      }
+    }
+  },
+  "labels": {
+    "activationAllowed": false,
+    "authoritative": false,
+    "confirmationOutcomesOpened": false,
+    "finalValidationOutcomesOpened": false,
+    "retrospective": true
+  },
+  "module": {
+    "bytes": 45426,
+    "exists": true,
+    "path": "model/online_role_eval.py",
+    "sha256": "4d46c0a8d5e74ebb67c5a62cfe751d0a6ddda01c36a96125710d9930a285e46b"
+  },
+  "plan": {
+    "bytes": 20919,
+    "exists": true,
+    "path": "implementation/evaluation-run-20261230/online-role-updates/evaluation-plan.md",
+    "sha256": "f51f43de29dd15dcaa79660cb65d80dcd5ee485f88000f8a308aa0390889c751"
+  },
+  "priorPools": {
+    "bios": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/player-bios/bios.jsonl.gz",
+      "players": 675,
+      "sha256": "56c935d457f1bfd27e27ce702f72fffc543d91dbec3826324b9cb86abe2c36ef"
+    },
+    "blocks": {
+      "confirmation": {
+        "bytes": 3680304,
+        "cohortCount": 4,
+        "cutoffDay": "2026-01-09",
+        "historyPlayers": 522,
+        "paceEntries": 1112,
+        "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/priors/confirmation.pkl",
+        "pools": {
+          "0": {
+            "minutesMean": 9.62,
+            "minutesStd": 6.858,
+            "rows": 854,
+            "trainingPlayers": 87
+          },
+          "1": {
+            "minutesMean": 29.276,
+            "minutesStd": 8.451,
+            "rows": 989,
+            "trainingPlayers": 99
+          },
+          "2": {
+            "minutesMean": 24.055,
+            "minutesStd": 8.611,
+            "rows": 1200,
+            "trainingPlayers": 169
+          },
+          "3": {
+            "minutesMean": 20.204,
+            "minutesStd": 9.048,
+            "rows": 860,
+            "trainingPlayers": 86
+          },
+          "None": {
+            "minutesMean": 22.199,
+            "minutesStd": 10.522,
+            "rows": 1200,
+            "trainingPlayers": 476
+          }
+        },
+        "priorFitOrigin": "2026-01-09T12:00:00+00:00",
+        "priorThrough": "2026-01-09",
+        "rookiePool": {
+          "minutesMean": 12.858,
+          "minutesStd": 9.968,
+          "rows": 602,
+          "trainingPlayers": 70
+        },
+        "rookiePoolStatus": "available",
+        "sha256": "af39309d9020bd36fb04c32f8be51673b4958a069b235ec1a1664af43c161172",
+        "targetEnd": "2026-04-15",
+        "targetStart": "2026-01-16"
+      },
+      "development": {
+        "bytes": 2809569,
+        "cohortCount": 4,
+        "cutoffDay": "2025-11-15",
+        "historyPlayers": 483,
+        "paceEntries": 372,
+        "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/priors/development.pkl",
+        "pools": {
+          "0": {
+            "minutesMean": 14.244,
+            "minutesStd": 8.28,
+            "rows": 535,
+            "trainingPlayers": 56
+          },
+          "1": {
+            "minutesMean": 21.164,
+            "minutesStd": 8.798,
+            "rows": 1183,
+            "trainingPlayers": 122
+          },
+          "2": {
+            "minutesMean": 27.658,
+            "minutesStd": 7.207,
+            "rows": 595,
+            "trainingPlayers": 60
+          },
+          "3": {
+            "minutesMean": 30.085,
+            "minutesStd": 7.58,
+            "rows": 718,
+            "trainingPlayers": 73
+          },
+          "None": {
+            "minutesMean": 21.639,
+            "minutesStd": 10.693,
+            "rows": 1200,
+            "trainingPlayers": 441
+          }
+        },
+        "priorFitOrigin": "2025-11-15T12:00:00+00:00",
+        "priorThrough": "2025-11-15",
+        "rookiePool": {
+          "minutesMean": 14.784,
+          "minutesStd": 10.531,
+          "rows": 388,
+          "trainingPlayers": 59
+        },
+        "rookiePoolStatus": "available",
+        "sha256": "9861a133565913049daa1188ed1f54a647463442ced085da2792ebf7aa9c9f50",
+        "targetEnd": "2026-01-15",
+        "targetStart": "2025-11-22"
+      },
+      "diagnostic": {
+        "bytes": 5162733,
+        "cohortCount": 4,
+        "cutoffDay": "2026-12-09",
+        "historyPlayers": 673,
+        "paceEntries": 3144,
+        "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/priors/diagnostic.pkl",
+        "pools": {
+          "0": {
+            "minutesMean": 9.197,
+            "minutesStd": 7.225,
+            "rows": 963,
+            "trainingPlayers": 98
+          },
+          "1": {
+            "minutesMean": 22.413,
+            "minutesStd": 8.956,
+            "rows": 1200,
+            "trainingPlayers": 219
+          },
+          "2": {
+            "minutesMean": 19.039,
+            "minutesStd": 9.443,
+            "rows": 1120,
+            "trainingPlayers": 113
+          },
+          "3": {
+            "minutesMean": 28.395,
+            "minutesStd": 8.43,
+            "rows": 1200,
+            "trainingPlayers": 146
+          },
+          "None": {
+            "minutesMean": 22.172,
+            "minutesStd": 10.329,
+            "rows": 1200,
+            "trainingPlayers": 565
+          }
+        },
+        "priorFitOrigin": "2026-12-09T12:00:00+00:00",
+        "priorThrough": "2026-12-09",
+        "rookiePool": {
+          "minutesMean": 13.996,
+          "minutesStd": 10.713,
+          "rows": 1200,
+          "trainingPlayers": 159
+        },
+        "rookiePoolStatus": "available",
+        "sha256": "2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9",
+        "targetEnd": "2026-12-28",
+        "targetStart": "2026-12-16"
+      },
+      "final_validation": {
+        "bytes": 4371283,
+        "cohortCount": 4,
+        "cutoffDay": "2026-10-14",
+        "historyPlayers": 589,
+        "paceEntries": 2460,
+        "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/priors/final_validation.pkl",
+        "pools": {
+          "0": {
+            "minutesMean": 9.175,
+            "minutesStd": 7.165,
+            "rows": 820,
+            "trainingPlayers": 83
+          },
+          "1": {
+            "minutesMean": 22.741,
+            "minutesStd": 8.819,
+            "rows": 1200,
+            "trainingPlayers": 194
+          },
+          "2": {
+            "minutesMean": 19.202,
+            "minutesStd": 9.319,
+            "rows": 1008,
+            "trainingPlayers": 101
+          },
+          "3": {
+            "minutesMean": 28.362,
+            "minutesStd": 8.454,
+            "rows": 1200,
+            "trainingPlayers": 139
+          },
+          "None": {
+            "minutesMean": 22.271,
+            "minutesStd": 10.304,
+            "rows": 1200,
+            "trainingPlayers": 526
+          }
+        },
+        "priorFitOrigin": "2026-10-14T12:00:00+00:00",
+        "priorThrough": "2026-10-14",
+        "rookiePool": {
+          "minutesMean": 14.727,
+          "minutesStd": 12.044,
+          "rows": 845,
+          "trainingPlayers": 97
+        },
+        "rookiePoolStatus": "available",
+        "sha256": "a6e90ceecedaefe0f3c08492809b215dd17d184b3f0888a37c166d8d5cf68cf8",
+        "targetEnd": "2026-12-15",
+        "targetStart": "2026-10-21"
+      }
+    },
+    "database": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261229/dec16-29/working/coverage.sqlite3",
+      "sha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d"
+    },
+    "elapsedSeconds": 28.206,
+    "generatedAtUtc": "2026-12-29T19:20:13.128347+00:00",
+    "schemaVersion": "online-role-prior-pools-1"
+  },
+  "schemaVersion": "online-role-freeze-1",
+  "scripts": {
+    "eval_online_20261230_fetch_bios.py": {
+      "bytes": 41552,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_fetch_bios.py",
+      "sha256": "0c39de7f43d8582f7699cf4eb3fbdaca012eafb34b4eccfb2a3dc236d1049b2c"
+    },
+    "eval_online_20261230_freeze.py": {
+      "bytes": 7463,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_freeze.py",
+      "sha256": "246a58db0cfb99f8b07d916ba48469e90818d4c033d420a1e45084be0d55e3f4"
+    },
+    "eval_online_20261230_grade.py": {
+      "bytes": 192490,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_grade.py",
+      "sha256": "b964400c085356b9de0459a389e4c9807b6f5ce7e667a8eb3f870de7ad6d600a"
+    },
+    "eval_online_20261230_merge_predictions.py": {
+      "bytes": 5952,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_merge_predictions.py",
+      "sha256": "b78a1be8b10ea09b727a0afe08bd7c49106bbb4db3951635d58a01dbeb17bbba"
+    },
+    "eval_online_20261230_predict.py": {
+      "bytes": 21934,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_predict.py",
+      "sha256": "80c2559f8a8b66d03f1e66a080b33dfd3e594db3a7d1bea5c6560ed792d2ee49"
+    },
+    "eval_online_20261230_prepare_cases.py": {
+      "bytes": 78106,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_prepare_cases.py",
+      "sha256": "c19b4d639e42a1e357ab623be6a8d0859e23b1e5a94f9632068649de55f1dbf5"
+    },
+    "eval_online_20261230_priors.py": {
+      "bytes": 5810,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_priors.py",
+      "sha256": "4121229fbc48d5e9c519d49758c012f1857ae2126bd9417cdeb5a4a55386b9b1"
+    },
+    "eval_online_20261230_tune.py": {
+      "bytes": 27510,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_tune.py",
+      "sha256": "bebc928b3a3f668e52803faaba9a6135d615a6f5ec17393d560cd0ac9f5b5f7e"
+    },
+    "eval_online_20261230_tune_dispersion.py": {
+      "bytes": 11735,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_tune_dispersion.py",
+      "sha256": "ec717f813563a6c48fe371d36bae59949f760af578036d0bd6d30ef543b6adbe"
+    },
+    "eval_online_20261230_verify.py": {
+      "bytes": 16868,
+      "exists": true,
+      "path": "implementation/scripts/eval_online_20261230_verify.py",
+      "sha256": "0a163397117bc03fe874cce2f8bb4190f6f96104bb90d813c91ce48529af69fc"
+    }
+  },
+  "sharedSimulationConfig": {
+    "armConfig": {
+      "boxScoreCountStats": [],
+      "countStats": [
+        "oreb",
+        "dreb",
+        "ast",
+        "stl",
+        "blk",
+        "tov"
+      ],
+      "historicalWeight": 0.0,
+      "matchupEnabled": false
+    },
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "drawCount": 320,
+    "primaryLeague": "1411448359499075584",
+    "scoringVersion": "37f110a6426b573b",
+    "thresholds": [
+      10.6,
+      16.5,
+      19.95,
+      22.35
+    ]
+  },
+  "status": "frozen_before_confirmation_scoring",
+  "tuning": {
+    "bytes": 2343,
+    "exists": true,
+    "path": "implementation/evaluation-run-20261230/online-role-updates/tuning.json",
+    "sha256": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+  },
+  "tuningDispersion": {
+    "bytes": 7847,
+    "exists": true,
+    "path": "implementation/evaluation-run-20261230/online-role-updates/tuning-dispersion.json",
+    "sha256": "4b2f8476412a5bba5c51b709090961558648568eca9683173263f7e6084f2357"
+  },
+  "tuningParams": {
+    "bytes": 7240,
+    "exists": true,
+    "path": "implementation/evaluation-run-20261230/online-role-updates/tuning-params.json",
+    "sha256": "cfd78080017bc5d87a9b369ba886b2a1a99d480d6561bc87734bf2213132c5c9"
+  }
+}

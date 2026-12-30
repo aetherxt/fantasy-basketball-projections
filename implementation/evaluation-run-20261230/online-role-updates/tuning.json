@@ -1,0 +1,73 @@
+{
+  "createdAtUtc": "2026-12-30T02:59:48.242260+00:00",
+  "dispersion": {
+    "factor": 1.5,
+    "selected": {
+      "factor": 1.5,
+      "fptsCoverage50": 0.44028145846659966,
+      "fptsCoverage80": 0.7281367083980634,
+      "fptsCrps": 3.1356393493914494,
+      "fptsMeanBrier": 0.11099968033931511,
+      "fptsWidth80": 12.560323951384447,
+      "minutesCoverage50": 0.4369003015626427,
+      "minutesCoverage80": 0.7145206981632101,
+      "minutesCrps": 3.6836777765297675,
+      "minutesWidth80": 13.6908152091139,
+      "objective": 6.819317125921217
+    },
+    "selectionRule": "lowest weighted (FPTS CRPS + minutes CRPS); tie-break lower weighted FPTS mean Brier"
+  },
+  "labels": {
+    "confirmationOutcomesOpened": false,
+    "finalValidationOutcomesOpened": false,
+    "tunedOn": "development"
+  },
+  "pooled": {
+    "conversionHalfLifeDays": 1000,
+    "conversionPriorAttempts": 100,
+    "minutesHalfLifeDays": 45,
+    "minutesPriorGames": 2,
+    "rateHalfLifeDays": 60,
+    "ratePriorMinutes": 60,
+    "returnExtraSigma": 2.5,
+    "returnHalfLifeMultiplier": 3.0,
+    "returnSigmaDecay": 0.6,
+    "sigmaS0": 5,
+    "sigmaS1": 15
+  },
+  "recent": {
+    "conversionHalfLifeDays": 120,
+    "conversionPriorAttempts": 50,
+    "longRunConversionPriorAttempts": 50.0,
+    "longRunHalfLifeDays": 365.0,
+    "longRunMinutesPriorGames": 4.0,
+    "longRunRatePriorMinutes": 120.0,
+    "minutesHalfLifeDays": 14,
+    "minutesPriorGames": 1,
+    "rateHalfLifeDays": 45,
+    "ratePriorMinutes": 120,
+    "sigmaS0": 5,
+    "sigmaS1": 10
+  },
+  "schemaVersion": "online-role-tuning-1",
+  "sources": {
+    "dispersion": {
+      "bytes": 7847,
+      "exists": true,
+      "path": "implementation/evaluation-run-20261230/online-role-updates/tuning-dispersion.json",
+      "sha256": "4b2f8476412a5bba5c51b709090961558648568eca9683173263f7e6084f2357"
+    },
+    "params": {
+      "bytes": 7240,
+      "exists": true,
+      "path": "implementation/evaluation-run-20261230/online-role-updates/tuning-params.json",
+      "sha256": "cfd78080017bc5d87a9b369ba886b2a1a99d480d6561bc87734bf2213132c5c9"
+    },
+    "priors": {
+      "bytes": 6534,
+      "exists": true,
+      "path": "implementation/evaluation-run-20261230/online-role-updates/prior-pools.json",
+      "sha256": "d2dad44fcc7e9f4998332f9741413ae462c4867ad9ed0327b7c02e812049fccd"
+    }
+  }
+}

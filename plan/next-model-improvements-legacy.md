@@ -8,6 +8,27 @@ The December 27 diagnostic comparison used an uncalibrated reconstruction of the
 
 The December 29 evaluation refit through December 15 and scored eligible games from December 17–28. December 16 had no eligible post-freeze origin. Nine December 29 games were pending at the scoring cutoff. On 2,189 matched cases the frozen blend and composed model had the lowest diagnostic CRPS. The comparator used reconstructed inputs and the sample covered three ISO weeks, so the results support keeping `quarter-role-closing-6` as the serving model. The role HMM improved minutes median MAE from 5.195 to 5.075 and reduced nominal 80% interval coverage from 66.8% to 57.6%. The matched cohort had zero cases with no prior NBA appearances. [Frozen evaluation plan](../implementation/evaluation-run-20261229/dec16-29/evaluation-plan.md) · [Results](../implementation/evaluation-run-20261229/dec16-29/final-summary.md) · [Role HMM detail](../implementation/evaluation-run-20261229/dec16-29/role-hmm-detail.json)
 
+## Online role-update backtest (Task 2)
+
+The Task 2 retrospective backtest replayed six arms over two NBA seasons
+(confirmation 2026-01-16..2026-04-15 and final validation
+2026-10-21..2026-12-15, plus the previously inspected December 16–28
+diagnostic repeat): the current role HMM in a common uncalibrated
+configuration, its role-off ablation, a dispersion-only calibration transform,
+a calendar-time recent-workload reference, a fixed pooled prior and the same
+prior with online updates. Career starts were verified from archived NBA.com
+bio pages; injury-return episodes used publication-timed archived reports.
+No candidate met the predeclared advance criteria on both gate blocks.
+`online_update` beat the same fixed prior in every block and materially
+improved interval coverage, but did not beat the current HMM path on FPTS
+CRPS or minutes median error and exceeded the 25% role-expansion
+false-breakout limit. `hmm_dispersion` passed the confirmation calibration
+checks but failed final validation on CRPS and Brier deterioration. The
+current HMM path produced no usable debut forecasts, while candidate arms
+covered all debuts; the fixed rookie prior was over-dispersed relative to the
+recent-workload reference. The serving model remains `quarter-role-closing-6`.
+[Final summary](../implementation/evaluation-run-20261230/online-role-updates/final-summary.md) · [Frozen plan](../implementation/evaluation-run-20261230/online-role-updates/evaluation-plan.md) · [Scorecard](../implementation/evaluation-run-20261230/online-role-updates/scorecard/tables.md) · [Replay verification](../implementation/evaluation-run-20261230/online-role-updates/replay-verification.json)
+
 ## Evaluation protocol
 
 1. **Freeze the comparison.** Record the source/DB hashes, league, season, exact Sleeper scoring weights and bonuses, baseline and candidate versions, forecast horizons, scoring and outcome rules, fit cutoffs, case IDs, random seeds, thresholds and gates. Use `quarter-role-closing-6` through its ordinary production-equivalent path as the baseline. Start with the direct fantasy-score head, forest-weighted box model and composed model. Fit and test an ensemble after individual runs produce comparable distributions. Compare score-only forecasts and coherent box-draw models on league fantasy points. Use alternative weights and per-stat calibration only on arms with rescoreable box draws.

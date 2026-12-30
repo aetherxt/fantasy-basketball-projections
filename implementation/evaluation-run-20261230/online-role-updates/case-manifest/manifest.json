@@ -1,0 +1,1518 @@
+{
+  "absence": {
+    "diagnostics": {
+      "horizonConflicts": 0,
+      "linkedConflicts": 0,
+      "multiTeamPlayerSeasons": 92,
+      "playerSeasons": 1129,
+      "reportLoader": {
+        "ignoredNonFinalGames": 468,
+        "publishedAfterGameDateEnd": 17404,
+        "qualifyingGames": 1705,
+        "qualifyingPlayers": 612,
+        "qualifyingRows": 63465,
+        "rawRows": 81337
+      },
+      "reportPlayersWithoutSeasonTeam": 1789,
+      "reportRowsForNonPrimaryTeam": 3376,
+      "reportRowsForPlayedGames": 271,
+      "reportToAbsenceGames": {
+        "absenceGameRows": 63194,
+        "absencePlayers": 611,
+        "qualifyingRows": 63465,
+        "reportRowsForPlayedGames": 271
+      },
+      "unreportedDnpAdjacentToReportedRun": 1423,
+      "unreportedDnpTeamGames": 16192
+    },
+    "episodeStats": {
+      "censor:new_absence_run": 1033,
+      "censor:season_end": 206,
+      "censoredEpisodes": 1239,
+      "completeHorizonEpisodes": 1001,
+      "excludedAmbiguousReportGap": 334,
+      "excludedNewRunBeforeReturn": 334,
+      "excludedNoReturnWithinWindow": 114,
+      "excludedRuns": 736,
+      "excludedSeasonEnd": 288,
+      "includedRuns": 2240,
+      "runs": 2976
+    },
+    "episodesByBucketAndCensor": {
+      "absenceLengthBucket": {
+        "1": 1398,
+        "2-3": 684,
+        "4-7": 439,
+        "8+": 455
+      },
+      "censorReason": {
+        "new_absence_run": 1033,
+        "season_end": 206
+      },
+      "exclusionReason": {
+        "new_absence_run_before_return": 334,
+        "no_played_appearance_within_10_team_games": 114,
+        "season_end_before_return": 288
+      },
+      "horizonCount": {
+        "0": 2240,
+        "1": 1796,
+        "2": 1507,
+        "3": 1279,
+        "4": 1138,
+        "5": 1001
+      },
+      "included": {
+        "True": 2240
+      }
+    }
+  },
+  "anchors": {
+    "blockPriorFitDates": {
+      "confirmation": "2026-01-09",
+      "development": "2025-11-15",
+      "diagnostic": "2026-12-09",
+      "final_validation": "2026-10-14"
+    },
+    "blockStartFixedThroughDate": {
+      "confirmation": "2026-01-08",
+      "development": "2025-11-14",
+      "diagnostic": "2026-12-08",
+      "final_validation": "2026-10-13"
+    },
+    "casesAndDistinctOutcomes": {
+      "block_start": {
+        "cases": 38471,
+        "outcomes": 16076
+      },
+      "career_start": {
+        "cases": 1687,
+        "outcomes": 661
+      },
+      "injury_return": {
+        "cases": 41298,
+        "outcomes": 16523
+      },
+      "role_change": {
+        "cases": 34869,
+        "outcomes": 15322
+      }
+    }
+  },
+  "bio": {
+    "caseCounts": {
+      "bioAvailable": 116127,
+      "bioUnavailable": 198,
+      "fromYearFallback": 54,
+      "player1631131Cases": 198,
+      "trueRookie": 14688
+    },
+    "coverage": {
+      "failedPlayers": [
+        {
+          "error": "__NEXT_DATA__ JSON parsed but props.pageProps.player.info is missing or empty",
+          "errorKind": "no_player_info",
+          "playerId": "1631131"
+        }
+      ],
+      "fromYearFallback": 5,
+      "fromYearFallbackPlayerIds": [
+        "1642850",
+        "1643519",
+        "1643539",
+        "1643573",
+        "1643593"
+      ],
+      "manifestCounts": {
+        "dbUniquePlayers": 676,
+        "definitions": {
+          "failed": "all records other than ok",
+          "failedOther": "failed records that are not missing (HTTP/network/parse/internal)",
+          "missing": "failed records with errorKind in missing_player|no_player_info",
+          "ok": "page fetched and props.pageProps.player.info parsed"
+        },
+        "failed": 1,
+        "failedOther": 0,
+        "missing": 1,
+        "ok": 675,
+        "parseSuccessRate": 0.9985,
+        "selectedPlayers": 676,
+        "total": 676
+      },
+      "manifestNotes": [
+        "Post-hoc identity/career-start evidence for cohort labels only; must not be used as a forecast input.",
+        "teamId/teamAbbreviation are the current team shown on the profile page at fetch time (0/null = no current team, e.g. free agent), not historical team-at-date evidence.",
+        "firstSeasonYear is the first season found in the page's SEASONS list, which is not necessarily the draft year (draft-and-stash or undrafted players can differ).",
+        "Some 2026 draftees have an empty SEASONS list at fetch time, so firstSeasonYear/rookieSeasonYear are null; fromYear and draftYear are still recorded where available.",
+        "pageSha256 hashes the final HTTP response body (including an error/challenge page if one was served) and is null when no body was received.",
+        "Unknown player IDs redirect to /players, which returns HTTP 403; those are recorded as errorKind='missing_player' with the final URL.",
+        "Re-running produces a new timestamped snapshot; page content can change between runs."
+      ],
+      "records": 676,
+      "resolved": 675,
+      "unavailable": 1,
+      "unavailablePlayerIds": [
+        "1631131"
+      ]
+    },
+    "note": "NBA.com player bio evidence is post-hoc identity evidence used only for cohort labels; seasonExp is not used.",
+    "unavailablePlayer1631131Cases": 198
+  },
+  "caveats": [
+    "Role triggers use the tightened thresholds in the updated plan: minutes jumps require prior-5 mean floors (>=12 up, >=24 down) and +/-10 minute moves; opportunity jumps require prior-8 mean opportunity floors (>=6 up, >=8 down), relative rate thresholds (x1.50 up, x0.60 down) and the absolute +/-3 opportunity-count guard. Controls keep the original one-game-spike threshold (>=24 and >= prior-5 mean + 8).",
+    "Role triggers, prior appearance counts and role/block/career anchors use origin-known evidence histories only; roleTriggerDate, anchorEventDate and fixedThroughDate are all strictly before the origin (verified counts in leakageChecks).",
+    "Injury-return cohort membership is a post-hoc grading label (target game in h0..h5). The absence anchor event is gated on origin-known absence state, so h0 cases whose origin precedes the absence run fall back to career_start/block_start instead of using post-origin absence information.",
+    "Archived injury reports are non-strict evidence: all editions were observed 2026-12-29; only original publication times are used and a report qualifies when published_at < game_date + 1 day UTC.",
+    "Absence runs are built on one primary team per (player, season), chosen by most final appearance rows; multi-team player-seasons (92 in the dataset) and report rows for a non-primary team are counted in absence.diagnostics and may be missed or mis-calendared.",
+    "Runs require a report-confirmed Out/Doubtful row for every missed game; unreported DNPs break runs and are counted separately as report gaps. Report rows for games the player ultimately played are counted separately (upgraded/played).",
+    "starter booleans are absent from archived origins before 2026-12-16; starter_change triggers therefore appear only where the origin-known played history carries boolean starters, and starterEvidenceAvailable is exported per case.",
+    "NBA.com bios are post-hoc identity evidence (fetched 2026-12-30); firstSeasonYear comes from the profile's SEASONS list with a fromYear fallback for five empty-SEASONS 2026 draftees; player 1631131 has no player.info (G League redirect) and is bioAvailable=false/trueRookie=false, reported separately; seasonExp is not used.",
+    "sustainedOpeningStart uses final outcomes (analysis-only) and is null for non-true-rookies and true rookies with fewer than three career played rows in the dataset window.",
+    "Control flags (oneGameSpike, overtimeTrigger, hotShootingTrigger, teammateAbsenceOpening) use the most recent completed played game in the origin-known history; role fields use the latest role trigger event. trailingMinutesMean/trailingOpportunityMean are role-trigger baselines (null unless roleChange); control* baselines are relative to the control trigger.",
+    "Outcomes are copied byte-for-byte from the dataset for target dates 2025-10-21..2026-12-28; 103 outcomes outside the scored blocks are retained for follow-up/persistence.",
+    "EvidenceIndex is built once per DB connection and evidence is called once per distinct origin with strict policy, appearances only, calibration_mode='none' and primary fallback weights; the index cache is cleared between origins."
+  ],
+  "cohortOverlaps": {
+    "debut&injuryReturn": {
+      "cases": 177,
+      "outcomes": 82
+    },
+    "earlyRookie&debut": {
+      "cases": 1131,
+      "outcomes": 503
+    },
+    "earlyRookie&hotShootingTrigger": {
+      "cases": 34,
+      "outcomes": 32
+    },
+    "earlyRookie&injuryReturn": {
+      "cases": 973,
+      "outcomes": 361
+    },
+    "earlyRookie&overtimeTrigger": {
+      "cases": 41,
+      "outcomes": 36
+    },
+    "earlyRookie&teammateAbsenceOpening": {
+      "cases": 491,
+      "outcomes": 294
+    },
+    "hotShootingTrigger&teammateAbsenceOpening": {
+      "cases": 1534,
+      "outcomes": 1201
+    },
+    "injuryReturn&hotShootingTrigger": {
+      "cases": 2467,
+      "outcomes": 1691
+    },
+    "injuryReturn&oneGameSpike": {
+      "cases": 1210,
+      "outcomes": 918
+    },
+    "injuryReturn&overtimeTrigger": {
+      "cases": 973,
+      "outcomes": 759
+    },
+    "injuryReturn&roleChange": {
+      "cases": 9069,
+      "outcomes": 3587
+    },
+    "injuryReturn&teammateAbsenceOpening": {
+      "cases": 2800,
+      "outcomes": 1617
+    },
+    "oneGameSpike&hotShootingTrigger": {
+      "cases": 1516,
+      "outcomes": 1255
+    },
+    "oneGameSpike&overtimeTrigger": {
+      "cases": 775,
+      "outcomes": 721
+    },
+    "oneGameSpike&teammateAbsenceOpening": {
+      "cases": 1595,
+      "outcomes": 1256
+    },
+    "overtimeTrigger&hotShootingTrigger": {
+      "cases": 532,
+      "outcomes": 464
+    },
+    "overtimeTrigger&teammateAbsenceOpening": {
+      "cases": 388,
+      "outcomes": 335
+    },
+    "roleChange&hotShootingTrigger": {
+      "cases": 4890,
+      "outcomes": 3650
+    },
+    "roleChange&oneGameSpike": {
+      "cases": 4947,
+      "outcomes": 3912
+    },
+    "roleChange&overtimeTrigger": {
+      "cases": 1851,
+      "outcomes": 1610
+    },
+    "roleChange&teammateAbsenceOpening": {
+      "cases": 5887,
+      "outcomes": 3737
+    },
+    "trueRookie&debut": {
+      "cases": 1131,
+      "outcomes": 503
+    },
+    "trueRookie&earlyRookie": {
+      "cases": 3384,
+      "outcomes": 1246
+    },
+    "trueRookie&hotShootingTrigger": {
+      "cases": 705,
+      "outcomes": 530
+    },
+    "trueRookie&injuryReturn": {
+      "cases": 3444,
+      "outcomes": 1148
+    },
+    "trueRookie&oneGameSpike": {
+      "cases": 768,
+      "outcomes": 603
+    },
+    "trueRookie&overtimeTrigger": {
+      "cases": 462,
+      "outcomes": 370
+    },
+    "trueRookie&roleChange": {
+      "cases": 3632,
+      "outcomes": 1554
+    },
+    "trueRookie&teammateAbsenceOpening": {
+      "cases": 1940,
+      "outcomes": 1131
+    }
+  },
+  "cohorts": {
+    "casesAndDistinctOutcomes": {
+      "absenceLengthBucket:1": {
+        "cases": 16062,
+        "outcomes": 5354
+      },
+      "absenceLengthBucket:2-3": {
+        "cases": 7026,
+        "outcomes": 2342
+      },
+      "absenceLengthBucket:4-7": {
+        "cases": 4200,
+        "outcomes": 1400
+      },
+      "absenceLengthBucket:8+": {
+        "cases": 4527,
+        "outcomes": 1509
+      },
+      "all": {
+        "cases": 116325,
+        "outcomes": 38775
+      },
+      "anchorKind:block_start": {
+        "cases": 38471,
+        "outcomes": 16076
+      },
+      "anchorKind:career_start": {
+        "cases": 1687,
+        "outcomes": 661
+      },
+      "anchorKind:injury_return": {
+        "cases": 41298,
+        "outcomes": 16523
+      },
+      "anchorKind:role_change": {
+        "cases": 34869,
+        "outcomes": 15322
+      },
+      "bioAvailable": {
+        "cases": 116127,
+        "outcomes": 38709
+      },
+      "block:confirmation": {
+        "cases": 48738,
+        "outcomes": 16246
+      },
+      "block:development": {
+        "cases": 29172,
+        "outcomes": 9724
+      },
+      "block:diagnostic": {
+        "cases": 7584,
+        "outcomes": 2528
+      },
+      "block:final_validation": {
+        "cases": 30831,
+        "outcomes": 10277
+      },
+      "debut": {
+        "cases": 1131,
+        "outcomes": 503
+      },
+      "earlyBucket:0": {
+        "cases": 1131,
+        "outcomes": 503
+      },
+      "earlyBucket:1": {
+        "cases": 488,
+        "outcomes": 335
+      },
+      "earlyBucket:2": {
+        "cases": 437,
+        "outcomes": 296
+      },
+      "earlyBucket:3": {
+        "cases": 510,
+        "outcomes": 341
+      },
+      "earlyBucket:4": {
+        "cases": 424,
+        "outcomes": 309
+      },
+      "earlyBucket:5": {
+        "cases": 394,
+        "outcomes": 276
+      },
+      "earlyRookie": {
+        "cases": 3384,
+        "outcomes": 1246
+      },
+      "hotShootingTrigger": {
+        "cases": 11296,
+        "outcomes": 7988
+      },
+      "injuryReturn": {
+        "cases": 24627,
+        "outcomes": 8209
+      },
+      "oneGameSpike": {
+        "cases": 7085,
+        "outcomes": 5498
+      },
+      "overtimeTrigger": {
+        "cases": 4303,
+        "outcomes": 3532
+      },
+      "returnHorizon:0": {
+        "cases": 6066,
+        "outcomes": 2022
+      },
+      "returnHorizon:1": {
+        "cases": 4917,
+        "outcomes": 1639
+      },
+      "returnHorizon:2": {
+        "cases": 4155,
+        "outcomes": 1385
+      },
+      "returnHorizon:3": {
+        "cases": 3534,
+        "outcomes": 1178
+      },
+      "returnHorizon:4": {
+        "cases": 3162,
+        "outcomes": 1054
+      },
+      "returnHorizon:5": {
+        "cases": 2793,
+        "outcomes": 931
+      },
+      "roleChange": {
+        "cases": 42768,
+        "outcomes": 17604
+      },
+      "roleContraction": {
+        "cases": 19141,
+        "outcomes": 8950
+      },
+      "roleExpansion": {
+        "cases": 23627,
+        "outcomes": 11078
+      },
+      "roleTriggerType:minutes_jump_down": {
+        "cases": 7147,
+        "outcomes": 3456
+      },
+      "roleTriggerType:minutes_jump_up": {
+        "cases": 12953,
+        "outcomes": 6436
+      },
+      "roleTriggerType:opportunity_jump_down": {
+        "cases": 12933,
+        "outcomes": 6354
+      },
+      "roleTriggerType:opportunity_jump_up": {
+        "cases": 10779,
+        "outcomes": 5373
+      },
+      "roleTriggerType:starter_change": {
+        "cases": 452,
+        "outcomes": 194
+      },
+      "stableRole": {
+        "cases": 53802,
+        "outcomes": 21300
+      },
+      "starterEvidenceAvailable": {
+        "cases": 5108,
+        "outcomes": 2178
+      },
+      "sustainedOpeningStart": {
+        "cases": 1689,
+        "outcomes": 563
+      },
+      "sustainedOpeningStart:false": {
+        "cases": 12777,
+        "outcomes": 4259
+      },
+      "teammateAbsenceOpening": {
+        "cases": 14415,
+        "outcomes": 8560
+      },
+      "trueRookie": {
+        "cases": 14688,
+        "outcomes": 4896
+      }
+    },
+    "definitions": {
+      "debut": "trueRookie and priorVerifiedAppearances == 0",
+      "earlyBucket": "0 = debut, 1..5 = prior verified appearances for true rookies",
+      "earlyRookie": "trueRookie and priorVerifiedAppearances <= 5",
+      "hotShootingTrigger": "control trigger game hot shooting",
+      "injuryReturn": "target game is horizon h0..h5 of an included absence episode (post-hoc grading membership)",
+      "oneGameSpike": "control trigger (most recent completed played game) is a minutes jump",
+      "overtimeTrigger": "control trigger game had overtime",
+      "roleChange": "origin-known history latest role event 1..5 player-games before target and >= 8 prior played",
+      "roleContraction": "roleChange with only contraction triggers",
+      "roleExpansion": "roleChange with any expansion trigger (minutes_jump_up/opportunity_jump_up/starter_change)",
+      "stableRole": "not earlyRookie, not injuryReturn, not roleChange, not oneGameSpike",
+      "sustainedOpeningStart": "analysis-only: true rookie with >= 3 starts in first 5 career verified played appearances (final outcomes); null if < 3 career rows",
+      "teammateAbsenceOpening": "same-team teammate with prior-5 mean minutes >= 28 was DNP in control trigger game",
+      "trueRookie": "bio firstSeasonYear == seasonYear(target); fromYear fallback for empty SEASONS; 1631131 unavailable"
+    }
+  },
+  "cohortsByBlock": {
+    "confirmation": {
+      "absenceLengthBucket:1": {
+        "cases": 7590,
+        "outcomes": 2530
+      },
+      "absenceLengthBucket:2-3": {
+        "cases": 3105,
+        "outcomes": 1035
+      },
+      "absenceLengthBucket:4-7": {
+        "cases": 2061,
+        "outcomes": 687
+      },
+      "absenceLengthBucket:8+": {
+        "cases": 1974,
+        "outcomes": 658
+      },
+      "all": {
+        "cases": 48738,
+        "outcomes": 16246
+      },
+      "anchorKind:block_start": {
+        "cases": 17093,
+        "outcomes": 7290
+      },
+      "anchorKind:career_start": {
+        "cases": 260,
+        "outcomes": 97
+      },
+      "anchorKind:injury_return": {
+        "cases": 16620,
+        "outcomes": 6781
+      },
+      "anchorKind:role_change": {
+        "cases": 14765,
+        "outcomes": 6627
+      },
+      "bioAvailable": {
+        "cases": 48645,
+        "outcomes": 16215
+      },
+      "block:confirmation": {
+        "cases": 48738,
+        "outcomes": 16246
+      },
+      "debut": {
+        "cases": 214,
+        "outcomes": 97
+      },
+      "earlyBucket:0": {
+        "cases": 214,
+        "outcomes": 97
+      },
+      "earlyBucket:1": {
+        "cases": 109,
+        "outcomes": 70
+      },
+      "earlyBucket:2": {
+        "cases": 120,
+        "outcomes": 79
+      },
+      "earlyBucket:3": {
+        "cases": 118,
+        "outcomes": 80
+      },
+      "earlyBucket:4": {
+        "cases": 97,
+        "outcomes": 68
+      },
+      "earlyBucket:5": {
+        "cases": 120,
+        "outcomes": 68
+      },
+      "earlyRookie": {
+        "cases": 778,
+        "outcomes": 286
+      },
+      "hotShootingTrigger": {
+        "cases": 4788,
+        "outcomes": 3498
+      },
+      "injuryReturn": {
+        "cases": 11358,
+        "outcomes": 3786
+      },
+      "oneGameSpike": {
+        "cases": 3034,
+        "outcomes": 2457
+      },
+      "overtimeTrigger": {
+        "cases": 1343,
+        "outcomes": 1156
+      },
+      "returnHorizon:0": {
+        "cases": 2877,
+        "outcomes": 959
+      },
+      "returnHorizon:1": {
+        "cases": 2289,
+        "outcomes": 763
+      },
+      "returnHorizon:2": {
+        "cases": 1881,
+        "outcomes": 627
+      },
+      "returnHorizon:3": {
+        "cases": 1599,
+        "outcomes": 533
+      },
+      "returnHorizon:4": {
+        "cases": 1422,
+        "outcomes": 474
+      },
+      "returnHorizon:5": {
+        "cases": 1290,
+        "outcomes": 430
+      },
+      "roleChange": {
+        "cases": 18034,
+        "outcomes": 7559
+      },
+      "roleContraction": {
+        "cases": 7682,
+        "outcomes": 3726
+      },
+      "roleExpansion": {
+        "cases": 10352,
+        "outcomes": 4956
+      },
+      "roleTriggerType:minutes_jump_down": {
+        "cases": 2738,
+        "outcomes": 1387
+      },
+      "roleTriggerType:minutes_jump_up": {
+        "cases": 5630,
+        "outcomes": 2854
+      },
+      "roleTriggerType:opportunity_jump_down": {
+        "cases": 5272,
+        "outcomes": 2648
+      },
+      "roleTriggerType:opportunity_jump_up": {
+        "cases": 4942,
+        "outcomes": 2538
+      },
+      "stableRole": {
+        "cases": 22230,
+        "outcomes": 8923
+      },
+      "sustainedOpeningStart": {
+        "cases": 798,
+        "outcomes": 266
+      },
+      "sustainedOpeningStart:false": {
+        "cases": 6003,
+        "outcomes": 2001
+      },
+      "teammateAbsenceOpening": {
+        "cases": 6611,
+        "outcomes": 3931
+      },
+      "trueRookie": {
+        "cases": 6819,
+        "outcomes": 2273
+      }
+    },
+    "development": {
+      "absenceLengthBucket:1": {
+        "cases": 4104,
+        "outcomes": 1368
+      },
+      "absenceLengthBucket:2-3": {
+        "cases": 1902,
+        "outcomes": 634
+      },
+      "absenceLengthBucket:4-7": {
+        "cases": 1032,
+        "outcomes": 344
+      },
+      "absenceLengthBucket:8+": {
+        "cases": 1554,
+        "outcomes": 518
+      },
+      "all": {
+        "cases": 29172,
+        "outcomes": 9724
+      },
+      "anchorKind:block_start": {
+        "cases": 12590,
+        "outcomes": 5213
+      },
+      "anchorKind:career_start": {
+        "cases": 60,
+        "outcomes": 23
+      },
+      "anchorKind:injury_return": {
+        "cases": 8095,
+        "outcomes": 3300
+      },
+      "anchorKind:role_change": {
+        "cases": 8427,
+        "outcomes": 3683
+      },
+      "bioAvailable": {
+        "cases": 29133,
+        "outcomes": 9711
+      },
+      "block:development": {
+        "cases": 29172,
+        "outcomes": 9724
+      },
+      "debut": {
+        "cases": 103,
+        "outcomes": 44
+      },
+      "earlyBucket:0": {
+        "cases": 103,
+        "outcomes": 44
+      },
+      "earlyBucket:1": {
+        "cases": 70,
+        "outcomes": 37
+      },
+      "earlyBucket:2": {
+        "cases": 98,
+        "outcomes": 54
+      },
+      "earlyBucket:3": {
+        "cases": 103,
+        "outcomes": 64
+      },
+      "earlyBucket:4": {
+        "cases": 77,
+        "outcomes": 60
+      },
+      "earlyBucket:5": {
+        "cases": 106,
+        "outcomes": 70
+      },
+      "earlyRookie": {
+        "cases": 557,
+        "outcomes": 212
+      },
+      "hotShootingTrigger": {
+        "cases": 2779,
+        "outcomes": 2029
+      },
+      "injuryReturn": {
+        "cases": 6765,
+        "outcomes": 2255
+      },
+      "oneGameSpike": {
+        "cases": 1704,
+        "outcomes": 1399
+      },
+      "overtimeTrigger": {
+        "cases": 1569,
+        "outcomes": 1288
+      },
+      "returnHorizon:0": {
+        "cases": 1566,
+        "outcomes": 522
+      },
+      "returnHorizon:1": {
+        "cases": 1344,
+        "outcomes": 448
+      },
+      "returnHorizon:2": {
+        "cases": 1161,
+        "outcomes": 387
+      },
+      "returnHorizon:3": {
+        "cases": 993,
+        "outcomes": 331
+      },
+      "returnHorizon:4": {
+        "cases": 903,
+        "outcomes": 301
+      },
+      "returnHorizon:5": {
+        "cases": 798,
+        "outcomes": 266
+      },
+      "roleChange": {
+        "cases": 10043,
+        "outcomes": 4163
+      },
+      "roleContraction": {
+        "cases": 4487,
+        "outcomes": 2113
+      },
+      "roleExpansion": {
+        "cases": 5556,
+        "outcomes": 2639
+      },
+      "roleTriggerType:minutes_jump_down": {
+        "cases": 1569,
+        "outcomes": 778
+      },
+      "roleTriggerType:minutes_jump_up": {
+        "cases": 3156,
+        "outcomes": 1585
+      },
+      "roleTriggerType:opportunity_jump_down": {
+        "cases": 3138,
+        "outcomes": 1548
+      },
+      "roleTriggerType:opportunity_jump_up": {
+        "cases": 2509,
+        "outcomes": 1281
+      },
+      "stableRole": {
+        "cases": 14024,
+        "outcomes": 5498
+      },
+      "sustainedOpeningStart": {
+        "cases": 429,
+        "outcomes": 143
+      },
+      "sustainedOpeningStart:false": {
+        "cases": 3249,
+        "outcomes": 1083
+      },
+      "teammateAbsenceOpening": {
+        "cases": 2143,
+        "outcomes": 1233
+      },
+      "trueRookie": {
+        "cases": 3693,
+        "outcomes": 1231
+      }
+    },
+    "diagnostic": {
+      "absenceLengthBucket:1": {
+        "cases": 981,
+        "outcomes": 327
+      },
+      "absenceLengthBucket:2-3": {
+        "cases": 438,
+        "outcomes": 146
+      },
+      "absenceLengthBucket:4-7": {
+        "cases": 300,
+        "outcomes": 100
+      },
+      "absenceLengthBucket:8+": {
+        "cases": 285,
+        "outcomes": 95
+      },
+      "all": {
+        "cases": 7584,
+        "outcomes": 2528
+      },
+      "anchorKind:block_start": {
+        "cases": 1772,
+        "outcomes": 658
+      },
+      "anchorKind:career_start": {
+        "cases": 27,
+        "outcomes": 11
+      },
+      "anchorKind:injury_return": {
+        "cases": 3539,
+        "outcomes": 1300
+      },
+      "anchorKind:role_change": {
+        "cases": 2246,
+        "outcomes": 874
+      },
+      "bioAvailable": {
+        "cases": 7575,
+        "outcomes": 2525
+      },
+      "block:diagnostic": {
+        "cases": 7584,
+        "outcomes": 2528
+      },
+      "debut": {
+        "cases": 35,
+        "outcomes": 12
+      },
+      "earlyBucket:0": {
+        "cases": 35,
+        "outcomes": 12
+      },
+      "earlyBucket:1": {
+        "cases": 30,
+        "outcomes": 13
+      },
+      "earlyBucket:2": {
+        "cases": 30,
+        "outcomes": 12
+      },
+      "earlyBucket:3": {
+        "cases": 58,
+        "outcomes": 23
+      },
+      "earlyBucket:4": {
+        "cases": 36,
+        "outcomes": 13
+      },
+      "earlyBucket:5": {
+        "cases": 5,
+        "outcomes": 4
+      },
+      "earlyRookie": {
+        "cases": 194,
+        "outcomes": 67
+      },
+      "hotShootingTrigger": {
+        "cases": 770,
+        "outcomes": 378
+      },
+      "injuryReturn": {
+        "cases": 1638,
+        "outcomes": 546
+      },
+      "oneGameSpike": {
+        "cases": 273,
+        "outcomes": 135
+      },
+      "overtimeTrigger": {
+        "cases": 286,
+        "outcomes": 169
+      },
+      "returnHorizon:0": {
+        "cases": 411,
+        "outcomes": 137
+      },
+      "returnHorizon:1": {
+        "cases": 306,
+        "outcomes": 102
+      },
+      "returnHorizon:2": {
+        "cases": 261,
+        "outcomes": 87
+      },
+      "returnHorizon:3": {
+        "cases": 243,
+        "outcomes": 81
+      },
+      "returnHorizon:4": {
+        "cases": 231,
+        "outcomes": 77
+      },
+      "returnHorizon:5": {
+        "cases": 186,
+        "outcomes": 62
+      },
+      "roleChange": {
+        "cases": 2758,
+        "outcomes": 1018
+      },
+      "roleContraction": {
+        "cases": 1154,
+        "outcomes": 451
+      },
+      "roleExpansion": {
+        "cases": 1604,
+        "outcomes": 636
+      },
+      "roleTriggerType:minutes_jump_down": {
+        "cases": 443,
+        "outcomes": 169
+      },
+      "roleTriggerType:minutes_jump_up": {
+        "cases": 615,
+        "outcomes": 251
+      },
+      "roleTriggerType:opportunity_jump_down": {
+        "cases": 777,
+        "outcomes": 317
+      },
+      "roleTriggerType:opportunity_jump_up": {
+        "cases": 617,
+        "outcomes": 244
+      },
+      "roleTriggerType:starter_change": {
+        "cases": 452,
+        "outcomes": 194
+      },
+      "stableRole": {
+        "cases": 3680,
+        "outcomes": 1316
+      },
+      "starterEvidenceAvailable": {
+        "cases": 5108,
+        "outcomes": 2178
+      },
+      "sustainedOpeningStart": {
+        "cases": 78,
+        "outcomes": 26
+      },
+      "sustainedOpeningStart:false": {
+        "cases": 699,
+        "outcomes": 233
+      },
+      "teammateAbsenceOpening": {
+        "cases": 633,
+        "outcomes": 284
+      },
+      "trueRookie": {
+        "cases": 810,
+        "outcomes": 270
+      }
+    },
+    "final_validation": {
+      "absenceLengthBucket:1": {
+        "cases": 3387,
+        "outcomes": 1129
+      },
+      "absenceLengthBucket:2-3": {
+        "cases": 1581,
+        "outcomes": 527
+      },
+      "absenceLengthBucket:4-7": {
+        "cases": 807,
+        "outcomes": 269
+      },
+      "absenceLengthBucket:8+": {
+        "cases": 714,
+        "outcomes": 238
+      },
+      "all": {
+        "cases": 30831,
+        "outcomes": 10277
+      },
+      "anchorKind:block_start": {
+        "cases": 7016,
+        "outcomes": 2915
+      },
+      "anchorKind:career_start": {
+        "cases": 1340,
+        "outcomes": 530
+      },
+      "anchorKind:injury_return": {
+        "cases": 13044,
+        "outcomes": 5142
+      },
+      "anchorKind:role_change": {
+        "cases": 9431,
+        "outcomes": 4138
+      },
+      "bioAvailable": {
+        "cases": 30774,
+        "outcomes": 10258
+      },
+      "block:final_validation": {
+        "cases": 30831,
+        "outcomes": 10277
+      },
+      "debut": {
+        "cases": 779,
+        "outcomes": 350
+      },
+      "earlyBucket:0": {
+        "cases": 779,
+        "outcomes": 350
+      },
+      "earlyBucket:1": {
+        "cases": 279,
+        "outcomes": 215
+      },
+      "earlyBucket:2": {
+        "cases": 189,
+        "outcomes": 151
+      },
+      "earlyBucket:3": {
+        "cases": 231,
+        "outcomes": 174
+      },
+      "earlyBucket:4": {
+        "cases": 214,
+        "outcomes": 168
+      },
+      "earlyBucket:5": {
+        "cases": 163,
+        "outcomes": 134
+      },
+      "earlyRookie": {
+        "cases": 1855,
+        "outcomes": 681
+      },
+      "hotShootingTrigger": {
+        "cases": 2959,
+        "outcomes": 2083
+      },
+      "injuryReturn": {
+        "cases": 4866,
+        "outcomes": 1622
+      },
+      "oneGameSpike": {
+        "cases": 2074,
+        "outcomes": 1507
+      },
+      "overtimeTrigger": {
+        "cases": 1105,
+        "outcomes": 919
+      },
+      "returnHorizon:0": {
+        "cases": 1212,
+        "outcomes": 404
+      },
+      "returnHorizon:1": {
+        "cases": 978,
+        "outcomes": 326
+      },
+      "returnHorizon:2": {
+        "cases": 852,
+        "outcomes": 284
+      },
+      "returnHorizon:3": {
+        "cases": 699,
+        "outcomes": 233
+      },
+      "returnHorizon:4": {
+        "cases": 606,
+        "outcomes": 202
+      },
+      "returnHorizon:5": {
+        "cases": 519,
+        "outcomes": 173
+      },
+      "roleChange": {
+        "cases": 11933,
+        "outcomes": 4864
+      },
+      "roleContraction": {
+        "cases": 5818,
+        "outcomes": 2660
+      },
+      "roleExpansion": {
+        "cases": 6115,
+        "outcomes": 2847
+      },
+      "roleTriggerType:minutes_jump_down": {
+        "cases": 2397,
+        "outcomes": 1122
+      },
+      "roleTriggerType:minutes_jump_up": {
+        "cases": 3552,
+        "outcomes": 1746
+      },
+      "roleTriggerType:opportunity_jump_down": {
+        "cases": 3746,
+        "outcomes": 1841
+      },
+      "roleTriggerType:opportunity_jump_up": {
+        "cases": 2711,
+        "outcomes": 1310
+      },
+      "stableRole": {
+        "cases": 13868,
+        "outcomes": 5563
+      },
+      "sustainedOpeningStart": {
+        "cases": 384,
+        "outcomes": 128
+      },
+      "sustainedOpeningStart:false": {
+        "cases": 2826,
+        "outcomes": 942
+      },
+      "teammateAbsenceOpening": {
+        "cases": 5028,
+        "outcomes": 3112
+      },
+      "trueRookie": {
+        "cases": 3366,
+        "outcomes": 1122
+      }
+    }
+  },
+  "command": [
+    "/usr/sbin/python3",
+    "implementation/scripts/eval_online_20261230_prepare_cases.py"
+  ],
+  "counts": {
+    "absenceEpisodesWritten": 2976,
+    "casesByBlock": {
+      "confirmation": 48738,
+      "development": 29172,
+      "diagnostic": 7584,
+      "final_validation": 30831
+    },
+    "datasetCasesRead": 135225,
+    "datasetOutcomesRead": 45075,
+    "distinctLeadOffsets": [
+      1,
+      3,
+      7
+    ],
+    "distinctOutcomesByBlock": {
+      "confirmation": 16246,
+      "development": 9724,
+      "diagnostic": 2528,
+      "final_validation": 10277
+    },
+    "episodesWritten": 6610,
+    "excludedIneligibleOriginCases": 0,
+    "excludedOutsideBlockCases": 309,
+    "excludedWarmupCases": 18591,
+    "nonPlayedOutcomesCopied": 7828,
+    "outcomesByBlock": {
+      "confirmation": 16246,
+      "development": 9724,
+      "diagnostic": 2528,
+      "final_validation": 10277,
+      "outside_blocks": 103
+    },
+    "outcomesCopied": 45075,
+    "outcomesOutsideCopyWindow": 0,
+    "playedOutcomesCopied": 37247,
+    "roleEpisodesWritten": 3634,
+    "scoredCasesWritten": 116325,
+    "scoredDistinctOutcomes": 38775,
+    "scoredOrigins": 222,
+    "scoredOriginsAvailable": 222
+  },
+  "datasetManifestSummary": {
+    "caseContractVersion": null,
+    "caseWeights": {
+      "countsByCaseWeight": {
+        "0.333333": 135225
+      },
+      "formula": "caseWeight = 1 / originsPerOutcome",
+      "originsPerOutcome": 3,
+      "perCaseWeightsStoredIn": "feature dataset cases metadata",
+      "rule": "each outcome allocates total training weight 1 across all its origins",
+      "weightSumBySplit": {
+        "development": 8348.999999997,
+        "outside_contract": 2528.0,
+        "reserved_diagnostic": 2031.0,
+        "training": 32166.999999954
+      }
+    },
+    "datasetVersion": "part2-task1-feature-dataset-2",
+    "league": "1411448359499075584",
+    "originRule": {
+      "leadBuckets": [
+        [
+          0.0,
+          48.0,
+          "lead_0_48h"
+        ],
+        [
+          48.0,
+          120.0,
+          "lead_48_120h"
+        ],
+        [
+          120.0,
+          null,
+          "lead_120h_plus"
+        ]
+      ],
+      "leadOffsetsDays": [
+        1,
+        3,
+        7
+      ],
+      "originEvidencePolicy": "strict_noon_utc_known_date_bound",
+      "timeOfDayUtc": "12:00:00+00:00"
+    },
+    "outcomeVersion": null,
+    "scoringVersion": "37f110a6426b573b"
+  },
+  "generatedAtUtc": "2026-12-30T02:21:00.957Z",
+  "inputs": {
+    "bios": {
+      "bytes": 60273,
+      "path": "data/eval/20261230/online-role-updates/player-bios/bios.jsonl.gz",
+      "sha256": "56c935d457f1bfd27e27ce702f72fffc543d91dbec3826324b9cb86abe2c36ef"
+    },
+    "biosManifest": {
+      "bytes": 9073,
+      "path": "data/eval/20261230/online-role-updates/player-bios/manifest.json",
+      "sha256": "68fe64a818ec45f503516ca9781a5fe9af140de4fd8dfbf247495e1869685baf"
+    },
+    "database": {
+      "bytes": 353742848,
+      "path": "data/eval/20261229/dec16-29/working/coverage.sqlite3",
+      "sha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d"
+    },
+    "datasetCases": {
+      "bytes": 28177697,
+      "path": "data/eval/20261230/online-role-updates/dataset/cases.jsonl.gz",
+      "sha256": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea"
+    },
+    "datasetManifest": {
+      "bytes": 49696,
+      "path": "data/eval/20261230/online-role-updates/dataset/manifest.json",
+      "sha256": "c879f8fcd4f8c5f84729e651ae8f9f98578d096bd172cd3fabed07a25a245e86"
+    },
+    "datasetOutcomes": {
+      "bytes": 4448899,
+      "path": "data/eval/20261230/online-role-updates/dataset/outcomes.jsonl.gz",
+      "sha256": "1c732d133e2d1b1a3a18b6c3dd8d43d81e3604efe2ebca1f76036a389405d9e4"
+    },
+    "evaluationPlan": {
+      "bytes": 20933,
+      "path": "implementation/evaluation-run-20261230/online-role-updates/evaluation-plan.md",
+      "sha256": "54d74abcf18d1396edb42cedeed23d61623ca4f472591690883b877b8cede2b5"
+    },
+    "onlineCohortsModule": {
+      "bytes": 60774,
+      "path": "fantasy_projections/online_cohorts.py",
+      "sha256": "28ffc1d33b47d83a31bb73ee7abf3eb4d94dec28f81603de8a302104df72c530"
+    },
+    "prepareScript": {
+      "bytes": 78190,
+      "path": "implementation/scripts/eval_online_20261230_prepare_cases.py",
+      "sha256": "dfa1c684649bece0f492719eb041ec14501aa8c735b7eafc527a344a05634ec0"
+    }
+  },
+  "leakageChecks": {
+    "absenceAnchorGate": "origin-known absence state (active run before origin or return within last 5 origin-known verified played appearances)",
+    "anchorEventDateAlwaysBeforeOrigin": true,
+    "blockStartFixedThroughMatchesPlan": true,
+    "careerStartHasNoFixedThrough": true,
+    "controlTriggerAlwaysBeforeOrigin": true,
+    "evidenceCalls": 222,
+    "fixedThroughDateAlwaysBeforeOrigin": true,
+    "originEvidencePolicy": "strict noon-UTC date bound; appearances only; calibration none",
+    "originKnownPlayedRowsNormalized": 3045896,
+    "originMixedSeasons": 0,
+    "originNonStandardBounds": 0,
+    "postHocGradingOnlyLabels": [
+      "sustainedOpeningStart (final outcomes)",
+      "injuryReturn / returnHorizon / absenceEpisodeId / absenceLength* / absenceReturnDate (absence episode horizon membership; anchor event itself is origin-gated)",
+      "teammateAbsenceOpening (final outcomes decide the DNP in the trigger game, which is strictly before the origin; prior-5 means are origin-known)",
+      "role episode follow-up and flags (final outcomes, grading only)"
+    ],
+    "priorVerifiedAppearancesSource": "origin-known evidence histories only",
+    "roleTriggerDateAlwaysBeforeOrigin": true,
+    "roleTriggerSource": "origin-known evidence histories only",
+    "violations": {}
+  },
+  "maxOrigins": null,
+  "outputs": {
+    "cases": {
+      "bytes": 10152380,
+      "path": "data/eval/20261230/online-role-updates/cases/cases.jsonl.gz",
+      "records": 116325,
+      "sha256": "9017aaee489dff2e3253037599007059d79e1501b5428fe5e222e3381959f9d0"
+    },
+    "episodes": {
+      "bytes": 834587,
+      "path": "data/eval/20261230/online-role-updates/cases/episodes.jsonl.gz",
+      "records": 6610,
+      "sha256": "2b0e86888fcac7bbeb85ebe42ddebe3d3185a87dffcb670ebfbfe4839c766cc0"
+    },
+    "outcomes": {
+      "bytes": 3949541,
+      "path": "data/eval/20261230/online-role-updates/cases/outcomes.jsonl.gz",
+      "records": 45075,
+      "sha256": "0aadce05137f3a51799340d0d578507d85fbe1b83987aeffa6e6615d296de5e4"
+    }
+  },
+  "role": {
+    "absenceEpisodeIdRule": "abs|playerId|season|firstMissedDate|firstMissedGameId",
+    "episodeIdRule": "role|playerId|triggerDate|triggerGameId",
+    "roleEpisodeStats": {
+      "direction:contraction": 1599,
+      "direction:expansion": 2035,
+      "followUpCensored": 45,
+      "type:minutes_jump_down": 565,
+      "type:minutes_jump_up": 1142,
+      "type:opportunity_jump_down": 1112,
+      "type:opportunity_jump_up": 914,
+      "type:starter_change": 32
+    },
+    "roleEpisodes": 3634,
+    "roleTriggerTypeCases": {
+      "minutes_jump_down": 7147,
+      "minutes_jump_up": 12953,
+      "opportunity_jump_down": 12933,
+      "opportunity_jump_up": 10779,
+      "starter_change": 452
+    }
+  },
+  "runtimeSeconds": 186.93,
+  "schemaVersion": "online-role-updates-cases-1",
+  "settings": {
+    "absenceRules": {
+      "buckets": [
+        "1",
+        "2-3",
+        "4-7",
+        "8+"
+      ],
+      "horizons": "h0 = return game, h1..h5 = next five verified positive-minute played appearances; stop at season end or new report-confirmed absence run",
+      "publicationRule": "edition published_at < game_date + 1 day UTC (publication-timed, non-strict archive evidence)",
+      "qualifyingStatuses": [
+        "doubtful",
+        "out"
+      ],
+      "returnWindowTeamGames": 10,
+      "runDefinition": "maximal consecutive completed team games on the player's season team calendar where each game is report-confirmed and the player did not play",
+      "teamAssociation": "primary team per (player, season) = most final appearance rows; tie-break later last appearance then smallest team ID"
+    },
+    "anchorRules": {
+      "absenceAnchorGate": "absence event used only when an absence run is active before the origin or the return is within the last five origin-known verified played appearances",
+      "blockStart": "fixedThroughDate = block prior-fit origin date - 1 day",
+      "careerStart": "true rookie with prior verified appearances <= 5; fixedThroughDate null",
+      "eventAnchor": "most recent of role-trigger date and origin-gated absence-start date",
+      "eventFixedThrough": "last played game strictly before the event (null if none)",
+      "kinds": [
+        "career_start",
+        "block_start",
+        "role_change",
+        "injury_return"
+      ]
+    },
+    "blocks": {
+      "confirmation": {
+        "end": "2026-04-15",
+        "priorFitDate": "2026-01-09",
+        "priorFitOrigin": "2026-01-09T12:00:00+00:00",
+        "purpose": "frozen paired comparison",
+        "scored": true,
+        "start": "2026-01-16"
+      },
+      "development": {
+        "end": "2026-01-15",
+        "priorFitDate": "2025-11-15",
+        "priorFitOrigin": "2025-11-15T12:00:00+00:00",
+        "purpose": "tune candidate settings and dispersion factor",
+        "scored": true,
+        "start": "2025-11-22"
+      },
+      "diagnostic": {
+        "end": "2026-12-28",
+        "priorFitDate": "2026-12-09",
+        "priorFitOrigin": "2026-12-09T12:00:00+00:00",
+        "purpose": "previously inspected December window; diagnostic only",
+        "scored": true,
+        "start": "2026-12-16"
+      },
+      "final_validation": {
+        "end": "2026-12-15",
+        "priorFitDate": "2026-10-14",
+        "priorFitOrigin": "2026-10-14T12:00:00+00:00",
+        "purpose": "frozen paired comparison, later season",
+        "scored": true,
+        "start": "2026-10-21"
+      },
+      "warmup": {
+        "end": "2025-11-21",
+        "priorFitDate": null,
+        "priorFitOrigin": null,
+        "purpose": "seed histories and donor pools only; never scored",
+        "scored": false,
+        "start": "2025-10-21"
+      }
+    },
+    "controlLabels": {
+      "hotShootingTrigger": "fg3m >= 4 or (fga >= 10 and fgm/fga >= 0.65)",
+      "oneGameSpike": "minutes >= 24 and >= prior-5 mean + 8",
+      "overtimeTrigger": "final_game_coverage.evidence_summary.duration.overtimePeriods > 0",
+      "teammateAbsenceOpening": "a same-team teammate with prior-5 mean minutes >= 28 was DNP in the trigger game; final outcomes decide the DNP, origin-known histories decide the prior-5 mean",
+      "triggerGame": "most recent completed played game in the origin-known history"
+    },
+    "evidenceIndexMode": "one immutable EvidenceIndex per DB connection; evidence called once per distinct origin; index cache cleared between origins",
+    "fallbackWeights": "fantasy_projections.ml_replay.PRIMARY_WEIGHTS",
+    "originEvidenceCall": "evidence(origin, target_date=origin_date, policy='strict', include_team=False, include_role_events=False, include_injuries=False, include_opportunity=False, include_schedule=False, calibration_mode='none', fallback_weights=PRIMARY)",
+    "roleTriggerThresholds": {
+      "forecastIndexRange": [
+        1,
+        5
+      ],
+      "minPriorPlayed": 8,
+      "minutesJumpDown": {
+        "deltaBelowPrior5": 10.0,
+        "minutesMax": 18.0,
+        "prior5MeanMinutesMin": 24.0
+      },
+      "minutesJumpUp": {
+        "deltaOverPrior5": 10.0,
+        "minutesMin": 24.0,
+        "prior5MeanMinutesMin": 12.0
+      },
+      "note": "Tightened thresholds: prior-5/prior-8 baseline floors, relative rate thresholds and absolute +/-3 opportunity guards are all applied (plan updated 2026-12-30, 10:11 local).",
+      "opportunityDefinition": "fga + 0.44*fta + ast",
+      "opportunityJumpDown": {
+        "absoluteGuardOpportunityBelowPrior8": 3.0,
+        "minutesMin": 10.0,
+        "prior8MeanOpportunityMin": 8.0,
+        "rateMultiplierOverPrior8": 0.6
+      },
+      "opportunityJumpUp": {
+        "absoluteGuardOpportunityOverPrior8": 3.0,
+        "minutesMin": 15.0,
+        "prior8MeanOpportunityMin": 6.0,
+        "rateMultiplierOverPrior8": 1.5
+      },
+      "starterChange": {
+        "minPrior": 8,
+        "priorStartRateMax": 0.25,
+        "requiresBooleanStarterEverywhereUsed": true
+      }
+    },
+    "scoredBlocks": [
+      "development",
+      "confirmation",
+      "final_validation",
+      "diagnostic"
+    ],
+    "seasonYearRule": "fantasy_projections.ml_features.season_for_date (July 1 cutoff)"
+  },
+  "starterEvidence": {
+    "note": "starter booleans are absent from archived origins before 2026-12-16; starter_change is only detected when the origin-known played history used for the event window carries boolean starters.",
+    "starterEvidenceAvailableCasesByBlock": {
+      "confirmation": 0,
+      "development": 0,
+      "diagnostic": 5108,
+      "final_validation": 0
+    }
+  },
+  "truncated": false
+}

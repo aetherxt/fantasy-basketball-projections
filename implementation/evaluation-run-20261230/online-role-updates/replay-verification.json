@@ -1,0 +1,176 @@
+{
+  "determinism": {
+    "caseIds": [
+      "2026-01-09T12:00:00+00:00|2026-01-16|1628975|0022500587",
+      "2026-01-09T12:00:00+00:00|2026-01-16|1628989|0022500587",
+      "2026-01-09T12:00:00+00:00|2026-01-16|1629008|0022500587",
+      "2026-01-09T12:00:00+00:00|2026-01-16|1629611|0022500587",
+      "2026-01-09T12:00:00+00:00|2026-01-16|1629632|0022500587",
+      "2026-01-09T12:00:00+00:00|2026-01-16|1629651|0022500587",
+      "2026-01-09T12:00:00+00:00|2026-01-16|1630171|0022500587",
+      "2026-01-09T12:00:00+00:00|2026-01-16|1630172|0022500587"
+    ],
+    "comparedArrays": 134,
+    "differences": [],
+    "identical": true,
+    "keys": 134,
+    "runs": [
+      {
+        "command": "/home/aether/Documents/fantasy/fantasy-projections/model/.venv/bin/python /home/aether/Documents/fantasy/fantasy-projections/implementation/scripts/eval_online_20261230_predict.py --cases /tmp/tmp6oa0phfe/sample-cases.jsonl.gz --blocks confirmation --output /tmp/tmp6oa0phfe/pred-1.npz --summary /tmp/tmp6oa0phfe/pred-1.json --tuning /home/aether/Documents/fantasy/fantasy-projections/implementation/evaluation-run-20261230/online-role-updates/tuning.json --workers 2",
+        "elapsedSeconds": 20.951
+      },
+      {
+        "command": "/home/aether/Documents/fantasy/fantasy-projections/model/.venv/bin/python /home/aether/Documents/fantasy/fantasy-projections/implementation/scripts/eval_online_20261230_predict.py --cases /tmp/tmp6oa0phfe/sample-cases.jsonl.gz --blocks confirmation --output /tmp/tmp6oa0phfe/pred-2.npz --summary /tmp/tmp6oa0phfe/pred-2.json --tuning /home/aether/Documents/fantasy/fantasy-projections/implementation/evaluation-run-20261230/online-role-updates/tuning.json --workers 2",
+        "elapsedSeconds": 21.013
+      }
+    ],
+    "sampleCases": 8
+  },
+  "elapsedSeconds": 59.061,
+  "fullRunRuntime": {
+    "caseCount": 87153,
+    "elapsedSeconds": 4411.592,
+    "groupCount": 173,
+    "path": "data/eval/20261230/online-role-updates/predictions/predictions-merged-summary.json",
+    "runtimeBenchmark": {
+      "baseElapsedSeconds": 3891.419,
+      "baseRuntimeBenchmark": {
+        "arms": {
+          "hmm_current": {
+            "caseCount": 87153,
+            "millisecondsPerCase": 33.6767,
+            "totalSeconds": 2935.027
+          },
+          "hmm_dispersion": {
+            "caseCount": 87153,
+            "millisecondsPerCase": 9.1696,
+            "totalSeconds": 799.162
+          },
+          "hmm_role_off": {
+            "caseCount": 87153,
+            "millisecondsPerCase": 34.5721,
+            "totalSeconds": 3013.065
+          },
+          "online_update": {
+            "caseCount": 87153,
+            "millisecondsPerCase": 39.9621,
+            "totalSeconds": 3482.814
+          },
+          "pooled_fixed": {
+            "caseCount": 87153,
+            "millisecondsPerCase": 39.9911,
+            "totalSeconds": 3485.342
+          },
+          "recent_workload": {
+            "caseCount": 87153,
+            "millisecondsPerCase": 34.0289,
+            "totalSeconds": 2965.721
+          }
+        },
+        "caseLoopSeconds": 311157060562.538,
+        "evidenceAndModelAttachSeconds": 1736.213,
+        "groupCount": 173,
+        "note": "Per-case arm timings exclude origin evidence/model attach; parallel wall time is in elapsedSeconds."
+      },
+      "merged": true,
+      "note": "Base predictions were produced with 5 workers over confirmation/final_validation; diagnostic was rerun after fixing the dispersion count-parameter array handling and merged by caseId.",
+      "overrideElapsedSeconds": 520.173,
+      "overrideRuntimeBenchmark": {
+        "arms": {
+          "hmm_current": {
+            "caseCount": 7584,
+            "millisecondsPerCase": 53.434,
+            "totalSeconds": 405.244
+          },
+          "hmm_dispersion": {
+            "caseCount": 7584,
+            "millisecondsPerCase": 12.5371,
+            "totalSeconds": 95.082
+          },
+          "hmm_role_off": {
+            "caseCount": 7584,
+            "millisecondsPerCase": 52.8098,
+            "totalSeconds": 400.51
+          },
+          "online_update": {
+            "caseCount": 7584,
+            "millisecondsPerCase": 46.8059,
+            "totalSeconds": 354.976
+          },
+          "pooled_fixed": {
+            "caseCount": 7584,
+            "millisecondsPerCase": 49.5904,
+            "totalSeconds": 376.093
+          },
+          "recent_workload": {
+            "caseCount": 7584,
+            "millisecondsPerCase": 40.6553,
+            "totalSeconds": 308.33
+          }
+        },
+        "caseLoopSeconds": 34173318851.689,
+        "evidenceAndModelAttachSeconds": 323.597,
+        "groupCount": 19,
+        "note": "Per-case arm timings exclude origin evidence/model attach; parallel wall time is in elapsedSeconds."
+      }
+    },
+    "sha256": "2b9c14f4c227da269c18b09eb3404e4401195de527db301336de0eece0ece89e"
+  },
+  "generatedAtUtc": "2026-12-30T04:31:37.381755+00:00",
+  "inputs": {
+    "cases": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261230/online-role-updates/cases/cases.jsonl.gz",
+      "sha256": "9017aaee489dff2e3253037599007059d79e1501b5428fe5e222e3381959f9d0"
+    },
+    "database": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261229/dec16-29/working/coverage.sqlite3",
+      "sha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d"
+    },
+    "script": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/scripts/eval_online_20261230_verify.py",
+      "sha256": "0a163397117bc03fe874cce2f8bb4190f6f96104bb90d813c91ce48529af69fc"
+    },
+    "tuning": {
+      "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/evaluation-run-20261230/online-role-updates/tuning.json",
+      "sha256": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+    }
+  },
+  "microbenchmark": {
+    "iterations": 20,
+    "meanMs": {
+      "buildPooledMs": 4.8052,
+      "buildRecentMs": 4.3727,
+      "dispersionMs": 6.7321,
+      "simulateMs": 15.2906
+    },
+    "medianMs": {
+      "buildPooledMs": 4.4744,
+      "buildRecentMs": 4.1414,
+      "dispersionMs": 6.715,
+      "simulateMs": 15.246
+    },
+    "note": "single-process microbenchmark after evidence load on one sampled player; full-run timings are in the predictions summary"
+  },
+  "schemaVersion": "online-role-replay-verification-1",
+  "stateReplay": {
+    "block": "confirmation",
+    "correctedDrawDigest": "f6384da94e9b738f9432e7645be8127ce16284d6b21dad40ab7dc409bc05f4b1",
+    "correctedFinalChangedState": true,
+    "correctedFinalReplayIdentical": true,
+    "correctedProfileDigest": "dcdf131ce7e1fb87cf9943e8bb3eb3c93d5fb68bc2afc51e031a83a5c3162342",
+    "correctedReplayDrawDigest": "f6384da94e9b738f9432e7645be8127ce16284d6b21dad40ab7dc409bc05f4b1",
+    "duplicateDeliveryIdentical": true,
+    "duplicateDrawDigest": "e4e01fc565a22dc5609d94ac0a141c0e0d774c1269cb8c362030d171b2bd75d9",
+    "mHatAfterCorrection": 16.6968,
+    "mHatBefore": 16.3259,
+    "maxOriginKnownDate": "2026-01-08",
+    "origin": "2026-01-09T12:00:00+00:00",
+    "originBoundaryOk": true,
+    "originDate": "2026-01-09",
+    "playerId": "101108",
+    "profileDigest": "f968cf0ed4f9ba6ea8e4c8949d2d1a034730b9cc0ddf74bb0a2bff018f633941",
+    "retryDrawDigest": "e4e01fc565a22dc5609d94ac0a141c0e0d774c1269cb8c362030d171b2bd75d9",
+    "retryIdentical": true,
+    "rows": 16
+  }
+}
