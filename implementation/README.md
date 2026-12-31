@@ -29,6 +29,14 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
 | I.3 Pre-tip producer and capture | [Report](part-1-task-3-pretip-producer-20261230-231000Z.md) · [Handoff and runbook addendum](prospective-2027/part-1-task-3/) · [First pair](prospective-2027/part-1-task-3/first-pair/) · `model/pretip_serving.py`, `model/pretip_capture.py` · capture fixture `model/fixtures/prospective-2027/capture/` · `model.test_pretip_capture` |
 | I.4 Prospective grader and frozen protocol | [Report](part-1-task-4-pretip-grader-and-frozen-h24-protocol-20261230-221500.md) · [Handoff and runbook addendum](prospective-2027/part-1-task-4/) · [Frozen protocol](prospective-2027/protocol/protocol.json) (SHA-256 `41e92e5d…`) · [First-pair grade](prospective-2027/part-1-task-4/first-pair/) · grading fixture `model/fixtures/prospective-2027/grading/` · `model.test_pretip_grade` |
 
+### Part I.5 audit fixes — completed
+
+- Fix 2 release provenance and Fix 3 interrupted-slot resume recovery:
+  [Report](part-1-fix-2-3-release-provenance-and-resume-recovery-20261231-180925.md)
+  · `model/pretip_grade.py`, `model/pretip_capture.py` ·
+  `model.test_pretip_grade` (33 tests), `model.test_pretip_capture`
+  (21 tests) · `model.fixture_integrity verify` ok.
+
 First pair (live): slot `H24@2026-12-30T23:00:00Z`, game `0022600482`,
 issued `2026-12-30T23:01:03Z`, 48 eligible cases / 96 immutable records;
 pre-final grade `grade-d0dd6f6d3bf03bd3` with 48/48 outcomes pending and
