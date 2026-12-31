@@ -44,6 +44,7 @@
   "componentHashes": {
     "hazard-params.json": "c5bb587223a6f9edc5ea30848cbb2d2171fdedaaf71c44e4f9f2388e74d36ad3",
     "ii2:model/challenger_robust_workload.py@current": "aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182",
+    "ii2:model/challenger_robust_workload.py@run": "NOT_RECORDED_PRIOR_MODULE",
     "ii2:robust-params.json@current": "ad6a88483e68b25becf7b0a9d6b836b9cd411347b3b033ff263d50e574e40ce4",
     "model/challenger_duration.py": "e044d538557897d99aab2dda08af4c76f618c09030f04638438acc4cd2191a6e",
     "source:dataset_cases": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea",
@@ -386,20 +387,35 @@
       "records": 1400
     }
   },
-  "generatedAtUtc": "2026-12-30T20:47:05Z",
+  "generatedAtUtc": "2026-12-31T05:27:41Z",
+  "hashConvention": "manifestSha256 is the canonical manifest hash carried in records and run-summary; manifestFileSha256 is the store/manifest.json file digest. Other file hashes are SHA-256 of file bytes.",
   "ii2Composition": {
     "currentModuleSha256": "aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182",
     "currentParamsSha256": "ad6a88483e68b25becf7b0a9d6b836b9cd411347b3b033ff263d50e574e40ce4",
     "frozenParamsSha256": "ad6a88483e68",
-    "note": "Composed arm used the frozen II.2 params sha ad6a8848... and the II.2 module as of the 04:07-04:16Z run (before ii2's 04:22Z missing-count prior cleanup; build_robust_profile signature/draws unchanged). No robust-only arm is in this store, so ii2_robust_duration vs fixed is not duration-isolated; isolate duration via duration_hazard vs constant_hazard (identical emissions).",
-    "status": "available_and_executed_diagnostic_optional"
+    "note": "Composed arm used frozen II.2 params sha ad6a8848... and the II.2 module as of the 04:07-04:16Z run (prior to ii2's 04:22Z edit). The run-time module sha was not recorded; the prior build's missing-count prior handling differs from the current module aa7ba816..., so the composed arm is not byte-reproducible from current sources (non-reproducible/pending) until rebuilt under the pinned current sha. Its metrics are diagnostic-optional and are not used in the gate. No robust-only arm is in this store, so ii2_robust_duration vs fixed is not duration-isolated; isolate duration via duration_hazard vs constant_hazard (identical emissions).",
+    "runTimeModuleSha": null,
+    "status": "executed_diagnostic_optional_non_reproducible_pending"
   },
+  "manifestFileSha256": "c2452002710a061a5831af6cb7d7cc5c488c30aee8363a81488093be389c7de1",
   "manifestSha256": "748847c3955d42e040870851b79979b640eff3520ca8812cbf28e50ecdaf4909",
+  "reviewerCorrections": {
+    "applied": [
+      "teammate-return hazard increment corrected to returned 0.5377 vs still-absent 0.4775 = +0.060 at age 1 (+0.034 is vs pooled/default 0.5038); constant +0.042 vs still-absent",
+      "run.log preserved unchanged as historical traceback; run-log-note.md added; timeline explained in report sec 10",
+      "II.2 composed arm marked non-reproducible/pending: run-time module sha not recorded; current aa7ba816...; build_robust_profile missing-count prior behaviour differs; composed metrics unchanged and not used in the gate",
+      "hash convention stated: canonical manifest hash vs store/manifest.json file sha; garbled II.2 hash wording fixed"
+    ],
+    "date": "2026-12-31",
+    "metricsAndGateUnchanged": true,
+    "review": "implementation/prospective-2027/coordinator/review-ii1-ii4.md#33-ii3--duration-aware-role-transitions-pass-with-findings-minormoderate",
+    "verdict": "pass-with-findings; do-not-advance unchanged"
+  },
   "runLog": {
     "elapsedSecondsObserved": null,
     "evidenceIndexSeconds": 19.3,
     "forecastLoopSeconds": 392.0,
-    "note": "From the run that produced store/ + transition-audit.jsonl; evaluate_slices.py and finalize_artifacts.py ran afterwards.",
+    "note": "Historical stdout/stderr from the 04:07-04:16Z forecast run that wrote store/ + transition-audit.jsonl. It ends with a KeyError from the old inline evaluation block AFTER the store/audit were complete; evaluation ran afterwards via evaluate_slices.py and manifests via finalize_artifacts.py. History is preserved unchanged; see run-log-note.md for the timeline and validation.",
     "peakRssMbObserved": 2597.2
   },
   "schemaVersion": "part-2-task-3-run-summary-1",

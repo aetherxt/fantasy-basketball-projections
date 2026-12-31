@@ -354,3 +354,113 @@ count toward the prospective sample and release gate.
 ### Final-result and scoring-evidence consumers (A17b)
 
 C09 final-completion selection is shared by scorecard, evaluation, threshold-grid reconstruction and retention protection: `final_resolution.resolve_grading_evidence_at` / `resolve_completion_for_grading` resolve canonical requested/rescheduled game identity, as-of appearance revisions and B02 verified final completion before grading. Completion `blocksScoring` reasons are surfaced with the resolver's exact state/final revision and never graded; explicit stale/incomplete/failed/disputed final coverage blocks (invalidation retains prior grades in audit); failed later re-fetches retain an earlier still-valid verified result; legacy absence of coverage rows keeps valid appearance evidence explicitly labelled legacy; and coverage/appearance revision or status mismatches stay pending until reconciled. Explicit `as_of`/`--as-of`/`asOf` cutoffs bind source state for read-only scorecard/evaluation historical views while true execution time is recorded separately. Scorecard, evaluation, Lock-In finalization, player history and the experimental ML outcome/cohort builders consume the shared A17a `result_evidence` classifier and its published fixture contract. History additionally keeps verified played participation distinct from scoring evidence (C15a): a documented played row with positive finite minutes remains an actual appearance with retained minutes/usable box fields even when required scoring inputs are missing/invalid or discipline is unverified, while `scoreStatus`/`fpts` explicitly report unavailable or provisional; ambiguous status/minutes or pending/mismatched final completion remains unknown, and DNPs or missing scores are never zero. A verified played result requires a valid played status, positive finite minutes and valid required count evidence for the exact league scoring configuration. Only documented nonappearance evidence yields a verified DNP (excluded nonappearance, never scored zero); unknown/blank/unrecognized status or missing minutes stays pending, and invalid/contradictory evidence is unavailable. Missing final results remain pending and are reported distinctly. Scoring weights are copied verbatim from Sleeper: when `tf` or `ff` has a nonzero weight and the row lacks `disciplineVerified: true`, the box-line score is retained only as a clearly labelled provisional historical summary (`provisionalSummary` / `provisionalSummaryOnly` / `provisionalRevisions` / `provisionalByReason`) with explicit provenance and is excluded from authoritative accuracy, beat, threshold-grid and ML fit/holdout metrics. With zero discipline weights the same other verified complete scoring inputs are authoritative. `scorecard`, `evaluate`, player history and ML outcome helpers expose shared `resultState`, `scoringStatus` and `gradeAvailability` states; ML training-label snapshots, replay/fit cohort builders and component/comparison validation exclude provisional required-discipline, DNP, unknown and corrupt rows from authoritative cohorts while preserving separately tagged `provisionalScoringCohort` / `provisionalSummary` diagnostic cohorts and coverage counts. Late corrections invalidate/regrade current authoritative records from retained draws or compact histogram evidence while appending audit history; documented DNP, unknown/corrupt and verified-DNP-to-played transitions keep prior grades auditable. Strict Lock-In `FPTS > scoreToBeat` (ties do not beat), Sleeper bonuses, official Doubtful/Out zero, refresh-on-request, scorecard pruning off by default, temporary-only raw PBP and inactive experimental candidates are unchanged.
+
+
+## Prospective H24 capture, grading and first-pair regrade
+
+The prospective-2027 study compares the deployed baseline
+(`quarter-role-closing-6` through the ordinary settings/calibration path)
+against the pinned Task 2 `recent_workload` reference at H24 origins. The
+capture writer (`model.pretip_capture`, Part I.3) and the label reader /
+grader (`model.pretip_grade`, Part I.4) are separate. The **main database is
+never written**: every command opens it read-only, and live capture runs
+against a private consistent copy under `data/eval/prospective-2027/working/`.
+The frozen protocol is `implementation/prospective-2027/protocol/protocol.json`
+(SHA-256 `41e92e5db1c17bbb05c3927880f9fcfb03ddf5005304593e969b6802645110cf`,
+`frozenAtUtc` `2026-12-30T22:06:57Z`; rules `11f4fd7f…`). Keep the capture
+store immutable and never hand-edit a record, label package or grade
+directory.
+
+Run all commands from the project root:
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
+PY=model/.venv/bin/python
+DB=data/eval/prospective-2027/working/pretip-20261230T1400Z.sqlite3   # private snapshot a5ec3230…
+
+# Protocol identity and validation (frozen; do not edit after first publication)
+$PY -m model.prospective_protocol show
+$PY -m model.prospective_protocol validate --protocol implementation/prospective-2027/protocol/protocol.json
+
+# Read-only live preflight for the next H24 slot (no writes; writes a timestamped record only with --write-record)
+$PY -m model.pretip_capture preflight --origin 2026-12-31T22:00:00Z --slot H24 --db "$DB"
+
+# Capture one H24 slot at its scheduled origin (enumerate origin-known universe,
+# forecast both arms from the same origin-known inputs, append immutable records).
+# Run within +/-30 min of the slot and before tipoff.
+$PY -m model.pretip_capture capture --origin 2026-12-31T22:00:00Z --slot H24 --db "$DB"
+
+# Safe retry/resume after an interruption or duplicate delivery (idempotent replay;
+# conflicting duplicates are rejected and leave the store unchanged)
+$PY -m model.pretip_capture resume --origin 2026-12-31T22:00:00Z --slot H24
+
+# Regenerate the synthetic contract fixture consumed by the grader tests
+$PY -m model.pretip_capture fixture --output model/fixtures/prospective-2027/capture --overwrite
+```
+
+### Grade and regrade
+
+After a store publication, ingest verified DB finals into a separate
+final-label package and grade. Both commands are idempotent for the same DB
+state (replay returns identical bytes); a newer snapshot produces a new
+label revision and a new grade directory while the earlier grade and the
+forecast store are preserved.
+
+```sh
+$PY -m model.pretip_grade ingest-labels \
+  --store data/eval/prospective-2027/capture/store \
+  --universe data/eval/prospective-2027/capture/universe.jsonl \
+  --capture-manifest data/eval/prospective-2027/capture/capture-manifest.json \
+  --db data/player-projections.sqlite3 \
+  --protocol implementation/prospective-2027/protocol/protocol.json
+
+$PY -m model.pretip_grade grade \
+  --store data/eval/prospective-2027/capture/store \
+  --universe data/eval/prospective-2027/capture/universe.jsonl \
+  --capture-manifest data/eval/prospective-2027/capture/capture-manifest.json \
+  --db data/player-projections.sqlite3 \
+  --protocol implementation/prospective-2027/protocol/protocol.json
+
+# Inspect the latest grade and label packages
+$PY -m model.pretip_grade show
+$PY -m model.pretip_grade show-labels
+
+# Fixture dry-run (no live store/DB writes) for grader verification
+$PY -m model.pretip_grade grade \
+  --fixture model/fixtures/prospective-2027/grading \
+  --protocol implementation/prospective-2027/protocol/protocol.draft.json \
+  --out-root /tmp/prospective-grading-dry-run
+```
+
+**First pair status (2026-12-30/31).** Slot `H24@2026-12-30T23:00:00Z`, game
+`0022600482` (SAC-BKN), issued `2026-12-30T23:01:03Z`, 48 eligible cases / 96
+immutable records: baseline 47 declared `fallback` (`DISCIPLINE_PARTIALLY_VERIFIED`)
++ 1 `abstained` (`abstained_no_personal_history`), candidate 48 `issued`; 0
+official zeros from the 14:16Z snapshot. Pre-final grade
+`grade-d0dd6f6d3bf03bd3` (content `9c02dd89…`, label package
+`lbl-53f1c103da8754a4`): 48/48 outcomes pending, 0 matched pairs,
+`releaseConclusion=pending_no_verified_played_outcomes`,
+`activationAllowed=false`, coverage baseline 47/48 = 97.92% usable, candidate
+48/48 = 100%. The pending grade is retained.
+
+**Regrade after verified finals.** The main DB snapshot dated
+`2026-12-30T14:16:42Z` has no verified finals for the 2026-12-31 target games.
+Once a DB snapshot with verified finals exists (for example a refreshed
+snapshot or later main DB), rerun `ingest-labels` and `grade` with `--db`
+pointing at that snapshot; optionally pin `--as-of` for reproducibility.
+Do not edit label packages or grades by hand. The 48 target games are
+expected to become final after `2026-12-31T23:00:00Z`; the same two commands
+produce the first matched scorecard and gate table.
+
+**Next slots.** The 01:00Z (games 483/484) and 02:00Z (485) H24 windows on
+2026-12-31 were not captured by this batch. The next eligible H24 windows are
+`2026-12-31T22:00:00Z` (game 486, tipoff 2027-01-01T22:00Z) and
+`2027-01-01T00:30:00Z` (487/488), `01:00:00Z` (489), `01:30:00Z` (490) and
+`2027-01-02T02:30:00Z` (491), then `2027-01-01T18:00:00Z` and later for the
+2027-01-02 games; use `preflight` to confirm the eligible universe before
+capture. Target dates after 2026-12-31, or a fresher origin snapshot, need a
+new protocol/store version and manifest before publication; previously issued
+forecasts remain immutable. Collection continues until the frozen protocol's
+500-outcome / 8-ISO-week minimum and stop date are met.
+
+[Frozen protocol](../implementation/prospective-2027/protocol/protocol.json) · [I.3 runbook addendum](../implementation/prospective-2027/part-1-task-3/runbook-addendum.md) · [I.4 runbook addendum](../implementation/prospective-2027/part-1-task-4/runbook-addendum.md) · [Open continuation items](tasks.md#open-items-and-continuation)

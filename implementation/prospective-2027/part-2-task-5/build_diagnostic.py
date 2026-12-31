@@ -39,12 +39,25 @@ Evidence labels
   durable replay policy they are therefore *not* strict origin-known evidence;
   the main diagnostic consensus uses them as publication-only
   diagnostic availability evidence (``publication_only_archive_ingested_later``)
-  to exercise the unchanged Doubtful/Out policy.  A strict-evidence sensitivity
-  run (``strict_no_status``) disables those statuses and keeps only the
-  origin-known appearance-rate availability draw.  Both are labelled
-  retrospective diagnostic; neither is release evidence.
+  to exercise the unchanged Doubtful/Out policy.  A strict-evidence no-status
+  sensitivity run (appearance-rate availability only, dropping the archived
+  statuses) was **not** run in this bounded pass; it remains an open follow-up
+  and is not accepted as a CLI/artifact path.  Both the status-based diagnostic
+  and any future strict variant are labelled retrospective diagnostic; neither
+  is release evidence.
 * No realized lineup / target-game box information enters the main arms; the
   realized-lineup diagnostic is computed separately and reported separately.
+  The realized oracle is a point mass at ``round(actual minutes, 6)``; its
+  minutes coverage (0.359/0.359) is a strict-equality/rounding artifact, not
+  interval calibration, and is footnoted as such.
+* Fixture serialization: minutes and residual minutes are written at 6 decimal
+  places in ``team-games.json`` / ``draws.jsonl``.  Re-summed serialized team
+  totals therefore deviate from ``240 + 25*OT`` by up to 5.0e-6 (1,332/3,520
+  draws exceed 5e-7; 782-902/3,520 exceed 1e-6 depending on floating-point
+  summation order).  The documented serialized tolerance is 1e-5, while the
+  in-memory constraints are computed pre-rounding at tolerance 1e-6 (max abs
+  error 1.42e-13).  The fixture is not re-serialized at higher precision in
+  this correction pass so the pinned manifest hash stays unchanged.
 
 Usage::
 
@@ -390,9 +403,7 @@ def _build_real_team_game(
     *,
     origin: str,
     known_bound: str,
-    league_ot: list[int],
     availability_rates: dict | None = None,
-    strict_no_status: bool = False,
 ) -> dict:
     """Build origin-known spec, targets, independent arm and realized inputs."""
     meta = db.game_meta(game_id)
@@ -442,7 +453,7 @@ def _build_real_team_game(
             # Traded away / stale prior appearance, not on the origin roster.
             continue
         status = report_team[player_id]["status"] if in_report else "unknown"
-        official_zero = cr.is_official_zero(status) and not strict_no_status
+        official_zero = cr.is_official_zero(status)
         played_rows = db.player_appearances(player_id, known_bound)
         # Profile rows: played rows dated on/before the strict known bound.
         history = [row for row in played_rows
@@ -455,6 +466,7 @@ def _build_real_team_game(
             "playerId": player_id,
             "playerGameKey": cr.player_game_key(SEASON, game_id, player_id),
             "status": "out" if (official_zero and status in ("out", "doubtful")) else status,
+            "reportStatus": status,
             "officialZero": bool(official_zero),
             "inReport": bool(in_report),
             "recentTeamAppearances": int(appearance_counts.get(player_id, 0)),
@@ -757,6 +769,193 @@ def _realized_lineup(
 
 
 # ---------------------------------------------------------------------------
+# Serialized-fixture and artifact-manifest helpers
+# ---------------------------------------------------------------------------
+
+
+def _serialized_fixture_stats(fixture_root: Path) -> dict:
+    """Re-sum serialized fixture team totals and document the rounding tolerance.
+
+    ``team-games.json`` / ``draws.jsonl`` store minutes and residual minutes at
+    6 decimal places, so re-summed serialized team totals deviate from the
+    ``240 + 25*OT`` budget by up to 5.0e-6 (half of the 6-dp rounding unit per
+    bucket, summed over ~16 buckets).  In-memory constraints are computed
+    pre-rounding at tolerance 1e-6 (max abs error 1.42e-13).
+    """
+    team_games_path = Path(fixture_root) / "team-games.json"
+    if not team_games_path.exists():
+        return {"serializedFixtureAvailable": False}
+    team_games = json.loads(team_games_path.read_text(encoding="utf-8"))["teamGames"]
+    deviations: list[float] = []
+    for game in team_games:
+        residual = [float(value) for value in game["residualBucket"]["minutes"]]
+        players = [[float(value) for value in player["minutes"]]
+                   for player in game["players"]]
+        for draw in range(int(game["drawCount"])):
+            total = math.fsum([residual[draw]] + [values[draw] for values in players])
+            budget = 240.0 + 25.0 * float(game["otPeriods"][draw])
+            deviations.append(abs(total - budget))
+    return {
+        "serializedFixtureAvailable": True,
+        "draws": len(deviations),
+        "serializedPrecisionDecimals": 6,
+        "inMemoryToleranceMinutes": cr.TEAM_TOTAL_TOLERANCE,
+        "serializedToleranceMinutes": 1e-5,
+        "maxAbsBudgetDeviation": float(max(deviations)) if deviations else 0.0,
+        "drawsAtLeastHalfRoundingUnit": int(sum(
+            1 for value in deviations if value >= 5e-7)),
+        "drawsAtLeast1e-6": int(sum(
+            1 for value in deviations if value >= 1e-6)),
+        "note": ("Serialized fixture only: 6-dp minutes/residual rounding gives "
+                 "<= 5.0e-6 re-summed budget deviation (1,332/3,520 draws exceed "
+                 "5e-7; 782-902/3,520 exceed 1e-6 depending on summation order). "
+                 "Use tolerance 1e-5 for serialized fixture sums; the in-memory "
+                 "constraints and embedded per-team-game constraints are "
+                 "pre-rounding at 1e-6 (max 1.42e-13)."),
+    }
+
+
+def _parse_sha256sums(path: Path) -> list[tuple[str, str]]:
+    entries: list[tuple[str, str]] = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        digest, name = line.split(None, 1)
+        entries.append((name.strip().lstrip("*"), digest.lower()))
+    return entries
+
+
+def _write_artifact_manifests(out_dir: Path, fixture_root: Path) -> dict:
+    """Write fixture/evidence SHA256SUMS plus a structured ``hashes.json``.
+
+    * fixture ``SHA256SUMS``: every file directly in the fixture directory
+      except ``SHA256SUMS`` itself (entries relative to the fixture directory;
+      standard ``sha256  name`` lines, verified by ``model.fixture_integrity``).
+    * evidence ``SHA256SUMS``: every file under the evidence directory except
+      ``SHA256SUMS`` itself (including ``hashes.json``), relative to that dir.
+    * ``hashes.json``: structured project-relative entries for evidence,
+      fixture, code and report files, grouped by role, with fixture hashes and
+      an ``artifactDigest`` over the entries.
+    """
+    out_dir = Path(out_dir).resolve()
+    fixture_root = Path(fixture_root).resolve()
+    fixture_files = sorted(
+        path for path in fixture_root.iterdir()
+        if path.is_file() and path.name != "SHA256SUMS")
+    fixture_lines = [f"{sha256_file(path)}  {path.name}" for path in fixture_files]
+    (fixture_root / "SHA256SUMS").write_text("\n".join(fixture_lines) + "\n",
+                                             encoding="utf-8")
+
+    evidence_files = sorted(
+        path for path in out_dir.rglob("*")
+        if path.is_file() and path.name not in ("SHA256SUMS", "hashes.json")
+        and "__pycache__" not in path.parts)
+    evidence_lines = [f"{sha256_file(path)}  {path.relative_to(out_dir).as_posix()}"
+                      for path in evidence_files]
+
+    code_files = [
+        ROOT / "model/challenger_rotation.py",
+        ROOT / "tests/test_challenger_rotation.py",
+        ROOT / "implementation/prospective-2027/part-2-task-5/build_diagnostic.py",
+    ]
+    report_files = sorted((ROOT / "implementation").glob(
+        "part-2-task-5-team-rotation-*.md"))
+    entries: dict[str, dict] = {}
+
+    def _add(path: Path) -> None:
+        if not path.exists():
+            return
+        relative = path.resolve().relative_to(ROOT.resolve()).as_posix()
+        entries[relative] = {"sha256": sha256_file(path), "bytes": path.stat().st_size}
+
+    for path in evidence_files:
+        _add(path)
+    for path in fixture_files:
+        _add(path)
+    for path in code_files:
+        _add(path)
+    for path in report_files:
+        _add(path)
+    groups = {
+        "evidence": [path.resolve().relative_to(ROOT.resolve()).as_posix()
+                     for path in evidence_files],
+        "fixture": [path.resolve().relative_to(ROOT.resolve()).as_posix()
+                    for path in fixture_files],
+        "code": [path.resolve().relative_to(ROOT.resolve()).as_posix()
+                 for path in code_files if path.exists()],
+        "reports": [path.resolve().relative_to(ROOT.resolve()).as_posix()
+                    for path in report_files],
+    }
+    fixture_manifest = json.loads((fixture_root / "manifest.json").read_text(encoding="utf-8"))
+    payload = {
+        "manifestVersion": "part2-task5-artifact-hashes-1",
+        "generatedAtUtc": utc_now(),
+        "fixtureId": fixture_manifest.get("fixtureId"),
+        "fixtureManifestSha256": sha256_file(fixture_root / "manifest.json"),
+        "fixtureDataSha256": fixture_manifest.get("fixtureDataSha256"),
+        "hashPolicy": "SHA-256 of file bytes; entries are project-relative",
+        "groups": groups,
+        "entries": entries,
+        "artifactDigest": hashlib.sha256(json.dumps(
+            entries, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest(),
+    }
+    (out_dir / "hashes.json").write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    evidence_lines.append(f"{sha256_file(out_dir / 'hashes.json')}  hashes.json")
+    (out_dir / "SHA256SUMS").write_text("\n".join(sorted(evidence_lines)) + "\n",
+                                        encoding="utf-8")
+    return {
+        "hashesJson": str(out_dir / "hashes.json"),
+        "artifactDigest": payload["artifactDigest"],
+        "entries": len(entries),
+        "evidenceFiles": len(evidence_files) + 1,
+        "fixtureFiles": len(fixture_files) + 1,
+        "fixtureSha256sums": str(fixture_root / "SHA256SUMS"),
+    }
+
+
+def _verify_artifact_manifests(out_dir: Path, fixture_root: Path) -> dict:
+    """Verify fixture/evidence SHA256SUMS and the structured ``hashes.json``."""
+    out_dir = Path(out_dir).resolve()
+    fixture_root = Path(fixture_root).resolve()
+    problems: list[str] = []
+    fixture_checksums = fixture_root / "SHA256SUMS"
+    if not fixture_checksums.exists():
+        problems.append("fixture SHA256SUMS missing")
+    else:
+        for name, digest in _parse_sha256sums(fixture_checksums):
+            target = fixture_root / name
+            if not target.exists() or sha256_file(target) != digest:
+                problems.append(f"fixture SHA256SUMS mismatch: {name}")
+    evidence_checksums = out_dir / "SHA256SUMS"
+    if not evidence_checksums.exists():
+        problems.append("evidence SHA256SUMS missing")
+    else:
+        for name, digest in _parse_sha256sums(evidence_checksums):
+            target = out_dir / name
+            if not target.exists() or sha256_file(target) != digest:
+                problems.append(f"evidence SHA256SUMS mismatch: {name}")
+    hashes_path = out_dir / "hashes.json"
+    entries = 0
+    if not hashes_path.exists():
+        problems.append("hashes.json missing")
+    else:
+        payload = json.loads(hashes_path.read_text(encoding="utf-8"))
+        for relative, meta in (payload.get("entries") or {}).items():
+            entries += 1
+            target = ROOT / relative
+            if not target.exists() or sha256_file(target) != meta.get("sha256"):
+                problems.append(f"hashes.json mismatch: {relative}")
+        expected_digest = hashlib.sha256(json.dumps(
+            payload.get("entries") or {}, sort_keys=True,
+            separators=(",", ":")).encode("utf-8")).hexdigest()
+        if payload.get("artifactDigest") != expected_digest:
+            problems.append("hashes.json artifactDigest mismatch")
+    return {"ok": not problems, "entries": entries, "problems": problems}
+
+
+# ---------------------------------------------------------------------------
 # Main diagnostic run
 
 
@@ -791,11 +990,11 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             home, away = meta["homeTeam"], meta["awayTeam"]
             home_block = _build_real_team_game(
                 db, game_id, target_date, home, away, origin=origin,
-                known_bound=known_bound, league_ot=league_ot,
+                known_bound=known_bound,
                 availability_rates=availability_rates)
             away_block = _build_real_team_game(
                 db, game_id, target_date, away, home, origin=origin,
-                known_bound=known_bound, league_ot=league_ot,
+                known_bound=known_bound,
                 availability_rates=availability_rates)
             blocks.append({"gameId": game_id, "targetDate": target_date,
                            "origin": origin, "originSlot": origin_slot,
@@ -999,6 +1198,7 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
                     "playerId": player_id,
                     "officialZero": bool(entry["officialZero"]),
                     "status": entry["status"],
+                    "reportStatus": entry.get("reportStatus", entry["status"]),
                     "inReport": bool(entry["inReport"]),
                     "playProbability": entry["playProbability"],
                     "appearanceCount": entry["recentTeamAppearances"],
@@ -1072,12 +1272,18 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             q90 = np.quantile(arr, 0.90, axis=1)
             crps = float(np.mean(pe.fpts_flat_metrics(farr, y_f)["fptsCrps"]))
             fmed = np.median(farr, axis=1)
+            fq25 = np.quantile(farr, 0.25, axis=1)
+            fq75 = np.quantile(farr, 0.75, axis=1)
+            fq10 = np.quantile(farr, 0.10, axis=1)
+            fq90 = np.quantile(farr, 0.90, axis=1)
             return {
                 "minutesMedianMae": float(np.mean(np.abs(med - y_m))),
                 "minutesCoverage50": float(np.mean((q25 <= y_m) & (y_m <= q75))),
                 "minutesCoverage80": float(np.mean((q10 <= y_m) & (y_m <= q90))),
                 "fptsCrps": crps,
                 "fptsMedianMae": float(np.mean(np.abs(fmed - y_f))),
+                "fptsCoverage50": float(np.mean((fq25 <= y_f) & (y_f <= fq75))),
+                "fptsCoverage80": float(np.mean((fq10 <= y_f) & (y_f <= fq90))),
             }
 
         transfer = fea_m - ind_m
@@ -1306,6 +1512,38 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
     fixture_results.extend(synthetic_results)
     real_team_game_ids = list(fixture_team_game_ids)
     synthetic_team_game_ids = [result["teamGameId"] for result in synthetic_results]
+    # Line-audit accounting (F7): fixture real lines, regenerated lines, synthetic lines.
+    non_official_zero_cases = sum(1 for meta in case_meta if not meta["officialZero"])
+    official_zero_cases = sum(1 for meta in case_meta if meta["officialZero"])
+    real_fixture_player_games = sum(len(team_results[g]["players"])
+                                    for g in fixture_team_game_ids)
+    real_fixture_official_zero = sum(
+        1 for g in fixture_team_game_ids for player in team_results[g]["players"]
+        if player["officialZero"])
+    synthetic_player_games = sum(len(result["players"]) for result in synthetic_results)
+    synthetic_official_zero = sum(
+        1 for result in synthetic_results for player in result["players"]
+        if player["officialZero"])
+    line_audit_breakdown = {
+        "regeneratedValidatedPlayerGames": non_official_zero_cases,
+        "regeneratedValidatedLines": non_official_zero_cases * DRAW_COUNT,
+        "officialZeroBlankPlayerGames": official_zero_cases,
+        "officialZeroBlankLines": official_zero_cases * DRAW_COUNT,
+        "realFixturePlayerGames": real_fixture_player_games,
+        "realFixtureLinesChecked": real_fixture_player_games * DRAW_COUNT,
+        "realFixtureOfficialZeroBlankLines": real_fixture_official_zero * DRAW_COUNT,
+        "independentIssuedPlayerGames": non_official_zero_cases,
+        "independentLinesChecked": non_official_zero_cases * DRAW_COUNT,
+        "syntheticFixturePlayerGames": synthetic_player_games,
+        "syntheticFixtureLines": synthetic_player_games * DRAW_COUNT,
+        "syntheticFixtureValidatedAtGeneration": (
+            synthetic_player_games - synthetic_official_zero) * DRAW_COUNT,
+        "syntheticFixtureOfficialZeroBlankLines": (
+            synthetic_official_zero * DRAW_COUNT),
+        "allFixturePlayerGames": real_fixture_player_games + synthetic_player_games,
+        "allFixtureLines": (
+            real_fixture_player_games + synthetic_player_games) * DRAW_COUNT,
+    }
     fixture_expected_hash = None
     if write:
         for result in fixture_results:
@@ -1346,6 +1584,26 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
     else:
         fixture_manifest_sha = None
         fixture_data_sha = None
+
+    # --- oracle-coverage artifact and serialized-fixture tolerance ---------
+    played_actual_minutes = [
+        float(outcome["actualMinutes"]) for outcome in outcomes.values()
+        if outcome["outcomeState"] == pc.OUTCOME_VERIFIED_PLAYED]
+    oracle_actuals_at_most_6dp = sum(
+        1 for value in played_actual_minutes if abs(value - round(value, 6)) <= 1e-12)
+    oracle_coverage_artifact = {
+        "cases": len(played_actual_minutes),
+        "actualMinutesAtMost6dp": int(oracle_actuals_at_most_6dp),
+        "rate": (round(oracle_actuals_at_most_6dp / len(played_actual_minutes), 6)
+                 if played_actual_minutes else None),
+        "note": ("realized_lineup_oracle is a point mass at round(actual minutes, 6); "
+                 "the reported minutesCoverage50/80 = 0.359/0.359 equals the share of "
+                 "actual minutes representable at 6 dp (78/217) and is a "
+                 "strict-equality/rounding artifact, not interval calibration. The "
+                 "pre-correction float32 predictions.npz gave 0.046; the corrected "
+                 "float64 npz reproduces 0.359."),
+    }
+    serialized_fixture = _serialized_fixture_stats(fixture_root)
 
     # --- assemble artifacts -------------------------------------------------
     target_dates_list = sorted(target_dates)
@@ -1395,11 +1653,20 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             "alignedTeamDraws": DRAW_COUNT * len(team_game_rows),
             "outcomeStates": dict(Counter(outcome["outcomeState"] for outcome in outcomes.values())),
             "officialZeroPlayerGames": sum(1 for meta in case_meta if meta["officialZero"]),
+            "playProbabilityInOpenIntervalPlayerGames": sum(
+                1 for meta in case_meta if 0.0 < meta["playProbability"] < 1.0),
+            "officialZeroPlayProbabilityZeroPlayerGames": sum(
+                1 for meta in case_meta if meta["playProbability"] == 0.0),
             "appearanceRateLt1PlayerGames": sum(
                 1 for meta in case_meta if 0.0 < meta["playProbability"] < 1.0),
             "inReportPlayerGames": sum(1 for meta in case_meta if meta["inReport"]),
             "unmodeledRosterEntries": sum(len(block[side]["unmodeled"])
                                           for block in blocks for side in ("home", "away")),
+            "modelledInjuryStatusCounts": dict(Counter(
+                meta["reportStatus"] for meta in case_meta)),
+            "reportListedInjuryStatusCounts": dict(Counter(
+                entry["status"] for block in blocks for side in ("home", "away")
+                for entry in block[side]["reportTeam"].values())),
             "injuryStatusCounts": dict(Counter(
                 entry["status"] for block in blocks for side in ("home", "away")
                 for entry in block[side]["reportTeam"].values())),
@@ -1418,7 +1685,7 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             "independentCaseSeedPolicy": "stable_seed('part2-task5-independent', season, gameId, playerId)",
             "regenerationSeedPolicy": "derived from team seed + stable_seed('regenerate', teamGameId) + player tag + draw index",
         },
-        "constraints": constraint_summary,
+        "constraints": {**constraint_summary, "serializedFixture": serialized_fixture},
         "transfers": transfer_summary,
         "nonappearanceInclusiveView": {
             "note": ("Supplementary calibration view: verified_dnp scored as zero "
@@ -1438,13 +1705,32 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
                       "otSource": payload["otSource"]}
             for game_id, payload in game_ot.items()
         },
+        "predictions": {
+            "npz": "predictions.npz",
+            "dtype": "float64",
+            "drawCount": DRAW_COUNT,
+            "note": ("Aligned 320-draw fpts/minutes are saved as float64 (the "
+                     "pre-correction run saved float32, which could not reproduce "
+                     "strict-threshold Brier exactly). The float64 npz reproduces "
+                     "the scorecard's exact Brier (and CRPS/MAE/coverage to "
+                     "floating-point tolerance); the scorecard JSON files remain "
+                     "the authoritative record."),
+        },
         "lineAudit": {
             **line_audit,
+            "breakdown": line_audit_breakdown,
             "sampleCoherentLines": sample_lines,
-            "note": ("feasibleRotation lines validated for every fixture-game draw; "
-                     "all other regenerated draws were validated and rescored inside "
-                     "regenerate_lines(validate=True); independentExposure lines "
-                     "audited from the simulator's research export."),
+            "note": ("feasibleRotation.linesChecked = real fixture player-games "
+                     "(68, incl. 8 official-zero blank lines) x 320 = 21,760; the "
+                     "272 non-official-zero modelled player-games x 320 = 87,040 "
+                     "regenerated lines were validated and exact-rescored inside "
+                     "regenerate_lines(validate=True) (66 official-zero player-games "
+                     "= 21,120 blank zero lines); independentExposure.linesChecked = "
+                     "272 issued player-games x 320 = 87,040 lines audited from the "
+                     "simulator's research export; the 46 synthetic fixture "
+                     "player-games = 14,720 lines were generated with validate=True "
+                     "(14,080 non-zero + 640 official-zero blank), making 36,480 "
+                     "coherent fixture lines in total."),
         },
         "realizedLineupUpperBound": {
             "role": "separate upper-bound diagnostic; never mixed into main arms",
@@ -1463,9 +1749,13 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
                 {"teamGameId": item["teamGameId"], **override}
                 for item in realized_summaries
                 for override in item.get("officialZeroOverridePlayers", [])],
+            "oracleCoverageArtifact": oracle_coverage_artifact,
             "note": ("Actual participants, actual minutes and actual OT periods define "
                      "the exposure; the projection reproduces the realized team total, "
-                     "so remaining error is count/shot randomness plus profile rates."),
+                     "so remaining error is count/shot randomness plus profile rates. "
+                     "Minutes coverage 0.359/0.359 is a strict-equality/rounding "
+                     "artifact (point mass at round(actual, 6)), not interval "
+                     "calibration; see oracleCoverageArtifact."),
         },
         "fixture": {
             "root": str(fixture_root),
@@ -1477,6 +1767,7 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             "syntheticAuditTeamGames": len(synthetic_team_game_ids),
             "playerGames": sum(len(result["players"]) for result in fixture_results),
             "auditCases": audit_cases,
+            "serialized": serialized_fixture,
         },
         "sources": {
             "db": str(DB_PATH),
@@ -1524,7 +1815,10 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             },
         }
         write_json(report_dir / "team-draw-ids.json", draw_id_payload)
-        # Saved aligned draws for exact reproduction of the scorecards.
+        # Saved aligned draws as float64: exact reproduction of the scorecard's
+        # strict-threshold Brier and draw-based metrics (scorecard JSON remains
+        # authoritative).  Pre-correction runs saved float32, which could not
+        # reproduce exact-threshold Brier (see predictions block / report F4).
         case_keys = [case["caseKey"] for case in cases]
         team_game_ids = [meta["teamGameId"] for meta in case_meta]
         player_ids = [meta["playerId"] for meta in case_meta]
@@ -1538,15 +1832,15 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             "drawIds": np.arange(DRAW_COUNT, dtype=np.int16),
         }
         for arm in (ARM_INDEPENDENT, ARM_FEASIBLE, ARM_REALIZED):
-            fpts = np.full((len(cases), DRAW_COUNT), np.nan, dtype=np.float32)
-            minutes = np.full((len(cases), DRAW_COUNT), np.nan, dtype=np.float32)
+            fpts = np.full((len(cases), DRAW_COUNT), np.nan, dtype=np.float64)
+            minutes = np.full((len(cases), DRAW_COUNT), np.nan, dtype=np.float64)
             status = np.empty(len(cases), dtype="U32")
             for index, case in enumerate(cases):
                 mapping = forecasts[arm].get(case["caseKey"]) or {}
                 status[index] = str(mapping.get("status") or "missing")
                 if mapping.get("status") in ("issued", "official_status_zero"):
-                    fpts[index] = np.asarray(mapping["fpts"], dtype=np.float32)
-                    minutes[index] = np.asarray(mapping["minutes"], dtype=np.float32)
+                    fpts[index] = np.asarray(mapping["fpts"], dtype=np.float64)
+                    minutes[index] = np.asarray(mapping["minutes"], dtype=np.float64)
             prefix = {"independent_exposure": "independent",
                       "feasible_rotation": "feasible",
                       "realized_lineup_oracle": "realized"}[arm]
@@ -1593,6 +1887,9 @@ def run_diagnostic(*, write: bool = True, out_dir: Path = EVIDENCE_DIR,
             },
             "subgroups": subgroup_diagnostics,
         })
+        manifest_info = _write_artifact_manifests(report_dir, fixture_root)
+        print(f"[ii5] manifests: {manifest_info['entries']} entries, "
+              f"artifactDigest {manifest_info['artifactDigest'][:16]}...", flush=True)
     elapsed = time.time() - started
     print(f"[ii5] done in {elapsed:.1f}s; player-games {len(cases)}, "
           f"team-games {len(team_game_rows)}, fixture {len(fixture_results)} team-games",
@@ -1846,9 +2143,15 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true",
                         help="recompute without writing; compare key artifacts")
+    parser.add_argument("--manifests-only", action="store_true",
+                        help="rewrite only hashes.json / SHA256SUMS from files on disk")
     parser.add_argument("--out", default=str(EVIDENCE_DIR))
     parser.add_argument("--fixture-root", default=str(FIXTURE_ROOT))
     args = parser.parse_args(argv)
+    if args.manifests_only:
+        info = _write_artifact_manifests(Path(args.out), Path(args.fixture_root))
+        print(json.dumps(info, indent=2))
+        return 0
     if args.check:
         return _check_reproducibility(Path(args.out), Path(args.fixture_root))
     result = run_diagnostic(write=True, out_dir=Path(args.out),
@@ -1885,6 +2188,9 @@ def _check_reproducibility(out_dir: Path, fixture_root: Path) -> int:
     fixture_expected = json.loads((fixture_root / "expected.json").read_text(encoding="utf-8"))
     expected_hash = fixture_expected.get("manifestSha256")
     saved_hash = saved.get("fixture", {}).get("manifestSha256")
+    manifests = _verify_artifact_manifests(out_dir, fixture_root)
+    if not manifests["ok"]:
+        mismatches.append("artifactManifests")
     print(json.dumps({
         "reproducible": not mismatches,
         "mismatchedSections": mismatches,
@@ -1894,6 +2200,7 @@ def _check_reproducibility(out_dir: Path, fixture_root: Path) -> int:
         "countsMatch": json.dumps(saved.get("counts"), sort_keys=True) ==
                        json.dumps(fresh.get("counts"), sort_keys=True),
         "fixtureManifestRecorded": saved.get("fixture", {}).get("fixtureId"),
+        "artifactManifests": manifests,
     }, indent=2))
     return 0 if not mismatches else 1
 

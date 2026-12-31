@@ -3,7 +3,7 @@
 Owner: i3-capture (Part I.3). Baseline commit when work started: `30e2a02`
 ("Add prospective-2027 shared contract, fixtures and evaluation runner
 (Checkpoint 0)"). Shared contract modules were not edited
-(`model/prospective_contract.py` sha256 `c43af0bd…`,
+(`model/prospective_contract.py` sha256 `9e6c1046…`,
 `model/prospective_eval.py` sha256 `a363eb8d…`). No git commit/push was made
 from this task; the lead commits at milestones.
 
@@ -145,7 +145,17 @@ enabled, prefix fits enabled) applies the released calibration via the
   `productionEquivalent=true`, `diagnosticOnly=false`; `applied.role="applied"`,
   `matchup="applied"`, `closing="applied"`, `injury="unknown_not_listed"` (no
   origin-known report for these target games at the snapshot), `calibration=
-  true`.
+  true`. **Component-level disclosure (added 2026-12-31 after independent
+  review):** those are aggregate/configuration labels; per-record first-pair
+  component statuses are `matchupStatus=applied` 48/48, `roleStatus=applied`
+  47/48 (1 `unavailable_no_valid_minutes`, the abstained debut 1627732), and
+  `closingStatus=applied` 42/48 (6 `unavailable`: the abstained debut plus 5
+  declared-fallback cases). The contract `fallback` status on the other 47
+  baseline rows is the provider's `DISCIPLINE_PARTIALLY_VERIFIED` coverage
+  label, not a closing failure; all component fallbacks are recorded in each
+  record's provenance and are eligible per the frozen protocol. Hash note:
+  `model/prospective_contract.py` is `9e6c1046…` after the retrospective-
+  envelope cohort-merge fix (freeze-time snapshot was `c43af0bd…`).
 * `provenance.fitComponents`: calibration artifact fit cutoff `2026-12-15`;
   prefix-fitted `form_hmm`/`role_priors`/`closing_model` at origin
   `knownDateBound=2026-12-30` (`fitMode="retrospective_prefix_fit"`,

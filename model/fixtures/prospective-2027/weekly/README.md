@@ -6,7 +6,7 @@ Synthetic contract fixture; **not real evidence**. See
 
 Files:
 - `weekly-fixture.json`: 4 teams (teamA/teamB = audit matchup,
-  teamC/teamD = deterministic tie matchup), 45 players, week-9 verified
+  teamC/teamD = deterministic tie matchup), 44 players, week-9 verified
   schedule with a verified correction moved in (`gIn`), moved out
   (`gCorr`) and an unverified assignment (`gUnv`), complete-line
   supports, verified finals and one settled slot per side.

@@ -61,7 +61,7 @@ Task board: task-4.
 | main DB `data/player-projections.sqlite3` (unchanged before/after) | `ce5e85d255fc4dfaae1534aa696c6cf68f0dcd38e9a3e9968400148cef70d769` |
 | retained tuning `tuning.json` | `acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924` |
 | retained prior pool `diagnostic.pkl` | `2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9` |
-| shared `model/prospective_contract.py` (unedited) | `c43af0bd9e1bc8b1fdce67be225d16c33e78017ec0bff4159e863750631ebdd7` |
+| shared `model/prospective_contract.py` (unedited) | `9e6c1046d33c12516c87c7a209125c91245df939abee0083b9b2fe5e4dbd2ab0` |
 
 Changed/added files: `model/pretip_serving.py`, `model/pretip_capture.py`,
 `tests/test_pretip_capture.py`, `model/test_pretip_capture.py` (symlink),
@@ -102,7 +102,14 @@ snapshot:
 * configuration: `classification=historically_reconstructable_reference`
   (productionEquivalent/authoritative, non-diagnostic); role/matchup/closing
   applied; `injury=unknown_not_listed` (no origin-known Dec-31 report at this
-  snapshot).
+  snapshot). **Component-level disclosure (added 2026-12-31 after independent
+  review):** these are aggregate labels; per-record first-pair statuses are
+  matchup applied 48/48, role applied 47/48 (1 `unavailable_no_valid_minutes`,
+  the abstained debut 1627732) and closing applied 42/48 (6 `unavailable`: the
+  abstained debut + 5 declared-fallback cases). The 47 `fallback` contract
+  rows are the provider's `DISCIPLINE_PARTIALLY_VERIFIED` coverage label, not
+  closing failures; component statuses are recorded per record and are
+  eligible per the frozen protocol.
 * components: calibration artifact cutoff `2026-12-15`; prefix-fitted
   role-HMM/role-priors/closing at the origin known-date bound
   (`2026-12-30` → `2026-12-30T00:00:00Z`); effective record

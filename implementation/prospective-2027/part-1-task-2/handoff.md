@@ -17,7 +17,7 @@ carry forward the original Task 2 decision as issued.
   [`episode-tables.md`](episode-tables.md), `episode-alerts.jsonl.gz`,
   `episode-labels.jsonl.gz`, [`run_episode_diagnostic.py`](run_episode_diagnostic.py).
 - Full report:
-  [`implementation/part-1-task-2-role-episode-grading-20261230-202143.md`](../../part-1-task-2-role-episode-grading-20261230-202143.md).
+  [`implementation/part-1-task-2-role-episode-grading-20261230-202751.md`](../../part-1-task-2-role-episode-grading-20261230-202751.md).
 
 ## 1. What I.4 should call
 

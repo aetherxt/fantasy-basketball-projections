@@ -592,11 +592,33 @@ class CouplingTest(unittest.TestCase):
         self.assertGreater(_spearman(same_game[left]["fpts"], same_game[right]["fpts"]), 0.15)
         self.assertLess(abs(_spearman(role[left]["fpts"], role[right]["fpts"])), 0.15)
         self.assertGreater(_spearman(combined[left]["fpts"], combined[right]["fpts"]), 0.15)
+        # Reproducible pair-level values (default fixture + seed; quoted in
+        # the report and recomputable via couple_player_games on the fixture):
+        # shared opponents pA_SF vs pB_SG in g1.
+        self.assertAlmostEqual(_spearman(independent[left]["fpts"], independent[right]["fpts"]),
+                               0.0625, places=6)
+        self.assertAlmostEqual(_spearman(same_game[left]["fpts"], same_game[right]["fpts"]),
+                               0.3625, places=6)
+        self.assertAlmostEqual(_spearman(role[left]["fpts"], role[right]["fpts"]),
+                               0.05, places=6)
+        self.assertAlmostEqual(_spearman(combined[left]["fpts"], combined[right]["fpts"]),
+                               0.325, places=6)
+        feasible = _coupled("feasible_team_combined")
+        self.assertAlmostEqual(_spearman(feasible[left]["fpts"], feasible[right]["fpts"]),
+                               0.275, places=6)
         # Teammates: pA_SF and pA_UTIL on nba1 in g1.
         teammate = "2026|g1|pA_UTIL"
         self.assertGreater(_spearman(same_game[left]["fpts"], same_game[teammate]["fpts"]), 0.15)
         self.assertLess(abs(_spearman(role[left]["fpts"], role[teammate]["fpts"])), 0.15)
         self.assertGreater(_spearman(combined[left]["fpts"], combined[teammate]["fpts"]), 0.15)
+        self.assertAlmostEqual(_spearman(independent[left]["fpts"], independent[teammate]["fpts"]),
+                               -0.0125, places=6)
+        self.assertAlmostEqual(_spearman(same_game[left]["fpts"], same_game[teammate]["fpts"]),
+                               0.225, places=6)
+        self.assertAlmostEqual(_spearman(role[left]["fpts"], role[teammate]["fpts"]),
+                               -0.075, places=6)
+        self.assertAlmostEqual(_spearman(combined[left]["fpts"], combined[teammate]["fpts"]),
+                               0.425, places=6)
         # Whole-draw multisets preserved exactly for the shared-opponent pair.
         for key in (left, right):
             np.testing.assert_array_equal(np.sort(baseline[key]), np.sort(same_game[key]["fpts"]))
@@ -611,6 +633,7 @@ class CouplingTest(unittest.TestCase):
         self.assertLess(abs(dependence["independent"]["sameGameAll"]["meanSpearman"]), 0.05)
 
     def test_cross_game_role_persistence_ablation(self):
+        independent = _coupled("independent")
         same_game = _coupled("joint_same_game")
         role = _coupled("joint_role_persistence")
         combined = _coupled("joint_combined")
@@ -620,12 +643,33 @@ class CouplingTest(unittest.TestCase):
         self.assertLess(abs(_spearman(same_game[left]["fpts"], same_game[right]["fpts"])), 0.15)
         self.assertGreater(_spearman(role[left]["fpts"], role[right]["fpts"]), 0.15)
         self.assertGreater(_spearman(combined[left]["fpts"], combined[right]["fpts"]), 0.15)
+        # Reproducible pair-level values (default fixture + seed).
+        self.assertAlmostEqual(_spearman(independent[left]["fpts"], independent[right]["fpts"]),
+                               0.0, places=6)
+        self.assertAlmostEqual(_spearman(same_game[left]["fpts"], same_game[right]["fpts"]),
+                               0.0875, places=6)
+        self.assertAlmostEqual(_spearman(role[left]["fpts"], role[right]["fpts"]),
+                               0.275, places=6)
+        self.assertAlmostEqual(_spearman(combined[left]["fpts"], combined[right]["fpts"]),
+                               0.35, places=6)
         # Three-game player pB_G: g3 vs g4 vs gIn.
         for other in ("2026|g4|pB_G", "2026|gIn|pB_G"):
             self.assertGreater(_spearman(role["2026|g3|pB_G"]["fpts"],
                                          role[other]["fpts"]), 0.15)
             self.assertLess(abs(_spearman(same_game["2026|g3|pB_G"]["fpts"],
                                           same_game[other]["fpts"])), 0.15)
+        self.assertAlmostEqual(_spearman(independent["2026|g3|pB_G"]["fpts"],
+                                         independent["2026|g4|pB_G"]["fpts"]),
+                               -0.016667, places=5)
+        self.assertAlmostEqual(_spearman(same_game["2026|g3|pB_G"]["fpts"],
+                                         same_game["2026|g4|pB_G"]["fpts"]),
+                               -0.05, places=6)
+        self.assertAlmostEqual(_spearman(role["2026|g3|pB_G"]["fpts"],
+                                         role["2026|g4|pB_G"]["fpts"]),
+                               0.2, places=6)
+        self.assertAlmostEqual(_spearman(combined["2026|g3|pB_G"]["fpts"],
+                                         combined["2026|g4|pB_G"]["fpts"]),
+                               0.283333, places=5)
         dependence = _result()["dependence"]
         self.assertGreater(dependence["joint_role_persistence"]["crossGameSamePlayer"]["meanSpearman"], 0.2)
         self.assertGreater(dependence["joint_combined"]["crossGameSamePlayer"]["meanSpearman"], 0.2)

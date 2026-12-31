@@ -93,7 +93,15 @@ DIAGNOSTIC_PLAN = {
     "fitBlock": "confirmation",
     "fitCutoffUtc": "2026-04-17T00:00:00Z",
     "fitFirstTargetDate": "2026-01-16",
-    "fitLastTargetDate": "2026-04-15",
+    "fitLastTargetDate": "2026-04-12",
+    # Conservative cutoff: last fit target is 2026-04-12, last fit label is
+    # known from 2026-04-14T00:00:00Z (target + 2 days); 2026-04-17 is 5 days
+    # after the last target and 3 days after the last label.
+    "fitLastLabelKnownFromUtc": "2026-04-14T00:00:00Z",
+    "devFitFirstTargetDate": "2026-01-16",
+    "devFitLastTargetDate": "2026-02-22",
+    "devAdaptFirstTargetDate": "2026-02-23",
+    "devAdaptLastTargetDate": "2026-04-12",
     "devFitWeeks": ("2026-W03", "2026-W04", "2026-W05",
                     "2026-W06", "2026-W07", "2026-W08"),
     "devAdaptWeeks": ("2026-W09", "2026-W10", "2026-W11",

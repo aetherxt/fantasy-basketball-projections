@@ -23,6 +23,10 @@ HTTP tests require local loopback. Tests use the system temporary directory. Set
 | Scoring and measured opportunities | `test_scoring_inputs`, `test_opportunity_and_matchup_rates` |
 | Origin-scoped inputs and model evidence | `test_replay_context`, `test_training_source_provenance`, `test_composer_evidence`, `test_evaluation_provenance` |
 | Artifact verification and release | `test_fixture_integrity`, `test_weekly_release`, `test_weekly_grade_revision`, `test_model_readiness`, `test_prospective_capture` |
+| Prospective-2027 contract, envelope and evaluation runner | `test_prospective_contract`, `test_prospective_eval` |
+| Task 2 erratum timing and role-episode grading | `test_online_predict_timing`, `test_episode_grade` |
+| Prospective H24 producer, capture and grader | `test_pretip_capture`, `test_pretip_grade` |
+| Part II challenger adapters (bounded retrospective diagnostics) | `test_challenger_prior`, `test_challenger_robust_workload`, `test_challenger_duration`, `test_challenger_dispersion`, `test_challenger_rotation`, `test_challenger_joint_weekly`, `test_challenger_ensemble`, `test_challenger_sequence` |
 
 Search by the test method name when a historical report names an old assignment module. New regression cases belong beside the existing contract or entry point they exercise. Keep separate suites for large subsystems when combining them would obscure the setup or shared fixtures.
 

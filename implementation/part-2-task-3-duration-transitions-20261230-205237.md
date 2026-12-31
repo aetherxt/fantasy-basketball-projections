@@ -14,7 +14,53 @@ No candidate is recommended for advancement; see §9.
 **Fixtures:** `model/fixtures/prospective-2027/duration/`
 **Handoff:** `implementation/prospective-2027/part-2-task-3/handoff.md`
 
+**Review (2026-12-31):** independent review verdict **pass-with-findings**
+(`implementation/prospective-2027/coordinator/review-ii1-ii4.md`, §3.3);
+findings applied in "Reviewer corrections applied" below. Metrics artifacts,
+store and gate/do-not-advance recommendation are unchanged.
+
 ---
+
+## Reviewer corrections applied (2026-12-31)
+
+Independent review: `implementation/prospective-2027/coordinator/review-ii1-ii4.md`
+(§3.3, pass-with-findings; do-not-advance unchanged; no gate-changing
+findings). Corrections applied within this task's write scope, without
+changing the store, the hazard parameters, the scorecards or the gate:
+
+1. **Teammate-return hazard increment (report §2, §8.3).** Corrected the
+   referent: at age 1 duration hazard is returned **0.5377** vs still-absent
+   **0.4775** = **+0.060**; the previously quoted **+0.034** is returned
+   (0.5377) vs pooled/default (0.5038). Constant arm: returned 0.446 vs
+   absent 0.404 = +0.042 (+0.026 vs default). Direction unchanged; magnitude
+   relative to still-absent was understated.
+2. **`run.log` traceback explained.** The historical log is preserved
+   unchanged; `implementation/prospective-2027/part-2-task-3/run-log-note.md`
+   records the timeline and validation. The `KeyError: 'caseKey'` came from
+   the old inline evaluation block *after* the complete store and transition
+   audit had been written; evaluation ran afterwards from the frozen artifacts
+   via `evaluate_slices.py`, and `run_diagnostic.py` was then refactored to
+   delegate to `evaluate_slices.py`/`finalize_artifacts.py`. §10 explains the
+   timeline; store validates and all reported numbers re-derive (reviewer
+   independently recomputed and matched them).
+3. **II.2 composed arm marked non-reproducible/pending.** The 04:07–04:16Z run
+   used the prior II.2 module; its sha was not recorded by this task (and is
+   not in II.2's handoff), while the current module is `aa7ba816…`.
+   `build_robust_profile`'s missing-count prior behaviour differs between
+   those builds for rows with missing raw counts (per II.2: 275/64,549 history
+   rows; unquantified on this slice). The composed arm's metrics are
+   unchanged, diagnostic-optional and **not used in the gate** (§7, §9);
+   `case-manifest.json`/`run-summary.json` now record
+   `status=non-reproducible-pending`, `runTimeModuleSha=null` and
+   `reproducibleFromCurrentSources=false`. Garbled hash wording in §7/§10 and
+   the handoff is fixed.
+4. **Hash convention stated.** Report-equivalent manifest value `748847c3…`
+   is the **canonical manifest hash** carried in records and
+   `run-summary.manifestSha256`; `store/manifest.json` on disk has file
+   SHA-256 `c2452002…` (now recorded as `manifestFileSha256`). Other file
+   hashes are SHA-256 of file bytes.
+
+No metric, contrast, coverage count, store record or gate conclusion changed.
 
 ## 1. Question and design
 
@@ -109,11 +155,15 @@ duration t=1..5 = 0.477/0.370/0.312/0.274/0.247; verified returned duration =
 
 Reading: the pooled duration curve falls from 0.50 at the first follow-up to
 0.27 by the fifth; the duration and constant curves cross (0.504 > 0.420 at
-age 1; 0.267 < 0.420 at age 5). Verified teammate return raises the hazard by
-≈ +0.034 at age 1 relative to still-absent, but the teammate terms are weakly
-identified (SE 0.20–0.25): their direction agrees with the audit hypothesis
-("rotation opening reverts after the teammate returns") while the magnitude is
-uncertain. Contractions revert faster than expansions in both arms.
+age 1; 0.267 < 0.420 at age 5). At age 1 the duration hazard is **0.5377**
+when a verified high-minute teammate has returned, vs **0.4775** when the
+teammate was absent at the trigger and has not returned — **+0.060 relative to
+still-absent**; the previously quoted +0.034 is returned (0.5377) vs the
+pooled/default curve (0.5038). Constant arm: returned 0.446 vs still-absent
+0.404 = +0.042 (+0.026 vs default). The teammate terms are weakly identified
+(SE 0.20–0.25): their direction agrees with the audit hypothesis ("rotation
+opening reverts after the teammate returns") while the magnitude is uncertain.
+Contractions revert faster than expansions in both arms.
 
 ## 3. Audit fixtures
 
@@ -305,18 +355,26 @@ has survived several appearances it retains more of it (age 4–5: weight
 `w` in both arms, the empirical contrast between the two arms is attributable
 to duration dependence alone.
 
-## 7. II.2 composition (diagnostic-optional, executed)
+## 7. II.2 composition (diagnostic-optional; executed, non-reproducible/pending)
 
 `model.challenger_robust_workload.build_robust_profile` (frozen II.2 params
 `robust-params.json` sha256 `ad6a88483e68…`) was available and was used as the
 shared emission builder for `ii2_robust_duration`; the duration hazard,
 mixture rule, simulator and seed are the same as `duration_hazard` (hazard and
-weight identical 1,400/1,400). The II.2 frozen parameters and
-`build_robust_profile` behaviour are unchanged by ii2's later 04:22Z
-missing-count-prior cleanup (module sha then `aa7ba816…`; current sha
-`aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182`); the run
-used the immediately prior module for a small missing-count prior detail.
-Composition status: **available and executed, diagnostic-optional**. It is
+weight identical 1,400/1,400). **The run used the II.2 module prior to ii2's
+04:22Z edit; its sha was not recorded by this task (and is not in II.2's
+handoff), so the run-time module sha is unknown.** The current module sha is
+`aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182`; frozen
+params, `build_robust_profile` signature/draws and the simulator adapter are
+unchanged, but the missing-count prior behaviour of `build_robust_profile`
+**does differ** for rows with missing raw counts (per II.2: 275/64,549 history
+rows, 0.43%; unquantified on this 1,400-case slice). The composed arm is
+therefore **non-reproducible from current sources / pending** until rebuilt
+under the pinned current module sha; `case-manifest.json` and
+`run-summary.json` record `status=non-reproducible-pending` and
+`runTimeModuleSha=null`. Its metrics are diagnostic-optional and are **not
+used in the gate**. Composition status: executed, diagnostic-optional,
+non-reproducible/pending. It is
 **not** duration-isolated: no robust-only arm is in this store, so
 `ii2_robust_duration − fixed_workload` mixes robust workload emission with the
 role transition. On the primary slice the composed arm is worse than fixed
@@ -346,7 +404,9 @@ gate recommendation.
    weeks, exploratory). The constant-hazard arm pays for over-reverting those
    cases (teammate-returned: constant − fixed +0.035 [+0.031, +0.038]).
 3. **Teammate evidence is directionally supported but weakly identified.**
-   Verified teammate return raises the fitted hazard (+0.034 at age 1 vs
+   At age 1 the fitted duration hazard is 0.5377 with a verified teammate
+   return vs 0.4775 with the teammate still absent (+0.060 vs still-absent;
+   +0.034 vs the pooled/default curve 0.5038; constant arm +0.042 vs
    still-absent); only 94 development episodes have a verified absent teammate
    at trigger and the covariate SEs are 0.20–0.25, so the magnitude is
    shrunk. The no-teammate-evidence arm uses the pooled duration curve.
@@ -400,24 +460,52 @@ OPENBLAS_NUM_THREADS=1 TMPDIR=/tmp model/.venv/bin/python …`):
 4. `evaluate_slices.py` (18.7 s) and `finalize_artifacts.py` can be rerun
    independently from the frozen store/audit.
 
+**Run timeline and `run.log`.** The forecast run at 04:07–04:16Z wrote the
+complete store (5,600 records) and `transition-audit.jsonl`; its old inline
+evaluation block then raised `KeyError: 'caseKey'` (it looked up the case key
+at the record top level instead of `record["case"]["caseKey"]`). `run.log` is
+that historical stdout/stderr, preserved unchanged; `run-log-note.md` records
+the timeline. Evaluation was moved to `evaluate_slices.py` and run afterwards
+from the frozen store/audit (04:25–04:38Z), then `run_diagnostic.py` was
+refactored to call `evaluate_slices.py` and `finalize_artifacts.py` (current
+sha256 `24692d2b…`); `finalize_artifacts.py` wrote the manifests. The
+forecast chain was not re-run end-to-end during the review correction; the
+store validates (`prospective_contract.validate_store`: 5,600 records, 5,600
+distinct row keys, 0 conflicts, all `issued`/`retrospective_diagnostic`) and
+every number in this report re-derives from the store + audit + envelope
+(`evaluate_slices.py` reruns in ~19 s; the independent reviewer recomputed the
+same metrics and contrasts). Re-running the current chain would reproduce the
+same store/audit idempotently with the same frozen hazard parameters.
+
 Key hashes:
 - `model/challenger_duration.py` `e044d538557897d99aab2dda08af4c76f618c09030f04638438acc4cd2191a6e`
 - `tests/test_challenger_duration.py` `3945fbe4500edc1ae62f2bd228d7be1b82368de4601678a1206e24557571f054`
 - `hazard-params.json` (evidence and fixtures) `c5bb587223a6f9edc5ea30848cbb2d2171fdedaaf71c44e4f9f2388e74d36ad3`
 - fixtures: `audit-cases.json` `d977e613…`, `expected.json` `8bcd4a35…`, `fit-episodes.json` `56e47c38…`, `prior-pool.json` `9a78697f…`
-- store: 5,600 records, records sha256 `f2fe05d0c129e8ea79570d305f5e664b5e77e2758ed7cc8ebce26bd750ee552f`, manifest sha256 `748847c3955d42e040870851b79979b640eff3520ca8812cbf28e50ecdaf4909`; validated by `prospective_contract.validate_store` (0 conflicts; 5,600 distinct row keys).
-- source: dataset cases `8cd323c9…`, dataset outcomes `1c732d13…`, tuning `acd01da5…`; episodes `2b0e8688…`; II.2 params `ad6a8848…`, II.2 module at run `aa7ba816…` (current) vs pre-04:22Z build used at 04:07–04:16Z.
+- store: 5,600 records, records sha256 `f2fe05d0c129e8ea79570d305f5e664b5e77e2758ed7cc8ebce26bd750ee552f`;
+  canonical manifest hash `748847c3955d42e040870851b79979b640eff3520ca8812cbf28e50ecdaf4909`
+  (carried in records and `run-summary.manifestSha256`; **hash convention:**
+  this is the canonical manifest digest, not the file digest);
+  `store/manifest.json` file SHA-256
+  `c2452002710a061a5831af6cb7d7cc5c488c30aee8363a81488093be389c7de1`
+  (recorded as `run-summary.manifestFileSha256`). Validated by
+  `prospective_contract.validate_store` (0 conflicts; 5,600 distinct row keys).
+- source: dataset cases `8cd323c9…`, dataset outcomes `1c732d13…`, tuning `acd01da5…`; episodes `2b0e8688…`.
+- II.2: frozen params `ad6a8848…`; current module `aa7ba816…`; **run-time module sha not recorded** (prior build, pre-04:22Z edit) → composed arm non-reproducible/pending (§7). `build_robust_profile` missing-count prior behaviour differs between the run-time prior build and current `aa7ba816…`.
 
 ## 11. Open dependencies
 
 - **II.2 composition:** available and executed as `ii2_robust_duration`
-  (frozen params `ad6a8848…`; II.2 module was updated after this run for a
-  narrow missing-count prior fix — `build_robust_profile` signature/draws
-  unchanged; pin `aa7ba816…` for the current module). A robust-only arm is
-  not in this store, so composition is not duration-isolated; the II.2
-  adapter's own store/scorecard remains the reference for robust workload
-  alone. No composition artifact was produced by II.2; this module owns the
-  composed arm.
+  (frozen params `ad6a8848…`) but **non-reproducible/pending**: the run used
+  the prior II.2 module (pre-04:22Z; run-time sha not recorded), whose
+  missing-count prior behaviour differs from current `aa7ba816…`. The
+  composed arm's metrics are diagnostic-optional and not used in the gate;
+  rebuilding it under the pinned current module sha is a pending dependency
+  (requires re-extracting origin-known histories and re-scoring the composed
+  arm; not done here). A robust-only arm is not in this store, so composition
+  is not duration-isolated; the II.2 adapter's own store/scorecard remains the
+  reference for robust workload alone. No composition artifact was produced
+  by II.2; this module owns the composed arm.
 - **Confirmation evidence:** none; this block is inspected diagnostic.
 - **Fresh-origin follow-up:** required before any release consideration; the
   duration effect is too small/locally resolved here to justify advancing on

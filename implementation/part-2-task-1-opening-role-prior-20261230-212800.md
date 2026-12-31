@@ -21,6 +21,49 @@ diagnostic evidence can never qualify an arm for release.
 - Baseline source commit: `30e2a02d2ea26479b86b50e9a1836b2143285b49` (untracked work;
   no commit/push performed by this task)
 
+## Reviewer corrections applied (2026-12-31)
+
+Independent review: [`prospective-2027/coordinator/review-ii1-ii4.md`](prospective-2027/coordinator/review-ii1-ii4.md)
+§3.1 (II.1), findings 1–2, and §3.3 finding 4 (evidence-hygiene note that
+II.1/II.4 reports quote file SHAs and should state the convention).
+Corrections below are applied to this report and
+`handoff.md` only; **no metric, contract store, scorecard, tuning result,
+prior artifact or gate/decision changed** (report and handoff are not in
+`hashes.json`'s evidence group by design, so `hashes.json` and all artifact
+SHAs are unchanged):
+
+1. **§3 tuning table — corrected "Best" objectives and CIs.** The previously
+   shown 8.6237 / 8.6374 / 8.6377 were the *selected* candidates' objectives,
+   mislabelled as best; corrected to `kappaMinutes` best 0 = 8.6081,
+   `kappaRateMinutes` best 120 = 8.6052, `kappaConversionAttempts` best 0 =
+   8.6172 (`coldStartSigmaScale` 0 = 8.6377 was correct). Added the paired
+   Δ selected − best [95% CI] column for all four parameters and re-checked
+   every cell against `tuning-shrinkage.json`. Qualified the selection
+   rationale: only `kappaMinutes` (2 vs 0: +0.0156 [−0.0075, +0.0438]) is
+   statistically indistinguishable from its best candidate;
+   `kappaRateMinutes` (240 vs 120: +0.0322 [+0.0069, +0.0484]) and
+   `kappaConversionAttempts` (200 vs 0: +0.0205 [+0.0004, +0.0471]) are
+   paired-significantly worse on the development tuning set and were selected
+   only because they remain within the predeclared 0.5% practical-equivalence
+   band with a stronger-pooling tie-break.
+2. **§6 controls table — corrected "Min cov50" cells and parity narrative.**
+   The `online_update` and `recent_workload` "Min cov50" cells were their
+   FPTS cov50 values; corrected to minutes cov50 (0.4745 → 0.4709; 0.4636 →
+   0.5164), an explicit FPTS cov50 column was added, and the reconstruction
+   narrative was corrected (mean Brier 0.09927 vs 0.09923; CRPS, median MAE,
+   minutes coverage and interval widths agree). Noted that `recent_workload`
+   is also stronger on minutes coverage (cov50 0.5164, cov80 0.7727).
+3. **§4 wording.** Tightened "verified-debut" wording: the 190 `debut`-flagged
+   cases include 126 verified DNP and 37 unverified; 27 are verified played.
+4. **§11 hash convention.** Stated explicitly: evidence SHAs are file SHA-256
+   unless labelled canonical; the store manifest's canonical hash
+   (`e5625f6d…`, carried in records/`manifestSha256`) differs from its file
+   SHA (`aebfa2de…`).
+
+Gate/decision is unchanged: **do not advance `stratified_prior` standalone;
+`recent_workload` remains the strongest simpler eligible control; no release
+or activation; descriptive only.**
+
 ## 1. Question and what was compared
 
 Does a **partially pooled opening-role prior** stratified by pre-tip position,
@@ -194,22 +237,41 @@ its fold's out-of-fold prior cutoff; only authoritative played outcomes enter
 accuracy tuning (Task 2 rule). Objective = weighted `fptsCrps +
 minutesMedianMae`. Grid per parameter (coordinate search):
 
-| Parameter | Grid | Best | Selected | 0.5% band ties | Rule |
-| --- | --- | --- | --- | --- | --- |
-| `kappaMinutes` | 0,1,2,5,10,20 | 0 (obj 8.6237) | **2.0** | 0,1,2 | within 0.5% of best → prefer stronger pooling |
-| `kappaRateMinutes` | 0,60,120,240,480 | 120 (obj 8.6374) | **240.0** | 0,60,120,240 | same |
-| `kappaConversionAttempts` | 0,25,50,100,200 | 0 (obj 8.6377) | **200.0** | 0,25,50,100,200 | same |
-| `coldStartSigmaScale` | 0,0.25,0.5,0.75 | 0 (obj 8.6377) | **0.0** | 0,0.25 | smallest scale among tied |
+| Parameter | Grid | Best (objective) | Selected (objective) | Paired Δ selected − best [95% CI] | 0.5% band ties | Rule |
+| --- | --- | --- | --- | --- | --- | --- |
+| `kappaMinutes` | 0,1,2,5,10,20 | 0 (8.6081) | **2.0** (8.6237) | +0.0156 [−0.0075, +0.0438] | 0,1,2 | within 0.5% of best → prefer stronger pooling |
+| `kappaRateMinutes` | 0,60,120,240,480 | 120 (8.6052) | **240.0** (8.6374) | +0.0322 [+0.0069, +0.0484] | 0,60,120,240 | same |
+| `kappaConversionAttempts` | 0,25,50,100,200 | 0 (8.6172) | **200.0** (8.6377) | +0.0205 [+0.0004, +0.0471] | 0,25,50,100,200 | same |
+| `coldStartSigmaScale` | 0,0.25,0.5,0.75 | 0 (8.6377) | **0.0** (8.6377) | 0.0000 [0, 0] (selected = best) | 0,0.25 | minimum objective; 0 retained |
 
 Frozen shrinkage: **`{kappaMinutes: 2.0, kappaRateMinutes: 240.0,
-kappaConversionAttempts: 200.0, coldStartSigmaScale: 0.0}`**. A 0.5%
-practical-equivalence band was predeclared in the driver and ties are broken
-towards the more strongly pooled prior (one-SE-style conservatism) so that a
-small development focal sample cannot select a no-shrinkage corner when the
-data cannot distinguish it; paired week-block bootstrap of the objective
-difference vs the best candidate is reported in `tuning-shrinkage.json`
-(e.g. `kappaMinutes=2` vs best `0`: point +0.0156, 95% CI −0.0075..+0.0438,
-SE 0.0131). Full candidate tables, metrics and focal subsets are in
+kappaConversionAttempts: 200.0, coldStartSigmaScale: 0.0}`**. Candidate
+values within a predeclared **0.5% practical-equivalence band** of the best
+tuning objective (`0.005 × best`, absolute band ≈ 0.043) are treated as tied;
+ties are broken towards the more strongly pooled prior (largest kappa; for
+`coldStartSigmaScale` the minimum-objective value is kept, so 0.0 is
+retained). The band is a **practical-equivalence rule, not a significance
+test**, and the paired week-block bootstrap of the objective difference vs
+the best candidate (1,000 replicates, seed 20261220;
+`tuning-shrinkage.json`) makes the selection trade-off explicit:
+
+- `kappaMinutes` **2 vs best 0**: +0.0156 [−0.0075, +0.0438], SE 0.0131 —
+  statistically indistinguishable from the best candidate.
+- `kappaRateMinutes` **240 vs best 120**: +0.0322 [+0.0069, +0.0484], SE
+  0.0106 — **paired-significantly worse** on the development tuning set.
+- `kappaConversionAttempts` **200 vs best 0**: +0.0205 [+0.0004, +0.0471], SE
+  0.0119 — **paired-significantly worse** on the development tuning set.
+- `coldStartSigmaScale` **0.0 vs best 0.0**: equal (0.25 is within the band
+  but not selected; this parameter has no pooling direction).
+
+So only `kappaMinutes` is statistically indistinguishable from its best
+candidate; `kappaRateMinutes` and `kappaConversionAttempts` were deliberately
+set to the more-pooled values *within the predeclared 0.5% band* even though
+the tuning set mildly prefers less pooling (a small, development-only
+objective loss traded for stronger shrinkage). The development metrics below
+are in-sample for this selection, and the overall diagnostic effect is
+non-significant, so the trade-off is immaterial to the gate (no release or
+advance either way). Full candidate tables, metrics and focal subsets are in
 `tuning-shrinkage.json`.
 
 **Development-fold forecast check** (in-sample for shrinkage selection;
@@ -227,8 +289,10 @@ release-worthy effect.
 
 **Selection (outcome-blind, deterministic; seed `part-2-task-1`).** R1 lead
 only (one origin per outcome; `caseWeight=1/3`), blocks `final_validation` +
-`diagnostic_repeat` (both `evidenceRole=diagnostic`): all verified-debut and
-first-through-fifth-appearance cases (earlyBucket 0–4; 573), all bio-unavailable
+`diagnostic_repeat` (both `evidenceRole=diagnostic`): all pre-tip debut-flagged
+and first-through-fifth-appearance cases (`debut` / `earlyBucket` 0–4; 573;
+note the 190 `debut`-flagged cases are not all verified played — 27 verified
+played, 126 verified DNP, 37 unverified; see §9), all bio-unavailable
 cases (22, the single player 1631131 with no bio/draft data), plus a
 deterministic sha256 hash sample of the remaining cases (250 from the
 debut-rich final-validation block, 655 from diagnostic_repeat) → **1,500 cases,
@@ -314,25 +378,31 @@ lower; diagnostic_repeat has recent 2026-class donors and full age×draft strata
 plus retained Task 2 predictions (`online_update`, `pooled_fixed`,
 `recent_workload`; same case seeds and 320 draws):
 
-| Arm | FPTS CRPS | FPTS med MAE | Mean Brier | Min med MAE | Min cov50 | Min cov80 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `broad_pool` (reconstructed) | 3.1890 | 4.5261 | 0.09927 | 5.8642 | 0.4709 | 0.7509 |
-| `retained online_update` | 3.1890 | 4.5261 | 0.09923 | 5.8642 | 0.4745 | 0.7509 |
-| `stratified_prior` | 3.1733 | 4.5105 | 0.09898 | 5.8480 | 0.4709 | 0.7618 |
-| `pooled_fixed` | 3.9884 | 5.6697 | 0.12791 | 6.8834 | 0.4091 | 0.7164 |
-| `recent_workload` | **3.0345** | **4.2942** | **0.09224** | **5.6687** | 0.4636 | 0.7727 |
+| Arm | FPTS CRPS | FPTS med MAE | Mean Brier | FPTS cov50 | Min med MAE | Min cov50 | Min cov80 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `broad_pool` (reconstructed) | 3.1890 | 4.5261 | 0.09927 | 0.4800 | 5.8642 | 0.4709 | 0.7509 |
+| `retained online_update` | 3.1890 | 4.5261 | 0.09923 | 0.4745 | 5.8642 | 0.4709 | 0.7509 |
+| `stratified_prior` | 3.1733 | 4.5105 | 0.09898 | 0.4818 | 5.8480 | 0.4709 | 0.7618 |
+| `pooled_fixed` | 3.9884 | 5.6697 | 0.12791 | 0.4291 | 6.8834 | 0.4091 | 0.7164 |
+| `recent_workload` | **3.0345** | **4.2942** | **0.09224** | 0.4636 | **5.6687** | **0.5164** | **0.7727** |
 
 Paired Δ vs `broad_pool`: `online_update` **+0.00000** CRPS [0, 0], minutes
 medMAE 0.00000, FPTS medMAE 0.00000 — our reconstruction reproduces the
-retained Task 2 arm; only FPTS cov50 differs on 3/550 cases (float32 storage of
-retained draws at a quantile boundary; CRPS/MAE/Brier/width agree to 5
-decimals). `recent_workload` is **stronger than both** our arms overall
+retained Task 2 arm on CRPS, median error and minutes. Small residual
+differences remain: FPTS cov50 0.4800 vs 0.4745 (3/550 cases at a quantile
+boundary) and mean Brier 0.09927 vs 0.09923 (Δ −0.00003 [−0.00011, +0.00005];
+`online_update` marginally lower); FPTS cov80, interval widths and minutes
+cov50/cov80 agree exactly. These residuals are consistent with float32 storage
+of the retained draws at quantile/threshold boundaries and do not affect the
+comparison. `recent_workload` is **stronger than both** our arms overall
 (Δ −0.1544 CRPS [−0.4296, −0.0413], relative −4.84%; minutes medMAE −0.1954),
-and is also stronger on final_validation (3.0715 vs 3.3723) — but on
+and is also stronger on **minutes coverage** (minutes cov50 **0.5164** vs
+0.4709 for both broad and stratified; minutes cov80 0.7727 vs
+0.7509/0.7618) and on final_validation (3.0715 vs 3.3723) — but on
 diagnostic_repeat `stratified_prior` (2.9924) is slightly better than
 `recent_workload` (3.0009). `pooled_fixed` is much weaker (+0.7995 CRPS).
-**The strongest simpler eligible arm in this slice is `recent_workload`; the
-stratified prior does not beat it.**
+**The strongest simpler eligible arm in this slice is `recent_workload`,
+including on minutes coverage; the stratified prior does not beat it.**
 
 ## 7. Cohort tables — coverage before matched accuracy
 
@@ -451,9 +521,10 @@ category; draw medians shown):
    evidence is tiny or mixed. The 27 matched debut outcomes are not enough to
    claim a debut gain; minutes medMAE is slightly worse there.
 5. `recent_workload` remains the strongest simpler eligible control on the
-   same slice (CRPS 3.0345 vs 3.1733; Δ vs broad −0.154, CI upper < 0), so the
-   stratified prior does not beat it, although it edges recent_workload on
-   `diagnostic_repeat` (2.9924 vs 3.0009).
+   same slice (CRPS 3.0345 vs 3.1733; Δ vs broad −0.154, CI upper < 0) and is
+   also stronger on minutes coverage (cov50 0.5164 vs 0.4709; cov80 0.7727 vs
+   0.7618), so the stratified prior does not beat it, although it edges
+   recent_workload on `diagnostic_repeat` (2.9924 vs 3.0009).
 
 **Limitations / caveats.**
 - **Position is unavailable at origin (0%)**: the stratification axis actually
@@ -533,7 +604,11 @@ under the evidence directory.
 
 **Key hashes** (full manifest in `hashes.json`, sha256
 `60f53e852c03a244…`; inputs: coverage DB `af3dfb90…`, bios `56c935d4…`,
-tuning `acd01da5…`, labels `58d4ceb4…`, cases `9017aaee…`):
+tuning `acd01da5…`, labels `58d4ceb4…`, cases `9017aaee…`). **Convention:**
+SHAs below and in `hashes.json` are file-byte SHA-256 unless labelled
+canonical. The store manifest's *canonical* hash (`e5625f6d…`, carried in
+records and `manifestSha256`) differs from its *file* SHA (`aebfa2de…`);
+evidence JSON/Markdown artifacts are hashed by file bytes:
 
 | Artifact | SHA-256 |
 | --- | --- |

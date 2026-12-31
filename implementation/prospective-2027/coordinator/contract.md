@@ -44,7 +44,7 @@ This file is the shared handoff for Checkpoint 0 (baseline and fixture).
 Source: `model/prospective_contract.py` (SHA-256
 `9e6c1046d33c12516c87c7a209125c91245df939abee0083b9b2fe5e4dbd2ab0`),
 `model/prospective_eval.py` (SHA-256
-`a363eb8d8abb67329a8425e7d13c7a14f1375cdeac7edcc66d68b8d1dccb8457`).
+`dd835ed3f4ad7dd59bd1e4d9ff56f13d7cbf8e6a2fe6b6e04bc53146bf84cf97`).
 
 Versioned examples (regenerate with
 `PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m model.prospective_eval --write-example model/fixtures/prospective-2027/contract --write-envelope model/fixtures/prospective-2027/envelope`):

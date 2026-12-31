@@ -198,7 +198,7 @@ w80 11.351 not 11.352); and the legacy Task 2 paragraph qualifications in
 | `implementation/scripts/eval_online_20261230_predict.py` | modified: timing-only patch (`_run_origin` both reads `perf_counter`) | `fcac98c5baf7260b71a64ee0ad96a16d4298a88358b245a579fe1d8a30e347bb` |
 | `tests/test_online_predict_timing.py` | new | `a362f1dccd6c0adabea20e88bd761a3f68992aebb7078e9c1c61411ed0b2aacb` |
 | `model/test_online_predict_timing.py` | new symlink → `../tests/test_online_predict_timing.py` | — |
-| `implementation/evaluation-run-20261230/online-role-updates/erratum-20261230-181325.md` | new | `d9dbe4a717e0d44123f658f45a0fa1219dc4221227beb91e6edceab4e5eb42d0` |
+| `implementation/evaluation-run-20261230/online-role-updates/erratum-20261230-181325.md` | new | `80829daafce72334cb1c6bbd9252a67dc8276d5985fe3fa5fdefa9c7ff7da427` (revision 2 after review; revision 1 `d9dbe4a7…` at commit `6d0ecab`) |
 | `implementation/evaluation-run-20261230/online-role-updates/erratum-timing/**` | new evidence (scripts, JSON, logs, batch, test output) | see per-file hashes below |
 | `implementation/part-1-task-1-erratum-and-timing-20261230-181325.md` | new (this report) | — |
 | `implementation/prospective-2027/part-1-task-1/handoff.md` | new | — |

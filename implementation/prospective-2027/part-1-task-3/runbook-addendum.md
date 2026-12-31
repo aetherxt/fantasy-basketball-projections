@@ -325,9 +325,28 @@ symlinked as `model/test_pretip_capture.py`.
 | 2026-12-30T20:00:00Z | 0022600478/479/480 (tip 20:00Z) | 2026-12-31 (not captured: protocol not frozen; HOLD per I.4) |
 | 2026-12-30T21:00:00Z | 0022600481 (MIN-DEN, tip 21:00Z) | 2026-12-31 (not captured: HOLD per I.4 — grader regression tests not yet complete; protocol freeze ETA 21:05–21:15Z) |
 | **2026-12-30T23:00:00Z** | **0022600482 (SAC-BKN, tip 23:00Z)** | **2026-12-31 — FIRST PAIR CAPTURED 2026-12-30T23:01:03Z (48 cases, 96 rows; baseline 47 fallback + 1 abstained `1627732`, candidate 48 issued; frozen protocol v2 sha `41e92e5d…`)** |
-| 2026-12-31T01:00:00Z | 0022600483/484 (tip 2027-01-01T01:00Z) | 2026-12-31 — next eligible window after the first pair |
-| 2026-12-31T02:00:00Z | 0022600485 (tip 2027-01-01T02:00Z) | 2026-12-31 |
-| 2027-01-01T18:00:00Z | 0022600487 (CHA-SAS? see schedule) | 2027-01-01 |
+| 2026-12-31T01:00:00Z | 0022600483/484 (tip 2027-01-01T01:00Z) | 2026-12-31 — **NOT captured** (window closed 01:30Z before continuation; do not retro-publish as H24) |
+| 2026-12-31T02:00:00Z | 0022600485 (tip 2027-01-01T02:00Z) | 2026-12-31 — **NOT captured** (window closed 02:30Z) |
+| 2026-12-31T22:00:00Z | 0022600486 (tip 2027-01-01T22:00Z) | 2027-01-01 — next eligible window; preflight preview 44 cases / 88 rows. Requires protocol v2 (see below) |
+| 2027-01-01T00:30:00Z | 0022600487/488 (tip 2027-01-02T00:30Z) | 2027-01-02 — requires protocol v2 |
+| 2027-01-01T01:00:00Z | 0022600489 (tip 2027-01-02T01:00Z) | 2027-01-02 — requires protocol v2 |
+| 2027-01-01T01:30:00Z | 0022600490 (tip 2027-01-02T01:30Z) | 2027-01-02 — requires protocol v2 |
+| 2027-01-02T02:30:00Z | 0022600491 (tip 2027-01-02T02:30Z) | 2027-01-02 — requires protocol v2 |
+| 2027-01-01T18:00:00Z | 0022600492 (tip 2027-01-02T18:00Z) etc. | 2027-01-02 — requires protocol v2 |
+
+**Before the next slot, open protocol v2 (do not reuse the frozen v1 for new
+origins):** the independent review (`review-i3-i4.md`) found that (D1)
+`firstEligibleSlotUtc=20:00Z` predates the v1 freeze and the 20:00Z/21:00Z
+slots were not captured, and (D2) the baseline prefix-fit cutoff rolls forward
+with the origin (e.g. `2026-12-31T00:00Z` for a `2026-12-31T22:00Z` origin),
+postdating the first origin/publication and conflicting with v1's "effective
+fit cutoff strictly before first origin" wording. v2 should set
+`firstEligibleSlotUtc` to the first captured/resumed slot, declare missed
+slots explicitly, pin a baseline fit floor (e.g. `2026-12-30T00:00:00Z`) or
+freeze a rolling-fit rule, and add a grader fit-cutoff/leakage hard check.
+Targets after 2026-12-31 also need a fresher snapshot (a new data-vintage
+identity) and a new store version; the 14:16Z snapshot has no finals for
+12/30-12/31 or current injury reports.
 
 Capture command per row: replace `--origin` (and keep `--slot H24`); the
 private DB copy is reused so the manifest/snapshot stay pinned. The capture

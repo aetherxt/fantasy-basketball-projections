@@ -627,6 +627,44 @@ class AdaptiveStateTests(unittest.TestCase):
                          self.expected["fit"]["weights"])
         self.assertGreater(record["feedCaseCount"], 0)
 
+    def test_inclusive_known_from_boundary(self):
+        # knownFrom <= cutoff is inclusive: a label whose knownFrom equals the
+        # update cutoff enters that update, one second later does not.
+        eval_pgs = {case["playerGameKey"] for case in self.eval_cases}
+        base = [dict(label) for label in self.labels
+                if label["playerGameKey"] in eval_pgs
+                and label["revision"] == 1]
+        outcome4 = "2026|0022500014|100014"
+        for label in base:
+            if label["playerGameKey"] == outcome4:
+                label["knownFrom"] = "2026-02-09T12:00:00Z"
+        labels = base + [dict(label) for label in self.labels
+                         if label["playerGameKey"] in eval_pgs
+                         and label["revision"] == 2]
+        state = ce.AdaptiveEnsemble(
+            components=self.expected["components"],
+            fixed_weights=self.expected["fit"]["weights"],
+            hyperparameters=self.hyper, pool_cases=self.eval_cases,
+            labels=labels, component_forecasts=self.forecasts,
+            draw_count=16)
+        on_boundary = state.weights_at("2026-02-09T12:00:00Z")
+        self.assertTrue(on_boundary["updated"])
+        self.assertEqual(on_boundary["feedOutcomeCount"], 4)
+        self.assertEqual(on_boundary["feedCaseCount"], 11)
+        for label in labels:
+            if label["playerGameKey"] == outcome4:
+                label["knownFrom"] = "2026-02-09T12:00:01Z"
+        later = ce.AdaptiveEnsemble(
+            components=self.expected["components"],
+            fixed_weights=self.expected["fit"]["weights"],
+            hyperparameters=self.hyper, pool_cases=self.eval_cases,
+            labels=labels, component_forecasts=self.forecasts,
+            draw_count=16).weights_at("2026-02-09T12:00:00Z")
+        self.assertEqual(later["feedOutcomeCount"], 3)
+        self.assertEqual(later["feedCaseCount"], 9)
+        self.assertNotEqual(on_boundary["componentRecentCrps"],
+                            later["componentRecentCrps"])
+
     def test_resume_reproduces_exact_weights(self):
         state = self._state()
         cutoffs = ["2026-02-02T12:00:00Z", "2026-02-09T12:00:00Z",
@@ -885,6 +923,21 @@ class RescoreableAndRejectionTests(unittest.TestCase):
         with self.assertRaises(ce.EnsembleContractError):
             ce.forecast_ensemble_case(
                 case, wrong, {"comp_alpha": 1.0},
+                components=("comp_alpha",), draw_count=self.draw_count,
+                scoring_revision=pc.SCORING_REVISION,
+                fallback_component="comp_alpha")
+        # Score-only component without an explicit scoringVersion is rejected
+        # (a direct test for the code-enforced requirement).
+        no_version = {
+            "comp_alpha": {case["caseKey"]: {
+                "fpts": self.forecasts["comp_alpha"][case["caseKey"]]["fpts"],
+                "minutes": self.forecasts["comp_alpha"][
+                    case["caseKey"]]["minutes"],
+            }}
+        }
+        with self.assertRaises(ce.EnsembleContractError):
+            ce.forecast_ensemble_case(
+                case, no_version, {"comp_alpha": 1.0},
                 components=("comp_alpha",), draw_count=self.draw_count,
                 scoring_revision=pc.SCORING_REVISION,
                 fallback_component="comp_alpha")

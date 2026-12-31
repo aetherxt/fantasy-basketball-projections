@@ -5,6 +5,7 @@
 Task 2 evidence preserved byte-exact.
 **Full report:** [part-1-task-1-erratum-and-timing-20261230-181325.md](../../part-1-task-1-erratum-and-timing-20261230-181325.md)
 **Erratum:** [erratum-20261230-181325.md](../../evaluation-run-20261230/online-role-updates/erratum-20261230-181325.md)
+**Erratum revision:** revision 2 (2026-12-31) SHA-256 `80829daafce72334cb1c6bbd9252a67dc8276d5985fe3fa5fdefa9c7ff7da427`, applying independent-review corrections to erratum-only text (§3.4, §3.5, §4.3, §5 rows 4–6, 8, 9, 15); revision 1 (`d9dbe4a7…`) is preserved at commit `6d0ecab`. Frozen Task 2 evidence is unchanged.
 **Evidence:** [erratum-timing/](../../evaluation-run-20261230/online-role-updates/erratum-timing/)
 
 ## What downstream/integration needs

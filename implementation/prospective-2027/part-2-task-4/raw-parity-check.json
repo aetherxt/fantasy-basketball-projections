@@ -1,0 +1,74 @@
+{
+  "comparisonDefinitions": {
+    "rounded6dp": "our base draws rounded to 6 decimals (contract-record precision) vs retained float32 draws",
+    "storeRaw6dp": "raw-arm fpts/minutes parsed from store forecast-records.jsonl (6 dp) vs retained float32 draws; matches the reviewer comparison",
+    "unrounded": "our baseScores/baseMinutes (float64 model output) vs retained float32 hmm_current draws"
+  },
+  "conclusion": "raw reproduces retained hmm_current on 960/960 usable cases in diagnostic_repeat and 952/952 usable cases in confirmation_late; max |dFPTS| = 3.052e-6 and max |dminutes| = 2.114e-6 at contract record (6 dp) precision, or 1.882e-6 unrounded minutes; all within 1e-5, attributable to retained float32 / 6-dp rounding.",
+  "generatedAtUtc": "2026-12-31T05:32:36.115891+00:00",
+  "inputs": {
+    "script": {
+      "path": "implementation/prospective-2027/part-2-task-4/raw_parity_check.py",
+      "sha256": "b1da2ddfec312d23f24a1197cb5eab6634c6bf6d24d430896338a14eb02c18d5"
+    },
+    "task2SourceHashes": {
+      "path": "implementation/evaluation-run-20261230/online-role-updates/source-hashes.json",
+      "sha256": "b8b9cfc6ebcc9b9f7497e24acc41b2bc0ddb9c16b1903173eb20d8777d9af869"
+    }
+  },
+  "purpose": "Raw-arm control parity: II.4 raw = retained Task 2 hmm_current base draws (review II.4 finding 4).  The raw arm is the untransformed hmm_current forecast, so raw parity is the control parity claim for II.4; max differences are float32 retained-prediction and 6-decimal contract-store rounding only.",
+  "retainedPredictions": {
+    "actualSha256": "1ae132e0d7d08e96faae08830fb00e8255c73acffaea856c2789700749d395f0",
+    "caseIds": 87153,
+    "drawCount": 320,
+    "hmmCurrentPresent": 85537,
+    "matchesRecordedSha256": true,
+    "path": "data/eval/20261230/online-role-updates/predictions/predictions-merged.npz",
+    "recordedSha256": "1ae132e0d7d08e96faae08830fb00e8255c73acffaea856c2789700749d395f0"
+  },
+  "reviewReference": {
+    "path": "implementation/prospective-2027/coordinator/review-ii1-ii4.md",
+    "reviewerReported": {
+      "cases": 952,
+      "maxAbsDeltaFpts": 3.05e-06,
+      "maxAbsDeltaMinutes": 2.1e-06,
+      "note": "review verified the 952 usable confirmation_late cases"
+    },
+    "sha256": "52589350428e260540f8a975c51838f755cc949cf584c24b4dd469b39b6f0f1b"
+  },
+  "schemaVersion": "prospective-2027-dispersion-raw-parity-1",
+  "slices": {
+    "confirmation_late": {
+      "allWithin1e_5": true,
+      "cases": 960,
+      "drawsCompared": 304640,
+      "matchedPresent": 952,
+      "maxAbsDeltaFptsRounded6dp": 3.051757815342171e-06,
+      "maxAbsDeltaFptsStoreRaw6dp": 3.051757815342171e-06,
+      "maxAbsDeltaFptsUnrounded": 3.051757815342171e-06,
+      "maxAbsDeltaMinutesRounded6dp": 2.1135253902571094e-06,
+      "maxAbsDeltaMinutesStoreRaw6dp": 2.1135253902571094e-06,
+      "maxAbsDeltaMinutesUnrounded": 1.8819173206452433e-06,
+      "missingLegacyCaseId": 0,
+      "missingRawStoreRecord": 0,
+      "notPresentInRetained": 0,
+      "usableCases": 952
+    },
+    "diagnostic_repeat": {
+      "allWithin1e_5": true,
+      "cases": 960,
+      "drawsCompared": 307200,
+      "matchedPresent": 960,
+      "maxAbsDeltaFptsRounded6dp": 3.051757815342171e-06,
+      "maxAbsDeltaFptsStoreRaw6dp": 3.051757815342171e-06,
+      "maxAbsDeltaFptsUnrounded": 3.051757815342171e-06,
+      "maxAbsDeltaMinutesRounded6dp": 2.1135253902571094e-06,
+      "maxAbsDeltaMinutesStoreRaw6dp": 2.1135253902571094e-06,
+      "maxAbsDeltaMinutesUnrounded": 1.8819173206452433e-06,
+      "missingLegacyCaseId": 0,
+      "missingRawStoreRecord": 0,
+      "notPresentInRetained": 0,
+      "usableCases": 960
+    }
+  }
+}

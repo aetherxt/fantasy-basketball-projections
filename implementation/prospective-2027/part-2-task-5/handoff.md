@@ -4,6 +4,7 @@
 - **Report:** `implementation/part-2-task-5-team-rotation-20261230-211358.md`.
 - **Evidence dir:** `implementation/prospective-2027/part-2-task-5/`.
 - **Status:** implementation, tests, fixture and bounded retrospective diagnostic complete. **Descriptive/diagnostic only; no release, no activation, no protocol registration.**
+- **Review:** independent review `implementation/prospective-2027/coordinator/review-ii5-ii8.md` §2 → **pass-with-findings** (minor only; do-not-advance unchanged). **Reviewer corrections F1–F11 + §7 item 2 applied 2026-12-31** — documentation/evidence corrections only; metrics, scorecards, gate recommendation and fixture bytes unchanged (pinned `7373bc82…` / `bb45a57d…`). See "Reviewer corrections applied" below.
 - **Baseline:** `30e2a02` working tree (shared filesystem; concurrent teammate edits present). No git commit/push by this agent.
 
 ## Changed / added files (write scope only)
@@ -11,7 +12,7 @@
 | Path | Kind | Notes |
 | --- | --- | --- |
 | `model/challenger_rotation.py` | new module | sampler, feasible projection, exposure-conditional coherent line regeneration, structured failures/abstention, empirical availability fit, realized-lineup upper-bound helper, fixture writer/loader, `player_game_draws`, `team_game_flow` |
-| `tests/test_challenger_rotation.py` | new tests | 43 tests; covers all audit cases + fixture round trip |
+| `tests/test_challenger_rotation.py` | new tests | 49 tests; covers all audit cases + fixture round trip + reviewer-correction guards |
 | `model/test_challenger_rotation.py` | new symlink | `../tests/test_challenger_rotation.py` |
 | `model/fixtures/prospective-2027/rotation/` | new fixture | `manifest.json`, `team-games.json`, `draws.jsonl`, `expected.json` (deterministic; 11 team-games / 114 player-games / 320 draws) |
 | `implementation/prospective-2027/part-2-task-5/build_diagnostic.py` | new runner | builds diagnostic artifacts + fixture; `--check` reproducibility verifier |
@@ -31,25 +32,30 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
   implementation/prospective-2027/part-2-task-5/build_diagnostic.py
 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
   implementation/prospective-2027/part-2-task-5/build_diagnostic.py --check
+PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
+  implementation/prospective-2027/part-2-task-5/build_diagnostic.py --manifests-only
 ```
 
-- Tests: **Ran 43 tests in ~5 s — OK** (fixture present; hash/round-trip tests included).
-- Build: ~43–60 s (read-only replay DB, bounded memory); deterministic fixture; `--check` → `reproducible: true`, `mismatchedSections: []`, counts match, fixture manifest hash unchanged (`7373bc82…`).
+- Tests: **Ran 49 tests in ~5 s — OK** (fixture present; hash/round-trip + F1/F2/F3/F4/F5/F7/F9/F10/F11 guards included).
+- Build: ~40–60 s (read-only replay DB, bounded memory); deterministic fixture; `--check` → `reproducible: true`, `mismatchedSections: []`, counts match, fixture manifest hash unchanged (`7373bc82…`), `artifactManifests.ok: true` (`SHA256SUMS` + `hashes.json` verified).
+- `--manifests-only` rewrites only `hashes.json` / `SHA256SUMS` from files on disk (use after a documentation-only edit); `--check` does not write.
 
 ## Source / artifact hashes
 
 - Replay DB: `data/eval/20261229/dec16-29/working/coverage.sqlite3`, SHA-256 `af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d` (read-only, immutable URI).
-- Source hashes (recorded in `diagnostic-summary.json` → `sources.code`):
-  - `model/challenger_rotation.py` `4052c221cc562d5db55cf8b83b07d030b2178ccba1f3faf1a068e5d98522d231`
-  - `tests/test_challenger_rotation.py` `7d2462a7694097fae65cd8af6a2b3f0023c90614ea78c956d78070036460bf47`
-  - `build_diagnostic.py` `8c69329ed234b613579898174599c6c3a5705b29371d9e1c74520fdcf3e075f1`
-- Diagnostic artifacts (in evidence dir): `diagnostic-summary.json` = `run-metadata.json` (same payload), `cases.jsonl` (338 canonical cases), `outcomes.jsonl`, `predictions.npz` (aligned 320-draw fpts/minutes/status per arm, case keys, teamGameIds, seeds, drawIds), `case-meta.json`, `team-draw-ids.json`, `scorecard/scorecard.json` + `scorecard-tables.md`, `scorecard-realized-upper-bound/`, `scorecard-nonappearance-inclusive/`, `scorecard-summary.json`.
+- Source hashes (recorded in `diagnostic-summary.json` → `sources.code`, refreshed by the 2026-12-31 corrections run; see `hashes.json` for the authoritative values):
+  - `model/challenger_rotation.py` `6bc1e227b1e73228a8697c5373acdd2a9c45a45b69fe871ed16771a5b8ca1b5c`
+  - `tests/test_challenger_rotation.py` `4bd9e76540542186ad8a69de2b84920e4631a43cef55b790817a787c3ddca278`
+  - `build_diagnostic.py` `5e6a7cd114a5a1a7c9b41def399b437faa3b8bbc5de0202a25dcedcd875ebdef`
+  - These replace the pre-correction hashes `4052c221…` / `7d2462a7…` / `8c69329e…` (which the reviewer verified against the pre-correction tree); the fixture hashes are unchanged.
+- Diagnostic artifacts (in evidence dir): `diagnostic-summary.json` = `run-metadata.json` (same payload), `cases.jsonl` (338 canonical cases), `outcomes.jsonl`, `predictions.npz` (**float64** aligned 320-draw fpts/minutes/status per arm, case keys, teamGameIds, seeds, drawIds; reproduces the scorecard's exact strict-threshold Brier — test-guarded; scorecard JSON remains authoritative), `case-meta.json` (includes raw `reportStatus`), `team-draw-ids.json`, `scorecard/scorecard.json` + `scorecard-tables.md`, `scorecard-realized-upper-bound/`, `scorecard-nonappearance-inclusive/`, `scorecard-summary.json`, `hashes.json` + `SHA256SUMS` (25 project-relative entries covering evidence, fixture, code and report).
 - Fixture hashes (pin these for II.6):
   - `manifest.json` SHA-256 **`7373bc82dfa86a20d25bbdc4bc7ea28ef883b87be41a8b36f1d191d3173f1d62`** (also `expected.json.manifestSha256`; `fixtureId=prospective-2027-rotation-fixture-1`, `fixtureVersion=rotation-fixture-1`)
   - `fixtureDataSha256` **`bb45a57dac4b4d568c33d47cc1db62f3ce8644adbdabdbd808a2fbddfecb5b7b`**
   - `team-games.json` `93ecc38aab3c73e817a085890fe3dfef75cd2ef5e78325b41c873608a899ddde` (4,511,447 B)
   - `draws.jsonl` `6faba58e68c095b5a233f48aae37d5d9c5be83f880099e99196a74e29dc5d213` (8,524,635 B)
   - `expected.json` `2a37c6fe95947840e01466e12d511034c9473566ba38575cfaaf23ed4e83740f` (22,884 B)
+  - `README.md` and `SHA256SUMS` are also present in the fixture dir (added with the 2026-12-31 corrections; not part of the pinned `manifest.files`/`fixtureDataSha256`, so the pinned hashes above are unchanged). Fixture `SHA256SUMS` covers manifest/team-games/draws/expected/README; evidence `hashes.json` + `SHA256SUMS` cover evidence + fixture + code + report.
 
 ## Diagnostic cohort and counts
 
@@ -57,8 +63,12 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
 - Player-games: **338** modelled (150–400 target): 217 `verified_played` (authoritative), 42 `verified_dnp`, 79 `unverified` (mostly Out roster players absent from the box score); 66 official-zero player-games (65 out, 1 doubtful); 88 report-listed; 272 with `playProbability < 1`; 4 roster entries without a playable profile (→ residual).
 - Fallback / abstention rates: main arms `abstained=0`, `missing=0`, `error=0`, `fallback=0`; feasible arm `official_status_zero` 66 cases, `issued` 272 cases; `forecastAvailableOnAuthoritative=1.0` for both arms; `releaseEligibleOnAuthoritative=0` (diagnostic provenance, as required). Realized-lineup arm: 1 `official_status_zero` override (Out-report player who actually played, 11.72 min — oracle exposure), 3 participants used a pooled-teammates fallback profile; 0 abstentions on authoritative cases.
 - Constraint hit rates (6,400 draws): team total == budget within 1e-6 **1.0000** (max abs error `1.42e-13`); bounds **1.0000**; residual bounds **1.0000**; nonnegative **1.0000**; official-zero players exactly zero **true**.
+- Serialized fixture tolerance (F2): minutes/residual stored at 6 dp; re-summed serialized team totals deviate by **≤ 5.0e-6** (1,332/3,520 draws exceed 5e-7 = half a rounding unit; 782/3,520 exceed 1e-6 with `math.fsum`, 798–902 under sequential summation). **Use tolerance 1e-5 for serialized fixture sums**; embedded/in-memory constraints are pre-rounding at 1e-6 (max 1.42e-13). Recorded in `constraints.serializedFixture` and `fixture.serialized`; test-guarded.
+- Realized-oracle coverage artifact (F3): `realized_lineup_oracle` is a point mass at `round(actual, 6)`; its minutes `coverage50/80 = 0.359/0.359` equals the share of actual minutes representable at 6 dp (78/217) and is a **strict-equality/rounding artifact, not interval calibration** (pre-correction float32 npz gave 0.046; float64 npz reproduces 0.359). Recorded in `realizedLineupUpperBound.oracleCoverageArtifact`; footnoted in report §4.3.
+- Cohort wording (F5): 88 modelled player-games had a report entry (out 65, doubtful 1, questionable 12, probable 8, available 2); all report-listed entries = 90 (out 65, doubtful 1, questionable 13, probable 8, available 3; 2 report-listed players unmodelled without a playable profile). Raw `reportStatus` is in `case-meta.json` / `counts.modelledInjuryStatusCounts`; policy-collapsed `status` shows the Doubtful as `out`. 272 player-games have `playProbability` in `(0,1)`; 66 official-zero have 0.
+- F9/F10: unreported-subgroup FPTS cov80 0.7706→0.8312 (0.77→0.83; cov50 0.4372→0.5671); competing-players exact 320-draw means 34.8125/29.1875 (weight expectations 35.0/29.0; transfers +22.8125/+17.1875).
 - Minutes transfers: mean abs transfer per modelled player-game **3.90 min** (active draws only 2.29); mean signed −1.69; independent modelled team minutes 265.53 vs budget 242.44; feasible modelled team minutes 240.95; residual 1.49 (0.6% of budget).
-- Line audit: 21,760 rotated fixture-game lines + 87,040 independent-arm lines: 0 score mismatches, 0 points-identity mismatches, 0 canonical errors; all remaining regenerated lines validated and exact-rescored inside `regenerate_lines`.
+- Line audit (F7): 21,760 real-fixture rotated lines (68 player-games × 320, incl. 2,560 official-zero blank lines) + 87,040 independent-arm lines (272 issued player-games × 320): 0 score mismatches, 0 points-identity mismatches, 0 canonical errors. The 272 non-official-zero modelled player-games × 320 = 87,040 regenerated lines were validated and exact-rescored inside `regenerate_lines`; 66 official-zero player-games = 21,120 blank zero lines; 46 synthetic fixture player-games = 14,720 lines validated at generation; 36,480 coherent fixture lines total (`lineAudit.breakdown`).
 - Seed policy: `drawCount=320`; bootstrap seed 20261220 / 2000 reps; game OT seed `stable_seed('part2-task5-game-ot', gameId, targetDate)`; team scenario seed `stable_seed('part2-task5-rotation', teamGameId, targetDate)`; independent case seed `stable_seed('part2-task5-independent', season, gameId, playerId)`.
 
 ## Gate recommendation (descriptive; no release)
@@ -85,7 +95,8 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
 - `teamDrawId = f"{teamGameId}|d{drawIndex:03d}"` — one row per team-game per draw, **shared by all players on that team** (identical list in each player's `teamDrawIds`; per-player arrays are aligned by `drawIndex` 0..319).
 - `gameDrawId = f"{season}|{gameId}|d{drawIndex:03d}"` — groups the home and away team draws at the same draw index; both teams of a game carry identical `gameDrawIds`.
 - `drawIndex` 0..319 is the aligned array position; draw IDs appear in `team-games.json` (`teamDrawIds`, `gameDrawIds` per team-game and per player), `draws.jsonl` (`teamDrawId`, `gameDrawId`, `drawIndex`), diagnostic `team-draw-ids.json`, and `player_game_draws(...)`.
-- Cross-team dependence: `shared_ot` audit game shares the game-level `otPeriods[d]` across both teams; the 4 real fixture team-games draw OT independently per team from each team's origin-known OT distribution (`otSource="explicit"`), so pair opponents at the same `d` via `gameDrawId` as II.6 planned.
+- Cross-team dependence (corrected F1): **every game in the fixture, including the 4 real fixture team-games, uses one game-level shared OT draw** — both teams carry identical `otPeriods`, `budgetByDraw = 240 + 25*OT`, and `gameDrawIds` at each draw index (`otSource="shared_game_draw"`). Real game `0022500318` (PHI/WAS): `{0:294, 2:26}`; `0022500320` (BOS/NYK): `{0:318, 2:2}`; synthetic `shared_ot` `0022700006`: `{1:146, 0:140, 2:34}`; synthetic `competing_open_minutes`/`confirmed_teammate_absence`(2)/`bench_missing_residual`/`no_ot`: `otSource="drawn"`, `otPeriods=0` (budget 240). The earlier "real team-games draw OT independently per team (`otSource=explicit`)" sentence was false; II.6's pairing at the same draw index via `gameDrawId` and its same-game dependence results are unaffected (shared OT is consistent with same-game dependence).
+- Known limitation (disclosed in corrections): OT-period inference in `build_diagnostic.py` double-counts periods (both teams' OT seconds divided by 25 instead of 50 team-minutes/period), so drawn OT periods are `{0,2}` rather than `{0,1,2}`; the real games were actually no-OT and carry 2OT draws (26/320, 2/320; mean budgets 244.06/240.31 vs 240). Realized-oracle arm uses actual team totals and is unaffected. Fixing changes fixture bytes/hash → deferred to a next revision; do not use this fixture's OT distribution as an origin-known OT model for future protocols.
 - Fixture loader verifies `manifest.json` file hashes and `expected.json` manifest hash; `player_game_draws` raises `KeyError` for unknown keys.
 
 ## Fixture content for II.6 (`model/fixtures/prospective-2027/rotation/`)
@@ -94,6 +105,7 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
 - Real team-games (4): `2025|0022500318|1610612755`, `2025|0022500318|1610612764`, `2025|0022500320|1610612738`, `2025|0022500320|1610612752` (2025-12-02, E1 origin `2025-12-01T23:45:00Z`).
 - Synthetic audit team-games (7): `2027|0022700001|9900000001` (competing open minutes), `2027|0022700002|9900000003` (official-Out absence), `2027|0022700003|9900000005` (declared absence), `2027|0022700004|9900000007` (bench missing from feed → residual), `2027|0022700005|9900000009` (no OT), `2027|0022700006|9900000011` + `...|9900000012` (shared OT, both teams of one game).
 - `expected.json` additionally carries `auditProbes` specs + expected/observed structured failures: `infeasible_caps` → `CAPS_BELOW_BUDGET` (cap sum 70, budget 240), `floors_above_budget` → `FLOORS_ABOVE_BUDGET` (floor sum 280), `negative_bounds` → `NEGATIVE_BOUNDS`, `missing_team` → `MISSING_TEAM`; tests reproduce each with `on_infeasible="abstain"` and `raise`.
+- `README.md` (added 2026-12-31; schema, ID contract, corrected shared-OT statement, serialized tolerance 1e-5, oracle caveat, line-audit totals, OT-inference limitation, reproduction commands) and `SHA256SUMS` are in the fixture dir. Neither is listed in `manifest.files`, so the pinned `manifest.json` / `fixtureDataSha256` are unchanged.
 - `ii6-weekly` was messaged with filenames, hashes and the join contract when the fixture froze (it may be regenerated deterministically; hashes stay `7373bc82…` / `bb45a57d…`).
 
 ## II.6 integration note (reported by `ii6-weekly`, 2026-12-31T05:40Z)
@@ -103,8 +115,13 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
 - Hash history: an intermediate regeneration at ~04:26 UTC produced manifest hash `6e668cc9…`; the directory was re-frozen at ~05:05 UTC with a deterministic fixture (no wall-clock field). The current, pinned hash is `7373bc82…` and is stable across rebuilds and `--check` (`--check` run after the final rebuild: reproducible true, hashes `7373bc82…` / `bb45a57d…`).
 - No changes requested by II.6; no reopen of task-10 or fixture change was needed.
 
+## Reviewer corrections applied (2026-12-31)
+
+Review: `implementation/prospective-2027/coordinator/review-ii5-ii8.md` §2 F1–F11 + §7 item 2; verdict pass-with-findings (minor only). Applied: F1 shared-OT statement corrected (report/handoff/README); F2 serialized-fixture tolerance documented (≤5.0e-6; serialized 1e-5 vs in-memory 1e-6/1.42e-13; `constraints.serializedFixture`, `fixture.serialized`, tests); F3 oracle-coverage footnote + `oracleCoverageArtifact`; F4 `predictions.npz` now float64 and Brier exact-reproduction claim qualified/test-guarded; F5 cohort/status wording + raw `reportStatus`; F6 stale `strict_no_status` docstring/param removed; F7 line-audit wording + `lineAudit.breakdown`; F9 unreported FPTS cov80 0.77→0.83 + subgroup `fptsCoverage50/80`; F10 exact competing 320-draw means; F11 `hashes.json` + fixture/evidence `SHA256SUMS` (+ `--manifests-only`, `--check` manifest verification, tests); `python -m model.fixture_integrity verify` now discovers `model/fixtures/prospective-2027/rotation/SHA256SUMS` as `active_fixture` (5/5 entries ok) and the batch check returned `ok:true`, `problems: []` (2026-12-31). F8 (availability basis) remains disclosed as before; strict no-status sensitivity still not run. Metrics, scorecards, gate recommendation and fixture bytes are unchanged. Newly discovered during F1: OT-period inference defect in `build_diagnostic.py` (drawn OT ∈ {0,2}; see above/report §7 item 6) — deferred because the fix changes fixture bytes/hash and II.6's pinned dependency; disclosed as a required fix before any future fixture/protocol revision.
+
 ## Open dependencies / follow-ups
 
+0. **OT-period inference defect (new, deferred):** `_game_ot_periods` divides both teams' OT player-seconds by 25 instead of 50 team-minutes per period; drawn OT periods `{0,2}` not `{0,1,2}`; aggregate mean budget 242.44 vs actual 242.50, but 1OT never drawn (actual OT game `0022500321` budget 265 → mean drawn budget 245.6) and 2OT draws carry +50; per-team-game mean |drawn−actual budget| 3.25 min (~0.3 min/player). Realized-oracle arm uses actual totals and is unaffected; headline contrast/gate small effect. Fix in any next fixture/protocol revision (then re-pin hash and notify II.6).
 1. **Availability hedging vs played-only grading:** the shared runner scores accuracy on verified_played outcomes only; availability hedging is penalised there while helping DNP outcomes (supplementary nonappearance-inclusive view). Decide the primary view for any future predeclared comparison (or report both).
 2. **Origin-known open-minute allocation:** real diagnostic had no origin-known two-player depth-chart evidence; `competitionGroups` were exercised only in the audit fixture; real open minutes were spread by equal-weight water-filling. Role-weighted projection or declared competitions are candidate improvements.
 3. **Strict no-status sensitivity:** archived injury statuses used as publication-only diagnostic availability evidence (ingestion later than origin, `publication_only_archive_ingested_later`); a strict no-status sensitivity run (appearance-rate availability only) was not run in this bounded pass.
@@ -114,4 +131,4 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python \
 
 ## Artifact inventory
 
-`build_diagnostic.py`, `diagnostic-summary.json` / `run-metadata.json`, `scorecard-summary.json`, `cases.jsonl`, `outcomes.jsonl`, `predictions.npz`, `case-meta.json`, `team-draw-ids.json`, `scorecard/{scorecard.json,scorecard-tables.md}`, `scorecard-realized-upper-bound/`, `scorecard-nonappearance-inclusive/`, `handoff.md`, `runbook-addendum.md`; fixture under `model/fixtures/prospective-2027/rotation/`; report at `implementation/part-2-task-5-team-rotation-20261230-211358.md`.
+`build_diagnostic.py`, `diagnostic-summary.json` / `run-metadata.json`, `scorecard-summary.json`, `cases.jsonl`, `outcomes.jsonl`, `predictions.npz` (float64), `case-meta.json`, `team-draw-ids.json`, `scorecard/{scorecard.json,scorecard-tables.md}`, `scorecard-realized-upper-bound/`, `scorecard-nonappearance-inclusive/`, `hashes.json`, `SHA256SUMS`, `handoff.md`, `runbook-addendum.md`; fixture under `model/fixtures/prospective-2027/rotation/` (`manifest.json`, `team-games.json`, `draws.jsonl`, `expected.json`, `README.md`, `SHA256SUMS`); report at `implementation/part-2-task-5-team-rotation-20261230-211358.md`. `hashes.json` is the authoritative artifact manifest (25 entries; project-relative paths; `artifactDigest`); evidence `SHA256SUMS` covers the evidence dir incl. `hashes.json`; fixture `SHA256SUMS` covers the fixture dir incl. `README.md`.

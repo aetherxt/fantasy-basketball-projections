@@ -50,3 +50,7 @@ fc = rw.forecast_profile(profile, player_id=pid, team=team,
 or edit `robust-params.json` for a comparison against the reported numbers; a
 new fit is a new protocol version. The store is diagnostic-only and must not be
 registered as serving/release evidence.
+
+## Corrections log
+
+- **2026-12-31 — independent review corrections applied** ([review-ii1-ii4.md](../coordinator/review-ii1-ii4.md) §3.2; verdict pass-with-findings, do-not-advance/keep-control unchanged). Report `implementation/part-2-task-2-robust-workload-20261230-203027.md` and `handoff.md` corrected: (1) §5 FPTS median MAE Δ for `robust − recent` set to `+0.02965`, week-block `[−0.05559,+0.07670]`, player-cluster `[−0.02035,+0.08124]` (both include zero; the old `+0.07220` cell was the minutes-medMAE intervals, which belong to the minutes row `+0.07029`); (2) fit prose: minutes MAE improves on both folds, opportunity MAE worsens on both folds, fit objective gain is minutes-only and validation combined objective is worse; (3) episode usable-forecast wording is `243/253` in every arm. No metric artifact, frozen parameter (`ad6a8848…`), store record, episode grade or gate changed — artifact hashes re-verified after editing; corrected values re-derived from `scorecard.json`, store records + Task 2 case labels, `robust-params.json` and `episode-summary.json`. No commit made.

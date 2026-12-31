@@ -29,7 +29,18 @@ seed base, 320 aligned draws):
 A realized-lineup simulation (actual participants / actual minutes / actual
 OT periods, target equal to the realized exposure) is provided only as a
 separate upper-bound diagnostic helper (:func:`realized_lineup_spec`); it is
-never mixed into the main arms.
+never mixed into the main arms.  The realized oracle is a point mass at
+``round(actual minutes, 6)``, so its minutes coverage is a strict-equality /
+rounding artifact rather than interval calibration; report it only as a
+diagnostic ceiling.
+
+Serialized fixtures
+-------------------
+``write_rotation_fixture`` rounds minutes and residual minutes to 6 decimal
+places in ``team-games.json`` / ``draws.jsonl``.  Re-summed serialized team
+totals therefore deviate from ``240 + 25*OT`` by up to 5.0e-6; use a
+serialized tolerance of 1e-5.  In-memory constraints are computed
+pre-rounding at tolerance 1e-6 (max abs error ~1.4e-13).
 
 Failure semantics
 -----------------
@@ -1753,6 +1764,12 @@ def realized_lineup_spec(
     exactly and the regenerated lines isolate shooting/count randomness from
     lineup and rotation uncertainty.  Unmodelled participants are included so
     the residual bucket is zero in this diagnostic.
+
+    Diagnostic-ceiling caveat: the oracle is a point mass at
+    ``round(realized minutes, 6)``, so its minutes ``coverage`` (share of
+    actual minutes whose 6-dp value equals the oracle draw) is a
+    strict-equality/rounding artifact, not interval calibration.  Do not read
+    realized-oracle minutes coverage as a calibration metric.
     """
     draw_count = int(draw_count if draw_count is not None else base_spec.get("drawCount", DRAW_COUNT))
     season = base_spec.get("season")
@@ -1928,6 +1945,13 @@ def write_rotation_fixture(
     first 8 draws for the audit/line-integrity section: the fixture writes the
     full 320-draw minutes/fpts arrays from the result and lines for every draw
     when retained).
+
+    Serialization: per-player minutes, residual minutes and box-line ``min``
+    values are written at 6 decimal places, and the fixture contains no
+    wall-clock fields (deterministic bytes across rebuilds).  Re-summed
+    serialized team totals can deviate from ``240 + 25*OT`` by up to 5.0e-6;
+    use a serialized tolerance of 1e-5 (in-memory constraints use 1e-6 with
+    max abs error ~1.4e-13).
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -2043,6 +2067,11 @@ def load_rotation_fixture(
     SHA-256 are checked against the on-disk bytes.  ``drawsByTeamGame`` maps
     ``teamGameId -> list of draw rows`` (containing box lines) when
     ``include_draws`` is true.
+
+    Serialized budget tolerance: arrays are stored at 6 decimal places, so a
+    re-sum of serialized player minutes + residual minutes differs from
+    ``240 + 25*OT`` by up to 5.0e-6; consumers should compare with tolerance
+    1e-5 (the embedded ``constraints`` fields are pre-rounding at 1e-6).
     """
     root = Path(root) if root is not None else FIXTURE_ROOT
     manifest_path = root / "manifest.json"

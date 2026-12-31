@@ -400,10 +400,16 @@ def _build_rotation_real_cases(rotation, rosters_by_team, league, players,
                  if key.startswith("2025|") and entry["teamId"] == team_id
                  and entry["playerId"] == player_id), None)
             if rotation_entry is not None and not bool(rotation_entry.get("eligible", True)):
+                # Official Out/Doubtful rotation players are excluded from the
+                # diagnostic roster pool.  Their forecasted player-games stay
+                # in ``playerGames`` so they are still reported (as
+                # ``pending_final`` here, never as zero) rather than silently
+                # dropped, but they can never be selected.
                 ineligible_roster.append({
                     "teamId": team_id, "playerId": player_id,
                     "reason": "rotation_fixture_ineligible_official_zero",
-                    "status": rotation_entry.get("status")})
+                    "status": rotation_entry.get("status"),
+                    "officialZero": bool(rotation_entry.get("officialZero", False))})
                 continue
             sleeper_id = nba_to_sleeper.get(player_id)
             player_data = players.get(str(sleeper_id), {}) if sleeper_id else {}

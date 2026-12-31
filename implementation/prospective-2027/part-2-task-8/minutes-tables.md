@@ -1,6 +1,6 @@
 # Part II.8 sequence minutes diagnostic — tables
 
-Generated 2026-12-30T21:56:45Z; retrospective diagnostic on already-inspected Task 2 blocks; `activationAllowed=false`.
+Generated 2026-12-31T06:26:43Z; retrospective diagnostic on already-inspected Task 2 blocks; `activationAllowed=false`.
 
 - Forecast cases: 87,153 (29,051 distinct outcomes, 24 ISO weeks); outcome states {'authoritative_played': 36495, 'verified_dnp': 15513, 'provisional_played': 35145}.
 - Accuracy sample: authoritative played 36,495 cases / 12,165 outcomes; verified DNP and provisional played are excluded from accuracy and never zero-filled.
@@ -92,6 +92,38 @@ Counts: 14,667 cases, 4,889 outcomes, authoritative 14,667 cases / 4,889 outcome
 
 - **sequence - recent_workload** — held_out: CRPS +0.0029 [-0.0513, +0.0608], MAE +0.1264 [+0.0387, +0.2229]; in_fit_players: CRPS -0.0168 [-0.0545, +0.0224], MAE +0.0048 [-0.0483, +0.0548]
 - **ii1_prior - recent_workload** — held_out: CRPS +2.1317 [+2.0153, +2.2457], MAE +3.3935 [+3.1790, +3.6007]; in_fit_players: CRPS +1.7346 [+1.6203, +1.8374], MAE +2.6330 [+2.4719, +2.7905]
+
+### Held-out players by history depth (cold-start disclosure)
+
+| Slice | Depth | Cases / outcomes | Arm | Min CRPS | Med MAE | Cov50 | Cov80 | Mean PIT |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| held_out | 0_debut | 88 / 41 | sequence | 6.9107 | 10.379 | 0.273 | 0.568 | 0.589 |
+| held_out | 0_debut | 88 / 41 | recent_workload | 6.6882 | 9.089 | 0.523 | 0.716 | 0.404 |
+| held_out | 0_debut | 88 / 41 | ii1_prior | 7.6791 | 11.005 | 0.239 | 0.420 | 0.594 |
+| held_out | 1_5_early | 226 / 103 | sequence | 4.2876 | 6.016 | 0.562 | 0.845 | 0.503 |
+| held_out | 1_5_early | 226 / 103 | recent_workload | 4.1949 | 5.856 | 0.531 | 0.805 | 0.494 |
+| held_out | 1_5_early | 226 / 103 | ii1_prior | 6.3389 | 9.086 | 0.425 | 0.699 | 0.403 |
+| held_out | 6_20 | 745 / 277 | sequence | 3.5902 | 5.056 | 0.477 | 0.741 | 0.473 |
+| held_out | 6_20 | 745 / 277 | recent_workload | 3.7459 | 5.299 | 0.489 | 0.788 | 0.467 |
+| held_out | 6_20 | 745 / 277 | ii1_prior | 5.4697 | 7.930 | 0.442 | 0.734 | 0.391 |
+| held_out | 21_plus | 6417 / 2152 | sequence | 3.5121 | 5.008 | 0.426 | 0.737 | 0.490 |
+| held_out | 21_plus | 6417 / 2152 | recent_workload | 3.4970 | 4.856 | 0.549 | 0.814 | 0.501 |
+| held_out | 21_plus | 6417 / 2152 | ii1_prior | 5.6913 | 8.364 | 0.404 | 0.760 | 0.570 |
+| in_fit_players | 0_debut | 268 / 134 | sequence | 6.7365 | 9.793 | 0.321 | 0.530 | 0.446 |
+| in_fit_players | 0_debut | 268 / 134 | recent_workload | 8.2321 | 11.971 | 0.287 | 0.578 | 0.303 |
+| in_fit_players | 0_debut | 268 / 134 | ii1_prior | 6.8545 | 9.873 | 0.269 | 0.541 | 0.456 |
+| in_fit_players | 1_5_early | 818 / 367 | sequence | 4.5932 | 6.320 | 0.490 | 0.738 | 0.421 |
+| in_fit_players | 1_5_early | 818 / 367 | recent_workload | 5.0344 | 7.181 | 0.397 | 0.685 | 0.381 |
+| in_fit_players | 1_5_early | 818 / 367 | ii1_prior | 7.1037 | 10.273 | 0.296 | 0.579 | 0.317 |
+| in_fit_players | 6_20 | 2382 / 920 | sequence | 4.1397 | 5.735 | 0.437 | 0.699 | 0.499 |
+| in_fit_players | 6_20 | 2382 / 920 | recent_workload | 4.2405 | 5.958 | 0.448 | 0.733 | 0.486 |
+| in_fit_players | 6_20 | 2382 / 920 | ii1_prior | 6.4147 | 9.185 | 0.383 | 0.654 | 0.399 |
+| in_fit_players | 21_plus | 25551 / 8576 | sequence | 3.6596 | 5.158 | 0.438 | 0.728 | 0.485 |
+| in_fit_players | 21_plus | 25551 / 8576 | recent_workload | 3.6394 | 5.082 | 0.525 | 0.807 | 0.502 |
+| in_fit_players | 21_plus | 25551 / 8576 | ii1_prior | 5.3550 | 7.694 | 0.478 | 0.789 | 0.544 |
+
+- **sequence - recent_workload** — held_out|0_debut n=88: CRPS +0.2225 [-1.5182, +1.3487], MAE +1.2903 [-0.9889, +2.7785]; held_out|1_5_early n=226: CRPS +0.0926 [-0.1358, +0.3497], MAE +0.1601 [-0.3085, +0.8081]; held_out|6_20 n=745: CRPS -0.1557 [-0.3502, +0.0256], MAE -0.2433 [-0.5594, +0.0554]; held_out|21_plus n=6417: CRPS +0.0151 [-0.0481, +0.0811], MAE +0.1521 [+0.0453, +0.2635]; in_fit_players|0_debut n=268: CRPS -1.4956 [-2.4946, -0.5452], MAE -2.1776 [-3.4572, -0.7993]; in_fit_players|1_5_early n=818: CRPS -0.4412 [-0.8025, -0.2173], MAE -0.8612 [-1.4577, -0.4917]; in_fit_players|6_20 n=2382: CRPS -0.1008 [-0.1891, -0.0134], MAE -0.2236 [-0.3890, -0.0613]; in_fit_players|21_plus n=25551: CRPS +0.0201 [-0.0180, +0.0627], MAE +0.0767 [+0.0139, +0.1430]
+- **ii1_prior - recent_workload** — held_out|0_debut n=88: CRPS +0.9910 [-1.2921, +2.4585], MAE +1.9164 [-0.8155, +3.8393]; held_out|1_5_early n=226: CRPS +2.1439 [+1.0663, +3.4703], MAE +3.2294 [+1.7183, +5.1124]; held_out|6_20 n=745: CRPS +1.7237 [+1.2960, +2.2045], MAE +2.6310 [+2.0008, +3.3143]; held_out|21_plus n=6417: CRPS +2.1943 [+2.0810, +2.3034], MAE +3.5081 [+3.2955, +3.7187]; in_fit_players|0_debut n=268: CRPS -1.3776 [-2.5738, -0.0640], MAE -2.0983 [-3.6293, -0.3776]; in_fit_players|1_5_early n=818: CRPS +2.0693 [+1.6283, +2.5461], MAE +3.0923 [+2.3771, +3.8263]; in_fit_players|6_20 n=2382: CRPS +2.1742 [+1.9135, +2.4423], MAE +3.2270 [+2.8413, +3.6008]; in_fit_players|21_plus n=25551: CRPS +1.7156 [+1.6036, +1.8169], MAE +2.6125 [+2.4514, +2.7707]
 
 ## Cohort slices (authoritative played; cases / outcomes)
 

@@ -439,6 +439,36 @@ class MinutesEvaluatorParityTests(unittest.TestCase):
         self.assertIn("playerCluster", ours["bootstrap"])
         self.assertTrue(ours["bootstrap"]["playerClusterIncluded"])
 
+    def test_heldout_by_depth_cross_strata_are_present(self):
+        """Reviewer F4: cold-start credit must disclose held-out x depth."""
+        meta, _cases, _outcomes, draws = self._fixture(seed=9)
+        for index, item in enumerate(meta):
+            depth = ("0_debut" if index < 4 else "1_5_early" if index < 8
+                     else "6_20" if index < 12 else "21_plus")
+            item["historyBucket"] = depth
+            item["nPrior"] = {"0_debut": 0, "1_5_early": 2, "6_20": 10,
+                              "21_plus": 30}[depth]
+        result = cs.evaluate_minutes(
+            meta, draws, arms=["sequence", "recent_workload"],
+            control="recent_workload", replicates=50, seed=20261220)
+        strata = result["arms"]["sequence"]["strata"]
+        for slice_name in ("held_out", "in_fit_players"):
+            for depth in ("0_debut", "1_5_early", "6_20", "21_plus"):
+                self.assertIn(f"heldout_depth:{slice_name}|{depth}", strata)
+        contrast = result["contrasts"]["sequence - recent_workload"]["strata"]
+        for key in ("heldout_depth:held_out|0_debut",
+                    "heldout_depth:in_fit_players|0_debut",
+                    "heldout_depth:held_out|1_5_early",
+                    "heldout_depth:in_fit_players|1_5_early"):
+            self.assertIn(key, contrast)
+        # Held-out 0-debut and non-held-out 0-debut partition the zero-history
+        # authoritative cases; their case counts sum to the depth stratum.
+        held = strata["heldout_depth:held_out|0_debut"]["counts"]
+        fit = strata["heldout_depth:in_fit_players|0_debut"]["counts"]
+        self.assertEqual(
+            held["authoritativeCases"] + fit["authoritativeCases"],
+            strata["history_depth:0_debut"]["counts"]["authoritativeCases"])
+
     def test_dnp_and_provisional_are_excluded_from_accuracy_not_zero_filled(self):
         meta, _cases, _outcomes, draws = self._fixture()
         result = cs.evaluate_minutes(
@@ -505,6 +535,35 @@ class CoherentSimulatorTests(unittest.TestCase):
             self.assertGreater(minutes, 0.0)
             self.assertLessEqual(minutes, 58.0 + 1e-6)
 
+    def test_extent_aggregates_all_cases_for_ranges(self):
+        """Regression for reviewer F1: ranges span all cases, not position 0."""
+        # Case 0 has the old first-case-only range [6.5, 58.0] / [1.8, 46.65];
+        # later cases widen both extents. Ranges must aggregate all cases.
+        minutes = [np.array([6.5, 58.0]), np.array([0.5, 12.0]),
+                   np.array([40.0, 47.5])]
+        fpts = [np.array([1.8, 46.65]), np.array([-2.7, 109.15]),
+                np.array([0.0, 20.0])]
+        minutes_extent = cs._extent_over_cases(minutes)
+        fpts_extent = cs._extent_over_cases(fpts)
+        self.assertEqual(minutes_extent,
+                         {"min": 0.5, "max": 58.0, "count": 6})
+        self.assertEqual(fpts_extent,
+                         {"min": -2.7, "max": 109.15, "count": 6})
+        first_minutes_only = cs._extent_over_cases([minutes[0]])
+        first_fpts_only = cs._extent_over_cases([fpts[0]])
+        self.assertEqual(first_minutes_only,
+                         {"min": 6.5, "max": 58.0, "count": 2})
+        self.assertEqual(first_fpts_only,
+                         {"min": 1.8, "max": 46.65, "count": 2})
+        # The buggy behaviour (first case only) differs from the aggregate.
+        self.assertNotEqual(minutes_extent["min"],
+                            first_minutes_only["min"])
+        self.assertNotEqual(fpts_extent["max"], first_fpts_only["max"])
+        self.assertEqual(cs._extent_over_cases([]),
+                         {"min": None, "max": None, "count": 0})
+        self.assertEqual(cs._extent_from_array(np.array([3.0, 4.0])),
+                         {"min": 3.0, "max": 4.0, "count": 2})
+
     def test_coherent_simulation_and_stat_identities(self):
         draws = _head_draws()[0]
         sim = cs.simulate_sequence_case(
@@ -537,6 +596,8 @@ class PriorControlTests(unittest.TestCase):
         return [{
             "caseKey": f"case{k}", "playerId": "1628989", "origin": origin,
             "seed": 900 + k, "nPrior": n_prior, "returnFlag": False,
+            "block": ["confirmation", "final_validation",
+                      "diagnostic_repeat"][k],
         } for k, (origin, n_prior) in enumerate([
             ("2026-01-09T12:00:00+00:00", 0),
             ("2026-10-14T12:00:00+00:00", 12),
@@ -570,6 +631,11 @@ class PriorControlTests(unittest.TestCase):
         self.assertEqual(info["usedArtifactCases"] + info["fallbackCases"], 3)
         if info["usedByArtifact"]:
             self.assertIn("dev_late", info["usedByArtifact"])
+            self.assertEqual(
+                sum(info["usedByArtifactByBlock"].values()),
+                info["usedArtifactCases"])
+            self.assertIn("dev_late|confirmation",
+                          info["usedByArtifactByBlock"])
             # Origins after 2026-12-09 use the 2026-12-09 cutoff artifact
             # (prior-artifact.json or its identical diagnostic_repeat copy).
             self.assertTrue(

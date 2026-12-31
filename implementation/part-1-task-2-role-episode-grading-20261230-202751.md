@@ -203,8 +203,11 @@ numbers are in `episode-metrics.json` (`caseLevelParity`, `earlyResponseParity`,
 
 **Original decision carried forward as issued:** on the original case-level
 role-expansion gate (`falseBreakoutRateAmongUpward <= 25%`), every arm failed on
-both gate blocks (range 56.7–62.2% confirmation, 65.4–71.6% final validation; the
-original summary quoted 60.9–67.0% for role-expansion arms). `online_update` also
+both gate blocks. On the primary 1-day lead used by this episode report, all
+arms fall in 56.7–62.2% (confirmation) and 65.4–71.6% (final validation); on all
+three lead origins (the original case-level gate basis) all arms fall in
+58.0–62.6% and 67.0–70.8%; the original summary quoted 60.9% / 67.0% for
+`online_update` on all leads. `online_update` also
 failed CRPS, minutes MAE and paired-CRS gates; `hmm_dispersion` failed on final
 validation; no arm earned a prospective test; `activationAllowed=false`; serving
 `quarter-role-closing-6` unchanged. This report does not revise that decision.

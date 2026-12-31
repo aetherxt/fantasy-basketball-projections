@@ -1,6 +1,6 @@
 {
  "schemaVersion": "part2-task8-sequence-settings-1",
- "declaredAtUtc": "2026-12-30T21:53:43Z",
+ "declaredAtUtc": "2026-12-31T06:23:40Z",
  "status": "predeclared before scoring the diagnostic blocks",
  "model": {
   "version": "challenger-sequence-minutes-0.1",
@@ -202,7 +202,8 @@
  ],
  "heldOutPlayerSlice": {
   "rule": "sha256('seq-holdout-v1|<playerId>')[:8] % 5 == 0",
-  "usage": "excluded from every fold's fit rows; forecast like any other case; reported as a separate held-out control slice against the controls"
+  "ruleApplication": "applied to the 669 case-label players in the 116,325 scored-block cases: 142 held out (21.2%; 676 appearance players would give 144, 7 have no scored cases); all-block slice 23,715 cases / 9,690 authoritative / 3,230 outcomes / 53 authoritative debuts; diagnostic forecast slice 17,841 cases / 7,476 authoritative / 2,492 outcomes",
+  "usage": "excluded from every fold's fit rows; forecast like any other case; reported as a separate held-out control slice against the controls, including held-out by history depth for the cold-start disclosure"
  },
  "controls": {
   "recent_workload": "retained Task 2 recent_workload minutes draws (320 aligned draws, same case seed) via the shared envelope",
@@ -216,7 +217,7 @@
  },
  "sampleMinima": {
   "diagnosticOnly": true,
-  "note": "descriptive diagnostic; no release decision follows; debut authoritative sample is small (204 cases / 68 outcomes across diagnostic blocks) and is descriptive"
+  "note": "descriptive diagnostic; no release decision follows; debut authoritative sample is small (204 cases / 100 outcomes across diagnostic blocks) and is descriptive"
  },
  "decisionRule": "descriptive only: report paired minutes scores, calibration, debut coverage, cold starts, held-out slice and missing covariates; FPTS considered only after minutes; no gate for release can be met by a retrospective diagnostic"
 }

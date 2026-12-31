@@ -9,6 +9,39 @@ recommended for release/advancement.
 Report: `implementation/part-2-task-3-duration-transitions-20261230-205237.md`
 Evidence: `implementation/prospective-2027/part-2-task-3/`
 
+## Reviewer corrections applied (2026-12-31)
+
+Independent review: `implementation/prospective-2027/coordinator/review-ii1-ii4.md`
+(§3.3; verdict **pass-with-findings**, do-not-advance unchanged, no
+gate-changing findings). Corrections applied without changing the store,
+hazard parameters, scorecards or gate:
+
+1. **Teammate-return hazard increment:** at age 1 duration hazard is returned
+   **0.5377** vs still-absent **0.4775** = **+0.060**; the earlier `+0.034`
+   is returned vs pooled/default (0.5038). Constant: returned 0.446 vs absent
+   0.404 = +0.042 (+0.026 vs default). Report §2/§8.3 fixed.
+2. **`run.log` explained:** preserved unchanged as the historical 04:07–04:16Z
+   forecast-run log (it ends with a `KeyError: 'caseKey'` from the old inline
+   evaluation block *after* the store + audit were complete).
+   `run-log-note.md` records the timeline and validation; report §10
+   explains. Evaluation ran afterwards via `evaluate_slices.py`; the current
+   `run_diagnostic.py` delegates to `evaluate_slices.py` and
+   `finalize_artifacts.py`.
+3. **II.2 composed arm non-reproducible/pending:** run used the prior II.2
+   module (run-time sha not recorded; current `aa7ba816…`); frozen params
+   `ad6a8848…`; `build_robust_profile` missing-count prior behaviour differs
+   from current; composed metrics are diagnostic-optional and not used in the
+   gate. `case-manifest.json`/`run-summary.json` now record
+   `status=non-reproducible-pending`, `runTimeModuleSha=null`,
+   `reproducibleFromCurrentSources=false`.
+4. **Hash convention:** `748847c3…` is the **canonical manifest hash**
+   (in records and `run-summary.manifestSha256`); `store/manifest.json` file
+   SHA-256 is `c2452002…` (`run-summary.manifestFileSha256`). Other file
+   hashes are SHA-256 of file bytes.
+
+Metrics artifacts (`evaluation-summary.json`, `duration-effect-isolation.json`,
+`scorecards/`), store records and the gate are unchanged.
+
 ## Deliverables
 
 | Path | Role |
@@ -16,7 +49,7 @@ Evidence: `implementation/prospective-2027/part-2-task-3/`
 | `model/challenger_duration.py` | episode construction/censoring, discrete-time hazard fit (constant + duration), origin role-state resolution, fixed recent-workload emission adapter + moment-matched mixture, aligned-draw forecast adapter, audit helpers, lazy II.2 composition hook |
 | `tests/test_challenger_duration.py` (+ `model/test_challenger_duration.py` symlink) | 15 tests: censoring/person-period likelihood, teammate-return covariate, frozen hazard shapes, logistic recovery, four audit cases, no-leakage invariance, stable-arm parity, blend moment matching, II.2 hook |
 | `model/fixtures/prospective-2027/duration/` | `audit-cases.json` (4 audit cases incl. realized future rows/return dates), `fit-episodes.json` (censoring + teammate-return episodes), `prior-pool.json`, `hazard-params.json` (frozen dev fit), `expected.json` |
-| `implementation/prospective-2027/part-2-task-3/` | `hazard-params.json`, `case-manifest.json`, `transition-audit.jsonl`, `duration-effect-isolation.json`, `evaluation-summary.json`, `run-summary.json`, `run.log`, `store/`, `scorecards/` (14 slices), scripts `build_fixtures.py`, `run_diagnostic.py`, `evaluate_slices.py`, `finalize_artifacts.py` |
+| `implementation/prospective-2027/part-2-task-3/` | `hazard-params.json`, `case-manifest.json`, `transition-audit.jsonl`, `duration-effect-isolation.json`, `evaluation-summary.json`, `run-summary.json`, `run.log` + `run-log-note.md`, `store/`, `scorecards/` (14 slices), scripts `build_fixtures.py`, `run_diagnostic.py`, `evaluate_slices.py`, `finalize_artifacts.py` |
 | `implementation/part-2-task-3-duration-transitions-20261230-205237.md` | report |
 
 No edits outside the task write scope; no git commit/push. Shared contract
@@ -121,6 +154,12 @@ Note: `run_diagnostic.py` was refactored after the 04:07–04:16Z run to
 delegate evaluation to `evaluate_slices.py` and manifests to
 `finalize_artifacts.py`; the current store/audit/summary artifacts were
 produced by the 04:07–04:16Z forecast run followed by those two scripts.
+That forecast run's historical log (`run.log`) ends with a `KeyError` from the
+old inline evaluation block *after* the complete store/audit were written; it
+is preserved unchanged and annotated in `run-log-note.md` / report §10. The
+store validates (5,600 records, 0 conflicts) and every reported number
+re-derives from store + audit + envelope (`evaluate_slices.py` ~19 s; the
+independent reviewer recomputed the same metrics).
 Rerunning the chain reproduces the same store idempotently (5,600 records;
 same content hashes) with the same frozen hazard parameters. Observed peak
 RSS 2,597 MB; store 33 MB; evidence dir ~40 MB.
@@ -215,28 +254,35 @@ a reshaped/shrunk reversion emission and fresh eligible origins.
   `expected.json` `8bcd4a356b99b127b52a017b5c07c3cb3e9346fc10229bde9b0b7f67d4bf36b9`;
   `fit-episodes.json` `56e47c38061e78ed3e9c7441fa795479ccced4388c7da4764a45bab725814790`;
   `prior-pool.json` `9a78697fd72f4cb045186e1fec63b53e87f2ddc64011868ab5238c3481ff829e`
-- store: manifest sha256 `748847c3955d42e040870851b79979b640eff3520ca8812cbf28e50ecdaf4909`;
+- store: canonical manifest hash `748847c3955d42e040870851b79979b640eff3520ca8812cbf28e50ecdaf4909`
+  (carried in records and `run-summary.manifestSha256`; `store/manifest.json`
+  file SHA-256 is `c2452002710a061a5831af6cb7d7cc5c488c30aee8363a81488093be389c7de1`,
+  recorded as `run-summary.manifestFileSha256`);
   records sha256 `f2fe05d0c129e8ea79570d305f5e664b5e77e2758ed7cc8ebce26bd750ee552f`;
   5,600 records / 33 MB; `hazard-params` sha `c5bb5872…`; tuning
   `acd01da5…`; source cases `8cd323c9…`, outcomes `1c732d13…`; episodes
   `2b0e8688…`.
 - scripts: `build_fixtures.py` `a96efc35…`, `run_diagnostic.py` `24692d2b…`,
-  `evaluate_slices.py` `a191e754…`, `finalize_artifacts.py` `d8c99bd6…`.
+  `evaluate_slices.py` `a191e754…`, `finalize_artifacts.py` `09351be6…`.
 - II.2: params `ad6a88483e68b25becf7b0a9d6b836b9cd411347b3b033ff263d50e574e40ce4`;
   current module `aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182`
-  (run used the immediately prior module; `build_robust_profile` signature/draws
-  and frozen params unchanged).
+  (**run-time module sha not recorded** — the run used the prior II.2 module
+  before ii2's 04:22Z missing-count prior edit; `build_robust_profile`
+  missing-count prior behaviour differs from current; signature/draws and
+  frozen params unchanged).
 
 ## Open dependencies / notes for coordinator & reviewer
 
-1. **II.2 composition status:** available and executed (`ii2_robust_duration`,
-   frozen params `ad6a8848…`); diagnostic-optional only. No robust-only arm is
-   in this store, so composition vs fixed mixes robust emission and duration
+1. **II.2 composition status:** executed (`ii2_robust_duration`, frozen params
+   `ad6a8848…`) but **non-reproducible/pending**: the run used the prior II.2
+   module (pre-04:22Z; run-time sha not recorded), whose missing-count prior
+   handling differs from current `aa7ba816…`; the composed arm's metrics are
+   diagnostic-optional and **not used in the gate**. Rebuilding it under the
+   pinned current module sha is pending (requires re-extracting origin-known
+   histories and re-scoring the composed arm). No robust-only arm is in this
+   store, so composition vs fixed mixes robust emission and duration
    transition; duration isolation is `duration_hazard − constant_hazard`.
-   II.2 module was edited at 04:22Z after the 04:07–04:16Z run (narrow
-   missing-count prior change; `build_robust_profile` unchanged). Pin
-   `aa7ba816…` for the current module; rerun composed arm only if a
-   confirmation-grade comparison is ever needed.
+   II.2's own store/scorecard is the reference for robust workload alone.
 2. **Fresh eligible origins / confirmation:** none; this is an inspected
    diagnostic. Any prospective protocol must freeze the mixture emission and
    duration parameters and collect fresh origins.

@@ -22,3 +22,6 @@ Evidence: `implementation/prospective-2027/part-2-task-6/`. All evidence is
 `retrospective_diagnostic`/`fixture`; `activationAllowed=false`; real
 locked-choice grading remains deferred. Report:
 `implementation/part-2-task-6-joint-weekly-20261230-213004.md`.
+Independent review: `implementation/prospective-2027/coordinator/review-ii5-ii8.md`
+§3 (PASS WITH FINDINGS, minor only); reviewer corrections applied 2026-12-31
+(report §8; no metric/cohort/gate change; no release).

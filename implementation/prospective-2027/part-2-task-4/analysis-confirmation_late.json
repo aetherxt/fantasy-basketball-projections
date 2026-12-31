@@ -6943,6 +6943,179 @@
       }
     },
     "nearZeroDispersionCases_le0_25min": 0,
+    "task2StylePreGuard": {
+      "arms": {
+        "partially_pooled": {
+          "fptsCoverage50": 0.3333333333333333,
+          "fptsCoverage80": 0.3333333333333333,
+          "fptsCrps": 7.516666666666668,
+          "fptsMedianMae": 7.516666666666666,
+          "fptsWidth80": 0.0,
+          "meanBrier": 0.22222222222222224,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "partially_pooled_rest_gap": {
+          "fptsCoverage50": 0.3333333333333333,
+          "fptsCoverage80": 0.3333333333333333,
+          "fptsCrps": 7.516666666666668,
+          "fptsMedianMae": 7.516666666666666,
+          "fptsWidth80": 0.0,
+          "meanBrier": 0.22222222222222224,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "pooled": {
+          "fptsCoverage50": 0.3333333333333333,
+          "fptsCoverage80": 0.3333333333333333,
+          "fptsCrps": 7.516666666666668,
+          "fptsMedianMae": 7.516666666666666,
+          "fptsWidth80": 0.0,
+          "meanBrier": 0.22222222222222224,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "raw": {
+          "fptsCoverage50": 0.1111111111111111,
+          "fptsCoverage80": 0.4444444444444444,
+          "fptsCrps": 5.7934298502604165,
+          "fptsMedianMae": 6.538888888888889,
+          "fptsWidth80": 4.598333333333334,
+          "meanBrier": 0.18877577039930551,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "task2_dispersion_1p5": {
+          "fptsCoverage50": 0.3333333333333333,
+          "fptsCoverage80": 0.3333333333333333,
+          "fptsCrps": 7.516666666666668,
+          "fptsMedianMae": 7.516666666666666,
+          "fptsWidth80": 0.0,
+          "meanBrier": 0.22222222222222224,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        }
+      },
+      "auditArtifact": {
+        "beforeAfter": {
+          "partially_pooled": {
+            "postGuardFptsCrps": 5.7934,
+            "preGuardFptsCrps": 7.5167
+          },
+          "partially_pooled_rest_gap": {
+            "postGuardFptsCrps": 5.7934,
+            "preGuardFptsCrps": 7.5167
+          },
+          "pooled": {
+            "postGuardFptsCrps": 5.7934,
+            "preGuardFptsCrps": 7.5167
+          },
+          "raw": {
+            "postGuardFptsCrps": 5.7934,
+            "preGuardFptsCrps": 5.7934
+          },
+          "task2_dispersion_1p5": {
+            "postGuardFptsCrps": 5.7934,
+            "preGuardFptsCrps": 7.5167
+          }
+        },
+        "path": "zero-dispersion-audit.json",
+        "sha256": "26bae06f5a5e9ed53936f1dd20edbed8cfd289606fceaa1bc2aa99204ab71fb9"
+      },
+      "cases": 9,
+      "deltaFptsCrps": 1.723236816406252,
+      "distinctOutcomes": 7,
+      "finding": "II.4 finding 1",
+      "note": "Task-2-style pre-guard re-simulation at unchanged exposure gave FPTS CRPS 7.5167 for all transformed arms vs 5.7934 raw/post-guard; zero-dispersion identity guard retained.  Existing post-guard metrics above are unchanged.",
+      "postGuardArms": {
+        "partially_pooled": {
+          "fptsCoverage50": 0.1111111111111111,
+          "fptsCoverage80": 0.4444444444444444,
+          "fptsCrps": 5.7934298502604165,
+          "fptsMedianMae": 6.538888888888889,
+          "fptsWidth80": 4.598333333333334,
+          "meanBrier": 0.18877577039930551,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "partially_pooled_rest_gap": {
+          "fptsCoverage50": 0.1111111111111111,
+          "fptsCoverage80": 0.4444444444444444,
+          "fptsCrps": 5.7934298502604165,
+          "fptsMedianMae": 6.538888888888889,
+          "fptsWidth80": 4.598333333333334,
+          "meanBrier": 0.18877577039930551,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "pooled": {
+          "fptsCoverage50": 0.1111111111111111,
+          "fptsCoverage80": 0.4444444444444444,
+          "fptsCrps": 5.7934298502604165,
+          "fptsMedianMae": 6.538888888888889,
+          "fptsWidth80": 4.598333333333334,
+          "meanBrier": 0.18877577039930551,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "raw": {
+          "fptsCoverage50": 0.1111111111111111,
+          "fptsCoverage80": 0.4444444444444444,
+          "fptsCrps": 5.7934298502604165,
+          "fptsMedianMae": 6.538888888888889,
+          "fptsWidth80": 4.598333333333334,
+          "meanBrier": 0.18877577039930551,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        },
+        "task2_dispersion_1p5": {
+          "fptsCoverage50": 0.1111111111111111,
+          "fptsCoverage80": 0.4444444444444444,
+          "fptsCrps": 5.7934298502604165,
+          "fptsMedianMae": 6.538888888888889,
+          "fptsWidth80": 4.598333333333334,
+          "meanBrier": 0.18877577039930551,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesCrps": 12.678333333333333,
+          "minutesMedianMae": 12.678333333333333,
+          "minutesWidth80": 0.0
+        }
+      },
+      "postGuardFptsCrpsRounded4": 5.7934,
+      "preGuardFptsCrpsRounded4": 7.5167,
+      "review": "implementation/prospective-2027/coordinator/review-ii1-ii4.md",
+      "reviewSha256": "52589350428e260540f8a975c51838f755cc949cf584c24b4dd469b39b6f0f1b",
+      "transformedArmsPreGuardIdentical": true,
+      "weightSum": 3.0
+    },
     "zeroDispersion": {
       "partially_pooled": {
         "cases": 9,

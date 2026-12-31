@@ -1069,6 +1069,9 @@ def _load_stub_package(path=None):
                 "completeLines": False,
                 "asIssuedMedianFpts": player.get("asIssuedMedianFpts"),
                 "asIssuedMedianMinutes": player.get("asIssuedMedianMinutes"),
+                "eligible": bool(player.get("eligible", True)),
+                "status": player.get("status"),
+                "officialZero": bool(player.get("officialZero", False)),
                 "source": "rotation_stub_identity_independent",
             }
     return {
@@ -1139,6 +1142,10 @@ def _parse_rotation_dir(root):
                 "completeLines": lines is not None,
                 "asIssuedMedianFpts": player.get("asIssuedMedianFpts"),
                 "asIssuedMedianMinutes": player.get("asIssuedMedianMinutes"),
+                "eligible": bool(player.get("eligible", True)),
+                "status": player.get("status"),
+                "officialZero": bool(player.get("officialZero", False)),
+                "absence": player.get("absence"),
                 "source": "real_rotation_fixture",
             }
     return {

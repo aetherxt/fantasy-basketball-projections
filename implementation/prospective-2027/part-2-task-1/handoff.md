@@ -79,8 +79,15 @@ other agents' files, git state, main DB.
   non-static bio fields and donor rows dated on/after the fit cutoff.
 - Frozen shrinkage (development-tuned): `kappaMinutes=2.0`,
   `kappaRateMinutes=240.0`, `kappaConversionAttempts=200.0`,
-  `coldStartSigmaScale=0.0` (0.5% practical-equivalence band, ties to stronger
-  pooling).
+  `coldStartSigmaScale=0.0`. Selection rule: candidates within a predeclared
+  0.5% practical-equivalence band of the best tuning objective, ties to
+  stronger pooling. Honest qualification (reviewer correction, report §3 and
+  "Reviewer corrections applied" below): only `kappaMinutes` is statistically
+  indistinguishable from its best candidate; `kappaRateMinutes` (240 vs 120:
+  +0.0322 [0.0069, 0.0484]) and `kappaConversionAttempts` (200 vs 0: +0.0205
+  [0.0004, 0.0471]) are paired-significantly worse on the development tuning
+  set and were chosen only within the predeclared band; `coldStartSigmaScale=0`
+  is the minimum-objective value.
 
 ## 3. Exact commands and test results
 
@@ -136,10 +143,14 @@ temporary atomic-write files under the evidence dir; no retained scratch.
   [−0.0142, +0.0504] (+0.39%), minMAE +0.048 (37% fallback / mostly coarse
   strata; 2025-class donor weights decayed at 2026-10-14).
 - **Controls:** reconstructed `broad_pool` reproduces retained `online_update`
-  (CRPS Δ 0.00000, medMAE Δ 0.00000, minMAE Δ 0.00000; 3/550 FPTS cov50
-  boundary differences from float32 storage). `recent_workload` is stronger
+  on CRPS (Δ 0.00000), FPTS/minutes median MAE (Δ 0.00000), minutes
+  cov50/cov80, FPTS cov80 and interval widths; small residual differences are
+  FPTS cov50 0.4800 vs 0.4745 (3/550 quantile-boundary cases) and mean Brier
+  0.09927 vs 0.09923 (Δ −3.3e-5, `online_update` marginally lower), consistent
+  with float32 storage of the retained draws. `recent_workload` is stronger
   than both arms overall (CRPS 3.0345; Δ vs broad −0.1544 [−0.4296, −0.0413];
-  minMAE −0.1954) and on final_validation (3.0715); `stratified_prior` edges
+  minMAE −0.1954), on minutes coverage (cov50 0.5164 vs 0.4709; cov80 0.7727
+  vs 0.7509/0.7618) and on final_validation (3.0715); `stratified_prior` edges
   `recent_workload` only on diagnostic_repeat (2.9924 vs 3.0009).
   `pooled_fixed` much weaker (3.9884; +0.7995).
 - **Cohorts (coverage → matched; descriptive):** debut 190→27 matched
@@ -241,3 +252,59 @@ temporary atomic-write files under the evidence dir; no retained scratch.
    fixed envelope cases plus outcomes from `env.case["outcome"]`; the scorecard,
    coverage and audit artifacts here were produced against the fixed envelope.
    No open shared-contract defect from my side.
+
+## 8. Reviewer corrections applied (2026-12-31)
+
+Independent review: [`implementation/prospective-2027/coordinator/review-ii1-ii4.md`](../coordinator/review-ii1-ii4.md)
+§3.1 (II.1), findings 1–2, plus §3.3 finding 4 (evidence-hygiene note that
+II.1/II.4 reports quote file SHAs and should state the convention).
+Corrections were applied to the **report** and this **handoff**
+only; **no metric, contract store, scorecard, tuning result, prior artifact or
+gate/decision changed**. `hashes.json`, store, scorecards, prior artifacts and
+all data tables are byte-identical to the reviewed run (report and handoff are
+deliberately outside `hashes.json`'s evidence group, so no hash reference
+moved).
+
+1. **Report §3 tuning table — corrected "Best" objectives.** Previously shown
+   8.6237 / 8.6374 / 8.6377 were the selected candidates' objectives
+   mislabelled as best; corrected to `kappaMinutes` best 0 = 8.6081,
+   `kappaRateMinutes` best 120 = 8.6052, `kappaConversionAttempts` best 0 =
+   8.6172 (`coldStartSigmaScale` 0 = 8.6377 was correct). Added the paired
+   Δ selected − best [95% CI] column for all four parameters
+   (`kappaMinutes` 2 vs 0: +0.0156 [−0.0075, +0.0438]; `kappaRateMinutes` 240
+   vs 120: +0.0322 [+0.0069, +0.0484]; `kappaConversionAttempts` 200 vs 0:
+   +0.0205 [+0.0004, +0.0471]; `coldStartSigmaScale`: selected = best) and
+   re-checked every table cell against `tuning-shrinkage.json`. Qualified the
+   selection rationale: only `kappaMinutes` is statistically indistinguishable
+   from its best candidate; `kappaRateMinutes` and `kappaConversionAttempts`
+   are **paired-significantly worse** on the development tuning set and were
+   chosen only within the predeclared 0.5% practical-equivalence band with a
+   stronger-pooling tie-break. Frozen shrinkage values and all diagnostic
+   metrics are unchanged.
+2. **Report §6 controls table — corrected "Min cov50" cells and parity
+   narrative.** The `online_update` and `recent_workload` "Min cov50" cells
+   were their FPTS cov50 values, not minutes cov50; corrected 0.4745 → 0.4709
+   and 0.4636 → 0.5164. Added an explicit FPTS cov50 column (broad 0.4800,
+   online_update 0.4745, stratified 0.4818, pooled_fixed 0.4291,
+   recent_workload 0.4636). Corrected "only FPTS cov50 differs / agree to 5
+   decimals": CRPS, FPTS/minutes median MAE, FPTS cov80, minutes cov50/cov80
+   and widths agree exactly, while mean Brier differs 0.09927 vs 0.09923
+   (Δ −3.3e-5 [−1.11e-4, +4.6e-5]). Noted `recent_workload` is also stronger
+   on minutes coverage (cov50 0.5164 vs 0.4709; cov80 0.7727 vs
+   0.7509/0.7618) — conclusion unchanged and slightly reinforced:
+   `recent_workload` is the strongest simpler eligible arm on accuracy and
+   minutes coverage; `stratified_prior` does not beat it.
+3. **Report §4 wording.** "Verified-debut" tightened: the 190 `debut`-flagged
+   cases include 27 verified played, 126 verified DNP and 37 unverified, so
+   selection does not condition on the target outcome.
+4. **Report §11 hash convention.** Stated that SHAs are file-byte SHA-256
+   unless labelled canonical: store manifest canonical hash `e5625f6d…`
+   (carried in records / `manifestSha256`) vs manifest file SHA `aebfa2de…`.
+5. **Gate/decision unchanged:** descriptive only; do not advance
+   `stratified_prior` standalone; keep `recent_workload` as the stronger
+   simpler control; no release/activation; prospective confirmation pending.
+
+Source of truth for the corrected numbers: `tuning-shrinkage.json`
+(`stages[].candidates[].objective`, `bestValue`, `pairedBootstrap`) and
+`scorecard-with-controls/scorecard.json` (`arms.*.common.metrics`), both
+unchanged from the reviewed run.

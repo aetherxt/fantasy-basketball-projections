@@ -91,8 +91,12 @@ def parse_run_log() -> dict:
         "evidenceIndexSeconds": float(index[0]) if index else None,
         "forecastLoopSeconds": float(forecast[0]) if forecast else None,
         "note": (
-            "From the run that produced store/ + transition-audit.jsonl; "
-            "evaluate_slices.py and finalize_artifacts.py ran afterwards."),
+            "Historical stdout/stderr from the 04:07-04:16Z forecast run that "
+            "wrote store/ + transition-audit.jsonl. It ends with a KeyError "
+            "from the old inline evaluation block AFTER the store/audit were "
+            "complete; evaluation ran afterwards via evaluate_slices.py and "
+            "manifests via finalize_artifacts.py. History is preserved "
+            "unchanged; see run-log-note.md for the timeline and validation."),
     }
 
 
@@ -220,9 +224,21 @@ def main() -> int:
         },
         "ii2Composition": {
             "availableAtRun": composed_available,
+            "status": (
+                "non-reproducible-pending" if composed_available else
+                "unavailable"),
             "paramsSha256AtRun": artifacts.get(
                 cd.ARM_II2_COMPOSED, {}).get("version", "").split("ii2:")[-1]
             if composed_available else None,
+            "runTimeModuleSha": None,
+            "runTimeModuleShaNote": (
+                "Not recorded by the 04:07-04:16Z run. The run used the II.2 "
+                "module prior to ii2's 04:22Z edit (missing-count prior and "
+                "WorkloadTracker revision handling); that prior sha is not "
+                "recorded in this evidence or in II.2's handoff. Current "
+                "module sha is aa7ba816...; composed arm is not "
+                "byte-reproducible from current sources until rebuilt."),
+            "reproducibleFromCurrentSources": False,
             "currentAdapterStatus": {
                 key: value for key, value in cd.ii2_adapter_status().items()
                 if key != "params"},
@@ -254,8 +270,11 @@ def main() -> int:
     if composed_available:
         component_hashes["ii2:model/challenger_robust_workload.py@current"] = (
             status.get("moduleSha256"))
+        component_hashes["ii2:model/challenger_robust_workload.py@run"] = (
+            "NOT_RECORDED_PRIOR_MODULE")
         component_hashes["ii2:robust-params.json@current"] = (
             status.get("paramsSha256"))
+    manifest_path = STORE_DIR / "manifest.json"
     write_json(EVIDENCE_DIR / "run-summary.json", {
         "schemaVersion": "part-2-task-3-run-summary-1",
         "generatedAtUtc": pc.utc_now(),
@@ -263,6 +282,11 @@ def main() -> int:
         "arms": arms,
         "composedArmAvailable": composed_available,
         "manifestSha256": store["manifestSha256"],
+        "manifestFileSha256": cd.sha256_file(manifest_path),
+        "hashConvention": (
+            "manifestSha256 is the canonical manifest hash carried in records "
+            "and run-summary; manifestFileSha256 is the store/manifest.json "
+            "file digest. Other file hashes are SHA-256 of file bytes."),
         "artifactVersions": {
             arm: artifacts[arm].get("version") for arm in arms},
         "componentHashes": component_hashes,
@@ -307,20 +331,51 @@ def main() -> int:
             "hazardCurves": isolation.get("hazardCurves"),
         },
         "ii2Composition": {
-            "status": "available_and_executed_diagnostic_optional",
+            "status": (
+                "executed_diagnostic_optional_non_reproducible_pending"
+                if composed_available else "unavailable"),
             "frozenParamsSha256": artifacts.get(
                 cd.ARM_II2_COMPOSED, {}).get("version", "").split("ii2:")[-1]
             if composed_available else None,
+            "runTimeModuleSha": None,
             "currentParamsSha256": status.get("paramsSha256"),
             "currentModuleSha256": status.get("moduleSha256"),
             "note": (
-                "Composed arm used the frozen II.2 params sha ad6a8848... and "
-                "the II.2 module as of the 04:07-04:16Z run (before ii2's "
-                "04:22Z missing-count prior cleanup; build_robust_profile "
-                "signature/draws unchanged). No robust-only arm is in this "
-                "store, so ii2_robust_duration vs fixed is not "
-                "duration-isolated; isolate duration via duration_hazard vs "
-                "constant_hazard (identical emissions)."),
+                "Composed arm used frozen II.2 params sha ad6a8848... and the "
+                "II.2 module as of the 04:07-04:16Z run (prior to ii2's "
+                "04:22Z edit). The run-time module sha was not recorded; the "
+                "prior build's missing-count prior handling differs from the "
+                "current module aa7ba816..., so the composed arm is not "
+                "byte-reproducible from current sources (non-reproducible/"
+                "pending) until rebuilt under the pinned current sha. Its "
+                "metrics are diagnostic-optional and are not used in the "
+                "gate. No robust-only arm is in this store, so "
+                "ii2_robust_duration vs fixed is not duration-isolated; "
+                "isolate duration via duration_hazard vs constant_hazard "
+                "(identical emissions)."),
+        },
+        "reviewerCorrections": {
+            "date": "2026-12-31",
+            "review": (
+                "implementation/prospective-2027/coordinator/"
+                "review-ii1-ii4.md#33-ii3--duration-aware-role-transitions-"
+                "pass-with-findings-minormoderate"),
+            "verdict": "pass-with-findings; do-not-advance unchanged",
+            "applied": [
+                "teammate-return hazard increment corrected to returned "
+                "0.5377 vs still-absent 0.4775 = +0.060 at age 1 (+0.034 is "
+                "vs pooled/default 0.5038); constant +0.042 vs still-absent",
+                "run.log preserved unchanged as historical traceback; "
+                "run-log-note.md added; timeline explained in report sec 10",
+                "II.2 composed arm marked non-reproducible/pending: run-time "
+                "module sha not recorded; current aa7ba816...; "
+                "build_robust_profile missing-count prior behaviour differs; "
+                "composed metrics unchanged and not used in the gate",
+                "hash convention stated: canonical manifest hash vs "
+                "store/manifest.json file sha; garbled II.2 hash wording "
+                "fixed",
+            ],
+            "metricsAndGateUnchanged": True,
         },
         "commands": [
             "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 TMPDIR=/tmp "

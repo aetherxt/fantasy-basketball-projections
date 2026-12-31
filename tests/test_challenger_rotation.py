@@ -15,6 +15,7 @@ Covers the audit cases required by the task brief:
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import unittest
@@ -28,6 +29,7 @@ from . import model
 from . import online_role_eval as oe
 
 ROOT = Path(__file__).resolve().parents[1]
+EVIDENCE_DIR = ROOT / "implementation/prospective-2027/part-2-task-5"
 
 
 # ---------------------------------------------------------------------------
@@ -902,6 +904,7 @@ class FixtureTests(unittest.TestCase):
             raise unittest.SkipTest("rotation fixture not generated yet")
         cls.fixture = cr.load_rotation_fixture()
         cls.manifest = cls.fixture["manifest"]
+        cls.manifest_sha = cr._sha256_file(cr.FIXTURE_ROOT / "manifest.json")
         cls.team_games = {item["teamGameId"]: item for item in cls.fixture["teamGames"]}
         cls.draws = cls.fixture["drawsByTeamGame"]
 
@@ -966,7 +969,11 @@ class FixtureTests(unittest.TestCase):
                 for player in players:
                     total += float(player["minutes"][draw])
                 budget = 240.0 + 25.0 * float(team_game["otPeriods"][draw])
-                self.assertAlmostEqual(total, budget, places=5)
+                # Serialized fixture: minutes/residual are stored at 6 dp, so
+                # re-summed totals carry up to 5.0e-6 rounding deviation.  The
+                # documented serialized tolerance is 1e-5; in-memory constraints
+                # are pre-rounding at 1e-6 (max ~1.4e-13).
+                self.assertLessEqual(abs(total - budget), 1e-5)
                 self.assertAlmostEqual(float(team_game["budgetByDraw"][draw]), budget,
                                        places=6)
                 # Bounds respected.
@@ -1079,6 +1086,12 @@ class FixtureTests(unittest.TestCase):
         self.assertTrue(np.allclose(a + b, 64.0, atol=1e-6))
         self.assertTrue(np.allclose(np.sort(np.stack([a, b]), axis=0)[1], 47.0, atol=1e-6))
         self.assertTrue(np.allclose(np.sort(np.stack([a, b]), axis=0)[0], 17.0, atol=1e-6))
+        # Exact 320-draw means: 34.8125 / 29.1875 (weight expectations 35.0 / 29.0;
+        # transfers +22.8125 / +17.1875).
+        self.assertAlmostEqual(float(a.mean()), 34.8125, places=9)
+        self.assertAlmostEqual(float(b.mean()), 29.1875, places=9)
+        self.assertAlmostEqual(float(a.mean()) - 12.0, 22.8125, places=9)
+        self.assertAlmostEqual(float(b.mean()) - 12.0, 17.1875, places=9)
         # Confirmed absence: absent teammate is an official zero yet is listed
         # in the team-game, and the team still reaches its 240-minute budget.
         absent_ids = cases["confirmed_teammate_absence"]
@@ -1112,6 +1125,237 @@ class FixtureTests(unittest.TestCase):
             self.assertTrue(team_game["targetDate"])
             self.assertEqual(team_game["originSlot"][:2], "E1")
             self.assertEqual(team_game["constraints"]["teamTotalEqualsBudgetWithinToleranceRate"], 1.0)
+
+
+    # --- reviewer corrections (2026-12-31): F1, F2, F3, F4, F5, F7, F9, F11 ---
+
+    def test_real_fixture_team_games_use_game_level_shared_ot(self):
+        """F1: the real fixture team-games share one game-level OT draw."""
+        real_ids = self.manifest["metadata"]["realTeamGameIds"]
+        by_game: dict[str, list[dict]] = {}
+        for team_game_id in real_ids:
+            team_game = self.team_games[team_game_id]
+            by_game.setdefault(team_game["gameId"], []).append(team_game)
+        expected_counts = {"0022500318": {0: 294, 2: 26}, "0022500320": {0: 318, 2: 2}}
+        self.assertEqual(set(by_game), set(expected_counts))
+        for game_id, teams in by_game.items():
+            self.assertEqual(len(teams), 2)
+            first, second = teams
+            self.assertEqual(first["otSource"], "shared_game_draw")
+            self.assertEqual(second["otSource"], "shared_game_draw")
+            self.assertEqual(first["otPeriods"], second["otPeriods"])
+            self.assertEqual(first["gameDrawIds"], second["gameDrawIds"])
+            values, counts = np.unique(first["otPeriods"], return_counts=True)
+            observed = {int(value): int(count) for value, count in zip(values, counts)}
+            self.assertEqual(observed, expected_counts[game_id])
+            # Budget follows the shared OT draw on both teams.
+            for team_game in teams:
+                for draw, ot in enumerate(team_game["otPeriods"]):
+                    self.assertAlmostEqual(float(team_game["budgetByDraw"][draw]),
+                                           240.0 + 25.0 * float(ot), places=6)
+        # Synthetic shared-OT audit game also shares the game-level draw.
+        shared = [self.team_games[team_id]
+                  for team_id in self.manifest["auditCaseTeamGames"]["shared_ot"]]
+        self.assertEqual(shared[0]["otPeriods"], shared[1]["otPeriods"])
+        self.assertEqual(shared[0]["otSource"], "shared_game_draw")
+        self.assertEqual(shared[1]["otSource"], "shared_game_draw")
+
+    def test_serialized_fixture_budget_tolerance_is_documented(self):
+        """F2: serialized 6-dp rounding gives <=5e-6 deviation; tolerance 1e-5."""
+        deviations: list[float] = []
+        for team_game in self.fixture["teamGames"]:
+            residual = [float(value) for value in team_game["residualBucket"]["minutes"]]
+            players = [[float(value) for value in player["minutes"]]
+                       for player in team_game["players"]]
+            for draw in range(team_game["drawCount"]):
+                total = math.fsum([residual[draw]] + [values[draw] for values in players])
+                budget = 240.0 + 25.0 * float(team_game["otPeriods"][draw])
+                deviations.append(abs(total - budget))
+        self.assertEqual(len(deviations), 11 * 320)
+        self.assertLessEqual(max(deviations), 1e-5)
+        self.assertGreater(max(deviations), 1e-6)
+        self.assertEqual(sum(1 for value in deviations if value >= 5e-7), 1332)
+        self.assertEqual(sum(1 for value in deviations if value >= 1e-6), 782)
+        summary = json.loads((EVIDENCE_DIR / "diagnostic-summary.json").read_text(
+            encoding="utf-8"))
+        serialized = summary["constraints"]["serializedFixture"]
+        self.assertEqual(serialized["serializedPrecisionDecimals"], 6)
+        self.assertEqual(serialized["serializedToleranceMinutes"], 1e-5)
+        self.assertEqual(serialized["inMemoryToleranceMinutes"], 1e-6)
+        self.assertEqual(serialized["draws"], 11 * 320)
+        self.assertAlmostEqual(serialized["maxAbsBudgetDeviation"], max(deviations),
+                               places=12)
+        self.assertEqual(serialized["drawsAtLeastHalfRoundingUnit"], 1332)
+        self.assertEqual(serialized["drawsAtLeast1e-6"], 782)
+        # The in-memory/pre-rounding constraints remain at 1e-6 / ~1e-13.
+        self.assertEqual(
+            summary["constraints"]["teamTotalEqualsBudgetWithinToleranceRate"], 1.0)
+        self.assertLessEqual(summary["constraints"]["teamTotalMaxAbsError"], 1e-6)
+        for team_game in self.fixture["teamGames"]:
+            self.assertEqual(
+                team_game["constraints"]["teamTotalEqualsBudgetWithinToleranceRate"], 1.0)
+            self.assertLessEqual(team_game["constraints"]["teamTotalMaxAbsError"], 1e-6)
+        for name, payload in summary["fixture"]["serialized"].items():
+            if name == "note":
+                self.assertIn("1e-5", str(payload))
+        self.assertIn("1e-5", summary["fixture"]["serialized"]["note"])
+
+    def test_oracle_coverage_artifact_and_predictions_float64(self):
+        """F3/F4: oracle coverage artifact is footnoted; npz draws are float64."""
+        summary = json.loads((EVIDENCE_DIR / "diagnostic-summary.json").read_text(
+            encoding="utf-8"))
+        artifact = summary["realizedLineupUpperBound"]["oracleCoverageArtifact"]
+        self.assertEqual(artifact["cases"], 217)
+        self.assertEqual(artifact["actualMinutesAtMost6dp"], 78)
+        self.assertAlmostEqual(artifact["rate"], 0.359447, places=6)
+        self.assertIn("rounding artifact", artifact["note"])
+        self.assertIn("78/217", artifact["note"])
+        self.assertEqual(summary["predictions"]["dtype"], "float64")
+        npz = np.load(EVIDENCE_DIR / "predictions.npz")
+        for name in ("independent_fpts", "independent_minutes",
+                     "feasible_fpts", "feasible_minutes",
+                     "realized_fpts", "realized_minutes"):
+            self.assertEqual(str(npz[name].dtype), "float64", name)
+        self.assertEqual(npz["drawIds"].tolist(), list(range(cr.DRAW_COUNT)))
+
+    def test_predictions_npz_float64_reproduces_scorecard_brier(self):
+        """F4: float64 npz reproduces strict-threshold Brier exactly."""
+        summary = json.loads((EVIDENCE_DIR / "scorecard-summary.json").read_text(
+            encoding="utf-8"))
+        cases = [json.loads(line) for line in
+                 (EVIDENCE_DIR / "cases.jsonl").read_text(encoding="utf-8").splitlines()
+                 if line.strip()]
+        outcomes = {row["playerGameKey"]: row for row in
+                    (json.loads(line) for line in
+                     (EVIDENCE_DIR / "outcomes.jsonl").read_text(
+                         encoding="utf-8").splitlines() if line.strip())}
+        npz = np.load(EVIDENCE_DIR / "predictions.npz")
+        self.assertEqual(list(npz["caseKeys"]), [case["caseKey"] for case in cases])
+        played = [index for index, case in enumerate(cases)
+                  if outcomes[case["playerGameKey"]]["outcomeState"] == "verified_played"]
+        self.assertEqual(len(played), 217)
+        actual = np.asarray([outcomes[cases[index]["playerGameKey"]]["actualFpts"]
+                             for index in played], dtype=float)
+
+        def brier(draws: np.ndarray) -> float:
+            values = []
+            for threshold in (10.6, 16.5, 19.95, 22.35):
+                probability = (draws > threshold).mean(axis=1)
+                hit = (actual > threshold).astype(float)
+                values.append(float(np.mean((probability - hit) ** 2)))
+            return float(np.mean(values))
+
+        for arm, key in (("independent_exposure", "independent_fpts"),
+                         ("feasible_rotation", "feasible_fpts")):
+            expected = summary["main"]["arms"][arm]["metrics"]["meanBrier"]
+            self.assertAlmostEqual(brier(npz[key][played].astype(float)), expected,
+                                   places=12, msg=arm)
+        realized_expected = summary["realizedLineupUpperBound"]["arms"][
+            "realized_lineup_oracle"]["metrics"]["meanBrier"]
+        self.assertAlmostEqual(brier(npz["realized_fpts"][played].astype(float)),
+                               realized_expected, places=12)
+        # The realized oracle point mass sits at round(actual, 6); strict
+        # equality against actual minutes is a rounding artifact (78/217).
+        realized_minutes = npz["realized_minutes"][played].astype(float)
+        actual_minutes = np.asarray(
+            [outcomes[cases[index]["playerGameKey"]]["actualMinutes"]
+             for index in played], dtype=float)
+        # The oracle is a point mass at round(actual, 6); the interval contains
+        # the actual only when its 6-dp value equals the actual exactly.
+        lower = np.quantile(realized_minutes, 0.25, axis=1)
+        upper = np.quantile(realized_minutes, 0.75, axis=1)
+        coverage = np.mean((lower <= actual_minutes) & (actual_minutes <= upper))
+        self.assertAlmostEqual(float(coverage), 0.359447, places=6)
+        self.assertEqual(int(np.sum(actual_minutes == realized_minutes[:, 0])), 78)
+
+    def test_artifact_checksum_manifest_covers_evidence_and_fixture(self):
+        """F11: SHA256SUMS + hashes.json cover evidence, fixture, code, report."""
+        evidence_sums: dict[str, str] = {}
+        for line in (EVIDENCE_DIR / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                digest, name = line.split(None, 1)
+                evidence_sums[name.strip()] = digest
+        self.assertIn("hashes.json", evidence_sums)
+        self.assertIn("diagnostic-summary.json", evidence_sums)
+        self.assertIn("handoff.md", evidence_sums)
+        for name, digest in evidence_sums.items():
+            self.assertEqual(cr._sha256_file(EVIDENCE_DIR / name), digest, name)
+
+        fixture_sums: dict[str, str] = {}
+        for line in (cr.FIXTURE_ROOT / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                digest, name = line.split(None, 1)
+                fixture_sums[name.strip()] = digest
+        for expected_name in ("manifest.json", "team-games.json", "draws.jsonl",
+                              "expected.json", "README.md"):
+            self.assertIn(expected_name, fixture_sums)
+        for name, digest in fixture_sums.items():
+            self.assertEqual(cr._sha256_file(cr.FIXTURE_ROOT / name), digest, name)
+
+        payload = json.loads((EVIDENCE_DIR / "hashes.json").read_text(encoding="utf-8"))
+        self.assertEqual(payload["manifestVersion"], "part2-task5-artifact-hashes-1")
+        self.assertEqual(payload["fixtureManifestSha256"], self.manifest_sha)
+        self.assertEqual(payload["fixtureDataSha256"], self.manifest["fixtureDataSha256"])
+        for group in ("evidence", "fixture", "code", "reports"):
+            self.assertTrue(payload["groups"][group], group)
+        self.assertIn("model/challenger_rotation.py", payload["groups"]["code"])
+        self.assertIn("tests/test_challenger_rotation.py", payload["groups"]["code"])
+        self.assertIn(
+            "implementation/part-2-task-5-team-rotation-20261230-211358.md",
+            payload["groups"]["reports"])
+        for relative, meta in payload["entries"].items():
+            self.assertEqual(cr._sha256_file(ROOT / relative), meta["sha256"], relative)
+            self.assertGreater(meta["bytes"], 0)
+        digest = hashlib.sha256(json.dumps(
+            payload["entries"], sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        self.assertEqual(payload["artifactDigest"], digest)
+
+    def test_diagnostic_status_and_line_audit_accounting(self):
+        """F5/F7/F9: cohort status counts, line-audit breakdown, subgroup FPTS."""
+        summary = json.loads((EVIDENCE_DIR / "diagnostic-summary.json").read_text(
+            encoding="utf-8"))
+        counts = summary["counts"]
+        self.assertEqual(counts["modelledInjuryStatusCounts"],
+                         {"out": 65, "doubtful": 1, "questionable": 12,
+                          "probable": 8, "available": 2, "unknown": 250})
+        self.assertEqual(counts["reportListedInjuryStatusCounts"],
+                         {"available": 3, "doubtful": 1, "out": 65,
+                          "probable": 8, "questionable": 13})
+        self.assertEqual(counts["inReportPlayerGames"], 88)
+        self.assertEqual(counts["playProbabilityInOpenIntervalPlayerGames"], 272)
+        self.assertEqual(counts["officialZeroPlayProbabilityZeroPlayerGames"], 66)
+        self.assertEqual(counts["appearanceRateLt1PlayerGames"], 272)
+        self.assertEqual(counts["officialZeroPlayerGames"], 66)
+        self.assertEqual(counts["playerGames"], 338)
+        breakdown = summary["lineAudit"]["breakdown"]
+        self.assertEqual(breakdown["realFixturePlayerGames"], 68)
+        self.assertEqual(breakdown["realFixtureLinesChecked"], 21760)
+        self.assertEqual(breakdown["realFixtureOfficialZeroBlankLines"], 2560)
+        self.assertEqual(breakdown["regeneratedValidatedPlayerGames"], 272)
+        self.assertEqual(breakdown["regeneratedValidatedLines"], 87040)
+        self.assertEqual(breakdown["officialZeroBlankLines"], 21120)
+        self.assertEqual(breakdown["independentIssuedPlayerGames"], 272)
+        self.assertEqual(breakdown["independentLinesChecked"], 87040)
+        self.assertEqual(breakdown["syntheticFixturePlayerGames"], 46)
+        self.assertEqual(breakdown["syntheticFixtureLines"], 14720)
+        self.assertEqual(breakdown["syntheticFixtureValidatedAtGeneration"], 14080)
+        self.assertEqual(breakdown["syntheticFixtureOfficialZeroBlankLines"], 640)
+        self.assertEqual(breakdown["allFixtureLines"], 36480)
+        self.assertEqual(summary["lineAudit"]["feasibleRotation"]["linesChecked"], 21760)
+        self.assertEqual(summary["lineAudit"]["independentExposure"]["linesChecked"], 87040)
+        self.assertEqual(summary["lineAudit"]["feasibleRotation"]["scoreMismatches"], 0)
+        # F9: unreported subgroup FPTS cov80 0.7706 -> 0.8312 (0.77 -> 0.83).
+        unreported = summary["subgroups"]["unreported"]
+        self.assertEqual(unreported["cases"], 231)
+        self.assertAlmostEqual(unreported["independent"]["fptsCoverage80"], 0.7706,
+                               places=4)
+        self.assertAlmostEqual(unreported["feasible"]["fptsCoverage80"], 0.8312,
+                               places=4)
+        self.assertAlmostEqual(unreported["independent"]["fptsCoverage50"], 0.4372,
+                               places=4)
+        self.assertAlmostEqual(unreported["feasible"]["fptsCoverage50"], 0.5671,
+                               places=4)
 
 
 if __name__ == "__main__":

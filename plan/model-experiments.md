@@ -1,5 +1,16 @@
 # Planned model improvements and tests
 
+**Prospective-2027 batch outcome (2026-12-31):** the experiments below were
+executed as bounded, retrospective/diagnostic challengers in the
+[prospective-2027 batch](next-model-improvements-legacy.md#prospective-2027-workload-study-and-challengers-parts-i-and-ii):
+opening-role prior (II.1), robust workload update (II.2), duration-aware role
+transitions (II.3), minutes dispersion (II.4), shared team rotation (II.5),
+joint weekly/matchup draws (II.6), adaptive ensemble (II.7) and the shared
+sequence minutes benchmark (II.8). No arm advanced; the H24 pair is
+collecting and open follow-ups are in
+[tasks](tasks.md#open-items-and-continuation). The text below retains the
+original research rationale.
+
 The first study should answer three questions. Does a better prior help when a player's current role is uncertain? Does updating that prior after each verified appearance improve the next forecast? Does recalibrating the current model's minutes distribution improve its coverage? The December comparison showed better median minutes error with the role HMM and narrower, less reliable minutes intervals. It also had no matched rookie cases. The completed Task 2 backtest broadened the sample to two seasons, verified career starts and publication-timed injury reports: the online update beat its fixed prior and improved coverage, but no candidate earned a larger prospective test and the serving model is unchanged. [Cross-domain literature review](../research-notes/cross-domain-data-modeling.md) · [December role HMM ablation](../implementation/evaluation-run-20261229/dec16-29/final-summary.md#role-hmm-ablation) · [Task 2 results](../implementation/evaluation-run-20261230/online-role-updates/final-summary.md)
 
 ## 1. Verify the replay before comparing models

@@ -436,6 +436,9 @@ def _db_provenance(db_path) -> dict:
     out["appearanceRevisions"] = {
         "rows": int(con.execute(
             "select count(*) from appearance_revisions").fetchone()[0]),
+        "revisionsOnOrAfter2026_12_16Semantics": (
+            "counts revision rows whose game date is >= 2026-12-16; 0 because "
+            "all revision rows cover game dates 2025-10-21..2026-12-15"),
         "legacyBlankKnownFrom": rev_out.get("legacy_blank", {"rows": 0}),
         "nonblankKnownFrom": rev_out.get("nonblank", {"rows": 0}),
         "nonblankKnownFromValues": known_from_values,
@@ -479,10 +482,19 @@ def _db_provenance(db_path) -> dict:
 def _labels_inventory(labels_path) -> dict:
     """Block, cohort and fold counts from the shared Task 2 case labels."""
     blocks: dict[str, dict] = {}
-    heldout = {"players": set(), "cases": 0, "authoritativeCases": 0,
+    heldout = {"players": set(), "caseLabelPlayers": set(),
+               "cases": 0, "authoritativeCases": 0,
                "authoritativeOutcomes": set(), "eligibleDebutCases": 0,
                "authoritativeDebutCases": 0, "authoritativeDebutOutcomes": set(),
-               "caseWeightSum": 0.0, "authoritativeWeightSum": 0.0}
+               "caseWeightSum": 0.0, "authoritativeWeightSum": 0.0,
+               "diagnosticCases": 0, "diagnosticAuthoritativeCases": 0,
+               "diagnosticAuthoritativeOutcomes": set(),
+               "diagnosticEligibleDebutCases": 0,
+               "diagnosticAuthoritativeDebutCases": 0,
+               "diagnosticAuthoritativeDebutOutcomes": set()}
+    diagnostic_forecast_blocks = set(FOLDS[1]["forecastBlocks"]) | set(
+        FOLDS[0]["forecastBlocks"])
+    all_case_label_players: set = set()
     folds = {
         f["name"]: {
             "fitBlocks": f["fitBlocks"], "fitTargetEnd": f["fitTargetEnd"],
@@ -533,10 +545,13 @@ def _labels_inventory(labels_path) -> dict:
         entry["outcomeCategories"][str(row.get("outcomeCategory"))] += 1
         entry["leads"][int(row.get("leadOffsetDays") or 0)] += 1
         entry["caseWeightSum"] += weight
+        all_case_label_players.add(player)
         is_held = _is_held_out(player)
         if is_held:
             entry["heldOutCases"] += 1
             heldout["players"].add(player)
+            if block in diagnostic_forecast_blocks:
+                heldout["diagnosticCases"] += 1
         if state == "authoritative_played":
             entry["authoritativeCases"] += 1
             entry["authoritativeOutcomes"].add(str(row.get("outcomeId")))
@@ -550,6 +565,10 @@ def _labels_inventory(labels_path) -> dict:
                 heldout["authoritativeCases"] += 1
                 heldout["authoritativeOutcomes"].add(str(row.get("outcomeId")))
                 heldout["authoritativeWeightSum"] += weight
+                if block in diagnostic_forecast_blocks:
+                    heldout["diagnosticAuthoritativeCases"] += 1
+                    heldout["diagnosticAuthoritativeOutcomes"].add(
+                        str(row.get("outcomeId")))
             if row.get("debut"):
                 entry["debutAuthoritativeCases"] += 1
                 entry["debutAuthoritativeOutcomes"].add(str(row.get("outcomeId")))
@@ -557,10 +576,16 @@ def _labels_inventory(labels_path) -> dict:
                     heldout["authoritativeDebutCases"] += 1
                     heldout["authoritativeDebutOutcomes"].add(
                         str(row.get("outcomeId")))
+                    if block in diagnostic_forecast_blocks:
+                        heldout["diagnosticAuthoritativeDebutCases"] += 1
+                        heldout["diagnosticAuthoritativeDebutOutcomes"].add(
+                            str(row.get("outcomeId")))
         if row.get("debut"):
             entry["debutEligibleCases"] += 1
             if is_held:
                 heldout["eligibleDebutCases"] += 1
+                if block in diagnostic_forecast_blocks:
+                    heldout["diagnosticEligibleDebutCases"] += 1
         if row.get("earlyRookie"):
             entry["earlyRookieEligibleCases"] += 1
             if state == "authoritative_played":
@@ -660,6 +685,24 @@ def _labels_inventory(labels_path) -> dict:
     heldout["authoritativeDebutOutcomes"] = len(
         heldout["authoritativeDebutOutcomes"])
     heldout["players"] = len(heldout["players"])
+    heldout["eligiblePlayers"] = len(all_case_label_players)
+    # The set itself is not serializable; keep only the count.
+    heldout.pop("caseLabelPlayers", None)
+    heldout["diagnosticAuthoritativeOutcomes"] = len(
+        heldout["diagnosticAuthoritativeOutcomes"])
+    heldout["diagnosticAuthoritativeDebutOutcomes"] = len(
+        heldout["diagnosticAuthoritativeDebutOutcomes"])
+    heldout["diagnosticSlice"] = {
+        "cases": heldout.pop("diagnosticCases"),
+        "authoritativeCases": heldout.pop("diagnosticAuthoritativeCases"),
+        "authoritativeOutcomes": heldout.pop(
+            "diagnosticAuthoritativeOutcomes"),
+        "eligibleDebutCases": heldout.pop("diagnosticEligibleDebutCases"),
+        "authoritativeDebutCases": heldout.pop(
+            "diagnosticAuthoritativeDebutCases"),
+        "authoritativeDebutOutcomes": heldout.pop(
+            "diagnosticAuthoritativeDebutOutcomes"),
+    }
     return {"blocks": block_out, "rollingOriginFolds": fold_out,
             "heldOutPlayerSlice": heldout}
 
@@ -880,12 +923,17 @@ def build_inventory(*, db_path=TASK2_DB, main_db=MAIN_DB, capture_db=CAPTURE_DB,
             "nonblank revision bodies are migration/refresh writes at "
             "2026-12-16T11:25:07Z / 12:30:02Z, not original ingestion times."),
         "post2026_12_16": (
-            "Rows dated 2026-12-16..2026-12-28 in the Task 2 source snapshot "
-            "have no revision history; their only recorded observation time is "
-            "the 2026-12-29T07:01:34Z archive import. The main DB re-imported "
-            "through 2026-12-29 at 2026-12-30T14:16:22Z. Live observed times "
-            "exist only in the prospective-2027 working capture (40 appearance "
-            "rows / 3 known_from values on 2026-12-28) and in injury report "
+            "All 112,556 appearance-revision rows cover game dates "
+            "2025-10-21..2026-12-15; there are 0 revision rows for game dates "
+            "on or after 2026-12-16. Rows dated 2026-12-16..2026-12-28 in the "
+            "Task 2 source snapshot therefore have no revision history; their "
+            "only recorded observation time is the 2026-12-29T07:01:34Z "
+            "archive import. The main DB re-imported through 2026-12-29 at "
+            "2026-12-30T14:16:22Z. Live observed times exist only in the "
+            "prospective-2027 working capture: 44,931 appearance rows are the "
+            "2026-12-28T10:29:11Z archive-import batch and 40 rows are live "
+            "refresh observations (18 at 11:29:31Z + 22 at 12:49:29Z; "
+            "44,931+18+22 = 44,971 working-capture rows), plus injury report "
             "refresh observations."),
         "finals": (
             "All finalized games have final_known_from/final_observed_at equal "
@@ -908,6 +956,10 @@ def build_inventory(*, db_path=TASK2_DB, main_db=MAIN_DB, capture_db=CAPTURE_DB,
             "appearanceRowsOnOrAfter2026_12_16": (
                 "no revisions; observed at import cutoff only"),
             "liveObservedAppearanceRowsInWorkingCapture": 40,
+            "liveObservedAppearanceRowsBreakdown": (
+                "18 at 2026-12-28T11:29:31Z + 22 at 2026-12-28T12:49:29Z; the "
+                "other 44,931 working-capture rows are the 10:29:11Z "
+                "archive-import batch"),
             "liveObservedInjuryEditionsInTask2Snapshot": 1,
             "finalizedGamesWithOriginalObservationTime": 0,
         },
@@ -989,13 +1041,35 @@ def build_inventory(*, db_path=TASK2_DB, main_db=MAIN_DB, capture_db=CAPTURE_DB,
             "rule": (
                 f"sha256('{HOLDOUT_SEED}|<playerId>')[:8] % {HOLDOUT_MOD} == 0 "
                 "(~20% of players, deterministic)"),
+            "holdoutRuleAppliedTo": (
+                "the 669 case-label players in the 116,325 scored-block cases"),
+            "eligiblePlayers": labels_info["heldOutPlayerSlice"][
+                "eligiblePlayers"],
+            "heldOutPlayers": labels_info["heldOutPlayerSlice"]["players"],
+            "holdoutShare": round(
+                labels_info["heldOutPlayerSlice"]["players"]
+                / max(1, labels_info["heldOutPlayerSlice"]["eligiblePlayers"]),
+                4),
             "slice": labels_info["heldOutPlayerSlice"],
+            "scoredBlockSlice": {
+                key: labels_info["heldOutPlayerSlice"][key]
+                for key in ("cases", "authoritativeCases",
+                            "authoritativeOutcomes", "eligibleDebutCases",
+                            "authoritativeDebutCases",
+                            "authoritativeDebutOutcomes")},
+            "diagnosticSlice": labels_info["heldOutPlayerSlice"][
+                "diagnosticSlice"],
             "feasible": True,
             "note": (
                 "Held-out players are excluded from every fold's fit rows; "
                 "their own as-of histories remain available as model inputs, "
                 "and zero-history held-out players exercise the pooled-prior "
-                "fallback. All held-out cases remain in the forecast cohort."),
+                "fallback. All held-out cases remain in the forecast cohort. "
+                "The scoredBlockSlice covers all four Task 2 blocks including "
+                "development; the diagnosticSlice covers confirmation + "
+                "final_validation + diagnostic_repeat and matches the "
+                "report's held-out control (7,476 authoritative cases / 2,492 "
+                "outcomes; 142 of 669 case-label players = 21.2%)."),
         },
         "rollingOriginFolds": folds,
         "computeAndMemory": {
@@ -1036,8 +1110,8 @@ def build_inventory(*, db_path=TASK2_DB, main_db=MAIN_DB, capture_db=CAPTURE_DB,
                 "sample = 15,846 played outcomes / 47,538 case rows across "
                 "all blocks (diagnostic blocks: 12,165 outcomes / 36,495 "
                 "cases).",
-                "Debut authoritative accuracy sample is small (204 cases / 68 "
-                "outcomes in diagnostic blocks), so debut accuracy is "
+                "Debut authoritative accuracy sample is small (204 cases / "
+                "100 outcomes in diagnostic blocks), so debut accuracy is "
                 "descriptive; debut coverage is reported on the full eligible "
                 "debut cohort.",
                 "Retrospective diagnostic on already-inspected Task 2 blocks; "
@@ -1150,12 +1224,25 @@ def render_inventory_markdown(inventory: dict) -> str:
     add("## Held-out player slice")
     add("")
     h = inventory["heldOutPlayerFeasibility"]
-    add(f"- Rule: {h['rule']}; players {h['slice']['players']}, cases "
-        f"{h['slice']['cases']:,}, authoritative cases "
-        f"{h['slice']['authoritativeCases']:,} / outcomes "
-        f"{h['slice']['authoritativeOutcomes']:,}, eligible debut cases "
-        f"{h['slice']['eligibleDebutCases']}, authoritative debut cases "
-        f"{h['slice']['authoritativeDebutCases']}.")
+    add(f"- Rule: {h['rule']}; applied to {h['eligiblePlayers']} case-label "
+        f"players: {h['heldOutPlayers']} held out "
+        f"({h['holdoutShare']:.1%}; 676 appearance players would give 144, "
+        "7 have no scored cases).")
+    sb = h["scoredBlockSlice"]
+    add(f"- Scored-block slice (all four Task 2 blocks incl. development): "
+        f"{sb['cases']:,} cases, {sb['authoritativeCases']:,} authoritative "
+        f"cases / {sb['authoritativeOutcomes']:,} outcomes, "
+        f"{sb['eligibleDebutCases']} eligible debut cases, "
+        f"{sb['authoritativeDebutCases']} authoritative debut cases / "
+        f"{sb['authoritativeDebutOutcomes']} outcomes.")
+    ds = h["diagnosticSlice"]
+    add(f"- Diagnostic forecast slice (confirmation + final_validation + "
+        f"diagnostic_repeat): {ds['cases']:,} cases, "
+        f"{ds['authoritativeCases']:,} authoritative cases / "
+        f"{ds['authoritativeOutcomes']:,} outcomes, "
+        f"{ds['eligibleDebutCases']} eligible debut cases, "
+        f"{ds['authoritativeDebutCases']} authoritative debut cases / "
+        f"{ds['authoritativeDebutOutcomes']} outcomes.")
     add("")
     add("## Missing covariates (selected origin-known groups, shares missing)")
     add("")
@@ -2118,6 +2205,7 @@ def build_ii1_prior_minutes(meta, *, fallback_minutes, artifact_path,
     used = 0
     fallback = 0
     by_artifact: Counter = Counter()
+    by_artifact_block: Counter = Counter()
     errors: list[str] = []
     for index, case in enumerate(meta):
         origin_day = _date(case["origin"])
@@ -2151,6 +2239,8 @@ def build_ii1_prior_minutes(meta, *, fallback_minutes, artifact_path,
             out[index] = _truncnorm_quantiles(u, mean, std).astype(np.float32)
             used += 1
             by_artifact[chosen["name"]] += 1
+            by_artifact_block[
+                f"{chosen['name']}|{case.get('block', 'unknown')}"] += 1
         except Exception as exc:  # noqa: BLE001
             fallback += 1
             if len(errors) < 5:
@@ -2161,6 +2251,7 @@ def build_ii1_prior_minutes(meta, *, fallback_minutes, artifact_path,
     info["usedArtifactCases"] = used
     info["fallbackCases"] = fallback
     info["usedByArtifact"] = dict(sorted(by_artifact.items()))
+    info["usedByArtifactByBlock"] = dict(sorted(by_artifact_block.items()))
     info["fitCutoff"] = {
         item["name"]: item["fitCutoff"] for item in usable}
     if used > 0:
@@ -2263,6 +2354,9 @@ def _strata_masks(meta) -> dict:
         groups[f"held_out_player:"
                f"{'held_out' if item['heldOut'] else 'in_fit_players'}"
                ].append(index)
+        groups[f"heldout_depth:"
+               f"{'held_out' if item['heldOut'] else 'in_fit_players'}"
+               f"|{item['historyBucket']}"].append(index)
         for field in COHORT_FIELDS:
             if item["cohorts"].get(field):
                 groups[f"cohort:{field}"].append(index)
@@ -2736,6 +2830,33 @@ def _largest_remainder(total: int, sizes: dict, order: list) -> dict:
     return base
 
 
+def _extent_over_cases(arrays) -> dict:
+    """Min/max/count over a sequence of per-case value arrays (all cases).
+
+    Regression guard for the review F1 defect where the coherent-subset
+    ranges were taken from the first case only: every case's array contributes
+    to the minimum and maximum.
+    """
+    low = None
+    high = None
+    count = 0
+    for values in arrays:
+        arr = np.asarray(values, dtype=np.float64)
+        if arr.size == 0:
+            continue
+        current_low = float(arr.min())
+        current_high = float(arr.max())
+        low = current_low if low is None else min(low, current_low)
+        high = current_high if high is None else max(high, current_high)
+        count += int(arr.size)
+    return {"min": low, "max": high, "count": count}
+
+
+def _extent_from_array(values) -> dict:
+    """Min/max/count for a single (cases x draws) array via the same path."""
+    return _extent_over_cases([values])
+
+
 def select_coherent_subset(meta, *, total=1200, seed=SUBSET_SEED) -> tuple:
     """Deterministic bounded subset for the coherent FPTS simulator."""
     authoritative = [i for i, item in enumerate(meta)
@@ -2954,6 +3075,45 @@ def render_minutes_tables(result: dict) -> str:
                 f"MAE {_contrast_cell(payload['strata'][key], 'minutesMedianMae')}")
         add(f"- **{pair}** — " + "; ".join(cells))
     add("")
+    add("### Held-out players by history depth (cold-start disclosure)")
+    add("")
+    add("| Slice | Depth | Cases / outcomes | Arm | Min CRPS | Med MAE | Cov50 | Cov80 | Mean PIT |")
+    add("| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |")
+    for slice_name in ("held_out", "in_fit_players"):
+        for depth in ("0_debut", "1_5_early", "6_20", "21_plus"):
+            key = f"heldout_depth:{slice_name}|{depth}"
+            if key not in result["arms"][arms[0]]["strata"]:
+                continue
+            for arm in arms:
+                payload = result["arms"][arm]["strata"][key]
+                counts = payload["counts"]
+                if not counts["authoritativeCases"]:
+                    continue
+                metrics = payload["metrics"]
+                add(f"| {slice_name} | {depth} | "
+                    f"{counts['authoritativeCases']} / "
+                    f"{counts['authoritativeOutcomes']} | {arm} | "
+                    f"{_fmt(metrics.get('minutesCrps'))} | "
+                    f"{_fmt(metrics.get('minutesMedianMae'), 3)} | "
+                    f"{_fmt(metrics.get('minutesCoverage50'), 3)} | "
+                    f"{_fmt(metrics.get('minutesCoverage80'), 3)} | "
+                    f"{_fmt(metrics.get('meanPit'), 3)} |")
+    add("")
+    for pair, payload in result["contrasts"].items():
+        cells = []
+        for slice_name in ("held_out", "in_fit_players"):
+            for depth in ("0_debut", "1_5_early", "6_20", "21_plus"):
+                key = f"heldout_depth:{slice_name}|{depth}"
+                if key not in payload["strata"]:
+                    continue
+                item = payload["strata"][key]
+                cells.append(
+                    f"{slice_name}|{depth} n="
+                    f"{item['counts']['authoritativeCases']}: CRPS "
+                    f"{_contrast_cell(item, 'minutesCrps')}, MAE "
+                    f"{_contrast_cell(item, 'minutesMedianMae')}")
+        add(f"- **{pair}** — " + "; ".join(cells))
+    add("")
     add("## Cohort slices (authoritative played; cases / outcomes)")
     add("")
     add("| Cohort | Cases / outcomes | Arm | Min CRPS | Med MAE | Cov50 | Cov80 | Mean PIT |")
@@ -3093,9 +3253,17 @@ def _settings() -> dict:
         "heldOutPlayerSlice": {
             "rule": (f"sha256('{HOLDOUT_SEED}|<playerId>')[:8] % "
                      f"{HOLDOUT_MOD} == 0"),
+            "ruleApplication": (
+                "applied to the 669 case-label players in the 116,325 "
+                "scored-block cases: 142 held out (21.2%; 676 appearance "
+                "players would give 144, 7 have no scored cases); all-block "
+                "slice 23,715 cases / 9,690 authoritative / 3,230 outcomes / "
+                "53 authoritative debuts; diagnostic forecast slice 17,841 "
+                "cases / 7,476 authoritative / 2,492 outcomes"),
             "usage": ("excluded from every fold's fit rows; forecast like any "
                       "other case; reported as a separate held-out control "
-                      "slice against the controls"),
+                      "slice against the controls, including held-out by "
+                      "history depth for the cold-start disclosure"),
         },
         "controls": {
             "recent_workload": (
@@ -3134,7 +3302,7 @@ def _settings() -> dict:
         "sampleMinima": {
             "diagnosticOnly": True,
             "note": ("descriptive diagnostic; no release decision follows; "
-                     "debut authoritative sample is small (204 cases / 68 "
+                     "debut authoritative sample is small (204 cases / 100 "
                      "outcomes across diagnostic blocks) and is descriptive"),
         },
         "decisionRule": (
@@ -3445,10 +3613,10 @@ def run_diagnostic(*, output_dir=EVIDENCE_DIR, db_path=TASK2_DB,
     phase("minutes_eval")
 
     # -- bounded coherent FPTS subset ----------------------------------------
-    subset_sequence: dict[str, np.ndarray] = {}
     coherence = {
         "cases": 0, "failures": [], "fptsRescoreCoherent": 0,
         "lineMinutesCoherent": 0, "statIdentityViolations": 0,
+        "rangeScope": "all coherent subset cases, 320 draws each",
         "minutesMin": None, "minutesMax": None, "fptsMin": None,
         "fptsMax": None, "examples": [],
     }
@@ -3490,16 +3658,41 @@ def run_diagnostic(*, output_dir=EVIDENCE_DIR, db_path=TASK2_DB,
         if (position + 1) % 100 == 0:
             del simulation
             gc.collect()
-        if position == 0:
-            coherence["minutesMin"] = float(simulation["minutes"].min())
-            coherence["minutesMax"] = float(simulation["minutes"].max())
-            coherence["fptsMin"] = float(simulation["fpts"].min())
-            coherence["fptsMax"] = float(simulation["fpts"].max())
     if len(sim_fpts_list) != len(subset_indices):
         raise RuntimeError(
             f"coherent simulation failed for "
             f"{len(subset_indices) - len(sim_fpts_list)} subset cases: "
             f"{coherence['failures'][:3]}")
+    # Aggregate value ranges over ALL coherent subset cases (not the first).
+    subset_ranges = {
+        "scope": (f"all {len(sim_minutes_list)} coherent subset cases, 320 "
+                  "draws each; minutes are bounded [0.5, 58]; FPTS is not "
+                  "capped and can be negative"),
+        "sequence": {
+            "headMinutes": _extent_from_array(
+                candidate_minutes[subset_indices]),
+            "coherentMinutes": _extent_over_cases(sim_minutes_list),
+            "fpts": _extent_over_cases(sim_fpts_list),
+        },
+        "recent_workload": {
+            "minutes": _extent_from_array(
+                subset_retained["recent_workload"]["minutes"]),
+            "fpts": _extent_from_array(
+                subset_retained["recent_workload"]["fpts"]),
+        },
+        "pooled_prior": {
+            "minutes": _extent_from_array(
+                subset_retained["pooled_fixed"]["minutes"]),
+            "fpts": _extent_from_array(
+                subset_retained["pooled_fixed"]["fpts"]),
+        },
+    }
+    coherence["minutesMin"] = subset_ranges["sequence"][
+        "coherentMinutes"]["min"]
+    coherence["minutesMax"] = subset_ranges["sequence"][
+        "coherentMinutes"]["max"]
+    coherence["fptsMin"] = subset_ranges["sequence"]["fpts"]["min"]
+    coherence["fptsMax"] = subset_ranges["sequence"]["fpts"]["max"]
     phase("coherent_sim")
 
     # -- contract store + shared runner scorecard ----------------------------
@@ -3645,6 +3838,7 @@ def run_diagnostic(*, output_dir=EVIDENCE_DIR, db_path=TASK2_DB,
                             if meta[index]["heldOut"]),
         "coherence": coherence,
         "coherentMinutes": coherent_minutes,
+        "subsetRanges": subset_ranges,
         "storeArms": store_arms,
         "manifestSha256": pc.manifest_sha256(manifest),
     }
@@ -3669,6 +3863,7 @@ def run_diagnostic(*, output_dir=EVIDENCE_DIR, db_path=TASK2_DB,
         "selection": subset_info["selectionRule"],
         "coherence": coherence,
         "coherentMinutes": coherent_minutes,
+        "ranges": subset_ranges,
         "store": str(store_dir),
         "scorecard": str(scorecard_dir / "scorecard.json"),
     }
@@ -3728,6 +3923,7 @@ def run_diagnostic(*, output_dir=EVIDENCE_DIR, db_path=TASK2_DB,
         "coherentSubset": {
             "cases": len(subset_indices),
             "coherence": coherence,
+            "ranges": subset_ranges,
             "storeRecords": len(records),
             "storeAppend": {
                 key: append_result.get(key) for key in

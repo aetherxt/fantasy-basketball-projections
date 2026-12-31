@@ -422,19 +422,39 @@ def run_evaluation(fit, dev_fit, tuning, started):
     # contract record rounds fpts/minutes to 6 decimals; CRPS/MAE/Brier agree
     # to <= 1e-5 and an interval-boundary case can flip a coverage indicator
     # (observed max <= 4.1e-4, one 50% minutes-coverage case of 2,499).
+    # Contract records round fpts/minutes to 6 decimals; a draw within 5e-7
+    # of a strict Brier threshold or of an interval boundary (quantile) can
+    # flip, so store and in-memory metrics agree only to a small rounding
+    # tolerance.  The in-memory full-precision scorecard is the reported
+    # primary table; the store scorecard is the contract-shaped replay.
     agreement = {}
+    agreement_counts = {}
+    accuracy_metrics = ("fptsCrps", "fptsMedianMae", "meanBrier",
+                        "minutesMedianMae")
+    interval_metrics = ("fptsCoverage50", "fptsCoverage80",
+                        "minutesCoverage50", "minutesCoverage80")
+    width_metrics = ("fptsWidth50", "fptsWidth80",
+                     "minutesWidth50", "minutesWidth80")
     for arm in PRIMARY_ARMS:
-        for metric in ("fptsCrps", "fptsMedianMae", "meanBrier",
-                       "minutesMedianMae", "minutesCoverage50",
-                       "minutesCoverage80"):
-            left = store_scorecard["arms"][arm]["common"]["metrics"][metric]
-            right = scorecard["arms"][arm]["common"]["metrics"][metric]
-            # Contract records round fpts/minutes to 6 decimals; a draw within
-            # 5e-7 of a strict Brier threshold can flip, so store and in-memory
-            # metrics agree only to this rounding tolerance.
-            agreement.setdefault(arm, {})[metric] = abs(float(left) - float(right))
-            assert abs(float(left) - float(right)) < 5e-4, (
-                arm, metric, left, right)
+        agreement[arm] = {}
+        agreement_counts[arm] = {}
+        for metric in (accuracy_metrics + interval_metrics + width_metrics):
+            left = float(store_scorecard["arms"][arm]["common"]["metrics"][
+                metric])
+            right = float(scorecard["arms"][arm]["common"]["metrics"][metric])
+            difference = abs(left - right)
+            agreement[arm][metric] = difference
+            if metric in accuracy_metrics:
+                assert difference < 1e-4, (arm, metric, left, right)
+            elif metric in interval_metrics:
+                assert difference < 0.003, (arm, metric, left, right)
+                agreement_counts[arm][metric] = {
+                    "storeMinusMemoryCases": round(
+                        (left - right) * len(slice_cases)),
+                    "cases": len(slice_cases),
+                }
+            else:
+                assert difference < 1e-5, (arm, metric, left, right)
     # Same-cohort check: every primary arm must have the same common counts.
     common_counts = {
         arm: scorecard["arms"][arm]["common"]["counts"]["cases"]
@@ -601,6 +621,15 @@ def run_evaluation(fit, dev_fit, tuning, started):
         "fullBlockBinding": full_binding,
         "store": store_hashes,
         "storeAgreementMaxAbsDiff": agreement,
+        "storeAgreementCoverageCaseDifferences": agreement_counts,
+        "storeAgreementNotes": (
+            "store records round fpts/minutes to 6 decimals; accuracy/width "
+            "metrics agree to <1e-4 and interval-coverage indicators can "
+            "differ by 1-5 cases of 2,499 when a quantile boundary draw lies "
+            "within the 6-decimal rounding of the actual. The in-memory "
+            "full-precision scorecard (evaluation/scorecard.json) is the "
+            "reported primary table; evaluation/store-scorecard/ is the "
+            "contract-store replay."),
         "commonCounts": common_counts,
         "coverageSummary": {
             "fullBlock": {

@@ -1,9 +1,9 @@
 {
  "schemaVersion": "part2-task8-sequence-run-1",
- "generatedAtUtc": "2026-12-30T21:56:45Z",
+ "generatedAtUtc": "2026-12-31T06:26:43Z",
  "smoke": false,
- "elapsedSeconds": 181.92,
- "peakRssMb": 2205.5,
+ "elapsedSeconds": 182.93,
+ "peakRssMb": 2211.1,
  "budget": {
   "computeMinutesMax": 25,
   "peakRssMbMax": 2500,
@@ -20,31 +20,31 @@
  },
  "phasesSeconds": {
   "write_settings": 0.0,
-  "loader_verification": 21.668,
-  "fit_design": 36.124,
-  "fit": 59.818,
-  "forecast_design": 83.087,
-  "controls": 84.712,
-  "candidate_draws": 90.148,
-  "minutes_eval": 129.198,
-  "coherent_sim": 175.514,
-  "store_scorecard": 181.838,
-  "coherent_minutes_eval": 181.915,
-  "write_minutes": 181.924
+  "loader_verification": 18.714,
+  "fit_design": 32.938,
+  "fit": 56.9,
+  "forecast_design": 80.537,
+  "controls": 82.204,
+  "candidate_draws": 88.264,
+  "minutes_eval": 129.18,
+  "coherent_sim": 176.365,
+  "store_scorecard": 182.838,
+  "coherent_minutes_eval": 182.916,
+  "write_minutes": 182.926
  },
  "rssMbByPhase": {
-  "write_settings": 44.4,
-  "loader_verification": 910.9,
-  "fit_design": 959.2,
-  "fit": 996.8,
-  "forecast_design": 1187.9,
-  "controls": 1400.7,
-  "candidate_draws": 1507.2,
-  "minutes_eval": 1645.8,
-  "coherent_sim": 1646.0,
-  "store_scorecard": 1724.7,
-  "coherent_minutes_eval": 1724.7,
-  "write_minutes": 1724.7
+  "write_settings": 46.2,
+  "loader_verification": 917.1,
+  "fit_design": 966.1,
+  "fit": 1003.0,
+  "forecast_design": 1193.0,
+  "controls": 1405.8,
+  "candidate_draws": 1512.3,
+  "minutes_eval": 1650.8,
+  "coherent_sim": 1651.0,
+  "store_scorecard": 1730.4,
+  "coherent_minutes_eval": 1730.4,
+  "write_minutes": 1730.4
  },
  "fit": {
   "fold1_dev_to_confirmation": {
@@ -59,7 +59,7 @@
    "fitPlayers": 354,
    "heldOutPlayersExcluded": true,
    "fitRowKeysDigest": "12fbb2d377b53018f2f33ea04672fc954a09a94c6ad744a2bb52785d2aeb09ed",
-   "fitSeconds": 9.798,
+   "fitSeconds": 9.871,
    "targetMinutesMean": 22.2447,
    "targetMinutesMedian": 23.3825,
    "targetMinutesStd": 10.3904,
@@ -104,7 +104,7 @@
    "fitPlayers": 422,
    "heldOutPlayersExcluded": true,
    "fitRowKeysDigest": "6928d099b9f304c96dbbe7a6c9c51f673ef08d178df1170dcd349b0ce0d864dd",
-   "fitSeconds": 12.864,
+   "fitSeconds": 13.067,
    "targetMinutesMean": 22.4636,
    "targetMinutesMedian": 23.6167,
    "targetMinutesStd": 10.1899,
@@ -221,6 +221,14 @@
    "dev_late": 49120,
    "final_validation": 29600,
    "prior_artifact": 8433
+  },
+  "usedByArtifactByBlock": {
+   "dev_late|confirmation": 48738,
+   "dev_late|final_validation": 382,
+   "final_validation|diagnostic_repeat": 339,
+   "final_validation|final_validation": 29261,
+   "prior_artifact|diagnostic_repeat": 7245,
+   "prior_artifact|final_validation": 1188
   }
  },
  "coherentSubset": {
@@ -231,10 +239,11 @@
    "fptsRescoreCoherent": 1200,
    "lineMinutesCoherent": 1200,
    "statIdentityViolations": 0,
-   "minutesMin": 6.5,
+   "rangeScope": "all coherent subset cases, 320 draws each",
+   "minutesMin": 0.5,
    "minutesMax": 58.0,
-   "fptsMin": 1.8,
-   "fptsMax": 46.65,
+   "fptsMin": -2.7,
+   "fptsMax": 109.15,
    "examples": [
     {
      "caseKey": "2025|0022500589|1628386|37f110a6426b573b|R7@2026-01-09T12:00:00Z",
@@ -278,13 +287,57 @@
     }
    ]
   },
+  "ranges": {
+   "scope": "all 1200 coherent subset cases, 320 draws each; minutes are bounded [0.5, 58]; FPTS is not capped and can be negative",
+   "sequence": {
+    "headMinutes": {
+     "min": 0.5001276731491089,
+     "max": 57.999237060546875,
+     "count": 384000
+    },
+    "coherentMinutes": {
+     "min": 0.5,
+     "max": 58.0,
+     "count": 384000
+    },
+    "fpts": {
+     "min": -2.7,
+     "max": 109.15,
+     "count": 384000
+    }
+   },
+   "recent_workload": {
+    "minutes": {
+     "min": 0.5,
+     "max": 58.0,
+     "count": 384000
+    },
+    "fpts": {
+     "min": -2.0999999046325684,
+     "max": 102.69999694824219,
+     "count": 384000
+    }
+   },
+   "pooled_prior": {
+    "minutes": {
+     "min": 0.5,
+     "max": 58.0,
+     "count": 384000
+    },
+    "fpts": {
+     "min": -2.6500000953674316,
+     "max": 119.1500015258789,
+     "count": 384000
+    }
+   }
+  },
   "storeRecords": 3600,
   "storeAppend": {
    "appended": 3600,
    "replayed": 0
   },
   "scorecardPath": "implementation/prospective-2027/part-2-task-8/fpts-scorecard/scorecard.json",
-  "scorecardSha256": "7e62ffeb0559efe654dc1fba56158a16a77e710ea9c0c60e842a9c2e80412426",
+  "scorecardSha256": "ba388cf3ef409b0e60c6d8ee021ca5bb86115bd2a1c58ed74455c44fe0d53811",
   "storeManifestSha256": "62707d57f39e2da0372d04aed3d24b7bea35f3d54a088e260a09e9169728cfe5"
  },
  "sourceHashes": {
@@ -302,7 +355,7 @@
   "prior_diagnostic": "2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9"
  },
  "modelSource": {
-  "model/challenger_sequence.py": "30df4643f8d042a87de28c0c7091410281d68b0d5503b1a618a73e1a4090e384"
+  "model/challenger_sequence.py": "c1c61c3e32451ee2d92fce875c400211180d001e4d6f01c8676dc6c14c1454ad"
  },
  "artifacts": {
   "settings": "implementation/prospective-2027/part-2-task-8/diagnostic-settings.json",

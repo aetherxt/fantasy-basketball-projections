@@ -152,6 +152,17 @@
     "nonnegativeRate": 1.0,
     "officialZeroPlayersExactlyZero": true,
     "residualBoundsRespectedRate": 1.0,
+    "serializedFixture": {
+      "draws": 3520,
+      "drawsAtLeast1e-6": 782,
+      "drawsAtLeastHalfRoundingUnit": 1332,
+      "inMemoryToleranceMinutes": 1e-06,
+      "maxAbsBudgetDeviation": 5.000000015797923e-06,
+      "note": "Serialized fixture only: 6-dp minutes/residual rounding gives <= 5.0e-6 re-summed budget deviation (1,332/3,520 draws exceed 5e-7; 782-902/3,520 exceed 1e-6 depending on summation order). Use tolerance 1e-5 for serialized fixture sums; the in-memory constraints and embedded per-team-game constraints are pre-rounding at 1e-6 (max 1.42e-13).",
+      "serializedFixtureAvailable": true,
+      "serializedPrecisionDecimals": 6,
+      "serializedToleranceMinutes": 1e-05
+    },
     "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
     "teamTotalMaxAbsError": 1.4210854715202004e-13,
     "tolerance": 1e-06
@@ -169,13 +180,30 @@
       "probable": 8,
       "questionable": 13
     },
+    "modelledInjuryStatusCounts": {
+      "available": 2,
+      "doubtful": 1,
+      "out": 65,
+      "probable": 8,
+      "questionable": 12,
+      "unknown": 250
+    },
+    "officialZeroPlayProbabilityZeroPlayerGames": 66,
     "officialZeroPlayerGames": 66,
     "outcomeStates": {
       "unverified": 79,
       "verified_dnp": 42,
       "verified_played": 217
     },
+    "playProbabilityInOpenIntervalPlayerGames": 272,
     "playerGames": 338,
+    "reportListedInjuryStatusCounts": {
+      "available": 3,
+      "doubtful": 1,
+      "out": 65,
+      "probable": 8,
+      "questionable": 13
+    },
     "teamGames": 20,
     "unmodeledRosterEntries": 4
   },
@@ -206,6 +234,17 @@
     "playerGames": 114,
     "realTeamGames": 4,
     "root": "/home/aether/Documents/fantasy/fantasy-projections/model/fixtures/prospective-2027/rotation",
+    "serialized": {
+      "draws": 3520,
+      "drawsAtLeast1e-6": 782,
+      "drawsAtLeastHalfRoundingUnit": 1332,
+      "inMemoryToleranceMinutes": 1e-06,
+      "maxAbsBudgetDeviation": 5.000000015797923e-06,
+      "note": "Serialized fixture only: 6-dp minutes/residual rounding gives <= 5.0e-6 re-summed budget deviation (1,332/3,520 draws exceed 5e-7; 782-902/3,520 exceed 1e-6 depending on summation order). Use tolerance 1e-5 for serialized fixture sums; the in-memory constraints and embedded per-team-game constraints are pre-rounding at 1e-6 (max 1.42e-13).",
+      "serializedFixtureAvailable": true,
+      "serializedPrecisionDecimals": 6,
+      "serializedToleranceMinutes": 1e-05
+    },
     "syntheticAuditTeamGames": 7,
     "teamGames": 11
   },
@@ -341,7 +380,7 @@
       "otSource": "shared_game_draw"
     }
   },
-  "generatedAtUtc": "2026-12-30T21:15:19Z",
+  "generatedAtUtc": "2026-12-31T06:03:21Z",
   "labels": {
     "activationAllowed": false,
     "diagnosticOnly": true,
@@ -350,6 +389,23 @@
     "retrospectiveDiagnostic": true
   },
   "lineAudit": {
+    "breakdown": {
+      "allFixtureLines": 36480,
+      "allFixturePlayerGames": 114,
+      "independentIssuedPlayerGames": 272,
+      "independentLinesChecked": 87040,
+      "officialZeroBlankLines": 21120,
+      "officialZeroBlankPlayerGames": 66,
+      "realFixtureLinesChecked": 21760,
+      "realFixtureOfficialZeroBlankLines": 2560,
+      "realFixturePlayerGames": 68,
+      "regeneratedValidatedLines": 87040,
+      "regeneratedValidatedPlayerGames": 272,
+      "syntheticFixtureLines": 14720,
+      "syntheticFixtureOfficialZeroBlankLines": 640,
+      "syntheticFixturePlayerGames": 46,
+      "syntheticFixtureValidatedAtGeneration": 14080
+    },
     "feasibleRotation": {
       "canonicalErrors": 0,
       "identityMismatches": 0,
@@ -362,7 +418,7 @@
       "linesChecked": 87040,
       "scoreMismatches": 0
     },
-    "note": "feasibleRotation lines validated for every fixture-game draw; all other regenerated draws were validated and rescored inside regenerate_lines(validate=True); independentExposure lines audited from the simulator's research export.",
+    "note": "feasibleRotation.linesChecked = real fixture player-games (68, incl. 8 official-zero blank lines) x 320 = 21,760; the 272 non-official-zero modelled player-games x 320 = 87,040 regenerated lines were validated and exact-rescored inside regenerate_lines(validate=True) (66 official-zero player-games = 21,120 blank zero lines); independentExposure.linesChecked = 272 issued player-games x 320 = 87,040 lines audited from the simulator's research export; the 46 synthetic fixture player-games = 14,720 lines were generated with validate=True (14,080 non-zero + 640 official-zero blank), making 36,480 coherent fixture lines in total.",
     "sampleCoherentLines": [
       {
         "boxLine": {
@@ -608,12 +664,18 @@
     "slotName": "E1",
     "strictNoStatusSensitivity": "not run in the main bounded pass; official statuses are publication-only diagnostic availability evidence here"
   },
+  "predictions": {
+    "drawCount": 320,
+    "dtype": "float64",
+    "note": "Aligned 320-draw fpts/minutes are saved as float64 (the pre-correction run saved float32, which could not reproduce strict-threshold Brier exactly). The float64 npz reproduces the scorecard's exact Brier (and CRPS/MAE/coverage to floating-point tolerance); the scorecard JSON files remain the authoritative record.",
+    "npz": "predictions.npz"
+  },
   "realizedLineupUpperBound": {
     "capClippedParticipants": [],
     "fallbackProfilePlayerGames": 3,
     "maxBudgetResidual": 0.0,
     "maxExposureDeviation": 3.3333333959717493e-07,
-    "note": "Actual participants, actual minutes and actual OT periods define the exposure; the projection reproduces the realized team total, so remaining error is count/shot randomness plus profile rates.",
+    "note": "Actual participants, actual minutes and actual OT periods define the exposure; the projection reproduces the realized team total, so remaining error is count/shot randomness plus profile rates. Minutes coverage 0.359/0.359 is a strict-equality/rounding artifact (point mass at round(actual, 6)), not interval calibration; see oracleCoverageArtifact.",
     "officialZeroOverridePlayers": [
       {
         "originStatus": "out",
@@ -623,6 +685,12 @@
         "teamGameId": "2025|0022500321|1610612740"
       }
     ],
+    "oracleCoverageArtifact": {
+      "actualMinutesAtMost6dp": 78,
+      "cases": 217,
+      "note": "realized_lineup_oracle is a point mass at round(actual minutes, 6); the reported minutesCoverage50/80 = 0.359/0.359 equals the share of actual minutes representable at 6 dp (78/217) and is a strict-equality/rounding artifact, not interval calibration. The pre-correction float32 predictions.npz gave 0.046; the corrected float64 npz reproduces 0.359.",
+      "rate": 0.359447
+    },
     "role": "separate upper-bound diagnostic; never mixed into main arms",
     "teamGames": [
       {
@@ -1190,9 +1258,9 @@
   },
   "sources": {
     "code": {
-      "build_diagnostic.py": "8c69329ed234b613579898174599c6c3a5705b29371d9e1c74520fdcf3e075f1",
-      "model/challenger_rotation.py": "4052c221cc562d5db55cf8b83b07d030b2178ccba1f3faf1a068e5d98522d231",
-      "tests/test_challenger_rotation.py": "7d2462a7694097fae65cd8af6a2b3f0023c90614ea78c956d78070036460bf47"
+      "build_diagnostic.py": "5e6a7cd114a5a1a7c9b41def399b437faa3b8bbc5de0202a25dcedcd875ebdef",
+      "model/challenger_rotation.py": "6bc1e227b1e73228a8697c5373acdd2a9c45a45b69fe871ed16771a5b8ca1b5c",
+      "tests/test_challenger_rotation.py": "4bd9e76540542186ad8a69de2b84920e4631a43cef55b790817a787c3ddca278"
     },
     "db": "/home/aether/Documents/fantasy/fantasy-projections/data/eval/20261229/dec16-29/working/coverage.sqlite3",
     "dbSha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d",
@@ -1228,6 +1296,8 @@
       "actualMinutesMean": 22.321735791090628,
       "cases": 217,
       "feasible": {
+        "fptsCoverage50": 0.5622119815668203,
+        "fptsCoverage80": 0.8202764976958525,
         "fptsCrps": 2.9778973461801552,
         "fptsMedianMae": 4.20057603686636,
         "minutesCoverage50": 0.47465437788018433,
@@ -1235,6 +1305,8 @@
         "minutesMedianMae": 5.009303694316437
       },
       "independent": {
+        "fptsCoverage50": 0.48847926267281105,
+        "fptsCoverage80": 0.7972350230414746,
         "fptsCrps": 2.726315251926123,
         "fptsMedianMae": 3.7399769585253457,
         "minutesCoverage50": 0.4055299539170507,
@@ -1252,6 +1324,8 @@
       "actualMinutesMean": 1.6738095238095239,
       "cases": 7,
       "feasible": {
+        "fptsCoverage50": 0.8571428571428571,
+        "fptsCoverage80": 0.8571428571428571,
         "fptsCrps": 1.0857142857142856,
         "fptsMedianMae": 1.0857142857142856,
         "minutesCoverage50": 0.8571428571428571,
@@ -1259,6 +1333,8 @@
         "minutesMedianMae": 1.6738095238095239
       },
       "independent": {
+        "fptsCoverage50": 0.8571428571428571,
+        "fptsCoverage80": 0.8571428571428571,
         "fptsCrps": 1.0857142857142856,
         "fptsMedianMae": 1.0857142857142856,
         "minutesCoverage50": 0.8571428571428571,
@@ -1277,6 +1353,8 @@
       "actualMinutesMean": 10.553936781609197,
       "cases": 58,
       "feasible": {
+        "fptsCoverage50": 0.5862068965517241,
+        "fptsCoverage80": 0.8620689655172413,
         "fptsCrps": 2.1133083580280174,
         "fptsMedianMae": 2.9969827586206894,
         "minutesCoverage50": 0.39655172413793105,
@@ -1284,6 +1362,8 @@
         "minutesMedianMae": 5.3988323793103445
       },
       "independent": {
+        "fptsCoverage50": 0.3620689655172414,
+        "fptsCoverage80": 0.7586206896551724,
         "fptsCrps": 2.0114225905845906,
         "fptsMedianMae": 2.770689655172413,
         "minutesCoverage50": 0.27586206896551724,
@@ -1302,6 +1382,8 @@
       "actualMinutesMean": 23.398803418803418,
       "cases": 156,
       "feasible": {
+        "fptsCoverage50": 0.5192307692307693,
+        "fptsCoverage80": 0.8141025641025641,
         "fptsCrps": 2.8766554956680688,
         "fptsMedianMae": 4.008974358974359,
         "minutesCoverage50": 0.44871794871794873,
@@ -1309,6 +1391,8 @@
         "minutesMedianMae": 4.696176639957264
       },
       "independent": {
+        "fptsCoverage50": 0.47435897435897434,
+        "fptsCoverage80": 0.8076923076923077,
         "fptsCrps": 2.880607619065504,
         "fptsMedianMae": 4.004006410256411,
         "minutesCoverage50": 0.4230769230769231,
@@ -1327,6 +1411,8 @@
       "actualMinutesMean": 14.993640350877193,
       "cases": 38,
       "feasible": {
+        "fptsCoverage50": 0.8157894736842105,
+        "fptsCoverage80": 0.868421052631579,
         "fptsCrps": 3.3163935289884865,
         "fptsMedianMae": 5.058552631578947,
         "minutesCoverage50": 0.6578947368421053,
@@ -1334,6 +1420,8 @@
         "minutesMedianMae": 6.932284385964913
       },
       "independent": {
+        "fptsCoverage50": 0.4473684210526316,
+        "fptsCoverage80": 0.5789473684210527,
         "fptsCrps": 2.624441393400494,
         "fptsMedianMae": 3.4664473684210533,
         "minutesCoverage50": 0.15789473684210525,
@@ -1352,6 +1440,8 @@
       "actualMinutesMean": 24.68047619047619,
       "cases": 21,
       "feasible": {
+        "fptsCoverage50": 0.7142857142857143,
+        "fptsCoverage80": 0.8571428571428571,
         "fptsCrps": 5.441247093563988,
         "fptsMedianMae": 8.740476190476189,
         "minutesCoverage50": 0.6190476190476191,
@@ -1359,6 +1449,8 @@
         "minutesMedianMae": 9.850010539682541
       },
       "independent": {
+        "fptsCoverage50": 0.5238095238095238,
+        "fptsCoverage80": 0.6666666666666666,
         "fptsCrps": 3.8184586588541665,
         "fptsMedianMae": 5.072619047619047,
         "minutesCoverage50": 0.3333333333333333,
@@ -1377,6 +1469,8 @@
       "actualMinutesMean": 18.674502164502165,
       "cases": 231,
       "feasible": {
+        "fptsCoverage50": 0.5670995670995671,
+        "fptsCoverage80": 0.8311688311688312,
         "fptsCrps": 2.5241857455695347,
         "fptsMedianMae": 3.4974025974025977,
         "minutesCoverage50": 0.45454545454545453,
@@ -1384,6 +1478,8 @@
         "minutesMedianMae": 4.771915234487734
       },
       "independent": {
+        "fptsCoverage50": 0.43722943722943725,
+        "fptsCoverage80": 0.7705627705627706,
         "fptsCrps": 2.5349716014779493,
         "fptsMedianMae": 3.508766233766234,
         "minutesCoverage50": 0.35064935064935066,
@@ -1402,6 +1498,8 @@
       "actualMinutesMean": 0.0,
       "cases": 42,
       "feasible": {
+        "fptsCoverage50": 0.7142857142857143,
+        "fptsCoverage80": 0.9047619047619048,
         "fptsCrps": 1.3987945731026787,
         "fptsMedianMae": 2.083928571428572,
         "minutesCoverage50": 0.5,
@@ -1409,6 +1507,8 @@
         "minutesMedianMae": 5.568104892857143
       },
       "independent": {
+        "fptsCoverage50": 0.2857142857142857,
+        "fptsCoverage80": 0.5952380952380952,
         "fptsCrps": 1.9465633835565475,
         "fptsMedianMae": 2.692261904761905,
         "minutesCoverage50": 0.14285714285714285,

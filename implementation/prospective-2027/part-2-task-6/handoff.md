@@ -3,7 +3,11 @@
 Owner: `ii6-weekly` · Baseline commit: `30e2a02d2ea26479b86b50e9a1836b2143285b49`
 (shared working tree; do not commit/push from this handoff) · Report:
 `implementation/part-2-task-6-joint-weekly-20261230-213004.md` (SHA-256
-`3fb8bc7e6dda1ac29da309310b50ee90ec07dffbce7109790c8af08924ea08ff`)
+`a3f42faddf1e3d19f5312d83d31d5328a654f39fd46468bf4240ff30a1a558e3`)
+Review: `implementation/prospective-2027/coordinator/review-ii5-ii8.md` §3
+(verdict **PASS WITH FINDINGS**, minor only) and §7 item 3. **Reviewer
+corrections applied 2026-12-31** — see §7; metrics, cohort counts,
+unsupported/lineup outcomes and the gate recommendation are unchanged.
 
 Status: **implementation complete; retrospective/diagnostic only;
 `activationAllowed=false`; no release; no serving/default/schema change.**
@@ -17,8 +21,8 @@ fixture-only and never reported as real evidence.
 
 | Path | SHA-256 | Role |
 | --- | --- | --- |
-| `model/challenger_joint_weekly.py` | `df0b7a62700687f0edf1ffd9e278a21dfeb043ff3d605060ac92f9761287ec8d` | joint draw/rank-coupling adapter + weekly/matchup evaluator |
-| `tests/test_challenger_joint_weekly.py` | `6d49c06ef19ca2c9f852cba3f97695ed65c110987bba64744f7718da1dc0d8ab` | 31 focused tests |
+| `model/challenger_joint_weekly.py` | `1ea0f8ae21c6272d30a907b859a5eda442a4367a2e0f7b09268123d3dd969aaa` | joint draw/rank-coupling adapter + weekly/matchup evaluator (rotation parser now preserves `eligible`/`status`/`officialZero`/`absence`) |
+| `tests/test_challenger_joint_weekly.py` | `b1dc6bb5275e8ba5d031cbef69fc29cf0c766edc9fe36f671086df5d01ea7b59` | 31 focused tests (incl. reproducible pair-level Spearman assertions) |
 | `model/test_challenger_joint_weekly.py` | symlink -> `../tests/test_challenger_joint_weekly.py` | package-qualified unittest entry |
 | `model/fixtures/prospective-2027/weekly/weekly-fixture.json` | `540db8dfa90b793e64c1787fde2c86ebbdf5483c6254532f38f29ab8cfa31c5c` | complete-line weekly fixture |
 | `model/fixtures/prospective-2027/weekly/schedule.json` | `33b761b84710fbcb93d43d885715cf14446ce1bc3800f4b0689a55f913ae29c3` | schedule object; validates via `weekly.schedule_fixture` |
@@ -27,9 +31,9 @@ fixture-only and never reported as real evidence.
 | `model/fixtures/prospective-2027/weekly/expected.json` | `e17aa9e75b166380860a49eacc4f13d122dafb7ad8bfa85013d57fbcd0199552` | hand-audited expectations |
 | `model/fixtures/prospective-2027/weekly/{README.md,SHA256SUMS}` | `5fc160a7…`, `4799f9f6…` | fixture docs/checksums |
 | `implementation/prospective-2027/part-2-task-6/build_fixture.py` | `9b4508447980edce214b5b741cdf4ad47414a5758427264dddc1cd2163fe9e56` | deterministic fixture builder |
-| `implementation/prospective-2027/part-2-task-6/run_diagnostic.py` | `97b3aeac195e428ba0467c7ce0617e53c8dd8b87e10627b802d41847c1e4c29b` | bounded diagnostic driver |
+| `implementation/prospective-2027/part-2-task-6/run_diagnostic.py` | `1418c9fc2b2660cb4d3734bd433c33b508654ad41d64d6e9e7dab39f8a6831c6` | bounded diagnostic driver (scenario-B roster eligibility filter now effective) |
 | `implementation/prospective-2027/part-2-task-6/*.json` | see `SHA256SUMS` | diagnostics/artifacts |
-| `implementation/part-2-task-6-joint-weekly-20261230-213004.md` | `3fb8bc7e…` | report |
+| `implementation/part-2-task-6-joint-weekly-20261230-213004.md` | `a3f42fad…` | report (revised 2026-12-31: reviewer corrections) |
 
 II.5 dependency (owned by `ii5-rotation`, read-only here):
 `model/fixtures/prospective-2027/rotation/` — `fixtureId
@@ -197,16 +201,41 @@ Key outcome numbers (full tables in the report and
   totals 143.65; audit matchup independent `(0.672,0.328,0)` / combined
   `(0.691,0.309,0)`; decisions exact strict beats as in report §3.
 - A: weekly-high CRPS (320-draw) independent 3.3540, same-game 3.3507, role
-  3.4862, combined 3.4911; multi-game 3.1979 → 3.1937 → 3.3423 → 3.3477;
-  one-game 4.9793 identical all arms. Mean Brier 0.1422 / 0.1426 / 0.1521 /
+  3.4862, combined 3.4911. Multi-game (n=166): independent exact 3.1979 /
+  320-draw empirical 3.1973 → same-game 3.1937 → role 3.3423 → combined
+  3.3477. Selected lineup (n=143): independent exact 3.2184 / 320-draw
+  empirical 3.2226 → same-game 3.2137 → role 3.2984 → combined 3.2906.
+  One-game (n=16) 4.9793 identical all arms (exact = empirical; joint arms
+  have exact = empirical throughout). Mean Brier 0.1422 / 0.1426 / 0.1521 /
   0.1526. P(beat at actual) 0.4859 / 0.4854 / 0.4227 / 0.4241. Matchup
   home-win Brier (6 matchups, 3 home/3 away realized, 0 ties) 0.2284 / 0.2328
   / 0.2207 / 0.2364; mean predicted home win 0.5026 / 0.5063 / 0.5229 /
-  0.5271; mean predicted tie 0 / 0 / 0 / 0.0005.
+  0.5271; mean predicted tie 0 / 0 / 0 / 0.0005 (the combined arm's single
+  tied draw of 320 occurred in `w8-roster1-vs-roster2`; all other arm/matchup
+  tie counts were 0).
+- A auditability (reviewer F5): dependence and marginal-preservation evidence
+  for the 539 Task 2 player-games is **aggregate-only** (no per-draw or
+  pair-level records saved); aggregates match reviewer recomputation; fixture
+  and B are fully reproducible from committed draws. Retaining A draws/pair
+  records is a follow-up.
 - B: weekly-high CRPS 3.1047 identical all five arms (one-game weeks; expected
   identity), mean Brier 0.0850; same-game Spearman 0.40–0.43; matchup
   home-win Brier (2 matchups: PHI home win 140.25–117.50, NYK away win
   117.45–116.85) 0.0378 / 0.0358 / 0.0536 / 0.0419 / 0.0368.
+- B roster/eligibility accounting (reviewer F3/F7): 24 unsupported = 17
+  `pending_final` + 7 `all_verified_dnp`. The 8 official-zero rotation players
+  (all `status=out`, none Doubtful) are now excluded from the diagnostic
+  roster pool by the eligibility filter; their forecasted player-games remain
+  in `playerGames` and are still counted in the 17 `pending_final`, so there
+  is **no metric or lineup impact** (the full `ii5-feasible-real-games.json`
+  changed only in `infeasiblePlayers` lists; the summary artifact is
+  byte-identical). Positions covered 62/68 player-games: the 6 without a
+  position entry are 1642282/201569 (PHI, supported `verified_played` but
+  ineligible for every slot and unselected), 1642917/1641787/1641998
+  (`pending_final`) and 1628449 (`all_verified_dnp`); the other 2 supported
+  unselected players (1630264 WAS, 1642873 BOS) are eligible bench players.
+  Position membership is not persisted per player in evidence; selection and
+  unsupported status are verifiable from `ii5-feasible-real-games.json`.
 
 ## 5. Gate recommendation
 
@@ -216,14 +245,20 @@ establish contract behaviour; historical diagnostics are bounded (3 weeks × 4
 real rosters, 6 matchups; 2 real feasible games), all Task 2 blocks were
 already inspected, rosters are a post-week diagnostic construction, only R7
 origins were run, and no verified locked choices exist. On these diagnostics
-`joint_same_game` is the only joint arm that does not worsen weekly-high CRPS
-or strict-beat Brier vs independent, and it barely moves them; cross-game role
-persistence increased weekly-high CRPS on multi-game weeks (~+0.13) and
-lowered predicted beat-at-actual probability (~0.42 vs 0.49). The reviewer
-should decide whether same-game dependence matters for matchup win-probability
-before spending fresh origins on role persistence; any promotion requires a
-predeclared fresh-origin protocol with frozen marginals, factor strength and
-decision objective.
+`joint_same_game` is the only joint arm whose **weekly-high CRPS and
+strict-beat probabilities** do not worsen on either real scenario: in A the
+320-draw CRPS improves slightly (3.3540 → 3.3507; exact 3.3545 → 3.3507) and
+mean P(beat at actual) is essentially unchanged (0.4859 → 0.4854), while
+**mean Brier is +0.0004 worse** (0.1422 → 0.1426, within noise); in B
+(one-game weeks) weekly-high/beat metrics are identical. On the fixture its
+mean Brier is +0.0006 worse (0.0357 → 0.0363) and CRPS +0.0045 worse. So the
+arm barely moves weekly-high accuracy and should be assessed primarily on
+matchup/win-probability behaviour. Cross-game role persistence increased
+weekly-high CRPS on multi-game weeks (~+0.13) and lowered predicted
+beat-at-actual probability (~0.42 vs 0.49). The reviewer should decide whether
+same-game dependence matters for matchup win-probability before spending fresh
+origins on role persistence; any promotion requires a predeclared fresh-origin
+protocol with frozen marginals, factor strength and decision objective.
 
 ## 6. Open dependencies / limitations (for integration)
 
@@ -249,4 +284,62 @@ decision objective.
 - Fixture `feasible_team_combined` uses the identity/independent stub; it is
   never real evidence. Real feasible draws with coherent box lines are
   exercised in B and in unit tests.
+- Scenario-A dependence/marginal evidence is aggregate-only in committed
+  artifacts (no retained draws or pair records); retaining them for
+  independent recomputation is an auditability follow-up.
+- Rotation eligibility parsing: the II.5 parser now preserves
+  `eligible`/`status`/`officialZero`/`absence` and B excludes the 8
+  official-zero players from the roster pool; no metric, count or lineup
+  changed (they were already unsupported `pending_final`).
 - No new migrations; no DB writes; no defaults or shared contracts changed.
+
+## 7. Reviewer corrections applied (2026-12-31)
+
+Independent review: `implementation/prospective-2027/coordinator/review-ii5-ii8.md`
+§3 (verdict **PASS WITH FINDINGS**, minor only) and §7 item 3. No metric,
+cohort count, unsupported/lineup outcome or gate conclusion changed; the
+descriptive/no-release recommendation is unchanged.
+
+- **F1** multi-game/selected-lineup labels: independent exact vs 320-draw
+  empirical separated (multi-game 3.1979 exact / 3.1973 empirical;
+  selected-lineup 3.2184 exact / 3.2226 empirical; joint arms exact =
+  empirical). Report §4 + handoff §4.
+- **F2** overclaim: `joint_same_game` does not worsen weekly-high CRPS or
+  strict-beat probabilities, but mean Brier is +0.0004 worse in A
+  (0.1422 → 0.1426) and +0.0006 worse on the fixture (0.0357 → 0.0363);
+  gate wording now asks the reviewer to assess it on matchup/win-probability
+  behaviour. Report §7 + handoff §5.
+- **F3** eligibility filter: `_parse_rotation_dir`/`_load_stub_package` now
+  preserve `eligible`/`status`/`officialZero`/`absence`, so the 8 official
+  `out` players are actually excluded from B's roster pool; their
+  player-games stay in `playerGames` and remain reported `pending_final`
+  (17 unchanged) → no metric/lineup impact. `ii5-feasible-real-games.json`
+  regenerated (only `infeasiblePlayers` lists changed); summary byte-identical.
+  Report §5 + handoff §4.
+- **F4** stale pair-specific Spearman values replaced with reproducible
+  default-seed values and asserted in tests: shared opponents pA_SF/pB_SG g1
+  same-game 0.3625, combined 0.3250, role 0.0500, independent 0.0625,
+  feasible stub 0.2750; teammates same-game 0.2250, combined 0.4250, role
+  −0.0750, independent −0.0125; cross-game pA_SF g1/g2 role 0.2750,
+  combined 0.3500, same-game 0.0875, independent 0.0; pB_G g3/g4 role 0.2000,
+  combined 0.2833, same-game −0.0500, independent −0.0167. Report §3.
+- **F5** scenario-A aggregate-only auditability note added (report §4/§7,
+  handoff §4/§6).
+- **F6** "2 draws of 320" corrected to 1 draw of 320 in
+  `w8-roster1-vs-roster2` (combined arm; 0 elsewhere; mean predicted tie
+  0.000521 = (1/320)/6).
+- **F7** position/selection sentence corrected from persisted facts (2
+  supported-unselected no-position players 1642282/201569; 3 `pending_final`
+  + 1 `all_verified_dnp` no-position players; 2 eligible bench unselected
+  1630264/1642873; position membership not persisted per player).
+- **F8** "45 players" corrected to 44 in report §1 and
+  `model/fixtures/prospective-2027/weekly/README.md`.
+- **F9** `skippedConstant` cosmetic, unchanged.
+
+Evidence integrity after the corrections: fixture data bytes, pinned II.5
+rotation fixture (`7373bc82…`), scenario-A artifacts, fixture artifacts and
+`ii5-feasible-real-games-summary.json` are unchanged; `diagnostic-summary.json`
+was regenerated (UTC timestamp/elapsed time + hashes only) and
+`ii5-feasible-real-games.json` changed only in `infeasiblePlayers` lists.
+Tests: `Ran 31 tests in 7.634s — OK` (`b1dc6bb5…`). No shared files edited; no
+commit/push.

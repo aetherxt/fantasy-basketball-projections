@@ -46,22 +46,180 @@ and owns shared files (`plan/tasks.md`, `plan/plan.md`,
 - Shared task board: task-1 (baseline), task-2 (I.1), task-3 (I.2), task-4
   (I.3), task-5 (I.4), task-6..13 (II.1..II.8).
 
-### Entry 1 — I.1 erratum and timing patch
+### Entry 1 — I.1 erratum and timing patch (accepted 2026-12-30T18:13Z)
 
-(updated when handoff accepted)
+- Accepted handoff from `i1-erratum`: erratum
+  `evaluation-run-20261230/online-role-updates/erratum-20261230-181325.md`
+  (SHA-256 `80829daa…`; revision 2 after independent review), `erratum-timing/` recomputation and timed-batch
+  evidence, report `part-1-task-1-erratum-and-timing-20261230-181325.md`.
+- Timing-only patch to `implementation/scripts/eval_online_20261230_predict.py`:
+  `80c2559f…` → `fcac98c5…`. 10-case batch: pre vs patched 134/134 arrays
+  identical (npz byte-identical) and patched vs retained merged predictions
+  134/134 identical; patched `caseLoopSeconds=1.761` vs pre-patch
+  `3,597,294,841.845`. Test `model.test_online_predict_timing`: 4 tests OK.
+- Frozen Task 2 evidence verified byte-identical to `d84d5e8` (`git diff
+  --quiet`); original predictor at `d84d5e8` hash `80c2559f…` recorded.
+- Key corrections: role-off is 0.1363/0.0212 min *better* (sign-reversed
+  sentence); online_update CRPS +0.0088 / −0.0311 (fails 1% and paired
+  upper bound); scored-block authoritative availability 99.02% HMM / 100%
+  candidates (not 76.02%/76.77% of 47,538). No decision change.
+- Status: accepted; merge into docs at final documentation commit (legacy
+  wording reconciled; frozen report untouched).
 
-### Entry 2 — I.2 episode grading
+### Entry 2 — I.2 episode grading (accepted 2026-12-30T20:27Z)
 
-(updated when handoff accepted)
+- Accepted handoff from `i2-episode`: `model/episode_grade.py`
+  (`fe2bab9b…`), tests `model.test_episode_grade` (24 tests OK), fixtures
+  `model/fixtures/part1_task2/`, diagnostic
+  `implementation/prospective-2027/part-1-task-2/` (episode metrics/tables/
+  alerts/labels, 76 s), report
+  `part-1-task-2-role-episode-grading-20261230-202751.md`.
+- Original next-game metric parity: 312 block×cohort×subset×arm checks, 0
+  mismatches; early response 48/48 exact; baselines and follow-up counts
+  matched Task 2 manifest; FPTS rescore parity 0/18,624 mismatches.
+- Separate sustained-expansion endpoint: role expansion 1,398 episodes
+  (confirmation 922 + final 476); 1,368 evaluable; 317 sustained; false
+  alerts 60.8–66.1% across arms; missed sustained 22.7–55.5%; controls show
+  overreaction is not role-specific. Endpoint descriptive; original 25%
+  gate failure and no-advance decision carried forward.
+- Status: accepted; wired into I.4 (`episode_grade` real module, no stub).
 
-### Entry 3 — I.3/I.4 prospective producer, grader and protocol
+### Entry 3 — I.3/I.4 producer, grader, protocol and first pair (accepted 2026-12-30T23:40Z)
 
-(updated when handoff accepted; record freeze time/hash and first-pair status)
+- I.3 accepted: `model/pretip_serving.py` (`5cf3a85d…`),
+  `model/pretip_capture.py` (`9e532370…`), tests
+  `model.test_pretip_capture` (16 tests; 10 unit + 6 integration, 203 s),
+  capture fixture `model/fixtures/prospective-2027/capture/` (8 scenarios/15
+  rows, consumed by I.4 grading fixture), evidence
+  `implementation/prospective-2027/part-1-task-3/`, report
+  `part-1-task-3-pretip-producer-20261230-231000Z.md`.
+- I.4 accepted: `model/prospective_protocol.py`, `model/pretip_grade.py`
+  (`5a38873b…` after grader-only P1–P3 patches), tests
+  `model.test_pretip_grade` (26 tests), grading fixture
+  `model/fixtures/prospective-2027/grading/`, protocol
+  `implementation/prospective-2027/protocol/protocol.json`, evidence
+  `implementation/prospective-2027/part-1-task-4/`, report
+  `part-1-task-4-pretip-grader-and-frozen-h24-protocol-20261230-221500.md`.
+- Freeze: v1 `f045959a…` frozen 21:56:52Z, superseded before any publication
+  by v2 `41e92e5db1c17bbb05c3927880f9fcfb03ddf5005304593e969b6802645110cf`
+  at `2026-12-30T22:06:57Z` (rules `11f4fd7f…`); no capture store/records
+  existed at freeze (`captureStoreAtFreeze.present=false`); first eligible
+  publication `2026-12-30T23:01:03Z`. 20:00Z and 21:00Z origins were held at
+  the grader's direction and not retro-published.
+- First pair: slot `H24@2026-12-30T23:00:00Z`, game `0022600482` (SAC-BKN),
+  48 eligible cases / 96 immutable records — baseline 47 `fallback`
+  (`DISCIPLINE_PARTIALLY_VERIFIED`) + 1 `abstained`
+  (`abstained_no_personal_history`), candidate 48 `issued`; 0 official
+  zeros/late/error/missing. Store hashes: manifest canonical `26d7caff…`,
+  records `5ec4d121…`, universe `0fb1cb67…`, capture-manifest `ede0cc5a…`.
+- First-pair grade: `grade-d0dd6f6d3bf03bd3`, content `9c02dd89…`, label
+  package `lbl-53f1c103da8754a4`; 48/48 pending outcomes, 0 matched pairs,
+  `comparator.valid=null`, `releaseConclusion=pending_no_verified_played_outcomes`,
+  `releaseEligible=false`, `activationAllowed=false`; coverage baseline
+  47/48 = 97.92% usable, candidate 48/48 = 100%; 31 episodes → 13 fired
+  alerts (baseline 8, candidate 5), follow-ups censored. Grader-only
+  post-freeze patches P1–P3 logged (`post-freeze-patch.md`); pre-patch
+  grade `grade-82b3612e7d3f091a` preserved as historical reference.
+- Main DB `ce5e85d2…` unchanged; capture used private snapshot `a5ec3230…`.
+- Status: accepted.
 
-### Entry 4 — Part II challengers II.1–II.8
+### Entry 4 — Part II challengers II.1–II.8 (accepted 2026-12-31T00:00Z)
 
-(updated as each handoff is accepted)
+| Task | Adapter SHA (prefix) | Tests | Evidence | Gate recommendation |
+| --- | --- | --- | --- | --- |
+| II.1 | `challenger_prior.py` `6e24177a…` | 22 OK | `part-2-task-1/` 28 MB; hashes verified (42 entries; inputs match Task 2 source hashes; prior artifacts match) | Do not advance standalone; `recent_workload` stronger; retest combined with origin-known position/static bios |
+| II.2 | `challenger_robust_workload.py` `aa7ba816…` | 18 OK | `part-2-task-2/` 30 MB; 1,258-case store; real I.2 grader wired | Do not advance; trigger too permissive; keep auditable adapter/control |
+| II.3 | `challenger_duration.py` `e044d538…` | 15 OK | `part-2-task-3/` 38 MB; 5,600-record store; isolation audit | Do not advance; duration signal small/late; II.2 composition diagnostic-optional |
+| II.4 | `challenger_dispersion.py` `e9436382…` | 26 OK | `part-2-task-4/` 100 MB; 2 stores; hashes verified (38/38) | Do not advance partially pooled; pooled dispersion-only strongest simpler arm/control |
+| II.5 | `challenger_rotation.py` | 43 OK | `part-2-task-5/` 6.7 MB; fixture 13 MB; constraint hit rates 1.0 | Do not advance; keep as II.6 diagnostic component |
+| II.6 | `challenger_joint_weekly.py` `df0b7a62…` | 31 OK | `part-2-task-6/` 1.9 MB; SHA256SUMS 21/21; II.5 fixture `7373bc82…` integrated | No arm recommended; same-game coupling only non-worsening; locked-choice deferred |
+| II.7 | `challenger_ensemble.py` | 31 OK | `part-2-task-7/` 82 MB; 9,996-record store; fit cutoff 2026-04-17 < 2026-10-14 | Do not advance; adaptive−frozen CI spans 0; calibration regression vs best single |
+| II.8 | `challenger_sequence.py` `30df4643…` | 23 OK | `part-2-task-8/` 39 MB; 3,600-record store; hashes verified (5 entries); inventory | Do not advance; cold-start/thin-history signal; under-covered; recalibrate first |
 
-### Entry 5 — integration verification
+- All diagnostics: 320 aligned draws where applicable, earlier chronological
+  fit/development folds, inspected Task 2 blocks labelled
+  development/diagnostic, records `retrospective_diagnostic`,
+  `activationAllowed=false`; no release/activation; no shared-module edits.
+- Cross-reconciliation: II.5 rotation fixture `7373bc82…` pinned by both
+  II.5 and II.6 (0/539 overlap with Task 2 2026-12 weeks; 68 real player-games
+  = 44 verified_played + 7 verified_dnp + 17 unverified, never zero-filled);
+  II.3 ran II.2 module before its late narrow edit (params/signature unchanged;
+  current SHA `aa7ba816…` pinned; composition diagnostic-optional).
+- Status: accepted; independent reviewer handoffs at
+  `implementation/prospective-2027/coordinator/review-ii1-ii4.md` and
+  `review-ii5-ii8.md`.
 
-(updated with full-suite run, bounded integrated run, cleanup and final commit)
+### Entry 5 — integration verification and documentation (2026-12-31)
+
+- Full package-qualified suite with loopback (114 modules):
+  run 1 `Ran 2523 tests in 3118.175s; FAILED (failures=11, errors=2,
+  skipped=5)`; two failures were new-batch evidence hygiene (duplicate
+  `part-1-task-4/protocol/` copy with dangling sidecars; removed).
+  Run 2 after deletion: `Ran 2523 tests in 3021.669s; FAILED (failures=9,
+  errors=2, skipped=5)` — exactly the 11 pre-existing non-rename failures
+  (2 errors `test_d12_publication_availability`, 6 failures
+  `test_d01b_calibration_serving`, 1 each `test_form_replay`,
+  `test_model_readiness`, `test_revision_store`), zero batch-introduced
+  failures. `model.test_fixture_integrity` 43/43; `fixture_integrity verify`
+  `ok=true`.
+- Focused new-module run after reviewer corrections: 13 modules, 308 tests
+  OK (`prospective_contract`+`prospective_eval` 36, `online_predict_timing`
+  4, `episode_grade` 24, `pretip_grade` 26, 8 challenger modules 218);
+  `pretip_capture` 16 tests separately (included in full-suite runs) →
+  **324 new tests** across 14 modules. The full-suite run 2 predates the
+  final reviewer-correction follow-ups (rotation 43→49, ensemble 31→32,
+  sequence 23→25); those modules were rerun with final counts, and no
+  existing module changed in the follow-ups.
+- Protocol validate, read-only preflight for the next slot
+  (`2026-12-31T22:00:00Z`, 88 expected rows pending capture), grading-fixture
+  dry-run (`fullEligible=8, primaryEligible=7, matchedPairs=1,
+  releaseEligiblePairs=0, invalid_comparator`), capture store validation
+  (96/96 keys), main-DB unchanged (`ce5e85d2…`), frozen Task 2 evidence
+  `git diff --quiet d84d5e8` clean, hash manifest spot checks (II.4 38/38,
+  II.6 SHA256SUMS, II.1 42 entries, II.8 hashes) all passed; see merge
+  report.
+- Independent review: four reviewer handoffs under
+  `implementation/prospective-2027/coordinator/review-*.md`:
+  I.1 pass-with-findings / I.2 pass; I.3 pass / I.4 pass with continuation
+  caveats; II.1–II.4 all pass-with-findings; II.5–II.8 all
+  pass-with-findings (II.8 report/evidence corrections required). No gate,
+  release or selection conclusion changed.
+- Corrections applied during integration:
+  - I.1 erratum revision 2 (`80829daa…`): §3.4/§3.5/§4.3/§5 rows 4–6, 8, 9,
+    15; revision 1 preserved at `6d0ecab`; frozen Task 2 evidence untouched.
+    I.2 handoff link and parenthetical fixed.
+  - I.3/I.4 review D1–D8: contract hashes updated; component-level baseline
+    fallbacks disclosed; slot table/missed-slot note; D1/D2/D5/D6 recorded as
+    protocol v2 requirements in tasks P.1/P.3 and the runbook; I.4
+    `post-freeze-patch.md` and `source-and-artifact-hashes.txt` remain the
+    grader patch record.
+  - II.8 final evidence: report `33a51fae…`, handoff `3c48284c…`, model
+    `c1c61c3e…`, tests `6a6db750…` (25 tests), `hashes.json` `43802bf5…`
+    (16/16 verified), candidate SHA `f890744a…` unchanged, coherence
+    1,200/1,200 rescore-exact, coherent ranges minutes `[0.5, 58.0]`, FPTS
+    `[−2.7, 109.15]`; inventory `8e45b608…`, minutes diagnostic
+    `6efc5190…`, store records `3671addd…`, FPTS scorecard `ba388cf3…`.
+  - II.1 tuning/control tables and paired-CI wording; II.2 FPTS-medMAE
+    contrast CIs, opportunity-MAE prose and usable counts; II.3 teammate
+    hazard referent, `run.log` note and composition arm marked
+    non-reproducible-pending; II.4 persisted zero-dispersion audit, tail
+    calibration tables, played-only framing, raw-parity check; II.5 shared-OT
+    wording, serialized tolerance, oracle-coverage footnote, float64 npz,
+    manifests + checksum records, new OT-period inference disclosure; II.6
+    exact-vs-empirical labels, Brier overclaim, pending-final/eligibility
+    handling, reproducible pair Spearman, counts; II.7 dates/cutoff,
+    coverage diffs, paths, best-component/L1 wording, persisted full-block
+    probe, fixture SHA256SUMS; II.8 coherence-range aggregation fix with
+    regression test + deterministic rerun, PIT deciles, missingness and
+    held-out cold-start disclosures, count/staleness fixes.
+  - Batch-level: dangling duplicate protocol sidecar removed;
+    `fixture_integrity verify` ok.
+- Docs updated: `plan/tasks.md` (completed batch + open continuation items),
+  `plan/next-model-improvements-legacy.md`, `implementation/README.md`,
+  `plan/runbook.md`, `plan/directory.md`, `plan/plan.md`,
+  `plan/model-experiments.md`, `tests/README.md`, this log, and the merge
+  report.
+- Commits: `30e2a02` (Checkpoint 0), `f8a780c` (baseline migration +
+  pre-existing dashboard/serving work), `6d0ecab` (Part I), `c0f5e27`
+  (Part II), final integration commit containing reviewer corrections, docs,
+  reviewer handoffs and the merge report (pushed to `origin/main`).
