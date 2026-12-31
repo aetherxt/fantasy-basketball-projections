@@ -1,0 +1,44 @@
+[predict] 10 cases in 2 block/origin groups; arms=['hmm_current', 'hmm_role_off', 'hmm_dispersion', 'recent_workload', 'pooled_fixed', 'online_update']; workers=2
+[predict] confirmation 2026-01-09T12:00:00+00:00 cases=6 status={'hmm_current': {'usable': 6}, 'hmm_role_off': {'usable': 6}, 'hmm_dispersion': {'usable': 6}, 'recent_workload': {'usable': 6}, 'pooled_fixed': {'usable': 6}, 'online_update': {'usable': 6}} t=7.02s
+[predict] confirmation 2026-01-18T12:00:00+00:00 cases=4 status={'hmm_current': {'unavailable': 2, 'usable': 2}, 'hmm_role_off': {'unavailable': 2, 'usable': 2}, 'hmm_dispersion': {'unavailable': 2, 'usable': 2}, 'recent_workload': {'usable': 4}, 'pooled_fixed': {'usable': 4}, 'online_update': {'usable': 4}} t=7.149s
+{
+  "armPresentCounts": {
+    "hmm_current": 8,
+    "hmm_dispersion": 8,
+    "hmm_role_off": 8,
+    "online_update": 10,
+    "pooled_fixed": 10,
+    "recent_workload": 10
+  },
+  "armStatusCounts": {
+    "hmm_current": {
+      "unavailable": 2,
+      "usable": 8
+    },
+    "hmm_dispersion": {
+      "unavailable": 2,
+      "usable": 8
+    },
+    "hmm_role_off": {
+      "unavailable": 2,
+      "usable": 8
+    },
+    "online_update": {
+      "usable": 10
+    },
+    "pooled_fixed": {
+      "usable": 10
+    },
+    "recent_workload": {
+      "usable": 10
+    }
+  },
+  "caseCount": 10,
+  "elapsedSeconds": 29.758,
+  "failureCount": 0,
+  "groupCount": 2,
+  "output": {
+    "path": "/tmp/i1-batch.ve8Sr7/pre-patch.npz",
+    "sha256": "ca8570e91caad7a14820b24265a43ff774902fc9ef8efbe2b7cd2f0699dad0d0"
+  }
+}

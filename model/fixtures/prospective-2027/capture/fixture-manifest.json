@@ -1,0 +1,176 @@
+{
+  "cases": [
+    {
+      "caseKey": "2027|0022600478|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": "issued",
+        "released_baseline": "issued"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "normal matched pair",
+        "outcomeState": "verified_played"
+      },
+      "playerId": "900001",
+      "scenario": "normal_pair"
+    },
+    {
+      "caseKey": "2027|0022600478|900002|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": "official_status_zero",
+        "released_baseline": "official_status_zero"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "official Out/Doubtful zero for both arms -> verified nonappearance label",
+        "outcomeState": "verified_dnp"
+      },
+      "playerId": "900002",
+      "scenario": "official_zero"
+    },
+    {
+      "caseKey": "2027|0022600478|900003|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": "issued",
+        "released_baseline": "abstained"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "debut: baseline abstains for no personal history, candidate issues from league/rookie donor prior",
+        "outcomeState": "verified_played"
+      },
+      "playerId": "900003",
+      "scenario": "baseline_abstention_candidate_only"
+    },
+    {
+      "caseKey": "2027|0022600478|900004|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": "issued",
+        "released_baseline": "fallback"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "pending final label; baseline result-bearing fallback with declared fallback metadata",
+        "outcomeState": "pending"
+      },
+      "playerId": "900004",
+      "scenario": "fallback_pair_pending_label"
+    },
+    {
+      "caseKey": "2027|0022600478|900005|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": "issued",
+        "released_baseline": "issued"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "missing final label; both arms issued",
+        "outcomeState": "missing"
+      },
+      "playerId": "900005",
+      "scenario": "pair_missing_label"
+    },
+    {
+      "caseKey": "2027|0022600478|900006|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": "issued",
+        "released_baseline": "issued"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "post-tip issuance: lateIssuance=true, excluded from H24 primary by grader",
+        "outcomeState": "verified_played"
+      },
+      "playerId": "900006",
+      "scenario": "late_issuance_pair"
+    },
+    {
+      "caseKey": "2027|0022600478|900007|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": "issued",
+        "released_baseline": "issued"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "origin-known tipoff 20:00Z later revised to 21:30Z; record keeps origin-known tipoff and is excluded from H24 primary as revised identity",
+        "outcomeState": "verified_played",
+        "scheduleIdentity": "revised",
+        "verifiedTipoffUtc": "2026-12-31T21:30:00Z"
+      },
+      "playerId": "900007",
+      "scenario": "revised_tipoff_pair"
+    },
+    {
+      "caseKey": "2027|0022600478|900008|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+      "expectedArmStatus": {
+        "recent_workload": null,
+        "released_baseline": "issued"
+      },
+      "gameId": "0022600478",
+      "labelHint": {
+        "note": "candidate row deliberately omitted -> grader reports missing for candidate, issued for baseline",
+        "outcomeState": "verified_played"
+      },
+      "playerId": "900008",
+      "scenario": "missing_forecast_candidate"
+    }
+  ],
+  "counts": {
+    "append": {
+      "appended": 15,
+      "conflicts": 0,
+      "recordCount": 15,
+      "replayed": 0
+    },
+    "eligibleCaseCount": 8,
+    "recordCount": 15,
+    "statusCounts": {
+      "recent_workload": {
+        "issued": 6,
+        "official_status_zero": 1
+      },
+      "released_baseline": {
+        "abstained": 1,
+        "fallback": 1,
+        "issued": 5,
+        "official_status_zero": 1
+      }
+    },
+    "universeRows": 8
+  },
+  "finalLabelHints": {
+    "note": "fixture-manifest.json case.labelHint gives the intended final-label outcome scenario for grader tests; real final-label packages are built separately by Part I.4 from verified finals.",
+    "package": "grader-owned; NOT included in this fixture"
+  },
+  "fixture": true,
+  "generatedAtUtc": "2026-12-30T19:00:00Z",
+  "generator": "model.pretip_capture.build_capture_fixture",
+  "hashes": {
+    "captureManifestSha256": "918a54961de5ec526b2ada67c93db3e488419b3d3cc222c8b8d491b2ae6d6b66",
+    "manifestSha256": "43f9d077b4272839a09f001b3cdc135ee7029ea9716f4ea676cc9bbc381a9c1b",
+    "protocolSha256": "1245d24195c73db992d04ab473936503d315f23bf0e10348b9dc7fbf5638e7b8",
+    "recordsSha256": "d0d659b8565cc4ffa23eec037183a10f378bca1f0ca4d42278efeb8d0ae941e3",
+    "universeSha256": "dd2bee829ceed7c403528eeca337b4e3975a8e8ff93188ad870cf69dfba9b826"
+  },
+  "note": "Synthetic contract-shaped capture fixture for Part I.4 grader development. All forecast rows have provenance.kind='fixture' and must never be treated as real evidence or release-eligible.",
+  "paths": {
+    "captureManifest": "capture-manifest.json",
+    "forecastRecords": "store/forecast-records.jsonl",
+    "protocol": "protocol.fixture.json",
+    "storeDir": "store",
+    "storeManifest": "store/manifest.json",
+    "universe": "universe.jsonl"
+  },
+  "regenerateCommand": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m model.pretip_capture fixture --output model/fixtures/prospective-2027/capture --overwrite",
+  "scenarioHints": {
+    "baseline_abstention_candidate_only": "player 900003: baseline abstained (abstained_no_personal_history), candidate issued; label verified_played",
+    "fallback_pending": "player 900004: baseline fallback with declared fallback metadata, candidate issued; label pending",
+    "late_issuance": "player 900006: both arms issued with lateIssuance=true and actualIssueUtc after origin-known tipoff; label verified_played; excluded from H24 primary with late-issuance reason",
+    "missing_forecast_candidate": "player 900008: baseline issued, candidate row absent -> grader reports missing for candidate",
+    "missing_label": "player 900005: both arms issued; label missing",
+    "normal_pair": "player 900001: both arms issued, label verified_played",
+    "official_zero": "player 900002: both arms official_status_zero (all-zero draws), label verified_dnp",
+    "revised_tipoff": "player 900007: both arms issued using origin-known tipoff 2026-12-31T20:00:00Z; label hint says verified tipoff revised to 21:30Z and scheduleIdentity='revised'; excluded from H24 primary as revised game identity"
+  },
+  "schemaVersion": "prospective-2027-capture-fixture-1"
+}

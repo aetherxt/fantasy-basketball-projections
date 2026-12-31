@@ -1,0 +1,112 @@
+{
+  "armPresentCounts": {
+    "hmm_current": 8,
+    "hmm_dispersion": 8,
+    "hmm_role_off": 8,
+    "online_update": 10,
+    "pooled_fixed": 10,
+    "recent_workload": 10
+  },
+  "armStatusCounts": {
+    "hmm_current": {
+      "unavailable": 2,
+      "usable": 8
+    },
+    "hmm_dispersion": {
+      "unavailable": 2,
+      "usable": 8
+    },
+    "hmm_role_off": {
+      "unavailable": 2,
+      "usable": 8
+    },
+    "online_update": {
+      "usable": 10
+    },
+    "pooled_fixed": {
+      "usable": 10
+    },
+    "recent_workload": {
+      "usable": 10
+    }
+  },
+  "arms": [
+    "hmm_current",
+    "hmm_role_off",
+    "hmm_dispersion",
+    "recent_workload",
+    "pooled_fixed",
+    "online_update"
+  ],
+  "blocks": [
+    "confirmation"
+  ],
+  "caseCount": 10,
+  "caseSeedRule": "prepared case seed (ml_features.case_seed) shared by every arm",
+  "cases": "/tmp/i1-batch.ve8Sr7/sample-cases.jsonl.gz",
+  "casesSha256": "8920c8f8fa4d73f64e9aea0583f0b48b1e889aca432b1a984b889807a407590a",
+  "database": {
+    "path": "data/eval/20261229/dec16-29/working/coverage.sqlite3",
+    "sha256": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d"
+  },
+  "drawCount": 320,
+  "elapsedSeconds": 28.763,
+  "failureCount": 0,
+  "failures": [],
+  "generatedAtUtc": "2026-12-30T17:53:58.480150+00:00",
+  "groupCount": 2,
+  "labels": {
+    "activationAllowed": false,
+    "authoritative": false,
+    "retrospective": true,
+    "testOutcomesUsedForPrediction": false
+  },
+  "output": {
+    "path": "/tmp/i1-batch.ve8Sr7/patched.npz",
+    "sha256": "ca8570e91caad7a14820b24265a43ff774902fc9ef8efbe2b7cd2f0699dad0d0"
+  },
+  "priorPools": {
+    "confirmation": "af39309d9020bd36fb04c32f8be51673b4958a069b235ec1a1664af43c161172"
+  },
+  "runtimeBenchmark": {
+    "arms": {
+      "hmm_current": {
+        "caseCount": 10,
+        "millisecondsPerCase": 30.6211,
+        "totalSeconds": 0.306
+      },
+      "hmm_dispersion": {
+        "caseCount": 10,
+        "millisecondsPerCase": 9.1898,
+        "totalSeconds": 0.092
+      },
+      "hmm_role_off": {
+        "caseCount": 10,
+        "millisecondsPerCase": 27.8428,
+        "totalSeconds": 0.278
+      },
+      "online_update": {
+        "caseCount": 10,
+        "millisecondsPerCase": 34.0785,
+        "totalSeconds": 0.341
+      },
+      "pooled_fixed": {
+        "caseCount": 10,
+        "millisecondsPerCase": 34.9991,
+        "totalSeconds": 0.35
+      },
+      "recent_workload": {
+        "caseCount": 10,
+        "millisecondsPerCase": 35.0242,
+        "totalSeconds": 0.35
+      }
+    },
+    "caseLoopSeconds": 1.761,
+    "evidenceAndModelAttachSeconds": 11.856,
+    "groupCount": 2,
+    "note": "Per-case arm timings exclude origin evidence/model attach; parallel wall time is in elapsedSeconds."
+  },
+  "schemaVersion": "online-role-predictions-1",
+  "tuning": "implementation/evaluation-run-20261230/online-role-updates/tuning.json",
+  "tuningSha256": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+}

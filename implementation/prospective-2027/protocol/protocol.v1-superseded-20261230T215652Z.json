@@ -1,0 +1,528 @@
+{
+  "arms": {
+    "candidate": "recent_workload",
+    "control": "released_baseline",
+    "definitions": {
+      "recent_workload": {
+        "artifact": "pinned Task 2 recent-workload artifact",
+        "calibrationClassificationsAllowed": [
+          "verified_production_reference",
+          "historically_reconstructable_reference"
+        ],
+        "fitArtifactNote": "prior-pool fit cutoff strictly before the first origin; uncalibrated pinned artifact",
+        "label": "Pinned Task 2 recent-workload reference parameters, prior, simulator and fallback",
+        "modelVersion": "recent-workload-ref-1",
+        "requiresCalibrationProvenance": true,
+        "role": "candidate",
+        "uncalibratedAllowed": true
+      },
+      "released_baseline": {
+        "artifact": "released production comparator (ordinary serving path)",
+        "calibrationClassificationsAllowed": [
+          "verified_production_reference",
+          "historically_reconstructable_reference"
+        ],
+        "fitArtifactNote": "effective fit cutoff must be strictly before the first origin; calibration provenance classification must be production-equivalent",
+        "label": "Released baseline quarter-role-closing-6 through the ordinary settings and calibration path",
+        "modelVersion": "quarter-role-closing-6",
+        "requiresCalibrationProvenance": true,
+        "role": "control"
+      }
+    },
+    "primary": [
+      "released_baseline",
+      "recent_workload"
+    ],
+    "releaseEligibility": {
+      "baselineCalibrationClassificationsAllowed": [
+        "verified_production_reference",
+        "historically_reconstructable_reference"
+      ],
+      "candidateUncalibratedAllowed": true,
+      "diagnostic": false,
+      "fallbackEligible": true,
+      "fixtureOrDiagnosticNeverQualifies": true,
+      "nonProtocolArms": "any arm other than the primary arms is reported as diagnostic/extra only and never enters the primary contrast or a release decision",
+      "provenanceKind": "serving",
+      "requiresCalibrationProvenance": true
+    }
+  },
+  "artifacts": {
+    "contractHashes": {
+      "model/episode_grade.py": "fe2bab9b8fe31aaa0ce9003bd78530aee46b74f0cb835248c139950c10b7cd89",
+      "model/grading_evidence.py": "5a8193f7c088ff730649d9a14fb87feb36ec982ec6e6bec470edf29ae518ce20",
+      "model/prospective_contract.py": "9e6c1046d33c12516c87c7a209125c91245df939abee0083b9b2fe5e4dbd2ab0",
+      "model/prospective_eval.py": "dd835ed3f4ad7dd59bd1e4d9ff56f13d7cbf8e6a2fe6b6e04bc53146bf84cf97",
+      "model/result_evidence.py": "875773e3d65b7f80f93fcb908dc22e389530f3067008e9a5add1dbe25fdb604f",
+      "model/scoring_line.py": "7e4c6c13be475db5ace041489759d851302580f8f335e2e4af19e610b6e642de"
+    },
+    "fixtureHashes": {
+      "model/fixtures/prospective-2027/grading/capture-manifest.json": "9140302879f23fe9b19d926a5f46343f1b6c3453f7d9bee07bf31441376c44d3",
+      "model/fixtures/prospective-2027/grading/cohorts.json": "1b70344543268cb013c7f3db59039ade2916097598e2f06beaa4849b2d5566a1",
+      "model/fixtures/prospective-2027/grading/episodes.json": "b573478aa29d066b175dced05c8178c6208577a5a6de2c2a402f3440f7ec8575",
+      "model/fixtures/prospective-2027/grading/expected.json": "3e50aa312038779de400896879993c969e81d89c6e79d58910b7cccf41614a0b",
+      "model/fixtures/prospective-2027/grading/final-labels/final-labels.jsonl": "53ed4430eb68d7fba3c22dd4b32dae6d49100ac1c884f4a68627ea5667a22b0a",
+      "model/fixtures/prospective-2027/grading/final-labels/final-manifest.json": "efb377e54a00695393b1ea8f37f4476b1f53a6b1dab965a094da25b65ffcf2b0",
+      "model/fixtures/prospective-2027/grading/store/forecast-records.jsonl": "d0d659b8565cc4ffa23eec037183a10f378bca1f0ca4d42278efeb8d0ae941e3",
+      "model/fixtures/prospective-2027/grading/store/manifest.json": "8f3ea9be09d0e6335a1b25d40f70b1fbff44f38cd62149e2f8b4130db8367fbe",
+      "model/fixtures/prospective-2027/grading/universe.jsonl": "dd2bee829ceed7c403528eeca337b4e3975a8e8ff93188ad870cf69dfba9b826"
+    },
+    "protocol": {
+      "id": "prospective-workload-2027",
+      "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+      "part": "I.4",
+      "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+      "sourceFile": "implementation/prospective-2027/protocol/protocol.json",
+      "version": 1
+    },
+    "sourceHashes": {
+      "model/pretip_grade.py": "33538548177a83fd19a4c6677bbaf9fa39ac0eca84eff06f989c01b0dfea1e29",
+      "model/prospective_protocol.py": "74b101ef6141f4c438b8e8a6375558f58480bf06e76a2b2dc3e380797a1058b3",
+      "tests/test_pretip_grade.py": "6199e684cbb355d8f7fc2de1d424d60fe54bafc55d7b97f15c262ce8bdab369b"
+    }
+  },
+  "eligibility": {
+    "accuracyBasis": "verified_played outcomes only; verified DNP is excluded from conditional-on-playing accuracy and never zero-filled; pending/missing/unverified outcomes are reported in coverage and excluded from accuracy",
+    "caseWeight": "1.0 per distinct verified played outcome (H24 selects one origin per playerGameKey; repeated origins are never treated as independent outcomes)",
+    "firstEligibleSlotUtc": "2026-12-30T20:00:00Z",
+    "focalMinima": {
+      "debut": {
+        "claimLevel": "descriptive",
+        "distinctVerifiedPlayedOutcomes": 20,
+        "isoWeeks": 2,
+        "note": "verified true-rookie debuts; single-season prospective study retains the original 20-outcome floor but is descriptive only (the original 2-rookie-season requirement cannot be met in a single season)"
+      },
+      "firstAppearances": {
+        "claimLevel": "descriptive",
+        "distinctVerifiedPlayedOutcomes": 20,
+        "isoWeeks": 2,
+        "note": "verified true-rookie career appearances 2-5; descriptive only"
+      },
+      "injuryReturn": {
+        "claimLevel": "inferential",
+        "distinctVerifiedPlayedOutcomes": 50,
+        "isoWeeks": 4
+      },
+      "sustainedContraction": {
+        "claimLevel": "inferential",
+        "distinctVerifiedPlayedOutcomes": 50,
+        "isoWeeks": 4
+      },
+      "sustainedExpansion": {
+        "claimLevel": "inferential",
+        "distinctVerifiedPlayedOutcomes": 50,
+        "isoWeeks": 4
+      }
+    },
+    "fullEligibleCohort": "one row per distinct canonical playerGameKey H24 outcome in the origin-known universe (regular season, first eligible slot .. stopDate), independent of whether an arm forecasts",
+    "headlineMinimum": {
+      "distinctVerifiedPlayedOutcomes": 500,
+      "isoWeeks": 8
+    },
+    "pairMinimum": "a matched pair requires a verified_played outcome and structurally eligible H24 results for both primary arms; official zeros are policy results and are reported separately (matched performance includes issued and fallback usable forecasts; official-zero and diagnostic pairs are excluded from primary matched performance and reported separately)",
+    "primaryEligibleCohort": "full eligible cohort minus cases excluded for revised game identity or unverified tipoff",
+    "regularSeasonOnly": true,
+    "season": "2027",
+    "seasonType": "regular",
+    "smallCohortsDescriptive": true,
+    "stopDate": "2027-04-11",
+    "subgroupMinimum": {
+      "distinctVerifiedPlayedOutcomes": 50,
+      "isoWeeks": 4,
+      "smallCohortsDescriptive": true
+    }
+  },
+  "episodeRule": {
+    "decisionRule": {
+      "carriedForwardOriginalDecision": "original role-expansion false-breakout gate (<=25%) failed for all arms (60.9-67.0%); no candidate earned a prospective test; serving unchanged",
+      "descriptiveOnly": true,
+      "suggestedConsistencyGateIfReviewerRequires": {
+        "falseAlertRateAmongEvaluableAlertsMax": 0.25,
+        "minEvaluableAlerts": 50,
+        "minSustainedEvaluableEpisodes": 50,
+        "missedRateAmongSustained": "not worse than baseline (no absolute threshold justified by earlier data)"
+      }
+    },
+    "h24Mapping": {
+      "forecasts": "arm -> caseKey -> {usable, minutesMedian, meanOpportunity}; usable = eligible release-eligible result-bearing forecast (issued/fallback), not diagnostic/abstained/error/official_zero",
+      "outcomes": "final labels; authoritative_played for verified_played, verified_dnp for verified_dnp, pending/missing passed through",
+      "targets": "H24 primary cases; isH24=true; origin = case.scheduledOriginUtc (common input origin); targetDate > triggerDate; origin >= triggerKnownAt",
+      "triggerKnownAt": "verified final knownFrom of the trigger game (DB final coverage / appearance evidence known before the origin slot)"
+    },
+    "module": "model.episode_grade",
+    "policy": {
+      "followup_requires_authoritative": false,
+      "followup_season_scope": "any",
+      "followup_window": 5,
+      "fpts_sustain_min_delta": null,
+      "horizon_mode": "first_targets",
+      "max_targets": 5,
+      "min_followup_observed": 3,
+      "minutes_early_movement": 2.0,
+      "minutes_forecast_trigger": 3.0,
+      "minutes_realized_cutoff": 4.0,
+      "opportunity_early_movement": 2.0,
+      "opportunity_forecast_trigger": 2.0,
+      "opportunity_realized_cutoff": 2.0,
+      "primary_lead_offset_days": 1,
+      "require_trigger_verified": true,
+      "sustained_minutes_delta": 4.0,
+      "sustained_opportunity_delta": 2.0,
+      "sustained_opportunity_multiplier": 1.15,
+      "trigger_known_rule": "timestamp"
+    },
+    "role": "secondary and descriptive-only; never qualifies an arm for release by itself; carried forward original decision as issued",
+    "schemaVersion": "role-episode-grade-1",
+    "threats": "sample minima are likely binding; endpoint cannot by itself qualify or disqualify a candidate"
+  },
+  "firstEligibleSlotUtc": "2026-12-30T20:00:00Z",
+  "freeze": {
+    "captureStoreAtFreeze": {
+      "earliestH24IssueUtc": null,
+      "h24RecordCount": 0,
+      "present": false,
+      "storeDir": "data/eval/prospective-2027/capture/store"
+    },
+    "dryRun": {
+      "captureStoreAtFreeze": {
+        "earliestH24IssueUtc": null,
+        "h24RecordCount": 0,
+        "present": false,
+        "storeDir": "data/eval/prospective-2027/capture/store"
+      },
+      "command": "model.pretip_grade grade --fixture model/fixtures/prospective-2027/grading --protocol implementation/prospective-2027/protocol/protocol.draft.json --allow-draft --out-root <dry-run-grading-root>",
+      "fixtureDirectory": "model/fixtures/prospective-2027/grading",
+      "fixtureLabelsSha256": "53ed4430eb68d7fba3c22dd4b32dae6d49100ac1c884f4a68627ea5667a22b0a",
+      "fixtureManifestSha256": "43f9d077b4272839a09f001b3cdc135ee7029ea9716f4ea676cc9bbc381a9c1b",
+      "fixtureStoreSha256": "d0d659b8565cc4ffa23eec037183a10f378bca1f0ca4d42278efeb8d0ae941e3",
+      "gradeKey": "grade-a3c8aefbf67eb588",
+      "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+      "runAtUtc": "2026-12-30T21:56:25Z",
+      "scorecardSha256": "129e21b978325030f32a48eb5d381e485054bcf5b0127d7d4ca3beff437f7219",
+      "testResult": "model.test_pretip_grade: Ran 25 tests in 0.313s - OK",
+      "testsCommand": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_pretip_grade"
+    },
+    "dryRunUtc": "2026-12-30T21:56:25Z",
+    "firstEligiblePublicationUtc": null,
+    "firstEligibleSlotUtc": "2026-12-30T20:00:00Z",
+    "frozenAtUtc": "2026-12-30T21:56:52Z"
+  },
+  "gates": {
+    "activationAllowed": false,
+    "batchEvidenceStatus": "prospective_collection",
+    "candidateReleaseGates": [
+      {
+        "id": "headlineSampleMinimum",
+        "rule": "at least 500 distinct verified played outcomes over at least 8 ISO weeks in the primary eligible cohort"
+      },
+      {
+        "id": "fptsCrpsImprovement",
+        "rule": "mean FPTS CRPS relative improvement >= 1.0% AND paired 95% week-block bootstrap upper bound of the CRPS difference (candidate minus baseline) < 0"
+      },
+      {
+        "id": "meanBrierTolerance",
+        "rule": "mean strict-threshold Brier deterioration <= +0.001 absolute"
+      },
+      {
+        "id": "minutesMedianMaeTolerance",
+        "rule": "minutes median MAE relative deterioration <= 0.5%"
+      },
+      {
+        "id": "intervalCoverageTolerance",
+        "rule": "50% and 80% coverage error versus nominal no more than 2 percentage points worse than baseline for both FPTS and minutes (widths reported)"
+      },
+      {
+        "id": "usableCoverage",
+        "rule": "usable-forecast coverage >= 90% of the primary eligible cohort overall and at least baseline's in each focal cohort with an adequate sample"
+      },
+      {
+        "id": "episodeEndpoint",
+        "rule": "episode endpoint is secondary and descriptive-only; no episode-based activation threshold is justified by the retained Task 2 evidence (original 25% false-breakout gate failed for all arms); carried forward as issued"
+      },
+      {
+        "id": "validComparatorAndProvenance",
+        "rule": "baseline comparator production-equivalent and valid; both arms serving, non-diagnostic, matching scoring revision and draw representation; no diagnostic arm may qualify an arm for release"
+      }
+    ],
+    "descriptiveOnly": [
+      "all strata below their predeclared minima",
+      "episode endpoint metrics (secondary/descriptive)",
+      "origin counts, coverage composition, secondary lead windows"
+    ],
+    "diagnosticComparatorRule": "A diagnostic comparator cannot qualify an arm for release. The primary contrast is valid for a release recommendation only when the baseline comparator's provenance is serving, non-diagnostic and production-equivalent, and the candidate is serving, non-diagnostic. Fixture or retrospective_diagnostic provenance is reported as a dry-run/diagnostic result and never qualifies release.",
+    "inconclusiveRule": "Below the headline sample minimum or with an invalid comparator the result is pending/inconclusive: no candidate release conclusion is recorded and the serving model is unchanged.",
+    "releaseDecisionOwner": "reviewer; activation is separate and never implied by this protocol or grader"
+  },
+  "h24": {
+    "actualPublication": "record.actualIssueUtc; |actualIssueUtc - scheduledOriginUtc| <= 30 min and actualIssueUtc <= final tipoff; lateIssuance flag or publication after tipoff is excluded_late_issuance",
+    "commonInputOrigin": "case.scheduledOriginUtc / originSlot shared by both arms; |scheduledOriginUtc - (originKnownTipoff - 24 h)| <= 30 min and slotName == 'H24'",
+    "commonOriginToleranceMinutes": 30.0,
+    "definition": "H24 scheduled origin = origin-known tipoff - 24 h; the origin-known tipoff is the verified/scheduled tipoff from the resolved schedule revision recorded on the forecast at capture",
+    "excludeRevisedGameIdentity": true,
+    "excludeUnverifiedTipoff": true,
+    "exclusionReasons": {
+      "excluded_after_stop_date": "targetDate after stopDate",
+      "excluded_late_issuance": "actual publication after the origin-known or final tipoff, or lateIssuance=true",
+      "excluded_non_h24_slot": "slotName other than H24 or common origin more than 30 min from origin-known tipoff - 24 h",
+      "excluded_non_primary_arm": "arm is not a primary protocol arm (diagnostic/extra only)",
+      "excluded_non_regular_season": "not an NBA regular-season game id",
+      "excluded_outside_study_start": "target game's H24 origin slot predates the first eligible slot",
+      "excluded_publication_outside_window": "actual publication more than 30 min from the H24 slot",
+      "excluded_revised_game_identity": "schedule identity revised (rescheduled/postponed/replaced) or final verified tipoff differs from the origin-known tipoff by more than 30 min",
+      "excluded_scoring_revision_mismatch": "record scoring revision differs from the frozen scoring revision",
+      "excluded_secondary_lead_window": "H3/H48 or other secondary lead window kept outside H24 primary aggregates",
+      "excluded_unknown_game": "game/tipoff not in the origin-known schedule",
+      "excluded_unverified_tipoff": "origin-known or final tipoff missing/unverified for a resolved final"
+    },
+    "latestCommonEligibleOrigin": "Within one playerGameKey: candidate origins are H24 origin slots in the slot window at which every primary arm has a structurally eligible record (result-bearing or explicit abstention/error, not missing and not structurally excluded). Select the latest scheduledOriginUtc; within it each arm's primary record is its latest eligible revision (max actualIssueUtc, then forecastRevision, then contentSha256). If no common origin exists, the selected origin is the latest origin at which any primary arm has a structurally eligible record and absent arms are reported missing.",
+    "publicationToleranceMinutes": 30.0,
+    "requireCommonInputOriginInSlot": true,
+    "requirePublicationBeforeFinalTipoff": true,
+    "requirePublicationBeforeOriginKnownTipoff": true,
+    "requirePublicationWithinTolerance": true,
+    "secondaryLeadWindows": {
+      "H3": 3.0,
+      "H48": 48.0
+    },
+    "secondaryWindowsOutsidePrimary": "H3 and H48 (and any slotName other than H24) are captured/reported only in separate secondary summaries; they never enter H24 primary coverage, matched performance, contrasts or gates",
+    "slotName": "H24",
+    "slotOffsetHours": 24.0,
+    "tipoffChangeToleranceMinutes": 30.0
+  },
+  "labels": {
+    "coverageCategories": [
+      "issued",
+      "fallback",
+      "official_zero",
+      "diagnostic",
+      "abstained",
+      "error",
+      "missing"
+    ],
+    "evidenceSource": "DB verified finals/scoring resolvers: model.final_resolution.resolve_grading_evidence_at with result_evidence/grading_evidence classification; schedule revisions and verified tipoff from final coverage and the schedule payload",
+    "finalLabelPackage": "separate from the forecast store; built under data/eval/prospective-2027/grading/",
+    "idempotentGrading": "grade manifests are revision-keyed (label revision set + label content hash) and content hashed; repeating the same grade for the same label revision returns the stored manifest unchanged; a corrected final produces a new revision-keyed grade while original forecasts and earlier grade manifests are preserved",
+    "identity": "labels keyed by canonical playerGameKey; join to H24 cases after schedule-change resolution",
+    "outcomeStates": [
+      "verified_played",
+      "verified_dnp",
+      "pending",
+      "missing",
+      "unverified"
+    ],
+    "packageVersion": "prospective-2027-final-package-1",
+    "releaseEligibleProvenance": {
+      "diagnostic": false,
+      "fallbackAllowed": true,
+      "fixtureOrDiagnosticNeverQualifies": true,
+      "provenanceKind": "serving"
+    },
+    "revisionSemantics": "one canonical label per playerGameKey per package snapshot; corrected final = new label revision (new package, new revisionId); original forecasts are retained unchanged",
+    "scheduleChangeResolution": "resolve schedule changes before choosing eligible revisions: revised game identity (rescheduled/postponed/tipoff changed beyond 30 min) is excluded from the primary score with reason excluded_revised_game_identity; unverified tipoff is excluded with excluded_unverified_tipoff"
+  },
+  "metrics": {
+    "crps": "E|X - y| - 0.5 * E|X - X'| (sorted-draw identity)",
+    "effectMargins": {
+      "coverage": {
+        "intervals": [
+          0.5,
+          0.8
+        ],
+        "maxAbsoluteErrorWorseThanBaselinePp": 2.0,
+        "rule": "|coverage_arm - nominal| <= |coverage_baseline - nominal| + 0.02 for both FPTS and minutes at both 50% and 80% intervals; widths reported"
+      },
+      "fptsCrps": {
+        "direction": "candidate minus baseline; negative is better",
+        "interval": "95% week-block bootstrap (2,000 replicates, seed 20261220)",
+        "minRelativeImprovement": 0.01,
+        "pairedUpperBoundBelowZero": true,
+        "relativeImprovementFormula": "(crps_baseline - crps_candidate) / crps_baseline"
+      },
+      "meanBrier": {
+        "direction": "candidate minus baseline; positive is worse",
+        "maxAbsoluteDeterioration": 0.001,
+        "strictRule": "FPTS > threshold",
+        "thresholds": [
+          10.6,
+          16.5,
+          19.95,
+          22.35
+        ]
+      },
+      "minutesMedianMae": {
+        "maxRelativeDeterioration": 0.005,
+        "relativeDeteriorationFormula": "(mae_candidate - mae_baseline) / mae_baseline"
+      },
+      "usableCoverage": {
+        "focalCohortRule": "candidate usable coverage (issued + fallback) >= baseline usable coverage (issued + fallback) in each focal cohort whose predeclared minimum is met; otherwise descriptive/inconclusive",
+        "overallBasis": "primary eligible cohort (full eligible H24 cohort minus revised-identity / unverified-tipoff exclusions)",
+        "overallMinimum": 0.9,
+        "overallRule": "eligible covered rate = (issued + fallback + official_zero) / primary eligible cohort >= 0.90; official zeros are policy-covered, while diagnostic, abstained, error, missing and excluded are not covered",
+        "usableDefinition": "structurally H24-eligible, release-eligible (serving provenance, non-diagnostic) forecasts with status issued or fallback"
+      }
+    },
+    "intervalCoverage": "central 50% (q25..q75) and 80% (q10..q90) empirical coverage; widths reported",
+    "meanBrier": "mean over the four frozen thresholds of (P(FPTS > t) - 1[actual > t])^2",
+    "medianMae": "|median(draws) - actual|",
+    "originCounts": "report per-origin eligibility, selected origin, superseded origins/revisions and exclusion reasons",
+    "pairedUncertainty": {
+      "block": "ISO week of targetDate",
+      "interval": "95% percentile interval",
+      "method": "week-block bootstrap",
+      "playerClusterSensitivity": {
+        "enabled": true,
+        "method": "player-cluster bootstrap over distinct player ids",
+        "replicates": 2000,
+        "reported": "sensitivity check only; not a gate",
+        "seed": 20261220
+      },
+      "point": "case-weighted mean paired difference (candidate minus baseline; negative is better)",
+      "replicates": 2000,
+      "seed": 20261220
+    },
+    "primary": "fptsCrps",
+    "reportedMetrics": [
+      "fptsCrps",
+      "fptsMedianMae",
+      "fptsCoverage50",
+      "fptsCoverage80",
+      "fptsWidth50",
+      "fptsWidth80",
+      "meanBrier",
+      "minutesMedianMae",
+      "minutesCoverage50",
+      "minutesCoverage80",
+      "minutesWidth50",
+      "minutesWidth80"
+    ],
+    "strictThresholdRule": "FPTS > threshold",
+    "thresholds": [
+      10.6,
+      16.5,
+      19.95,
+      22.35
+    ]
+  },
+  "protocol": {
+    "frozenAtUtc": "2026-12-30T21:56:52Z",
+    "id": "prospective-workload-2027",
+    "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+    "part": "I.4",
+    "status": "frozen",
+    "version": 1
+  },
+  "representation": {
+    "alignedAcrossArms": true,
+    "caseSeedPolicy": "deterministic per canonical case; identical aligned draw ids across arms",
+    "drawCount": 320,
+    "drawIds": "0..319",
+    "fields": [
+      "minutes",
+      "fpts"
+    ],
+    "pairedSeeds": true,
+    "version": "aligned-draws-1"
+  },
+  "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+  "schemaVersion": "prospective-protocol-1",
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "season": "2027",
+  "seasonType": "regular",
+  "seasonTypeRule": "NBA regular-season games: 10-digit game id starting '002'",
+  "seed": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "caseSeedPolicy": "deterministic per canonical case; identical aligned draw ids across arms"
+  },
+  "stopDate": "2027-04-11",
+  "stopDateRule": "include targetDate <= stopDate; 2027-04-11 is the last NBA regular-season game date in schedule revision sched-2026-310cc487147829e0",
+  "strata": {
+    "definitions": {
+      "controls": {
+        "descriptive": true,
+        "focal": false,
+        "hotShootingTrigger": "most recent origin-known played game hot shooting (model.online_cohorts.hot_shooting_trigger)",
+        "oneGameSpike": "most recent origin-known played game isolated minutes spike (model.online_cohorts.one_game_spike)",
+        "overtimeTrigger": "most recent origin-known played game went to overtime (model.online_cohorts.overtime_trigger)",
+        "teammateAbsenceOpening": "teammate-absence opening control (model.online_cohorts.teammate_absence_opening when available)"
+      },
+      "debut": {
+        "definition": "verified career debut: zero prior verified played NBA appearances known before the origin slot AND bio firstSeasonYear == 2026-27 season year (trueRookie)",
+        "focal": true,
+        "originKnown": true
+      },
+      "debutOrNoPriorPlayed": {
+        "definition": "audit cohort: zero prior verified played appearances known before origin regardless of bio availability",
+        "focal": false,
+        "originKnown": true
+      },
+      "firstAppearances": {
+        "definition": "verified true-rookie career appearances 2-5: bio trueRookie and 1..4 prior verified played appearances known before the origin slot",
+        "focal": true,
+        "originKnown": true
+      },
+      "injuryReturn": {
+        "definition": "verified return from absence: >= 3 prior verified played appearances known before origin, the player's immediately preceding team game before the target was a verified DNP, and the target outcome is verified played (first game back)",
+        "focal": true,
+        "originKnown": true
+      },
+      "roleContraction": {
+        "definition": "origin-known role trigger with contraction direction (same source/rule as roleExpansion)",
+        "focal": false,
+        "originKnown": true
+      },
+      "roleExpansion": {
+        "definition": "origin-known role trigger with expansion direction: latest role trigger from model.online_cohorts role_event_summary on origin-known verified played rows with roleChange and direction expansion (roleForecastIndex 1..5, >= 8 prior played rows)",
+        "focal": false,
+        "originKnown": true
+      },
+      "stableRole": {
+        "definition": "no role trigger / roleChange in origin-known history",
+        "focal": false,
+        "originKnown": true
+      },
+      "sustainedContraction": {
+        "definition": "eligible H24 target cases of role-contraction episodes whose I.2 follow-up label is sustained",
+        "focal": true,
+        "originKnown": true
+      },
+      "sustainedExpansion": {
+        "definition": "eligible H24 target cases of role-expansion episodes whose I.2 follow-up label is sustained (primary sustained = minutes and opportunity persistence, follow-up >= 3 observed appearances)",
+        "focal": true,
+        "originKnown": true
+      }
+    },
+    "focalCohorts": [
+      "debut",
+      "firstAppearances",
+      "injuryReturn",
+      "sustainedExpansion",
+      "sustainedContraction"
+    ],
+    "reporting": "report matched performance and coverage by stratum with distinct verified played outcome and ISO week counts; strata below their predeclared minima are descriptive only, never a release gate"
+  }
+}

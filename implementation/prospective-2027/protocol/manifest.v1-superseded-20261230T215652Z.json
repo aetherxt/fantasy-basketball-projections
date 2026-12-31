@@ -1,0 +1,80 @@
+{
+  "artifacts": {
+    "contractHashes": {
+      "model/episode_grade.py": "fe2bab9b8fe31aaa0ce9003bd78530aee46b74f0cb835248c139950c10b7cd89",
+      "model/grading_evidence.py": "5a8193f7c088ff730649d9a14fb87feb36ec982ec6e6bec470edf29ae518ce20",
+      "model/prospective_contract.py": "9e6c1046d33c12516c87c7a209125c91245df939abee0083b9b2fe5e4dbd2ab0",
+      "model/prospective_eval.py": "dd835ed3f4ad7dd59bd1e4d9ff56f13d7cbf8e6a2fe6b6e04bc53146bf84cf97",
+      "model/result_evidence.py": "875773e3d65b7f80f93fcb908dc22e389530f3067008e9a5add1dbe25fdb604f",
+      "model/scoring_line.py": "7e4c6c13be475db5ace041489759d851302580f8f335e2e4af19e610b6e642de"
+    },
+    "fixtureHashes": {
+      "model/fixtures/prospective-2027/grading/capture-manifest.json": "9140302879f23fe9b19d926a5f46343f1b6c3453f7d9bee07bf31441376c44d3",
+      "model/fixtures/prospective-2027/grading/cohorts.json": "1b70344543268cb013c7f3db59039ade2916097598e2f06beaa4849b2d5566a1",
+      "model/fixtures/prospective-2027/grading/episodes.json": "b573478aa29d066b175dced05c8178c6208577a5a6de2c2a402f3440f7ec8575",
+      "model/fixtures/prospective-2027/grading/expected.json": "3e50aa312038779de400896879993c969e81d89c6e79d58910b7cccf41614a0b",
+      "model/fixtures/prospective-2027/grading/final-labels/final-labels.jsonl": "53ed4430eb68d7fba3c22dd4b32dae6d49100ac1c884f4a68627ea5667a22b0a",
+      "model/fixtures/prospective-2027/grading/final-labels/final-manifest.json": "efb377e54a00695393b1ea8f37f4476b1f53a6b1dab965a094da25b65ffcf2b0",
+      "model/fixtures/prospective-2027/grading/store/forecast-records.jsonl": "d0d659b8565cc4ffa23eec037183a10f378bca1f0ca4d42278efeb8d0ae941e3",
+      "model/fixtures/prospective-2027/grading/store/manifest.json": "8f3ea9be09d0e6335a1b25d40f70b1fbff44f38cd62149e2f8b4130db8367fbe",
+      "model/fixtures/prospective-2027/grading/universe.jsonl": "dd2bee829ceed7c403528eeca337b4e3975a8e8ff93188ad870cf69dfba9b826"
+    },
+    "protocol": {
+      "id": "prospective-workload-2027",
+      "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+      "part": "I.4",
+      "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+      "sourceFile": "implementation/prospective-2027/protocol/protocol.json",
+      "version": 1
+    },
+    "sourceHashes": {
+      "model/pretip_grade.py": "33538548177a83fd19a4c6677bbaf9fa39ac0eca84eff06f989c01b0dfea1e29",
+      "model/prospective_protocol.py": "74b101ef6141f4c438b8e8a6375558f58480bf06e76a2b2dc3e380797a1058b3",
+      "tests/test_pretip_grade.py": "6199e684cbb355d8f7fc2de1d424d60fe54bafc55d7b97f15c262ce8bdab369b"
+    }
+  },
+  "freeze": {
+    "captureStoreAtFreeze": {
+      "earliestH24IssueUtc": null,
+      "h24RecordCount": 0,
+      "present": false,
+      "storeDir": "data/eval/prospective-2027/capture/store"
+    },
+    "dryRun": {
+      "captureStoreAtFreeze": {
+        "earliestH24IssueUtc": null,
+        "h24RecordCount": 0,
+        "present": false,
+        "storeDir": "data/eval/prospective-2027/capture/store"
+      },
+      "command": "model.pretip_grade grade --fixture model/fixtures/prospective-2027/grading --protocol implementation/prospective-2027/protocol/protocol.draft.json --allow-draft --out-root <dry-run-grading-root>",
+      "fixtureDirectory": "model/fixtures/prospective-2027/grading",
+      "fixtureLabelsSha256": "53ed4430eb68d7fba3c22dd4b32dae6d49100ac1c884f4a68627ea5667a22b0a",
+      "fixtureManifestSha256": "43f9d077b4272839a09f001b3cdc135ee7029ea9716f4ea676cc9bbc381a9c1b",
+      "fixtureStoreSha256": "d0d659b8565cc4ffa23eec037183a10f378bca1f0ca4d42278efeb8d0ae941e3",
+      "gradeKey": "grade-a3c8aefbf67eb588",
+      "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+      "runAtUtc": "2026-12-30T21:56:25Z",
+      "scorecardSha256": "129e21b978325030f32a48eb5d381e485054bcf5b0127d7d4ca3beff437f7219",
+      "testResult": "model.test_pretip_grade: Ran 25 tests in 0.313s - OK",
+      "testsCommand": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_pretip_grade"
+    },
+    "dryRunUtc": "2026-12-30T21:56:25Z",
+    "firstEligiblePublicationUtc": null,
+    "firstEligibleSlotUtc": "2026-12-30T20:00:00Z",
+    "frozenAtUtc": "2026-12-30T21:56:52Z"
+  },
+  "protocol": {
+    "frozenAtUtc": "2026-12-30T21:56:52Z",
+    "id": "prospective-workload-2027",
+    "part": "I.4",
+    "status": "frozen",
+    "version": 1
+  },
+  "protocolFile": "protocol.json",
+  "protocolFileBytes": 27556,
+  "protocolSha256": "f045959ad0e5414bb9d1121707f00c0b14126e60ec04163e7ea5bee4fbd119d0",
+  "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+  "schemaVersion": "prospective-protocol-manifest-1",
+  "writtenAtUtc": "2026-12-30T21:56:52Z"
+}

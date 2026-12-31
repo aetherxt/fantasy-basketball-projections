@@ -1,0 +1,151 @@
+{
+  "baselineCalibrationArtifactReference": {
+    "fitCutoff": "2026-12-15",
+    "note": "Historical released calibration reference selected by the released provider at the origin; recorded per record with the actual classification and approximation labels.",
+    "version": "quarter-role-closing-5"
+  },
+  "candidateArtifacts": {
+    "recent_workload": {
+      "sha256": "558f68cd9ffda4a9ed8166125bc4e701dda1df5663021549aa5c2b3b49be57c8",
+      "version": "recent-workload-task2-diagnostic-prior-1"
+    },
+    "released_baseline": {
+      "sha256": "685c9600248c247dc7e946fb7334fec468e33528ac39cb88f8393becefb1210b",
+      "version": "quarter-role-closing-6"
+    }
+  },
+  "capturePolicy": {
+    "actualIssueUtc": "real wall-clock UTC at publication",
+    "evidenceSeparation": "forecast records store evidenceIds/provenance only; final labels and outcome evidence live in the separate grader final-label package",
+    "publicationWindow": "symmetric +/-30 min around the scheduled origin slot; post-tip issuance flagged lateIssuance=true",
+    "resume": "idempotent replay of identical rows; conflicting duplicate rejected atomically; interruption before publication leaves the store unchanged and staging recoverable",
+    "schemaVersion": "prospective-2027-capture-manifest-1"
+  },
+  "contractVersion": "prospective-2027-contract-1",
+  "cutoffPolicy": {
+    "consumedSourceCutoff": "min(scheduled origin, observed-at of the consistent private DB snapshot / schedule revision / injury replay); never after the origin slot or actual issue time",
+    "fitCutoff": "strictly before the first H24 origin: released baseline calibration artifact fit cutoff 2026-12-15 and prefix fits at each origin's known-date bound; recent_workload pinned prior pool fit cutoff 2026-12-09T12:00:00Z; no prospective refit",
+    "lateCorrections": "retain original forecasts; never retro-edit records"
+  },
+  "drawCount": 320,
+  "eligibility": {
+    "debutsIncluded": true,
+    "independentOfArmForecast": true,
+    "league": "1411448359499075584",
+    "officialInjuryRule": "origin-known durable injury replay status Out/Doubtful -> both arms emit official_status_zero (reason official_doubtful_or_out)",
+    "scoringRevision": "37f110a6426b573b",
+    "season": "2027",
+    "seasonType": "regular",
+    "universeRule": "all origin-known scheduled player-games on the slot's target date from the origin-known schedule revision and origin roster snapshot/team spells, enumerated independently of whether an arm can forecast; postponed/cancelled games excluded; rescheduled games use the origin-known tipoff"
+  },
+  "fitHashes": {
+    "recent_workload": {
+      "cutoffUtc": "2026-12-09T12:00:00Z",
+      "policy": "pinned retained Task 2 diagnostic-block prior pool and recent_workload tuning params; no prospective refit; fit cutoff strictly before the first origin",
+      "priorFitCutoffUtc": "2026-12-09T12:00:00Z",
+      "priorPoolBlock": "diagnostic",
+      "sha256": "558f68cd9ffda4a9ed8166125bc4e701dda1df5663021549aa5c2b3b49be57c8"
+    },
+    "released_baseline": {
+      "calibrationArtifactFitCutoff": "2026-12-15",
+      "cutoffUtc": "2026-12-30T00:00:00Z",
+      "policy": "released quarter-role-closing-6 model; released calibration artifact/historical reference fit cutoff 2026-12-15 plus prefix-fitted role/closing/prior components at the origin's known-date bound (strictly before the origin slot); effective fitCutoffUtc = max(component cutoffs)",
+      "prefixFitKnownDateBound": "2026-12-30",
+      "sha256": "685c9600248c247dc7e946fb7334fec468e33528ac39cb88f8393becefb1210b"
+    }
+  },
+  "labels": {
+    "diagnosticOnly": false,
+    "finalLabelPackage": "separate (grader input)",
+    "producer": "model.pretip_capture"
+  },
+  "manifestVersion": "prospective-2027-manifest-1",
+  "originPolicy": {
+    "originRule": "scheduled origin = origin-known tipoff - slot offset; the origin-known schedule revision and origin roster snapshot are fixed at capture; both arms consume only origin-known inputs",
+    "primarySlot": "H24",
+    "publicationToleranceMinutes": 30.0,
+    "requirePublicationBeforeTipoff": true,
+    "secondarySlots": [
+      {
+        "slotName": "H3",
+        "slotOffsetHours": 3.0
+      },
+      {
+        "slotName": "H48",
+        "slotOffsetHours": 48.0
+      }
+    ],
+    "slotOffsetHours": 24.0
+  },
+  "producer": {
+    "command": "python -m model.pretip_capture capture",
+    "database": "data/eval/prospective-2027/working/pretip-20261230T1400Z.sqlite3",
+    "databaseSha256": "a5ec3230248fe7f015d77e5be6e26f330c5783b55133f78a65bda59895e01a28",
+    "module": "model.pretip_serving"
+  },
+  "protocol": {
+    "frozenAtUtc": "2026-12-30T22:06:57Z",
+    "id": "prospective-workload-2027",
+    "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+    "part": "I.4",
+    "path": "implementation/prospective-2027/protocol/protocol.json",
+    "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+    "sha256": "41e92e5db1c17bbb05c3927880f9fcfb03ddf5005304593e969b6802645110cf",
+    "status": "frozen",
+    "version": 1
+  },
+  "representation": {
+    "drawCount": 320,
+    "drawIds": "0..319",
+    "fields": [
+      "minutes",
+      "fpts"
+    ],
+    "jointGroupIds": "not_used",
+    "pairedAcrossArms": true,
+    "version": "aligned-draws-1"
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "seed": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "caseSeedImplementation": "model.ml_features.case_seed",
+    "caseSeedPolicy": "Task 2 rule: model.ml_features.case_seed(origin=scheduledOriginUtc, target_date=targetDate, game_id=gameId, player_id=playerId, scoring_version=scoringRevision); identical seed for both arms; aligned drawIds 0..319",
+    "drawIds": "0..319",
+    "pairedAcrossArms": true
+  },
+  "sourceHashes": {
+    "baselineModel": "685c9600248c247dc7e946fb7334fec468e33528ac39cb88f8393becefb1210b",
+    "database": "a5ec3230248fe7f015d77e5be6e26f330c5783b55133f78a65bda59895e01a28",
+    "priorPool": "2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9",
+    "priorPoolMeta": "d2dad44fcc7e9f4998332f9741413ae462c4867ad9ed0327b7c02e812049fccd",
+    "recentWorkload": "558f68cd9ffda4a9ed8166125bc4e701dda1df5663021549aa5c2b3b49be57c8",
+    "scheduleRevision": "30f58aeaec4faeffab255af7584dc538feba8641b8f7a9886f3b7fb9cc47d1fb",
+    "snapshot": "3f6c8af6375f7cb2397aa08efe56e205e0e6355fa71c6c68a561ae45071f93e1",
+    "tuning": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+  }
+}

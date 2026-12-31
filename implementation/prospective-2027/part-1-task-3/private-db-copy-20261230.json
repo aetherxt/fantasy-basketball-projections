@@ -1,0 +1,35 @@
+{
+  "copy": {
+    "bytes": 354263040,
+    "path": "data/eval/prospective-2027/working/pretip-20261230T1400Z.sqlite3",
+    "sha256": "a5ec3230248fe7f015d77e5be6e26f330c5783b55133f78a65bda59895e01a28"
+  },
+  "createdAtUtc": "2026-12-30T20:01:37Z",
+  "networkRefresh": {
+    "attempted": false,
+    "priorEvidence": {
+      "liveRefreshAttemptStatus": "failed",
+      "refreshRehearsalElapsedSeconds": 1546.3,
+      "sourceFetchHostsOk": [
+        "api.sleeper.app",
+        "cdn.nba.com",
+        "basketball-data.billmill.org"
+      ]
+    },
+    "probes": {
+      "nbaArchive": "reachable via sources.http_bytes (header-dependent)",
+      "nbaCdn": "reachable via sources.http_bytes (header-dependent)",
+      "sleeperPlayers": "reachable",
+      "sleeperState": "reachable"
+    },
+    "reason": "Archive/CDN/Sleeper endpoints are reachable via model.sources.http_bytes (curl probe 403 was header-related), but a prior stage2 live refresh rehearsal took ~1546 s (~26 min) and a live refresh attempt failed; with the 23:00Z first-pair deadline, store-pin integrity and no expected target-game injury reports before the origin, no refresh was attempted. The 2026-12-30T14:16Z snapshot is origin-known for the 23:00Z H24 origin; capture records consumedSourceCutoffUtc=2026-12-30T14:16:42Z honestly."
+  },
+  "purpose": "Read-only private consistent copy of the 2026-12-30T14:16Z main DB snapshot for pre-tip producer capture (main DB never written).",
+  "schemaVersion": "prospective-2027-private-db-copy-1",
+  "source": {
+    "path": "data/player-projections.sqlite3",
+    "sha256After": "ce5e85d255fc4dfaae1534aa696c6cf68f0dcd38e9a3e9968400148cef70d769",
+    "sha256Before": "ce5e85d255fc4dfaae1534aa696c6cf68f0dcd38e9a3e9968400148cef70d769",
+    "unchanged": true
+  }
+}

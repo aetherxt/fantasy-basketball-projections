@@ -264,7 +264,9 @@ def _run_origin(spec: dict):
     cases = spec["cases"]
     block = spec["block"]
     arms = spec["arms"]
-    started = time.time()
+    # Monotonic clocks only: wall-clock time can step backwards (NTP/manual
+    # changes) and must never be mixed with a monotonic start.
+    started = time.perf_counter()
     prior_pool = _load_prior_pool(block)
     need_hmm = any(arm in oe.HMM_ARMS for arm in arms)
     t_evidence = time.perf_counter()
@@ -315,9 +317,9 @@ def _run_origin(spec: dict):
         "arrays": arrays,
         "oppSummaries": opp_summaries,
         "failures": failures,
-        "elapsedSeconds": round(time.time() - started, 3),
+        "elapsedSeconds": round(time.perf_counter() - started, 3),
         "evidenceSeconds": round(evidence_seconds, 3),
-        "caseLoopSeconds": round(time.time() - case_loop_started, 3),
+        "caseLoopSeconds": round(time.perf_counter() - case_loop_started, 3),
         "armCaseSeconds": {
             arm: round(value, 6) for arm, value in arm_case_seconds.items()
         },

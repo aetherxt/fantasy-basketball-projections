@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "prospective-2027-pretip-test-summary-1",
+  "command": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_pretip_capture",
+  "ranAtUtc": "2026-12-30T21:01:45Z",
+  "finishedAtUtc": "2026-12-30T21:05:08Z",
+  "testCount": 16,
+  "unitTests": 10,
+  "integrationTests": 6,
+  "elapsedSeconds": 203.435,
+  "result": "OK",
+  "log": "test-run-full-20261230T2105Z.log",
+  "notes": "Integration class copies the main DB read-only to a temp dir, asserts main DB sha before/after, runs the real producer on a private copy, injects a later target final into a second copy, and runs read-only preflight on the main DB."
+}
