@@ -39,9 +39,9 @@ if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import eval_common_scorecard_v2 as sc  # noqa: E402
-from fantasy_projections import grading_evidence as ge  # noqa: E402
-from fantasy_projections import ml_features as mf  # noqa: E402
-from fantasy_projections import ml_replay as mr  # noqa: E402
+from model import grading_evidence as ge  # noqa: E402
+from model import ml_features as mf  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
 
 
 DEFAULT_COMPARATOR = ROOT / "data/eval/20261227/released-comparator"
@@ -689,7 +689,7 @@ def render_report(
     lines.append("")
     lines.append("```bash")
     lines.append("cd /home/aether/Documents/fantasy/fantasy-projections")
-    lines.append("PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \\")
+    lines.append("PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python \\")
     lines.append("  implementation/scripts/eval_cohort_1268_arms_v2.py")
     lines.append("```")
     lines.append("")
@@ -1334,7 +1334,7 @@ def main(argv=None) -> int:
         "commands": {
             "canonical": (
                 "cd /home/aether/Documents/fantasy/fantasy-projections && "
-                "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+                "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
                 "implementation/scripts/eval_cohort_1268_arms_v2.py"
             ),
             "argv": [str(value) for value in (argv if argv is not None else sys.argv)],

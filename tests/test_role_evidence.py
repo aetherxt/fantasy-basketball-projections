@@ -924,7 +924,7 @@ class RoleEventConsumerTest(unittest.TestCase):
             env["OMP_NUM_THREADS"] = "2"
             env["OPENBLAS_NUM_THREADS"] = "2"
             root = Path(__file__).resolve().parents[1]
-            base = [sys.executable, "-m", "fantasy_projections",
+            base = [sys.executable, "-m", "model",
                     "--db", str(db_path)]
             first = subprocess.run(
                 base + [

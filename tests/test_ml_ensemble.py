@@ -1509,7 +1509,7 @@ class EnsembleMetadataAndCLITests(unittest.TestCase):
             tmp_path = Path(tmp)
             # Existing ml help still lists existing commands and adds ensemble ones.
             help_run = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml", "--help"],
+                [sys.executable, "-m", "model", "ml", "--help"],
                 cwd=ROOT, env=_subprocess_env(), capture_output=True, text=True,
                 timeout=60)
             self.assertEqual(help_run.returncode, 0, help_run.stderr)
@@ -1519,7 +1519,7 @@ class EnsembleMetadataAndCLITests(unittest.TestCase):
             # Predeclare CLI.
             pre_path = tmp_path / "predeclare.json"
             pre_run = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "ensemble-predeclare", "--output", str(pre_path)],
                 cwd=ROOT, env=_subprocess_env(), capture_output=True, text=True,
                 timeout=60)
@@ -1533,7 +1533,7 @@ class EnsembleMetadataAndCLITests(unittest.TestCase):
             # Fixture audit CLI writes compact synthetic metadata/audit output.
             audit_path = tmp_path / "fixture_audit.json"
             audit_run = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "ensemble-fixture-audit", "--output", str(audit_path)],
                 cwd=ROOT, env=_subprocess_env(), capture_output=True, text=True,
                 timeout=120)
@@ -1605,7 +1605,7 @@ class EnsembleMetadataAndCLITests(unittest.TestCase):
             package_path.write_text(json.dumps(package), encoding="utf-8")
             metadata_dir = tmp_path / "metadata"
             fit_run = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "ensemble-fit", "--input", str(package_path),
                  "--output", str(metadata_dir), "--bootstrap-replicates", "20"],
                 cwd=ROOT, env=_subprocess_env(), capture_output=True, text=True,
@@ -1618,7 +1618,7 @@ class EnsembleMetadataAndCLITests(unittest.TestCase):
             self.assertFalse(fit_summary["activation"]["activationAllowed"])
             self.assertTrue(metadata_dir.exists())
             validate_run = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "ensemble-validate-metadata", "--artifact", str(metadata_dir)],
                 cwd=ROOT, env=_subprocess_env(), capture_output=True, text=True,
                 timeout=60)

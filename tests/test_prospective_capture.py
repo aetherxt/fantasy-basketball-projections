@@ -628,7 +628,7 @@ class StoreAndRecordTest(unittest.TestCase):
     def test_dirty_critical_code_fails(self):
         report = _report(
             datetime(2027, 1, 3, 23, 0, tzinfo=timezone.utc),
-            code=_code_hashes([" M fantasy_projections/model.py"]),
+            code=_code_hashes([" M model/model.py"]),
         )
         self.assertEqual(report["status"], "failed")
         failed = {

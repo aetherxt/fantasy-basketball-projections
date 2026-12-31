@@ -259,10 +259,10 @@ class RealHistoryWindowTest(unittest.TestCase):
             team)
 
     def test_http_cli_history_and_week_count_links(self):
-        cli_main = __import__("fantasy_projections.__main__", fromlist=["cli"])
+        cli_main = __import__("model.__main__", fromlist=["cli"])
         buffer = io.StringIO()
         with mock.patch.object(sys, "argv", [
-                "fantasy_projections", "--db", str(self.db_path),
+                "model", "--db", str(self.db_path),
                 "player-history", "--league", LEAGUE, "--roster", ROSTER,
                 "--player", MURRAY, "--last-n", "10", "--window", "teamGames",
                 "--as-of", REAL_ASOF, "--fpts-thresholds", "20,22.5,25,30",
@@ -288,7 +288,7 @@ class RealHistoryWindowTest(unittest.TestCase):
 
         lookup = io.StringIO()
         with mock.patch.object(sys, "argv", [
-                "fantasy_projections", "--db", str(self.db_path),
+                "model", "--db", str(self.db_path),
                 "player-lookup", "--league", LEAGUE, "--roster", ROSTER,
                 "--player", MURRAY, "--as-of", REAL_ASOF, "--json"]):
             with redirect_stdout(lookup):
@@ -300,7 +300,7 @@ class RealHistoryWindowTest(unittest.TestCase):
 
         projections = io.StringIO()
         with mock.patch.object(sys, "argv", [
-                "fantasy_projections", "--db", str(self.db_path),
+                "model", "--db", str(self.db_path),
                 "projections", "--league", LEAGUE, "--roster", ROSTER,
                 "--as-of", REAL_ASOF, "--json"]):
             with redirect_stdout(projections):

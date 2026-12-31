@@ -3,7 +3,7 @@
 This module is evaluation-only. It does not alter the default forecast or any
 saved table. Run on a temporary database copy (read-only):
 
-    python3 -m fantasy_projections.thin_history --db "$scratch"/task-8-.../db.sqlite3
+    python3 -m model.thin_history --db "$scratch"/task-8-.../db.sqlite3
 
 The predeclared candidate and gate constants are defined below and mirrored in
 ``implementation/task-8-predeclaration-20261219-113903.md``. Role priors and

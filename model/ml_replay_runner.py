@@ -1,7 +1,7 @@
 """Portable manifest and path preflight for Part II experimental replay runners.
 
 This module is deliberately standard-library only.  Ordinary forecast/lookup and
-``fantasy_projections`` imports never load it; the experimental ``ml`` CLI and
+``model`` imports never load it; the experimental ``ml`` CLI and
 the two task 7/task 8 scripts import it lazily.  It resolves shared-dataset,
 compact fitted-artifact, comparator, component-prediction, predeclaration,
 scratch and output locations from explicit arguments or a versioned run

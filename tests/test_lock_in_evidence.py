@@ -1041,7 +1041,7 @@ class LockInDecisionEvidenceTest(unittest.TestCase):
 
         def run(*args):
             return subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "--db",
+                [sys.executable, "-m", "model", "--db",
                  str(cli_path), *args],
                 cwd=str(ROOT), capture_output=True, text=True, check=False)
 
@@ -2068,7 +2068,7 @@ class LockInDecisionEvidenceTest(unittest.TestCase):
 
         def run(*args):
             return subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "--db",
+                [sys.executable, "-m", "model", "--db",
                  str(cli_path), *args],
                 cwd=str(ROOT), capture_output=True, text=True, check=False)
 

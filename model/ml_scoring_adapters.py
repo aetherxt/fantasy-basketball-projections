@@ -11,7 +11,7 @@ the experimental artifact import/rescore surfaces owned by A16b:
   minutes or inventing raw minutes for score-only outputs.
 
 It does not redefine scoring rules or fold fitting/export; scoring delegates
-to :mod:`fantasy_projections.scoring_line` and the released ``model.score``.
+to :mod:`model.scoring_line` and the released ``model.score``.
 """
 from __future__ import annotations
 

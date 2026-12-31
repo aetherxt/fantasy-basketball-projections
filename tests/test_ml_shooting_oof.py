@@ -1,7 +1,7 @@
 """A09b acceptance tests: fold-specific shooting OOF fit/calibration/export.
 
 All fixtures used here are synthetic contract fixtures under
-``fantasy_projections/fixtures/a09b`` (``syntheticOnly=True``,
+``model/fixtures/a09b`` (``syntheticOnly=True``,
 ``notRealEvidence=True``).  They never represent real OOF evidence.
 """
 from __future__ import annotations
@@ -1641,7 +1641,7 @@ class ArtifactAndCliIntegrationTest(unittest.TestCase):
             mf.write_feature_dataset(
                 dataset_dir, self.dataset["cases"], self.dataset["outcomes"])
             help_result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml", "--help"],
+                [sys.executable, "-m", "model", "ml", "--help"],
                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(help_result.returncode, 0, help_result.stderr)
             for command in ("shooting-fold-oof", "shooting-fold-predict"):
@@ -1649,7 +1649,7 @@ class ArtifactAndCliIntegrationTest(unittest.TestCase):
             art_root = tmp_path / "artifacts"
             manifest_out = tmp_path / "oof_manifest_copy.json"
             oof_result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-fold-oof", "--input", str(dataset_dir),
                  "--folds", "1", "2", "--scoring", "primary",
                  "--artifact-root", str(art_root),
@@ -1683,7 +1683,7 @@ class ArtifactAndCliIntegrationTest(unittest.TestCase):
             pred_out = tmp_path / "predictions.json"
             draws_out = tmp_path / "draws.jsonl.gz"
             pred_result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-fold-predict", "--input", str(dataset_dir),
                  "--artifact-root", str(art_root),
                  "--exposure-package", str(EXPOSURE_PATH),
@@ -1706,7 +1706,7 @@ class ArtifactAndCliIntegrationTest(unittest.TestCase):
             pred_out2 = tmp_path / "predictions2.json"
             draws_out2 = tmp_path / "draws2.jsonl.gz"
             pred_result2 = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-fold-predict", "--input", str(dataset_dir),
                  "--artifact-root", str(art_root),
                  "--exposure-package", str(EXPOSURE_PATH),
@@ -1729,7 +1729,7 @@ class ArtifactAndCliIntegrationTest(unittest.TestCase):
                 nonauth_dir, self.dataset["cases"], nonauth_outcomes)
             blocked_root = tmp_path / "blocked_artifacts"
             blocked_result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-fold-oof", "--input", str(nonauth_dir),
                  "--folds", "1", "2", "--scoring", "primary",
                  "--artifact-root", str(blocked_root),

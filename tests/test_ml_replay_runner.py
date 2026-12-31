@@ -96,7 +96,7 @@ class ReplayRunnerTestBase(unittest.TestCase):
     def run_cli(self, *args, cwd=None, timeout=120):
         env = {**os.environ, **THREAD_ENV, "PYTHONPATH": str(ROOT)}
         return subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", *args],
+            [sys.executable, "-m", "model", *args],
             cwd=str(cwd or ROOT), env=env, capture_output=True, text=True,
             timeout=timeout)
 
@@ -1037,7 +1037,7 @@ class ValidationAndBoundaryTest(ReplayRunnerTestBase):
         )
         sources = {
             "replay_runner": (
-                ROOT / "fantasy_projections" / "ml_replay_runner.py").read_text(
+                ROOT / "model" / "ml_replay_runner.py").read_text(
                     encoding="utf-8"),
             "script7": SCRIPT7.read_text(encoding="utf-8"),
             "script8": SCRIPT8.read_text(encoding="utf-8"),
@@ -1062,11 +1062,11 @@ class ValidationAndBoundaryTest(ReplayRunnerTestBase):
         env = {**os.environ, **THREAD_ENV, "PYTHONPATH": str(ROOT)}
         pure = subprocess.run(
             [sys.executable, "-c",
-             "import sys; from fantasy_projections import ml_replay_runner; "
+             "import sys; from model import ml_replay_runner; "
              "bad = [name for name in ('numpy', 'sklearn', 'pandas', "
-             "'scipy', 'fantasy_projections.ml_replay', "
-             "'fantasy_projections.ml_features', "
-             "'fantasy_projections.ml_components_real') "
+             "'scipy', 'model.ml_replay', "
+             "'model.ml_features', "
+             "'model.ml_components_real') "
              "if name in sys.modules]; "
              "assert not bad, bad; print('pure-stdlib')"],
             cwd=str(ROOT), env=env, capture_output=True, text=True,
@@ -1076,11 +1076,11 @@ class ValidationAndBoundaryTest(ReplayRunnerTestBase):
 
         lazy = subprocess.run(
             [sys.executable, "-c",
-             "import sys; from fantasy_projections import model, "
+             "import sys; from model import model, "
              "replay_origin, __main__; "
-             "bad = [name for name in ('fantasy_projections.ml_replay_runner', "
-             "'fantasy_projections.ml_replay', "
-             "'fantasy_projections.ml_features') if name in sys.modules]; "
+             "bad = [name for name in ('model.ml_replay_runner', "
+             "'model.ml_replay', "
+             "'model.ml_features') if name in sys.modules]; "
              "assert not bad, bad; print('lazy')"],
             cwd=str(ROOT), env=env, capture_output=True, text=True,
             timeout=60)

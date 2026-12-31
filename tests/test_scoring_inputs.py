@@ -354,11 +354,11 @@ class ServiceHistoryUnknownMinutesTest(unittest.TestCase):
                     self.assertEqual(result["summary"]["totalMinutes"], 32.5)
 
         # Normal CLI player-history JSON uses the same resolver/evidence.
-        cli_main = __import__("fantasy_projections.__main__", fromlist=["cli"])
+        cli_main = __import__("model.__main__", fromlist=["cli"])
         buffer = io.StringIO()
         db_path = db.execute("PRAGMA database_list").fetchone()[2]
         with mock.patch.object(sys, "argv", [
-                "fantasy_projections", "--db", str(db_path),
+                "model", "--db", str(db_path),
                 "player-history", "--league", "1", "--roster", "7",
                 "--player", "p1", "--last-n", "10",
                 "--as-of", "2026-12-09T12:00:00+00:00", "--json"]):

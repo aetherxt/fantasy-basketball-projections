@@ -18,8 +18,8 @@ from unittest.mock import patch
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fantasy_projections import closing, model, periods, replay_origin, service, sources
-from fantasy_projections.service import connect, pack, unpack
+from model import closing, model, periods, replay_origin, service, sources
+from model.service import connect, pack, unpack
 
 BOX_FIELDS = ("tov", "pts", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta",
               "oreb", "dreb", "ast", "stl", "blk", "pf")
@@ -1142,9 +1142,9 @@ class PeriodEvidenceTest(unittest.TestCase):
                     cli_db.commit()
                 finally:
                     cli_db.close()
-                cli_main = importlib.import_module("fantasy_projections.__main__")
+                cli_main = importlib.import_module("model.__main__")
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(db_path), "period-audit"]):
+                        "model", "--db", str(db_path), "period-audit"]):
                     buffer = io.StringIO()
                     with redirect_stdout(buffer):
                         cli_main.cli()
@@ -1153,7 +1153,7 @@ class PeriodEvidenceTest(unittest.TestCase):
                 self.assertEqual(cli_audit["current"]["quarterRows"], 0)
                 self.assertEqual(cli_audit["revisions"]["rowsWithQuarter"], 0)
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(db_path), "period-backfill",
+                        "model", "--db", str(db_path), "period-backfill",
                         "--season", "2027", "--archive-dir", str(archive),
                         "--now", "2026-12-02T12:00:00+00:00", "--offline",
                         "--dry-run"]):
@@ -1164,7 +1164,7 @@ class PeriodEvidenceTest(unittest.TestCase):
                 self.assertTrue(backfill["dryRun"])
                 self.assertEqual(backfill["seasons"][0]["wouldPatchRows"], 11)
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(db_path), "period-backfill",
+                        "model", "--db", str(db_path), "period-backfill",
                         "--season", "2027", "--archive-dir", str(archive),
                         "--now", "2026-12-02T12:00:00", "--offline"]):
                     with self.assertRaises(ValueError):

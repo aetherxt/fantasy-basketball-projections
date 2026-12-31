@@ -15,14 +15,47 @@ import unittest
 from . import checksums
 from . import fixture_integrity as fi
 from . import replay_origin
-from fantasy_projections.fixtures.pit_cutoff.test_contract import PitCutoffContractTest
-from fantasy_projections.fixtures.pit_revision.test_contract import PitRevisionContractTest
+
+
+def _load_frozen_contract_tests(module_name):
+    """Import a frozen fixture contract test module unchanged.
+
+    The ``model/fixtures/pit_*`` packages are checksummed frozen bytes and
+    still use the pre-rename package name in their import statements.  Map
+    the legacy top-level package name to the live ``model`` modules only for
+    the duration of the import, then remove the alias so live code cannot
+    rely on the old name.
+    """
+    import importlib
+
+    model_package = importlib.import_module("model")
+    aliases = {"fantasy_projections": model_package}
+    for submodule in ("ml_ensemble", "ml_features", "ml_replay",
+                      "replay_origin"):
+        module = importlib.import_module(f"model.{submodule}")
+        aliases[f"fantasy_projections.{submodule}"] = module
+    previous = {name: sys.modules.get(name) for name in aliases}
+    sys.modules.update(aliases)
+    try:
+        return importlib.import_module(module_name)
+    finally:
+        for name, old in previous.items():
+            if old is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old
+
+
+PitCutoffContractTest = _load_frozen_contract_tests(
+    "model.fixtures.pit_cutoff.test_contract").PitCutoffContractTest
+PitRevisionContractTest = _load_frozen_contract_tests(
+    "model.fixtures.pit_revision.test_contract").PitRevisionContractTest
 
 
 # Fixture integrity
 
 ROOT = Path(__file__).resolve().parent.parent
-A09C_SOURCE = ROOT / "fantasy_projections" / "fixtures" / "a09c"
+A09C_SOURCE = ROOT / "model" / "fixtures" / "a09c"
 OLD_STALE_CONTRACT_DIGEST = (
     "03e31473ccacac484eaa2fae6e3a8c5d49c4ab98120d79ec2da5a12c7bf145c6")
 
@@ -465,14 +498,14 @@ class SourceManifestVerificationTests(unittest.TestCase):
     def test_verify_live_source_manifest_and_detect_tamper_missing(self):
         with tempfile.TemporaryDirectory(prefix="c07-srcmanifest-") as tmp:
             root = Path(tmp)
-            (root / "fantasy_projections").mkdir()
-            source = root / "fantasy_projections" / "mod.py"
+            (root / "model").mkdir()
+            source = root / "model" / "mod.py"
             source.write_text("VALUE = 1\n", encoding="utf-8")
             support = root / "implementation" / "note.txt"
             support.parent.mkdir()
             support.write_text("support\n", encoding="utf-8")
             source_map = {
-                "fantasy_projections/mod.py": {
+                "model/mod.py": {
                     "bytes": source.stat().st_size,
                     "sha256": _sha(source),
                 }
@@ -504,7 +537,7 @@ class SourceManifestVerificationTests(unittest.TestCase):
             report = fi.verify_source_manifest(manifest, root)
             self.assertFalse(report["ok"])
             self.assertEqual(report["mismatched"],
-                             ["fantasy_projections/mod.py"])
+                             ["model/mod.py"])
             self.assertIn("source_manifest_entry_mismatch",
                           [item["code"] for item in report["problems"]])
 
@@ -575,12 +608,12 @@ class SourceManifestVerificationTests(unittest.TestCase):
                 root,
                 generated_at_utc="2026-12-23T00:00:00Z",
                 changed_files=[
-                    "fantasy_projections/fixtures/a09c/SHA256SUMS"])
+                    "model/fixtures/a09c/SHA256SUMS"])
             self.assertEqual(manifest["schemaVersion"], fi.MANIFEST_VERSION)
             self.assertTrue(manifest["verification"]["ok"],
                             manifest["verification"]["problems"])
             self.assertEqual(manifest["changedFiles"][0]["path"],
-                             "fantasy_projections/fixtures/a09c/SHA256SUMS")
+                             "model/fixtures/a09c/SHA256SUMS")
             written = fi._write_json_with_sidecar(output, manifest)
             chain = checksums.parse_sidecar_file(
                 Path(written["sidecarPath"]))
@@ -601,7 +634,7 @@ class CliTests(unittest.TestCase):
             "MKL_NUM_THREADS": "2", "NUMEXPR_NUM_THREADS": "2",
         })
         return subprocess.run(
-            [sys.executable, "-m", "fantasy_projections.fixture_integrity",
+            [sys.executable, "-m", "model.fixture_integrity",
              *args],
             cwd=str(cwd), env=env, capture_output=True, text=True,
             timeout=120)
@@ -637,7 +670,7 @@ class CliTests(unittest.TestCase):
             proc = self._run(
                 "manifest", "--root", str(root), "--output", str(output),
                 "--generated-at", "2026-12-23T00:00:00Z",
-                "--changed-file", "fantasy_projections/fixtures/a09c/SHA256SUMS")
+                "--changed-file", "model/fixtures/a09c/SHA256SUMS")
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertTrue(output.is_file())
             sidecar = Path(str(output) + ".sha256")
@@ -671,7 +704,7 @@ PRE_DECLARATION = {
 def _run_cli(*args, cwd=None):
     repo_root = Path(__file__).resolve().parents[1]
     return subprocess.run(
-        [sys.executable, "-m", "fantasy_projections.checksums", *args],
+        [sys.executable, "-m", "model.checksums", *args],
         cwd=str(cwd or repo_root), capture_output=True, text=True, env=os.environ.copy())
 
 
@@ -934,9 +967,9 @@ class ChecksumSemanticsTest(unittest.TestCase):
         repo_root = Path(__file__).resolve().parents[1]
         proc = subprocess.run(
             [sys.executable, "-c",
-             "import sys; import fantasy_projections.checksums; "
+             "import sys; import model.checksums; "
              "loaded = sorted(m for m in sys.modules "
-             "if m.startswith('fantasy_projections.ml')); "
+             "if m.startswith('model.ml')); "
              "assert not loaded, loaded; print('ok')"],
             cwd=str(repo_root), capture_output=True, text=True,
             env=os.environ.copy())

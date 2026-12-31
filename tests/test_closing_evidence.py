@@ -16,10 +16,10 @@ from unittest import mock
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fantasy_projections import (closing, closing_revisions, closing_validation,
+from model import (closing, closing_revisions, closing_validation,
                                  replay_origin, role_validation, schedule,
                                  service, sources)
-from fantasy_projections.service import connect, pack, unpack
+from model.service import connect, pack, unpack
 
 
 def _event(game, period, time_value, home, away, *, action="period",
@@ -1005,9 +1005,9 @@ class ClosingEvidenceTest(unittest.TestCase):
                 db.commit()
             finally:
                 db.close()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             with mock.patch.object(sys, "argv", [
-                    "fantasy_projections", "--db", str(path),
+                    "model", "--db", str(path),
                     "closing-evidence-at", "--as-of", "2026-12-02T11:59:59Z"]):
                 buffer = io.StringIO()
                 with redirect_stdout(buffer):
@@ -1015,7 +1015,7 @@ class ClosingEvidenceTest(unittest.TestCase):
                 before = json.loads(buffer.getvalue())
             self.assertEqual(before["count"], 0)
             with mock.patch.object(sys, "argv", [
-                    "fantasy_projections", "--db", str(path),
+                    "model", "--db", str(path),
                     "closing-evidence-at", "--as-of", "2026-12-02T12:00:00Z"]):
                 buffer = io.StringIO()
                 with redirect_stdout(buffer):

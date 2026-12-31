@@ -19,7 +19,7 @@ replay adapters, the composer and the ensemble consume the same vocabulary:
 Assignment A04b consumes these constructors/validators when patching the
 forest, composer and ensemble fallback seams.  Assignment A03b publishes the
 released comparator provider contract (``released-comparator-provider-1``) and
-the shared fixture in ``fantasy_projections/fixtures/a03b/``.
+the shared fixture in ``model/fixtures/a03b/``.
 :class:`StubReleasedProvider` implements that published interface for generic
 fixture tests and retains backwards compatibility with the legacy
 ``released-provider-1`` shape; the production provider class itself is owned

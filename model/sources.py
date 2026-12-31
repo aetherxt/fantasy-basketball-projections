@@ -1076,6 +1076,9 @@ def final_box_records(payload, scheduled):
                    "opponent": team_ids[other],
                    "boxSource": "nba_final_box", "disciplineVerified": False,
                    "statusSource": "nba_final_box"}
+            first, last = player.get("firstName"), player.get("familyName")
+            if isinstance(first, str) and first.strip() and isinstance(last, str) and last.strip():
+                row["playerName"] = f"{first.strip()} {last.strip()}"
             reason = (player.get("notPlayingDescription")
                       or player.get("notPlayingReason"))
             status_map = result_evidence.map_source_status(
@@ -1187,10 +1190,7 @@ def final_box_records(payload, scheduled):
 
 
 def player_directory():
-    # Shared name index is already generated from the local NBA player indexes.
-    source = WORKSPACE_ROOT / "fantasy-web" / "pipeline" / "src" / "nba-player-names.ts"
-    pairs = re.findall(r'^\s*"([0-9]+)":\s*("(?:[^"\\]|\\.)*"),?$', source.read_text(), re.M)
-    return {key: json.loads(name) for key, name in pairs}
+    return read_json(PROJECT_ROOT / "model" / "nba-player-names.json")["players"]
 
 
 def build_identity(sleeper, names, latest, teams):

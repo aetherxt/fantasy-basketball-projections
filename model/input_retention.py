@@ -735,7 +735,7 @@ def registry_contract():
         },
         "revisionTableCandidates": {
             kind: list(names) for kind, names in REVISION_TABLE_CANDIDATES.items()},
-        "explicitRegistration": "fantasy_projections.input_retention.register_input_kind",
+        "explicitRegistration": "model.input_retention.register_input_kind",
         "defaultRetention": "lossless; expiry off by default",
         "optInExpiry": "expire_compact_inputs(retention_days=...) or "
                        "maintenance --input-retention-days N",

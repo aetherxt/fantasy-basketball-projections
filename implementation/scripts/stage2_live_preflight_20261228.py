@@ -28,7 +28,7 @@ if str(SCRIPT_PATH.parent) not in sys.path:
 import stage2_live_capture_20261228 as capture  # noqa: E402
 
 EXPECTED_RUNNER_SHA256 = (
-    "d61bf1079823c36eec4f55a36ddaf4d40a730937f94dc4c7f6b6aa3282bc068d"
+    "514f961ad1afc1cc963c6170c30be2da579e36ff996382a1717d300f5addb73e"
 )
 EXPECTED_CANDIDATE_MANIFEST_SHA256 = (
     "ec1b28cc08356391b8b644f9eb75cef122a3d3ff073517efb4d8ca0716b253e5"
@@ -250,7 +250,7 @@ def evaluate_preflight(
     all_passed = all(item["passed"] for item in checks)
     capture_command = (
         "cd /home/aether/Documents/fantasy/fantasy-projections && "
-        "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+        "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
         "implementation/scripts/stage2_live_capture_20261228.py "
         f"--mode capture --window {window} "
         f"--min-free-bytes {int(min_free_bytes)}"

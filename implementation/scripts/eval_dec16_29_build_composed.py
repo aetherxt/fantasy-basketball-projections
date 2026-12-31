@@ -20,13 +20,13 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fantasy_projections import ml_components_real as mcr  # noqa: E402
-from fantasy_projections import ml_counts as mc  # noqa: E402
-from fantasy_projections import ml_features as mf  # noqa: E402
-from fantasy_projections import ml_minutes as mm  # noqa: E402
-from fantasy_projections import ml_replay as mr  # noqa: E402
-from fantasy_projections import ml_shooting as ms  # noqa: E402
-from fantasy_projections import replay_origin as replay  # noqa: E402
+from model import ml_components_real as mcr  # noqa: E402
+from model import ml_counts as mc  # noqa: E402
+from model import ml_features as mf  # noqa: E402
+from model import ml_minutes as mm  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
+from model import ml_shooting as ms  # noqa: E402
+from model import replay_origin as replay  # noqa: E402
 
 DATASET = ROOT / "data/eval/20261227/v2-diagnostic-full"
 FINAL_ROOT = ROOT / "data/eval/20261229/dec16-29/final-fit"

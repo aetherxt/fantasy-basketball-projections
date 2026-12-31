@@ -520,10 +520,10 @@ class D32ObservationChronologyTest(unittest.TestCase):
         db.close()
 
         cli_main = __import__(
-            "fantasy_projections.__main__", fromlist=["cli"])
+            "model.__main__", fromlist=["cli"])
         import sys
         with mock.patch.object(sys, "argv", [
-                "fantasy_projections", "--db", str(path),
+                "model", "--db", str(path),
                 "final-coverage-audit", "--game", "g1"]):
             buffer = io.StringIO()
             with redirect_stdout(buffer):
@@ -1052,7 +1052,7 @@ class C03SourceVerificationTest(unittest.TestCase):
 
         def run(*args, env=None):
             return subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "--db",
+                [sys.executable, "-m", "model", "--db",
                  str(cli_path), *args],
                 cwd=str(ROOT), capture_output=True, text=True, check=False,
                 env=env)

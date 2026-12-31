@@ -7,7 +7,7 @@ used.  Run from the project root with either::
         tests.test_online_cohorts -v
 
 or through the package-qualified compatibility path if a symlink is added
-under ``fantasy_projections/``.
+under ``model/``.
 """
 from __future__ import annotations
 

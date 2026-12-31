@@ -14,12 +14,12 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fantasy_projections import (absence_pilot, closing, form, role_validation,
+from model import (absence_pilot, closing, form, role_validation,
                                  schedule, service, short_game, sources,
                                  thin_history, weekly)
-from fantasy_projections.context import TeamHistory
-from fantasy_projections.model import forecast, make_profile, score
-from fantasy_projections.service import add_role_event, connect, pack, player_view, unpack
+from model.context import TeamHistory
+from model.model import forecast, make_profile, score
+from model.service import add_role_event, connect, pack, player_view, unpack
 
 
 def make_row(i, *, day=None, minutes=30.0, regulation=None, starter=True, team="DEN",
@@ -2949,7 +2949,7 @@ class ClosingBackfillTest(unittest.TestCase):
 
     def _write_archive(self, directory, season, game_id, day, *, home_score=2,
                        rotations=None, team_logs=True, complete_team=True):
-        from fantasy_projections import sources as archive_sources
+        from model import sources as archive_sources
         directory.mkdir(parents=True, exist_ok=True)
         date_value = date.fromisoformat(day)
         box = {
@@ -3373,7 +3373,7 @@ class ClosingBackfillTest(unittest.TestCase):
 
 
     def test_player_history_uses_snapshot_boundary_revision_from_stored_calendar(self):
-        from fantasy_projections import schedule as schedule_model
+        from model import schedule as schedule_model
 
         with TemporaryDirectory() as tmp:
             db = connect(Path(tmp) / "task10-history.db")
@@ -3533,7 +3533,7 @@ class ClosingBackfillTest(unittest.TestCase):
 
 
     def test_refresh_week_window_uses_ordered_boundary_calendar_with_provisional_fallback(self):
-        from fantasy_projections import schedule as schedule_model
+        from model import schedule as schedule_model
         from datetime import date as date_cls, datetime as datetime_cls, timezone as tz
 
         with TemporaryDirectory() as tmp:

@@ -2,7 +2,7 @@
 
 This module is the single source of truth for converting a played-game or
 whole-draw box score into a scoring line accepted by
-:func:`fantasy_projections.model.score`.  It is intentionally independent of
+:func:`model.model.score`.  It is intentionally independent of
 the experimental replay/feature modules so the ordinary released forecast path
 never imports experimental code.
 

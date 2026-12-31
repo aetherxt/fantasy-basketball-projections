@@ -1232,7 +1232,7 @@ class CliAndDownstreamAcceptanceTests(unittest.TestCase):
                 "MKL_NUM_THREADS": "2", "NUMEXPR_NUM_THREADS": "2",
             }
             result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "ensemble-fit", "--input", str(package_path),
                  "--evidence-kind", "real",
                  "--output", str(output_path)],

@@ -1,12 +1,12 @@
 # Fantasy projections directory
 
-Start with [usage.md](../usage.md) for CLI and HTTP examples, [runbook.md](runbook.md) for operation and architecture, and [tasks.md](tasks.md) for pending work. The package lives in `fantasy_projections/`. The active model is `quarter-role-closing-6`. Model experiments and historical run artifacts sit alongside the serving code so they can be evaluated with the same scoring and evidence contracts.
+Start with [usage.md](../usage.md) for CLI and HTTP examples, [runbook.md](runbook.md) for operation and architecture, and [tasks.md](tasks.md) for pending work. The package lives in `model/`. The active model is `quarter-role-closing-6`. Model experiments and historical run artifacts sit alongside the serving code so they can be evaluated with the same scoring and evidence contracts.
 
 ## Top-level layout
 
 | Directory | Purpose |
 | --- | --- |
-| [fantasy_projections/](../fantasy_projections/) | Runtime pipeline, experimental modules, API contract and shared fixtures. The test-name entries here are compatibility links. |
+| [model/](../model/) | Runtime pipeline, experimental modules, API contract and shared fixtures. The test-name entries here are compatibility links. |
 | [tests/](../tests/README.md) | Editable regression suites and instructions for running them. |
 | [plan/](README.md) | Main plan, task queue, directory map and completed task indexes. |
 | [research-notes/](../research-notes/README.md) | Forecast methodology, data sources, interface design and player lookup research. Use the canonical files in this directory. |
@@ -17,12 +17,13 @@ Start with [usage.md](../usage.md) for CLI and HTTP examples, [runbook.md](runbo
 
 ### Request, source and storage
 
-| File in `fantasy_projections/` | Role |
+| File in `model/` | Role |
 | --- | --- |
 | `__main__.py` | CLI parser and local HTTP handlers. Dispatches roster and player requests, explicit refresh, history, evaluation and research commands. |
 | `openapi.json` | Served JSON contract for the local HTTP API. |
 | `service.py` | Orchestrates refresh, saved forecast reads and public response assembly. Coordinates data import, evidence selection, calibration and prediction, then publishes a revision transactionally. |
 | `sources.py` | Sleeper and NBA input adapters, archive normalization, identity mapping and source validation. |
+| `nba-player-names.json` | NBA ID and name index for joining Sleeper players to NBA history. Includes the source snapshot and official final box IDs used to build it. Refreshes also use names from newly imported official finals. |
 | `schedule.py` | NBA schedule revisions, Sleeper week boundaries, publication timing and point-in-time calendar selection. |
 | `player_schedule.py` | Builds the player game set and forecast-window context. |
 | `injury_report_history.py` | Retains dated injury report editions and supports historical report selection. Live status gating is wired by refresh. |
@@ -103,7 +104,7 @@ These files share the package but have a different purpose from everyday roster 
 | [Project plan](plan.md) | Product scope and future dashboard, retraining and Lock-In decisions. |
 | [Active tasks](tasks.md) | Current assignments, dependencies and acceptance checks. |
 | [Workflow](workflow.md) | Task specification, audit, merge, file placement and cleanup. |
-| [Runbook](runbook.md) · [API usage](../usage.md) | Local operation, maintenance commands and consumer examples. The [OpenAPI file](../fantasy_projections/openapi.json) defines the HTTP contract. |
+| [Runbook](runbook.md) · [API usage](../usage.md) | Local operation, maintenance commands and consumer examples. The [OpenAPI file](../model/openapi.json) defines the HTTP contract. |
 | [Research notes](../research-notes/README.md) | Model, data-source, interface and player lookup design notes. |
 | [Completed work](next-model-improvements-legacy.md) | Completed work summaries, historical release gates and commands for retrieving retired docs from Git. |
 | [Implementation index](../implementation/README.md) | Retained evaluations, verification artifacts and support layout. |
@@ -113,7 +114,7 @@ The [completed work index](next-model-improvements-legacy.md#recover-older-repor
 ## Storage and archives
 
 - Keep the active SQLite store under `data/`, along with the sidecars SQLite and refresh manage. `data/backups/` holds local restore points and test inputs. Check executable references and verify a replacement before retiring an individual backup.
-- `fantasy_projections/.venv/` is the shared local environment. [requirements.txt](../requirements.txt) lists core dependencies.
+- `model/.venv/` is the shared local environment. [requirements.txt](../requirements.txt) lists core dependencies.
 - Evaluation inputs and durable reports live under `implementation/`. Existing manifests, fixtures and frozen reports may require their recorded relative paths. Use the implementation index to distinguish those from historical drafts and progress reports available through Git.
-- `fantasy_projections/subagent_work/` is temporary checkout space. Its README and layout links are the standing contents. Root `BASELINE_PATH.txt` and `BASELINE_RUN_STAMP.txt` are retained references for historical reproduction tools. New runs use their own scratch and metadata.
+- `model/subagent_work/` is temporary checkout space. Its README and layout links are the standing contents. Root `BASELINE_PATH.txt` and `BASELINE_RUN_STAMP.txt` are retained references for historical reproduction tools. New runs use their own scratch and metadata.
 - The work archive contains unique pre-Git artifacts and references to retained backups. Use the [archive inventory](../implementation/artifacts/historical-work-archive/README.md) to extract only what a reproduction needs.

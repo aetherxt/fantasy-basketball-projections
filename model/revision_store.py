@@ -2093,7 +2093,7 @@ def coverage_report(db):
 # ---------------------------------------------------------------------------
 # Reader helpers shared with service/scorecard
 
-def appearance_rows_at(db, as_of, *, player=None, cutoff_date=None):
+def appearance_rows_at(db, as_of, *, player=None, players=None, cutoff_date=None):
     """Return resolved current appearance rows at ``as_of``.
 
     Mirrors the legacy ``_known_player_rows`` interface: optional player filter
@@ -2103,15 +2103,20 @@ def appearance_rows_at(db, as_of, *, player=None, cutoff_date=None):
     as_of_dt = parse_timestamp(as_of)
     cutoff_text = (str(cutoff_date)[:10] if cutoff_date is not None else None)
     records = {}
+    player_ids = tuple(dict.fromkeys(str(pid) for pid in players)) if players is not None else ()
+    if players is not None and not player_ids:
+        return []
+    batch_filter = "player IN (" + ",".join("?" for _ in player_ids) + ")" if player_ids else ""
+    current_filter = " WHERE " + batch_filter if batch_filter else ""
     try:
         current_rows = db.execute(
-            "SELECT game,player,date,body,known_from FROM appearances")
+            "SELECT game,player,date,body,known_from FROM appearances" + current_filter, player_ids)
     except sqlite3.Error:
         try:
             current_rows = (
                 (game, player, day, body, "")
                 for game, player, day, body in db.execute(
-                    "SELECT game,player,date,body FROM appearances"))
+                    "SELECT game,player,date,body FROM appearances" + current_filter, player_ids))
         except sqlite3.Error:
             current_rows = ()
     for game, pid, day, body, known_from in current_rows:
@@ -2131,8 +2136,8 @@ def appearance_rows_at(db, as_of, *, player=None, cutoff_date=None):
             "legacyBlank": not bool(known_from and str(known_from).strip())})
     query = """SELECT game,player,date,known_from,known_until,body
                FROM appearance_revisions"""
-    args = []
-    clauses = []
+    args = list(player_ids)
+    clauses = [batch_filter] if batch_filter else []
     if player is not None:
         clauses.append("player=?")
         args.append(str(player))

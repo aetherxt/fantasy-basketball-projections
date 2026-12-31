@@ -877,7 +877,7 @@ class PerStatDenominatorTest(unittest.TestCase):
                 self.assertEqual(recent["perStat"]["pts"]["perGame"], 20.0)
                 assert_json_finite(self, result)
 
-                cli_main = importlib.import_module("fantasy_projections.__main__")
+                cli_main = importlib.import_module("model.__main__")
                 server = ThreadingHTTPServer(
                     ("127.0.0.1", 0), cli_main.handler(str(path)))
                 thread = threading.Thread(

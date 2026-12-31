@@ -243,7 +243,7 @@ class ModelExportContractTest(unittest.TestCase):
         code = """
 import sys
 from datetime import date, timedelta
-from fantasy_projections import model
+from model import model
 rows = []
 for offset in range(16):
     day = (date(2026, 11, 1) + timedelta(days=offset * 2)).isoformat()
@@ -264,9 +264,9 @@ normal = model.forecast(player, game, rows, weights, {"status": "unknown"},
 assert "_research" not in normal
 # C18 validates donors through the canonical scoring-line contract on the
 # ordinary forecast path; experimental ML modules stay lazy.
-assert "fantasy_projections.scoring_line" in sys.modules
+assert "model.scoring_line" in sys.modules
 blocked = [name for name in ("ml_replay", "ml_features", "ml_forest")
-           if "fantasy_projections." + name in sys.modules]
+           if "model." + name in sys.modules]
 assert not blocked, blocked
 researched = model.forecast(player, game, rows, weights,
                             {"status": "unknown"}, n=8, seed=7,

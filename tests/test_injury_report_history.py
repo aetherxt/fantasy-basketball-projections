@@ -9,6 +9,7 @@ import os
 import shutil
 import sqlite3
 import unittest
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
@@ -1519,7 +1520,7 @@ class RefreshEntrypointTest(unittest.TestCase):
             "12/11/2026   07:00 (ET)   LAL@DEN   Los Angeles Lakers         No injuries to report.\n"
             "                                    Denver Nuggets             Player, Test        Out              Ankle\n")
 
-    def _refresh(self, db, fixture, now_text, *, layout, pdf_path=None):
+    def _refresh(self, db, fixture, now_text, *, layout, pdf_path=None, refit_calibration=True):
         fitted = {
             "through": fixture["coverage"], "modelVersion": service.VERSION,
             "matchupEnabled": False, "historicalWeight": 0.0, "cdf": None,
@@ -1539,10 +1540,34 @@ class RefreshEntrypointTest(unittest.TestCase):
                 mock.patch.object(calibration, "fit_release", fit_mock), \
                 mock.patch.object(sources.subprocess, "run",
                                   return_value=completed):
-            return service._refresh(
+            response = service._refresh(
                 db, "L", "tester", offline=True, archive_dir=None,
                 pdf=(str(pdf_path) if pdf_path is not None else None),
-                roster="7", now=service.ts(now_text), retention_days=None)
+                roster="7", now=service.ts(now_text), retention_days=None,
+                refit_calibration=refit_calibration)
+            if not refit_calibration:
+                fit_mock.assert_not_called()
+            return response
+
+    def test_refresh_reuses_calibration_and_handles_player_without_game_history(self):
+        with TemporaryDirectory(prefix="refresh-new-player-") as tmp:
+            with closing(service.connect(Path(tmp) / "refresh.sqlite3")) as db:
+                fixture = self._seed_refresh_fixture(db)
+                fixture["people"]["12346"] = {"id": "12346", "name": "New Player", "team": "DEN"}
+                fixture["directory"]["sleeper2"] = {"full_name": "New Player", "team": "DEN"}
+                fixture["bySleeper"]["sleeper2"] = "12346"
+                fixture["rosters"][0]["players"].append("sleeper2")
+
+                response = self._refresh(
+                    db, fixture, "2026-12-10T18:00:00+00:00",
+                    layout=self._layout(), refit_calibration=False)
+
+                players = {player["sleeperId"]: player for player in response["players"]}
+                self.assertTrue(players["sleeper1"]["games"])
+                games = players["sleeper2"]["games"]
+                self.assertTrue(games)
+                self.assertTrue(all(game["forecastBasis"] == "unavailable" for game in games))
+                self.assertTrue(all(game["projectedFpts"] is None for game in games))
 
     def _layout_variant(self, *, title="12/10/26 01:00 PM", denver="row",
                         status="Out"):

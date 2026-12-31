@@ -988,14 +988,14 @@ class RetentionUtcTest(unittest.TestCase):
             # CLI maintenance remains opt-in, dry-run is read-only, apply
             # preserves the pending decision snapshot and protected inputs.
             before = path.read_bytes()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             clean_env = {key: value for key, value in os.environ.items()
                          if key not in {
                              retention.ENV_RETENTION_DAYS,
                              input_retention.ENV_COMPACT_RETENTION_DAYS}}
             with mock.patch.dict(os.environ, clean_env, clear=True):
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1", "--roster", "7",
                         "--retention-days", "7", "--dry-run"]):
                     buffer = io.StringIO()
@@ -1007,7 +1007,7 @@ class RetentionUtcTest(unittest.TestCase):
                 self.assertEqual(dry["alreadyExpiredInputs"], 1)
                 self.assertEqual(path.read_bytes(), before)
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1", "--roster", "7",
                         "--retention-days", "7"]):
                     buffer = io.StringIO()
@@ -1758,16 +1758,16 @@ class InputRetentionRegistryTest(unittest.TestCase):
             finally:
                 db.close()
             before_bytes = path.read_bytes()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             with mock.patch.dict(os.environ, {}, clear=True):
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1"]):
                     with self.assertRaises(ValueError):
                         cli_main.cli()
                 self.assertEqual(path.read_bytes(), before_bytes)
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1",
                         "--input-retention-days", "1", "--dry-run"]):
                     buffer = io.StringIO()
@@ -1781,7 +1781,7 @@ class InputRetentionRegistryTest(unittest.TestCase):
                 self.assertEqual(dry["inputRetention"]["expiredRows"], 0)
                 self.assertEqual(path.read_bytes(), before_bytes)
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1",
                         "--input-retention-days", "1"]):
                     buffer = io.StringIO()
@@ -1804,7 +1804,7 @@ class InputRetentionRegistryTest(unittest.TestCase):
                     check.close()
                 after_apply_bytes = path.read_bytes()
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1",
                         "--input-retention-coverage",
                         "--input-retention-kind", "appearance",
@@ -1822,7 +1822,7 @@ class InputRetentionRegistryTest(unittest.TestCase):
                 with mock.patch.dict(os.environ, {
                         input_retention.ENV_COMPACT_RETENTION_DAYS: "1"}, clear=True):
                     with mock.patch.object(sys, "argv", [
-                            "fantasy_projections", "--db", str(path),
+                            "model", "--db", str(path),
                             "maintenance", "--league", "1", "--dry-run"]):
                         buffer = io.StringIO()
                         with redirect_stdout(buffer):

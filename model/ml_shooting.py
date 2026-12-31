@@ -4944,7 +4944,7 @@ def fit_shooting_folds(dataset_or_cases, outcomes=None, *, folds=None,
                 generated_at_utc=execution,
                 refit_periods=[],
                 extraction_command=(
-                    "python -m fantasy_projections ml shooting-fold-oof "
+                    "python -m model ml shooting-fold-oof "
                     "--input <corrected_dataset_dir> --scoring <label> "
                     "--artifact-root <artifact_root> --output <manifest.json>"),
                 source_metadata={
@@ -5498,7 +5498,7 @@ def fit_shooting_folds(dataset_or_cases, outcomes=None, *, folds=None,
                 for reason in (entry.get("blockers") or [])})},
         "runner": {
             "assignment": "A09b",
-            "implementation": "fantasy_projections.ml_shooting",
+            "implementation": "model.ml_shooting",
             "oofVersion": FOLD_OOF_VERSION,
             "foldArtifactVersion": FOLD_ARTIFACT_VERSION,
             "foldModelVersion": FOLD_MODEL_VERSION,
@@ -5528,12 +5528,12 @@ def fit_shooting_folds(dataset_or_cases, outcomes=None, *, folds=None,
         ],
         "reproductionCommands": {
             "foldFitExport": (
-                "python -m fantasy_projections ml shooting-fold-oof "
+                "python -m model ml shooting-fold-oof "
                 "--input <corrected_dataset_dir> --db <restored_read_only_db_copy> "
                 "--scoring primary --artifact-root <artifact_root> "
                 "--output <oof_manifest.json> --evidence-kind <real_evidence_kind>"),
             "foldPredictions": (
-                "python -m fantasy_projections ml shooting-fold-predict "
+                "python -m model ml shooting-fold-predict "
                 "--input <corrected_dataset_dir> --artifact-root <artifact_root> "
                 "--exposure-package <a09a_exposure_package.json> "
                 "--scoring primary --output <predictions_compact.json>"),

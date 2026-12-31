@@ -1646,7 +1646,7 @@ class DeploymentEquivalentReplayTest(unittest.TestCase):
         self.assertAlmostEqual(score({**line, "pts": 50}, weights)
                                - value, 5.0 + 10.0)
         # Strict beat comparisons use > (ties do not count).
-        comps = __import__("fantasy_projections.model", fromlist=["comparisons"]).comparisons(
+        comps = __import__("model.model", fromlist=["comparisons"]).comparisons(
             [{"gameId": "gx", "week": 8, "forecastBasis": "assumes_playing",
               "_draws": [20, 20, 20, 20]}], 20.0, 8)
         self.assertEqual(comps[0]["games"][0]["pBeatsScoreIfPlays"], 0.0)

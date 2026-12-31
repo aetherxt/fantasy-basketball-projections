@@ -1090,7 +1090,7 @@ class C05DecisionEvidenceAsOfTest(unittest.TestCase):
 
         def run(*args):
             return subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "--db",
+                [sys.executable, "-m", "model", "--db",
                  str(self.db_path), *args],
                 capture_output=True, text=True, env=env, check=True)
 

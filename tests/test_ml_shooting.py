@@ -1558,10 +1558,10 @@ class SimulationAndCandidateTest(unittest.TestCase):
 
         lazy = subprocess.run(
             [sys.executable, "-c",
-             "import sys; from fantasy_projections import model, form, replay_origin; "
-             "import fantasy_projections.__main__; "
-             "assert 'fantasy_projections.ml_replay' not in sys.modules; "
-             "assert 'fantasy_projections.ml_shooting' not in sys.modules; "
+             "import sys; from model import model, form, replay_origin; "
+             "import model.__main__; "
+             "assert 'model.ml_replay' not in sys.modules; "
+             "assert 'model.ml_shooting' not in sys.modules; "
              "print('lazy')"],
             cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
             capture_output=True, text=True, timeout=120)
@@ -1571,7 +1571,7 @@ class SimulationAndCandidateTest(unittest.TestCase):
         env = dict(os.environ)
         env["PYTHONPATH"] = str(ROOT)
         help_result = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml", "--help"],
+            [sys.executable, "-m", "model", "ml", "--help"],
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
         for command in ("shooting-tune", "shooting-fit", "shooting-evaluate",
@@ -1583,7 +1583,7 @@ class SimulationAndCandidateTest(unittest.TestCase):
             out_path = Path(tmp) / "fixture_output.json"
             summary_path = Path(tmp) / "fixture_summary.json"
             result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-fixture", "--input", str(FIXTURE_DATASET),
                  "--artifact", str(artifact), "--case-id", exposure["caseId"],
                  "--exposure", str(EXPOSURE_FIXTURE_PATH),
@@ -1604,7 +1604,7 @@ class SimulationAndCandidateTest(unittest.TestCase):
 
             eval_out = Path(tmp) / "evaluation.json"
             eval_result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-evaluate", "--input", str(FIXTURE_DATASET),
                  "--artifact", str(artifact), "--splits", "fixture_validation",
                  "--bootstrap-replicates", "5", "--scoring", "primary",
@@ -1643,7 +1643,7 @@ class SimulationAndCandidateTest(unittest.TestCase):
             artifact = tmp_path / "artifact"
             fit_output = tmp_path / "fit.json"
             result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-fit", "--input", str(dataset_dir),
                  "--artifact", str(artifact), "--output", str(fit_output),
                  "--scoring", "primary"],
@@ -1663,7 +1663,7 @@ class SimulationAndCandidateTest(unittest.TestCase):
             # Evaluation CLI on this tiny dataset also works.
             eval_out = tmp_path / "eval.json"
             eval_result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "shooting-evaluate", "--input", str(dataset_dir),
                  "--artifact", str(artifact), "--splits", "development",
                  "--bootstrap-replicates", "5", "--output", str(eval_out)],

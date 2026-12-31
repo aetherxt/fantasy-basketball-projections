@@ -1615,7 +1615,7 @@ class CorrectedCliAndDefaultSeparationTest(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         env = {**os.environ, "PYTHONPATH": str(root)}
         result = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml", "--help"],
+            [sys.executable, "-m", "model", "ml", "--help"],
             cwd=root, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stderr)
         for command in ("corrected-label-snapshot", "corrected-manifest",

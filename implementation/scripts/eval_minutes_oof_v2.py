@@ -41,11 +41,11 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from fantasy_projections import ml_features as mf
-from fantasy_projections import ml_minutes as mm
-from fantasy_projections import ml_minutes_oof as mo
-from fantasy_projections import ml_replay as mr
-from fantasy_projections import replay_origin as replay
+from model import ml_features as mf
+from model import ml_minutes as mm
+from model import ml_minutes_oof as mo
+from model import ml_replay as mr
+from model import replay_origin as replay
 
 
 def _sha256_file(path: Path) -> str:

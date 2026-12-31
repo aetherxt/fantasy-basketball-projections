@@ -5,6 +5,7 @@ import copy
 import gzip
 import hashlib
 import json
+import math
 import sqlite3
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -3093,7 +3094,7 @@ def mark_final_coverage_stale(db, game_ids, *, reason="manual_recheck", now=None
 
 
 def refresh(db, league, username, *, offline=False, archive_dir=None, pdf=None, roster=None, now=None,
-            retention_days=None):
+            retention_days=None, refit_calibration=True):
     """Publish one revision. Network is used only for explicitly requested live refreshes."""
     import fcntl
     from . import retention
@@ -3121,7 +3122,7 @@ def refresh(db, league, username, *, offline=False, archive_dir=None, pdf=None, 
         fcntl.flock(lock, fcntl.LOCK_EX)
         return _refresh(db, league, username, offline=offline, archive_dir=archive_dir, pdf=pdf,
                         roster=roster, now=model_cutoff, retention_days=retention_days,
-                        request_started_at=request_started)
+                        request_started_at=request_started, refit_calibration=refit_calibration)
 
 
 def _cleanup_form_states_for_retained_snapshots(db, snapshot_prune):
@@ -3724,7 +3725,7 @@ def _injury_source_entry(diagnostics, **fields):
 
 
 def _refresh(db, league, username, *, offline, archive_dir, pdf, roster, now, retention_days=None,
-             request_started_at=None, timing_mode=None):
+             request_started_at=None, timing_mode=None, refit_calibration=True):
     """Build and atomically publish one refresh revision.
 
     The build runs inside a commit-suppressed SAVEPOINT.  If a snapshot
@@ -3782,7 +3783,7 @@ def _refresh(db, league, username, *, offline, archive_dir, pdf, roster, now, re
                 offline=offline, archive_dir=archive_dir, pdf=pdf,
                 roster=roster, now=current_now,
                 observation_clock=observation_clock,
-                visibility_at=request_started)
+                visibility_at=request_started, refit_calibration=refit_calibration)
         except Exception:
             try:
                 db.execute(f"ROLLBACK TO SAVEPOINT {savepoint}")
@@ -3967,8 +3968,9 @@ def _refresh(db, league, username, *, offline, archive_dir, pdf, roster, now, re
 
 
 def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, now,
-                   observation_clock=None, visibility_at=None):
+                   observation_clock=None, visibility_at=None, refit_calibration=True):
     from . import replay_origin
+    names = sources.player_directory()
     now = revision_store.parse_timestamp(now)
     issued = now.isoformat()
     if observation_clock is None:
@@ -4320,10 +4322,12 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
         fit_hash.update(body)
         if row["min"] > 0 and row["date"] >= season_start:
             latest[row["player"]] = row["team"]
+        # Official finals can introduce players after the bundled index was built.
+        if row.get("boxSource") == "nba_final_box" and row.get("playerName"):
+            names[row["player"]] = row["playerName"]
     for (body,) in db.execute("SELECT body FROM team_games ORDER BY game,team"):
         fit_hash.update(body)
     fit_signature = fit_hash.hexdigest()[:24]
-    names = sources.player_directory()
     people, by_sleeper = sources.build_identity(directory, names, latest, teams)
     team_ids = {abbr: tid for tid, abbr in teams.items()}
     roster_players = [str(key) for key in chosen[0].get("players") or []]
@@ -5050,7 +5054,7 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
         ).date().isoformat()))
     calibration_fit_attempt = None
     calibration_diagnostic_key = None
-    if stale and coverage:
+    if refit_calibration and stale and coverage:
         from .calibration import fit_release
         calibration_fit_diagnostics = {}
         fitted_validation = fit_release(
@@ -5376,7 +5380,7 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
         return issue_timing_cache[game_id]
 
     for pid, person in people.items():
-        rows = histories[pid]
+        rows = histories.get(pid, [])
         team = person.get("team")
         if team not in future and not any(r["game"] in week_by_game for r in rows):
             continue
@@ -6637,7 +6641,7 @@ def _player_game_set_context(snapshot_data, pid, player_games, resolution,
 def player_view(snapshot_data, pid, *, threshold=None, week=None, start=None, end=None, selected_ids=None,
                 include_form=False, path_model="independent", db=None,
                 schedule_context=None, schedule_override=None, fpts_thresholds=None,
-                minutes_thresholds=None):
+                minutes_thresholds=None, include_role_scenario=False, include_matchup_draws=False):
     if pid not in snapshot_data["people"]:
         raise LookupError("NBA player ID not found")
     requested_fpts = threshold_stats.parse_fpts_thresholds(fpts_thresholds)
@@ -6648,6 +6652,14 @@ def player_view(snapshot_data, pid, *, threshold=None, week=None, start=None, en
     publication_dt = revision_store.optional_timestamp(
         publication.get("availableAt") or publication.get("publishedAt"))
     publication_verified = bool(publication.get("availabilityVerified"))
+    form = (snapshot_data.get("forms") or {}).get(pid) if include_role_scenario else None
+    role_by_game = {}
+    if isinstance(form, dict):
+        for scenario in form.get("scenarios") or ():
+            current = (scenario.get("scenarios") or {}).get("currentRoleBaselineConversion")
+            if current and current.get("projectedFpts") and scenario.get("sourceForecastId"):
+                key = (scenario.get("gameId"), scenario["sourceForecastId"], scenario.get("forecastBasis"))
+                role_by_game[key] = current["projectedFpts"]
     public_games = []
     for game in selection:
         public_game = {k: v for k, v in game.items() if not k.startswith("_")}
@@ -6657,6 +6669,9 @@ def player_view(snapshot_data, pid, *, threshold=None, week=None, start=None, en
         public_game["thresholdStats"] = threshold_stats.forecast_view_statistics(
             game, scoring_version=snapshot_data.get("scoringVersion"),
             fpts_thresholds=requested_fpts, minutes_thresholds=requested_minutes)
+        key = (game.get("gameId"), game.get("forecastId"), game.get("forecastBasis"))
+        if key in role_by_game:
+            public_game["roleScenarioFpts"] = role_by_game[key]
         # D12 future-display contract: a forecast made available only at/after
         # its game tipoff stays stored and readable as diagnostic state but is
         # labelled unavailable instead of being silently presented as pretip.
@@ -6723,6 +6738,14 @@ def player_view(snapshot_data, pid, *, threshold=None, week=None, start=None, en
             "status": status,
             "unavailableReason": unavailable_reason,
         }
+        if include_matchup_draws and display_eligible:
+            if game.get("forecastBasis") == "official_status_zero":
+                public_game["matchupDraws"] = [0]
+            elif game.get("forecastBasis") == "assumes_playing":
+                draws = game.get("_draws")
+                if isinstance(draws, (list, tuple)) and draws and all(
+                        type(value) in (int, float) and math.isfinite(value) for value in draws):
+                    public_game["matchupDraws"] = draws
         public_games.append(public_game)
     resolution = player_schedule.resolve_player_schedule(
         snapshot_data, pid, db=db, context=schedule_context,
@@ -6753,10 +6776,64 @@ def player_view(snapshot_data, pid, *, threshold=None, week=None, start=None, en
     return response
 
 
-def roster_view(value, **params):
-    return {**public_meta(value), "players": [
+def _snapshot_player_selection(value, sleeper_ids):
+    saved_roster = {str(row["sleeperId"]): row for row in value["roster"] if row.get("sleeperId")}
+    identities = defaultdict(list)
+    for pid, person in value["people"].items():
+        if person.get("sleeperId"):
+            identities[str(person["sleeperId"])].append((pid, person))
+    for sleeper_id in sleeper_ids:
+        saved = saved_roster.get(sleeper_id, {})
+        matches = identities[sleeper_id]
+        if saved.get("playerId") in value["people"]:
+            yield saved
+        elif len(matches) == 1:
+            pid, person = matches[0]
+            yield {**saved, "sleeperId": sleeper_id, "playerId": pid, "name": person.get("name")}
+        else:
+            yield {**saved, "sleeperId": sleeper_id, "playerId": None}
+
+
+def matchup_replay_scores(db, start, player_ids, weights):
+    from . import grading_evidence
+
+    cutoff = date.fromisoformat(start)
+    before = datetime.combine(cutoff, datetime.min.time(), tzinfo=sources.ET)
+    rows = revision_store.appearance_rows_at(
+        db, before, players=player_ids, cutoff_date=cutoff - timedelta(days=1))
+    scores = defaultdict(list)
+    for row in sorted(rows, key=lambda row: (row["date"], row["game"]), reverse=True):
+        player_scores = scores[str(row["player"])]
+        if len(player_scores) >= 20:
+            continue
+        evidence = grading_evidence.evidence_summary(grading_evidence.classify(row, weights))
+        score_value = evidence.get("authoritativeFpts")
+        if score_value is None:
+            score_value = evidence.get("provisionalFpts")
+        if score_value is not None:
+            player_scores.append(score_value)
+    return scores
+
+
+def roster_view(value, *, sleeper_ids=None, matchup_replay_start=None, **params):
+    metadata = public_meta(value)
+    rows = value["roster"]
+    if sleeper_ids is not None:
+        rows = _snapshot_player_selection(value, sleeper_ids)
+        weights = value.get("scoringWeights")
+        metadata["scoringWeights"] = weights
+        metadata["unsupportedScoringKeys"] = sorted(
+            key for key, weight in (weights or {}).items() if weight and key not in SUPPORTED)
+    players = [
         {**row, **player_view(value, row["playerId"], **params)} if row["playerId"] else
-        {**row, "coverage": "unresolved_nba_identity", "games": []} for row in value["roster"]]}
+        {**row, "coverage": "unresolved_nba_identity", "games": []} for row in rows]
+    if matchup_replay_start and params.get("db") is not None:
+        scores = matchup_replay_scores(params["db"], matchup_replay_start,
+                                      [row["playerId"] for row in players if row["playerId"]],
+                                      value.get("scoringWeights") or {})
+        for row in players:
+            row["matchupReplayScores"] = scores.get(str(row["playerId"]), [])
+    return {**metadata, "players": players}
 
 
 def search(value, query):

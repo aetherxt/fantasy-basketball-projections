@@ -968,20 +968,20 @@ def main(argv: list[str] | None = None) -> int:
         },
         "reproduction": [
             "cd /home/aether/Documents/fantasy/fantasy-projections",
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/stage2_live_capture_20261228.py --mode prepare "
             "--working-db data/eval/20261229/dec16-29/working/coverage.sqlite3 "
             "--run-root data/eval/20261229/dec16-29/refresh-runs",
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
-            "-m fantasy_projections ml build-features "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
+            "-m model ml build-features "
             "--db data/eval/20261229/dec16-29/working/coverage.sqlite3 "
             "--start 2026-12-16 --end 2026-12-29 --scoring primary --origins 3 "
             "--output data/eval/20261229/dec16-29/test-dataset",
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_dec16_29_predict_challengers.py",
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_dec16_29_predict_released.py",
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_dec16_29_grade.py",
         ],
     }

@@ -954,7 +954,7 @@ class MLForestSyntheticTests(unittest.TestCase):
             env.update({"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1",
                         "MKL_NUM_THREADS": "1", "NUMEXPR_NUM_THREADS": "1"})
             audit = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml",
+                [sys.executable, "-m", "model", "ml",
                  "forest-synthetic-audit", "--output", str(output_path)],
                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(audit.returncode, 0, audit.stderr)
@@ -965,14 +965,14 @@ class MLForestSyntheticTests(unittest.TestCase):
             saved = json.loads(output_path.read_text())
             self.assertTrue(saved["passed"])
             help_result = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml", "forest-replay", "--help"],
+                [sys.executable, "-m", "model", "ml", "forest-replay", "--help"],
                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
             self.assertEqual(help_result.returncode, 0, help_result.stderr)
             for token in ("--input", "--artifact-dir", "--export-dir", "--draw-count",
                           "--max-depth", "--min-samples-leaf"):
                 self.assertIn(token, help_result.stdout)
             existing = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "ml", "validate-fixture",
+                [sys.executable, "-m", "model", "ml", "validate-fixture",
                  "--file", str(FIXTURE_FILE)],
                 cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
             self.assertEqual(existing.returncode, 0, existing.stderr)

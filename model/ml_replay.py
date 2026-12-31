@@ -5403,7 +5403,7 @@ DEFAULT_CORRECTED_MODEL_VERSION = "pending_corrected_model_fit"
 DEFAULT_CORRECTED_CALIBRATION_VERSION = "pending_corrected_calibration_fit"
 DEFAULT_CORRECTED_PREPROCESSING_VERSION = "pit-ml-preprocessing-1"
 DEFAULT_CORRECTED_EXTRACTION_COMMAND = (
-    "python -m fantasy_projections ml build-corrected-features "
+    "python -m model ml build-corrected-features "
     "--db <restored_read_only_db_copy> --start <YYYY-MM-DD> --end <YYYY-MM-DD> "
     "--fit-cutoff <ISO-OR-DATE> --output <immutable_dataset_dir>")
 

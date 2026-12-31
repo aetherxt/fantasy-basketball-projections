@@ -31,6 +31,16 @@ def threshold_option(params, name):
     return ",".join(str(value) for value in values)
 
 
+def sleeper_player_ids(params):
+    raw = option(params, "sleeperPlayerIds")
+    if raw is None:
+        return None
+    ids = raw.split(",")
+    if len(ids) > 100 or not all(re.fullmatch(PID, value) for value in ids):
+        raise ValueError("sleeperPlayerIds must be a comma-separated list of up to 100 Sleeper player IDs")
+    return list(dict.fromkeys(ids))
+
+
 def date_range(start, end):
     start = date.fromisoformat(start).isoformat() if start else None
     end = date.fromisoformat(end).isoformat() if end else None
@@ -273,7 +283,18 @@ def handler(db_path):
                 value = service.snapshot(db, league, roster_path[1] if roster_path else option(p, "rosterId"),
                                          option(p, "asOf"))
                 if roster_path:
-                    return self.reply(service.roster_view(value, db=db, **read_options(p)))
+                    role_scenario = option(p, "includeRoleScenario")
+                    if role_scenario not in (None, "true", "false"):
+                        raise ValueError("includeRoleScenario must be true or false")
+                    matchup_draws = option(p, "includeMatchupDraws")
+                    if matchup_draws not in (None, "true", "false"):
+                        raise ValueError("includeMatchupDraws must be true or false")
+                    replay_start, _ = date_range(option(p, "matchupReplayStart"), None)
+                    return self.reply(service.roster_view(
+                        value, db=db, sleeper_ids=sleeper_player_ids(p),
+                        include_role_scenario=role_scenario == "true",
+                        include_matchup_draws=matchup_draws == "true",
+                        matchup_replay_start=replay_start, **read_options(p)))
                 if rest == "players/search":
                     return self.reply({**service.public_meta(value), "matches": service.search(value, option(p, "q") or "")})
                 player, action = player_path.groups()
@@ -316,6 +337,8 @@ def cli():
     refresh.add_argument("--offline", action="store_true")
     refresh.add_argument("--archive-dir", type=Path, help="Local fantasy-{table}-{season}.parquet files")
     refresh.add_argument("--injury-report", type=Path)
+    refresh.add_argument("--reuse-calibration", action="store_true",
+                         help="Use the existing eligible calibration or default fallback while refreshing game data and role models")
     refresh.add_argument("--retention-days", type=float,
                          help="Opt-in scorecard draw retention window in days after tipoff; "
                               "default off (env FANTASY_PROJECTIONS_SCORECARD_RETENTION_DAYS)")
@@ -1724,7 +1747,8 @@ def cli():
                 if options.action == "refresh":
                     result = service.refresh(db, options.league, options.username, offline=options.offline,
                                              archive_dir=options.archive_dir, pdf=options.injury_report,
-                                             roster=options.roster, retention_days=refresh_retention_days)
+                                             roster=options.roster, retention_days=refresh_retention_days,
+                                             refit_calibration=not options.reuse_calibration)
                 elif options.action == "backtest":
                     from .backtest import run
                     value = service.snapshot(db, options.league)

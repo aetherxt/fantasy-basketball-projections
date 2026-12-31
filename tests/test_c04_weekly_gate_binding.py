@@ -1327,7 +1327,7 @@ class C04WeeklyGateBindingTests(unittest.TestCase):
                 training_cutoff="2026-12-01",
                 training_outcome_ids=[],
                 feature_version=__import__(
-                    "fantasy_projections.ml_features",
+                    "model.ml_features",
                     fromlist=["FEATURE_VERSION"]).FEATURE_VERSION,
                 preprocessing_version="ensemble_metadata_preprocessing_1",
                 calibration_version="none",
@@ -1380,7 +1380,7 @@ class C04WeeklyGateBindingTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(fixture["manifest"]),
                                  encoding="utf-8")
         proc = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "weekly-lockin-evaluate", "--input", str(manifest_path),
              "--evidence-kind", "synthetic_fixture"],
             capture_output=True, text=True, cwd=str(

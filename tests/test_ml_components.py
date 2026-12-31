@@ -2058,7 +2058,7 @@ class ReplayCliArtifactTest(unittest.TestCase):
 
     def run_cli(self, *args):
         return subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", *args],
+            [sys.executable, "-m", "model", *args],
             cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
             capture_output=True, text=True, timeout=180)
 
@@ -2356,12 +2356,12 @@ class ReplayCliArtifactTest(unittest.TestCase):
         self.assertEqual(model.VERSION, "quarter-role-closing-6")
         lazy = subprocess.run(
             [sys.executable, "-c",
-             "import sys; import fantasy_projections.model; "
-             "import fantasy_projections.form; import fantasy_projections.replay_origin; "
-             "import fantasy_projections.__main__; "
-             "assert 'fantasy_projections.ml_components' not in sys.modules; "
-             "assert 'fantasy_projections.ml_replay' not in sys.modules; "
-             "assert 'fantasy_projections.ml_features' not in sys.modules; "
+             "import sys; import model.model; "
+             "import model.form; import model.replay_origin; "
+             "import model.__main__; "
+             "assert 'model.ml_components' not in sys.modules; "
+             "assert 'model.ml_replay' not in sys.modules; "
+             "assert 'model.ml_features' not in sys.modules; "
              "print('lazy')"],
             cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
             capture_output=True, text=True, timeout=60)

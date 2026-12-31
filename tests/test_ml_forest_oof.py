@@ -1159,7 +1159,7 @@ class CorrectedForestOOFTests(unittest.TestCase):
             "PYTHONPYCACHEPREFIX": str(self.tmp / "pycache"),
         }
         command = [
-            sys.executable, "-m", "fantasy_projections", "ml", "forest-oof",
+            sys.executable, "-m", "model", "ml", "forest-oof",
             "--input", str(dataset_dir),
             "--corrected-manifest", str(manifest_path),
             "--revision-db", str(rows_path),

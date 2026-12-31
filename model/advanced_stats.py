@@ -3755,7 +3755,7 @@ def _json_default(value):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="python3 -m fantasy_projections.advanced_stats",
+        prog="python3 -m model.advanced_stats",
         description="Versioned advanced basketball features: probe, import, audit, lookup, prune")
     sub = parser.add_subparsers(dest="action", required=True)
     probe = sub.add_parser("probe", help="Show/source probe results (no network by default)")

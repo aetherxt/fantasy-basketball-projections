@@ -2,7 +2,7 @@
 
 Run with:
 
-    python3 -m fantasy_projections.role_validation --db data/player-projections.sqlite3
+    python3 -m model.role_validation --db data/player-projections.sqlite3
 
 The baseline is the published quarter simulator with neither a supplied role
 state nor closing probability. Each candidate changes only one input so the

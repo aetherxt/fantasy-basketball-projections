@@ -8,6 +8,10 @@ The December 27 diagnostic comparison used an uncalibrated reconstruction of the
 
 The December 29 evaluation refit through December 15 and scored eligible games from December 17–28. December 16 had no eligible post-freeze origin. Nine December 29 games were pending at the scoring cutoff. On 2,189 matched cases the frozen blend and composed model had the lowest diagnostic CRPS. The comparator used reconstructed inputs and the sample covered three ISO weeks, so the results support keeping `quarter-role-closing-6` as the serving model. The role HMM improved minutes median MAE from 5.195 to 5.075 and reduced nominal 80% interval coverage from 66.8% to 57.6%. The matched cohort had zero cases with no prior NBA appearances. [Frozen evaluation plan](../implementation/evaluation-run-20261229/dec16-29/evaluation-plan.md) · [Results](../implementation/evaluation-run-20261229/dec16-29/final-summary.md) · [Role HMM detail](../implementation/evaluation-run-20261229/dec16-29/role-hmm-detail.json)
 
+## Online role-update research (Task 1)
+
+Reviewed cross-domain and NBA methods for debut forecasts, injury returns and midseason role changes. The research shortlisted HMM dispersion and pooled online workload updates and defined the backtest controls. [Online role update research](../research-notes/online-role-updates.md) · [Cross-domain review](../research-notes/cross-domain-data-modeling.md)
+
 ## Online role-update backtest (Task 2)
 
 The Task 2 retrospective backtest replayed six arms over two NBA seasons
@@ -20,10 +24,11 @@ prior with online updates. Career starts were verified from archived NBA.com
 bio pages; injury-return episodes used publication-timed archived reports.
 No candidate met the predeclared advance criteria on both gate blocks.
 `online_update` beat the same fixed prior in every block and materially
-improved interval coverage, but did not beat the current HMM path on FPTS
-CRPS or minutes median error and exceeded the 25% role-expansion
-false-breakout limit. `hmm_dispersion` passed the confirmation calibration
-checks but failed final validation on CRPS and Brier deterioration. The
+improved interval coverage. Its FPTS CRPS was worse than the HMM path in
+confirmation and slightly better in final validation, below the required
+improvement on both blocks. It also worsened minutes median error and
+exceeded the 25% role-expansion false-breakout limit.
+`hmm_dispersion` passed the confirmation calibration checks but failed final validation on CRPS and Brier deterioration. The
 current HMM path produced no usable debut forecasts, while candidate arms
 covered all debuts; the fixed rookie prior was over-dispersed relative to the
 recent-workload reference. The serving model remains `quarter-role-closing-6`.
@@ -49,7 +54,7 @@ These are the gates for the earlier main-model challenger comparison. Freeze the
 
 | Work | Outcome and retained evidence |
 | --- | --- |
-| Runtime, player lookup and Lock-In | Added versioned scoring, form and weekly history, game-set and verified-final handling, scorecard retention, thresholds and experimental shared weekly paths. The current feature contract is in [API usage](../usage.md) and [OpenAPI](../fantasy_projections/openapi.json). |
+| Runtime, player lookup and Lock-In | Added versioned scoring, form and weekly history, game-set and verified-final handling, scorecard retention, thresholds and experimental shared weekly paths. The current feature contract is in [API usage](../usage.md) and [OpenAPI](../model/openapi.json). |
 | Forecast experiments | Added point-in-time feature datasets and direct, forest and composed distributions, followed by score and coherent-box blends. The retained [evaluation index](../implementation/README.md#model-comparisons) links to the runs and mechanisms for reproduction. |
 | A–C corrective merges | Fixed point-in-time evidence selection, source authority, grading, candidate artifact provenance and portable fixtures. Reports in Git include `merge-20261222-210553.md`, `merge-20261223-101609.md`, and `merge-20261224-192318.md`. |
 | D promotion and debugging | Promoted the integrated correction batch to main, repaired remaining fixture and code failures, and optimized repeat snapshot reads in D51. Reports in Git include `merge-20261226-163115.md`, `merge-20261227-051122.md`, and `merge-20261227-083143.md`. |

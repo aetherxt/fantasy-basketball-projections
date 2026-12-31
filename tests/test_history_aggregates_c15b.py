@@ -461,7 +461,7 @@ class RoleAndFormEvidenceTest(unittest.TestCase):
         assert_json_finite(self, result)
 
     def test_form_latest_game_fpts_uses_shared_score_evidence(self):
-        histories = __import__("fantasy_projections.test_form", fromlist=[
+        histories = __import__("model.test_form", fromlist=[
             "synthetic_histories"]).synthetic_histories()
         rows = copy.deepcopy(histories["p0"])
         for row in rows:
@@ -618,10 +618,10 @@ class ServiceHistoryEvidenceIntegrationTest(unittest.TestCase):
         assert_json_finite(self, result)
         assert_json_finite(self, lookup)
         # Normal CLI JSON output remains finite and uses the same resolver.
-        cli_main = __import__("fantasy_projections.__main__", fromlist=["cli"])
+        cli_main = __import__("model.__main__", fromlist=["cli"])
         buffer = io.StringIO()
         with mock.patch.object(sys, "argv", [
-                "fantasy_projections", "--db", str(db.execute(
+                "model", "--db", str(db.execute(
                     "PRAGMA database_list").fetchone()[2]),
                 "player-history", "--league", "1", "--roster", "7",
                 "--player", "p1", "--last-n", "10",

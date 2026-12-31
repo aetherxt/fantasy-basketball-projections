@@ -2500,10 +2500,10 @@ class LeadIntegrationTest(unittest.TestCase):
                 db.commit()
             finally:
                 db.close()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             # CLI projections output carries top-level and per-forecast fields.
             with mock.patch.object(sys, "argv", [
-                    "fantasy_projections", "--db", str(path),
+                    "model", "--db", str(path),
                     "projections", "--league", "1", "--roster", "7"]):
                 buffer = io.StringIO()
                 with redirect_stdout(buffer):

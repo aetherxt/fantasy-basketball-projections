@@ -1769,7 +1769,7 @@ class FixtureAndCliIntegrationTest(unittest.TestCase):
         env = dict(os.environ)
         env["PYTHONPATH"] = str(ROOT)
         return subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", *args],
+            [sys.executable, "-m", "model", *args],
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
 
     def test_fixture_saved_rows_work_with_ordinary_forecast_builder(self):
@@ -1879,10 +1879,10 @@ class FixtureAndCliIntegrationTest(unittest.TestCase):
         # experimental ML modules lazily.
         lazy = subprocess.run(
             [sys.executable, "-c",
-             "import sys; from fantasy_projections import model, form, replay_origin; "
-             "import fantasy_projections.__main__; "
-             "assert 'fantasy_projections.ml_replay' not in sys.modules; "
-             "assert 'fantasy_projections.ml_features' not in sys.modules; print('lazy')"],
+             "import sys; from model import model, form, replay_origin; "
+             "import model.__main__; "
+             "assert 'model.ml_replay' not in sys.modules; "
+             "assert 'model.ml_features' not in sys.modules; print('lazy')"],
             cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
             capture_output=True, text=True, timeout=60)
         self.assertEqual(lazy.returncode, 0, lazy.stderr)

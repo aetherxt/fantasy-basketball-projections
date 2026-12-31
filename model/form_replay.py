@@ -13,7 +13,7 @@ The frozen predeclaration is
 ``implementation/part-1-task-1-predeclaration-20261219-180746.md``.
 Run from a temporary copy of the database, for example::
 
-    python3 -m fantasy_projections.form_replay \
+    python3 -m model.form_replay \
         --db "$scratch"/p1-t1-db.sqlite3 \
         --blocks retrospective_audit \
         --output "$scratch"/p1-t1-replay.json

@@ -2113,7 +2113,7 @@ class ResidualEvidenceIntegrationTests(unittest.TestCase):
         cli_dir = self._tmp / "cli_export"
         cli_summary = self._tmp / "cli_summary.json"
         proc = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "a09d-compose",
              "--input", str(self.bundle_root / "dataset"),
              "--manifest", str(self.bundle_root / "corrected_manifest.json"),
@@ -2143,7 +2143,7 @@ class ResidualEvidenceIntegrationTests(unittest.TestCase):
             cli_manifest["dependencePriorResidualRows"]["fold_2"]["identity"][
                 "rowCount"], 8)
         blocker_proc = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "a09d-real-blockers",
              "--minutes-root", str(self.bundle_root / "minutes"),
              "--shooting-root", str(self.bundle_root / "shooting"),

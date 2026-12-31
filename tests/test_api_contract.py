@@ -14,7 +14,6 @@ import contextlib
 import copy
 import email.message
 import http.client
-import importlib
 import io
 import json
 import os
@@ -257,7 +256,7 @@ class SleeperDiscoveryIntegrationTest(unittest.TestCase):
                                   side_effect=_fetch(fixtures, calls)), \
                 mock.patch.object(
                     sys, "argv",
-                    ["fantasy_projections", "leagues", *args]), \
+                    ["model", "leagues", *args]), \
                 contextlib.redirect_stdout(output):
             cli_main.cli()
         return json.loads(output.getvalue()), calls
@@ -837,6 +836,25 @@ class D14OpenApiContractTest(unittest.TestCase):
                     ]),
                     ("1002", "No Games", "DEN", [], []),
                 ])
+            snap7["people"]["2001"] = {
+                "id": "2001", "name": "Opponent Player", "team": "DEN",
+                "sleeperId": "3001", "fantasyRosterId": "8",
+            }
+            snap7["forecasts"]["2001"] = [{
+                **snap7["forecasts"]["1001"][0], "playerId": "2001",
+                "forecastId": "opponent-current", "_draws": [1.0, 3.0, 5.0],
+            }]
+            role_scenario = {
+                "gameId": "g2", "sourceForecastId": "opponent-current",
+                "forecastBasis": "assumes_playing",
+                "scenarios": {"currentRoleBaselineConversion": {
+                    "projectedFpts": {"p10": 2, "p25": 3, "p50": 4, "p75": 5, "p90": 6},
+                }},
+            }
+            snap7["forms"] = {
+                "2001": {"scenarios": [role_scenario]},
+                "1001": {"scenarios": [role_scenario]},
+            }
             snap8 = _make_snapshot(
                 "1", "8", "2026-12-16T12:00:00+00:00", "legacy-model-8", [
                     ("1001", "Test Player Eight", "LAL", [
@@ -914,6 +932,41 @@ class D14OpenApiContractTest(unittest.TestCase):
         self.assertEqual(roster_props["forecastWeeks"]["type"], ["array", "null"])
         self.assertEqual(roster_props["weekOrder"]["type"], ["array", "null"])
         self.assertIn("anyOf", roster_props["scheduleCalendar"])
+
+    def test_matchup_player_selection_uses_one_snapshot(self):
+        path = "/api/v1/leagues/1/rosters/7/projections"
+        status, roster = _get(self.server, path)
+        self.assertEqual(status, 200)
+        self.assertEqual([row["playerId"] for row in roster["players"]], ["1001", "1002"])
+
+        status, selected = _get(self.server, f"{path}?sleeperPlayerIds=3001,9999,3001")
+        self.assertEqual(status, 200)
+        self.assertEqual(selected["issuedAt"], roster["issuedAt"])
+        self.assertEqual(selected["scoringWeights"], {"pts": 1.0})
+        self.assertEqual(selected["unsupportedScoringKeys"], [])
+        opponent, unresolved = selected["players"]
+        self.assertEqual(opponent["player"]["name"], "Opponent Player")
+        self.assertEqual(opponent["games"][0]["projectedFpts"]["p50"], 3)
+        self.assertNotIn("roleScenarioFpts", opponent["games"][0])
+        self.assertNotIn("matchupDraws", opponent["games"][0])
+        self.assertEqual(unresolved["sleeperId"], "9999")
+        self.assertEqual(unresolved["coverage"], "unresolved_nba_identity")
+        self.assertEqual(unresolved["games"], [])
+        self.assertEqual(_get(self.server, f"{path}?sleeperPlayerIds=3001,bad")[0], 400)
+        self._validate([("matchup-selection", "Roster", selected)])
+        status, comparison = _get(
+            self.server, f"{path}?sleeperPlayerIds=3001&includeRoleScenario=true&includeMatchupDraws=true")
+        self.assertEqual(status, 200)
+        game = comparison["players"][0]["games"][0]
+        self.assertEqual(game["projectedFpts"]["p50"], 3)
+        self.assertEqual(game["roleScenarioFpts"]["p50"], 4)
+        self.assertEqual(game["matchupDraws"], [1.0, 3.0, 5.0])
+        self._validate([("matchup-role-scenario", "Roster", comparison)])
+        status, roster_with_role = _get(self.server, f"{path}?includeRoleScenario=true")
+        self.assertEqual(status, 200)
+        self.assertNotIn("roleScenarioFpts", roster_with_role["players"][0]["games"][0])
+        self.assertEqual(_get(self.server, f"{path}?includeRoleScenario=bad")[0], 400)
+        self.assertEqual(_get(self.server, f"{path}?includeMatchupDraws=bad")[0], 400)
 
     def test_legacy_snapshot_http_payloads_validate_and_select_roster(self):
         status, roster = _get(
@@ -1327,7 +1380,7 @@ def parse_http_response(raw):
 
 class RefreshRequestBodyTest(unittest.TestCase):
     def setUp(self):
-        self.cli_main = importlib.import_module("fantasy_projections.__main__")
+        self.cli_main = cli_main
         self._tmp = tempdir()
         self.db_path = Path(self._tmp.name) / "api.db"
         db = service.connect(self.db_path)

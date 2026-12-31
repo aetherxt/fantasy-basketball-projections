@@ -223,6 +223,8 @@ def load_name_map(path=None):
         source = Path(path)
         if source.suffix.lower() == ".json":
             payload = json.loads(source.read_text(encoding="utf-8"))
+            if isinstance(payload, dict) and isinstance(payload.get("players"), dict):
+                payload = payload["players"]
             if not isinstance(payload, dict) or not payload:
                 raise SourceCoverageError(f"empty player-name map in {source}")
             return {str(key): str(value) for key, value in payload.items()}
@@ -2613,7 +2615,7 @@ def _build_parser():
                             metavar="LABEL=PATH",
                             help="Verified cache root (repeatable; default: six audited roots)")
         target.add_argument("--names", type=Path,
-                            help="Player-name map (TS or JSON); default shared nba-player-names.ts")
+                            help="Player-name map (TS or JSON); defaults to the bundled NBA index")
 
     probe = sub.add_parser("probe", help="Inventory local evidence (read-only by default)")
     probe.add_argument("--db", type=Path, help="Optional restored DB to match cache rows")

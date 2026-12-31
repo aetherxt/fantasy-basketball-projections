@@ -132,7 +132,7 @@ def run_cli(args):
         "OMP_NUM_THREADS": "2",
     }
     result = subprocess.run(
-        [sys.executable, "-m", "fantasy_projections", "ml", *args],
+        [sys.executable, "-m", "model", "ml", *args],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
     if result.returncode != 0:
         raise AssertionError(
@@ -687,7 +687,7 @@ class OriginUniverseCliFixtureTest(unittest.TestCase):
                     case["originUniverse"]["universeStatus"],
                     "diagnostic_retrospective_matched_cohort")
         bad = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "build-corrected-features", "--db", str(self.db_path),
              "--start", "2027-01-18", "--end", "2027-02-12",
              "--mode", "origin_universe", "--retrospective-diagnostic",
@@ -745,7 +745,7 @@ class OriginUniverseCliFixtureTest(unittest.TestCase):
             **os.environ, "PYTHONPATH": str(ROOT),
             "OPENBLAS_NUM_THREADS": "2", "OMP_NUM_THREADS": "2"}
         audit = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "corrected-audit", "--db", str(db_missing),
              "--start", "2027-01-18", "--end", "2027-02-12",
              "--allow-diagnostic-only"],

@@ -813,7 +813,7 @@ class D24WeeklyGradeRevisionTests(unittest.TestCase):
 
         cli_out = self.tmp / "d24-cli-subprocess.json"
         proc = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "weekly-lockin-evaluate", "--input", str(manifest_path),
              "--evidence-kind", "synthetic_fixture",
              "--output", str(cli_out)],
@@ -1289,7 +1289,7 @@ class ScopedSnapshotScoringTest(unittest.TestCase):
                     45 * 4.0 + 12 * 1.0 + 12 * 1.0 + 3 * 2.0 + 2 * 2.0 + 2.5)
                 self.assertAlmostEqual(score({**line, "pts": 50}, alternate)
                                        - base_score, 5.0 * 4.0 + 5.0)
-                strict = __import__("fantasy_projections.model",
+                strict = __import__("model.model",
                                     fromlist=["comparisons"]).comparisons(
                     [{"gameId": "gx", "week": 8,
                       "forecastBasis": "assumes_playing",

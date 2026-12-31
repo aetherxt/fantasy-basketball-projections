@@ -805,12 +805,12 @@ def run_cli(args, *, timeout=120):
         "PYTHONDONTWRITEBYTECODE": "1",
     })
     return subprocess.run(
-        [sys.executable, "-m", "fantasy_projections", *args],
+        [sys.executable, "-m", "model", *args],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
 
 
 def start_api_server(path):
-    cli_main = importlib.import_module("fantasy_projections.__main__")
+    cli_main = importlib.import_module("model.__main__")
     server = ThreadingHTTPServer(("127.0.0.1", 0), cli_main.handler(str(path)))
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -3021,7 +3021,7 @@ class D16SnapshotIdentityTest(SnapshotIdentityTestBase):
         env = dict(os.environ)
         env["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
-        base_cmd = [sys.executable, "-m", "fantasy_projections",
+        base_cmd = [sys.executable, "-m", "model",
                     "--db", str(db_path)]
         roster_run = subprocess.run(
             base_cmd + ["projections", "--league", "1", "--roster", "7",

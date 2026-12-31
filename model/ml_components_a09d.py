@@ -12637,7 +12637,7 @@ def expected_real_commands():
         {
             "step": "build_authorized_frozen_corrected_dataset",
             "command": (
-                f"{py} -m fantasy_projections ml build-corrected-features "
+                f"{py} -m model ml build-corrected-features "
                 "--db <frozen_restored_readonly_copy.sqlite3> --start 2025-10-21 "
                 "--end 2026-11-30 --require-authoritative --include-outcome-ids "
                 "--output <frozen_corrected_dataset_dir>"),
@@ -12646,7 +12646,7 @@ def expected_real_commands():
         {
             "step": "fit_a09a_minutes_oof_artifacts",
             "command": (
-                f"{py} -m fantasy_projections ml minutes-oof-fit "
+                f"{py} -m model ml minutes-oof-fit "
                 "--input <frozen_corrected_dataset_dir> --manifest "
                 "<frozen_corrected_dataset_dir>/manifest.json --db "
                 "<frozen_restored_readonly_copy.sqlite3> --targets "
@@ -12657,7 +12657,7 @@ def expected_real_commands():
         {
             "step": "fit_a09b_shooting_oof_artifacts",
             "command": (
-                f"{py} -m fantasy_projections ml shooting-fold-oof --input "
+                f"{py} -m model ml shooting-fold-oof --input "
                 "<frozen_corrected_dataset_dir> --db "
                 "<frozen_restored_readonly_copy.sqlite3> --scoring primary "
                 "--artifact-root <real_a09b_root> --output "
@@ -12666,7 +12666,7 @@ def expected_real_commands():
         {
             "step": "fit_a09c_counts_oof_artifacts",
             "command": (
-                f"{py} -m fantasy_projections ml fit-counts-oof --input "
+                f"{py} -m model ml fit-counts-oof --input "
                 "<frozen_corrected_dataset_dir> --db "
                 "<frozen_restored_readonly_copy.sqlite3> --exposure "
                 "<real_a09a_shared_exposures.json> --output-dir <real_a09c_bundle> "
@@ -12675,7 +12675,7 @@ def expected_real_commands():
         {
             "step": "build_verified_released_comparator_export",
             "command": (
-                f"{py} -m fantasy_projections ml replay-baseline ... (A03a/A03b "
+                f"{py} -m model ml replay-baseline ... (A03a/A03b "
                 "released whole-line comparator export with complete lines and "
                 "aligned minutes for the common cases)"),
             "prerequisite": "verified production reference matching current model/scoring (blocked at checkpoint 3)",
@@ -12683,7 +12683,7 @@ def expected_real_commands():
         {
             "step": "build_predeclared_common_case_manifest",
             "command": (
-                f"{py} -m fantasy_projections ml a09d-common-manifest --input "
+                f"{py} -m model ml a09d-common-manifest --input "
                 "<frozen_corrected_dataset_dir> --manifest "
                 "<frozen_corrected_dataset_dir>/manifest.json --output "
                 "<a09d_common_manifest.json> --seed 20261220"),
@@ -12691,7 +12691,7 @@ def expected_real_commands():
         {
             "step": "compose_and_export_real_heads_no_synthetic_flags",
             "command": (
-                f"{py} -m fantasy_projections ml a09d-compose --input "
+                f"{py} -m model ml a09d-compose --input "
                 "<frozen_corrected_dataset_dir> --manifest "
                 "<frozen_corrected_dataset_dir>/manifest.json --minutes-root "
                 "<real_a09a_root> --shooting-root <real_a09b_root> --counts-root "
@@ -12702,7 +12702,7 @@ def expected_real_commands():
         {
             "step": "verify_real_export_authoritatively",
             "command": (
-                f"{py} -m fantasy_projections ml a09d-verify --export-dir "
+                f"{py} -m model ml a09d-verify --export-dir "
                 "<a09d_real_export_dir> --require-real --require-production-comparator "
                 "--output <a09d_verify.json>"),
         },

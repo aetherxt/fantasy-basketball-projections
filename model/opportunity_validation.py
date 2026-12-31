@@ -2,7 +2,7 @@
 
 Run on a temporary database copy after extracting compact archive features::
 
-    python3 -m fantasy_projections.opportunity_validation --db "$scratch"/task3-.../db.sqlite3
+    python3 -m model.opportunity_validation --db "$scratch"/task3-.../db.sqlite3
 
 The baseline is a per-minute Gamma-Poisson posterior (minutes/48 exposure).
 The candidate uses role-pooled empirical-Bayes posteriors with opponent

@@ -601,7 +601,7 @@ class RecurringNBAScheduleContentTest(unittest.TestCase):
 
             def run(*args):
                 completed = subprocess.run(
-                    [sys.executable, "-m", "fantasy_projections",
+                    [sys.executable, "-m", "model",
                      "--db", str(db_path), "schedule", *args],
                     cwd=str(root), env=env, capture_output=True, text=True)
                 self.assertEqual(completed.returncode, 0, completed.stderr)
@@ -2141,7 +2141,7 @@ class D28AtomicScheduleImportTest(unittest.TestCase):
             db.close()
 
     def test_cli_import_fixture_is_atomic_and_retry_safe(self):
-        cli_module = importlib.import_module("fantasy_projections.__main__")
+        cli_module = importlib.import_module("model.__main__")
         path = self.tmp / "cli.db"
         valid_file = self.tmp / "valid.json"
         invalid_file = self.tmp / "invalid.json"
@@ -2162,7 +2162,7 @@ class D28AtomicScheduleImportTest(unittest.TestCase):
 
         def run_cli(file_path):
             buffer = io.StringIO()
-            argv = ["fantasy_projections", "--db", str(path),
+            argv = ["model", "--db", str(path),
                     "schedule", "import-fixture", "--file", str(file_path),
                     "--league", "1"]
             with mock.patch.object(sys, "argv", argv):

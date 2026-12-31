@@ -19,10 +19,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from fantasy_projections import advanced_stats as adv
-from fantasy_projections import service
-from fantasy_projections import source_coverage as sc
-from fantasy_projections import sources
+from model import advanced_stats as adv
+from model import service
+from model import source_coverage as sc
+from model import sources
 
 NAMES = {
     "1001": "Alice Alpha",

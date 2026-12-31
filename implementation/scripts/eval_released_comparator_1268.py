@@ -24,7 +24,7 @@ What it does
    not materialized because the 1,268 x 320 x 16 arrays would be enormous.
 
 Primary run (no team/opponent/homeAway synthesis):
-    PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \
+    PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python \
       implementation/scripts/eval_released_comparator_1268.py
 
 Optional sensitivity run (separately labelled, post-origin team-context
@@ -59,9 +59,9 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fantasy_projections import ml_replay as mr  # noqa: E402
-from fantasy_projections import model as model_module  # noqa: E402
-from fantasy_projections import replay_origin as ro  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
+from model import model as model_module  # noqa: E402
+from model import replay_origin as ro  # noqa: E402
 
 THRESHOLDS = (10.6, 16.5, 19.95, 22.35)
 PRIMARY_WEIGHTS = dict(mr.PRIMARY_WEIGHTS)
@@ -984,7 +984,7 @@ def _expected_scenario_ids(case_id, draw_count, *, external_zero):
 def _validate_export(arrays, case_order, cases_by_id, metadata_by_id,
                      weights, alternate_weights, draw_count):
     """Validate identities, physical coherence, rescoring and alternate scores."""
-    sl = importlib.import_module("fantasy_projections.scoring_line")
+    sl = importlib.import_module("model.scoring_line")
     failures = []
     physical_ok_cases = 0
     primary_exact_cases = 0

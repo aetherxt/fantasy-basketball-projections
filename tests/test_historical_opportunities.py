@@ -904,7 +904,7 @@ def _attach(value, pid=PID, response=None, payload=_UNSET, error=None):
             "games": copy.deepcopy(value["forecasts"].get(str(pid), [])),
         }
     stub = _capturing_lookup(calls, payload=payload, error=error)
-    with mock.patch("fantasy_projections.advanced_stats.lookup_player",
+    with mock.patch("model.advanced_stats.lookup_player",
                     side_effect=stub):
         result = service.attach_advanced_context(None, value, pid, response)
     return result, response, calls
@@ -1189,7 +1189,7 @@ class AdvancedContextTargetSelectionTest(unittest.TestCase):
         for value, response in cases:
             before = copy.deepcopy(response)
             stub = mock.Mock(side_effect=AssertionError("lookup must not run"))
-            with mock.patch("fantasy_projections.advanced_stats.lookup_player", stub):
+            with mock.patch("model.advanced_stats.lookup_player", stub):
                 returned = service.attach_advanced_context(None, value, PID, response)
             self.assertIs(returned, response)
             self.assertEqual(response, before)
@@ -1277,7 +1277,7 @@ class PublicPlayerLookupIntegrationTest(unittest.TestCase):
                 "player-lookup", "--league", LEAGUE, "--roster", ROSTER,
                 "--player", PID]):
             with mock.patch(
-                    "fantasy_projections.advanced_stats.lookup_player",
+                    "model.advanced_stats.lookup_player",
                     side_effect=stub):
                 with redirect_stdout(buffer):
                     main_module.cli()
@@ -1302,7 +1302,7 @@ class PublicPlayerLookupIntegrationTest(unittest.TestCase):
         replies = []
         instance.reply = lambda data, status=200: replies.append((data, status))
         with mock.patch(
-                "fantasy_projections.advanced_stats.lookup_player",
+                "model.advanced_stats.lookup_player",
                 side_effect=stub):
             instance.run_api()
         self.assertEqual(len(replies), 1)

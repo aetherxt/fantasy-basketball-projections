@@ -33,11 +33,11 @@ if str(ROOT) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fantasy_projections import ml_direct as md  # noqa: E402
-from fantasy_projections import ml_features as mf  # noqa: E402
-from fantasy_projections import ml_forest as ff  # noqa: E402
-from fantasy_projections import ml_replay as mr  # noqa: E402
-from fantasy_projections import replay_origin as replay  # noqa: E402
+from model import ml_direct as md  # noqa: E402
+from model import ml_features as mf  # noqa: E402
+from model import ml_forest as ff  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
+from model import replay_origin as replay  # noqa: E402
 
 import eval_dec16_29_build_composed as composed_build  # noqa: E402
 

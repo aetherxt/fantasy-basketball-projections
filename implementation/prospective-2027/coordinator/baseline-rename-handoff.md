@@ -22,7 +22,8 @@ Related history:
 | Focused fixtures/prospective | `model.test_fixture_integrity model.test_prospective_capture`: `Ran 65 tests in 16.396s`; `OK` |
 | A03a released export | `model.test_released_score_export_a03a`: `Ran 14 tests in 0.789s`; `OK` |
 | Fixture integrity CLI | `python -m model.fixture_integrity verify-a09c` exit 0; `verify` exit 0 |
-| Full package-qualified suite (100 modules) | see "Full suite verification" below |
+| Full package-qualified suite (100 modules present at run start) | `Ran 2208 tests in 3012.604s`; `FAILED (failures=9, errors=2, skipped=5)`; all 11 are pre-existing non-rename failures (evidence below) |
+| New modules added concurrently (`online_predict_timing`, `prospective_contract`, `prospective_eval`) | run separately: `4 tests OK` and `36 tests in 11.169s OK` |
 
 All 10 baseline smoke failures were rename-caused (`No module named fantasy_projections`
 from subprocess/importlib calls, plus the frozen implementation scripts that the
@@ -268,7 +269,10 @@ Frozen bytes, historical evidence and compatibility mapping were not rewritten:
 8. **Historical data/evidence outside write scope** (not modified):
    - `data/eval/**` (83 files, historical manifests/captures/scorecards),
    - `implementation/**` other than the 18 authorized scripts (evaluation-run
-     reports, fixtures, predeclaration JSON, artifacts),
+     reports, fixtures, artifacts, and the frozen
+     `implementation/part-1-task-5-replay-audit-predeclaration-20261220-043607.json`
+     whose old-name/checksum content is preserved and verified via its
+     canonical sidecar),
    - `research-notes/**`, `plan/corrective-audit/**`,
      `plan/next-model-improvements-legacy.md`, `plan/tasks.md`, `plan/plan.md`.
    `plan/tasks.md` and `plan/plan.md` are owned by the lead and were not edited.
@@ -329,10 +333,13 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unitt
   model.test_released_score_export_a03a
 # -> Ran 14 tests in 0.789s; OK
 
-# New module added concurrently by i1-erratum (not in the 100-module run below):
+# New modules added concurrently (not in the 100-module run below):
 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unittest \
   model.test_online_predict_timing
 # -> Ran 4 tests in 0.017s; OK
+PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unittest \
+  model.test_prospective_contract model.test_prospective_eval
+# -> Ran 36 tests in 11.169s; OK
 
 # Fixture integrity:
 PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m model.fixture_integrity verify-a09c
@@ -349,7 +356,78 @@ PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unitt
 
 ## Full suite verification
 
-_PENDING: to be filled with exact counts, elapsed time and any non-rename failures._
+Command (expanded to the 100 `model/test_*.py` links present at run start):
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unittest \
+  $(printf '%s\n' model/test_*.py | sed 's/\.py$//;s@/@.@g')
+```
+
+- Start `2026-12-30T17:35:38Z`, end `2026-12-30T18:26:01Z`.
+- **Result: `Ran 2208 tests in 3012.604s`; `FAILED (failures=9, errors=2, skipped=5)`; EXIT:1.**
+- Output file: `/tmp/full-suite-after.txt` (scratch; counts and tracebacks recorded here).
+- The run predates the lead's `30e2a02` commit adding
+  `tests/test_prospective_contract.py`, `tests/test_prospective_eval.py` and
+  `tests/test_online_predict_timing.py`; those three modules were run separately
+  after the full run and pass (`36 tests OK`, `4 tests OK`). `model/test_*.py`
+  had 103 links after the commit. No `test_episode_grade.py` link existed at the
+  time of this handoff.
+
+### Failures and errors (all pre-existing, non-rename)
+
+| # | Kind | Test | First error line |
+| --- | --- | --- | --- |
+| 1 | ERROR | `model.test_d12_publication_availability.LegacyAndSourceObservationTest.test_live_backdated_refresh_uses_actual_source_observation_times` | `StopIteration` raised at `tests/test_d12_publication_availability.py:43` (`next_time`) through `service.clock_now` (`model/service.py:70`) during retry refresh |
+| 2 | ERROR | `model.test_d12_publication_availability.PublicationTimingContractTest.test_public_refresh_separates_timestamps_and_retries_idempotently` | Same `StopIteration` at `tests/test_d12_publication_availability.py:43` |
+| 3 | FAIL | `model.test_d01b_calibration_serving.D01bRefreshServingTest.test_stale_valid_artifact_replaced_only_by_eligible_success` | `AssertionError: Lists differ: ['2026-12-10T18:00:00+00:00', '2026-12-10T18:00:00.000001+00:00'] != ['2026-12-10T18:00:00+00:00']` |
+| 4 | FAIL | `...D49RefreshRetryIdempotencyTest.test_fresh_deployable_fit_identical_retry_is_idempotent` | `AssertionError: '2026-12-10T18:00:00.000001+00:00' != '2026-12-10T18:00:00+00:00'` |
+| 5 | FAIL | `...D49RefreshRetryIdempotencyTest.test_fresh_deployable_fit_with_approximation_labels_retries_idempotently` | same `+000001` issuedAt assertion |
+| 6 | FAIL | `...D49RefreshRetryIdempotencyTest.test_non_deployable_fit_stays_fail_closed_and_retries_idempotently` | same `+000001` issuedAt assertion |
+| 7 | FAIL | `...D50LegacyCacheConversionRetryTest.test_legacy_cache_conversion_first_refresh_and_identical_retry` | same `+000001` issuedAt assertion |
+| 8 | FAIL | `...D50LegacyCacheConversionRetryTest.test_legacy_cache_conversion_keeps_explicit_availability_and_retrospective_label` | same `+000001` issuedAt assertion |
+| 9 | FAIL | `model.test_form_replay.ReplayRunnerTest.test_run_replay_short_circuits_unavailable_holdout_without_fitting` | `self.assertTrue(report["predeclaration"]["sha256Matches"])` -> `AssertionError: False is not true` |
+| 10 | FAIL | `model.test_model_readiness.ReadinessReportTest.test_baseline_restored_copy_readiness_smoke` | `AssertionError: 'NO_SCORECARD_RECORDS' not found in [...]` |
+| 11 | FAIL | `model.test_revision_store.SourceRevisionTest.test_same_second_refresh_conflict_allocates_identity_and_keeps_decisions` | `AssertionError: '2026-12-10T18:00:00.000001+00:00' != '2026-12-10T18:00:00+00:00'` |
+
+Evidence that these pre-date the rename migration:
+
+- A clean detached worktree at the baseline commit (`d84d5e8`, via
+  `git worktree add --detach /tmp/fp-head-baseline d84d5e8`) with only a
+  temporary `fantasy_projections -> model` symlink (so the pre-rename imports
+  in the old test tree load) was run for the four affected modules:
+  `model.test_d12_publication_availability model.test_d01b_calibration_serving
+  model.test_form_replay model.test_revision_store` ->
+  `Ran 75 tests in 10.245s; FAILED (failures=8, errors=3)`.
+  That reproduces the same d12 StopIteration errors (2), d01b failures (6),
+  form_replay failure (1) and revision_store failure (1). The extra d12 error
+  in the clean worktree (`test_restored_legacy_database_reads_stay_compatible_and_unpromoted`,
+  `IndexError: 4`) is because the ignored `data/backups` baseline is absent
+  there; in the working tree that test is skipped/passes and is not in the
+  failure list. The temporary worktree was removed afterwards.
+- **D01b/revision_store root cause** (renamed-neutral): instrumenting
+  `service._refresh_build` and `revision_store.publication_digest` on
+  `test_fresh_deployable_fit_identical_retry_is_idempotent` shows the retry
+  build differs from the first build in
+  `sources.recentFinals.backlog.byPriorityClass` (`missing_official_final` on
+  first build vs `recent_roster` on retry; plus in-memory `np.float64` vs
+  re-read `float` CDF values). The backlog key difference changes
+  `publication_digest`, so `_refresh` treats the identical retry as a
+  publication conflict and allocates the next microsecond identity
+  (`18:00:00.000001`), which all seven issuedAt/snapshot-list assertions
+  report. No package-name logic is involved.
+- **form_replay root cause**: `PREDECLARATION_PATH`/`PREDECLARATION_SHA256`
+  (`model/form_replay.py:39-40`) point at
+  `implementation/part-1-task-1-predeclaration-20261219-180746.md`, which was
+  deleted in commit `757abe2` (`git log --diff-filter=D -- ...`); the file is
+  absent at `f4b94e4`, `d84d5e8` and `HEAD`, so `sha256Matches` is False.
+- **readiness root cause (data drift, not code)**: the test restores
+  `data/player-projections.sqlite3` and expects no scorecard records
+  (`model/readiness.py:1546` only adds `NO_SCORECARD_RECORDS` when
+  `recordCount == 0`). The retained main DB at run time had mtime
+  `2026-12-30 22:46` local and contains `scorecard_records=462`,
+  `scorecard_inputs=1136` (latest snapshot issued
+  `2026-12-30T14:16:22.963343+00:00`), so the blocker list legitimately omits
+  `NO_SCORECARD_RECORDS`. The DB was not modified by this task.
 
 ## Known remaining issues / dependencies
 
@@ -371,3 +449,16 @@ _PENDING: to be filled with exact counts, elapsed time and any non-rename failur
 - Frozen A03a fixture intentionally retains pre-rename validator/path strings;
   future fixture regeneration must not rewrite them without updating the frozen
   A03a evidence contract.
+- Pre-existing non-rename failures from the full-suite run (detailed above):
+  `test_d01b_calibration_serving` (6), `test_d12_publication_availability` (2
+  errors), `test_revision_store` (1), `test_form_replay` (1),
+  `test_model_readiness.test_baseline_restored_copy_readiness_smoke` (1, main
+  DB drift). They are outside the rename migration; no tests were deleted or
+  masked. Fixing them needs separate decisions on the refresh retry backlog
+  state, the deleted Part I task-1 predeclaration, the D12 fake-clock iterator,
+  and the retained main DB contents.
+- Note: the full-suite run was against the 100 modules present at
+  `2026-12-30T17:35:38Z`; `test_online_predict_timing`, `test_prospective_contract`
+  and `test_prospective_eval` were added during the run/commit `30e2a02` and
+  were run separately (all pass). Re-run the complete `model/test_*.py` list at
+  final integration.

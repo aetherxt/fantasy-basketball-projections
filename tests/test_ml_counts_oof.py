@@ -58,7 +58,7 @@ def run_cli(args, *, timeout=240):
         "PYTHONDONTWRITEBYTECODE": "1",
     })
     return subprocess.run(
-        [sys.executable, "-m", "fantasy_projections", *args],
+        [sys.executable, "-m", "model", *args],
         cwd=str(ROOT), env=env, capture_output=True, text=True,
         timeout=timeout)
 

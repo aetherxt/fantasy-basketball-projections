@@ -2,7 +2,7 @@
 
 Run on a temporary database copy after importing compact advanced features::
 
-    python3 -m fantasy_projections.advanced_validation --db "$scratch"/p1-t11-.../db.sqlite3
+    python3 -m model.advanced_validation --db "$scratch"/p1-t11-.../db.sqlite3
 
 The evaluation block, cutoff/origin rules, feature groups, ridge grid and
 promotion gate are predeclared constants below. Feature values for a target
@@ -1030,7 +1030,7 @@ def replay(db, *, start=None, end=None, train_start=None, train_end=None,
         "identity forecast and cannot activate a candidate.")
     return {
         "featureVersion": advanced_stats.FEATURE_VERSION,
-        "modelVersion": __import__("fantasy_projections.model", fromlist=["VERSION"]).VERSION,
+        "modelVersion": __import__("model.model", fromlist=["VERSION"]).VERSION,
         "validationVersion": "advanced-ablation-1",
         "source": advanced_stats.SOURCE,
         "predeclaration": ADVANCED_VALIDATION,
@@ -1062,13 +1062,13 @@ def replay(db, *, start=None, end=None, train_start=None, train_end=None,
         "configuration": {
             "scoringWeights": scoring,
             "scoringWeightsSha256": (
-                __import__("fantasy_projections.replay_origin",
+                __import__("model.replay_origin",
                            fromlist=["_scope_digest"])._scope_digest(
                     {str(k): float(scoring[k]) for k in sorted(scoring)})
                 if scoring else None),
             "evidenceScope": {
                 "contractVersion": getattr(
-                    __import__("fantasy_projections.replay_origin",
+                    __import__("model.replay_origin",
                                fromlist=["SNAPSHOT_SCOPE_CONTRACT_VERSION"]),
                     "SNAPSHOT_SCOPE_CONTRACT_VERSION",
                     "c24-league-season-scope-1"),

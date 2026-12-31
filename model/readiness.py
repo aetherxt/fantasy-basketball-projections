@@ -461,7 +461,7 @@ def _provider_callable(provider, name):
 
 def _auto_provider(module_name):
     try:
-        return importlib.import_module(f"fantasy_projections.{module_name}")
+        return importlib.import_module(f"model.{module_name}")
     except Exception:
         return None
 
@@ -495,7 +495,7 @@ def _contract_entry(key, db=None, providers=None):
     entry = {
         "contract": key,
         "title": spec["title"],
-        "module": f"fantasy_projections.{module_name}",
+        "module": f"model.{module_name}",
         "integrated": available,
         "modulePresent": present,
         "detectedVersion": version,
@@ -2936,8 +2936,8 @@ def build_readiness_report(db_or_path, *, league=None, roster=None, now=None,
 
         replay_readiness = {
             "formReplay": {
-                "module": "fantasy_projections.form_replay",
-                "entrypoint": "python -m fantasy_projections.form_replay --db <restored.db> --blocks primary_untouched_holdout retrospective_audit --output <report.json>",
+                "module": "model.form_replay",
+                "entrypoint": "python -m model.form_replay --db <restored.db> --blocks primary_untouched_holdout retrospective_audit --output <report.json>",
                 "predeclaration": _predeclaration_status(),
                 "primaryHoldoutBlock": list(FORM_HOLDOUT),
                 "genuineDecisionCount": decisions_probe["decisionCount"],
@@ -2951,8 +2951,8 @@ def build_readiness_report(db_or_path, *, league=None, roster=None, now=None,
                 "replayCommand": FORM_COMMANDS[0],
             },
             "absencePilot": {
-                "module": "fantasy_projections.absence_pilot",
-                "entrypoint": "python -m fantasy_projections.absence_pilot --db <restored.db> --archive-dir <parquet-dir>",
+                "module": "model.absence_pilot",
+                "entrypoint": "python -m model.absence_pilot --db <restored.db> --archive-dir <parquet-dir>",
                 "predeclaredVersion": ABSENCE_REQUIREMENTS["version"],
                 "handoffHooksAvailable": [
                     "report_provider", "verification_provider",
@@ -2963,8 +2963,8 @@ def build_readiness_report(db_or_path, *, league=None, roster=None, now=None,
                 "replayCommand": ABSENCE_COMMANDS[0],
             },
             "leadCalibrationReplay": {
-                "module": "fantasy_projections.lead_calibration_replay",
-                "entrypoint": "python -m fantasy_projections.lead_calibration_replay --db <restored.db>",
+                "module": "model.lead_calibration_replay",
+                "entrypoint": "python -m model.lead_calibration_replay --db <restored.db>",
                 "authoritative": False,
                 "savedRevisionCases": lead_probe.get("selectedRowCount", 0),
                 "task5CorrectedReplayHarnessIntegrated": contract_map["A01a"]["integrated"],
@@ -2972,8 +2972,8 @@ def build_readiness_report(db_or_path, *, league=None, roster=None, now=None,
                 "replayCommand": LEAD_COMMANDS[0],
             },
             "jointValidation": {
-                "module": "fantasy_projections.joint_validation",
-                "entrypoint": "python -m fantasy_projections.joint_validation --db <restored.db>",
+                "module": "model.joint_validation",
+                "entrypoint": "python -m model.joint_validation --db <restored.db>",
                 "defaultEnabled": False,
                 "originKnownPeriodCountsAtReplayOrigins": items[
                     "task7JointSimulator"]["counts"].get(
@@ -2982,22 +2982,22 @@ def build_readiness_report(db_or_path, *, league=None, roster=None, now=None,
                 "replayCommand": JOINT_COMMANDS[0],
             },
             "roleValidation": {
-                "module": "fantasy_projections.role_validation",
-                "entrypoint": "python -m fantasy_projections.role_validation --db <restored.db>",
+                "module": "model.role_validation",
+                "entrypoint": "python -m model.role_validation --db <restored.db>",
                 "closingEvidenceRows": closing_probe["closingEvidenceRows"],
                 "status": "candidate_inactive_evidence_pending",
                 "replayCommand": ROLE_COMMANDS[0],
             },
             "opportunityValidation": {
-                "module": "fantasy_projections.opportunity_validation",
-                "entrypoint": "python -m fantasy_projections.opportunity_validation --db <restored.db>",
+                "module": "model.opportunity_validation",
+                "entrypoint": "python -m model.opportunity_validation --db <restored.db>",
                 "opportunityFeatureRows": advanced_probe["opportunityRows"],
                 "status": "unavailable_empty_feature_table",
                 "replayCommand": OPPORTUNITY_COMMANDS[0],
             },
             "weeklyValidation": {
-                "module": "fantasy_projections.weekly_validation",
-                "entrypoint": "python -m fantasy_projections.weekly_validation --db <restored.db>",
+                "module": "model.weekly_validation",
+                "entrypoint": "python -m model.weekly_validation --db <restored.db>",
                 "verifiedCalendarAvailable": calendar["verifiedCalendarAvailable"],
                 "status": "schedule_grouping_provisional_evidence_pending",
                 "replayCommand": WEEKLY_COMMANDS[0],
@@ -3081,11 +3081,11 @@ def build_readiness_report(db_or_path, *, league=None, roster=None, now=None,
             },
             "reproductionCommands": {
                 "readiness": (
-                    "python -m fantasy_projections --db <restored.db> "
+                    "python -m model --db <restored.db> "
                     "part-i-readiness --league 1411448359499075584 --roster 7 "
                     "--shared-dir <shared-contract-dir> --output <summary.json>"),
                 "standaloneReadiness": (
-                    "python -m fantasy_projections.readiness --db <restored.db> "
+                    "python -m model.readiness --db <restored.db> "
                     "--league 1411448359499075584 --roster 7 --output <summary.json>"),
                 "scorecardLookupRoutes": SCORECARD_COMMANDS,
                 "replays": {
@@ -3130,48 +3130,48 @@ def _predeclaration_status():
 
 FORM_COMMANDS = [
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.form_replay --db <restored.db> "
+    "python -m model.form_replay --db <restored.db> "
     "--league 1411448359499075584 --blocks primary_untouched_holdout "
     "--output <form-replay.json>",
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.form_replay --db <restored.db> "
+    "python -m model.form_replay --db <restored.db> "
     "--league 1411448359499075584 --blocks retrospective_audit development "
     "--output <diagnostic-form-replay.json>  # diagnostic only; never untouched",
 ]
 ABSENCE_COMMANDS = [
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.absence_pilot --db <restored.db> "
+    "python -m model.absence_pilot --db <restored.db> "
     "--archive-dir <parquet-archive-dir> > <absence-pilot.json>",
 ]
 LEAD_COMMANDS = [
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.lead_calibration_replay --db <restored.db> "
+    "python -m model.lead_calibration_replay --db <restored.db> "
     "--max-per-date 8 --draws 96 --bootstrap-resamples 1000 > <lead-replay.json>",
 ]
 JOINT_COMMANDS = [
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.joint_validation --db <restored.db>",
+    "python -m model.joint_validation --db <restored.db>",
 ]
 ROLE_COMMANDS = [
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.role_validation --db <restored.db> "
+    "python -m model.role_validation --db <restored.db> "
     "--start 2026-12-01 --end 2026-12-15",
 ]
 OPPORTUNITY_COMMANDS = [
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.opportunity_validation --db <restored.db>",
+    "python -m model.opportunity_validation --db <restored.db>",
 ]
 WEEKLY_COMMANDS = [
     "OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 NUMEXPR_NUM_THREADS=2 "
-    "python -m fantasy_projections.weekly_validation --db <restored.db>",
+    "python -m model.weekly_validation --db <restored.db>",
 ]
 SCORECARD_COMMANDS = [
-    "python -m fantasy_projections --db <restored.db> scorecard --league 1411448359499075584 --roster 7",
-    "python -m fantasy_projections --db <restored.db> evaluate --league 1411448359499075584 --roster 7 --threshold 22",
-    "python -m fantasy_projections --db <restored.db> player-lookup --league 1411448359499075584 --roster 7 --player 1630700 --as-of 2026-12-17T10:27:02+00:00",
+    "python -m model --db <restored.db> scorecard --league 1411448359499075584 --roster 7",
+    "python -m model --db <restored.db> evaluate --league 1411448359499075584 --roster 7 --threshold 22",
+    "python -m model --db <restored.db> player-lookup --league 1411448359499075584 --roster 7 --player 1630700 --as-of 2026-12-17T10:27:02+00:00",
     "# opt-in expiry verification on a restored copy only (pruning off by default):",
-    "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14 --dry-run",
-    "python -m fantasy_projections --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14",
+    "python -m model --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14 --dry-run",
+    "python -m model --db <restored-copy.db> maintenance --league 1411448359499075584 --roster 7 --retention-days 14",
 ]
 
 

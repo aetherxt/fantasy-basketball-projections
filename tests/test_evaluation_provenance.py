@@ -505,7 +505,7 @@ class BacktestScoringProvenanceTest(unittest.TestCase):
             env["PYTHONPATH"] = str(track_root)
             env["PYTHONDONTWRITEBYTECODE"] = "1"
             proc = subprocess.run(
-                [sys.executable, "-m", "fantasy_projections", "--db",
+                [sys.executable, "-m", "model", "--db",
                  str(path), "backtest", "--league", "1411448359499075584",
                  "--player", "p0", "--games", "3", "--lead-days", "1"],
                 cwd=str(track_root), env=env, capture_output=True,

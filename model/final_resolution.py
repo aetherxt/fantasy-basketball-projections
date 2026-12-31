@@ -1,7 +1,7 @@
 """Shared as-of Lock-In final resolution and outcome classification (A18b).
 
-The live Lock-In finalizer (:mod:`fantasy_projections.lock_in`) and the replay
-resolver (:mod:`fantasy_projections.form_replay`) both call
+The live Lock-In finalizer (:mod:`model.lock_in`) and the replay
+resolver (:mod:`model.form_replay`) both call
 :func:`resolve_final_game` so a decision grade uses exactly one cutoff,
 schedule resolution, appearance-revision lookup and A17a outcome/scoring
 classifier.  The supplied finalization timestamp (``now_iso``) is meaningful:

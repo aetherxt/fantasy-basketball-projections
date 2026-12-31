@@ -4231,7 +4231,7 @@ def schedule_state(db, *, league=None, season=None, cutoff=None, game_id=None):
 
 
 def _main(argv=None):
-    parser = argparse.ArgumentParser(prog="python3 -m fantasy_projections.schedule",
+    parser = argparse.ArgumentParser(prog="python3 -m model.schedule",
                                      description=__doc__)
     parser.add_argument("--db", type=Path, default=Path("data/player-projections.sqlite3"))
     sub = parser.add_subparsers(dest="action", required=True)

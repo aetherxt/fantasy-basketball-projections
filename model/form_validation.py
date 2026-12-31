@@ -2,7 +2,7 @@
 
 Run with:
 
-    python3 -m fantasy_projections.form_validation --db data/player-projections.sqlite3
+    python3 -m model.form_validation --db data/player-projections.sqlite3
 
 The default split uses the 2025-26 season for burn-in and half-life tuning,
 October-November 2026 for confirmation, and December 2026 as the later

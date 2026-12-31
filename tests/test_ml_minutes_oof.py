@@ -37,7 +37,7 @@ def _run_cli(*args, timeout=180):
     env = {**os.environ, **THREAD_ENV, "PYTHONPATH": str(ROOT)}
     env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     return subprocess.run(
-        [sys.executable, "-m", "fantasy_projections", *args],
+        [sys.executable, "-m", "model", *args],
         cwd=str(ROOT), env=env, capture_output=True, text=True,
         timeout=timeout)
 

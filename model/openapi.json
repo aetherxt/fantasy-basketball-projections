@@ -80,6 +80,35 @@
         "operationId": "getRosterProjections",
         "parameters": [
           {
+            "name": "sleeperPlayerIds",
+            "in": "query",
+            "description": "Optional comma-separated list of up to 100 Sleeper player IDs. Returns the requested players, including players outside this roster, from the same saved league, scoring configuration and forecast revision. Unresolved identities remain visible. Without this parameter, returns the saved roster.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeRoleScenario",
+            "in": "query",
+            "description": "Include saved current-role HMM scenario quantiles when they match the forecast revision. The scenario uses baseline shooting conversion and the same league scoring.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "includeMatchupDraws",
+            "in": "query",
+            "description": "Include saved fantasy-point simulation draws for eligible per-game forecasts.",
+            "schema": {"type": "boolean", "default": false}
+          },
+          {
+            "name": "matchupReplayStart",
+            "in": "query",
+            "description": "Include up to 20 played-game scores per player known before the start date in Eastern time. Used as a baseline for a reconstructed matchup timeline.",
+            "schema": {"type": "string", "format": "date"}
+          },
+          {
             "name": "leagueId",
             "in": "path",
             "required": true,
@@ -1617,6 +1646,16 @@
               }
             ]
           },
+          "roleScenarioFpts": {
+            "description": "Current-role HMM scenario with baseline shooting conversion, when requested and available.",
+            "$ref": "#/components/schemas/Quantiles"
+          },
+          "matchupDraws": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "number"},
+            "description": "Opt-in fantasy-point samples from the saved released Monte Carlo forecast."
+          },
           "date": {
             "type": [
               "string",
@@ -2163,6 +2202,16 @@
           "issuedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "scoringWeights": {
+            "type": ["object", "null"],
+            "additionalProperties": {"type": "number"},
+            "description": "Snapshot scoring weights included with sleeperPlayerIds."
+          },
+          "unsupportedScoringKeys": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Nonzero scoring rules outside model support, included with sleeperPlayerIds."
           },
           "players": {
             "type": "array",
@@ -6676,6 +6725,12 @@
           },
           "snapshotStarter": {
             "type": "boolean"
+          },
+          "matchupReplayScores": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {"type": "number"},
+            "description": "Available scoring samples from played games before the requested matchup replay start."
           },
           "player": {
             "$ref": "#/components/schemas/PlayerIdentity"

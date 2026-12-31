@@ -858,14 +858,14 @@ class ExportAndMetricsTests(A09dFixtureBase):
             a09d.verify_a09d_export(tampered_dir)
         # CLI verify works and rejects synthetic with --require-real.
         proc = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml", "a09d-verify",
+            [sys.executable, "-m", "model", "ml", "a09d-verify",
              "--export-dir", str(export_dir)],
             cwd=str(Path(__file__).resolve().parent.parent),
             capture_output=True, text=True, env=self._subprocess_env(), timeout=120)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertTrue(json.loads(proc.stdout)["valid"])
         proc_real = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml", "a09d-verify",
+            [sys.executable, "-m", "model", "ml", "a09d-verify",
              "--export-dir", str(export_dir), "--require-real"],
             cwd=str(Path(__file__).resolve().parent.parent),
             capture_output=True, text=True, env=self._subprocess_env(), timeout=120)
@@ -1117,7 +1117,7 @@ class ExportAndMetricsTests(A09dFixtureBase):
     def test_cli_common_manifest_real_blockers_and_missing_fold_not_oof(self):
         out_manifest = self._tmp / "cli_common_manifest.json"
         proc = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "a09d-common-manifest", "--input",
              str(self.bundle_root / "dataset"), "--manifest",
              str(self.bundle_root / "corrected_manifest.json"), "--output",
@@ -1136,7 +1136,7 @@ class ExportAndMetricsTests(A09dFixtureBase):
         # records exact blockers/expected commands.
         blocker_out = self._tmp / "blockers.json"
         proc_block = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "a09d-real-blockers",
              "--minutes-root", str(self.bundle_root / "minutes"),
              "--shooting-root", str(self.bundle_root / "shooting"),
@@ -1180,7 +1180,7 @@ class ExportAndMetricsTests(A09dFixtureBase):
 
     def test_cli_verify_detects_missing_export_directory(self):
         proc = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml", "a09d-verify",
+            [sys.executable, "-m", "model", "ml", "a09d-verify",
              "--export-dir", str(self._tmp / "does_not_exist")],
             cwd=str(Path(__file__).resolve().parent.parent),
             capture_output=True, text=True, env=self._subprocess_env(), timeout=60)

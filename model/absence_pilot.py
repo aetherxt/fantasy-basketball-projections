@@ -21,7 +21,7 @@ temporary storage (auto-deleted), or from an explicit local archive directory
 containing ``fantasy-<table>-<season>.parquet`` files, and never writes to the
 database or retains raw archive rows.
 
-    python3 -m fantasy_projections.absence_pilot --db "$scratch"/p1-t6-run/db.sqlite3
+    python3 -m model.absence_pilot --db "$scratch"/p1-t6-run/db.sqlite3
 
 The predeclared definitions and gate are constants below and in
 ``implementation/task-8-predeclaration-20261219-113903.md``; the corrected

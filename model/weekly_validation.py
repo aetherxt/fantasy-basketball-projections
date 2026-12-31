@@ -4,7 +4,7 @@ The independent played-game path remains the default.  This replay compares
 it with the experimental shared-role weekly path on identical point-in-time
 player-week cases and frozen strict-beat thresholds:
 
-    python3 -m fantasy_projections.weekly_validation --db "$scratch"/task-6-.../db.sqlite3
+    python3 -m model.weekly_validation --db "$scratch"/task-6-.../db.sqlite3
 
 The module reads the supplied database only.  Run it on a temporary copy of
 the production database copied from the frozen baseline.  The predeclared

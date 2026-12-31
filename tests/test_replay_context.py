@@ -919,7 +919,7 @@ class ReplayResponseOrderTest(unittest.TestCase):
 
             def run(*args):
                 return subprocess.run(
-                    [sys.executable, "-m", "fantasy_projections",
+                    [sys.executable, "-m", "model",
                      "--db", str(path), *args],
                     cwd=str(root), capture_output=True, text=True,
                     env=env, check=False)

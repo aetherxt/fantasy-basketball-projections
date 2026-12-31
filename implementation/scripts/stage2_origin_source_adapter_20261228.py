@@ -46,14 +46,14 @@ for _path in (ROOT, SCRIPT_PATH.parent, ROOT / "implementation/scripts"):
 
 import eval_capture_dryrun_20261228 as capture_dryrun  # noqa: E402
 import stage2_serving_adapters_20261228 as adapters  # noqa: E402
-from fantasy_projections import injury_report_history  # noqa: E402
-from fantasy_projections import ml_features as mf  # noqa: E402
-from fantasy_projections import replay_origin as replay  # noqa: E402
-from fantasy_projections import schedule as schedule_model  # noqa: E402
-from fantasy_projections import service  # noqa: E402
+from model import injury_report_history  # noqa: E402
+from model import ml_features as mf  # noqa: E402
+from model import replay_origin as replay  # noqa: E402
+from model import schedule as schedule_model  # noqa: E402
+from model import service  # noqa: E402
 
 FIXTURE_PATH = (
-    ROOT / "fantasy_projections/fixtures/goal_corrective_b03b"
+    ROOT / "model/fixtures/goal_corrective_b03b"
     / "origin_universe_fixture.json"
 )
 # Shift the synthetic fixture from Feb 2027 into the development period.  The
@@ -341,10 +341,10 @@ def _source_version_info() -> dict:
         SCRIPT_PATH,
         ROOT / "implementation/scripts/stage2_serving_adapters_20261228.py",
         ROOT / "implementation/scripts/eval_capture_dryrun_20261228.py",
-        ROOT / "fantasy_projections/ml_features.py",
-        ROOT / "fantasy_projections/replay_origin.py",
-        ROOT / "fantasy_projections/schedule.py",
-        ROOT / "fantasy_projections/service.py",
+        ROOT / "model/ml_features.py",
+        ROOT / "model/replay_origin.py",
+        ROOT / "model/schedule.py",
+        ROOT / "model/service.py",
         FIXTURE_PATH,
     ]
     files = {adapters._relpath(path): file_info(path) for path in paths if path.exists()}

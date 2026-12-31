@@ -8,7 +8,7 @@ This module implements the C07 checksum policy:
 * a stale active checksum, missing listed file, malformed/duplicate entry or
   unlisted file in the A09c fixture package fails explicitly;
 * the A09c synthetic contract fixture is validated against the deterministic
-  builder in :mod:`fantasy_projections.ml_counts_oof` using frozen generator
+  builder in :mod:`model.ml_counts_oof` using frozen generator
   inputs (players_per_date=2, draw_count=8, include_opportunity=False,
   seed=9090) and explicit synthetic/non-real markers;
 * ``regenerate-a09c --write`` regenerates the contract bytes from that builder
@@ -21,19 +21,19 @@ This module implements the C07 checksum policy:
   documented archive context and immutable self-sidecar verification.  They
   are never rewritten.
 
-Checksum semantics follow :mod:`fantasy_projections.checksums`: SHA256SUMS
+Checksum semantics follow :mod:`model.checksums`: SHA256SUMS
 entries and ordinary ``.sha256`` sidecars are raw-file digests, except the
 explicitly documented canonical-JSON Part I task 5 predeclaration sidecar.
 
 CLI (JSON output, read-only unless writing an explicit output/regeneration)::
 
-    python -m fantasy_projections.fixture_integrity verify
-    python -m fantasy_projections.fixture_integrity verify-a09c
-    python -m fantasy_projections.fixture_integrity regenerate-a09c --check
-    python -m fantasy_projections.fixture_integrity regenerate-a09c --write
-    python -m fantasy_projections.fixture_integrity verify-source-manifest \
+    python -m model.fixture_integrity verify
+    python -m model.fixture_integrity verify-a09c
+    python -m model.fixture_integrity regenerate-a09c --check
+    python -m model.fixture_integrity regenerate-a09c --write
+    python -m model.fixture_integrity verify-source-manifest \
         MANIFEST.json --root PROJECT_ROOT
-    python -m fantasy_projections.fixture_integrity manifest \
+    python -m model.fixture_integrity manifest \
         --root PROJECT_ROOT --output MANIFEST.json
 
 Exit codes: 0 success/all active manifests valid (or regeneration completed),
@@ -58,7 +58,12 @@ A09C_REPORT_VERSION = "goal-corrective-c07-a09c-verification-1"
 PROJECT_REPORT_VERSION = "goal-corrective-c07-fixture-integrity-report-1"
 MANIFEST_VERSION = "goal-corrective-c07-fixture-integrity-manifest-1"
 
-A09C_REL_DIR = "fantasy_projections/fixtures/a09c"
+A09C_REL_DIR = "model/fixtures/a09c"
+FIXTURE_ROOT_REL = "model/fixtures"
+# Frozen fixture manifests written before the package rename record the
+# historical fixture root.  Resolve that recorded prefix to the current
+# fixture directory while verifying the recorded bytes and digests unchanged.
+LEGACY_FIXTURE_ROOT_REL = "fantasy_projections/fixtures"
 A09C_CONTRACT_NAME = "synthetic_fold_contract.json"
 A09C_CHECKSUM_NAME = "SHA256SUMS"
 A09C_README_NAME = "README.md"
@@ -167,7 +172,7 @@ A03A_SHARED_DEPENDENCY_CONTEXT = (
 # are verified for integrity; classification distinguishes live fixtures,
 # durable support artifacts, shared contract support and archived records.
 _SHA_SCAN_ROOTS = (
-    ("fantasy_projections/fixtures", "active_fixture"),
+    ("model/fixtures", "active_fixture"),
     ("implementation/fixtures", "active_support"),
     ("implementation/artifacts", "active_artifact_support"),
 )
@@ -205,6 +210,21 @@ def _normalize_relative_path(name):
     if not pure.parts or any(part in ("..", "") for part in pure.parts):
         raise ValueError(f"path escapes manifest root: {name!r}")
     return pure.as_posix()
+
+
+def _resolve_recorded_fixture_path(root, relative_path):
+    """Resolve a manifest-recorded fixture path across the package rename.
+
+    Frozen manifests (for example ``a03a/export_manifest.json``) keep their
+    recorded ``fantasy_projections/fixtures/...`` prefix.  Map that prefix to
+    the current ``model/fixtures/...`` directory for digest verification; the
+    manifest bytes and listed digests are never rewritten.
+    """
+    if relative_path == LEGACY_FIXTURE_ROOT_REL or relative_path.startswith(
+            LEGACY_FIXTURE_ROOT_REL + "/"):
+        suffix = relative_path[len(LEGACY_FIXTURE_ROOT_REL):].lstrip("/")
+        return root / FIXTURE_ROOT_REL / suffix
+    return root / relative_path
 
 
 def _problem(code, message, **details):
@@ -935,7 +955,8 @@ def regenerate_a09c_fixture(project_root, *, write=False):
 
 
 def _classify_sha256sums(relative_path):
-    if relative_path.startswith("fantasy_projections/fixtures/"):
+    if relative_path.startswith(
+            (FIXTURE_ROOT_REL + "/", LEGACY_FIXTURE_ROOT_REL + "/")):
         return "active_fixture"
     if relative_path.startswith("implementation/fixtures/"):
         return "active_support"
@@ -980,7 +1001,7 @@ def _verify_json_fixture_manifests(project_root):
     root = Path(project_root).resolve()
     results = []
     # Task 11a compact fixture manifest lists each file + raw sha256/bytes.
-    task11a = root / "fantasy_projections/fixtures/task11a/manifest.json"
+    task11a = root / "model/fixtures/task11a/manifest.json"
     if task11a.is_file():
         report = {
             "manifestPath": task11a.relative_to(root).as_posix(),
@@ -1023,7 +1044,7 @@ def _verify_json_fixture_manifests(project_root):
         results.append(report)
     # A03a export manifest embeds its model fixture digest and historical
     # sharedDependencies digests from the retired shared directory.
-    a03a = root / "fantasy_projections/fixtures/a03a/export_manifest.json"
+    a03a = root / "model/fixtures/a03a/export_manifest.json"
     if a03a.is_file():
         report = {
             "manifestPath": a03a.relative_to(root).as_posix(),
@@ -1039,9 +1060,13 @@ def _verify_json_fixture_manifests(project_root):
                 a03a.read_text(encoding="utf-8"))
             item = manifest.get("modelExportFixture") or {}
             relative = _normalize_relative_path(item["path"])
-            target = root / relative
+            target = _resolve_recorded_fixture_path(root, relative)
             expected = str(item["sha256"]).lower()
-            row = {"path": relative, "listedDigest": expected}
+            row = {
+                "path": relative,
+                "resolvedRelativePath": target.relative_to(root).as_posix(),
+                "listedDigest": expected,
+            }
             if not target.is_file():
                 row["status"] = "missing"
                 report["problems"].append(_problem(
@@ -1472,7 +1497,7 @@ def build_c07_manifest(project_root, *, generated_at_utc=None,
         },
         "policy": {
             "activeFixtureManifestRoots": (
-                "each fantasy_projections/fixtures/**/SHA256SUMS and "
+                "each model/fixtures/**/SHA256SUMS and "
                 "implementation/fixtures/**/SHA256SUMS from its own directory; "
                 "a09c enforces complete file listing"),
             "rootRelativeManifests": ROOT_RELATIVE_MANIFESTS,
@@ -1489,9 +1514,9 @@ def build_c07_manifest(project_root, *, generated_at_utc=None,
         "verification": verification,
         "integrationHandoff": {
             "finalCoordinatorCommands": [
-                "python -m fantasy_projections.fixture_integrity regenerate-a09c --check",
-                "python -m fantasy_projections.fixture_integrity regenerate-a09c --write  # only if check reports stale builder content/checksum",
-                "python -m fantasy_projections.fixture_integrity verify",
+                "python -m model.fixture_integrity regenerate-a09c --check",
+                "python -m model.fixture_integrity regenerate-a09c --write  # only if check reports stale builder content/checksum",
+                "python -m model.fixture_integrity verify",
             ],
             "timing": (
                 "Run after the last merge of producer/fixture changes (including "
@@ -1533,7 +1558,7 @@ def _print_json(payload):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="python -m fantasy_projections.fixture_integrity",
+        prog="python -m model.fixture_integrity",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)

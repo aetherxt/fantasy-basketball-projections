@@ -1237,9 +1237,9 @@ class ReplayCanonicalContractTest(unittest.TestCase):
         env["NUMEXPR_NUM_THREADS"] = "2"
         probe = subprocess.run(
             [sys.executable, "-c",
-             "import sys; from fantasy_projections import model, "
+             "import sys; from model import model, "
              "replay_origin, calibration; bad=[m for m in sys.modules if "
-             "m.startswith('fantasy_projections.') and "
+             "m.startswith('model.') and "
              "(m.split('.')[-1].startswith('ml_') or "
              "m.endswith('scoring_line'))]; assert not bad, bad; "
              "assert 'sklearn' not in sys.modules; print('released-only')"],

@@ -1210,7 +1210,7 @@ class CliAndLazyTest(unittest.TestCase):
         env = dict(os.environ)
         env["PYTHONPATH"] = str(ROOT)
         return subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", *args],
+            [sys.executable, "-m", "model", *args],
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=180)
 
     def test_cli_help_new_commands_and_lazy_default_imports(self):
@@ -1221,12 +1221,12 @@ class CliAndLazyTest(unittest.TestCase):
             self.assertIn(command, help_result.stdout)
         lazy = subprocess.run(
             [sys.executable, "-c",
-             "import sys; from fantasy_projections import model, form, replay_origin; "
-             "import fantasy_projections.__main__; "
-             "assert 'fantasy_projections.ml_direct' not in sys.modules; "
-             "assert 'fantasy_projections.ml_replay' not in sys.modules; "
-             "assert 'fantasy_projections.ml_features' not in sys.modules; "
-             "import fantasy_projections.ml_direct; "
+             "import sys; from model import model, form, replay_origin; "
+             "import model.__main__; "
+             "assert 'model.ml_direct' not in sys.modules; "
+             "assert 'model.ml_replay' not in sys.modules; "
+             "assert 'model.ml_features' not in sys.modules; "
+             "import model.ml_direct; "
              "assert 'sklearn' not in sys.modules; print('lazy')"],
             cwd=ROOT, env={**os.environ, "PYTHONPATH": str(ROOT)},
             capture_output=True, text=True, timeout=60)

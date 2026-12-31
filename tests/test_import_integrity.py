@@ -19,7 +19,7 @@ from . import import_integrity, service, sources
 
 
 def _has_module(name):
-    return importlib.util.find_spec(f"fantasy_projections.{name}") is not None
+    return importlib.util.find_spec(f"model.{name}") is not None
 
 
 HAS_FINAL_COVERAGE = _has_module("final_coverage")

@@ -4,7 +4,7 @@
 Resolves the shared dataset, compact fitted task 4-6 heads, task 2 comparator
 reference, task 8 predeclaration, scratch directory and output directory from a
 versioned run manifest or explicit arguments (validated by
-``fantasy_projections.ml_replay_runner``).  It builds the indexed training-split
+``model.ml_replay_runner``).  It builds the indexed training-split
 donor pool, evaluates the predeclared bounded chronological development cohort
 with the shared task 1 replay/metrics, compares arms/ablations against the
 frozen recent-empirical baseline, and exports the selected coherent development
@@ -36,14 +36,14 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fantasy_projections import ml_components as mc  # noqa: E402
-from fantasy_projections import ml_components_real as mcr  # noqa: E402
-from fantasy_projections import ml_ensemble as me  # noqa: E402
-from fantasy_projections import ml_features as mf  # noqa: E402
-from fantasy_projections import ml_forest as mfst  # noqa: E402
-from fantasy_projections import ml_replay as mr  # noqa: E402
-from fantasy_projections import ml_replay_runner as mrr  # noqa: E402
-from fantasy_projections import model as model_module  # noqa: E402
+from model import ml_components as mc  # noqa: E402
+from model import ml_components_real as mcr  # noqa: E402
+from model import ml_ensemble as me  # noqa: E402
+from model import ml_features as mf  # noqa: E402
+from model import ml_forest as mfst  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
+from model import ml_replay_runner as mrr  # noqa: E402
+from model import model as model_module  # noqa: E402
 
 EVALUATION_VERSION = "part2-task7-real-head-evaluation-1"
 FROZEN_THRESHOLDS = (10.6, 16.5, 19.95, 22.35)

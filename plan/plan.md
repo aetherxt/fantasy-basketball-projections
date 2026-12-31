@@ -46,13 +46,17 @@ Forecast how the players on my fantasy basketball roster will perform in upcomin
 
 Start by verifying historical input timing and missing-data handling. Then compare the existing model with a minutes-calibration variant, pooled rookie and return priors, and updates that learn from each verified appearance. Evaluate role persistence, joint team minutes and adaptive ensembles in separate follow-up experiments. [Model experiment plan](model-experiments.md) · [Cross-domain literature review](../research-notes/cross-domain-data-modeling.md)
 
-## Future roadmap after model selection
+### Prospective model candidates
 
-Start dashboard work after the forecast model and serving contract are selected. The December 16–29 comparison and the Task 2 online-role backtest are complete; both were retrospective diagnostics and the serving model is unchanged. The dashboard can display the selected model’s forecasts while evidence for Lock-In decision evaluation accumulates. [Active tasks](tasks.md) · [Task 2 results](../implementation/evaluation-run-20261230/online-role-updates/final-summary.md)
+The active work orders, candidate algorithms, controls, audit cases and subagent merge sequence are in [Tasks, Part II](tasks.md#part-ii-prospective-model-challengers). The [model experiment plan](model-experiments.md) retains the research rationale.
+
+## Dashboard roadmap
+
+Begin the standalone data dashboard after the overnight engineering handoff. Use the current serving model and saved API forecasts while the prospective study collects outcomes. Show issue time, source freshness and missing projections, including uncovered debuts. Validate the forecast ranges and matchup win probabilities before presenting them as calibrated. Lock-In decision review follows the dashboard. [Active tasks](tasks.md) · [Task 2 results](../implementation/evaluation-run-20261230/online-role-updates/final-summary.md)
 
 ### Hosted Sleeper dashboard
 
-Build a standalone app for Sleeper fantasy basketball managers. The app uses the Python projection API and supports league selection. [Projection API usage](../usage.md) · [OpenAPI contract](../fantasy_projections/openapi.json)
+Build a standalone app for Sleeper fantasy basketball managers. The app uses the Python projection API and supports league selection. [Projection API usage](../usage.md) · [OpenAPI contract](../model/openapi.json)
 
 - **League and roster setup.** Ask for the manager’s Sleeper username, list the NBA leagues returned for that user, and let them select one. Verify their roster in that league. Store the username and selected league ID in cookies, restore the selection on return, and provide controls to switch leagues or clear it. Use separate access controls for privileged dashboard actions.
 - **Scoring notice.** Show this notice alongside the fantasy-point projections when league scoring differs from the tuning reference: “These models were tuned and evaluated for a league with custom Sleeper scoring. Accuracy and probability calibration may differ under your league’s rules.” Recompute scores and odds from compatible box-score draws using the selected league’s scoring rules. Show a score-only model’s fantasy-point outputs only when its scoring version matches. Flag unsupported scoring rules and show which scoring version the forecast used.
@@ -91,4 +95,4 @@ The headline percentage is the forecast chance of winning the current Sleeper ma
 - [Research and model design](../research-notes/research-and-model.md)
 - [Local JSON interface](../research-notes/local-json-interface.md)
 - [Implementation and local API runbook](runbook.md)
-- Workspace references include [league scoring](../../scoring.md), [historical profiles](../../historical-profiles.md), [prediction log](../../prediction-log.csv), and the [existing pipeline](../../fantasy-web/pipeline/README.md).
+- Workspace references include [league scoring](../../scoring.md), [historical profiles](../../historical-profiles.md) and the [prediction log](../../prediction-log.csv).

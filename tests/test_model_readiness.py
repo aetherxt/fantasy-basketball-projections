@@ -953,7 +953,7 @@ class ProspectiveSampleTest(unittest.TestCase):
         import os
         full_env = {**os.environ, **env}
         record = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "--db",
+            [sys.executable, "-m", "model", "--db",
              str(self.tmp / "prospective.db"), "lock-in", "list",
              "--league", "1", "--roster", "7"],
             capture_output=True, text=True, env=full_env, check=True)
@@ -1858,7 +1858,7 @@ class ReadinessReportTest(unittest.TestCase):
             env = {**os.environ, "PYTHONPATH": str(cwd)}
             env.pop(retention.ENV_RETENTION_DAYS, None)
             command = [
-                sys.executable, "-m", "fantasy_projections", "--db", str(path),
+                sys.executable, "-m", "model", "--db", str(path),
                 "part-i-readiness", "--league", "1411448359499075584",
                 "--roster", "7", "--now", self.NOW, "--output", str(output),
             ]
@@ -1871,7 +1871,7 @@ class ReadinessReportTest(unittest.TestCase):
             self.assertEqual(payload["generatedAt"], self.NOW)
             output2 = Path(tmp) / "standalone.json"
             subprocess.run(
-                [sys.executable, "-m", "fantasy_projections.readiness",
+                [sys.executable, "-m", "model.readiness",
                  "--db", str(path), "--league", "1411448359499075584",
                  "--roster", "7", "--now", self.NOW, "--output", str(output2)],
                 cwd=cwd, env=env, capture_output=True, text=True, check=True)

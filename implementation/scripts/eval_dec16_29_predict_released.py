@@ -22,7 +22,7 @@ if str(ROOT) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fantasy_projections import replay_origin as ro  # noqa: E402
+from model import replay_origin as ro  # noqa: E402
 
 import eval_released_comparator_1268 as released  # noqa: E402
 from stage2_serving_adapters_20261228 import (  # noqa: E402
@@ -205,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
     started = time.perf_counter()
-    from fantasy_projections import ml_features as mf
+    from model import ml_features as mf
 
     case_ids = [str(item) for item in np.load(args.case_ids)["caseIds"].tolist()]
     dataset = mf.read_feature_dataset(args.dataset)

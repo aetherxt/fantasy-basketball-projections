@@ -3,20 +3,20 @@
 The released model builds its empirical, quarter, count and closing donor
 profile from observed player-game rows.  Historical rows can be legacy,
 partially migrated, corrected, or malformed, so this module is the single
-validation seam used by :func:`fantasy_projections.model.make_profile` before
+validation seam used by :func:`model.model.make_profile` before
 any value can reach the structured sampler.
 
 It reuses the existing canonical contracts rather than duplicating them:
 
-* :mod:`fantasy_projections.scoring_line` validates the complete box score
+* :mod:`model.scoring_line` validates the complete box score
   (integer counts, shooting identities, points and derived fields) and
   fractional minutes/exposure bounds.
-* :mod:`fantasy_projections.periods` validates the reconciled five-cell
+* :mod:`model.periods` validates the reconciled five-cell
   quarter shape, shot totals, exposure identity and per-stat period-count
   vectors.
-* :mod:`fantasy_projections.closing` owns the reconciled closing feature
+* :mod:`model.closing` owns the reconciled closing feature
   version/flag.
-* :mod:`fantasy_projections.result_evidence` maps source status labels and
+* :mod:`model.result_evidence` maps source status labels and
   explicit played flags so a positive-minute contradictory DNP/unknown row is
   never silently treated as a played donor.
 

@@ -1112,13 +1112,13 @@ class AppearanceMembershipAndScoreSeparationTest(unittest.TestCase):
             finally:
                 db.close()
 
-            cli_main = __import__("fantasy_projections.__main__",
+            cli_main = __import__("model.__main__",
                                   fromlist=["cli"])
             for window, expected in (("appearances", service_result),
                                      ("teamGames", team_service)):
                 buffer = io.StringIO()
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(db_path),
+                        "model", "--db", str(db_path),
                         "player-history", "--league", "1", "--roster", "7",
                         "--player", pid, "--last-n", "2",
                         "--window", window,

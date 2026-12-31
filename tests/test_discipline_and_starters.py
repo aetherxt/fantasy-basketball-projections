@@ -443,7 +443,7 @@ class DisciplineEvidenceTest(unittest.TestCase):
                         db, (2027,), NOW, directory, True, set())
                 self.assertEqual(states[0]["status"], "ok")
                 db.commit()
-                from fantasy_projections import replay_origin, result_evidence
+                from model import replay_origin, result_evidence
                 index = replay_origin.EvidenceIndex(db)
                 evidence = index.evidence(
                     (NOW.replace(hour=13)).isoformat(),

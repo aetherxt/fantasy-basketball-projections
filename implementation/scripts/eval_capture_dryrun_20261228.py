@@ -57,10 +57,10 @@ if str(SCRIPT_PATH.parent) not in sys.path:
     sys.path.insert(0, str(SCRIPT_PATH.parent))
 
 import eval_common_scorecard_v2 as sc  # noqa: E402
-from fantasy_projections import ml_direct as md  # noqa: E402
-from fantasy_projections import ml_forest as ff  # noqa: E402
-from fantasy_projections import ml_replay as mr  # noqa: E402
-from fantasy_projections import replay_origin as ro  # noqa: E402
+from model import ml_direct as md  # noqa: E402
+from model import ml_forest as ff  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
+from model import replay_origin as ro  # noqa: E402
 
 SOURCE_EVAL = ROOT / "data/eval/20261227"
 COMPARATOR_DIR = SOURCE_EVAL / "released-comparator"
@@ -336,10 +336,10 @@ def build_code_hashes() -> dict:
         SCRIPT_PATH,
         ROOT / "implementation/scripts/eval_common_scorecard_v2.py",
         ROOT / "implementation/scripts/eval_cohort_1268_arms_v2.py",
-        ROOT / "fantasy_projections/ml_features.py",
-        ROOT / "fantasy_projections/grading_evidence.py",
-        ROOT / "fantasy_projections/ml_replay.py",
-        ROOT / "fantasy_projections/result_evidence.py",
+        ROOT / "model/ml_features.py",
+        ROOT / "model/grading_evidence.py",
+        ROOT / "model/ml_replay.py",
+        ROOT / "model/result_evidence.py",
     ]
     files = {}
     for path in paths:
@@ -356,16 +356,16 @@ def build_code_hashes() -> dict:
 def build_serving_code_hashes() -> dict:
     base = build_code_hashes()
     extra_paths = [
-        ROOT / "fantasy_projections/ml_direct.py",
-        ROOT / "fantasy_projections/ml_forest.py",
-        ROOT / "fantasy_projections/replay_origin.py",
-        ROOT / "fantasy_projections/ml_components.py",
-        ROOT / "fantasy_projections/ml_components_real.py",
-        ROOT / "fantasy_projections/model.py",
-        ROOT / "fantasy_projections/scoring_line.py",
-        ROOT / "fantasy_projections/ml_minutes.py",
-        ROOT / "fantasy_projections/ml_shooting.py",
-        ROOT / "fantasy_projections/ml_counts.py",
+        ROOT / "model/ml_direct.py",
+        ROOT / "model/ml_forest.py",
+        ROOT / "model/replay_origin.py",
+        ROOT / "model/ml_components.py",
+        ROOT / "model/ml_components_real.py",
+        ROOT / "model/model.py",
+        ROOT / "model/scoring_line.py",
+        ROOT / "model/ml_minutes.py",
+        ROOT / "model/ml_shooting.py",
+        ROOT / "model/ml_counts.py",
     ]
     files = dict(base["files"])
     for path in extra_paths:
@@ -1852,7 +1852,7 @@ def grade_capture_store(
         "code": context["code"],
         "command": (
             "cd /home/aether/Documents/fantasy/fantasy-projections && "
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_capture_dryrun_20261228.py"
         ),
     }
@@ -2025,7 +2025,7 @@ def protected_snapshot() -> dict:
     }
     groups["production_package_source"] = {
         relpath(path): sha256_file(path)
-        for path in sorted((ROOT / "fantasy_projections").glob("*.py"))
+        for path in sorted((ROOT / "model").glob("*.py"))
     }
     groups["plan"] = {
         relpath(path): sha256_file(path)
@@ -2803,8 +2803,8 @@ def run_serving_check(context: dict, fixtures: dict) -> dict:
         "status": "unresolved_serving_blocker",
         "reusableCodePresent": True,
         "reusableCode": [
-            "fantasy_projections.ml_components_real.build_real_components_candidate",
-            "fantasy_projections.ml_components.ComponentsCandidate.predict",
+            "model.ml_components_real.build_real_components_candidate",
+            "model.ml_components.ComponentsCandidate.predict",
             "implementation/scripts/eval_composed_oof_v2.py::_compose_block (offline batch only)",
         ],
         "reason": (
@@ -2828,7 +2828,7 @@ def run_serving_check(context: dict, fixtures: dict) -> dict:
         },
         "command": (
             "cd /home/aether/Documents/fantasy/fantasy-projections && "
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_capture_dryrun_20261228.py"
         ),
         "generatedAtUtc": utc_now(),
@@ -3413,7 +3413,7 @@ def run_smoke() -> int:
         "labels": LABELS,
         "command": (
             "cd /home/aether/Documents/fantasy/fantasy-projections && "
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_capture_dryrun_20261228.py --smoke"
         ),
         "generatedAtUtc": utc_now(),
@@ -3500,7 +3500,7 @@ def full_run() -> int:
         "outcomeFixture": jsonable_fixtures(fixtures),
         "gradeCommand": (
             "cd /home/aether/Documents/fantasy/fantasy-projections && "
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_capture_dryrun_20261228.py"
         ),
     })
@@ -3552,7 +3552,7 @@ def full_run() -> int:
         "generatedAtUtc": utc_now(),
         "command": (
             "cd /home/aether/Documents/fantasy/fantasy-projections && "
-            "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+            "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
             "implementation/scripts/eval_capture_dryrun_20261228.py"
         ),
         "checks": checks,

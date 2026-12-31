@@ -1041,7 +1041,7 @@ class CorrectedDirectOOFTest(unittest.TestCase):
         finally:
             revision_conn.close()
         result = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "direct-oof-export", "--input", str(self.dataset_dir),
              "--output", str(cli_out), "--scoring", "primary",
              "--draw-count", "320", "--evidence-kind", "synthetic_fixture",
@@ -1521,7 +1521,7 @@ class CorrectedDirectOOFTest(unittest.TestCase):
                     "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
             env[key] = "2"
         help_result = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml", "--help"],
+            [sys.executable, "-m", "model", "ml", "--help"],
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(help_result.returncode, 0, help_result.stderr)
         for command in ("direct-oof-export", "direct-oof-grade"):
@@ -1529,9 +1529,9 @@ class CorrectedDirectOOFTest(unittest.TestCase):
         lazy = subprocess.run(
             [sys.executable, "-c",
              "import sys; "
-             "from fantasy_projections import model, form, replay_origin; "
-             "assert 'fantasy_projections.ml_direct_oof' not in sys.modules; "
-             "import fantasy_projections.ml_direct_oof as oof; "
+             "from model import model, form, replay_origin; "
+             "assert 'model.ml_direct_oof' not in sys.modules; "
+             "import model.ml_direct_oof as oof; "
              "assert 'sklearn' not in sys.modules; print('lazy')"],
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(lazy.returncode, 0, lazy.stderr)
@@ -1539,7 +1539,7 @@ class CorrectedDirectOOFTest(unittest.TestCase):
         # Grade through CLI on the class export (blocked comparator explicit).
         grade_path = self.root / "cli-grade.json"
         grade_result = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "direct-oof-grade", "--export", str(self.export_dir),
              "--input", str(self.dataset_dir), "--skip-recent-reference",
              "--bootstrap-replicates", "4", "--output", str(grade_path)],
@@ -1554,7 +1554,7 @@ class CorrectedDirectOOFTest(unittest.TestCase):
         # Real-mode CLI export fails closed on the synthetic dataset.
         real_out = self.root / "cli-real-blocked"
         real_result = subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", "ml",
+            [sys.executable, "-m", "model", "ml",
              "direct-oof-export", "--input", str(self.dataset_dir),
              "--output", str(real_out), "--scoring", "primary",
              "--draw-count", "320", "--evidence-kind", "real",

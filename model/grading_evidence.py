@@ -1,7 +1,7 @@
 """Consumer glue for the shared final-result and scoring-evidence classifier.
 
 Assignment A17b.  The evidence semantics themselves live in
-:mod:`fantasy_projections.result_evidence` (A17a); this module only exposes the
+:mod:`model.result_evidence` (A17a); this module only exposes the
 small JSON-safe views and availability helpers shared by scorecard, evaluation,
 Lock-In/history and ML grading consumers so they report the same state.
 """

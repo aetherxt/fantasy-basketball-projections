@@ -17,15 +17,15 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fantasy_projections import (absence_pilot, advanced_stats, advanced_validation as av,
+from model import (absence_pilot, advanced_stats, advanced_validation as av,
                                  closing_validation, grading_evidence,
                                  injury_report_history as injury_history,
                                  opportunities, opportunity_validation,
                                  replay_labels, scorecard, service, sources)
-from fantasy_projections.model import VERSION, score, scoring_version
-from fantasy_projections.test_advanced_stats import (_box_row, _pbp_rows,
+from model.model import VERSION, score, scoring_version
+from model.test_advanced_stats import (_box_row, _pbp_rows,
                                                       _possession_rows, _team_row)
-from fantasy_projections.test_injury_report_history import make_edition
+from model.test_injury_report_history import make_edition
 
 WEIGHTS = {
     "pts": 0.5, "reb": 0.0, "ast": 0.75, "blk": 1.5, "stl": 1.5,

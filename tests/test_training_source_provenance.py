@@ -1564,10 +1564,10 @@ class D29FitCutoffProtectionTest(unittest.TestCase):
                     ("g1", "2026-12-04T09:00:00+00:00"), eligible)
                 self.assertGreaterEqual(dry["protectionLimitCount"], 1)
                 # Public CLI maintenance dry-run reaches the same protection.
-                cli_main = importlib.import_module("fantasy_projections.__main__")
+                cli_main = importlib.import_module("model.__main__")
                 with mock.patch.dict(os.environ, {}, clear=True):
                     with mock.patch.object(sys, "argv", [
-                            "fantasy_projections", "--db", str(path),
+                            "model", "--db", str(path),
                             "maintenance", "--league", "1",
                             "--input-retention-days", "1", "--dry-run"]):
                         buffer = io.StringIO()

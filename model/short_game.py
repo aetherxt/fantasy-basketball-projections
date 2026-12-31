@@ -3,7 +3,7 @@
 Evaluation-only module. It never changes the default model or writes to the
 database passed with ``--db``. Run on a temporary copy:
 
-    python3 -m fantasy_projections.short_game --db "$scratch"/task-8-.../db.sqlite3
+    python3 -m model.short_game --db "$scratch"/task-8-.../db.sqlite3
 
 The predeclared screen, blocks, mixture, metrics and gate are defined below and
 in ``implementation/task-8-predeclaration-20261219-113903.md``. The module

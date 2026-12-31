@@ -1397,7 +1397,7 @@ def render_report(
     lines.append("")
     lines.append("```bash")
     lines.append("cd /home/aether/Documents/fantasy/fantasy-projections")
-    lines.append("PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python \\")
+    lines.append("PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python \\")
     lines.append("  implementation/scripts/eval_common_scorecard_v2.py")
     lines.append("```")
     lines.append("")
@@ -2870,7 +2870,7 @@ def main(argv=None) -> int:
         "commands": {
             "canonical": (
                 "cd /home/aether/Documents/fantasy/fantasy-projections && "
-                "PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python "
+                "PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python "
                 "implementation/scripts/eval_common_scorecard_v2.py"
             ),
             "argv": [str(value) for value in (argv if argv is not None else sys.argv)],

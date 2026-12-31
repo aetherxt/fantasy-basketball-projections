@@ -52,11 +52,11 @@ for _path in (ROOT, SCRIPT_PATH.parent, ROOT / "implementation/scripts"):
 
 import eval_capture_dryrun_20261228 as capture_dryrun  # noqa: E402
 import stage2_serving_adapters_20261228 as adapters  # noqa: E402
-from fantasy_projections import ml_features as mf  # noqa: E402
-from fantasy_projections import model as model_module  # noqa: E402
-from fantasy_projections import replay_origin as replay  # noqa: E402
-from fantasy_projections import service  # noqa: E402
-from fantasy_projections import sources  # noqa: E402
+from model import ml_features as mf  # noqa: E402
+from model import model as model_module  # noqa: E402
+from model import replay_origin as replay  # noqa: E402
+from model import service  # noqa: E402
+from model import sources  # noqa: E402
 
 MAIN_DB = ROOT / "data/player-projections.sqlite3"
 LEAGUE = "1411448359499075584"
@@ -680,7 +680,7 @@ def promote_working_database(refreshed_db: Path, working_db: Path) -> str:
 
 def _critical_code_paths() -> list[Path]:
     paths = []
-    for path in sorted((ROOT / "fantasy_projections").glob("*.py")):
+    for path in sorted((ROOT / "model").glob("*.py")):
         if path.name.startswith("test_"):
             continue
         paths.append(path)

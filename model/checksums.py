@@ -13,7 +13,7 @@ compared to each other:
     SHA-256 over the UTF-8 bytes of
     ``json.dumps(value, ensure_ascii=False, sort_keys=True,
     separators=(",", ":"))`` (the same rule as
-    :func:`fantasy_projections.replay_origin.canonical_sha256`).  It is
+    :func:`model.replay_origin.canonical_sha256`).  It is
     invariant to pretty-printing and key order and is used for frozen
     predeclaration/contract JSON sidecars (for example the Part I task 5
     predeclaration sidecar) and for self-hashing artifact manifests whose
@@ -23,12 +23,12 @@ compared to each other:
 The module is a small standalone helper and CLI; it never writes to the files
 or databases it inspects:
 
-    python3 -m fantasy_projections.checksums raw FILE
-    python3 -m fantasy_projections.checksums canonical FILE
-    python3 -m fantasy_projections.checksums inspect FILE
-    python3 -m fantasy_projections.checksums verify FILE --mode raw|canonical \
+    python3 -m model.checksums raw FILE
+    python3 -m model.checksums canonical FILE
+    python3 -m model.checksums inspect FILE
+    python3 -m model.checksums verify FILE --mode raw|canonical \
         --sidecar FILE.sha256
-    python3 -m fantasy_projections.checksums verify FILE --mode canonical \
+    python3 -m model.checksums verify FILE --mode canonical \
         --expected HEX
 
 ``verify`` exits 0 on a match, 1 on a mismatch (including a digest that only
@@ -342,7 +342,7 @@ def _print_error(command, error):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="python3 -m fantasy_projections.checksums",
+        prog="python3 -m model.checksums",
         description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)

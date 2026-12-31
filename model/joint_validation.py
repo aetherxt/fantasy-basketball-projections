@@ -3,7 +3,7 @@
 Run on a temporary copy of the production database; this module only reads the
 database passed with ``--db`` and never imports archives or writes features.
 
-    python3 -m fantasy_projections.joint_validation --db "$scratch"/task3-.../db.sqlite3
+    python3 -m model.joint_validation --db "$scratch"/task3-.../db.sqlite3
 
 The predeclared gate and metrics are constants below. All arms use the exact
 same point-in-time cases, profiles, matchup cutoff, scoring weights and frozen
@@ -477,7 +477,7 @@ def replay(db, *, start=None, end=None, draws=None, max_cases=None, reference=No
         first_cal_key = first_cal_key.get("key")
     return {
         "modelVersion": VERSION,
-        "jointVersion": __import__("fantasy_projections.joint", fromlist=["JOINT_VERSION"]).JOINT_VERSION,
+        "jointVersion": __import__("model.joint", fromlist=["JOINT_VERSION"]).JOINT_VERSION,
         "evaluationBlock": {"start": start, "end": end},
         "gatePredeclaration": JOINT_GATE,
         "gateDecision": {

@@ -364,7 +364,7 @@ class ThresholdParsingAndForecastUnitTest(unittest.TestCase):
 
         # Calibration resampling is applied to whole draws and minutes together
         # before threshold statistics are computed.
-        with mock.patch("fantasy_projections.calibration.weighted_draws",
+        with mock.patch("model.calibration.weighted_draws",
                         return_value=[0] * 24):
             resampled = forecast(player, game, rows, {"pts": 1, "reb": 1}, None,
                                  n=24, issued_at=issued,
@@ -413,7 +413,7 @@ class ThresholdParsingAndForecastUnitTest(unittest.TestCase):
                             for entry in one["thresholdStats"]["fpts"]["thresholds"]))
         self.assertTrue(all(entry["probability"] in {0.0, 1.0}
                             for entry in one["thresholdStats"]["minutes"]["thresholds"]))
-        odds = __import__("fantasy_projections.model", fromlist=["comparisons"]).comparisons(
+        odds = __import__("model.model", fromlist=["comparisons"]).comparisons(
             [one], 21, 9)[0]
         self.assertEqual(odds["games"][0]["pBeatsScoreIfPlays"],
                          1.0 if one["_draws"][0] > 21 else 0.0)
@@ -862,14 +862,14 @@ class ThresholdServiceApiCliTest(unittest.TestCase):
                 self.assertAlmostEqual(strict, 0.25)
                 self.assertNotEqual(strict, fpts[22.0])
 
-                cli_main = importlib.import_module("fantasy_projections.__main__")
+                cli_main = importlib.import_module("model.__main__")
                 commands = {
                     "roster": [
-                        "fantasy_projections", "--db", str(path), "projections",
+                        "model", "--db", str(path), "projections",
                         "--league", "1", "--roster", "7",
                         "--fpts-thresholds", "22", "--minutes-thresholds", "25,30"],
                     "lookup": [
-                        "fantasy_projections", "--db", str(path), "player-lookup",
+                        "model", "--db", str(path), "player-lookup",
                         "--league", "1", "--roster", "7", "--player", pid,
                         "--fpts-thresholds", "22", "--minutes-thresholds", "25,30",
                         "--score-to-beat", "22"],
@@ -938,13 +938,13 @@ class ThresholdServiceApiCliTest(unittest.TestCase):
                     server.server_close()
 
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path), "projections",
+                        "model", "--db", str(path), "projections",
                         "--league", "1", "--roster", "7",
                         "--minutes-thresholds=-1"]):
                     with self.assertRaises(ValueError):
                         cli_main.cli()
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path), "player-lookup",
+                        "model", "--db", str(path), "player-lookup",
                         "--league", "1", "--player", pid,
                         "--fpts-thresholds=nan"]):
                     with self.assertRaises(ValueError):
@@ -1166,10 +1166,10 @@ class ThresholdServiceApiCliTest(unittest.TestCase):
                     minutes_thresholds="25,30")
                 self.assertEqual(old_again["thresholdStats"], old["thresholdStats"])
 
-                cli_main = importlib.import_module("fantasy_projections.__main__")
+                cli_main = importlib.import_module("model.__main__")
                 buffer = io.StringIO()
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "player-history", "--league", "1", "--roster", "7",
                         "--player", pid, "--last-n", "10", "--window", "teamGames",
                         "--as-of", old_stamp, "--fpts-thresholds", "20,22.5,30",

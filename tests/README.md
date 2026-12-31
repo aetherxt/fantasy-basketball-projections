@@ -1,16 +1,16 @@
 # Regression tests
 
-The editable test modules live here. Run them from the project root using the package-qualified names for the current subject suites. The `fantasy_projections/test_*.py` entries are compatibility links, so current commands and relative imports between suites resolve through the forecast package.
+The editable test modules live here. Run them from the project root using the package-qualified names for the current subject suites. The `model/test_*.py` entries are compatibility links, so current commands and relative imports between suites resolve through the forecast package.
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python -m unittest \
-  fantasy_projections.test_saved_forecast_reads
+PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python -m unittest \
+  model.test_saved_forecast_reads
 
-mapfile -t suites < <(printf '%s\n' fantasy_projections/test_*.py | sed 's/\.py$//;s@/@.@g')
-PYTHONDONTWRITEBYTECODE=1 fantasy_projections/.venv/bin/python -m unittest "${suites[@]}"
+mapfile -t suites < <(printf '%s\n' model/test_*.py | sed 's/\.py$//;s@/@.@g')
+PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python -m unittest "${suites[@]}"
 ```
 
-HTTP tests require local loopback. Tests use the system temporary directory. Set `TMPDIR` to an existing writable directory to choose another filesystem. The fixture and OpenAPI links support existing tests that resolve paths from their test file. Keep those shared inputs canonical under `fantasy_projections/`. Add behavioral coverage to an existing suite where practical and retire a test only after its contract is gone or equivalent coverage exists. [Project directory](../plan/directory.md)
+HTTP tests require local loopback. Tests use the system temporary directory. Set `TMPDIR` to an existing writable directory to choose another filesystem. The fixture and OpenAPI links support existing tests that resolve paths from their test file. Keep those shared inputs canonical under `model/`. Add behavioral coverage to an existing suite where practical and retire a test only after its contract is gone or equivalent coverage exists. [Project directory](../plan/directory.md)
 
 ## Subject suites
 
@@ -28,6 +28,6 @@ Search by the test method name when a historical report names an old assignment 
 
 ## Fixture and test cleanup
 
-`tests/fixtures` is a symlink to the checked-in `fantasy_projections/fixtures/` directory. Preserve the canonical fixtures used by the tests, replay commands and checksum verifier. To retire a fixture, check for file reads, manifest entries, and hashes in the verifier as well as references by basename. The separate `implementation/fixtures/` directory is part of implementation evidence.
+`tests/fixtures` is a symlink to the checked-in `model/fixtures/` directory. Preserve the canonical fixtures used by the tests, replay commands and checksum verifier. To retire a fixture, check for file reads, manifest entries, and hashes in the verifier as well as references by basename. The separate `implementation/fixtures/` directory is part of implementation evidence.
 
 Before dropping a regression, check which contract and failure modes it covers and whether discovery already runs the same test elsewhere. Import fixture helpers through the owning module when they live on a `unittest.TestCase` class. Importing the class itself makes discovery run its cases again. Check the executable API contract in OpenAPI tests and review prose in the documentation instead of pinning its wording in regression tests.

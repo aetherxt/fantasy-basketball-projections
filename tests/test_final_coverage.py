@@ -1139,11 +1139,11 @@ class FinalCoverageArchiveAndFailureTest(unittest.TestCase):
                 db.commit()
             finally:
                 db.close()
-            cli_main = __import__("fantasy_projections.__main__",
+            cli_main = __import__("model.__main__",
                                   fromlist=["cli"])
             import sys
             with mock.patch.object(sys, "argv", [
-                    "fantasy_projections", "--db", str(path),
+                    "model", "--db", str(path),
                     "final-coverage-audit"]):
                 buffer = io.StringIO()
                 with redirect_stdout(buffer):
@@ -2976,7 +2976,7 @@ class C09FinalCompletionTest(unittest.TestCase):
 
             def run_cli(*args):
                 proc = subprocess.run(
-                    [sys.executable, "-B", "-m", "fantasy_projections",
+                    [sys.executable, "-B", "-m", "model",
                      "--db", str(path), *args],
                     cwd=str(root), capture_output=True, text=True, check=False)
                 self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -2993,7 +2993,7 @@ class C09FinalCompletionTest(unittest.TestCase):
                              {"verified_final_missing_player_status": 1})
 
             import importlib
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             server = ThreadingHTTPServer(
                 ("127.0.0.1", 0), cli_main.handler(str(path)))
             thread = threading.Thread(target=server.serve_forever, daemon=True)

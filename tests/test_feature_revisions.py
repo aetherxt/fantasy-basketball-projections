@@ -17,12 +17,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
-from fantasy_projections import advanced_stats as adv
-from fantasy_projections import closing
-from fantasy_projections import feature_revisions as fr
-from fantasy_projections import opportunities
-from fantasy_projections import replay_origin
-from fantasy_projections import service
+from model import advanced_stats as adv
+from model import closing
+from model import feature_revisions as fr
+from model import opportunities
+from model import replay_origin
+from model import service
 
 
 def _opportunity_feature(game="g1", team="LAL", opponent="DEN",

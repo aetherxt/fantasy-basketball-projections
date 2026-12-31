@@ -3778,15 +3778,15 @@ class RetentionTest(unittest.TestCase):
                 db.commit()
             finally:
                 db.close()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             with mock.patch.dict(os.environ, self.CLEAN_ENV, clear=True):
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1"]):
                     with self.assertRaises(ValueError):
                         cli_main.cli()
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1", "--roster", "7",
                         "--retention-days", "7", "--dry-run"]):
                     buffer = io.StringIO()
@@ -3805,7 +3805,7 @@ class RetentionTest(unittest.TestCase):
                 finally:
                     check_db.close()
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1", "--roster", "7",
                         "--retention-days", "7"]):
                     buffer = io.StringIO()
@@ -3827,7 +3827,7 @@ class RetentionTest(unittest.TestCase):
                         **self.CLEAN_ENV,
                         retention.ENV_RETENTION_DAYS: "7"}, clear=True):
                     with mock.patch.object(sys, "argv", [
-                            "fantasy_projections", "--db", str(path),
+                            "model", "--db", str(path),
                             "maintenance", "--league", "1", "--dry-run"]):
                         buffer = io.StringIO()
                         with redirect_stdout(buffer):
@@ -3984,18 +3984,18 @@ class RetentionTest(unittest.TestCase):
             finally:
                 db.close()
             before = path.read_bytes()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             with mock.patch.dict(os.environ, self.CLEAN_ENV, clear=True):
                 for args, expected in (
                         (["--db", str(path), "maintenance", "--league", "1"], ValueError),
                         (["--db", str(path), "maintenance", "--league", "1",
                           "--retention-days", "-1"], ValueError)):
-                    with mock.patch.object(sys, "argv", ["fantasy_projections", *args]):
+                    with mock.patch.object(sys, "argv", ["model", *args]):
                         with self.assertRaises(expected):
                             cli_main.cli()
                 self.assertEqual(path.read_bytes(), before)
                 with mock.patch.object(sys, "argv", [
-                        "fantasy_projections", "--db", str(path),
+                        "model", "--db", str(path),
                         "maintenance", "--league", "1", "--retention-days", "7",
                         "--dry-run"]):
                     buffer = io.StringIO()
@@ -4025,7 +4025,7 @@ class RetentionTest(unittest.TestCase):
             path = Path(tmp) / "api.db"
             db = connect(path)
             db.close()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             server = ThreadingHTTPServer(("127.0.0.1", 0), cli_main.handler(str(path)))
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -4069,9 +4069,9 @@ class RetentionTest(unittest.TestCase):
                 db.commit()
             finally:
                 db.close()
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
             with mock.patch.object(sys, "argv", [
-                    "fantasy_projections", "--db", str(path), "closing-audit"]):
+                    "model", "--db", str(path), "closing-audit"]):
                 buffer = io.StringIO()
                 with redirect_stdout(buffer):
                     cli_main.cli()
@@ -6364,12 +6364,12 @@ class JointChannelSelectionTest(unittest.TestCase):
              "countStats": box_stats},
         ]
         for config in invalid_configs:
-            with mock.patch("fantasy_projections.model.structured_lines",
+            with mock.patch("model.model.structured_lines",
                             side_effect=AssertionError("sampled before validation")):
                 with self.assertRaises(ValueError):
                     forecast(player, game, rows, weights, None, n=8,
                              calibration=calibration, joint_config=config)
-        with mock.patch("fantasy_projections.model.structured_lines",
+        with mock.patch("model.model.structured_lines",
                         side_effect=AssertionError("sampled before validation")):
             with self.assertRaises(ValueError):
                 forecast(player, game, rows, weights, None, n=8,
@@ -7284,7 +7284,7 @@ class LockInDecisionTest(unittest.TestCase):
 
             def run(*args):
                 return subprocess.run(
-                    [sys.executable, "-m", "fantasy_projections", "--db", str(path), *args],
+                    [sys.executable, "-m", "model", "--db", str(path), *args],
                     cwd=str(root), capture_output=True, text=True, check=False)
 
             recorded = run(
@@ -8914,7 +8914,7 @@ class LockInDecisionTest(unittest.TestCase):
 
             def run(*args):
                 return subprocess.run(
-                    [sys.executable, "-B", "-m", "fantasy_projections",
+                    [sys.executable, "-B", "-m", "model",
                      "--db", str(path), *args],
                     cwd=str(root), capture_output=True, text=True, check=False)
 
@@ -9184,7 +9184,7 @@ class LockInDecisionTest(unittest.TestCase):
             self.assertEqual(actual["provenance"]["boundary"]["week"], 9)
             self.assertTrue(actual["provenance"]["boundary"]["verified"])
 
-            cli_main = importlib.import_module("fantasy_projections.__main__")
+            cli_main = importlib.import_module("model.__main__")
 
             def start_server():
                 server = ThreadingHTTPServer(
@@ -10014,10 +10014,10 @@ class PlayerScheduleCountsTest(unittest.TestCase):
     @staticmethod
 
     def _run_cli(path, argv):
-        cli_main = importlib.import_module("fantasy_projections.__main__")
+        cli_main = importlib.import_module("model.__main__")
         buffer = io.StringIO()
         with mock.patch.object(sys, "argv", [
-                "fantasy_projections", "--db", str(path), *argv]):
+                "model", "--db", str(path), *argv]):
             with redirect_stdout(buffer):
                 cli_main.cli()
         return json.loads(buffer.getvalue())
@@ -10487,7 +10487,7 @@ class PlayerScheduleCountsTest(unittest.TestCase):
                                  ["0022600907", "0022600910", "0022600911"])
 
                 # Normal REST API entry points on the same fixture.
-                cli_main = importlib.import_module("fantasy_projections.__main__")
+                cli_main = importlib.import_module("model.__main__")
                 server = ThreadingHTTPServer(
                     ("127.0.0.1", 0), cli_main.handler(str(path)))
                 thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -12707,7 +12707,7 @@ class Task11aCalendarAndTimingTest(unittest.TestCase):
                 week9_path = TASK11A_FIXTURES / (
                     "bka_league_week_week9_missing_span_2026-12-16.json")
                 ok = subprocess.run(
-                    [sys.executable, "-m", "fantasy_projections",
+                    [sys.executable, "-m", "model",
                      "--db", str(db_path), "schedule", "import-bka-week",
                      "--file", str(week4_path), "--file", str(week5_path)],
                     cwd=str(root), env=env, capture_output=True, text=True)
@@ -12733,7 +12733,7 @@ class Task11aCalendarAndTimingTest(unittest.TestCase):
                      "2026-11-23T05:00:00+00:00", "bka_league_week_span", 0),
                 ])
                 bad = subprocess.run(
-                    [sys.executable, "-m", "fantasy_projections",
+                    [sys.executable, "-m", "model",
                      "--db", str(db_path), "schedule", "import-bka-week",
                      "--file", str(week9_path)],
                     cwd=str(root), env=env, capture_output=True, text=True)

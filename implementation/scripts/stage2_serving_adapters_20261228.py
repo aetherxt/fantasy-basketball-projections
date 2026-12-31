@@ -49,11 +49,11 @@ SCRIPT_PATH = Path(__file__).resolve()
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fantasy_projections import ml_direct as md  # noqa: E402
-from fantasy_projections import ml_forest as ff  # noqa: E402
-from fantasy_projections import ml_replay as mr  # noqa: E402
-from fantasy_projections import model as model_module  # noqa: E402
-from fantasy_projections import replay_origin as ro  # noqa: E402
+from model import ml_direct as md  # noqa: E402
+from model import ml_forest as ff  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
+from model import model as model_module  # noqa: E402
+from model import replay_origin as ro  # noqa: E402
 
 SCORING_VERSION = "37f110a6426b573b"
 DRAW_COUNT = 320

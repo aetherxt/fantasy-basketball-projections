@@ -1577,7 +1577,7 @@ class CliIntegrationTest(unittest.TestCase):
         env["OPENBLAS_NUM_THREADS"] = "2"
         env["MKL_NUM_THREADS"] = "2"
         return subprocess.run(
-            [sys.executable, "-m", "fantasy_projections", *args],
+            [sys.executable, "-m", "model", *args],
             cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout)
 
     def _build_dataset(self, base):

@@ -3,7 +3,7 @@
 Resolves the shared dataset/reports, task 2 development draws, task 3
 task8-export lines, task 7 real-head predictions, task 8 predeclaration and
 output root from a versioned run manifest or explicit arguments (validated by
-``fantasy_projections.ml_replay_runner``).  The script collects matched
+``model.ml_replay_runner``).  The script collects matched
 chronological development OOF component distributions from:
 
 * task 2 direct score-only development draws,
@@ -47,13 +47,13 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from fantasy_projections import ml_components as mc
-from fantasy_projections import ml_ensemble as me
-from fantasy_projections import ml_features as mf
-from fantasy_projections import ml_replay as mr
-from fantasy_projections import ml_replay_runner as mrr
-from fantasy_projections import model as model_module
-from fantasy_projections import replay_origin as replay
+from model import ml_components as mc
+from model import ml_ensemble as me
+from model import ml_features as mf
+from model import ml_replay as mr
+from model import ml_replay_runner as mrr
+from model import model as model_module
+from model import replay_origin as replay
 
 DRAW_COUNT = 320
 FROZEN_THRESHOLDS = me.DEVELOPMENT_THRESHOLDS
@@ -1496,7 +1496,7 @@ def main(argv=None):
         env[key] = "2"
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
     cli_command = [
-        sys.executable, "-m", "fantasy_projections", "ml",
+        sys.executable, "-m", "model", "ml",
         "ensemble-validate-metadata", "--artifact", str(metadata_dir)]
     cli_started = time.time()
     cli_proc = subprocess.run(
@@ -1666,10 +1666,10 @@ def main(argv=None):
             "sidecarFileSha256": predecl_sidecar_file_sha,
         },
         "integrationCode": {
-            "ml_ensemblePySha256": sha256_file(ROOT / "fantasy_projections/ml_ensemble.py"),
-            "ml_replayPySha256": sha256_file(ROOT / "fantasy_projections/ml_replay.py"),
+            "ml_ensemblePySha256": sha256_file(ROOT / "model/ml_ensemble.py"),
+            "ml_replayPySha256": sha256_file(ROOT / "model/ml_replay.py"),
             "ml_componentsRealPySha256": sha256_file(
-                ROOT / "fantasy_projections/ml_components_real.py"),
+                ROOT / "model/ml_components_real.py"),
             "scriptSha256": sha256_file(Path(__file__)),
         },
     }
@@ -1906,7 +1906,7 @@ migrations and production behavior unchanged.
   `rescoreable_box`; task 3 + task 7 coherent box lines provide a
   representation-limited diagnostic (released baseline box unavailable).
 - Metadata artifact validated locally and through
-  `python -m fantasy_projections ml ensemble-validate-metadata --artifact metadata`.
+  `python -m model ml ensemble-validate-metadata --artifact metadata`.
 
 No raw predictive draw arrays are persisted here; source artifact hashes are in
 `source_hashes.json` and compact summaries are in `evaluation_summary.json`.

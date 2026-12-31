@@ -26,13 +26,13 @@ if str(ROOT) not in sys.path:
 if str(Path(__file__).resolve().parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fantasy_projections import ml_counts as mc  # noqa: E402
-from fantasy_projections import ml_features as mf  # noqa: E402
-from fantasy_projections import ml_minutes as mm  # noqa: E402
-from fantasy_projections import ml_minutes_oof as mo  # noqa: E402
-from fantasy_projections import ml_replay as mr  # noqa: E402
-from fantasy_projections import ml_shooting as ms  # noqa: E402
-from fantasy_projections import replay_origin as replay  # noqa: E402
+from model import ml_counts as mc  # noqa: E402
+from model import ml_features as mf  # noqa: E402
+from model import ml_minutes as mm  # noqa: E402
+from model import ml_minutes_oof as mo  # noqa: E402
+from model import ml_replay as mr  # noqa: E402
+from model import ml_shooting as ms  # noqa: E402
+from model import replay_origin as replay  # noqa: E402
 
 import eval_minutes_oof_v2 as minutes_script  # noqa: E402
 import eval_shooting_oof_v2 as shooting_script  # noqa: E402

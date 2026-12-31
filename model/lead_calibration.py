@@ -16,7 +16,7 @@ the pooled map with an explicit reason.
 Task 5's corrected shared point-in-time origin/artifact harness is not present
 in this frozen track.  :func:`build_origin_record` is the handoff seam: it
 wraps a resolved issue-time origin and validates calibration artifact cutoffs.
-Reconstructed history in :mod:`fantasy_projections.lead_calibration_replay` is
+Reconstructed history in :mod:`model.lead_calibration_replay` is
 explicitly diagnostic until that harness is merged and rerun.
 """
 from __future__ import annotations
@@ -3607,7 +3607,7 @@ def reweight_lines(lines, weights, cdf, *, seed=None):
 
     Returns ``(selected_lines, indices)``.  When ``seed`` is supplied the
     selected indices are deterministically permuted, matching
-    :func:`fantasy_projections.model.forecast`.
+    :func:`model.model.forecast`.
     """
     from .model import score
 

@@ -13,9 +13,9 @@ Set up a Python environment with the dependencies in [requirements.txt](../requi
 Run these commands from `fantasy-projections/` inside the Fantasy workspace. Use Python 3.10 or later with the dependencies in [requirements.txt](../requirements.txt), plus Poppler's `pdftotext` for official injury reports.
 
 ```sh
-python3 -m fantasy_projections leagues --username aetherxt --season 2026
-python3 -m fantasy_projections refresh --league 1411448359499075584 --username aetherxt
-python3 -m fantasy_projections serve
+python3 -m model leagues --username aetherxt --season 2026
+python3 -m model refresh --league 1411448359499075584 --username aetherxt
+python3 -m model serve
 ```
 
 The local API binds to `127.0.0.1:8791`. Reads use the last saved refresh. An explicit CLI refresh or JSON POST starts a new update.
@@ -48,31 +48,31 @@ The model tests Gamma–Poisson count forecasts for offensive and defensive rebo
 A fast point-in-time role state (`role-hmm-4`) estimates each player's recent workload and start probability from dated, timestamp-filtered role events and uses them to reweight verified historical donor games faster than the slower shooting and per-minute rate models. Reconciled closing-stint as-of features also let the structured quarter simulator mix pregame close and lopsided branches (`closing-scenario-2`), with overtime handled separately and closing usage learned on its own 21-day elapsed-day clock. Closing scenarios apply only to the structured quarter component; empirical rows in a calibrated blend are unchanged, and an all-empirical blend reports `CLOSING_EMPIRICAL_BLEND_ONLY`. Full-game forecasts expose `roleModel`, `closingScenarios`, `historicalBlendWeight` and diagnostic `reasonCodes`; player lookup adds `form.closing` when reconciled closing features exist. The published model version is `quarter-role-closing-6`. See Second pass: faster role learning and closing scenarios.
 
 ```sh
-python3 -m fantasy_projections projections --league 1411448359499075584 --roster 7 \
+python3 -m model projections --league 1411448359499075584 --roster 7 \
   --fpts-thresholds 20,22,25,30 --minutes-thresholds 25,30
-python3 -m fantasy_projections player-lookup --league 1411448359499075584 --name "Jamal Murray" \
+python3 -m model player-lookup --league 1411448359499075584 --name "Jamal Murray" \
   --fpts-thresholds 22 --minutes-thresholds 25
-python3 -m fantasy_projections player-history --league 1411448359499075584 --player 1627750 \
+python3 -m model player-history --league 1411448359499075584 --player 1627750 \
   --last-n 10 --window teamGames --fpts-thresholds 20,22,30 --minutes-thresholds 25,30
-python3 -m fantasy_projections backtest --league 1411448359499075584 --player 1627750 --games 20
-python3 -m fantasy_projections backtest --league 1411448359499075584 --games 16 --lead-days 7
-python3 -m fantasy_projections evaluate --league 1411448359499075584 --roster 7 --minimum-lead-hours 3 --threshold 22
-python3 -m fantasy_projections scorecard --league 1411448359499075584 --roster 7
-python3 -m fantasy_projections role-event --player 1627750 --type minutes_cap \
+python3 -m model backtest --league 1411448359499075584 --player 1627750 --games 20
+python3 -m model backtest --league 1411448359499075584 --games 16 --lead-days 7
+python3 -m model evaluate --league 1411448359499075584 --roster 7 --minimum-lead-hours 3 --threshold 22
+python3 -m model scorecard --league 1411448359499075584 --roster 7
+python3 -m model role-event --player 1627750 --type minutes_cap \
   --effective-date 2026-12-18 --known-from 2026-12-17T10:00:00+00:00 \
   --end-date 2026-12-19 --note "documented cap"
-python3 -m fantasy_projections lock-in import-evidence --file evidence.json
-python3 -m fantasy_projections lock-in list-evidence --source sleeper_verified
-python3 -m fantasy_projections schedule migrate
-python3 -m fantasy_projections schedule import-fixture \
-  --file fantasy_projections/fixtures/task5/schedule_contract.json \
+python3 -m model lock-in import-evidence --file evidence.json
+python3 -m model lock-in list-evidence --source sleeper_verified
+python3 -m model schedule migrate
+python3 -m model schedule import-fixture \
+  --file model/fixtures/task5/schedule_contract.json \
   --league 1411448359499075584
-python3 -m fantasy_projections schedule show --league 1411448359499075584 --season 2026
-python3 -m fantasy_projections maintenance --league 1411448359499075584 --roster 7 \
+python3 -m model schedule show --league 1411448359499075584 --season 2026
+python3 -m model maintenance --league 1411448359499075584 --roster 7 \
   --retention-days 14 --dry-run
-python3 -m fantasy_projections maintenance --league 1411448359499075584 --roster 7 \
+python3 -m model maintenance --league 1411448359499075584 --roster 7 \
   --retention-days 14
-python3 -m fantasy_projections.form_validation --db data/player-projections.sqlite3
+python3 -m model.form_validation --db data/player-projections.sqlite3
 ```
 
 To use the existing dashboard, leave the Python API running and run `npm --prefix ../fantasy-web run dev` in a separate terminal from `fantasy-projections/`. Its Player Projections panel finds a league by username, requests refreshes, shows the saved roster and individual forecasts, and supports score comparisons and history. The dashboard forwards only the projection endpoints to the loopback service. Set `FANTASY_PROJECTIONS_PORT` for Next.js if the Python API uses a different local port.
@@ -83,7 +83,7 @@ The default database is `fantasy-projections/data/player-projections.sqlite3`. U
 
 Refresh reports each source's freshness. The archive supplies reconciled quarters and team-level pace and defense. Newly completed games can use official NBA final box scores until the archive catches up on quarter data. If the official schedule or injury index is unavailable, the service can use a saved schedule, a recent official report PDF, or dated report rows from the archive. Missing report coverage is shown as unknown. Use `--offline` with a local archive directory for integration tests. The importer expects `fantasy-{table}-{seasonEndYear}.parquet` files, such as `fantasy-player_game_logs-2027.parquet`. Use `--injury-report FILE` to check a specific official PDF.
 
-Player lookup form state is stored compactly in `form_states` (compressed summary, form version and state hash) and snapshots carry a `forms` mapping; documented dated role inputs live in `role_events` and are entered with the `role-event` CLI. Old form states are pruned to retained snapshot timestamps (or older than the earliest retained snapshot when no pending-decision snapshot is protected); snapshots protected for pending Lock-In decisions keep their matching form state. Refresh fits the role HMM and role priors once per cutoff; reads never refit or call the network. The evaluation command `python3 -m fantasy_projections.form_validation` tunes update speeds on the development block, then reports rolling rate scores, role persistence and alert precision/recall, efficiency alerts, latest-game surprise calibration, and next-game/week scenario comparisons against the raw current model.
+Player lookup form state is stored compactly in `form_states` (compressed summary, form version and state hash) and snapshots carry a `forms` mapping; documented dated role inputs live in `role_events` and are entered with the `role-event` CLI. Old form states are pruned to retained snapshot timestamps (or older than the earliest retained snapshot when no pending-decision snapshot is protected); snapshots protected for pending Lock-In decisions keep their matching form state. Refresh fits the role HMM and role priors once per cutoff; reads never refit or call the network. The evaluation command `python3 -m model.form_validation` tunes update speeds on the development block, then reports rolling rate scores, role persistence and alert precision/recall, efficiency alerts, latest-game surprise calibration, and next-game/week scenario comparisons against the raw current model.
 
 The retrospective backtest uses rolling forecast dates, played-game histories and fixed league scoring. It reports CRPS, median MAE, IQR coverage and score-threshold Brier score. Beat grading uses the Lock-In rule `FPTS > scoreToBeat` everywhere, and retrospective validation plus direct evaluation test a small league-scaled score grid chosen from earlier data available at the cutoff. It cannot recreate injury and roster reports that were not archived. Prospective evaluation selects the latest eligible pre-tip revision per player-game, roster, model and scoring version from retained snapshots and persisted inputs after applying the lead-time cutoff, then applies that revision's status exclusion and resolves the actual game date/week and effective tipoff from stored schedule revisions. It grades that forecast against a verified result and reports the sample by model version. Requested refreshes persist compact revision inputs and scorecard rows before old snapshots expire, including excluded status revisions with their issue time so a newer `official_status_zero` suppresses older played forecasts before and after expiry; latest-status selection across rescheduled dates occurs before scorecard `from`/`to` date filtering. Pending inputs survive until finals arrive, resolved NBA roster IDs are required for grading, threshold grids freeze at the earliest forecast cutoff from history available then including earlier box-score revisions known by the cutoff, and model comparisons search retained eligible revisions with a bounded sorted lead-window search (not a Cartesian product) for a common issue origin or leads within 24 hours, reporting selected normalized UTC origin times, min/max lead and spread, matched counts and exclusions by scoring configuration (`matchedComparisons` and `matchedComparisonCoverage`), while individual summaries keep the latest eligible revision. Scoring-version identity is preserved in versioned arrays (`brierByScoringModel`, `expiredDrawByScoringModel`, `coverageByScoringModel`), which distinguish complete, partial (`partial_draws_expired`) and fully expired (`draws_expired`) samples; model/scoring convenience maps are retained only when exactly one scoring version is present and are null with an unavailable-ambiguous status marker otherwise. Scorecard output includes strict beat Brier and reliability, CRPS, 50%/80% interval coverage and width, near-tip/2–4-day/5+-day buckets and week-block bootstrap uncertainty. Prospective figures are sparse until enough live results accumulate. See First pass: strict Lock-In scoring and the prospective scorecard and Task 5 schedule and grading.
 
@@ -97,7 +97,7 @@ Grading resolves the actual game date/week and effective tipoff from stored sche
 
 ### Weekly paths, weekly highs, and role comparison
 
-Task 6 ships contract-shaped regression fixtures under `fantasy_projections/fixtures/task6/`: `schedule.json` (verified boundaries, a one-game week, a cross-week postponement, and an unknown tipoff), `decisions.json` (task 4 decision fields plus saved odds and an unresolved final), and `predeclared_criteria.json` (frozen eligible cohort, dates, coverage, and gate margins). `player_outputs.load_schedule_fixture(path)` loads the schedule for pure history calls, or pass the path to `service.player_history(..., schedule=path)`; `weekly.decisions_fixture(path)` loads the decision fixture.
+Task 6 ships contract-shaped regression fixtures under `model/fixtures/task6/`: `schedule.json` (verified boundaries, a one-game week, a cross-week postponement, and an unknown tipoff), `decisions.json` (task 4 decision fields plus saved odds and an unresolved final), and `predeclared_criteria.json` (frozen eligible cohort, dates, coverage, and gate margins). `player_outputs.load_schedule_fixture(path)` loads the schedule for pure history calls, or pass the path to `service.player_history(..., schedule=path)`; `weekly.decisions_fixture(path)` loads the decision fixture.
 
 Exact independent weekly probability (`weekly-lockin-independent-2`, `probabilityMethod: "exact_empirical_cdf"`) replaces the finite Monte Carlo independent weekly path. For eligible played games with empirical draws, let `F_i(s) = count(draw <= s) / N`; the strict weekly beat probability is `P(max draw > s) = 1 - product_i F_i(s)` using a stable log product and exact 0/1 endpoints in `O(n log n)` time, with no Monte Carlo sampling in the default independent path (for example draws `[10,20,20,30]` and `[20,40]` at `20` give `1 - (.75 * .5) = 0.625`). Single-game weeks inherit the marginal beat probability and preserve historical linear type-7 `weeklyBestIfPlays` quantiles (`weeklyBestQuantileConvention: "linear_type7_marginal"`); multi-game weeks compute exact weekly maximum quantiles as the lower generalized inverse of the product empirical CDF on the sorted union of available score support (`max_empirical_cdf_left_inverse`, smallest support value with `F_max(x) >= p`, rounded to 2 decimals). The experimental shared-role challenger (`weekly-lockin-shared-role-1`) keeps its seeded Gaussian-copula simulation and separate gate unchanged. Existing saved decision odds/distributions remain immutable: decisions issued before the version bump keep `weekly-lockin-independent-1` and are graded against their original saved probability, while newly recorded decisions use `weekly-lockin-independent-2` and expose `savedProbabilityPathVersion`/`probabilityMethod` in finalization evidence.
 
@@ -106,7 +106,7 @@ The shared-role weekly-path replay is standalone and opens the supplied database
 ```sh
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/fantasy-projections-task6.XXXXXX")
 cp data/player-projections.sqlite3 "$tmpdir/db.sqlite3"
-python3 -m fantasy_projections.weekly_validation --db "$tmpdir/db.sqlite3" --league 1411448359499075584
+python3 -m model.weekly_validation --db "$tmpdir/db.sqlite3" --league 1411448359499075584
 rm -rf "$tmpdir"
 ```
 
@@ -114,7 +114,7 @@ In the integrated workspace the replay reads stored Task 5 schedule and matchup-
 
 The predeclaration was frozen at `2026-12-19T11:14:58Z` (`sha256 bfba5c1dbf1086ba67233fb967337ee4e5722e3c56ed46b5f683f03cf39adae1`) before opening the holdout. On the frozen baseline copy, development weeks 1–7 yield 1,608 usable cases from 1,680 selected (95.71%) and holdout weeks 8–9 yield 475 usable cases from 480 selected (98.96%; week 8 = 236, week 9 = 239). Holdout mean strict-beat Brier over the frozen thresholds (`10.6`, `16.5`, `19.95`, `22.35`, plus reference `22.0`) is `0.104439` for independent paths and `0.103121` for shared-role paths, a gain of `0.001319` that is below the predeclared `0.002` margin. The paired week-block 95% bootstrap interval is `[0.000000, 0.002654]` (point `0.001327`, 2,000 resamples, seed `20261219`), so its lower bound is not above zero. Weekly-best CRPS improves from `2.954990` to `2.925107` (change `-0.029883`, within the `0.005` worsening tolerance), and coverage checks pass. The gate therefore fails: independent played-game paths remain the published default and `shared_role` stays experimental. Full metrics, limitations, and the shared-file acceptance checklist are in Task 6 weekly player outputs.
 
-Integration notes: `weekly.py`, `player_outputs.py`, `weekly_validation.py`, and the Task 6 fixtures/tests are merged with additive changes to `model.py` (`comparisons`, `history`), `service.py` (snapshot payload `rolePriors`, point-in-time history reads, optional `path_model`), `openapi.json`, `README.md`, and `usage.md`. No Task 6 table migration is required: weekly highs and role comparison read existing tables, and `rolePriors` is an optional snapshot payload field with a read-only reconstruction fallback for older snapshots. Existing `player-lookup` and `player-history` commands/endpoints return the new fields automatically. The replay command is `python3 -m fantasy_projections.weekly_validation --db PATH [--league LEAGUE]`; it reads Task 5 schedule/boundary revisions and Task 4 decisions read-only when present and falls back to provisional saved-schedule grouping otherwise. The Task 5 fixture schedule/contract data and Task 4 records used for integrated validation are reproducible from their reports and fixture commands; keep real imported revisions unverified unless authoritative Sleeper boundary sources are supplied.
+Integration notes: `weekly.py`, `player_outputs.py`, `weekly_validation.py`, and the Task 6 fixtures/tests are merged with additive changes to `model.py` (`comparisons`, `history`), `service.py` (snapshot payload `rolePriors`, point-in-time history reads, optional `path_model`), `openapi.json`, `README.md`, and `usage.md`. No Task 6 table migration is required: weekly highs and role comparison read existing tables, and `rolePriors` is an optional snapshot payload field with a read-only reconstruction fallback for older snapshots. Existing `player-lookup` and `player-history` commands/endpoints return the new fields automatically. The replay command is `python3 -m model.weekly_validation --db PATH [--league LEAGUE]`; it reads Task 5 schedule/boundary revisions and Task 4 decisions read-only when present and falls back to provisional saved-schedule grouping otherwise. The Task 5 fixture schedule/contract data and Task 4 records used for integrated validation are reproducible from their reports and fixture commands; keep real imported revisions unverified unless authoritative Sleeper boundary sources are supplied.
 
 ### Player threshold and downside statistics
 
@@ -144,17 +144,17 @@ Scorecard full-draw pruning is **off by default**. The existing rolling snapshot
 
 ```sh
 # Report what would expire without modifying the database (read-only; safe on old schemas)
-python3 -m fantasy_projections maintenance --league 1411448359499075584 --roster 7 \
+python3 -m model maintenance --league 1411448359499075584 --roster 7 \
   --retention-days 14 --dry-run
 
 # Apply the maintenance explicitly
-python3 -m fantasy_projections maintenance --league 1411448359499075584 --roster 7 \
+python3 -m model maintenance --league 1411448359499075584 --roster 7 \
   --retention-days 14
 
 # Or enable maintenance during a requested refresh / API refresh
 FANTASY_PROJECTIONS_SCORECARD_RETENTION_DAYS=14 \
-  python3 -m fantasy_projections refresh --league 1411448359499075584 --username aetherxt
-python3 -m fantasy_projections refresh --league 1411448359499075584 --username aetherxt \
+  python3 -m model refresh --league 1411448359499075584 --username aetherxt
+python3 -m model refresh --league 1411448359499075584 --username aetherxt \
   --retention-days 14
 # POST /api/v1/leagues/{leagueId}/refresh with {"username":"aetherxt","retentionDays":14}
 ```
@@ -186,15 +186,15 @@ Canonical identity is versioned (`lock-in-canonical-identity-1`) and covers leag
 
 ```sh
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/fantasy-projections-lockin.XXXXXX")
-python3 -m fantasy_projections --db "$scratch/lockin.db" lock-in import-evidence --file evidence.json
-python3 -m fantasy_projections --db "$scratch/lockin.db" lock-in list-evidence --source sleeper_verified
-python3 -m fantasy_projections --db "$scratch/lockin.db" lock-in record --league 1 --roster 7 \
+python3 -m model --db "$scratch/lockin.db" lock-in import-evidence --file evidence.json
+python3 -m model --db "$scratch/lockin.db" lock-in list-evidence --source sleeper_verified
+python3 -m model --db "$scratch/lockin.db" lock-in record --league 1 --roster 7 \
   --player 1627750 --week 8 --decision-at 2026-12-10T12:00:00+00:00 \
   --score-to-beat 22 --game-ids 0022600001 --action lock --season 2026 \
   --matchup-id 1:2026:8 --evidence-id sleeper_verified:example-1
-python3 -m fantasy_projections --db "$scratch/lockin.db" lock-in attach-evidence \
+python3 -m model --db "$scratch/lockin.db" lock-in attach-evidence \
   --decision-id li_... --evidence-id sleeper_verified:example-2
-python3 -m fantasy_projections --db "$scratch/lockin.db" lock-in list --league 1 --roster 7
+python3 -m model --db "$scratch/lockin.db" lock-in list --league 1 --roster 7
 ```
 
 ### Joint simulator candidate and opportunity features
@@ -208,17 +208,17 @@ Use a temporary copy for live replay/import so the production database is never 
 ```sh
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/fantasy-projections-task3.XXXXXX")
 cp data/player-projections.sqlite3 "$tmpdir/db.sqlite3"
-python3 -m fantasy_projections.joint_validation --db "$tmpdir/db.sqlite3"
-python3 -m fantasy_projections.opportunities --db "$tmpdir/db.sqlite3" --seasons 2027
-python3 -m fantasy_projections.opportunity_validation --db "$tmpdir/db.sqlite3"
-python3 -m fantasy_projections.weekly_validation --db "$tmpdir/db.sqlite3"
+python3 -m model.joint_validation --db "$tmpdir/db.sqlite3"
+python3 -m model.opportunities --db "$tmpdir/db.sqlite3" --seasons 2027
+python3 -m model.opportunity_validation --db "$tmpdir/db.sqlite3"
+python3 -m model.weekly_validation --db "$tmpdir/db.sqlite3"
 rm -rf "$tmpdir"
 ```
 
 `joint_validation` prints the predeclared metrics/gate JSON; `opportunity_validation` prints paired sample sizes, `P(1+)`/`P(2+)` probabilities, Brier and log scores, calibration tables, rolling-availability counts, stored feature metadata, and the rebound-chance/potential-assist blocker report.
 
 ```sh
-python3 -m unittest fantasy_projections.test_form fantasy_projections.test_projections fantasy_projections.test_thresholds -v
+python3 -m unittest model.test_form model.test_projections model.test_thresholds -v
 ```
 
 Tests that need the frozen pre-corrective historical baseline resolve `FANTASY_PROJECTIONS_BASELINE_DB` first, then the durable project-relative backup `data/backups/player-projections-main-backup-20261221-022627.sqlite3` (SHA-256 `28b9d07a1a2c5fe6a1c858c5ba2374b116fd650cbea5a48286b108bc3926a1c7`), and skip with an explicit reason when no matching baseline is available. Active tests do not require retired `subagent_work` tracks; unique historical content from those worktrees is indexed in the [historical work archive](../implementation/artifacts/historical-work-archive/README.md).
@@ -228,13 +228,13 @@ Tests that need the frozen pre-corrective historical baseline resolve `FANTASY_P
 Part II adds an experimental `ml` command family for point-in-time feature datasets, direct/forest/minutes/shooting/count challenger heads, the coherent box-score composer and distribution-weight diagnostics. **All Part II candidates are experimental and inactive by default**: none changes default forecasts, Lock-In odds, weekly paths, API routes, scoring/status rules, database schema/migrations or snapshot writers. Scorecard draw pruning remains off by default, strict Lock-In `FPTS > scoreToBeat` is unchanged, official Doubtful/Out remain zero, Sleeper bonuses are preserved, refresh remains on request and raw play-by-play is temporary only. These commands are additive to the existing production CLI and default paths.
 
 ```sh
-python3 -m fantasy_projections ml --help
-python3 -m fantasy_projections ml validate-fixture --file fantasy_projections/fixtures/part2_task1/feature_fixture.json
-python3 -m fantasy_projections ml replay-baseline --input /path/to/shared/full_prepared --split reserved_diagnostic --draw-count 320
-python3 -m fantasy_projections ml ensemble-validate-metadata --artifact /path/to/ensemble-metadata
+python3 -m model ml --help
+python3 -m model ml validate-fixture --file model/fixtures/part2_task1/feature_fixture.json
+python3 -m model ml replay-baseline --input /path/to/shared/full_prepared --split reserved_diagnostic --draw-count 320
+python3 -m model ml ensemble-validate-metadata --artifact /path/to/ensemble-metadata
 ```
 
-Command groups (all under `python3 -m fantasy_projections ml ...`):
+Command groups (all under `python3 -m model ml ...`):
 
 - Task 1 shared foundation: `validate-exposure`, `validate-component`, `validate-fixture`, `build-features`, `summarize-dataset`, `build-manifest`, `replay-baseline`.
 - Task 2 direct score distribution: `tune-direct`, `calibrate-direct`, `fit-direct`, `replay-direct`, `export-dev-draws`.
@@ -261,26 +261,26 @@ The `.sha256` suffix alone does not determine semantics: Part I task 5 uses `can
 The helper/CLI reads files without modifying them; `verify` exits 0 on match, 1 on mismatch (including a digest that matches only the other semantics, reported as `MISMATCH_WRONG_SEMANTICS`), and 2 on invalid input:
 
 ```sh
-PY=/home/aether/Documents/fantasy/fantasy-projections/fantasy_projections/.venv/bin/python
-$PY -m fantasy_projections.checksums raw FILE
-$PY -m fantasy_projections.checksums canonical FILE
-$PY -m fantasy_projections.checksums inspect FILE
-$PY -m fantasy_projections.checksums verify FILE --mode raw --sidecar FILE.sha256
-$PY -m fantasy_projections.checksums verify FILE --mode canonical --sidecar FILE.sha256
-$PY -m fantasy_projections.checksums verify FILE --mode canonical --expected HEX
-$PY -m fantasy_projections.checksums canonical artifact_manifest.json \
+PY=/home/aether/Documents/fantasy/fantasy-projections/model/.venv/bin/python
+$PY -m model.checksums raw FILE
+$PY -m model.checksums canonical FILE
+$PY -m model.checksums inspect FILE
+$PY -m model.checksums verify FILE --mode raw --sidecar FILE.sha256
+$PY -m model.checksums verify FILE --mode canonical --sidecar FILE.sha256
+$PY -m model.checksums verify FILE --mode canonical --expected HEX
+$PY -m model.checksums canonical artifact_manifest.json \
   --exclude-top-level-key manifestSha256
 ```
 
-Frozen Part I task 5 predeclaration verification (keep the manifest and sidecar byte-for-byte unchanged): raw-file SHA-256 is `5c03656bf45f66cac26886731f5f61e332376fbf0a0223c1bb74169b60d628ab`, canonical-JSON SHA-256 is `0e5abc8660a362f48015f9dab61001ce462901769c11fb4a29c5946ad5f424c3`, and the sidecar matches the canonical digest (`replay_origin.load_predeclaration` passes with criteria version `part1-task5-origin-replay-rolling-audit-1`). Verifying that sidecar with `--mode raw` must fail with `MISMATCH_WRONG_SEMANTICS`; earlier reports that compared raw bytes against this canonical sidecar were a false alarm, not a corrupt file. Deliberately invalid raw or canonical hashes fail in both the API and CLI tests (`fantasy_projections/test_fixture_integrity.py`).
+Frozen Part I task 5 predeclaration verification (keep the manifest and sidecar byte-for-byte unchanged): raw-file SHA-256 is `5c03656bf45f66cac26886731f5f61e332376fbf0a0223c1bb74169b60d628ab`, canonical-JSON SHA-256 is `0e5abc8660a362f48015f9dab61001ce462901769c11fb4a29c5946ad5f424c3`, and the sidecar matches the canonical digest (`replay_origin.load_predeclaration` passes with criteria version `part1-task5-origin-replay-rolling-audit-1`). Verifying that sidecar with `--mode raw` must fail with `MISMATCH_WRONG_SEMANTICS`; earlier reports that compared raw bytes against this canonical sidecar were a false alarm, not a corrupt file. Deliberately invalid raw or canonical hashes fail in both the API and CLI tests (`model/test_fixture_integrity.py`).
 
 ```sh
-$PY -m fantasy_projections.checksums verify \
+$PY -m model.checksums verify \
   implementation/part-1-task-5-replay-audit-predeclaration-20261220-043607.json \
   --mode canonical --sidecar \
   implementation/part-1-task-5-replay-audit-predeclaration-20261220-043607.json.sha256
 # expected: exit 0, computed/expected 0e5abc8660a362f48015f9dab61001ce462901769c11fb4a29c5946ad5f424c3
-$PY -m fantasy_projections.checksums verify \
+$PY -m model.checksums verify \
   implementation/part-1-task-5-replay-audit-predeclaration-20261220-043607.json \
   --mode raw --sidecar \
   implementation/part-1-task-5-replay-audit-predeclaration-20261220-043607.json.sha256

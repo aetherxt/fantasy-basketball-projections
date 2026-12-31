@@ -20,10 +20,10 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from fantasy_projections import (advanced_stats as adv, advanced_validation as av,
+from model import (advanced_stats as adv, advanced_validation as av,
                                  service)
-from fantasy_projections.context import TeamHistory
-from fantasy_projections.model import forecast, make_profile, score
+from model.context import TeamHistory
+from model.model import forecast, make_profile, score
 
 DEN = "1610612743"
 LAL = "1610612747"
@@ -867,7 +867,7 @@ class AdvancedStoreAndRollingTest(unittest.TestCase):
             "SELECT COUNT(*) FROM player_advanced_features").fetchone()[0], 40)
         cli_db.close()
         # Main CLI player-lookup attaches explanatory context only when features exist.
-        from fantasy_projections import __main__ as main_module
+        from model import __main__ as main_module
         buffer = io.StringIO()
         with mock.patch.object(sys, "argv", [
                 "fantasy-projections", "--db", str(self.db_path), "player-lookup",
