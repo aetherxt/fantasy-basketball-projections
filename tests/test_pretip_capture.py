@@ -35,8 +35,10 @@ from unittest import mock
 from model import ml_features as mf
 from model import online_role_eval as oe
 from model import pretip_capture as capture
+from model import pretip_grade as grader
 from model import pretip_serving as serving
 from model import prospective_contract as pc
+from tests import test_pretip_grade as grade_support
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN_DB = ROOT / "data/player-projections.sqlite3"
@@ -811,6 +813,409 @@ class PretipServingUnitTest(unittest.TestCase):
             scratch_paths = capture.resolve_paths(capture_root=root)
             self.assertEqual(
                 capture._enforce_frozen(args, scratch_paths, True)["status"], "draft")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def _two_slot_state(self, root, protocol_file, *, crash_point="append"):
+        """Publish slot A, then interrupt slot B at a selected publication step."""
+        protocol = capture.load_protocol(protocol_file)
+        origin_a = _iso(_utc_now() - timedelta(minutes=4))
+        origin_b = _iso(_utc_now() - timedelta(minutes=2))
+        slot_a = _synthetic_slot(origin_a, game_id="0022600480")
+        slot_b = _synthetic_slot(origin_b, game_id="0022600481")
+        paths = capture.resolve_paths(capture_root=root)
+        capture._publish_predictions(
+            paths=paths, protocol=protocol, slot_predictions=slot_a)
+        manifest_after_a = capture._read_json(paths["capture_manifest"])
+        entry_a = next(item for item in manifest_after_a["slots"]
+                       if item["originSlot"] == slot_a["originSlot"])
+        if crash_point == "append":
+            patcher = mock.patch.object(
+                capture, "_write_universe_slot",
+                side_effect=RuntimeError("simulated crash before universe"))
+        elif crash_point == "universe":
+            patcher = mock.patch.object(
+                capture, "_update_capture_manifest",
+                side_effect=RuntimeError("simulated crash before manifest"))
+        elif crash_point == "none":
+            patcher = mock.patch.object(capture, "_write_universe_slot")
+            patcher = None
+        else:
+            raise AssertionError(crash_point)
+        if patcher is None:
+            capture._publish_predictions(
+                paths=paths, protocol=protocol, slot_predictions=slot_b)
+        else:
+            with patcher:
+                with self.assertRaises(RuntimeError):
+                    capture._publish_predictions(
+                        paths=paths, protocol=protocol,
+                        slot_predictions=slot_b)
+        return {
+            "protocol": protocol,
+            "paths": paths,
+            "slot_a": slot_a,
+            "slot_b": slot_b,
+            "origin_a": origin_a,
+            "origin_b": origin_b,
+            "entry_a": entry_a,
+        }
+
+    def test_resume_recovers_second_slot_after_append_before_universe(self):
+        root = Path(tempfile.mkdtemp(prefix="pretip-resume-append-"))
+        try:
+            protocol_file = _write_protocol_file(root, status="draft")
+            state = self._two_slot_state(
+                root, protocol_file, crash_point="append")
+            paths = state["paths"]
+            slot_b = state["slot_b"]
+            records_path = paths["store"] / "forecast-records.jsonl"
+            records_before = records_path.read_bytes()
+            records_b_sel = [
+                record for record in pc.read_forecast_records(paths["store"])
+                if record["case"]["originSlot"] == slot_b["originSlot"]]
+            self.assertEqual(len(records_b_sel), 6)
+            manifest_before = capture._read_json(paths["capture_manifest"])
+            self.assertEqual(
+                [slot["originSlot"] for slot in manifest_before["slots"]],
+                [state["slot_a"]["originSlot"]])
+            universe_before = capture._read_jsonl(paths["universe"])
+            self.assertEqual(
+                {row["originSlot"] for row in universe_before},
+                {state["slot_a"]["originSlot"]})
+            staging_b = capture._staging_path(paths, slot_b["originSlot"])
+            self.assertTrue(staging_b.exists())
+            staging_payload_before = json.loads(
+                gzip.decompress(staging_b.read_bytes()).decode("utf-8"))
+            self.assertNotIn("publication", staging_payload_before)
+            # Check-only must report the recoverable gap without writing.
+            args = _resume_args(
+                root, state["origin_b"], protocol_file, check_only=True)
+            snapshot_before = capture._file_snapshot(
+                paths, {
+                    "records": records_path,
+                    "universe": paths["universe"],
+                    "captureManifest": paths["capture_manifest"],
+                    "staging": staging_b,
+                })
+            check = capture.run_resume(args)
+            self.assertEqual(check["action"], "check_only")
+            self.assertFalse(check["ok"])
+            self.assertTrue(check["recoverable"])
+            self.assertIn("universe:missing", check["missing"])
+            self.assertIn("captureManifest.slot", check["missing"])
+            self.assertEqual(capture._file_snapshot(
+                paths, {
+                    "records": records_path,
+                    "universe": paths["universe"],
+                    "captureManifest": paths["capture_manifest"],
+                    "staging": staging_b,
+                }), snapshot_before)
+            # Resume recovers B's universe rows and manifest entry, keeps A,
+            # and never rewrites the forecast record bytes.
+            report = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(report["action"], "metadata_recovered")
+            self.assertTrue(report["ok"])
+            self.assertTrue(report["universeRecovered"])
+            self.assertTrue(report["recoveredMetadata"])
+            self.assertEqual(records_path.read_bytes(), records_before)
+            self.assertIn("recoveredAtUtc", report["recovery"])
+            self.assertEqual(report["recovery"]["evidence"], "valid_staging")
+            self.assertEqual(report["originalPublication"]["actualIssueUtc"],
+                             records_b_sel[0]["actualIssueUtc"])
+            manifest_after = capture._read_json(paths["capture_manifest"])
+            self.assertEqual(
+                {slot["originSlot"] for slot in manifest_after["slots"]},
+                {state["slot_a"]["originSlot"], slot_b["originSlot"]})
+            entry_a_after = next(
+                slot for slot in manifest_after["slots"]
+                if slot["originSlot"] == state["slot_a"]["originSlot"])
+            self.assertEqual(entry_a_after, state["entry_a"])
+            entry_b = next(
+                slot for slot in manifest_after["slots"]
+                if slot["originSlot"] == slot_b["originSlot"])
+            self.assertEqual(entry_b["actualIssueUtc"],
+                             records_b_sel[0]["actualIssueUtc"])
+            self.assertEqual(
+                entry_b["publication"]["wallClockUtc"],
+                records_b_sel[0]["actualIssueUtc"])
+            self.assertEqual(
+                entry_b["recovery"]["originalIssueUtc"],
+                records_b_sel[0]["actualIssueUtc"])
+            self.assertIn("recoveredAtUtc", entry_b["recovery"])
+            universe_after = capture._read_jsonl(paths["universe"])
+            self.assertEqual(
+                {row["originSlot"] for row in universe_after},
+                {state["slot_a"]["originSlot"], slot_b["originSlot"]})
+            self.assertEqual(
+                entry_b["universeRowsSha256"],
+                capture._slot_rows_sha([
+                    row for row in universe_after
+                    if row["originSlot"] == slot_b["originSlot"]]))
+            # The second successful resume is read-only.
+            snapshot = capture._file_snapshot(
+                paths, {
+                    "records": records_path,
+                    "universe": paths["universe"],
+                    "captureManifest": paths["capture_manifest"],
+                    "staging": staging_b,
+                })
+            replay = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(replay["action"], "replayed")
+            self.assertEqual(replay["appended"], 0)
+            self.assertEqual(replay["recordCount"], 6)
+            self.assertEqual(capture._file_snapshot(
+                paths, {
+                    "records": records_path,
+                    "universe": paths["universe"],
+                    "captureManifest": paths["capture_manifest"],
+                    "staging": staging_b,
+                }), snapshot)
+            self.assertEqual(records_path.read_bytes(), records_before)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_resume_recovers_after_universe_write_before_manifest(self):
+        root = Path(tempfile.mkdtemp(prefix="pretip-resume-universe-"))
+        try:
+            protocol_file = _write_protocol_file(root, status="draft")
+            state = self._two_slot_state(
+                root, protocol_file, crash_point="universe")
+            paths = state["paths"]
+            slot_b = state["slot_b"]
+            records_path = paths["store"] / "forecast-records.jsonl"
+            records_before = records_path.read_bytes()
+            universe_rows = capture._read_jsonl(paths["universe"])
+            self.assertEqual(
+                {row["originSlot"] for row in universe_rows},
+                {state["slot_a"]["originSlot"], slot_b["originSlot"]})
+            manifest_before = capture._read_json(paths["capture_manifest"])
+            self.assertEqual(
+                {slot["originSlot"] for slot in manifest_before["slots"]},
+                {state["slot_a"]["originSlot"]})
+            report = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(report["action"], "metadata_recovered")
+            self.assertFalse(report["universeRecovered"])
+            self.assertEqual(records_path.read_bytes(), records_before)
+            manifest_after = capture._read_json(paths["capture_manifest"])
+            self.assertEqual(
+                {slot["originSlot"] for slot in manifest_after["slots"]},
+                {state["slot_a"]["originSlot"], slot_b["originSlot"]})
+            self.assertEqual(capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))["action"], "replayed")
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_resume_missing_and_conflicting_staging_states(self):
+        # Missing staging: recover missing metadata from immutable records.
+        root = Path(tempfile.mkdtemp(prefix="pretip-resume-missing-staging-"))
+        try:
+            protocol_file = _write_protocol_file(root, status="draft")
+            state = self._two_slot_state(
+                root, protocol_file, crash_point="append")
+            paths = state["paths"]
+            slot_b = state["slot_b"]
+            records_path = paths["store"] / "forecast-records.jsonl"
+            records_before = records_path.read_bytes()
+            capture._staging_path(paths, slot_b["originSlot"]).unlink()
+            report = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(report["action"], "metadata_recovered")
+            self.assertEqual(report["recovery"]["evidence"], "stored_records")
+            self.assertEqual(records_path.read_bytes(), records_before)
+            self.assertIn(slot_b["originSlot"], {
+                slot["originSlot"] for slot in
+                capture._read_json(paths["capture_manifest"])["slots"]})
+            replay = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(replay["action"], "replayed")
+            self.assertEqual(records_path.read_bytes(), records_before)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+        # Conflicting staging identity is reported without any writes.
+        root2 = Path(tempfile.mkdtemp(prefix="pretip-resume-conflict-staging-"))
+        try:
+            protocol_file = _write_protocol_file(root2, status="draft")
+            state = self._two_slot_state(
+                root2, protocol_file, crash_point="append")
+            paths = state["paths"]
+            slot_b = state["slot_b"]
+            staging_path = capture._staging_path(paths, slot_b["originSlot"])
+            payload = json.loads(gzip.decompress(
+                staging_path.read_bytes()).decode("utf-8"))
+            payload["storage"]["storeManifestSha256"] = "f" * 64
+            staging_path.write_bytes(gzip.compress(
+                (json.dumps(payload, sort_keys=True, separators=(",", ":"))
+                 + "\n").encode("utf-8"), mtime=0))
+            snapshot = capture._file_snapshot(paths, {
+                "records": paths["store"] / "forecast-records.jsonl",
+                "universe": paths["universe"],
+                "captureManifest": paths["capture_manifest"],
+                "staging": staging_path,
+            })
+            report = capture.run_resume(_resume_args(
+                root2, state["origin_b"], protocol_file))
+            self.assertEqual(report["action"], "metadata_conflict")
+            self.assertFalse(report["ok"])
+            self.assertTrue(report["conflicts"])
+            self.assertEqual(capture._file_snapshot(paths, {
+                "records": paths["store"] / "forecast-records.jsonl",
+                "universe": paths["universe"],
+                "captureManifest": paths["capture_manifest"],
+                "staging": staging_path,
+            }), snapshot)
+        finally:
+            shutil.rmtree(root2, ignore_errors=True)
+        # Conflicting staged predictions are rejected by the duplicate check.
+        root3 = Path(tempfile.mkdtemp(prefix="pretip-resume-conflict-pred-"))
+        try:
+            protocol_file = _write_protocol_file(root3, status="draft")
+            state = self._two_slot_state(
+                root3, protocol_file, crash_point="append")
+            paths = state["paths"]
+            slot_b = state["slot_b"]
+            staging_path = capture._staging_path(paths, slot_b["originSlot"])
+            payload = json.loads(gzip.decompress(
+                staging_path.read_bytes()).decode("utf-8"))
+            predictions = payload["slotPredictions"]["predictions"]
+            arm_map = predictions[serving.BASELINE_ARM]
+            first_key = sorted(arm_map)[0]
+            if arm_map[first_key].get("result"):
+                arm_map[first_key]["result"]["fpts"][0] = round(
+                    arm_map[first_key]["result"]["fpts"][0] + 5.0, 6)
+            else:
+                arm_map[first_key]["status"] = "issued"
+            staging_path.write_bytes(gzip.compress(
+                (json.dumps(payload, sort_keys=True, separators=(",", ":"))
+                 + "\n").encode("utf-8"), mtime=0))
+            records_before = (paths["store"] / "forecast-records.jsonl").read_bytes()
+            with self.assertRaises(pc.ConflictingDuplicateError):
+                capture.run_resume(_resume_args(
+                    root3, state["origin_b"], protocol_file))
+            self.assertEqual(
+                (paths["store"] / "forecast-records.jsonl").read_bytes(),
+                records_before)
+        finally:
+            shutil.rmtree(root3, ignore_errors=True)
+
+    def test_manifest_with_incomplete_universe_recovers_or_reports_conflict(self):
+        root = Path(tempfile.mkdtemp(prefix="pretip-resume-incomplete-universe-"))
+        try:
+            protocol_file = _write_protocol_file(root, status="draft")
+            state = self._two_slot_state(root, protocol_file, crash_point="none")
+            paths = state["paths"]
+            slot_b = state["slot_b"]
+            records_before = (
+                paths["store"] / "forecast-records.jsonl").read_bytes()
+            universe_rows = capture._read_jsonl(paths["universe"])
+            only_a = [row for row in universe_rows
+                      if row["originSlot"] == state["slot_a"]["originSlot"]]
+            capture._write_jsonl_atomic(paths["universe"], only_a)
+            report = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(report["action"], "metadata_recovered")
+            self.assertTrue(report["universeRecovered"])
+            self.assertEqual(
+                (paths["store"] / "forecast-records.jsonl").read_bytes(),
+                records_before)
+            recovered_universe = capture._read_jsonl(paths["universe"])
+            self.assertEqual(
+                {row["originSlot"] for row in recovered_universe},
+                {state["slot_a"]["originSlot"], slot_b["originSlot"]})
+            self.assertEqual(capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))["action"], "replayed")
+            # The manifest still lists B but staging is gone and the universe
+            # lacks B: the recorded universe hash cannot be reproduced from
+            # stored record cases, so recovery must report a conflict.
+            capture._write_jsonl_atomic(paths["universe"], only_a)
+            capture._staging_path(paths, slot_b["originSlot"]).unlink()
+            snapshot = capture._file_snapshot(paths, {
+                "records": paths["store"] / "forecast-records.jsonl",
+                "universe": paths["universe"],
+                "captureManifest": paths["capture_manifest"],
+            })
+            conflict = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(conflict["action"], "metadata_conflict")
+            self.assertFalse(conflict["ok"])
+            self.assertTrue(any(
+                "universe" in item or "universeRowsSha256" in item
+                for item in conflict["conflicts"]))
+            self.assertEqual(capture._file_snapshot(paths, {
+                "records": paths["store"] / "forecast-records.jsonl",
+                "universe": paths["universe"],
+                "captureManifest": paths["capture_manifest"],
+            }), snapshot)
+        finally:
+            shutil.rmtree(root, ignore_errors=True)
+
+    def test_recovered_and_unrecoverable_slots_flow_through_grader(self):
+        root = Path(tempfile.mkdtemp(prefix="pretip-resume-grade-"))
+        try:
+            protocol_path, frozen, protocol_sha = \
+                grade_support._frozen_protocol_file(root / "protocol")
+            state = self._two_slot_state(
+                root, protocol_path, crash_point="append")
+            paths = state["paths"]
+            slot_b = state["slot_b"]
+            captured = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_path,
+                require_frozen=True))
+            self.assertEqual(captured["action"], "metadata_recovered")
+            capture_inputs = grader.load_capture_inputs(
+                paths["store"], universe_path=paths["universe"],
+                capture_manifest_path=paths["capture_manifest"])
+            label_specs = []
+            for case in capture_inputs["cases"]:
+                label_specs.append({
+                    "player": case["playerId"],
+                    "game": case["gameId"],
+                    "tipoff": case["scheduledTipoffUtc"],
+                    "target": case["targetDate"],
+                    "box": grade_support.NORMAL_BOX,
+                    "minutes": 24.0,
+                })
+            labels_dir = grade_support._build_labels(
+                root / "labels", label_specs)
+            label_package = grader.load_final_package(labels_dir)
+            scorecard = grader.run_grade(
+                protocol=frozen, capture_inputs=capture_inputs,
+                label_package=label_package,
+                protocol_sha256=protocol_sha)
+            self.assertEqual(
+                scorecard["inputs"]["protocolCheck"]["issues"], [])
+            self.assertEqual(scorecard["matched"]["explicitPairs"], 4)
+            self.assertEqual(
+                scorecard["matched"]["releaseEligiblePairs"], 4)
+            self.assertTrue(scorecard["releaseEligibility"]["slots"][
+                slot_b["originSlot"]]["eligible"])
+            # Make B unrecoverable (manifest still lists it, universe lacks
+            # its rows, staging is gone). Resume reports conflict and the
+            # grader no longer counts the inconsistent slot.
+            rows = capture._read_jsonl(paths["universe"])
+            only_a = [row for row in rows
+                      if row["originSlot"] == state["slot_a"]["originSlot"]]
+            capture._write_jsonl_atomic(paths["universe"], only_a)
+            capture._staging_path(paths, slot_b["originSlot"]).unlink()
+            conflict = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_path,
+                require_frozen=True))
+            self.assertEqual(conflict["action"], "metadata_conflict")
+            self.assertFalse(conflict["ok"])
+            broken_inputs = grader.load_capture_inputs(
+                paths["store"], universe_path=paths["universe"],
+                capture_manifest_path=paths["capture_manifest"])
+            broken_scorecard = grader.run_grade(
+                protocol=frozen, capture_inputs=broken_inputs,
+                label_package=label_package,
+                protocol_sha256=protocol_sha)
+            self.assertTrue(broken_scorecard["releaseEligibility"][
+                "globalReasons"])
+            self.assertEqual(
+                broken_scorecard["matched"]["releaseEligiblePairs"], 0)
         finally:
             shutil.rmtree(root, ignore_errors=True)
 

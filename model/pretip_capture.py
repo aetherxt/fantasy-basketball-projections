@@ -497,6 +497,366 @@ def _universe_row_from_record(record: dict) -> dict:
     }
 
 
+_CASE_METADATA_FIELDS = (
+    "season", "gameId", "playerId", "league", "scoringRevision", "slotName",
+    "originSlot", "scheduledOriginUtc", "scheduledTipoffUtc", "targetDate",
+)
+
+
+def _slot_rows_sorted(rows: list[dict]) -> list[dict]:
+    return sorted(rows, key=lambda item: (item.get("gameId"),
+                                          item.get("playerId")))
+
+
+def _slot_rows_sha(rows: list[dict]) -> str:
+    ordered = _slot_rows_sorted(rows)
+    return _sha256_text("".join(
+        pc.canonical_json(row) + "\n" for row in ordered))
+
+
+def _universe_merged_rows(existing_rows: list[dict], origin_slot: str,
+                          slot_rows: list[dict]) -> list[dict]:
+    merged = [row for row in existing_rows
+              if row.get("originSlot") != origin_slot] + list(slot_rows)
+    merged.sort(key=lambda item: (str(item.get("scheduledOriginUtc")),
+                                  str(item.get("gameId")),
+                                  str(item.get("playerId"))))
+    return merged
+
+
+def _universe_sha_for_rows(rows: list[dict]) -> str:
+    return _sha256_text("".join(
+        pc.canonical_json(row) + "\n" for row in rows))
+
+
+def _case_key_sha(case_keys: list[str]) -> str:
+    return _sha256_text("\n".join(sorted(case_keys)))
+
+
+def _rows_from_records(records: list[dict]) -> list[dict]:
+    by_key: dict[str, dict] = {}
+    for record in records:
+        row = _universe_row_from_record(record)
+        key = row["caseKey"]
+        if key in by_key and pc.canonical_json(by_key[key]) != \
+                pc.canonical_json(row):
+            raise PretipCaptureError(
+                f"conflicting stored record cases for {key}: cannot "
+                "reconstruct one universe row")
+        by_key[key] = row
+    return _slot_rows_sorted(list(by_key.values()))
+
+
+def _row_case_fields(row: dict) -> dict:
+    return {
+        "season": row["season"], "gameId": str(row["gameId"]),
+        "playerId": str(row["playerId"]), "league": str(row["league"]),
+        "scoringRevision": str(row["scoringRevision"]),
+        "slotName": str(row["slotName"]),
+        "originSlot": str(row["originSlot"]),
+        "scheduledOriginUtc": str(row["scheduledOriginUtc"]),
+        "scheduledTipoffUtc": (str(row["scheduledTipoffUtc"])
+                               if row.get("scheduledTipoffUtc") else None),
+        "targetDate": (str(row["targetDate"])
+                       if row.get("targetDate") else None),
+    }
+
+
+def _validate_rows_against_records(rows: list[dict], records: list[dict],
+                                   origin_slot: str) -> dict:
+    """Validate a complete universe row roster against immutable store rows."""
+    if not rows:
+        raise PretipCaptureError(
+            f"no universe rows available for {origin_slot}")
+    rows_by_key: dict[str, dict] = {}
+    for row in rows:
+        key = row.get("caseKey")
+        if not key:
+            raise PretipCaptureError(
+                f"universe row for {origin_slot} has no caseKey")
+        if row.get("originSlot") != origin_slot:
+            raise PretipCaptureError(
+                f"universe row {key} originSlot {row.get('originSlot')!r} "
+                f"does not match requested {origin_slot!r}")
+        if key in rows_by_key:
+            raise PretipCaptureError(
+                f"duplicate universe caseKey {key} for {origin_slot}")
+        rows_by_key[key] = row
+    record_cases: dict[str, dict] = {}
+    record_arms = set()
+    for record in records:
+        case = record["case"]
+        key = case["caseKey"]
+        if record.get("arm") not in serving.ARMS:
+            raise PretipCaptureError(
+                f"store contains unexpected arm {record.get('arm')!r} for "
+                f"{origin_slot}")
+        record_arms.add(record["arm"])
+        if key not in record_cases:
+            record_cases[key] = case
+        else:
+            for field in _CASE_METADATA_FIELDS:
+                if record_cases[key].get(field) != case.get(field):
+                    raise PretipCaptureError(
+                        f"stored records disagree on case {key} field {field}")
+    if set(record_cases) != set(rows_by_key):
+        missing = sorted(set(rows_by_key) - set(record_cases))
+        unexpected = sorted(set(record_cases) - set(rows_by_key))
+        raise PretipCaptureError(
+            f"universe and stored records disagree for {origin_slot}: "
+            f"missing={missing[:4]} unexpected={unexpected[:4]}")
+    for key, row in rows_by_key.items():
+        row_case = _row_case_fields(row)
+        record_case = record_cases[key]
+        differences = [
+            field for field in _CASE_METADATA_FIELDS
+            if row_case.get(field) != record_case.get(field)]
+        if differences:
+            raise PretipCaptureError(
+                f"universe row {key} disagrees with stored record case on "
+                f"{differences}")
+    expected_keys = {(arm, key) for key in rows_by_key
+                     for arm in serving.ARMS}
+    actual_keys = [(record.get("arm"), record["case"]["caseKey"])
+                   for record in records]
+    if sorted(actual_keys) != sorted(expected_keys) or \
+            len(actual_keys) != len(expected_keys):
+        raise PretipCaptureError(
+            f"stored record set for {origin_slot} does not match the expected "
+            f"{len(expected_keys)} rows")
+    return rows_by_key
+
+
+_COMMIT_KEYS = (
+    "actualCommitUtc", "commitUtc", "committedAtUtc",
+    "publicationCommitUtc", "actualCommitTimeUtc", "commitTimeUtc",
+    "actualWriteUtc", "writeUtc", "writeCompletedAtUtc",
+)
+
+
+def _original_commit_evidence(records: list[dict], entry=None,
+                              staging_payload=None):
+    """Return the original distinct commit time when it is already recorded."""
+    def from_container(container, source):
+        if not isinstance(container, dict):
+            return None
+        for key in _COMMIT_KEYS:
+            value = container.get(key)
+            if value:
+                try:
+                    return pc.iso_utc(value), f"{source}.{key}"
+                except Exception:  # noqa: BLE001
+                    return None
+        return None
+
+    pluckers = []
+    for record in records:
+        provenance = record.get("provenance") or {}
+        consumed = provenance.get("consumedEvidence")
+        publication = consumed.get("publication") if isinstance(
+            consumed, dict) else None
+        pluckers.extend([
+            from_container(record, "record"),
+            from_container(record.get("publication"), "record.publication"),
+            from_container(record.get("timing"), "record.timing"),
+            from_container(record.get("publicationEvidence"),
+                           "record.publicationEvidence"),
+            from_container(provenance.get("publication"),
+                           "record.provenance.publication"),
+            from_container(provenance.get("timing"),
+                           "record.provenance.timing"),
+            from_container(publication,
+                           "record.provenance.consumedEvidence.publication"),
+        ])
+    if staging_payload:
+        pluckers.append(from_container(
+            staging_payload.get("publication"),
+            "staging.publication"))
+        pluckers.append(from_container(staging_payload, "staging"))
+    if entry:
+        pluckers.append(from_container(entry, "captureManifest.slot"))
+        pluckers.append(from_container(
+            entry.get("publication"),
+            "captureManifest.slot.publication"))
+        if entry.get("publishedAtUtc"):
+            try:
+                pluckers.append((pc.iso_utc(entry["publishedAtUtc"]),
+                                 "captureManifest.slot.publishedAtUtc"))
+            except Exception:  # noqa: BLE001
+                pluckers.append(None)
+    values = [item for item in pluckers if item]
+    if not values:
+        return None, None
+    unique = sorted({value[0] for value in values})
+    if len(unique) > 1:
+        raise PretipCaptureError(
+            "conflicting original publication commit evidence: "
+            + ", ".join(unique))
+    return values[0]
+
+
+def _universe_state(paths: dict, origin_slot: str, expected_rows: list[dict],
+                    *, strict_rows: bool) -> dict:
+    existing_rows = _universe_rows_for_slot(paths, origin_slot)
+    expected_by_key = {row["caseKey"]: row for row in expected_rows}
+    existing_by_key = {row.get("caseKey"): row for row in existing_rows}
+    if not existing_rows:
+        return {"status": "missing", "rows": existing_rows,
+                "missingKeys": sorted(expected_by_key),
+                "conflicts": []}
+    extra = sorted(set(existing_by_key) - set(expected_by_key))
+    if extra:
+        return {"status": "conflict", "rows": existing_rows,
+                "missingKeys": [], "conflicts": [
+                    f"universe contains caseKeys not in the expected roster: "
+                    f"{extra[:4]}"]}
+    missing = sorted(set(expected_by_key) - set(existing_by_key))
+    if missing:
+        return {"status": "incomplete", "rows": existing_rows,
+                "missingKeys": missing, "conflicts": []}
+    if strict_rows:
+        differences = [key for key in expected_by_key
+                       if pc.canonical_json(existing_by_key[key]) !=
+                       pc.canonical_json(expected_by_key[key])]
+        if differences:
+            return {"status": "conflict", "rows": existing_rows,
+                    "missingKeys": [], "conflicts": [
+                        f"universe rows differ from the staged expected rows "
+                        f"for {differences[:4]}"]}
+    else:
+        # Without staging, stored records cannot reproduce extra universe
+        # metadata fields; compare the case metadata actually used by the
+        # forecast and the case roster.
+        for key, expected in expected_by_key.items():
+            existing = existing_by_key[key]
+            try:
+                row_case = _row_case_fields(existing)
+                expected_case = _row_case_fields(expected)
+                built = serving.case_from_universe_row(existing)
+            except Exception as error:  # noqa: BLE001
+                return {"status": "conflict", "rows": existing_rows,
+                        "missingKeys": [], "conflicts": [
+                            f"universe row {key} is invalid: {error}"]}
+            differences = [
+                field for field in _CASE_METADATA_FIELDS
+                if row_case.get(field) != expected_case.get(field)]
+            if differences or built.get("caseKey") != key:
+                return {"status": "conflict", "rows": existing_rows,
+                        "missingKeys": [], "conflicts": [
+                            f"universe row {key} disagrees with stored record "
+                            f"case on {differences or ['caseKey']}"]}
+    return {"status": "complete", "rows": existing_rows,
+            "missingKeys": [], "conflicts": []}
+
+
+def _slot_entry_conflicts(entry: dict, *, origin_slot: str,
+                          expected_rows: list[dict], records: list[dict],
+                          records_sha: str, protocol: dict,
+                          store_manifest: dict | None,
+                          staging_sha: str | None) -> dict:
+    """Compare a capture-manifest slot entry with expected slot evidence."""
+    conflicts: list[str] = []
+    missing: list[str] = []
+    rows_by_key = {row["caseKey"]: row for row in expected_rows}
+    case_keys = sorted(rows_by_key)
+    unique_issues = sorted({record["actualIssueUtc"] for record in records})
+    unique_cutoffs = sorted({
+        record["consumedSourceCutoffUtc"] for record in records})
+    unique_arms = sorted({record["arm"] for record in records})
+    expected = {
+        "originSlot": origin_slot,
+        "scheduledOriginUtc": expected_rows[0]["scheduledOriginUtc"],
+        "slotName": expected_rows[0]["slotName"],
+        "eligibleCaseCount": len(expected_rows),
+        "universeRowCount": len(expected_rows),
+        "universeRowsSha256": _slot_rows_sha(expected_rows),
+        "caseKeys": case_keys,
+        "caseKeysSha256": _case_key_sha(case_keys),
+        "actualIssueUtc": unique_issues[0] if len(unique_issues) == 1 else None,
+        "consumedSourceCutoffUtc": (unique_cutoffs[0]
+                                    if len(unique_cutoffs) == 1 else None),
+    }
+    expected["records"] = {"count": len(records),
+                           "recordsSha256": records_sha}
+    for key, expected_value in expected.items():
+        if expected_value is None:
+            missing.append(key)
+            continue
+        if key == "records":
+            continue
+        if key not in entry:
+            missing.append(key)
+        elif entry.get(key) != expected_value:
+            conflicts.append(
+                f"{key}: manifest={entry.get(key)!r} expected={expected_value!r}")
+    if entry.get("records") is not None and \
+            isinstance(entry.get("records"), dict):
+        for key in ("count", "recordsSha256"):
+            expected_value = expected["records"][key]
+            if key not in entry["records"]:
+                missing.append(f"records.{key}")
+            elif entry["records"].get(key) != expected_value:
+                conflicts.append(
+                    f"records.{key}: manifest={entry['records'].get(key)!r} "
+                    f"expected={expected_value!r}")
+    if "storeRecordsSha256" in entry and \
+            entry.get("storeRecordsSha256") != records_sha:
+        conflicts.append("storeRecordsSha256 does not match the store records")
+    staging_available = staging_sha is not None
+    if "staging" in entry:
+        declared_staging = entry.get("staging") or {}
+        if staging_sha is not None and declared_staging.get("sha256") and \
+                declared_staging.get("sha256") != staging_sha:
+            missing.append("staging.sha256")
+        if staging_available and declared_staging.get("path") is None:
+            missing.append("staging.path")
+    elif staging_available:
+        missing.append("staging")
+    if entry.get("arms") not in (None, unique_arms):
+        if entry.get("arms") is not None:
+            conflicts.append("arms does not match the stored arm roster")
+    publication = entry.get("publication")
+    if not isinstance(publication, dict) or not publication:
+        missing.append("publication")
+    else:
+        issue_text = expected["actualIssueUtc"]
+        origin_text = expected["scheduledOriginUtc"]
+        try:
+            issue_dt = pc.parse_utc(issue_text)
+            origin_dt = pc.parse_utc(origin_text)
+            computed_window = pc.within_publication_window(
+                issue_text, origin_text, PUBLICATION_TOLERANCE_MINUTES)
+            tipoffs = [row.get("scheduledTipoffUtc") for row in expected_rows
+                       if row.get("scheduledTipoffUtc")]
+            computed_before = bool(tipoffs) and all(
+                issue_dt <= pc.parse_utc(tip) for tip in tipoffs)
+        except Exception:  # noqa: BLE001
+            computed_window = computed_before = None
+        for key, computed in (
+                ("withinWindow", computed_window),
+                ("beforeTipoff", computed_before),
+                ("lateIssuance", (not computed_before
+                                  if computed_before is not None else None))):
+            if key not in publication:
+                missing.append(f"publication.{key}")
+            elif computed is not None and publication.get(key) != computed:
+                conflicts.append(
+                    f"publication.{key}: manifest={publication.get(key)!r} "
+                    f"expected={computed!r}")
+        if "toleranceMinutes" not in publication:
+            missing.append("publication.toleranceMinutes")
+        elif float(publication.get("toleranceMinutes")) != \
+                float(PUBLICATION_TOLERANCE_MINUTES):
+            conflicts.append("publication.toleranceMinutes mismatch")
+        if publication.get("wallClockUtc") not in (
+                None, expected["actualIssueUtc"]):
+            conflicts.append(
+                "publication.wallClockUtc differs from original issue time")
+        if publication.get("wallClockUtc") is None:
+            missing.append("publication.wallClockUtc")
+    return {"conflicts": conflicts, "missing": sorted(set(missing))}
+
+
 def _slot_entry_from_publication(*, slot_predictions: dict, records: list[dict],
                                  actual_issue_utc: str, published_at_utc: str,
                                  consumed_cutoff_utc: str,
@@ -520,22 +880,53 @@ def _slot_entry_from_publication(*, slot_predictions: dict, records: list[dict],
     players = sorted({row["playerId"] for row in universe_rows})
     case_keys = sorted(row["caseKey"] for row in universe_rows)
     target_dates = sorted({row["targetDate"] for row in universe_rows})
-    context = slot_predictions["originContext"]
+    first_case = records[0]["case"] if records else {}
+    slot_name = (slot_predictions.get("slotName")
+                 or first_case.get("slotName") or serving.PRIMARY_SLOT)
+    origin = (slot_predictions.get("origin")
+              or slot_predictions.get("scheduledOriginUtc")
+              or first_case.get("scheduledOriginUtc"))
+    offset_hours = slot_predictions.get("offsetHours")
+    if offset_hours is None:
+        try:
+            offset_hours = serving.slot_offset_hours(slot_name)
+        except Exception:  # noqa: BLE001
+            offset_hours = 24.0
+    scheduled_tipoffs = sorted({row.get("scheduledTipoffUtc")
+                                for row in universe_rows
+                                if row.get("scheduledTipoffUtc")})
+    scheduled_tipoff = (slot_predictions.get("scheduledTipoffUtc")
+                        or (scheduled_tipoffs[0]
+                            if len(scheduled_tipoffs) == 1 else
+                            first_case.get("scheduledTipoffUtc")))
+    context = slot_predictions.get("originContext") or {}
+    snapshot_context = context.get("snapshot") or {}
+    injury_context = context.get("injuries") or {}
+    first_consumed = {}
+    if records:
+        provenance = records[0].get("provenance") or {}
+        consumed = provenance.get("consumedEvidence")
+        if isinstance(consumed, dict):
+            first_consumed = consumed
     actual_dt = pc.parse_utc(actual_issue_utc)
-    origin_dt = pc.parse_utc(slot_predictions["origin"])
+    origin_dt = pc.parse_utc(origin)
     tipoffs = {row.get("scheduledTipoffUtc") for row in universe_rows}
     before_tipoff = all(actual_dt <= pc.parse_utc(tip) for tip in tipoffs if tip)
     late = not before_tipoff
     return {
-        "slotName": slot_predictions["slotName"],
-        "scheduledOriginUtc": slot_predictions["origin"],
-        "originSlot": slot_predictions["originSlot"],
-        "offsetHours": slot_predictions["offsetHours"],
-        "scheduledTipoffUtc": slot_predictions["scheduledTipoffUtc"],
+        "slotName": slot_name,
+        "scheduledOriginUtc": origin,
+        "originSlot": (slot_predictions.get("originSlot")
+                       or first_case.get("originSlot")),
+        "offsetHours": offset_hours,
+        "scheduledTipoffUtc": scheduled_tipoff,
         "targetDate": target_dates[0] if len(target_dates) == 1 else None,
         "targetDates": target_dates,
-        "scheduleRevision": slot_predictions["scheduleRevision"],
-        "scheduleKnownFrom": slot_predictions["scheduleKnownFrom"],
+        "scheduleRevision": (slot_predictions.get("scheduleRevision")
+                             or (records[0].get("scheduleRevision")
+                                 if records else None)),
+        "scheduleKnownFrom": (slot_predictions.get("scheduleKnownFrom")
+                              or first_consumed.get("scheduleKnownFrom")),
         "schedulePayloadHash": slot_predictions.get("schedulePayloadHash"),
         "gameIds": [game["gameId"] for game in games],
         "games": games,
@@ -549,7 +940,7 @@ def _slot_entry_from_publication(*, slot_predictions: dict, records: list[dict],
         "consumedSourceCutoffUtc": consumed_cutoff_utc,
         "publication": {
             "withinWindow": pc.within_publication_window(
-                actual_issue_utc, slot_predictions["origin"],
+                actual_issue_utc, origin,
                 PUBLICATION_TOLERANCE_MINUTES),
             "beforeTipoff": before_tipoff,
             "lateIssuance": late,
@@ -562,11 +953,19 @@ def _slot_entry_from_publication(*, slot_predictions: dict, records: list[dict],
             "kind": source_kind,
             "databasePath": _relpath(database_path) if database_path else None,
             "databaseSha256": database_sha256 or slot_predictions.get("databaseSha256"),
-            "snapshotRevision": context["snapshot"]["revision"],
-            "snapshotIssuedAt": context["snapshot"]["issuedAt"],
-            "injuryReplayDigest": context["injuries"]["revisionDigest"],
-            "injurySelectedAvailability": context["injuries"]["selectedAvailability"],
-            "observedSourceCutoffUtc": slot_predictions.get("sourceCutoffUtc"),
+            "snapshotRevision": (snapshot_context.get("revision")
+                                 or first_consumed.get("snapshotRevision")),
+            "snapshotIssuedAt": (snapshot_context.get("issuedAt")
+                                 or first_consumed.get("snapshotIssuedAt")),
+            "injuryReplayDigest": (injury_context.get("revisionDigest")
+                                   or first_consumed.get(
+                                       "injuryReplayDigest")),
+            "injurySelectedAvailability": (
+                injury_context.get("selectedAvailability")
+                or first_consumed.get("injurySelectedAvailability")),
+            "observedSourceCutoffUtc": (
+                slot_predictions.get("sourceCutoffUtc")
+                or first_consumed.get("consumedSourceCutoffUtc")),
             "baseline": "released_production_comparator+production_forecast",
             "candidate": "recent_workload (Task 2 pinned artifacts)",
         },
@@ -581,7 +980,7 @@ def _slot_entry_from_publication(*, slot_predictions: dict, records: list[dict],
         },
         "statusCounts": serving.summarize_records(records),
         "staging": {
-            "path": _relpath(staging_path),
+            "path": _relpath(staging_path) if staging_path is not None else None,
             "sha256": staging_sha256,
         },
     }
@@ -1081,25 +1480,77 @@ def run_resume(args) -> dict:
     database_sha = None
     database_path = None
     if staging_payload is not None:
-        slot = staging_payload["slotPredictions"]
+        staging_conflicts: list[str] = []
+        if staging_payload.get("originSlot") != origin_slot:
+            staging_conflicts.append(
+                f"staging originSlot {staging_payload.get('originSlot')!r} "
+                f"does not match {origin_slot!r}")
+        storage = staging_payload.get("storage") or {}
+        if storage.get("protocolSha256") and \
+                storage.get("protocolSha256") != protocol["sha256"]:
+            staging_conflicts.append(
+                "staging protocolSha256 does not match the supplied protocol")
+        if store_manifest is not None and \
+                storage.get("storeManifestSha256") and \
+                storage.get("storeManifestSha256") != pc.manifest_sha256(
+                    store_manifest):
+            staging_conflicts.append(
+                "staging storeManifestSha256 does not match the store manifest")
+        slot = staging_payload.get("slotPredictions")
+        if not isinstance(slot, dict) or \
+                slot.get("originSlot") != origin_slot:
+            staging_conflicts.append(
+                "staging slotPredictions originSlot does not match")
+        if staging_conflicts:
+            return {
+                "action": "metadata_conflict",
+                "ok": False,
+                "originSlot": origin_slot,
+                "conflicts": staging_conflicts,
+                "note": "staging evidence conflicts with the requested slot "
+                        "or current protocol/store; no metadata was rebuilt",
+            }
         database_sha = staging_payload.get("databaseSha256")
     elif existing:
         # Derive the universe from the immutable rows for replay verification.
-        universe = [_universe_row_from_record(record) for record in existing]
-        # De-duplicate while preserving deterministic order.
-        seen = {}
-        for row in universe:
-            seen.setdefault(row["caseKey"], row)
-        rows = [seen[key] for key in sorted(seen)]
+        rows = _rows_from_records(existing)
+        first_record = existing[0]
+        first_case = first_record["case"]
+        provenance = first_record.get("provenance") or {}
+        consumed = provenance.get("consumedEvidence")
+        consumed = consumed if isinstance(consumed, dict) else {}
+        try:
+            offset_hours = serving.slot_offset_hours(slot_name)
+        except Exception:  # noqa: BLE001
+            offset_hours = 24.0
+        cutoff_values = sorted({
+            record.get("consumedSourceCutoffUtc") for record in existing
+            if record.get("consumedSourceCutoffUtc")})
         slot = {
             "origin": origin,
             "originSlot": origin_slot,
             "slotName": slot_name,
             "scheduledOriginUtc": origin,
-            "scheduleRevision": existing[0].get("scheduleRevision"),
+            "offsetHours": offset_hours,
+            "scheduledTipoffUtc": (first_record.get("verifiedTipoffUtc")
+                                   or first_case.get("scheduledTipoffUtc")),
+            "scheduleRevision": first_record.get("scheduleRevision"),
+            "scheduleKnownFrom": consumed.get("scheduleKnownFrom"),
+            "sourceCutoffUtc": cutoff_values[0] if cutoff_values else None,
             "universe": rows,
             "predictions": {arm: {} for arm in serving.ARMS},
             "games": [],
+            "originContext": {
+                "snapshot": {
+                    "revision": consumed.get("snapshotRevision"),
+                    "issuedAt": consumed.get("snapshotIssuedAt"),
+                },
+                "injuries": {
+                    "revisionDigest": consumed.get("injuryReplayDigest"),
+                    "selectedAvailability": consumed.get(
+                        "injurySelectedAvailability"),
+                },
+            },
         }
         database_sha = (store_manifest or {}).get("sourceHashes", {}).get("database")
     else:
@@ -1122,35 +1573,29 @@ def run_resume(args) -> dict:
                      for record in existing}
     if existing and staging_payload is None and not slot.get("predictions", {}).get(
             serving.BASELINE_ARM):
-        # No staged predictions: verify existing coverage against the stored
-        # capture-manifest if it lists the slot; otherwise report replay.
         if existing_keys != set(expected):
             missing = sorted(set(expected) - existing_keys)
             raise PretipCaptureError(
                 f"store has partial rows for {origin_slot} and no staging to "
                 f"recover from; missing {len(missing)} rows: {missing[:4]}")
-        report = _replay_report(
-            paths=paths, protocol=protocol, origin_slot=origin_slot,
-            existing=existing,
-            capture_manifest=_read_json(paths["capture_manifest"], default=None))
+        report = _verify_or_recover_slot_metadata(
+            paths=paths, protocol=protocol, origin_slot=origin_slot, slot=slot,
+            existing=existing, staging_payload=staging_payload,
+            staging_path=staging_path, staging_sha=staging_sha,
+            store_manifest=store_manifest, database_sha=database_sha,
+            check_only=bool(args.check_only))
         report["databaseSha256"] = database_sha
         return report
     if existing:
         _check_existing_against_predictions(existing, slot)
-    if existing_keys == set(expected):
-        # Complete and consistent: idempotent replay.
-        capture_manifest = _read_json(paths["capture_manifest"], default=None)
-        if capture_manifest is not None:
-            report = _replay_report(
-                paths=paths, protocol=protocol, origin_slot=origin_slot,
-                existing=existing, slot_predictions=slot,
-                capture_manifest=capture_manifest)
-        else:
-            # Metadata write was interrupted after store publication: rebuild
-            # universe/capture manifest from the staged/derived slot.
-            report = _publish_metadata_only(
-                paths=paths, protocol=protocol, slot=slot, existing=existing,
-                database_sha=database_sha)
+    if existing and existing_keys == set(expected) and \
+            len(existing) == len(expected):
+        report = _verify_or_recover_slot_metadata(
+            paths=paths, protocol=protocol, origin_slot=origin_slot, slot=slot,
+            existing=existing, staging_payload=staging_payload,
+            staging_path=staging_path, staging_sha=staging_sha,
+            store_manifest=store_manifest, database_sha=database_sha,
+            check_only=bool(args.check_only))
         report["databaseSha256"] = database_sha
         return report
     if args.check_only:
@@ -1174,6 +1619,374 @@ def run_resume(args) -> dict:
     report["databaseSha256"] = database_sha
     report["resumedFromStaging"] = staging_payload is not None
     return report
+
+
+def _games_from_universe_rows(rows: list[dict]) -> list[dict]:
+    games = []
+    for game_id in sorted({row["gameId"] for row in rows}):
+        game_rows = [row for row in rows if row["gameId"] == game_id]
+        tipoffs = sorted({row.get("scheduledTipoffUtc") for row in game_rows
+                          if row.get("scheduledTipoffUtc")})
+        targets = sorted({row.get("targetDate") for row in game_rows
+                          if row.get("targetDate")})
+        games.append({
+            "gameId": game_id,
+            "scheduledTipoffUtc": tipoffs[0] if len(tipoffs) == 1 else None,
+            "targetDate": targets[0] if len(targets) == 1 else None,
+            "home": None,
+            "away": None,
+            "rescheduled": False,
+            "eligiblePlayerCount": len(game_rows),
+        })
+    return games
+
+
+def _verify_or_recover_slot_metadata(*, paths: dict, protocol: dict,
+                                     origin_slot: str, slot: dict,
+                                     existing: list[dict],
+                                     staging_payload, staging_path,
+                                     staging_sha, store_manifest,
+                                     database_sha=None,
+                                     check_only: bool = False) -> dict:
+    """Verify the requested slot's records/universe/manifest, recovering if safe."""
+    staging_present = staging_payload is not None
+    existing_universe_all = _read_jsonl(paths["universe"])
+    existing_slot_rows = [row for row in existing_universe_all
+                          if row.get("originSlot") == origin_slot]
+    record_cases: dict[str, dict] = {}
+    for record in existing:
+        case = record.get("case") or {}
+        key = case.get("caseKey")
+        if key and key not in record_cases:
+            record_cases[key] = case
+    conflicts: list[str] = []
+    for row in existing_slot_rows:
+        key = row.get("caseKey")
+        if key not in record_cases:
+            conflicts.append(
+                f"universe row {key!r} has no stored forecast case")
+            continue
+        try:
+            fields = _row_case_fields(row)
+        except Exception as error:  # noqa: BLE001
+            conflicts.append(f"universe row {key!r} is invalid: {error}")
+            continue
+        differences = [
+            field for field in _CASE_METADATA_FIELDS
+            if fields.get(field) != record_cases[key].get(field)]
+        if differences:
+            conflicts.append(
+                f"universe row {key} disagrees with the stored record case on "
+                f"{differences}")
+    if conflicts:
+        return {
+            "action": "metadata_conflict",
+            "ok": False,
+            "originSlot": origin_slot,
+            "conflicts": conflicts,
+            "note": "universe rows conflict with immutable stored records; "
+                    "no metadata was rebuilt",
+        }
+    if staging_present:
+        expected_rows = list(slot.get("universe") or [])
+        strict_rows = True
+    else:
+        if existing_slot_rows and {
+                row.get("caseKey") for row in existing_slot_rows} == set(
+                    record_cases):
+            expected_rows = existing_slot_rows
+        else:
+            try:
+                expected_rows = _rows_from_records(existing)
+            except PretipCaptureError as error:
+                return {
+                    "action": "metadata_conflict",
+                    "ok": False,
+                    "originSlot": origin_slot,
+                    "conflicts": [str(error)],
+                    "note": "stored records do not define one universe",
+                }
+        strict_rows = False
+    try:
+        _validate_rows_against_records(expected_rows, existing, origin_slot)
+    except PretipCaptureError as error:
+        return {
+            "action": "metadata_conflict",
+            "ok": False,
+            "originSlot": origin_slot,
+            "conflicts": [str(error)],
+            "note": "expected universe/record agreement failed; no metadata "
+                    "was rebuilt",
+        }
+    universe_state = _universe_state(
+        paths, origin_slot, expected_rows, strict_rows=strict_rows)
+    conflicts.extend(universe_state.get("conflicts") or [])
+    missing: list[str] = []
+    if universe_state["status"] in ("missing", "incomplete"):
+        missing.append(f"universe:{universe_state['status']}")
+    capture_manifest = _read_json(paths["capture_manifest"], default=None)
+    entry = None
+    records_sha = pc.sha256_file(paths["store"] / "forecast-records.jsonl")
+    store_manifest_sha = (pc.manifest_sha256(store_manifest)
+                          if store_manifest is not None else None)
+    expected_merged = _universe_merged_rows(
+        existing_universe_all, origin_slot, expected_rows)
+    expected_merged_sha = _universe_sha_for_rows(expected_merged)
+    if capture_manifest is None:
+        missing.append("captureManifest")
+    else:
+        entries = [item for item in capture_manifest.get("slots") or []
+                   if item.get("originSlot") == origin_slot]
+        if len(entries) > 1:
+            conflicts.append(
+                f"capture manifest contains {len(entries)} entries for "
+                f"{origin_slot}")
+        elif entries:
+            entry = entries[0]
+        else:
+            missing.append("captureManifest.slot")
+        declared_protocol_sha = capture_manifest.get("protocolSha256")
+        if not declared_protocol_sha:
+            missing.append("captureManifest.protocolSha256")
+        elif declared_protocol_sha != protocol["sha256"]:
+            conflicts.append(
+                "capture manifest protocolSha256 conflicts with the supplied "
+                "protocol")
+        declared_store_sha = capture_manifest.get("storeManifestSha256")
+        if not declared_store_sha:
+            missing.append("captureManifest.storeManifestSha256")
+        elif store_manifest_sha and declared_store_sha != store_manifest_sha:
+            conflicts.append(
+                "capture manifest storeManifestSha256 conflicts with the store "
+                "manifest")
+        top_universe = capture_manifest.get("universe") or {}
+        if entry is not None:
+            if not top_universe.get("sha256"):
+                missing.append("captureManifest.universe.sha256")
+            elif top_universe.get("sha256") != expected_merged_sha:
+                conflicts.append(
+                    "capture manifest universe sha256 does not match the "
+                    "recovered universe rows")
+            if top_universe.get("rowCount") is None:
+                missing.append("captureManifest.universe.rowCount")
+            elif int(top_universe.get("rowCount")) != len(expected_merged):
+                conflicts.append(
+                    "capture manifest universe rowCount does not match the "
+                    "recovered universe rows")
+    if entry is not None:
+        check = _slot_entry_conflicts(
+            entry, origin_slot=origin_slot, expected_rows=expected_rows,
+            records=existing, records_sha=records_sha, protocol=protocol,
+            store_manifest=store_manifest,
+            staging_sha=staging_sha if staging_present else None)
+        conflicts.extend(check["conflicts"])
+        missing.extend(check["missing"])
+    if conflicts:
+        return {
+            "action": "metadata_conflict",
+            "ok": False,
+            "originSlot": origin_slot,
+            "conflicts": sorted(set(conflicts)),
+            "missing": sorted(set(missing)),
+            "existingRows": len(existing),
+            "universeStatus": universe_state["status"],
+            "manifestSlotPresent": entry is not None,
+            "note": "conflicting slot metadata; no universe or capture "
+                    "manifest was rewritten",
+        }
+    complete = (
+        capture_manifest is not None and entry is not None
+        and not missing and universe_state["status"] == "complete")
+    if complete:
+        report = _replay_report(
+            paths=paths, protocol=protocol, origin_slot=origin_slot,
+            existing=existing,
+            slot_predictions=slot if staging_present else None,
+            capture_manifest=capture_manifest)
+        report["metadata"] = {
+            "recordsComplete": True,
+            "universeComplete": True,
+            "captureManifestSlotPresent": True,
+            "complete": True,
+        }
+        return report
+    if check_only:
+        return {
+            "action": "check_only",
+            "ok": False,
+            "originSlot": origin_slot,
+            "existingRows": len(existing),
+            "expectedRows": len(expected_rows) * len(serving.ARMS),
+            "missing": sorted(set(missing)),
+            "universeStatus": universe_state["status"],
+            "manifestSlotPresent": entry is not None,
+            "recoverable": True,
+            "note": "check-only: slot metadata is incomplete but recoverable; "
+                    "nothing was written",
+        }
+    if store_manifest is None:
+        return {
+            "action": "metadata_incomplete",
+            "ok": False,
+            "originSlot": origin_slot,
+            "missing": sorted(set(missing)),
+            "conflicts": [],
+            "note": "store manifest is missing; cannot verify immutable "
+                    "record integrity for metadata recovery",
+        }
+    record_errors: list[str] = []
+    for record in existing:
+        errors = pc.validate_forecast_record(record, manifest=store_manifest)
+        if errors:
+            record_errors.extend(errors[:2])
+            break
+    if record_errors:
+        return {
+            "action": "metadata_conflict",
+            "ok": False,
+            "originSlot": origin_slot,
+            "conflicts": record_errors,
+            "note": "stored records fail contract validation; metadata was "
+                    "not rebuilt",
+        }
+    issue_values = sorted({record["actualIssueUtc"] for record in existing})
+    consumed_values = sorted({
+        record["consumedSourceCutoffUtc"] for record in existing})
+    if len(issue_values) != 1 or len(consumed_values) != 1:
+        return {
+            "action": "metadata_conflict",
+            "ok": False,
+            "originSlot": origin_slot,
+            "conflicts": [
+                "stored records do not share one original issue/consumed "
+                "cutoff; original publication evidence is ambiguous"],
+            "note": "metadata was not rebuilt",
+        }
+    actual_issue = issue_values[0]
+    consumed = consumed_values[0]
+    try:
+        published_at, commit_source = _original_commit_evidence(
+            existing, entry, staging_payload)
+    except PretipCaptureError as error:
+        return {
+            "action": "metadata_conflict",
+            "ok": False,
+            "originSlot": origin_slot,
+            "conflicts": [str(error)],
+            "note": "metadata was not rebuilt",
+        }
+    if published_at is None:
+        published_at = actual_issue
+        commit_source = "original_issue_only"
+    if universe_state["status"] != "complete":
+        universe_info = _write_universe_slot(paths, origin_slot, expected_rows)
+        universe_written = True
+    else:
+        raw_universe = paths["universe"].read_bytes()
+        universe_rows_now = _read_jsonl(paths["universe"])
+        universe_info = {
+            "path": _relpath(paths["universe"]),
+            "sha256": _sha256_bytes(raw_universe),
+            "rowCount": len(universe_rows_now),
+            "slotRowCount": len(expected_rows),
+            "slotRowsSha256": _slot_rows_sha(expected_rows),
+        }
+        universe_written = False
+        if _sha256_bytes(raw_universe) != expected_merged_sha:
+            return {
+                "action": "metadata_conflict",
+                "ok": False,
+                "originSlot": origin_slot,
+                "conflicts": [
+                    "existing universe bytes do not match the expected merged "
+                    "universe; refusing to claim recovery"],
+            }
+    slot_for_entry = dict(slot)
+    if not slot_for_entry.get("games"):
+        slot_for_entry["games"] = _games_from_universe_rows(expected_rows)
+    if not slot_for_entry.get("scheduledTipoffUtc"):
+        tipoffs = sorted({row.get("scheduledTipoffUtc")
+                          for row in expected_rows
+                          if row.get("scheduledTipoffUtc")})
+        slot_for_entry["scheduledTipoffUtc"] = (
+            tipoffs[0] if len(tipoffs) == 1 else None)
+    if not slot_for_entry.get("targetDates"):
+        slot_for_entry["targetDates"] = sorted({
+            row.get("targetDate") for row in expected_rows
+            if row.get("targetDate")})
+    fresh = _slot_entry_from_publication(
+        slot_predictions=slot_for_entry, records=existing,
+        actual_issue_utc=actual_issue, published_at_utc=published_at,
+        consumed_cutoff_utc=consumed, universe_info=universe_info,
+        staging_path=(staging_path if staging_present else None),
+        staging_sha256=(staging_sha if staging_present else None),
+        source_kind="prospective_live_capture_recovered",
+        database_path=None, database_sha256=database_sha)
+    fresh["records"] = {"count": len(existing),
+                        "recordsSha256": records_sha}
+    fresh["storeRecordsSha256"] = records_sha
+    if entry is not None:
+        for key in (
+                "actualIssueUtc", "publishedAtUtc",
+                "consumedSourceCutoffUtc", "publication", "source",
+                "games", "targetDates", "targetDate", "scheduledTipoffUtc",
+                "scheduleRevision", "scheduleKnownFrom", "offsetHours",
+                "excludedGames", "eligiblePlayers", "caseKeys",
+                "caseKeysSha256", "eligibleCaseCount", "universeRowCount",
+                "universeRowsSha256", "universeVersion", "statusCounts"):
+            if key in entry:
+                fresh[key] = entry[key]
+        if not staging_present and entry.get("staging"):
+            fresh["staging"] = entry["staging"]
+    previous_recovery = entry.get("recovery") if entry is not None else None
+    recovered_at = serving.iso_now()
+    fresh["recoveredMetadata"] = True
+    fresh["recovery"] = {
+        "recoveredAtUtc": recovered_at,
+        "evidence": ("valid_staging" if staging_present
+                     else "stored_records"),
+        "originalIssueUtc": actual_issue,
+        "originalPublishedAtUtc": published_at,
+        "commitEvidence": commit_source,
+        "missing": sorted(set(missing)),
+        "universeRecovered": universe_written,
+        "captureManifestRecovered": True,
+        "forecastRecordsUntouched": True,
+    }
+    if previous_recovery is not None:
+        fresh["recovery"]["priorRecovery"] = previous_recovery
+    _update_capture_manifest(
+        paths, protocol=protocol, store_manifest=store_manifest,
+        slot_entry=fresh, universe_info=universe_info,
+        records_sha256=records_sha,
+        source_kind=((fresh.get("source") or {}).get("kind")
+                     or "prospective_live_capture_recovered"))
+    return {
+        "action": "metadata_recovered",
+        "ok": True,
+        "originSlot": origin_slot,
+        "recordCount": len(existing),
+        "appended": 0,
+        "replayed": len(existing),
+        "statusCounts": serving.summarize_records(existing),
+        "recordsSha256": records_sha,
+        "universe": universe_info,
+        "universeRecovered": universe_written,
+        "recoveredMetadata": True,
+        "recovery": fresh["recovery"],
+        "captureManifest": {
+            "path": _relpath(paths["capture_manifest"]),
+            "sha256": pc.sha256_file(paths["capture_manifest"]),
+        },
+        "originalPublication": {
+            "actualIssueUtc": actual_issue,
+            "publishedAtUtc": published_at,
+            "consumedSourceCutoffUtc": consumed,
+        },
+        "note": "metadata recovered from valid staging/stored records; "
+                "forecast record bytes unchanged; recovery time recorded "
+                "separately",
+    }
 
 
 def _publish_metadata_only(*, paths: dict, protocol: dict, slot: dict,

@@ -18,6 +18,9 @@ import shutil
 import sqlite3
 import tempfile
 import unittest
+import copy
+import contextlib
+import io
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -206,6 +209,27 @@ def _build_store(root, cases, specs, *, protocol=None):
                 classification=spec.get("classification"),
                 diagnostic_only=spec.get("diagnosticOnly"),
                 diagnostic=spec.get("diagnostic"))
+        else:
+            provenance = copy.deepcopy(provenance)
+        consumed = provenance.get("consumedEvidence")
+        if isinstance(consumed, dict):
+            publication = dict(consumed.get("publication") or {})
+            commit = spec.get("commit") or pc.iso_utc(
+                pc.parse_utc(issue) + timedelta(seconds=1))
+            tipoff = spec.get("tipoff", case.get(
+                "scheduledTipoffUtc") or TIPOFF)
+            publication.update({
+                "actualIssueUtc": issue,
+                "actualCommitUtc": commit,
+                "withinPublicationWindow": pc.within_publication_window(
+                    issue, case["scheduledOriginUtc"]),
+                "beforeVerifiedTipoff": pc.parse_utc(issue) <
+                pc.parse_utc(tipoff),
+                "lateIssuance": pc.parse_utc(issue) >= pc.parse_utc(tipoff),
+            })
+            publication.update(spec.get("publication") or {})
+            consumed["publication"] = publication
+            provenance["consumedEvidence"] = consumed
         extra = {}
         if spec.get("late"):
             extra["lateIssuance"] = True
@@ -335,6 +359,221 @@ def _grade(root, *, cases, store_dir, labels_dir, protocol=None, cohorts=None,
     result = g.write_grade(scorecard, grading_root=Path(root) / "grades",
                            command={"argv": ["test"]}, force=force)
     return result
+
+
+def _frozen_protocol_file(root, *, now="2026-12-30T19:30:00Z", mutate=None):
+    """Build and write a validated frozen protocol artifact for release tests."""
+    draft = pp.build_protocol()
+    if mutate is not None:
+        mutate(draft)
+        draft["rulesSha256"] = pp.rules_sha256(draft)
+    frozen = pp.freeze_protocol(
+        draft,
+        dry_run={
+            "rulesSha256": draft["rulesSha256"],
+            "command": "model.pretip_grade grade --fixture",
+            "scorecardSha256": "a" * 64,
+            "testResult": "model.test_pretip_grade OK",
+            "fixtureStoreSha256": "b" * 64,
+            "captureStoreAtFreeze": {
+                "present": False, "h24RecordCount": 0,
+                "earliestH24IssueUtc": None},
+        },
+        source_hashes={"model/pretip_grade.py": "c" * 64},
+        contract_hashes={"model/prospective_contract.py": "d" * 64},
+        fixture_hashes={"model/fixtures/prospective-2027/grading/store/"
+                        "forecast-records.jsonl": "e" * 64},
+        first_eligible_publication_utc=None,
+        now=now)
+    path = Path(root) / "protocol.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pp.protocol_file_bytes(frozen))
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    return path, frozen, sha
+
+
+def _protocol_manifest_block(protocol, protocol_sha, path="protocol.json"):
+    header = protocol["protocol"]
+    return {
+        "id": header.get("id"), "version": header.get("version"),
+        "status": header.get("status"),
+        "frozenAtUtc": header.get("frozenAtUtc"),
+        "sha256": protocol_sha,
+        "rulesSha256": protocol.get("rulesSha256"),
+        "name": header.get("name"), "part": header.get("part"),
+        "path": path,
+    }
+
+
+def _build_release_package(root, *, cases, label_specs, record_specs,
+                           protocol_path, protocol, protocol_sha,
+                           slot_mutate=None, capture_mutate=None,
+                           include_capture_manifest=True):
+    """Build a complete frozen-protocol capture package for a release check."""
+    package = Path(root) / "package"
+    package.mkdir(parents=True, exist_ok=True)
+    protocol_block = _protocol_manifest_block(
+        protocol, protocol_sha, str(Path(protocol_path).name))
+    store, manifest = _build_store(package, cases, record_specs,
+                                   protocol=protocol_block)
+    labels_dir = _build_labels(package, label_specs)
+    universe = package / "universe.jsonl"
+    _write_universe(universe, cases)
+    rows = [json.loads(line) for line in
+            universe.read_text(encoding="utf-8").splitlines() if line.strip()]
+    records = [json.loads(line) for line in (
+        store / "forecast-records.jsonl").read_text(
+            encoding="utf-8").splitlines() if line.strip()]
+    store_manifest_disk = json.loads(
+        (store / "manifest.json").read_text(encoding="utf-8"))
+    records_sha = hashlib.sha256(
+        (store / "forecast-records.jsonl").read_bytes()).hexdigest()
+    universe_sha = hashlib.sha256(universe.read_bytes()).hexdigest()
+    slots = []
+    for origin_slot in sorted({row["originSlot"] for row in rows}):
+        slot_rows = sorted(
+            [row for row in rows if row["originSlot"] == origin_slot],
+            key=lambda row: (row.get("gameId"), row.get("playerId")))
+        slot_records = [record for record in records
+                        if record["case"]["originSlot"] == origin_slot]
+        issue_values = sorted({record["actualIssueUtc"]
+                               for record in slot_records})
+        issue = issue_values[0] if len(issue_values) == 1 else (
+            issue_values[-1] if issue_values else None)
+        commit_values = sorted({
+            g._record_commit_evidence(record)[0] for record in slot_records
+            if g._record_commit_evidence(record)[0]})
+        commit = commit_values[0] if len(commit_values) == 1 else (
+            commit_values[-1] if commit_values else None)
+        origin = slot_rows[0]["scheduledOriginUtc"]
+        tipoffs = sorted({row.get("scheduledTipoffUtc")
+                          for row in slot_rows if row.get("scheduledTipoffUtc")})
+        tipoff = tipoffs[0] if len(tipoffs) == 1 else None
+        case_keys = sorted(row["caseKey"] for row in slot_rows)
+        target_dates = sorted({row.get("targetDate") for row in slot_rows
+                               if row.get("targetDate")})
+        try:
+            issue_dt = pc.parse_utc(issue) if issue else None
+            origin_dt = pc.parse_utc(origin)
+            computed_window = bool(
+                issue_dt is not None and abs(
+                    (issue_dt - origin_dt).total_seconds()) / 60.0 <= 30.0)
+            computed_before = bool(issue_dt is not None and tipoffs and all(
+                issue_dt < pc.parse_utc(item) for item in tipoffs))
+        except Exception:  # noqa: BLE001
+            computed_window = computed_before = False
+        entry = {
+            "slotName": slot_rows[0]["slotName"],
+            "scheduledOriginUtc": origin,
+            "originSlot": origin_slot,
+            "offsetHours": 24.0,
+            "scheduledTipoffUtc": tipoff,
+            "targetDate": target_dates[0] if len(target_dates) == 1 else None,
+            "targetDates": target_dates,
+            "scheduleRevision": slot_rows[0].get("scheduleRevision", SCHED),
+            "scheduleKnownFrom": "2026-12-30T19:55:00Z",
+            "gameIds": sorted({row["gameId"] for row in slot_rows}),
+            "games": [{
+                "gameId": game_id,
+                "scheduledTipoffUtc": next(
+                    (row.get("scheduledTipoffUtc") for row in slot_rows
+                     if row["gameId"] == game_id), tipoff),
+                "targetDate": next(
+                    (row.get("targetDate") for row in slot_rows
+                     if row["gameId"] == game_id),
+                    target_dates[0] if len(target_dates) == 1 else None),
+                "eligiblePlayerCount": sum(
+                    1 for row in slot_rows if row["gameId"] == game_id),
+            } for game_id in sorted({row["gameId"] for row in slot_rows})],
+            "excludedGames": [],
+            "eligiblePlayers": sorted({row["playerId"] for row in slot_rows}),
+            "eligibleCaseCount": len(slot_rows),
+            "caseKeys": case_keys,
+            "caseKeysSha256": g._case_keys_sha(case_keys),
+            "actualIssueUtc": issue,
+            "publishedAtUtc": commit,
+            "actualCommitUtc": commit,
+            "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+            "publication": {
+                "withinWindow": computed_window,
+                "beforeTipoff": computed_before,
+                "lateIssuance": not computed_before,
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": issue,
+            },
+            "records": {"count": len(slot_records),
+                        "recordsSha256": records_sha},
+            "storeRecordsSha256": records_sha,
+            "universeRowCount": len(slot_rows),
+            "universeRowsSha256": g._canonical_slot_universe_sha(slot_rows),
+            "universeVersion": "origin-universe-1",
+            "statusCounts": {},
+            "source": {"kind": "test_frozen_package"},
+        }
+        if slot_mutate is not None:
+            slot_mutate(entry, slot_rows, slot_records)
+        slots.append(entry)
+    capture_manifest = {
+        "schemaVersion": "prospective-2027-capture-manifest-1",
+        "storeDir": str(store),
+        "storeManifestSha256": pc.manifest_sha256(store_manifest_disk),
+        "protocol": protocol_block,
+        "protocolSha256": protocol_sha,
+        "arms": ["released_baseline", "recent_workload"],
+        "drawCount": pc.DRAW_COUNT,
+        "scoringRevision": pc.SCORING_REVISION,
+        "universe": {
+            "path": str(universe),
+            "sha256": universe_sha,
+            "rowCount": len(rows),
+        },
+        "slots": slots,
+        "source": {"kind": "test_frozen_package"},
+    }
+    if capture_mutate is not None:
+        capture_mutate(capture_manifest, {
+            "store": store, "universe": universe, "rows": rows,
+            "records": records, "storeManifest": store_manifest_disk,
+        })
+    capture_manifest_path = package / "capture-manifest.json"
+    if include_capture_manifest:
+        capture_manifest_path.write_text(
+            json.dumps(capture_manifest, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+    return {
+        "root": package,
+        "store": store,
+        "universe": universe,
+        "captureManifest": capture_manifest_path,
+        "captureManifestPayload": capture_manifest,
+        "labels": labels_dir,
+        "protocol": protocol,
+        "protocolSha256": protocol_sha,
+        "protocolPath": Path(protocol_path),
+        "manifest": manifest,
+        "manifestSha256": pc.manifest_sha256(store_manifest_disk),
+        "records": records,
+        "rows": rows,
+    }
+
+
+def _grade_release_package(package, *, protocol=None, protocol_sha256=None,
+                           capture_manifest_path="__default__",
+                           universe_path="__default__"):
+    protocol = protocol or package["protocol"]
+    protocol_sha256 = protocol_sha256 or package["protocolSha256"]
+    universe_path = (package["universe"] if universe_path == "__default__"
+                     else universe_path)
+    capture_manifest_path = (
+        package["captureManifest"]
+        if capture_manifest_path == "__default__" else capture_manifest_path)
+    capture_inputs = g.load_capture_inputs(
+        package["store"], universe_path=universe_path,
+        capture_manifest_path=capture_manifest_path)
+    label_package = g.load_final_package(package["labels"])
+    return g.run_grade(
+        protocol=protocol, capture_inputs=capture_inputs,
+        label_package=label_package, protocol_sha256=protocol_sha256)
 
 
 def _primary_games(scorecard, arm):
@@ -1096,7 +1335,9 @@ class SyntheticGradeTests(unittest.TestCase):
             "protocolArm"])
         self.assertFalse(scorecard["diagnosticComparators"]["diagnostic_arm"][
             "qualifiesForRelease"])
-        # (c) valid serving comparator: gates evaluate, sample minimum pending.
+        # (c) valid serving comparator: gates evaluate, but a draft protocol
+        # cannot form release-eligible pairs (the frozen-protocol check is
+        # covered by ReleaseProvenanceTests).
         shutil.rmtree(self.root)
         self.root = Path(self.tmp.name)
         specs = []
@@ -1109,14 +1350,15 @@ class SyntheticGradeTests(unittest.TestCase):
         gates = result["scorecard"]["gates"]
         self.assertTrue(gates["comparator"]["valid"])
         self.assertEqual(result["scorecard"]["matched"][
-            "releaseEligiblePairs"], 2)
-        self.assertEqual(gates["releaseConclusion"], "pending_headline_minimum")
+            "releaseEligiblePairs"], 0)
+        self.assertEqual(gates["releaseConclusion"],
+                         "pending_no_release_eligible_pairs")
         self.assertFalse(gates["activationAllowed"])
         self.assertFalse(gates["releaseEligible"])
         self.assertEqual(gates["checks"]["headlineSampleMinimum"]["status"],
-                         "fail")
+                         "pending")
         self.assertEqual(gates["checks"]["validComparatorAndProvenance"][
-            "status"], "pass")
+            "status"], "pending")
 
     def test_pre_final_pending_state_is_not_an_invalid_comparator(self):
         # First-pair pre-final state: all eligible outcomes pending.  The
@@ -1162,6 +1404,395 @@ class SyntheticGradeTests(unittest.TestCase):
         # as clean evidence.
         self.assertNotEqual(leakage["findings"], [])
         self.assertEqual(result["scorecard"]["study"]["releaseEligible"], False)
+
+
+# ===========================================================================
+# Release provenance consistency (Fix 2)
+# ===========================================================================
+
+
+class ReleaseProvenanceTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.protocol_path, self.protocol, self.protocol_sha = \
+            _frozen_protocol_file(self.root / "protocol")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _package(self, name, *, cases, labels, record_specs,
+                 protocol=None, protocol_path=None, protocol_sha=None,
+                 **kwargs):
+        return _build_release_package(
+            self.root / name, cases=cases, label_specs=labels,
+            record_specs=record_specs,
+            protocol_path=protocol_path or self.protocol_path,
+            protocol=protocol or self.protocol,
+            protocol_sha=protocol_sha or self.protocol_sha, **kwargs)
+
+    def _specs(self, cases, **spec_overrides):
+        return [{"case": case, "arm": arm, "fpts": 12.0, "minutes": 24.0,
+                 **spec_overrides} for case in cases
+                for arm in ("released_baseline", "recent_workload")]
+
+    def test_valid_frozen_pair_and_wrong_or_missing_protocol(self):
+        case = _case("930101")
+        labels = [{"player": "930101", "box": NORMAL_BOX, "minutes": 24.0}]
+        valid = self._package(
+            "valid", cases=[case], labels=labels,
+            record_specs=self._specs([case]))
+        scorecard = _grade_release_package(valid)
+        self.assertTrue(
+            scorecard["inputs"]["protocolCheck"]["consistent"])
+        self.assertEqual(scorecard["matched"]["explicitPairs"], 1)
+        self.assertEqual(scorecard["matched"]["releaseEligiblePairs"], 1)
+        self.assertTrue(
+            scorecard["releaseEligibility"]["packageEligible"])
+        self.assertTrue(scorecard["releaseEligibility"]["slots"][
+            case["originSlot"]]["eligible"])
+        # A different frozen protocol artifact cannot validate the package's
+        # store/capture protocol identity, while diagnostic grading remains.
+        other_path, other_protocol, other_sha = _frozen_protocol_file(
+            self.root / "other-protocol", now="2026-12-30T19:45:00Z")
+        wrong = _grade_release_package(
+            valid, protocol=other_protocol, protocol_sha256=other_sha)
+        self.assertFalse(
+            wrong["inputs"]["protocolCheck"]["consistent"])
+        self.assertEqual(wrong["matched"]["explicitPairs"], 1)
+        self.assertEqual(wrong["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn("protocol_check_inconsistent",
+                      wrong["releaseEligibility"]["globalReasons"])
+        # Missing capture-manifest protocol identity is explicit ineligibility.
+        no_identity = self._package(
+            "no-identity", cases=[case], labels=labels,
+            record_specs=self._specs([case]),
+            capture_mutate=lambda manifest, ctx: manifest.update(protocol={}))
+        result = _grade_release_package(no_identity)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertFalse(
+            result["inputs"]["protocolCheck"]["consistent"])
+        # A draft protocol cannot form release-eligible pairs at all.
+        draft = self._package(
+            "draft", cases=[case], labels=labels,
+            record_specs=self._specs([case]),
+            protocol=pp.build_protocol(),
+            protocol_path=self.protocol_path)
+        draft_result = _grade_release_package(
+            draft, protocol=pp.build_protocol(),
+            protocol_sha256=None)
+        self.assertEqual(
+            draft_result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn("protocol_not_frozen",
+                      draft_result["releaseEligibility"]["globalReasons"])
+
+    def test_incorrect_store_or_universe_evidence_zeroes_release_pairs(self):
+        case = _case("930201")
+        labels = [{"player": "930201", "box": NORMAL_BOX, "minutes": 24.0}]
+        specs = self._specs(
+            [case], issue="2026-12-30T20:01:12Z",
+            commit="2026-12-30T20:01:13Z")
+        base = self._package("base", cases=[case], labels=labels,
+                             record_specs=specs)
+        self.assertEqual(
+            _grade_release_package(base)["matched"]["releaseEligiblePairs"],
+            1)
+
+        def wrong_both(manifest, ctx):
+            manifest["storeManifestSha256"] = "0" * 64
+            manifest["universe"]["sha256"] = "1" * 64
+
+        mismatched = self._package(
+            "mismatched", cases=[case], labels=labels, record_specs=specs,
+            capture_mutate=wrong_both)
+        result = _grade_release_package(mismatched)
+        self.assertFalse(result["inputs"]["protocolCheck"]["consistent"])
+        self.assertTrue(result["inputs"]["warnings"])
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn("protocol_check_inconsistent",
+                      result["releaseEligibility"]["globalReasons"])
+        self.assertIn(
+            "capture_manifest_universe_sha256_mismatch",
+            result["releaseEligibility"]["globalReasons"])
+        # Wrong universe hash alone (store and protocol unaffected) is still
+        # explicit release ineligibility and keeps diagnostic denominators.
+        wrong_universe = self._package(
+            "wrong-universe", cases=[case], labels=labels,
+            record_specs=specs,
+            capture_mutate=lambda manifest, ctx: manifest["universe"].update(
+                sha256="2" * 64))
+        result = _grade_release_package(wrong_universe)
+        self.assertTrue(result["inputs"]["protocolCheck"]["consistent"])
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "capture_manifest_universe_sha256_mismatch",
+            result["releaseEligibility"]["globalReasons"])
+        # Wrong per-slot universe-row hash and record hash.
+        wrong_slot_universe = self._package(
+            "wrong-slot-universe", cases=[case], labels=labels,
+            record_specs=specs,
+            slot_mutate=lambda slot, rows, records: slot.update(
+                universeRowsSha256="3" * 64))
+        result = _grade_release_package(wrong_slot_universe)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "capture_manifest_universe_rows_sha256_mismatch",
+            result["releaseEligibility"]["slots"][case["originSlot"]][
+                "reasons"])
+        wrong_records = self._package(
+            "wrong-records", cases=[case], labels=labels,
+            record_specs=specs,
+            slot_mutate=lambda slot, rows, records: slot["records"].update(
+                recordsSha256="4" * 64))
+        result = _grade_release_package(wrong_records)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "capture_manifest_records_sha256_mismatch",
+            result["releaseEligibility"]["slots"][case["originSlot"]][
+                "reasons"])
+        # Missing capture manifest and missing universe evidence.
+        no_manifest = self._package(
+            "no-manifest", cases=[case], labels=labels, record_specs=specs,
+            include_capture_manifest=False)
+        result = _grade_release_package(
+            no_manifest, capture_manifest_path=None)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn("capture_manifest_missing",
+                      result["releaseEligibility"]["globalReasons"])
+        result = _grade_release_package(base, universe_path=None)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn("universe_evidence_missing",
+                      result["releaseEligibility"]["globalReasons"])
+
+    def test_omitted_slot_and_roster_conflict_zero_release_pairs(self):
+        case = _case("930301")
+        labels = [{"player": "930301", "box": NORMAL_BOX, "minutes": 24.0}]
+        specs = self._specs([case])
+        omitted = self._package(
+            "omitted", cases=[case], labels=labels, record_specs=specs,
+            capture_mutate=lambda manifest, ctx: manifest.update(slots=[]))
+        result = _grade_release_package(omitted)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "capture_manifest_slot_missing",
+            result["releaseEligibility"]["slots"][case["originSlot"]][
+                "reasons"])
+        bad_roster = self._package(
+            "bad-roster", cases=[case], labels=labels, record_specs=specs,
+            slot_mutate=lambda slot, rows, records: slot.update(
+                caseKeys=slot["caseKeys"] + ["extra-case"],
+                eligibleCaseCount=slot["eligibleCaseCount"] + 1))
+        result = _grade_release_package(bad_roster)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        reasons = result["releaseEligibility"]["slots"][
+            case["originSlot"]]["reasons"]
+        self.assertIn("capture_manifest_case_keys_mismatch", reasons)
+        self.assertIn(
+            "capture_manifest_eligible_case_count_mismatch", reasons)
+
+    def test_publication_freeze_window_and_commit_boundaries(self):
+        case = _case("930401")
+        labels = [{"player": "930401", "box": NORMAL_BOX, "minutes": 24.0}]
+        specs = self._specs(
+            [case], issue="2026-12-30T20:01:12Z",
+            commit="2026-12-30T20:01:13Z")
+        # Issue and commit both predate the protocol freeze (issue is still
+        # inside the origin window, so the diagnostic pair remains).
+        late_freeze_path, late_freeze, late_freeze_sha = \
+            _frozen_protocol_file(
+                self.root / "late-freeze", now="2026-12-30T20:02:00Z")
+        before_freeze = self._package(
+            "before-freeze", cases=[case], labels=labels,
+            record_specs=specs, protocol=late_freeze,
+            protocol_path=late_freeze_path, protocol_sha=late_freeze_sha)
+        result = _grade_release_package(before_freeze)
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        reasons = result["releaseEligibility"]["denied"][case["originSlot"]][0]
+        self.assertIn("publication_before_protocol_freeze", reasons)
+        # Issue inside the window but the distinct commit time crosses it.
+        commit_late = self._package(
+            "commit-late", cases=[case], labels=labels,
+            record_specs=self._specs(
+                [case], commit="2026-12-30T20:45:00Z"))
+        result = _grade_release_package(commit_late)
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "publication_commit_outside_origin_window",
+            result["releaseEligibility"]["denied"][case["originSlot"]][0])
+        # Commit exactly at the origin-known tipoff is not pre-tip.
+        commit_tipoff = self._package(
+            "commit-tipoff", cases=[case], labels=labels,
+            record_specs=self._specs(
+                [case], commit="2026-12-31T20:00:00Z"))
+        result = _grade_release_package(commit_tipoff)
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "publication_commit_at_or_after_origin_known_tipoff",
+            result["releaseEligibility"]["denied"][case["originSlot"]][0])
+        # Issue after the +/-30 min cutoff (also structurally excluded).
+        issue_late = self._package(
+            "issue-late", cases=[case], labels=labels,
+            record_specs=self._specs(
+                [case], issue="2026-12-30T20:45:00Z",
+                commit="2026-12-30T20:45:01Z"))
+        result = _grade_release_package(issue_late)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertEqual(result["matched"]["explicitPairs"], 0)
+        per_arm = result["coverage"]["primaryEligible"]["perArm"][
+            "released_baseline"]
+        self.assertEqual(per_arm["categories"]["excluded"], 1)
+
+    def test_detected_leakage_and_illegal_fit_cutoffs(self):
+        case = _case("930501")
+        labels = [{"player": "930501", "box": NORMAL_BOX, "minutes": 24.0}]
+        leak_specs = self._specs(
+            [case], evidenceIds=[f"ev:final:{GAME}:930501"])
+        leaked = self._package(
+            "leaked", cases=[case], labels=labels, record_specs=leak_specs)
+        result = _grade_release_package(leaked)
+        self.assertTrue(result["leakage"]["findings"])
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            f"label_leakage_findings:{len(result['leakage']['findings'])}",
+            result["releaseEligibility"]["globalReasons"])
+        self.assertEqual(
+            result["gates"]["checks"]["leakageClean"]["status"], "fail")
+        # v1's declared fit-before-first-origin rule rejects a later rolling
+        # cutoff even though it is before that record's own origin.
+        later = _case("930502", tipoff="2027-01-01T20:00:00Z",
+                      origin="2026-12-31T20:00:00Z",
+                      target="2027-01-01")
+        later_labels = [{
+            "player": "930502", "box": NORMAL_BOX, "minutes": 24.0,
+            "tipoff": "2027-01-01T20:00:00Z",
+            "target": "2027-01-01"}]
+        later_specs = self._specs(
+            [later], fitCutoff="2026-12-31T00:00:00Z")
+        later_package = self._package(
+            "later-cutoff", cases=[later], labels=later_labels,
+            record_specs=later_specs)
+        result = _grade_release_package(later_package)
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "fit_cutoff_not_before_first_origin",
+            result["releaseEligibility"]["denied"][later["originSlot"]][0])
+        # A successor protocol's declared fixed cutoff is enforced.
+        fixed_path, fixed_protocol, fixed_sha = _frozen_protocol_file(
+            self.root / "fixed-protocol",
+            mutate=lambda protocol: protocol.update(fitCutoffPolicy={
+                "mode": "fixed",
+                "cutoffUtc": "2026-12-30T00:00:00Z"}))
+        fixed_specs = self._specs(
+            [case], fitCutoff="2026-12-30T01:00:00Z")
+        fixed_package = self._package(
+            "fixed", cases=[case], labels=labels, record_specs=fixed_specs,
+            protocol=fixed_protocol, protocol_path=fixed_path,
+            protocol_sha=fixed_sha)
+        result = _grade_release_package(fixed_package)
+        self.assertEqual(result["matched"]["explicitPairs"], 1)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 0)
+        self.assertIn(
+            "fit_cutoff_after_declared_fixed_cutoff",
+            result["releaseEligibility"]["denied"][case["originSlot"]][0])
+        # The same later-origin record is eligible under a declared rolling
+        # rule with a pinned floor.
+        rolling_path, rolling_protocol, rolling_sha = _frozen_protocol_file(
+            self.root / "rolling-protocol",
+            mutate=lambda protocol: protocol.update(fitCutoffPolicy={
+                "mode": "rolling",
+                "floorUtc": "2026-12-30T00:00:00Z"}))
+        rolling_package = self._package(
+            "rolling", cases=[later], labels=later_labels,
+            record_specs=later_specs, protocol=rolling_protocol,
+            protocol_path=rolling_path, protocol_sha=rolling_sha)
+        result = _grade_release_package(rolling_package)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 1)
+
+    def test_valid_slot_survives_other_slot_issue_and_correct_package_restores(self):
+        case_a = _case("930601")
+        case_b = _case("930602", tipoff="2026-12-31T21:00:00Z",
+                       origin="2026-12-30T21:00:00Z")
+        cases = [case_a, case_b]
+        labels = [
+            {"player": "930601", "box": NORMAL_BOX, "minutes": 24.0},
+            {"player": "930602", "box": NORMAL_BOX, "minutes": 24.0,
+             "tipoff": "2026-12-31T21:00:00Z"},
+        ]
+        specs = self._specs(cases)
+
+        def break_slot_b(manifest, ctx):
+            for slot in manifest["slots"]:
+                if slot["originSlot"] == case_b["originSlot"]:
+                    slot["universeRowsSha256"] = "9" * 64
+
+        broken = self._package(
+            "two-slots-broken", cases=cases, labels=labels,
+            record_specs=specs, capture_mutate=break_slot_b)
+        result = _grade_release_package(broken)
+        self.assertEqual(result["matched"]["explicitPairs"], 2)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 1)
+        self.assertTrue(result["releaseEligibility"]["slots"][
+            case_a["originSlot"]]["eligible"])
+        self.assertFalse(result["releaseEligibility"]["slots"][
+            case_b["originSlot"]]["eligible"])
+        # Replacing the mismatched package with the correct one restores the
+        # expected count (both slots eligible).
+        correct = self._package(
+            "two-slots-correct", cases=cases, labels=labels,
+            record_specs=specs)
+        result = _grade_release_package(correct)
+        self.assertEqual(result["matched"]["explicitPairs"], 2)
+        self.assertEqual(result["matched"]["releaseEligiblePairs"], 2)
+
+    def test_grade_command_reports_release_provenance(self):
+        case = _case("930701")
+        labels = [{"player": "930701", "box": NORMAL_BOX, "minutes": 24.0}]
+        package = self._package(
+            "command-valid", cases=[case], labels=labels,
+            record_specs=self._specs([case]))
+        cohorts = self.root / "cohorts.json"
+        cohorts.write_text("{}\n", encoding="utf-8")
+
+        def run(out_name):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = g.main([
+                    "grade", "--store", str(package["store"]),
+                    "--universe", str(package["universe"]),
+                    "--capture-manifest", str(package["captureManifest"]),
+                    "--labels-dir", str(package["labels"]),
+                    "--protocol", str(package["protocolPath"]),
+                    "--cohorts", str(cohorts),
+                    "--out-root", str(self.root / out_name),
+                    "--no-followup", "--no-episodes"])
+            self.assertEqual(code, 0)
+            return json.loads(out.getvalue())
+
+        valid = run("grades-valid")
+        self.assertEqual(valid["releaseEligiblePairs"], 1)
+        self.assertEqual(valid["releaseConclusion"],
+                         "pending_headline_minimum")
+        manifest = json.loads(package["captureManifest"].read_text())
+        manifest["storeManifestSha256"] = "f" * 64
+        manifest["universe"]["sha256"] = "e" * 64
+        package["captureManifest"].write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+        invalid = run("grades-invalid")
+        self.assertEqual(invalid["releaseEligiblePairs"], 0)
+        score_files = list((self.root / "grades-invalid" / "grades").glob(
+            "grade-*/scorecard.json"))
+        self.assertEqual(len(score_files), 1)
+        scorecard = json.loads(score_files[0].read_text())
+        self.assertFalse(scorecard["inputs"]["protocolCheck"]["consistent"])
+        self.assertEqual(scorecard["matched"]["explicitPairs"], 1)
 
 
 # ===========================================================================

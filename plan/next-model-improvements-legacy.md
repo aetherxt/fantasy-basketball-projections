@@ -98,6 +98,26 @@ schedule; the first pair is captured and the pre-final grade is pending. Any
 further prospective protocol needs fresh eligible origins, frozen fits and
 reviewer selection. [Open items](tasks.md#open-items-and-continuation)
 
+## Prospective-2027 audit fixes (Part I.5 Fixes 2 and 3)
+
+Completed 2026-12-31 from baseline commit `d3a568c` as the second half of the
+capture/grading audit-fix batch. Fix 2 added a release-eligibility path to the
+pre-tip grader that verifies frozen protocol identity/hashes, store and
+capture-manifest links, slot universe/case-roster hashes and publication
+evidence, actual issue/commit timing against the freeze, H24 window, origin
+tipoff and resolved final tipoff, the v1 or declared successor fit-cutoff
+policy, and label-leakage findings before forming release pairs. Diagnostic
+cohorts, coverage, matched denominators and episode/strata reports remain
+available with explicit per-package/per-slot denial reasons; a valid frozen
+pair remains release-eligible while wrong or missing evidence zeroes only the
+affected release count. Fix 3 made resume verify the requested slot's
+records, universe and capture-manifest entry, recover an interrupted second
+slot's missing metadata from valid staging or stored records while preserving
+the first slot, original publication evidence and forecast record bytes, and
+report explicit incomplete/conflicting states when evidence is insufficient.
+Repeat resume is read-only, check-only writes nothing, and recovered and
+unrecoverable packages were exercised through the grader. [Report](../implementation/part-1-fix-2-3-release-provenance-and-resume-recovery-20261231-180925.md) · [Active tasks](tasks.md#p5-prospective-capture-and-grading-audit-fixes)
+
 ## Evaluation protocol
 
 1. **Freeze the comparison.** Record the source/DB hashes, league, season, exact Sleeper scoring weights and bonuses, baseline and candidate versions, forecast horizons, scoring and outcome rules, fit cutoffs, case IDs, random seeds, thresholds and gates. Use `quarter-role-closing-6` through its ordinary production-equivalent path as the baseline. Start with the direct fantasy-score head, forest-weighted box model and composed model. Fit and test an ensemble after individual runs produce comparable distributions. Compare score-only forecasts and coherent box-draw models on league fantasy points. Use alternative weights and per-stat calibration only on arms with rescoreable box draws.

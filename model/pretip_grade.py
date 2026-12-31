@@ -1155,10 +1155,21 @@ def load_capture_inputs(store_dir=None, *, universe_path=None,
         store_dir)
     records = list(store["records"])
     manifest = store["manifest"]
+    append_log: list[dict] = []
+    store_dir_value = store.get("storeDir")
+    if store_dir_value:
+        append_log_path = Path(store_dir_value) / "append-log.jsonl"
+        if append_log_path.exists():
+            try:
+                append_log = _read_jsonl(append_log_path)
+            except (OSError, json.JSONDecodeError):
+                append_log = []
     warnings: list[str] = []
     universe_info = {"source": None, "sha256": None, "rowCount": 0}
+    universe_rows: list[dict] = []
     universe_cases: list[dict] = []
     if universe_override is not None:
+        universe_rows = [dict(row) for row in universe_override]
         for row in universe_override:
             universe_cases.append(
                 pc.build_case(**{k: row[k] for k in (
@@ -1170,6 +1181,7 @@ def load_capture_inputs(store_dir=None, *, universe_path=None,
             universe_override), "rowCount": len(universe_cases)}
     elif universe_path is not None and Path(universe_path).exists():
         raw = _read_jsonl(universe_path)
+        universe_rows = raw
         for row in raw:
             universe_cases.append(_universe_row_to_case(row))
         universe_info = {
@@ -1223,11 +1235,13 @@ def load_capture_inputs(store_dir=None, *, universe_path=None,
         "store": store,
         "records": records,
         "manifest": manifest,
+        "appendLog": append_log,
         "manifestSha256": store["manifestSha256"],
         "recordsSha256": store["recordsSha256"],
         "cases": cases,
         "casesByKey": cases_by_key,
         "universe": {**universe_info,
+                     "rows": universe_rows,
                      "cases": universe_cases,
                      "notInUniverse": not_in_universe,
                      "caseCount": len(cases)},
@@ -1293,7 +1307,30 @@ def check_protocol_consistency(protocol, capture_inputs, *,
     header = (protocol or {}).get("protocol") or {}
     status = header.get("status")
     store_protocol = (capture_inputs.get("manifest") or {}).get("protocol") or {}
+    expected_sha = protocol_sha256
+    if expected_sha is None and protocol_path is not None and \
+            Path(protocol_path).exists():
+        expected_sha = sha256_file(protocol_path)
+    if expected_sha is None and status == "frozen":
+        # A frozen protocol loaded as a document is written as canonical file
+        # bytes; derive its content identity when the caller did not pass the
+        # on-disk hash so a helper call cannot silently skip the check.
+        try:
+            expected_sha = hashlib.sha256(
+                pp.protocol_file_bytes(protocol)).hexdigest()
+        except Exception:  # noqa: BLE001 - malformed document
+            expected_sha = None
     if status == "frozen":
+        if not header.get("id") or not header.get("version") or \
+                not header.get("frozenAtUtc"):
+            issues.append(
+                "frozen protocol header is missing id/version/frozenAtUtc")
+        if not isinstance(protocol.get("rulesSha256"), str) or \
+                not protocol["rulesSha256"]:
+            issues.append("frozen protocol rulesSha256 is missing")
+        if not expected_sha:
+            issues.append(
+                "frozen protocol file sha256 is unavailable for comparison")
         if store_protocol.get("id") != header.get("id"):
             issues.append("store manifest protocol id mismatch")
         if store_protocol.get("version") != header.get("version"):
@@ -1302,41 +1339,64 @@ def check_protocol_consistency(protocol, capture_inputs, *,
             issues.append("store manifest protocol status is not frozen")
         if store_protocol.get("frozenAtUtc") != header.get("frozenAtUtc"):
             issues.append("store manifest protocol frozenAtUtc mismatch")
-        expected_sha = protocol_sha256
-        if expected_sha is None and protocol_path is not None and \
-                Path(protocol_path).exists():
-            expected_sha = sha256_file(protocol_path)
+        if store_protocol.get("rulesSha256") != protocol.get("rulesSha256"):
+            issues.append("store manifest protocol rulesSha256 mismatch")
         declared_sha = store_protocol.get("sha256")
-        if expected_sha and declared_sha and declared_sha != expected_sha:
+        if not declared_sha:
+            issues.append(
+                "store manifest protocol sha256 is missing")
+        elif expected_sha and declared_sha != expected_sha:
             issues.append(
                 "store manifest protocol sha256 does not match the frozen "
                 "protocol file")
         capture = capture_inputs.get("captureManifest") or {}
+        if not capture:
+            issues.append("capture manifest is missing")
         declared_capture = capture.get("protocol") or {}
+        if capture:
+            for field, label in (
+                    ("id", "id"), ("version", "version"),
+                    ("status", "status"), ("frozenAtUtc", "frozenAtUtc")):
+                if declared_capture.get(field) != header.get(field):
+                    issues.append(
+                        f"capture manifest protocol {label} mismatch")
+            if declared_capture.get("rulesSha256") != \
+                    protocol.get("rulesSha256"):
+                issues.append(
+                    "capture manifest protocol rulesSha256 mismatch")
         capture_sha = declared_capture.get("sha256")
-        if expected_sha and capture_sha and capture_sha != expected_sha:
+        if capture and not capture_sha:
+            issues.append("capture manifest protocol sha256 is missing")
+        elif expected_sha and capture_sha and capture_sha != expected_sha:
             issues.append(
                 "capture manifest protocol sha256 does not match the frozen "
                 "protocol file")
         if capture and declared_capture.get("status") != "frozen":
             issues.append("capture manifest protocol status is not frozen")
+        if capture and capture.get("protocolSha256") and expected_sha and \
+                capture.get("protocolSha256") != expected_sha:
+            issues.append(
+                "capture manifest protocolSha256 does not match the frozen "
+                "protocol file")
         scoring = (capture_inputs.get("manifest") or {}).get("scoring") or {}
         if scoring.get("scoringRevision") != pc.SCORING_REVISION:
             issues.append("store manifest scoring revision mismatch")
         if scoring.get("league") != pc.PRIMARY_LEAGUE:
             issues.append("store manifest league mismatch")
-        record_protocol = {
-            "manifestSha256": (
-                capture_inputs.get("manifestSha256")),
-        }
         manifest_sha = (capture_inputs.get("manifestSha256"))
         capture_store_sha = (capture_inputs.get("captureManifest") or {}).get(
             "storeManifestSha256")
-        if capture_store_sha and manifest_sha and capture_store_sha != manifest_sha:
+        if not capture_store_sha:
+            issues.append(
+                "capture manifest storeManifestSha256 is missing")
+        elif manifest_sha and capture_store_sha != manifest_sha:
             issues.append(
                 "capture manifest storeManifestSha256 does not match the "
                 "store manifest")
-        record_protocol.clear()
+        if capture and capture.get("scoringRevision") != pc.SCORING_REVISION:
+            issues.append(
+                "capture manifest scoringRevision does not match the frozen "
+                "scoring revision")
     else:
         if capture_inputs.get("captureManifest") and \
                 (capture_inputs.get("captureManifest") or {}).get(
@@ -1344,12 +1404,17 @@ def check_protocol_consistency(protocol, capture_inputs, *,
             issues.append(
                 "capture manifest claims a frozen protocol but grading used "
                 "a draft protocol")
+        if store_protocol.get("status") == "frozen":
+            issues.append(
+                "store manifest claims a frozen protocol but grading used a "
+                "draft protocol")
     return {
         "protocolStatus": status,
         "protocolId": header.get("id"),
         "protocolVersion": header.get("version"),
-        "protocolSha256": protocol_sha256,
+        "protocolSha256": expected_sha,
         "protocolRulesSha256": (protocol or {}).get("rulesSha256"),
+        "expectedProtocolSha256": expected_sha,
         "storeProtocol": {
             "id": store_protocol.get("id"),
             "version": store_protocol.get("version"),
@@ -1360,6 +1425,664 @@ def check_protocol_consistency(protocol, capture_inputs, *,
         "issues": issues,
         "consistent": not issues,
     }
+
+
+# ===========================================================================
+# Release provenance, timing and fit-cutoff eligibility
+# ===========================================================================
+
+
+_COMMIT_EVIDENCE_KEYS = (
+    "actualCommitUtc", "commitUtc", "committedAtUtc",
+    "publicationCommitUtc", "actualCommitTimeUtc", "commitTimeUtc",
+    "actualWriteUtc", "writeUtc", "writeCompletedAtUtc",
+)
+
+
+def _commit_time_from_containers(*containers) -> tuple[str | None, str | None]:
+    """Return (canonical commit UTC, evidence path) from evidence containers."""
+    for name, container in containers:
+        if not isinstance(container, dict):
+            continue
+        for key in _COMMIT_EVIDENCE_KEYS:
+            value = container.get(key)
+            if value:
+                try:
+                    return pc.iso_utc(value), f"{name}.{key}"
+                except Exception:  # noqa: BLE001 - invalid evidence is reported
+                    return None, f"{name}.{key}:invalid"
+    return None, None
+
+
+def _record_commit_evidence(record, slot_entry=None):
+    """Extract the distinct publication commit time for one forecast record.
+
+    Fix 1 records the real commit time separately from ``actualIssueUtc``.
+    For compatibility with older or staged evidence, the capture-manifest
+    slot's explicit commit/published time is accepted as a fallback; it is
+    never inferred from the issue time itself.
+    """
+    provenance = record.get("provenance") or {}
+    consumed = provenance.get("consumedEvidence")
+    publication = consumed.get("publication") if isinstance(
+        consumed, dict) else None
+    iso, source = _commit_time_from_containers(
+        ("record", record),
+        ("record.publication", record.get("publication")),
+        ("record.timing", record.get("timing")),
+        ("record.publicationEvidence", record.get("publicationEvidence")),
+        ("record.provenance.publication", provenance.get("publication")),
+        ("record.provenance.timing", provenance.get("timing")),
+        ("record.provenance.consumedEvidence.publication", publication),
+    )
+    if iso is not None or source is not None:
+        return iso, source
+    if slot_entry:
+        manifest_publication = slot_entry.get("publication")
+        iso, source = _commit_time_from_containers(
+            ("captureManifest.slot", slot_entry),
+            ("captureManifest.slot.publication", manifest_publication),
+        )
+        if iso is not None or source is not None:
+            return iso, source
+        for key in ("publishedAtUtc", "committedAtUtc"):
+            value = slot_entry.get(key)
+            if value:
+                try:
+                    return pc.iso_utc(value), f"captureManifest.slot.{key}"
+                except Exception:  # noqa: BLE001
+                    return None, f"captureManifest.slot.{key}:invalid"
+        if isinstance(manifest_publication, dict) and \
+                manifest_publication.get("wallClockUtc"):
+            try:
+                return (pc.iso_utc(manifest_publication["wallClockUtc"]),
+                        "captureManifest.slot.publication.wallClockUtc")
+            except Exception:  # noqa: BLE001
+                return None, "captureManifest.slot.publication.wallClockUtc:invalid"
+    return None, None
+
+
+def _fit_cutoff_policy(protocol) -> dict:
+    """Normalise the protocol's declared fit-cutoff policy.
+
+    The v1 protocol declares the rule in prose (``arms.definitions.*.fitArtifactNote``
+    and the store ``cutoffPolicy``): the effective fit cutoff must be strictly
+    before the first eligible origin.  A successor protocol may declare a
+    structured fixed cutoff or rolling rule under ``fitCutoffPolicy`` (top
+    level, ``eligibility``, ``h24`` or ``gates``).  Supported structured forms::
+
+        {"mode": "fixed", "cutoffUtc": "2026-12-30T00:00:00Z"}
+        {"mode": "rolling", "floorUtc": "2026-12-30T00:00:00Z"}
+
+    A fixed policy requires each record's ``fitCutoffUtc <= cutoffUtc``.  A
+    rolling policy requires each record's cutoff to be strictly before its
+    own scheduled origin (and not before a declared floor).  Unknown
+    structured modes fall back to the strict v1 rule.
+    """
+    containers = []
+    for container in (
+            protocol, protocol.get("eligibility"), protocol.get("h24"),
+            protocol.get("gates"), protocol.get("cutoffPolicy")):
+        if isinstance(container, dict):
+            containers.append(container)
+    candidate = None
+    for container in containers:
+        for key in ("fitCutoffPolicy", "fitCutoffRule", "fitPolicy"):
+            value = container.get(key)
+            if isinstance(value, dict):
+                candidate = value
+                break
+            if isinstance(value, str) and value.strip():
+                candidate = {"rule": value}
+                break
+        if candidate is not None:
+            break
+    if candidate is None:
+        cutoff_policy = protocol.get("cutoffPolicy")
+        if isinstance(cutoff_policy, dict) and isinstance(
+                cutoff_policy.get("fitCutoff"), dict):
+            candidate = cutoff_policy["fitCutoff"]
+    if candidate is None:
+        for container in containers:
+            for key in ("fitCutoffUtc", "fixedFitCutoffUtc",
+                        "baselineFitCutoffUtc", "fitCutoff"):
+                value = container.get(key)
+                if isinstance(value, dict):
+                    candidate = value
+                    break
+                if isinstance(value, str) and len(value) >= 10 and \
+                        value[4] == "-" and value[7] == "-":
+                    candidate = {"mode": "fixed", "cutoffUtc": value}
+                    break
+            if candidate is not None:
+                break
+    first_origin = (protocol.get("firstEligibleSlotUtc")
+                    or (protocol.get("eligibility") or {}).get(
+                        "firstEligibleSlotUtc")
+                    or pp.FIRST_ELIGIBLE_SLOT_UTC)
+    default_first = pc.iso_utc(first_origin)
+    if candidate is None:
+        # v1 declarations are prose under arms.definitions[*].fitArtifactNote
+        # and store cutoffPolicy; enforce the stated strict-before-first-origin
+        # rule directly rather than treating it as unconstrained prose.
+        return {
+            "mode": "strict_before_first_origin",
+            "firstOriginUtc": default_first,
+            "source": "protocol.firstEligibleSlotUtc (v1 fit-before-first-origin rule)",
+            "description": "effective fit cutoff strictly before the first "
+                           "eligible origin",
+        }
+    mode_text = " ".join(str(candidate.get(key) or "") for key in (
+        "mode", "type", "rule", "description")).lower()
+    if "rolling" in mode_text:
+        out = {
+            "mode": "rolling",
+            "source": "protocol fit-cutoff policy",
+            "description": (candidate.get("rule")
+                            or candidate.get("description")),
+        }
+        floor = (candidate.get("floorUtc")
+                 or candidate.get("minimumCutoffUtc")
+                 or candidate.get("notBeforeUtc"))
+        if floor:
+            try:
+                out["floorUtc"] = pc.iso_utc(floor)
+            except Exception:  # noqa: BLE001
+                out["floorUtc"] = str(floor)
+        return out
+    cutoff = None
+    for key in ("cutoffUtc", "fixedCutoffUtc", "effectiveFitCutoffUtc",
+                "maxFitCutoffUtc", "fitCutoffUtc", "cutoffDate", "date"):
+        value = candidate.get(key)
+        if value:
+            cutoff = value
+            break
+    if "fixed" in mode_text or cutoff is not None:
+        if isinstance(cutoff, str) and len(cutoff) == 10 and \
+                cutoff[4] == "-" and cutoff[7] == "-":
+            cutoff = cutoff + "T00:00:00Z"
+        try:
+            cutoff_iso = pc.iso_utc(cutoff) if cutoff else None
+        except Exception:  # noqa: BLE001
+            cutoff_iso = None
+        return {
+            "mode": "fixed",
+            "cutoffUtc": cutoff_iso,
+            "source": "protocol fit-cutoff policy",
+            "description": (candidate.get("rule")
+                            or candidate.get("description")),
+            "invalid": cutoff_iso is None,
+        }
+    if "each origin" in mode_text or "per-origin" in mode_text or \
+            "per_origin" in mode_text or "rolling" in mode_text:
+        return {
+            "mode": "rolling",
+            "source": "protocol fit-cutoff policy",
+            "description": (candidate.get("rule")
+                            or candidate.get("description")),
+        }
+    # Conservative fallback: enforce the v1 strict-before-first-origin rule.
+    return {
+        "mode": "strict_before_first_origin",
+        "firstOriginUtc": default_first,
+        "source": "protocol fit-cutoff policy fallback",
+        "description": (candidate.get("rule")
+                        or candidate.get("description")),
+    }
+
+
+def _fit_cutoff_release_reasons(record, case, policy) -> list[str]:
+    reasons: list[str] = []
+    raw = record.get("fitCutoffUtc")
+    origin = _utc(case["scheduledOriginUtc"])
+    if raw is None:
+        return ["fit_cutoff_missing"]
+    try:
+        cutoff = _utc(raw)
+    except Exception:  # noqa: BLE001
+        return ["fit_cutoff_invalid"]
+    if cutoff >= origin:
+        reasons.append("fit_cutoff_not_before_record_origin")
+    try:
+        issue = _utc(record["actualIssueUtc"])
+    except Exception:  # noqa: BLE001
+        issue = None
+    if issue is not None and cutoff > issue:
+        reasons.append("fit_cutoff_after_actual_issue")
+    mode = policy.get("mode")
+    if mode == "strict_before_first_origin":
+        first = policy.get("firstOriginUtc") or pp.FIRST_ELIGIBLE_SLOT_UTC
+        try:
+            if cutoff >= _utc(first):
+                reasons.append("fit_cutoff_not_before_first_origin")
+        except Exception:  # noqa: BLE001
+            reasons.append("fit_cutoff_first_origin_invalid")
+    elif mode == "fixed":
+        if policy.get("invalid") or not policy.get("cutoffUtc"):
+            reasons.append("fit_cutoff_policy_invalid")
+        else:
+            try:
+                if cutoff > _utc(policy["cutoffUtc"]):
+                    reasons.append(
+                        "fit_cutoff_after_declared_fixed_cutoff")
+            except Exception:  # noqa: BLE001
+                reasons.append("fit_cutoff_policy_invalid")
+    elif mode == "rolling":
+        floor = policy.get("floorUtc")
+        if floor:
+            try:
+                if cutoff < _utc(floor):
+                    reasons.append("fit_cutoff_before_declared_floor")
+            except Exception:  # noqa: BLE001
+                reasons.append("fit_cutoff_policy_invalid")
+    else:
+        reasons.append("fit_cutoff_policy_unknown")
+    return list(dict.fromkeys(reasons))
+
+
+def _release_timing_reasons(*, record, case, label, protocol,
+                            slot_entry=None) -> list[str]:
+    """Timing checks for release eligibility (diagnostic selection unchanged)."""
+    reasons: list[str] = []
+    header = (protocol or {}).get("protocol") or {}
+    freeze_raw = header.get("frozenAtUtc")
+    freeze = None
+    if freeze_raw:
+        try:
+            freeze = _utc(freeze_raw)
+        except Exception:  # noqa: BLE001
+            reasons.append("protocol_freeze_time_invalid")
+    if freeze is None:
+        reasons.append("protocol_freeze_time_missing")
+    try:
+        issue = _utc(record["actualIssueUtc"])
+    except Exception:  # noqa: BLE001
+        issue = None
+        reasons.append("publication_issue_missing")
+    origin = _utc(case["scheduledOriginUtc"])
+    origin_tipoff = _origin_known_tipoff(record, case)
+    final_tipoff = None
+    if label is not None and label.get("outcomeState") in (
+            "verified_played", "verified_dnp") and \
+            label.get("verifiedTipoffUtc"):
+        try:
+            final_tipoff = _utc(label["verifiedTipoffUtc"])
+        except Exception:  # noqa: BLE001
+            final_tipoff = None
+    tolerance = float((protocol.get("h24") or {}).get(
+        "publicationToleranceMinutes", pp.PUBLICATION_TOLERANCE_MINUTES))
+    if issue is not None:
+        if freeze is not None and issue <= freeze:
+            reasons.append("publication_before_protocol_freeze")
+        if issue >= origin_tipoff:
+            reasons.append("publication_at_or_after_origin_known_tipoff")
+        if final_tipoff is not None and issue >= final_tipoff:
+            reasons.append("publication_at_or_after_final_tipoff")
+        if abs((issue - origin).total_seconds()) / 60.0 > tolerance + 1e-9:
+            reasons.append("publication_outside_origin_window")
+    commit_iso, commit_source = _record_commit_evidence(record, slot_entry)
+    commit = None
+    if commit_iso is None:
+        reasons.append("publication_commit_missing")
+        if commit_source and commit_source.endswith(":invalid"):
+            reasons.append("publication_commit_invalid")
+    else:
+        try:
+            commit = _utc(commit_iso)
+        except Exception:  # noqa: BLE001
+            reasons.append("publication_commit_invalid")
+        else:
+            if freeze is not None and commit <= freeze:
+                reasons.append("publication_commit_before_protocol_freeze")
+            if commit >= origin_tipoff:
+                reasons.append(
+                    "publication_commit_at_or_after_origin_known_tipoff")
+            if final_tipoff is not None and commit >= final_tipoff:
+                reasons.append(
+                    "publication_commit_at_or_after_final_tipoff")
+            if abs((commit - origin).total_seconds()) / 60.0 > \
+                    tolerance + 1e-9:
+                reasons.append("publication_commit_outside_origin_window")
+            if issue is not None and commit < issue:
+                reasons.append("publication_commit_before_issue")
+    if record.get("lateIssuance") is True:
+        reasons.append("late_issuance_flag")
+    # A claimed publication flag may not contradict the computed actual
+    # issue/commit timing.  Absent flags are tolerated; conflicting true
+    # claims are not.
+    provenance = record.get("provenance") or {}
+    consumed = provenance.get("consumedEvidence")
+    publication = consumed.get("publication") if isinstance(
+        consumed, dict) else None
+    if isinstance(publication, dict) and issue is not None:
+        claimed_window = publication.get("withinPublicationWindow")
+        computed_window = abs(
+            (issue - origin).total_seconds()) / 60.0 <= tolerance + 1e-9
+        if isinstance(claimed_window, bool) and claimed_window != computed_window:
+            reasons.append("publication_window_evidence_conflict")
+        claimed_before = publication.get("beforeVerifiedTipoff")
+        computed_before = issue < origin_tipoff
+        if isinstance(claimed_before, bool) and claimed_before != computed_before:
+            reasons.append("publication_tipoff_evidence_conflict")
+        claimed_late = publication.get("lateIssuance")
+        computed_late = issue >= origin_tipoff
+        if isinstance(claimed_late, bool) and claimed_late != computed_late:
+            reasons.append("publication_late_evidence_conflict")
+    return list(dict.fromkeys(reasons))
+
+
+def _canonical_slot_universe_sha(rows: list[dict]) -> str:
+    ordered = sorted(rows, key=lambda item: (item.get("gameId"),
+                                              item.get("playerId")))
+    return hashlib.sha256("".join(
+        pc.canonical_json(row) + "\n" for row in ordered).encode("utf-8")
+    ).hexdigest()
+
+
+def _case_keys_sha(case_keys: list[str]) -> str:
+    return hashlib.sha256("\n".join(sorted(case_keys)).encode("utf-8")
+                          ).hexdigest()
+
+
+_CASE_METADATA_FIELDS = (
+    "season", "gameId", "playerId", "league", "scoringRevision", "slotName",
+    "originSlot", "scheduledOriginUtc", "scheduledTipoffUtc", "targetDate",
+)
+
+
+def _case_metadata_matches(left: dict, right: dict) -> list[str]:
+    differences = []
+    for field in _CASE_METADATA_FIELDS:
+        if left.get(field) != right.get(field):
+            differences.append(field)
+    return differences
+
+
+def _slot_release_checks(slot: str, protocol, capture_inputs,
+                         policy: dict) -> dict:
+    """Verify one published slot's universe, roster, record and manifest evidence."""
+    reasons: list[str] = []
+    capture_manifest = capture_inputs.get("captureManifest") or {}
+    universe = capture_inputs.get("universe") or {}
+    rows = [row for row in (universe.get("rows") or [])
+            if row.get("originSlot") == slot]
+    records = [record for record in capture_inputs.get("records") or []
+               if (record.get("case") or {}).get("originSlot") == slot]
+    cases = [case for case in capture_inputs.get("cases") or []
+             if case.get("originSlot") == slot]
+    entries = [entry for entry in (capture_manifest.get("slots") or [])
+               if entry.get("originSlot") == slot]
+    if len(entries) > 1:
+        reasons.append("capture_manifest_slot_duplicate")
+    entry = entries[0] if len(entries) == 1 else None
+    if entry is None:
+        reasons.append("capture_manifest_slot_missing")
+    if not rows:
+        reasons.append("universe_slot_rows_missing")
+    if not cases:
+        reasons.append("case_roster_missing")
+    rows_by_key = {}
+    for row in rows:
+        key = row.get("caseKey")
+        if not key:
+            reasons.append("universe_row_missing_case_key")
+            continue
+        rows_by_key[key] = _normalise_case(_universe_row_to_case(row))
+    row_keys = sorted(rows_by_key)
+    if sorted(case.get("caseKey") for case in cases) != row_keys:
+        reasons.append("loaded_case_roster_mismatch")
+    record_cases = {}
+    for record in records:
+        case = _normalise_case(record["case"])
+        record_cases.setdefault(case["caseKey"], case)
+        row_case = rows_by_key.get(case["caseKey"])
+        if row_case is None:
+            reasons.append("record_case_absent_from_slot_universe")
+        else:
+            differences = _case_metadata_matches(row_case, case)
+            if differences:
+                reasons.append(
+                    "record_case_metadata_mismatch:" + ",".join(differences))
+    if sorted(record_cases) != row_keys:
+        reasons.append("record_case_roster_mismatch")
+    manifest_arms = sorted(
+        capture_manifest.get("arms")
+        or ((protocol.get("arms") or {}).get("primary") or []))
+    record_keys = set()
+    for record in records:
+        arm = str(record.get("arm"))
+        key = (record["case"] or {}).get("caseKey")
+        record_keys.add((arm, key))
+    for key in row_keys:
+        for arm in manifest_arms:
+            if (arm, key) not in record_keys:
+                reasons.append("slot_record_missing_for_universe_case")
+                break
+        else:
+            continue
+        break
+    if len(records) != len(row_keys) * len(manifest_arms):
+        reasons.append("slot_record_count_mismatch")
+    if entry is not None:
+        if entry.get("slotName") not in (None, "H24"):
+            reasons.append("capture_manifest_slot_name_mismatch")
+        if entry.get("scheduledOriginUtc") and \
+                any(case.get("scheduledOriginUtc") !=
+                    entry.get("scheduledOriginUtc") for case in cases):
+            reasons.append("capture_manifest_origin_mismatch")
+        if entry.get("eligibleCaseCount") != len(rows):
+            reasons.append("capture_manifest_eligible_case_count_mismatch")
+        if entry.get("universeRowCount") != len(rows):
+            reasons.append("capture_manifest_universe_row_count_mismatch")
+        if entry.get("caseKeys") is not None:
+            if sorted(entry.get("caseKeys") or []) != row_keys:
+                reasons.append("capture_manifest_case_keys_mismatch")
+        if entry.get("caseKeysSha256") != _case_keys_sha(row_keys):
+            reasons.append("capture_manifest_case_keys_sha256_mismatch")
+        if entry.get("universeRowsSha256") != _canonical_slot_universe_sha(rows):
+            reasons.append("capture_manifest_universe_rows_sha256_mismatch")
+        records_block = entry.get("records") or {}
+        if records_block.get("count") != len(records):
+            reasons.append("capture_manifest_record_count_mismatch")
+        allowed_record_hashes = {
+            capture_inputs.get("recordsSha256")} | {
+                event.get("recordsSha256")
+                for event in (capture_inputs.get("appendLog") or [])
+                if event.get("recordsSha256")}
+        if records_block.get("recordsSha256") not in allowed_record_hashes:
+            reasons.append("capture_manifest_records_sha256_mismatch")
+        if entry.get("storeRecordsSha256") not in (
+                None, *allowed_record_hashes):
+            reasons.append("capture_manifest_store_records_sha256_mismatch")
+        if entry.get("storeManifestSha256") not in (
+                None, capture_inputs.get("manifestSha256")):
+            reasons.append("capture_manifest_store_manifest_sha256_mismatch")
+        if entry.get("gameIds") is not None:
+            if sorted(entry.get("gameIds") or []) != sorted(
+                    {row.get("gameId") for row in rows}):
+                reasons.append("capture_manifest_game_ids_mismatch")
+        issue_values = sorted({record.get("actualIssueUtc") for record in records})
+        entry_issue = entry.get("actualIssueUtc")
+        if not entry_issue:
+            reasons.append("capture_manifest_issue_time_missing")
+        elif issue_values and issue_values != [entry_issue]:
+            reasons.append("capture_manifest_issue_time_mismatch")
+        commit_iso, _ = _commit_time_from_containers(
+            ("captureManifest.slot", entry),
+            ("captureManifest.slot.publication", entry.get("publication")),
+        )
+        if commit_iso is None and entry.get("publishedAtUtc"):
+            try:
+                commit_iso = pc.iso_utc(entry["publishedAtUtc"])
+            except Exception:  # noqa: BLE001
+                commit_iso = None
+        if commit_iso is None:
+            reasons.append("capture_manifest_commit_time_missing")
+        publication = entry.get("publication") or {}
+        if not isinstance(publication, dict) or not publication:
+            reasons.append("capture_manifest_publication_evidence_missing")
+        else:
+            origin = entry.get("scheduledOriginUtc") or (
+                cases[0].get("scheduledOriginUtc") if cases else None)
+            tolerance = float((protocol.get("h24") or {}).get(
+                "publicationToleranceMinutes",
+                pp.PUBLICATION_TOLERANCE_MINUTES))
+            try:
+                issue_dt = _utc(entry_issue)
+                origin_dt = _utc(origin)
+                computed_window = abs(
+                    (issue_dt - origin_dt).total_seconds()) / 60.0 <= \
+                    tolerance + 1e-9
+                tipoffs = [entry.get("scheduledTipoffUtc")] + [
+                    row.get("scheduledTipoffUtc") for row in rows]
+                parsed_tipoffs = []
+                for value in tipoffs:
+                    if value:
+                        try:
+                            parsed_tipoffs.append(_utc(value))
+                        except Exception:  # noqa: BLE001
+                            pass
+                computed_before = bool(parsed_tipoffs) and all(
+                    issue_dt < tipoff for tipoff in parsed_tipoffs)
+                computed_late = bool(parsed_tipoffs) and not computed_before
+            except Exception:  # noqa: BLE001
+                computed_window = computed_before = computed_late = None
+            for key, computed, reason in (
+                    ("withinWindow", computed_window,
+                     "capture_manifest_publication_window_conflict"),
+                    ("beforeTipoff", computed_before,
+                     "capture_manifest_publication_tipoff_conflict"),
+                    ("lateIssuance", computed_late,
+                     "capture_manifest_publication_late_conflict")):
+                claimed = publication.get(key)
+                if computed is not None and isinstance(claimed, bool) and \
+                        claimed != computed:
+                    reasons.append(reason)
+            wall = publication.get("wallClockUtc")
+            if wall and entry_issue:
+                try:
+                    if pc.iso_utc(wall) != pc.iso_utc(entry_issue):
+                        reasons.append(
+                            "capture_manifest_wall_clock_issue_conflict")
+                except Exception:  # noqa: BLE001
+                    reasons.append("capture_manifest_wall_clock_invalid")
+    return {
+        "originSlot": slot,
+        "eligible": not reasons,
+        "reasons": sorted(set(reasons)),
+        "universeRows": len(rows),
+        "records": len(records),
+        "manifestSlotPresent": entry is not None,
+        "fitCutoffPolicy": policy,
+        "_entry": entry,
+    }
+
+
+def _release_eligibility(protocol, capture_inputs, selected, protocol_check,
+                         protocol_leakage) -> dict:
+    """Compute package/slot release-eligibility reasons independent of diagnostics."""
+    global_reasons: list[str] = []
+    header = (protocol or {}).get("protocol") or {}
+    if header.get("status") != "frozen":
+        global_reasons.append("protocol_not_frozen")
+    if not protocol_check.get("consistent"):
+        global_reasons.append("protocol_check_inconsistent")
+        for issue in protocol_check.get("issues") or []:
+            global_reasons.append(f"protocol_check:{issue}")
+    if not protocol_check.get("protocolSha256"):
+        global_reasons.append("protocol_sha256_missing")
+    findings = protocol_leakage.get("findings") or []
+    if findings:
+        global_reasons.append(f"label_leakage_findings:{len(findings)}")
+    capture_manifest = capture_inputs.get("captureManifest")
+    if not capture_manifest:
+        global_reasons.append("capture_manifest_missing")
+    universe = capture_inputs.get("universe") or {}
+    rows = universe.get("rows") or []
+    if not rows:
+        global_reasons.append("universe_evidence_missing")
+    if capture_manifest:
+        declared = capture_manifest.get("universe") or {}
+        if not declared.get("sha256"):
+            global_reasons.append("capture_manifest_universe_sha256_missing")
+        elif not universe.get("sha256") or \
+                declared.get("sha256") != universe.get("sha256"):
+            global_reasons.append(
+                "capture_manifest_universe_sha256_mismatch")
+        if declared.get("rowCount") is None:
+            global_reasons.append("capture_manifest_universe_row_count_missing")
+        elif int(declared.get("rowCount")) != len(rows):
+            global_reasons.append(
+                "capture_manifest_universe_row_count_mismatch")
+    policy = _fit_cutoff_policy(protocol)
+    if policy.get("invalid"):
+        global_reasons.append("fit_cutoff_policy_invalid")
+    slot_names = set()
+    for case in capture_inputs.get("cases") or []:
+        slot_names.add(str(case.get("originSlot")))
+    for row in rows:
+        slot_names.add(str(row.get("originSlot")))
+    if capture_manifest:
+        for entry in capture_manifest.get("slots") or []:
+            slot_names.add(str(entry.get("originSlot")))
+    slot_blocks = {}
+    for slot in sorted(slot_names):
+        slot_blocks[slot] = _slot_release_checks(slot, protocol, capture_inputs,
+                                                 policy)
+    return {
+        "protocol": {
+            "status": header.get("status"),
+            "frozenAtUtc": header.get("frozenAtUtc"),
+            "consistent": bool(protocol_check.get("consistent")),
+            "protocolSha256": protocol_check.get("protocolSha256"),
+            "issues": list(protocol_check.get("issues") or []),
+        },
+        "leakage": {
+            "checked": bool(protocol_leakage.get("checked")),
+            "findings": len(findings),
+            "eligible": not findings,
+        },
+        "fitCutoffPolicy": policy,
+        "globalReasons": sorted(set(global_reasons)),
+        "slots": slot_blocks,
+        "packageEligible": not global_reasons,
+    }
+
+
+def _apply_release_eligibility(selected, release_block, protocol) -> dict:
+    """Attach release reasons to per-arm entries without changing diagnostics."""
+    policy = release_block.get("fitCutoffPolicy") or _fit_cutoff_policy(protocol)
+    global_reasons = list(release_block.get("globalReasons") or [])
+    denied: dict[str, list[str]] = {}
+    for pg, item in (selected.get("playerGames") or {}).items():
+        slot = item.get("originSlot")
+        slot_block = (release_block.get("slots") or {}).get(slot) or {}
+        slot_reasons = list(slot_block.get("reasons") or [])
+        entry = (slot_block.get("_entry") if isinstance(slot_block, dict)
+                 else None)
+        for arm, arm_entry in (item.get("arms") or {}).items():
+            record = arm_entry.get("selected")
+            calibration = arm_entry.get("calibration") or {}
+            reasons = list(calibration.get("reasons") or [])
+            reasons.extend(global_reasons)
+            reasons.extend(slot_reasons)
+            if record is not None:
+                reasons.extend(_release_timing_reasons(
+                    record=record, case=item["case"], label=item.get("label"),
+                    protocol=protocol, slot_entry=entry))
+                reasons.extend(_fit_cutoff_release_reasons(
+                    record, item["case"], policy))
+            reasons = list(dict.fromkeys(reasons))
+            arm_entry["releaseReasons"] = sorted(reasons)
+            if arm_entry.get("bucket") in USABLE_BUCKETS or \
+                    arm_entry.get("bucket") == "official_zero":
+                arm_entry["releaseEligible"] = not reasons
+            else:
+                arm_entry["releaseEligible"] = False
+            if reasons:
+                denied.setdefault(slot or "", []).append(
+                    f"{pg}:{arm}:{','.join(reasons)}")
+    return denied
 
 
 # ===========================================================================
@@ -2480,7 +3203,8 @@ def _pct(value):
 
 def evaluate_gates(protocol, *, release_eval, matched_eval, coverage_primary,
                    cohort, focal_coverage, comparator_info,
-                   episode_summary) -> dict:
+                   episode_summary, release_eligibility=None,
+                   leakage=None) -> dict:
     """Apply the predeclared candidate release gates (never activation)."""
     margins = (protocol.get("metrics") or {}).get("effectMargins") or {}
     minimum = (protocol.get("eligibility") or {}).get("headlineMinimum") or {}
@@ -2690,6 +3414,41 @@ def evaluate_gates(protocol, *, release_eval, matched_eval, coverage_primary,
         "status": "descriptive",
     }
     checks["episodeEndpoint"] = episode_check
+    if release_eligibility is not None:
+        package_reasons = list(
+            release_eligibility.get("globalReasons") or [])
+        bad_slots = {
+            slot: list(block.get("reasons") or [])
+            for slot, block in (release_eligibility.get("slots") or {}).items()
+            if not block.get("eligible")}
+        provenance_ok = not package_reasons and not bad_slots
+        checks["releaseProvenanceConsistent"] = {
+            "rule": "frozen protocol identity/hashes, store manifest and "
+                    "record integrity, published slot universe/roster, and "
+                    "actual issue/commit timing agree before a pair may be "
+                    "release-eligible",
+            "observed": {
+                "packageReasons": package_reasons,
+                "slots": bad_slots,
+                "packageEligible": bool(
+                    release_eligibility.get("packageEligible")),
+                "releaseEligiblePairs": release_pairs,
+            },
+            "status": "pass" if provenance_ok else "fail",
+        }
+    if leakage is not None:
+        findings = list(leakage.get("findings") or [])
+        checks["leakageClean"] = {
+            "rule": "no final-label evidence id, label revision id or outcome "
+                    "field may appear in forecast records",
+            "observed": {
+                "checked": bool(leakage.get("checked")),
+                "findingCount": len(findings),
+                "tokensChecked": leakage.get("tokensChecked"),
+            },
+            "status": "pass" if (leakage.get("checked") and not findings)
+            else "fail",
+        }
 
     comparator_state = (comparator_info or {}).get("valid")
     comparator_reasons = list((comparator_info or {}).get("reasons") or [])
@@ -2992,6 +3751,10 @@ def run_grade(*, protocol, capture_inputs, label_package, cohorts=None,
                                      label_package["labels"])
     protocol_check = check_protocol_consistency(
         protocol, capture_inputs, protocol_sha256=protocol_sha256)
+    release_block = _release_eligibility(
+        protocol, capture_inputs, selected, protocol_check, leakage)
+    release_block["denied"] = _apply_release_eligibility(
+        selected, release_block, protocol)
 
     cohort_of = cohorts or {}
     # Full eligible cohort and primary eligible cohort.
@@ -3185,7 +3948,8 @@ def run_grade(*, protocol, capture_inputs, label_package, cohorts=None,
             "fullEligible": full_coverage,
             "primaryEligible": primary_coverage},
         focal_coverage=focal_coverage, comparator_info=comparator_info,
-        episode_summary=episode_for_gate)
+        episode_summary=episode_for_gate,
+        release_eligibility=release_block, leakage=leakage)
 
     # Secondary-window audit (outside primary aggregates).
     secondary_audit = {
@@ -3328,6 +4092,17 @@ def run_grade(*, protocol, capture_inputs, label_package, cohorts=None,
             "warnings": list(capture_inputs.get("warnings") or []),
         },
         "leakage": leakage,
+        "releaseEligibility": {
+            key: value for key, value in release_block.items()
+            if key != "denied" and key != "slots"
+        } | {
+            "slots": {
+                slot: {key: value for key, value in block.items()
+                       if key != "_entry"}
+                for slot, block in (release_block.get("slots") or {}).items()
+            },
+            "denied": release_block.get("denied") or {},
+        },
         "cohort": {
             "fullEligible": {
                 "distinctOutcomes": full_coverage["distinctOutcomes"],
