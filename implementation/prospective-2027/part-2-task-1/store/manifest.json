@@ -1,0 +1,145 @@
+{
+  "candidateArtifacts": {
+    "broad_pool": {
+      "sha256": "32a8c86271c5c52b797aa11be4a1e7f3ed62668ff640cf93bd8b43f65bb82e0b",
+      "version": "online-role-eval-1+task2-pooled-tuning+broad-parent-prior"
+    },
+    "stratified_prior": {
+      "sha256": "a5a024594fe364459a1e2abdd1fc25bc2d21ad2e7b356b24230d954357a04c08",
+      "version": "opening-role-prior-1+partial-pooling+kappaMinutes=2,kappaRateMinutes=240,kappaConversionAttempts=200,coldStartSigmaScale=0+pre-tip-covariates"
+    }
+  },
+  "contractVersion": "prospective-2027-contract-1",
+  "cutoffPolicy": {
+    "consumedSourceCutoff": "not after the origin slot",
+    "fitCutoff": "strictly before the case origin slot",
+    "lateCorrections": "retain issued forecasts; grade latest verified label revision"
+  },
+  "drawCount": 320,
+  "eligibility": {
+    "headlineMinimum": {
+      "distinctVerifiedPlayedOutcomes": 500,
+      "isoWeeks": 8
+    },
+    "note": "retrospective diagnostics only; sample minima are not met by bounded slices and no release decision may follow.",
+    "season": "retrospective",
+    "seasonType": "regular"
+  },
+  "fitHashes": {
+    "broad_pool@diagnostic_repeat": {
+      "cutoffUtc": "2026-12-09T12:00:00Z",
+      "sha256": "dfd05946a5c894e6a5efd51ac07366b29550b6f469f6c4cb0feae89b8f8aaf7f"
+    },
+    "broad_pool@final_validation": {
+      "cutoffUtc": "2026-10-14T12:00:00Z",
+      "sha256": "a2d91ac1685c6e664315cb8e3e250c87fe93d3f57ba099b7991ee79e7011e9e2"
+    },
+    "stratified_prior@diagnostic_repeat": {
+      "cutoffUtc": "2026-12-09T12:00:00Z",
+      "sha256": "29d405c5a1b22f91539c50f1837a40942e4aff4a6a2eefb42978b645a25a9947"
+    },
+    "stratified_prior@final_validation": {
+      "cutoffUtc": "2026-10-14T12:00:00Z",
+      "sha256": "99ca1526c8322ec6390daaa2a2d5991de02b096cee564b4f7aa322dc6caa04e7"
+    }
+  },
+  "labels": {
+    "blocks": [
+      "final_validation",
+      "diagnostic_repeat"
+    ],
+    "developmentTuning": "development block R1 (out-of-fold prior cutoffs 2025-11-15 / 2025-12-07)",
+    "evidenceRoles": {
+      "diagnostic_repeat": "diagnostic",
+      "final_validation": "diagnostic"
+    },
+    "finalLabelPackage": "task2-case-labels",
+    "note": "retrospective/diagnostic only; already-inspected blocks; activationAllowed=false; diagnostic records never qualify an arm for release",
+    "positionCoverage": 0.0,
+    "retrospectiveDiagnostic": true
+  },
+  "manifestVersion": "prospective-2027-manifest-1",
+  "originPolicy": {
+    "note": "Retrospective Task 2 noon-UTC lead origins R1/R3/R7; not prospective H24 windows and not eligible for release.",
+    "primarySlot": "R1",
+    "publicationToleranceMinutes": 30,
+    "requirePublicationBeforeTipoff": true,
+    "secondarySlots": [
+      {
+        "slotName": "R3",
+        "slotOffsetHours": 72
+      },
+      {
+        "slotName": "R7",
+        "slotOffsetHours": 168
+      }
+    ],
+    "slotOffsetHours": 24
+  },
+  "protocol": {
+    "id": "part-2-task-1-opening-role-prior-diagnostic",
+    "name": "Part II.1 comparable-player opening-role prior diagnostic",
+    "part": "part-2-diagnostic",
+    "status": "draft",
+    "version": 1
+  },
+  "representation": {
+    "drawCount": 320,
+    "drawIds": "0..319",
+    "fields": [
+      "minutes",
+      "fpts"
+    ],
+    "jointGroupIds": "optional",
+    "version": "aligned-draws-1"
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "seed": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "caseSeedPolicy": "deterministic per canonical case; identical aligned draw IDs across arms"
+  },
+  "sourceHashes": {
+    "bios_static": {
+      "sha256": "56c935d457f1bfd27e27ce702f72fffc543d91dbec3826324b9cb86abe2c36ef"
+    },
+    "dataset_cases": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea",
+    "dataset_features": "4040798b2208e23aa8bd75cc25b140945c591c194df4e65229baafe3fc59443a",
+    "dataset_manifest": "c879f8fcd4f8c5f84729e651ae8f9f98578d096bd172cd3fabed07a25a245e86",
+    "dataset_outcomes": "1c732d133e2d1b1a3a18b6c3dd8d43d81e3604efe2ebca1f76036a389405d9e4",
+    "prior_artifact:diagnostic_repeat": {
+      "sha256": "29d405c5a1b22f91539c50f1837a40942e4aff4a6a2eefb42978b645a25a9947"
+    },
+    "prior_artifact:final_validation": {
+      "sha256": "99ca1526c8322ec6390daaa2a2d5991de02b096cee564b4f7aa322dc6caa04e7"
+    },
+    "scorecard_case_labels": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301",
+    "tuning": {
+      "sha256": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+    }
+  }
+}

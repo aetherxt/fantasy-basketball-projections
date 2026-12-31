@@ -1,0 +1,429 @@
+{
+  "arms": [
+    "fixed_workload",
+    "constant_hazard",
+    "duration_hazard",
+    "ii2_robust_duration"
+  ],
+  "artifactVersions": {
+    "constant_hazard": "challenger-duration-1+c5bb587223a6",
+    "duration_hazard": "challenger-duration-1+c5bb587223a6",
+    "fixed_workload": "challenger-duration-1+c5bb587223a6",
+    "ii2_robust_duration": "challenger-duration-1+c5bb587223a6+ii2:ad6a88483e68"
+  },
+  "cohortCounts": {
+    "allSelected": {
+      "noTeammateEvidence": 802,
+      "roleActiveAtOrigin": 458,
+      "roleChange": 923,
+      "roleRevertedBeforeOrigin": 465,
+      "stable": 477,
+      "teammateAbsentAtTrigger": 121,
+      "teammateReturnedBeforeOrigin": 108
+    },
+    "primaryNextAppearance": {
+      "next_appearance_all": 1165,
+      "next_appearance_role_active_at_origin": 382,
+      "next_appearance_role_cohort": 764,
+      "next_appearance_role_early_horizon": 368,
+      "next_appearance_role_late_horizon": 396,
+      "next_appearance_role_no_teammate_evidence": 659,
+      "next_appearance_role_reverted_before_origin": 382,
+      "next_appearance_role_teammate_absent": 105,
+      "next_appearance_role_teammate_returned": 93,
+      "next_appearance_stable": 401
+    }
+  },
+  "commands": [
+    "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 TMPDIR=/tmp model/.venv/bin/python -m unittest model.test_challenger_duration",
+    "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 TMPDIR=/tmp model/.venv/bin/python implementation/prospective-2027/part-2-task-3/build_fixtures.py",
+    "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 TMPDIR=/tmp model/.venv/bin/python implementation/prospective-2027/part-2-task-3/run_diagnostic.py",
+    "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 TMPDIR=/tmp model/.venv/bin/python implementation/prospective-2027/part-2-task-3/evaluate_slices.py",
+    "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 TMPDIR=/tmp model/.venv/bin/python implementation/prospective-2027/part-2-task-3/finalize_artifacts.py"
+  ],
+  "componentHashes": {
+    "hazard-params.json": "c5bb587223a6f9edc5ea30848cbb2d2171fdedaaf71c44e4f9f2388e74d36ad3",
+    "ii2:model/challenger_robust_workload.py@current": "aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182",
+    "ii2:robust-params.json@current": "ad6a88483e68b25becf7b0a9d6b836b9cd411347b3b033ff263d50e574e40ce4",
+    "model/challenger_duration.py": "e044d538557897d99aab2dda08af4c76f618c09030f04638438acc4cd2191a6e",
+    "source:dataset_cases": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea",
+    "source:dataset_outcomes": "1c732d133e2d1b1a3a18b6c3dd8d43d81e3604efe2ebca1f76036a389405d9e4",
+    "tuning.json": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+  },
+  "composedArmAvailable": true,
+  "durationEffectIsolation": {
+    "byRoleAge": {
+      "1": {
+        "activeAtOrigin": 219,
+        "activeOnly": {
+          "constantMeanHazard": 0.44503,
+          "constantMeanIssuedMinutes": 23.322003,
+          "constantMeanWeight": 0.55497,
+          "durationMeanHazard": 0.526232,
+          "durationMeanIssuedMinutes": 23.314548,
+          "durationMeanWeight": 0.473768
+        },
+        "allCaseMeanHazard": {
+          "constant": 0.44503,
+          "duration": 0.526232
+        },
+        "allCaseMeanIssuedMinutes": {
+          "composed": 23.308319,
+          "constant": 23.322003,
+          "duration": 23.314548,
+          "fixed": 23.297346
+        },
+        "allCaseMeanWeight": {
+          "constant": 0.55497,
+          "duration": 0.473768
+        },
+        "cases": 219
+      },
+      "2": {
+        "activeAtOrigin": 107,
+        "activeOnly": {
+          "constantMeanHazard": 0.447715,
+          "constantMeanIssuedMinutes": 24.683221,
+          "constantMeanWeight": 0.552285,
+          "durationMeanHazard": 0.418356,
+          "durationMeanIssuedMinutes": 24.672415,
+          "durationMeanWeight": 0.581644
+        },
+        "allCaseMeanHazard": {
+          "constant": 0.447715,
+          "duration": 0.418356
+        },
+        "allCaseMeanIssuedMinutes": {
+          "composed": 23.78534,
+          "constant": 23.727569,
+          "duration": 23.719809,
+          "fixed": 23.636137
+        },
+        "allCaseMeanWeight": {
+          "constant": 0.396608,
+          "duration": 0.417691
+        },
+        "cases": 149
+      },
+      "3": {
+        "activeAtOrigin": 16,
+        "activeOnly": {
+          "constantMeanHazard": 0.460222,
+          "constantMeanIssuedMinutes": 25.894727,
+          "constantMeanWeight": 0.539778,
+          "durationMeanHazard": 0.367228,
+          "durationMeanIssuedMinutes": 25.518164,
+          "durationMeanWeight": 0.632772
+        },
+        "allCaseMeanHazard": {
+          "constant": 0.460222,
+          "duration": 0.367228
+        },
+        "allCaseMeanIssuedMinutes": {
+          "composed": 24.835337,
+          "constant": 24.46883,
+          "duration": 24.417334,
+          "fixed": 23.898331
+        },
+        "allCaseMeanWeight": {
+          "constant": 0.073816,
+          "duration": 0.086533
+        },
+        "cases": 117
+      },
+      "4": {
+        "activeAtOrigin": 25,
+        "activeOnly": {
+          "constantMeanHazard": 0.452669,
+          "constantMeanIssuedMinutes": 20.524812,
+          "constantMeanWeight": 0.547331,
+          "durationMeanHazard": 0.319471,
+          "durationMeanIssuedMinutes": 20.338562,
+          "durationMeanWeight": 0.680529
+        },
+        "allCaseMeanHazard": {
+          "constant": 0.452669,
+          "duration": 0.319471
+        },
+        "allCaseMeanIssuedMinutes": {
+          "composed": 22.177853,
+          "constant": 22.064254,
+          "duration": 22.034214,
+          "fixed": 21.764647
+        },
+        "allCaseMeanWeight": {
+          "constant": 0.088279,
+          "duration": 0.109763
+        },
+        "cases": 155
+      },
+      "5": {
+        "activeAtOrigin": 15,
+        "activeOnly": {
+          "constantMeanHazard": 0.463485,
+          "constantMeanIssuedMinutes": 20.450417,
+          "constantMeanWeight": 0.536515,
+          "durationMeanHazard": 0.296987,
+          "durationMeanIssuedMinutes": 19.947187,
+          "durationMeanWeight": 0.703013
+        },
+        "allCaseMeanHazard": {
+          "constant": 0.463485,
+          "duration": 0.296987
+        },
+        "allCaseMeanIssuedMinutes": {
+          "composed": 23.07752,
+          "constant": 22.835005,
+          "duration": 22.774131,
+          "fixed": 22.004499
+        },
+        "allCaseMeanWeight": {
+          "constant": 0.064901,
+          "duration": 0.085042
+        },
+        "cases": 124
+      }
+    },
+    "composedParity": {
+      "cases": 1400,
+      "sameAllMHatAsFixed": 0,
+      "sameHazardAsDuration": 1400,
+      "sameWeightAsDuration": 1400
+    },
+    "design": "constant_hazard and duration_hazard share identical pre/all emission profiles (same fixed recent-workload adapter, same prior pool and tuning), the same moment-matched mixture rule, the same simulator and the same case seed/320 draws; only the active-role probability differs (1 - h_const vs 1 - h_dur(age, direction, verified teammate absence/return)).",
+    "emissionIdentity": {
+      "cases": 1400,
+      "sameAllProfileAcrossFixedAdapterArms": 1400,
+      "samePreProfileAcrossFixedAdapterArms": 1400
+    },
+    "hazardCurves": {
+      "constant": {
+        "contraction": [
+          0.474301,
+          0.474301,
+          0.474301,
+          0.474301,
+          0.474301
+        ],
+        "default": [
+          0.42022,
+          0.42022,
+          0.42022,
+          0.42022,
+          0.42022
+        ],
+        "teammateAbsent": [
+          0.404014,
+          0.404014,
+          0.404014,
+          0.404014,
+          0.404014
+        ],
+        "teammateReturned": [
+          0.446071,
+          0.446071,
+          0.446071,
+          0.446071,
+          0.446071
+        ]
+      },
+      "duration": {
+        "contraction": [
+          0.550245,
+          0.440107,
+          0.377656,
+          0.335566,
+          0.30459
+        ],
+        "default": [
+          0.503784,
+          0.394782,
+          0.334916,
+          0.295329,
+          0.266577
+        ],
+        "teammateAbsent": [
+          0.477495,
+          0.369941,
+          0.3119,
+          0.273913,
+          0.246517
+        ],
+        "teammateReturned": [
+          0.537737,
+          0.427721,
+          0.365879,
+          0.324417,
+          0.294015
+        ]
+      }
+    },
+    "originChecks": {
+      "cases": 1400,
+      "resolvedAgeMatchesLabel": 923,
+      "resolvedDirectionMatchesLabel": 923,
+      "roleCases": 923,
+      "roleTriggerBeforeOrigin": 923,
+      "roleTriggerNotBeforeOrigin": 0
+    },
+    "parity": {
+      "roleCasesActiveAtOrigin": 458,
+      "roleCasesChecked": 923,
+      "roleCasesDifferConstantVsDuration": 458,
+      "roleCasesIdenticalConstantVsDuration": 465,
+      "roleCasesRevertedBeforeOrigin": 465,
+      "stableCasesChecked": 477,
+      "stableCasesIdenticalAcrossArms": 477
+    },
+    "path": "implementation/prospective-2027/part-2-task-3/duration-effect-isolation.json",
+    "weightFormula": {
+      "rows": 916,
+      "weightEqualsOneMinusHazard": 916
+    }
+  },
+  "evaluation": {
+    "groups": {
+      "all_selected": {
+        "authoritativeCases": 615,
+        "cases": 1400,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/all_selected"
+      },
+      "intervening_excluded": {
+        "authoritativeCases": 102,
+        "cases": 235,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/intervening_excluded"
+      },
+      "next_appearance_all": {
+        "authoritativeCases": 513,
+        "cases": 1165,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_all"
+      },
+      "next_appearance_role_active_at_origin": {
+        "authoritativeCases": 178,
+        "cases": 382,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_active_at_origin"
+      },
+      "next_appearance_role_cohort": {
+        "authoritativeCases": 355,
+        "cases": 764,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_cohort"
+      },
+      "next_appearance_role_contraction": {
+        "authoritativeCases": 152,
+        "cases": 309,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_contraction"
+      },
+      "next_appearance_role_early_horizon": {
+        "authoritativeCases": 173,
+        "cases": 368,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_early_horizon"
+      },
+      "next_appearance_role_expansion": {
+        "authoritativeCases": 203,
+        "cases": 455,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_expansion"
+      },
+      "next_appearance_role_late_horizon": {
+        "authoritativeCases": 182,
+        "cases": 396,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_late_horizon"
+      },
+      "next_appearance_role_no_teammate_evidence": {
+        "authoritativeCases": 325,
+        "cases": 659,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_no_teammate_evidence"
+      },
+      "next_appearance_role_reverted_before_origin": {
+        "authoritativeCases": 177,
+        "cases": 382,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_reverted_before_origin"
+      },
+      "next_appearance_role_teammate_absent": {
+        "authoritativeCases": 30,
+        "cases": 105,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_teammate_absent"
+      },
+      "next_appearance_role_teammate_returned": {
+        "authoritativeCases": 29,
+        "cases": 93,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_role_teammate_returned"
+      },
+      "next_appearance_stable": {
+        "authoritativeCases": 158,
+        "cases": 401,
+        "directory": "implementation/prospective-2027/part-2-task-3/scorecards/next_appearance_stable"
+      }
+    },
+    "path": "implementation/prospective-2027/part-2-task-3/evaluation-summary.json",
+    "primarySlice": "R1 target is the player's next verified appearance (interveningAppearances == 0); the one-appearance-ahead hazard is horizon-matched only on this slice",
+    "selection": {
+      "excludedInterveningAppearanceCases": 235,
+      "primaryNextAppearanceCases": 1165,
+      "roleCohortPrimary": 764,
+      "selectedCases": 1400,
+      "stablePrimary": 401
+    }
+  },
+  "forecastOutcomes": {
+    "constant_hazard": {
+      "abstained": 0,
+      "issued": 1400,
+      "records": 1400
+    },
+    "duration_hazard": {
+      "abstained": 0,
+      "issued": 1400,
+      "records": 1400
+    },
+    "fixed_workload": {
+      "abstained": 0,
+      "issued": 1400,
+      "records": 1400
+    },
+    "ii2_robust_duration": {
+      "abstained": 0,
+      "issued": 1400,
+      "records": 1400
+    }
+  },
+  "generatedAtUtc": "2026-12-30T20:47:05Z",
+  "ii2Composition": {
+    "currentModuleSha256": "aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182",
+    "currentParamsSha256": "ad6a88483e68b25becf7b0a9d6b836b9cd411347b3b033ff263d50e574e40ce4",
+    "frozenParamsSha256": "ad6a88483e68",
+    "note": "Composed arm used the frozen II.2 params sha ad6a8848... and the II.2 module as of the 04:07-04:16Z run (before ii2's 04:22Z missing-count prior cleanup; build_robust_profile signature/draws unchanged). No robust-only arm is in this store, so ii2_robust_duration vs fixed is not duration-isolated; isolate duration via duration_hazard vs constant_hazard (identical emissions).",
+    "status": "available_and_executed_diagnostic_optional"
+  },
+  "manifestSha256": "748847c3955d42e040870851b79979b640eff3520ca8812cbf28e50ecdaf4909",
+  "runLog": {
+    "elapsedSecondsObserved": null,
+    "evidenceIndexSeconds": 19.3,
+    "forecastLoopSeconds": 392.0,
+    "note": "From the run that produced store/ + transition-audit.jsonl; evaluate_slices.py and finalize_artifacts.py ran afterwards.",
+    "peakRssMbObserved": 2597.2
+  },
+  "schemaVersion": "part-2-task-3-run-summary-1",
+  "selection": {
+    "block": "diagnostic_repeat",
+    "leadCaseCount": 2528,
+    "leadOffsetDays": 1,
+    "roleCaseCountAvailable": 923,
+    "sampleSeed": "part-2-task-3",
+    "selectedCases": 1400,
+    "selectedRoleCases": 923,
+    "selectedStableCases": 477,
+    "selectionRule": "all origin-known roleChange (roleForecastIndex 1..5) cases at the primary R1 lead in the diagnostic block plus a deterministic sha256(seed|caseKey) sample of stable cases up to 1400 cases; no outcome state used for selection",
+    "stableCaseCountAvailable": 1605
+  },
+  "store": {
+    "arms": [
+      "fixed_workload",
+      "constant_hazard",
+      "duration_hazard",
+      "ii2_robust_duration"
+    ],
+    "bytes": 34370643,
+    "directory": "implementation/prospective-2027/part-2-task-3/store",
+    "records": 5600
+  }
+}

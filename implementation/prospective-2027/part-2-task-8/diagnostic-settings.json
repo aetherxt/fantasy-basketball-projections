@@ -1,0 +1,222 @@
+{
+ "schemaVersion": "part2-task8-sequence-settings-1",
+ "declaredAtUtc": "2026-12-30T21:53:43Z",
+ "status": "predeclared before scoring the diagnostic blocks",
+ "model": {
+  "version": "challenger-sequence-minutes-0.1",
+  "featureContract": "sequence-minutes-features-1",
+  "architecture": "global panel one-step-ahead minutes model: player lagged minutes sequence + as-of dataset covariates + missingness indicators -> bounded quantile-function distributional head (HistGradientBoosting quantile regressors over [0.5, 58])",
+  "features": {
+   "datasetOriginKnownColumns": [
+    "hist_minutes_mean_l3",
+    "hist_minutes_std_l3",
+    "hist_minutes_mean_l8",
+    "hist_minutes_std_l8",
+    "hist_minutes_mean_l20",
+    "hist_minutes_std_l20",
+    "hist_games_l3",
+    "hist_games_l8",
+    "hist_games_l20",
+    "hist_starts_rate_l3",
+    "hist_starts_rate_l8",
+    "hist_starts_rate_l20",
+    "ew_minutes_mean",
+    "ew_minutes",
+    "ew_games",
+    "ew_starts_rate",
+    "trend_minutes_l3_minus_l8",
+    "trend_minutes_l8_minus_l20",
+    "history_played_count",
+    "history_played_count_log1p",
+    "history_sparse_lt3",
+    "history_sparse_lt8",
+    "history_sparse_lt20",
+    "history_zero",
+    "history_last_played_days_gap",
+    "history_team_changed_count",
+    "current_team_games",
+    "current_team_minutes_mean",
+    "current_team_start_rate",
+    "current_team_start_rate_last8",
+    "recent_starts_rate_l3",
+    "recent_starts_rate_l8",
+    "recent_starts_rate_l20",
+    "recent_start_known_games",
+    "prior_team_minutes_mean",
+    "has_prior_team_history",
+    "team_spell_games",
+    "team_spell_days",
+    "team_changed_recent",
+    "hmm_expected_minutes",
+    "hmm_start_probability",
+    "hmm_predictive_p10",
+    "hmm_predictive_p50",
+    "hmm_predictive_p90",
+    "hmm_evidence_games",
+    "rest_days_gap",
+    "back_to_back",
+    "forecast_lead_hours",
+    "home_away",
+    "home_away_known",
+    "team_pace",
+    "team_off_rating",
+    "team_def_rating",
+    "opponent_pace",
+    "opponent_off_rating",
+    "opponent_def_rating",
+    "context_estimated_pace",
+    "context_opponent_defensive_rating",
+    "context_available",
+    "quarter_q4_minutes_share_mean",
+    "quarter_q4_minutes_mean",
+    "quarter_ot_game_rate",
+    "quarter_available",
+    "closing_minutes_mean",
+    "closing_usage_rate",
+    "closing_available",
+    "advanced_available",
+    "opportunity_available",
+    "origin_team_membership_verified",
+    "target_team_known",
+    "target_opponent_known",
+    "target_scheduled_tipoff_known",
+    "origin_schedule_matchup_confirmed"
+   ],
+   "dateCutoffSequenceColumns": [
+    "seq_lag1",
+    "seq_lag2",
+    "seq_lag3",
+    "seq_lag4",
+    "seq_lag5",
+    "seq_lag6",
+    "seq_ewma_3g",
+    "seq_ewma_10g",
+    "seq_lag1_minus_ewma10",
+    "seq_last3_range",
+    "seq_last3_minus_prior5",
+    "seq_n_prior",
+    "seq_n_prior_log1p",
+    "seq_days_since_last_played",
+    "seq_team_games_before",
+    "seq_team_games_l5",
+    "seq_team_games_l10",
+    "seq_missed_l5",
+    "seq_missed_l10",
+    "seq_missed_run",
+    "seq_missed_frac_l10",
+    "seq_return_flag",
+    "seq_played_last_team_game",
+    "seq_played_in_last3_team_games",
+    "seq_team_rest_days",
+    "seq_b2b",
+    "seq_team_games_last7",
+    "seq_team_games_last14",
+    "seq_three_in_four",
+    "seq_tm_high_count",
+    "seq_tm_absent_high",
+    "seq_tm_absent_high_min",
+    "seq_tm_absent_high_frac",
+    "seq_team_last_game_played_count"
+   ],
+   "missingnessIndicators": [
+    "miss_core_history",
+    "miss_role_hmm",
+    "miss_matchup",
+    "miss_quarter",
+    "miss_advanced",
+    "miss_schedule",
+    "miss_team_context"
+   ],
+   "excluded": [
+    "known_status_*/status_reported/status_override (injury status: Task 2 common configuration excludes it; archived editions have non-strict observation times)",
+    "any outcome/actual/future column"
+   ],
+   "historyRule": "played appearances with date <= origin_date - 1 day; DNP rows are excluded from the minutes sequence and targets and only encode missed-team-game / return-run / rest context"
+  },
+  "head": {
+   "quantiles": [
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9,
+    0.95,
+    0.98
+   ],
+   "bounds": [
+    0.5,
+    58.0
+   ],
+   "monotone": "cumulative maximum across sorted quantile knots",
+   "sampling": "case-seeded randomized stratified quantiles, 320 draws",
+   "params": {
+    "max_iter": 160,
+    "learning_rate": 0.06,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 20,
+    "l2_regularization": 1.0,
+    "early_stopping": false,
+    "random_state": 20261231
+   }
+  },
+  "fallback": {
+   "rule": "lambda = 1/(1+n_prior) for n_prior <= 5; pure pooled prior at n_prior == 0 (unseen/debut); 0 for n_prior > 5",
+   "priorSource": "fit-fold block prior: rookiePool for n_prior == 0, league pool otherwise; F1=confirmation.pkl (fit 2026-01-09), F2=final_validation.pkl (fit 2026-10-14); both fit at or before the earliest forecast origin; truncated normal on [0.5, 58]",
+   "k0": 1.0,
+   "maxPriorGames": 5
+  }
+ },
+ "folds": [
+  {
+   "name": "fold1_dev_to_confirmation",
+   "fitBlocks": [
+    "development"
+   ],
+   "fitTargetEnd": "2026-01-08",
+   "forecastBlocks": [
+    "confirmation"
+   ],
+   "fitCutoff": "2026-01-09T12:00:00Z",
+   "priorBlock": "confirmation"
+  },
+  {
+   "name": "fold2_devconf_to_final",
+   "fitBlocks": [
+    "development",
+    "confirmation"
+   ],
+   "fitTargetEnd": "2026-04-13",
+   "forecastBlocks": [
+    "final_validation",
+    "diagnostic_repeat"
+   ],
+   "fitCutoff": "2026-10-14T12:00:00Z",
+   "priorBlock": "final_validation"
+  }
+ ],
+ "heldOutPlayerSlice": {
+  "rule": "sha256('seq-holdout-v1|<playerId>')[:8] % 5 == 0",
+  "usage": "excluded from every fold's fit rows; forecast like any other case; reported as a separate held-out control slice against the controls"
+ },
+ "controls": {
+  "recent_workload": "retained Task 2 recent_workload minutes draws (320 aligned draws, same case seed) via the shared envelope",
+  "ii1_prior": "II.1 comparable-player opening-role prior artifact (challenger_prior.resolve_prior): per case the latest artifact from prior-artifact.json / priors/*.json whose fitCutoff date is strictly before the origin date, with use_rookie_pool for zero-history debuts and return_case for return runs; retained Task 2 pooled_fixed minutes draws are the per-case fallback when no earlier artifact exists"
+ },
+ "evaluation": {
+  "primary": "paired minutes evaluation on authoritative played outcomes: CRPS, median MAE, 50/80 coverage and width, calibration (PIT deciles, mean PIT, tails), slices by block/fold/lead/history depth/held-out/cohorts/missingness",
+  "coverage": "all eligible cases; verified DNP and provisional played count only in coverage and are never zero-filled; debut coverage over the full eligible debut cohort",
+  "pairedContrasts": "left minus right; negative CRPS/MAE better; ISO-week block bootstrap 2,000 reps seed 20261220 with player-cluster sensitivity",
+  "fptsSecondary": "bounded coherent-simulator subset (<=1,500 cases/arm): the sequence minute grid replaces the EWMA normal grid in the same Task 2 profile/simulator; controls = retained recent_workload and pooled_fixed draws; contract store with 320 aligned draws, provenance retrospective_diagnostic"
+ },
+ "sampleMinima": {
+  "diagnosticOnly": true,
+  "note": "descriptive diagnostic; no release decision follows; debut authoritative sample is small (204 cases / 68 outcomes across diagnostic blocks) and is descriptive"
+ },
+ "decisionRule": "descriptive only: report paired minutes scores, calibration, debut coverage, cold starts, held-out slice and missing covariates; FPTS considered only after minutes; no gate for release can be met by a retrospective diagnostic"
+}

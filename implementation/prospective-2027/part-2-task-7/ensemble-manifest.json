@@ -1,0 +1,295 @@
+{
+  "adaptive": {
+    "fallbackComponent": "recent_workload",
+    "fallbackPolicy": "renormalize_available_then_best_component",
+    "grid": {
+      "learningRate": [
+        2.0,
+        4.0,
+        8.0,
+        16.0
+      ],
+      "recencyHalfLifeDays": [
+        7,
+        14,
+        28
+      ],
+      "weightCap": [
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.8
+      ]
+    },
+    "hyperparameters": {
+      "learningRate": 16.0,
+      "minFeedWeight": 20.0,
+      "recencyHalfLifeDays": 28.0,
+      "weightCap": 0.55
+    },
+    "policy": "kl_regularized_recent_component_crps",
+    "selectionRule": "minimise weighted mean dev-adapt expected CRPS over the grid; among candidates within 0.001 CRPS of the grid minimum, prefer the largest learningRate (strongest update), then the largest weightCap, then the longest recencyHalfLifeDays",
+    "selectionTolerance": 0.001,
+    "tuning": {
+      "devCaseCount": 11120,
+      "devCrpsFrozen": 3.115330253183304,
+      "devCrpsSelected": 3.1163199937237582,
+      "devWeeks": [
+        "2026-W09",
+        "2026-W10",
+        "2026-W11",
+        "2026-W12",
+        "2026-W13",
+        "2026-W14",
+        "2026-W15"
+      ],
+      "evidenceSha256": "7238c2d80c1ab6ded0b8524a409f27c6d8ae29310ccc3b926e338e710003bf9a",
+      "selected": {
+        "learningRate": 16.0,
+        "minFeedWeight": 20.0,
+        "recencyHalfLifeDays": 28.0,
+        "weightCap": 0.55
+      }
+    },
+    "updateCadence": "weekly Monday 12:00Z"
+  },
+  "componentArtifacts": {
+    "hmm_current": {
+      "sha256": "e9684ff356f356f41640285ea7e61f3e46eed178d14d11ae3914d5e73b8d57a1",
+      "version": "task2-retained-arm-1"
+    },
+    "hmm_dispersion": {
+      "sha256": "69b4aa7131c9d3fe7a780514229161c03fee7c42d611728894d092da2a4b2a09",
+      "version": "task2-retained-arm-1"
+    },
+    "hmm_role_off": {
+      "sha256": "852714729faa5121a603e9094b773f604174fceaf4392c8517f232ce9dd43fb0",
+      "version": "task2-retained-arm-1"
+    },
+    "online_update": {
+      "sha256": "b1cc5a20e7fe11210461198183dcfec125f6774085c9ac1ba006ef42ac0abab0",
+      "version": "task2-retained-arm-1"
+    },
+    "pooled_fixed": {
+      "sha256": "c83719ab674e5b7b786b7b89c376dc648c486dd543d564c53472f4733e000200",
+      "version": "task2-retained-arm-1"
+    },
+    "recent_workload": {
+      "sha256": "7470128aa045f80fbd10463c499c5a0d70f2110f1874d2e893a4de4cebeaae8f",
+      "version": "task2-retained-arm-1"
+    }
+  },
+  "components": [
+    "hmm_current",
+    "hmm_dispersion",
+    "hmm_role_off",
+    "online_update",
+    "pooled_fixed",
+    "recent_workload"
+  ],
+  "cutoffPolicy": {
+    "consumedSourceCutoff": "component forecasts and verified labels known before the update cutoff; fit labels known before fitCutoffUtc",
+    "fitCutoff": "2026-04-17T00:00:00Z",
+    "fitCutoffEvidenceSha256": "494ed765213ef091fb2809274adc8e786ba9f6bc56a9ee9e797fea9949a9c750",
+    "lateCorrections": "retain issued forecasts; grade latest verified revision; revision enters adaptive weights only after its knownFrom"
+  },
+  "drawCount": 320,
+  "ensembleVersion": "part2-task7-adaptive-ensemble-1",
+  "evaluation": {
+    "evidenceBlock": "final_validation",
+    "evidenceRole": "diagnostic",
+    "firstOriginUtc": "2026-10-14T12:00:00Z",
+    "firstTargetDate": "2026-10-21",
+    "fitCutoffStrictlyBeforeFirstOrigin": true,
+    "lastTargetDate": "2026-12-15",
+    "note": "all Task 2 blocks were already inspected; this is a retrospective diagnostic and never qualifies an arm for release",
+    "slice": {
+      "cases": 2499,
+      "isoWeeks": 9,
+      "outcomeSelection": "weekly-stratified sha256 hash sample seed=part2-task7-adaptive-ensemble-slice-v1",
+      "outcomes": 833,
+      "perWeek": {
+        "2026-W43": {
+          "eligibleOutcomes": 349,
+          "selectedCases": 279,
+          "selectedOutcomes": 93
+        },
+        "2026-W44": {
+          "eligibleOutcomes": 553,
+          "selectedCases": 279,
+          "selectedOutcomes": 93
+        },
+        "2026-W45": {
+          "eligibleOutcomes": 890,
+          "selectedCases": 279,
+          "selectedOutcomes": 93
+        },
+        "2026-W46": {
+          "eligibleOutcomes": 738,
+          "selectedCases": 279,
+          "selectedOutcomes": 93
+        },
+        "2026-W47": {
+          "eligibleOutcomes": 573,
+          "selectedCases": 279,
+          "selectedOutcomes": 93
+        },
+        "2026-W48": {
+          "eligibleOutcomes": 564,
+          "selectedCases": 276,
+          "selectedOutcomes": 92
+        },
+        "2026-W49": {
+          "eligibleOutcomes": 549,
+          "selectedCases": 276,
+          "selectedOutcomes": 92
+        },
+        "2026-W50": {
+          "eligibleOutcomes": 411,
+          "selectedCases": 276,
+          "selectedOutcomes": 92
+        },
+        "2026-W51": {
+          "eligibleOutcomes": 172,
+          "selectedCases": 276,
+          "selectedOutcomes": 92
+        }
+      },
+      "targetEnd": "2026-12-15",
+      "targetStart": "2026-10-21"
+    }
+  },
+  "fit": {
+    "bestComponent": "recent_workload",
+    "componentCrps": {
+      "hmm_current": 3.1746691159501257,
+      "hmm_dispersion": 3.180374830793287,
+      "hmm_role_off": 3.1288408996042367,
+      "online_update": 3.1834734056592313,
+      "pooled_fixed": 3.4102891926971077,
+      "recent_workload": 3.123826449051517
+    },
+    "components": [
+      "hmm_current",
+      "hmm_dispersion",
+      "hmm_role_off",
+      "online_update",
+      "pooled_fixed",
+      "recent_workload"
+    ],
+    "evidenceSha256": "494ed765213ef091fb2809274adc8e786ba9f6bc56a9ee9e797fea9949a9c750",
+    "expectedCrps": 3.095057969475362,
+    "fitBlock": "confirmation",
+    "fitCohort": {
+      "caseKeysSha256": "b76181aaa409a125731d4e300168469038df8880b2dc32f9150306b808aa88dd",
+      "cases": 18473,
+      "distinctOutcomes": 6179,
+      "excluded": {},
+      "isoWeeks": 13,
+      "labelsKnownAtCutoff": 6179,
+      "weekKeys": [
+        "2026-W03",
+        "2026-W04",
+        "2026-W05",
+        "2026-W06",
+        "2026-W07",
+        "2026-W08",
+        "2026-W09",
+        "2026-W10",
+        "2026-W11",
+        "2026-W12",
+        "2026-W13",
+        "2026-W14",
+        "2026-W15"
+      ],
+      "weightSum": 6157.666666666667
+    },
+    "fitCutoffUtc": "2026-04-17T00:00:00Z",
+    "weights": {
+      "hmm_current": 0.0,
+      "hmm_dispersion": 0.13315370200875007,
+      "hmm_role_off": 0.37218601986208266,
+      "online_update": 0.0,
+      "pooled_fixed": 0.0,
+      "recent_workload": 0.4946602781291673
+    }
+  },
+  "fitCutoffUtc": "2026-04-17T00:00:00Z",
+  "fitHashes": {
+    "ensemble": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "494ed765213ef091fb2809274adc8e786ba9f6bc56a9ee9e797fea9949a9c750"
+    },
+    "hmm_current": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "e9684ff356f356f41640285ea7e61f3e46eed178d14d11ae3914d5e73b8d57a1"
+    },
+    "hmm_dispersion": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "69b4aa7131c9d3fe7a780514229161c03fee7c42d611728894d092da2a4b2a09"
+    },
+    "hmm_role_off": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "852714729faa5121a603e9094b773f604174fceaf4392c8517f232ce9dd43fb0"
+    },
+    "online_update": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "b1cc5a20e7fe11210461198183dcfec125f6774085c9ac1ba006ef42ac0abab0"
+    },
+    "pooled_fixed": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "c83719ab674e5b7b786b7b89c376dc648c486dd543d564c53472f4733e000200"
+    },
+    "recent_workload": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "7470128aa045f80fbd10463c499c5a0d70f2110f1874d2e893a4de4cebeaae8f"
+    }
+  },
+  "labelPolicy": {
+    "correctedFinals": "new revision with later knownFrom; highest revision known at cutoff is used; earlier revision used before then",
+    "delayedFinals": "excluded from every update cutoff earlier than knownFrom",
+    "diagnosticLabelAvailability": "knownFrom = targetDate + lag days at 00:00Z for Task 2 retrospective labels; only revisions with knownFrom <= update cutoff enter weights",
+    "knownFromLagDays": 2,
+    "replay": "identical revision replay is idempotent"
+  },
+  "manifestVersion": "part2-task7-ensemble-manifest-1",
+  "modelVersion": "part2-task7-challenger-ensemble-1",
+  "protocol": {
+    "id": "prospective-challenger-diagnostic",
+    "name": "Part II.7 adaptive ensemble (bounded retrospective diagnostic)",
+    "part": "part-2-task-7",
+    "status": "draft",
+    "version": 1
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "sourceHashes": {
+    "task2:case-labels": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301",
+    "task2:predictions-merged": "1ae132e0d7d08e96faae08830fb00e8255c73acffaea856c2789700749d395f0"
+  }
+}

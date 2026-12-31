@@ -1,0 +1,810 @@
+{
+  "auditCaseTeamGames": {
+    "bench_missing_residual": [
+      "2027|0022700004|9900000007"
+    ],
+    "competing_open_minutes": [
+      "2027|0022700001|9900000001"
+    ],
+    "confirmed_teammate_absence": [
+      "2027|0022700002|9900000003",
+      "2027|0022700003|9900000005"
+    ],
+    "no_ot": [
+      "2027|0022700005|9900000009"
+    ],
+    "shared_ot": [
+      "2027|0022700006|9900000011",
+      "2027|0022700006|9900000012"
+    ]
+  },
+  "auditProbes": {
+    "floors_above_budget": {
+      "expectedReason": "FLOORS_ABOVE_BUDGET",
+      "observed": {
+        "abstained": {
+          "reason": "FLOORS_ABOVE_BUDGET",
+          "status": "abstained",
+          "teamGameId": "2027|0022700092|9900000093"
+        },
+        "raised": {
+          "code": "FLOORS_ABOVE_BUDGET",
+          "detail": {
+            "budget": 240.0,
+            "excess": 40.0,
+            "floorSum": 280.0,
+            "otPeriods": 0
+          },
+          "message": "sum of lower bounds exceeds the team minute budget",
+          "teamGameId": "2027|0022700092|9900000093"
+        }
+      },
+      "spec": {
+        "drawCount": 8,
+        "gameId": "0022700092",
+        "opponent": "9900000094",
+        "originSlot": "E1@2027-02-01T23:45:00Z",
+        "otProbabilities": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "players": [
+          {
+            "bounds": [
+              40.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "p0",
+            "status": "available",
+            "targetMinutes": [
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0
+            ]
+          },
+          {
+            "bounds": [
+              40.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "p1",
+            "status": "available",
+            "targetMinutes": [
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0
+            ]
+          },
+          {
+            "bounds": [
+              40.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "p2",
+            "status": "available",
+            "targetMinutes": [
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0
+            ]
+          },
+          {
+            "bounds": [
+              40.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "p3",
+            "status": "available",
+            "targetMinutes": [
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0
+            ]
+          },
+          {
+            "bounds": [
+              40.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "p4",
+            "status": "available",
+            "targetMinutes": [
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0
+            ]
+          },
+          {
+            "bounds": [
+              40.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "p5",
+            "status": "available",
+            "targetMinutes": [
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0
+            ]
+          },
+          {
+            "bounds": [
+              40.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "p6",
+            "status": "available",
+            "targetMinutes": [
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0,
+              30.0
+            ]
+          }
+        ],
+        "residual": {
+          "bounds": [
+            0.0,
+            null
+          ],
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "season": "2027",
+        "seed": 92,
+        "targetDate": "2027-02-02",
+        "team": "9900000093",
+        "teamGameId": "2027|0022700092|9900000093"
+      }
+    },
+    "infeasible_caps": {
+      "expectedReason": "CAPS_BELOW_BUDGET",
+      "observed": {
+        "abstained": {
+          "reason": "CAPS_BELOW_BUDGET",
+          "status": "abstained",
+          "teamGameId": "2027|0022700091|9900000091"
+        },
+        "raised": {
+          "code": "CAPS_BELOW_BUDGET",
+          "detail": {
+            "budget": 240.0,
+            "capSum": 70.0,
+            "otPeriods": 0,
+            "playerCaps": {
+              "A": 30.0,
+              "B": 30.0
+            },
+            "residualCap": 10.0,
+            "shortfall": 170.0
+          },
+          "message": "sum of upper bounds is below the team minute budget",
+          "teamGameId": "2027|0022700091|9900000091"
+        }
+      },
+      "spec": {
+        "drawCount": 8,
+        "gameId": "0022700091",
+        "opponent": "9900000092",
+        "originSlot": "E1@2027-01-31T23:45:00Z",
+        "otProbabilities": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "players": [
+          {
+            "bounds": [
+              0.0,
+              30.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "A",
+            "status": "available",
+            "targetMinutes": [
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0
+            ]
+          },
+          {
+            "bounds": [
+              0.0,
+              30.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "B",
+            "status": "available",
+            "targetMinutes": [
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0
+            ]
+          }
+        ],
+        "residual": {
+          "bounds": [
+            0.0,
+            10.0
+          ],
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "season": "2027",
+        "seed": 91,
+        "targetDate": "2027-02-01",
+        "team": "9900000091",
+        "teamGameId": "2027|0022700091|9900000091"
+      }
+    },
+    "missing_team": {
+      "expectedReason": "MISSING_TEAM",
+      "observed": {
+        "abstained": {
+          "reason": "MISSING_TEAM",
+          "status": "abstained",
+          "teamGameId": "2027|0022700094|"
+        },
+        "raised": {
+          "code": "MISSING_TEAM",
+          "message": "team is required",
+          "teamGameId": null
+        }
+      },
+      "spec": {
+        "drawCount": 8,
+        "gameId": "0022700094",
+        "opponent": "9900000098",
+        "originSlot": "E1@2027-02-03T23:45:00Z",
+        "otProbabilities": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "players": [
+          {
+            "bounds": [
+              0.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "A",
+            "status": "available",
+            "targetMinutes": [
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0
+            ]
+          },
+          {
+            "bounds": [
+              0.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "B",
+            "status": "available",
+            "targetMinutes": [
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0
+            ]
+          }
+        ],
+        "residual": {
+          "bounds": [
+            0.0,
+            null
+          ],
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "season": "2027",
+        "seed": 94,
+        "targetDate": "2027-02-04",
+        "team": "",
+        "teamGameId": "2027|0022700094|"
+      }
+    },
+    "negative_bounds": {
+      "expectedReason": "NEGATIVE_BOUNDS",
+      "observed": {
+        "abstained": {
+          "reason": "NEGATIVE_BOUNDS",
+          "status": "abstained",
+          "teamGameId": "2027|0022700093|9900000095"
+        },
+        "raised": {
+          "code": "NEGATIVE_BOUNDS",
+          "detail": {
+            "lower": -2.0,
+            "upper": 30.0
+          },
+          "message": "player A bounds has a negative bound",
+          "teamGameId": "2027|0022700093|9900000095"
+        }
+      },
+      "spec": {
+        "drawCount": 8,
+        "gameId": "0022700093",
+        "opponent": "9900000096",
+        "originSlot": "E1@2027-02-02T23:45:00Z",
+        "otProbabilities": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "players": [
+          {
+            "bounds": [
+              -2.0,
+              30.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "A",
+            "status": "available",
+            "targetMinutes": [
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0
+            ]
+          },
+          {
+            "bounds": [
+              0.0,
+              48.0
+            ],
+            "playProbability": 1.0,
+            "playerId": "B",
+            "status": "available",
+            "targetMinutes": [
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0,
+              20.0
+            ]
+          }
+        ],
+        "residual": {
+          "bounds": [
+            0.0,
+            null
+          ],
+          "mean": 0.0,
+          "sd": 0.0
+        },
+        "season": "2027",
+        "seed": 93,
+        "targetDate": "2027-02-03",
+        "team": "9900000095",
+        "teamGameId": "2027|0022700093|9900000095"
+      }
+    }
+  },
+  "drawCount": 320,
+  "files": {
+    "draws.jsonl": {
+      "bytes": 8524635,
+      "sha256": "6faba58e68c095b5a233f48aae37d5d9c5be83f880099e99196a74e29dc5d213"
+    },
+    "team-games.json": {
+      "bytes": 4511447,
+      "sha256": "93ecc38aab3c73e817a085890fe3dfef75cd2ef5e78325b41c873608a899ddde"
+    }
+  },
+  "fixtureDataSha256": "bb45a57dac4b4d568c33d47cc1db62f3ce8644adbdabdbd808a2fbddfecb5b7b",
+  "fixtureId": "prospective-2027-rotation-fixture-1",
+  "fixtureVersion": "rotation-fixture-1",
+  "manifestSha256": "7373bc82dfa86a20d25bbdc4bc7ea28ef883b87be41a8b36f1d191d3173f1d62",
+  "playerGameCount": 114,
+  "teamGameCount": 11,
+  "teamGameIds": [
+    "2025|0022500318|1610612755",
+    "2025|0022500318|1610612764",
+    "2025|0022500320|1610612738",
+    "2025|0022500320|1610612752",
+    "2027|0022700001|9900000001",
+    "2027|0022700002|9900000003",
+    "2027|0022700003|9900000005",
+    "2027|0022700004|9900000007",
+    "2027|0022700005|9900000009",
+    "2027|0022700006|9900000011",
+    "2027|0022700006|9900000012"
+  ],
+  "teamGames": {
+    "2025|0022500318|1610612755": {
+      "constraints": {
+        "activePlayersMean": 11.45,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 244.0625,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.1625,
+        "residentResidualMinutesMean": 2.0507982725776204,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 1.4210854715202004e-13,
+        "teamTotalMean": 244.0625,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [
+        "1626162",
+        "1630570",
+        "203954"
+      ],
+      "residualMean": 2.0507982725776204,
+      "teamTotalBudget": 244.0625,
+      "transfers": {
+        "maxAbsTransfer": 46.7,
+        "meanAbsTransfer": 5.48465168588747,
+        "meanAbsTransferActive": 2.623098495117139,
+        "meanSignedTransfer": -2.5994428081603065,
+        "meanSignedTransferActive": 0.9046678182610521,
+        "totalAbsTransfer": 24571.239552775864
+      }
+    },
+    "2025|0022500318|1610612764": {
+      "constraints": {
+        "activePlayersMean": 16.290625,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 244.0625,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.1625,
+        "residentResidualMinutesMean": 0.20091104854960967,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 8.526512829121202e-14,
+        "teamTotalMean": 244.0625,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [],
+      "residualMean": 0.20091104854960967,
+      "teamTotalBudget": 244.0625,
+      "transfers": {
+        "maxAbsTransfer": 37.65833333333333,
+        "meanAbsTransfer": 3.0049100343400466,
+        "meanAbsTransferActive": 2.0322504887394337,
+        "meanSignedTransfer": -2.665010683252756,
+        "meanSignedTransferActive": -1.6566855046107565,
+        "totalAbsTransfer": 17308.281797798667
+      }
+    },
+    "2025|0022500320|1610612738": {
+      "constraints": {
+        "activePlayersMean": 12.384375,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 240.3125,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.0125,
+        "residentResidualMinutesMean": 0.5459005955582088,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 1.1368683772161603e-13,
+        "teamTotalMean": 240.3125,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [
+        "1628369",
+        "1631199",
+        "1642917"
+      ],
+      "residualMean": 0.5459005955582088,
+      "teamTotalBudget": 240.3125,
+      "transfers": {
+        "maxAbsTransfer": 39.35,
+        "meanAbsTransfer": 3.5868359693651075,
+        "meanAbsTransferActive": 1.866236893621587,
+        "meanSignedTransfer": -2.737111947301777,
+        "meanSignedTransferActive": -0.9056606587379827,
+        "totalAbsTransfer": 16069.025142755681
+      }
+    },
+    "2025|0022500320|1610612752": {
+      "constraints": {
+        "activePlayersMean": 12.71875,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 240.3125,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.0125,
+        "residentResidualMinutesMean": 1.1393604036321154,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 8.526512829121202e-14,
+        "teamTotalMean": 240.3125,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [
+        "1628384",
+        "1629013"
+      ],
+      "residualMean": 1.1393604036321154,
+      "teamTotalBudget": 240.3125,
+      "transfers": {
+        "maxAbsTransfer": 39.905,
+        "meanAbsTransfer": 1.9889244056930375,
+        "meanAbsTransferActive": 1.319625226250158,
+        "meanSignedTransfer": -0.04235535621181815,
+        "meanSignedTransferActive": 0.8230355456603737,
+        "totalAbsTransfer": 8910.381337504808
+      }
+    },
+    "2027|0022700001|9900000001": {
+      "constraints": {
+        "activePlayersMean": 7.0,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 240.0,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.0,
+        "residentResidualMinutesMean": 13.000000000001492,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 5.684341886080802e-14,
+        "teamTotalMean": 239.99999999999994,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [],
+      "residualMean": 13.000000000001492,
+      "teamTotalBudget": 240.0,
+      "transfers": {
+        "maxAbsTransfer": 34.99999999999979,
+        "meanAbsTransfer": 9.285714285714072,
+        "meanAbsTransferActive": 9.285714285714072,
+        "meanSignedTransfer": 9.285714285714072,
+        "meanSignedTransferActive": 9.285714285714072,
+        "totalAbsTransfer": 20799.99999999952
+      }
+    },
+    "2027|0022700002|9900000003": {
+      "constraints": {
+        "activePlayersMean": 7.0,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 240.0,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.0,
+        "residentResidualMinutesMean": 31.000000000000135,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 0.0,
+        "teamTotalMean": 240.0,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [
+        "T_out"
+      ],
+      "residualMean": 31.000000000000135,
+      "teamTotalBudget": 240.0,
+      "transfers": {
+        "maxAbsTransfer": 11.000000000000142,
+        "meanAbsTransfer": 10.99999999999998,
+        "meanAbsTransferActive": 10.99999999999998,
+        "meanSignedTransfer": 10.99999999999998,
+        "meanSignedTransferActive": 10.99999999999998,
+        "totalAbsTransfer": 24639.999999999956
+      }
+    },
+    "2027|0022700003|9900000005": {
+      "constraints": {
+        "activePlayersMean": 7.0,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 240.0,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.0,
+        "residentResidualMinutesMean": 31.000000000000135,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 0.0,
+        "teamTotalMean": 240.0,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [
+        "T_abs"
+      ],
+      "residualMean": 31.000000000000135,
+      "teamTotalBudget": 240.0,
+      "transfers": {
+        "maxAbsTransfer": 11.000000000000142,
+        "meanAbsTransfer": 10.99999999999998,
+        "meanAbsTransferActive": 10.99999999999998,
+        "meanSignedTransfer": 10.99999999999998,
+        "meanSignedTransferActive": 10.99999999999998,
+        "totalAbsTransfer": 24639.999999999956
+      }
+    },
+    "2027|0022700004|9900000007": {
+      "constraints": {
+        "activePlayersMean": 5.0,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 240.0,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.0,
+        "residentResidualMinutesMean": 40.000000000001705,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 0.0,
+        "teamTotalMean": 240.0,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [],
+      "residualMean": 40.000000000001705,
+      "teamTotalBudget": 240.0,
+      "transfers": {
+        "maxAbsTransfer": 3.410605131648481e-13,
+        "meanAbsTransfer": 3.410605131648481e-13,
+        "meanAbsTransferActive": 3.410605131648481e-13,
+        "meanSignedTransfer": -3.410605131648481e-13,
+        "meanSignedTransferActive": -3.410605131648481e-13,
+        "totalAbsTransfer": 5.456968210637569e-10
+      }
+    },
+    "2027|0022700005|9900000009": {
+      "constraints": {
+        "activePlayersMean": 6.0,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 240.0,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.0,
+        "residentResidualMinutesMean": 6.963318810448982e-13,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 0.0,
+        "teamTotalMean": 240.0,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [],
+      "residualMean": 6.963318810448982e-13,
+      "teamTotalBudget": 240.0,
+      "transfers": {
+        "maxAbsTransfer": 4.135358722123783e-12,
+        "meanAbsTransfer": 1.2695030212247123e-12,
+        "meanAbsTransferActive": 1.2695030212247123e-12,
+        "meanSignedTransfer": -1.0894988614988203e-13,
+        "meanSignedTransferActive": -1.0894988614988203e-13,
+        "totalAbsTransfer": 2.4374458007514477e-09
+      }
+    },
+    "2027|0022700006|9900000011": {
+      "constraints": {
+        "activePlayersMean": 6.0,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 256.71875,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.66875,
+        "residentResidualMinutesMean": 2.388392857144316,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 0.0,
+        "teamTotalMean": 256.71875,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [],
+      "residualMean": 2.388392857144316,
+      "teamTotalBudget": 256.71875,
+      "transfers": {
+        "maxAbsTransfer": 7.142857142857153,
+        "meanAbsTransfer": 2.388392857143216,
+        "meanAbsTransferActive": 2.388392857143216,
+        "meanSignedTransfer": 2.388392857142613,
+        "meanSignedTransferActive": 2.388392857142613,
+        "totalAbsTransfer": 4585.714285714975
+      }
+    },
+    "2027|0022700006|9900000012": {
+      "constraints": {
+        "activePlayersMean": 6.0,
+        "boundsRespectedRate": 1.0,
+        "budgetMean": 256.71875,
+        "draws": 320,
+        "nonnegativeRate": 1.0,
+        "officialZeroPlayersExactlyZero": true,
+        "otPeriodsMean": 0.66875,
+        "residentResidualMinutesMean": 2.388392857144316,
+        "residualBoundsRespectedRate": 1.0,
+        "teamTotalEqualsBudgetWithinToleranceRate": 1.0,
+        "teamTotalMaxAbsError": 0.0,
+        "teamTotalMean": 256.71875,
+        "teamTotalTolerance": 1e-06
+      },
+      "officialZeroPlayers": [],
+      "residualMean": 2.388392857144316,
+      "teamTotalBudget": 256.71875,
+      "transfers": {
+        "maxAbsTransfer": 7.142857142857153,
+        "meanAbsTransfer": 2.388392857143216,
+        "meanAbsTransferActive": 2.388392857143216,
+        "meanSignedTransfer": 2.388392857142613,
+        "meanSignedTransferActive": 2.388392857142613,
+        "totalAbsTransfer": 4585.714285714975
+      }
+    }
+  }
+}

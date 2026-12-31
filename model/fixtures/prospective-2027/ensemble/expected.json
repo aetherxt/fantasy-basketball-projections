@@ -1,0 +1,1068 @@
+{
+  "adaptiveScheduleWeeks": [
+    "2026-W06",
+    "2026-W07"
+  ],
+  "adaptiveWeeks": {
+    "2026-W06": {
+      "componentRecentCrps": null,
+      "feedCaseCount": 0,
+      "feedOutcomeCount": 0,
+      "reason": "no_labels_known_before_cutoff",
+      "updated": false,
+      "weights": {
+        "comp_mean": 0.6327281819528198,
+        "comp_shift": 0.0,
+        "comp_trend": 0.36727181804718023,
+        "comp_wide": 0.0
+      }
+    },
+    "2026-W07": {
+      "componentRecentCrps": {
+        "comp_mean": 1.391110398944647,
+        "comp_shift": 3.2955080663660734,
+        "comp_trend": 1.853849317134553,
+        "comp_wide": 3.7314362967665238
+      },
+      "feedCaseCount": 9,
+      "feedOutcomeCount": 3,
+      "reason": "updated_from_known_labels",
+      "updated": true,
+      "weights": {
+        "comp_mean": 0.5,
+        "comp_shift": 0.0,
+        "comp_trend": 0.49999999999999994,
+        "comp_wide": 0.0
+      }
+    },
+    "2026-W08": {
+      "componentRecentCrps": {
+        "comp_mean": 1.4585978642754396,
+        "comp_shift": 3.31106777740907,
+        "comp_trend": 1.6640929181631277,
+        "comp_wide": 3.624642327269982
+      },
+      "feedCaseCount": 11,
+      "feedOutcomeCount": 4,
+      "reason": "updated_from_known_labels",
+      "updated": true,
+      "weights": {
+        "comp_mean": 0.5,
+        "comp_shift": 0.0,
+        "comp_trend": 0.5,
+        "comp_wide": 0.0
+      }
+    }
+  },
+  "binding": {
+    "evaluationCaseCount": 12,
+    "firstEvaluationOriginUtc": "2026-01-26T12:00:00Z",
+    "fitCutoffStrictlyBeforeAllOrigins": true,
+    "fitCutoffUtc": "2026-01-19T00:00:00Z",
+    "lastEvaluationOriginUtc": "2026-02-08T12:00:00Z",
+    "manifestSha256": "a66a0d30cdb876211073f1bebcc7534f685fbccba2600a28f26f81939db4a3ef"
+  },
+  "components": [
+    "comp_mean",
+    "comp_shift",
+    "comp_trend",
+    "comp_wide"
+  ],
+  "coverage": {
+    "arms": {
+      "adaptive_mixture": {
+        "abstained": 0,
+        "authoritativeAvailable": 12,
+        "authoritativeAvailableRate": 1.0,
+        "fallback": 1,
+        "fallbackRate": 0.08333333333333333,
+        "forecastAvailable": 12,
+        "forecastAvailableRate": 1.0,
+        "issued": 11
+      },
+      "best_fixed_component": {
+        "abstained": 1,
+        "authoritativeAvailable": 11,
+        "authoritativeAvailableRate": 0.9166666666666666,
+        "fallback": 0,
+        "fallbackRate": 0.0,
+        "forecastAvailable": 11,
+        "forecastAvailableRate": 0.9166666666666666,
+        "issued": 11
+      },
+      "frozen_mixture": {
+        "abstained": 0,
+        "authoritativeAvailable": 12,
+        "authoritativeAvailableRate": 1.0,
+        "fallback": 1,
+        "fallbackRate": 0.08333333333333333,
+        "forecastAvailable": 12,
+        "forecastAvailableRate": 1.0,
+        "issued": 11
+      },
+      "simple_average_mixture": {
+        "abstained": 0,
+        "authoritativeAvailable": 12,
+        "authoritativeAvailableRate": 1.0,
+        "fallback": 1,
+        "fallbackRate": 0.08333333333333333,
+        "forecastAvailable": 12,
+        "forecastAvailableRate": 1.0,
+        "issued": 11
+      }
+    },
+    "authoritativeCases": 12,
+    "authoritativeOutcomes": 4,
+    "cases": 12,
+    "componentPresence": {
+      "comp_mean": {
+        "presentCases": 11,
+        "presentRate": 0.9166666666666666
+      },
+      "comp_shift": {
+        "presentCases": 12,
+        "presentRate": 1.0
+      },
+      "comp_trend": {
+        "presentCases": 12,
+        "presentRate": 1.0
+      },
+      "comp_wide": {
+        "presentCases": 12,
+        "presentRate": 1.0
+      }
+    },
+    "distinctOutcomes": 4,
+    "isoWeeks": 2,
+    "outcomeStates": {
+      "verified_played": 12
+    }
+  },
+  "drawCount": 16,
+  "fit": {
+    "bestComponent": "comp_mean",
+    "componentCrps": {
+      "comp_mean": 1.7470925820312495,
+      "comp_shift": 2.8509091927083334,
+      "comp_trend": 2.091461534722222,
+      "comp_wide": 3.6604438289930554
+    },
+    "evidenceSha256": "537b825fd4c21f1c531535a73f38f0da8fcf81fd6156dd68efca516a2813b52b",
+    "expectedCrps": 1.5721054722467693,
+    "fitCohort": {
+      "caseKeysSha256": "b06e1bc9251e8f43186222bc4e7b786da62ba1047e266daa4c47811c5ddf93df",
+      "cases": 9,
+      "distinctOutcomes": 3,
+      "excluded": {
+        "unlabeled_at_cutoff": 12
+      },
+      "isoWeeks": 1,
+      "labelsKnownAtCutoff": 3,
+      "weekKeys": [
+        "2026-W03"
+      ],
+      "weightSum": 3.0
+    },
+    "weights": {
+      "comp_mean": 0.6327281819528198,
+      "comp_shift": 0.0,
+      "comp_trend": 0.36727181804718023,
+      "comp_wide": 0.0
+    }
+  },
+  "fitCutoffUtc": "2026-01-19T00:00:00Z",
+  "forecastCaseKeys": {
+    "adaptive_mixture": {
+      "2026|0022500011|100011|37f110a6426b573b|R1@2026-02-01T12:00:00Z": {
+        "assignment": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500011|100011|37f110a6426b573b|R3@2026-01-30T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500011|100011|37f110a6426b573b|R7@2026-01-26T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R1@2026-02-03T12:00:00Z": {
+        "assignment": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R3@2026-02-01T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R7@2026-01-28T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R1@2026-02-05T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R3@2026-02-03T12:00:00Z": {
+        "assignment": [
+          1,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R7@2026-01-30T12:00:00Z": {
+        "assignment": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R1@2026-02-08T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_trend": 1.0
+        },
+        "status": "fallback"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R3@2026-02-06T12:00:00Z": {
+        "assignment": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.5,
+          "comp_trend": 0.49999999999999994
+        },
+        "status": "issued"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R7@2026-02-02T12:00:00Z": {
+        "assignment": [
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.5,
+          "comp_trend": 0.49999999999999994
+        },
+        "status": "issued"
+      }
+    },
+    "best_fixed_component": {
+      "2026|0022500011|100011|37f110a6426b573b|R1@2026-02-01T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500011|100011|37f110a6426b573b|R3@2026-01-30T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500011|100011|37f110a6426b573b|R7@2026-01-26T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R1@2026-02-03T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R3@2026-02-01T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R7@2026-01-28T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R1@2026-02-05T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R3@2026-02-03T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R7@2026-01-30T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R1@2026-02-08T12:00:00Z": {
+        "assignment": null,
+        "effectiveWeights": {},
+        "status": "abstained"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R3@2026-02-06T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R7@2026-02-02T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 1.0
+        },
+        "status": "issued"
+      }
+    },
+    "frozen_mixture": {
+      "2026|0022500011|100011|37f110a6426b573b|R1@2026-02-01T12:00:00Z": {
+        "assignment": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500011|100011|37f110a6426b573b|R3@2026-01-30T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500011|100011|37f110a6426b573b|R7@2026-01-26T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R1@2026-02-03T12:00:00Z": {
+        "assignment": [
+          1,
+          0,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R3@2026-02-01T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500012|100012|37f110a6426b573b|R7@2026-01-28T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R1@2026-02-05T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R3@2026-02-03T12:00:00Z": {
+        "assignment": [
+          1,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500013|100013|37f110a6426b573b|R7@2026-01-30T12:00:00Z": {
+        "assignment": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R1@2026-02-08T12:00:00Z": {
+        "assignment": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_trend": 1.0
+        },
+        "status": "fallback"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R3@2026-02-06T12:00:00Z": {
+        "assignment": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      },
+      "2026|0022500014|100014|37f110a6426b573b|R7@2026-02-02T12:00:00Z": {
+        "assignment": [
+          0,
+          1,
+          1,
+          1,
+          1,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "effectiveWeights": {
+          "comp_mean": 0.6327281819528198,
+          "comp_trend": 0.36727181804718023
+        },
+        "status": "issued"
+      }
+    }
+  },
+  "manifestSha256": "a66a0d30cdb876211073f1bebcc7534f685fbccba2600a28f26f81939db4a3ef",
+  "missingCaseKey": "2026|0022500014|100014|37f110a6426b573b|R1@2026-02-08T12:00:00Z",
+  "missingComponent": "comp_mean",
+  "tuning": {
+    "devCaseCount": 11,
+    "devCrpsFrozen": 1.4137630262597178,
+    "devCrpsSelected": 1.403950236016562,
+    "devWeeks": [
+      "2026-W06",
+      "2026-W07"
+    ],
+    "eligibleCandidateCount": 4,
+    "selected": {
+      "learningRate": 8.0,
+      "minFeedWeight": 0.5,
+      "recencyHalfLifeDays": 14.0,
+      "weightCap": 0.5
+    }
+  }
+}

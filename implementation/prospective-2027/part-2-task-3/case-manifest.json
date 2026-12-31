@@ -1,0 +1,83 @@
+{
+  "caseCount": 1400,
+  "cleanRooms": "read-only DB and Task 2 artifacts; no files modified outside this task's evidence/fixture/model/test scope",
+  "cohortCounts": {
+    "allSelected": {
+      "noTeammateEvidence": 802,
+      "roleActiveAtOrigin": 458,
+      "roleChange": 923,
+      "roleRevertedBeforeOrigin": 465,
+      "stable": 477,
+      "teammateAbsentAtTrigger": 121,
+      "teammateReturnedBeforeOrigin": 108
+    },
+    "primaryNextAppearance": {
+      "next_appearance_all": 1165,
+      "next_appearance_role_active_at_origin": 382,
+      "next_appearance_role_cohort": 764,
+      "next_appearance_role_early_horizon": 368,
+      "next_appearance_role_late_horizon": 396,
+      "next_appearance_role_no_teammate_evidence": 659,
+      "next_appearance_role_reverted_before_origin": 382,
+      "next_appearance_role_teammate_absent": 105,
+      "next_appearance_role_teammate_returned": 93,
+      "next_appearance_stable": 401
+    }
+  },
+  "distinctOutcomes": 1400,
+  "envName": "task2-retrospective-slice",
+  "evidence": {
+    "casesWithInterveningAppearance": 235,
+    "interveningAppearanceCounts": {
+      "0": 1165,
+      "1": 235
+    },
+    "origins": 12,
+    "roleLabelMismatchCases": 0
+  },
+  "generatedAtUtc": "2026-12-30T20:47:05Z",
+  "ii2Composition": {
+    "availableAtRun": true,
+    "currentAdapterStatus": {
+      "available": true,
+      "module": "model.challenger_robust_workload",
+      "moduleSha256": "aa7ba8167108e1da0290631aee58f5531383709cd8801faa81fea5053005c182",
+      "paramsPath": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-2/robust-params.json",
+      "paramsSha256": "ad6a88483e68b25becf7b0a9d6b836b9cd411347b3b033ff263d50e574e40ce4",
+      "reason": null
+    },
+    "paramsSha256AtRun": "ad6a88483e68"
+  },
+  "nextAppearanceCheck": {
+    "casesTargetNotNextAppearance": 235,
+    "primaryNextAppearanceCases": 1165,
+    "rule": "no verified played appearance with origin_day <= date < target_date; primary slice only",
+    "selectedCases": 1400
+  },
+  "outcomeStates": {
+    "unverified": 623,
+    "verified_dnp": 162,
+    "verified_played": 615
+  },
+  "roleLabelMismatchCases": 0,
+  "schemaVersion": "part-2-task-3-case-manifest-1",
+  "selection": {
+    "block": "diagnostic_repeat",
+    "leadCaseCount": 2528,
+    "leadOffsetDays": 1,
+    "roleCaseCountAvailable": 923,
+    "sampleSeed": "part-2-task-3",
+    "selectedCases": 1400,
+    "selectedRoleCases": 923,
+    "selectedStableCases": 477,
+    "selectionRule": "all origin-known roleChange (roleForecastIndex 1..5) cases at the primary R1 lead in the diagnostic block plus a deterministic sha256(seed|caseKey) sample of stable cases up to 1400 cases; no outcome state used for selection",
+    "stableCaseCountAvailable": 1605
+  },
+  "sourceHashes": {
+    "dataset_cases": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea",
+    "dataset_features": "4040798b2208e23aa8bd75cc25b140945c591c194df4e65229baafe3fc59443a",
+    "dataset_manifest": "c879f8fcd4f8c5f84729e651ae8f9f98578d096bd172cd3fabed07a25a245e86",
+    "dataset_outcomes": "1c732d133e2d1b1a3a18b6c3dd8d43d81e3604efe2ebca1f76036a389405d9e4",
+    "scorecard_case_labels": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301"
+  }
+}

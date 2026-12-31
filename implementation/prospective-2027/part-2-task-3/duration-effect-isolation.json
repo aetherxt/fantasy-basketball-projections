@@ -1,0 +1,229 @@
+{
+  "byRoleAge": {
+    "1": {
+      "activeAtOrigin": 219,
+      "activeOnly": {
+        "constantMeanHazard": 0.44503,
+        "constantMeanIssuedMinutes": 23.322003,
+        "constantMeanWeight": 0.55497,
+        "durationMeanHazard": 0.526232,
+        "durationMeanIssuedMinutes": 23.314548,
+        "durationMeanWeight": 0.473768
+      },
+      "allCaseMeanHazard": {
+        "constant": 0.44503,
+        "duration": 0.526232
+      },
+      "allCaseMeanIssuedMinutes": {
+        "composed": 23.308319,
+        "constant": 23.322003,
+        "duration": 23.314548,
+        "fixed": 23.297346
+      },
+      "allCaseMeanWeight": {
+        "constant": 0.55497,
+        "duration": 0.473768
+      },
+      "cases": 219
+    },
+    "2": {
+      "activeAtOrigin": 107,
+      "activeOnly": {
+        "constantMeanHazard": 0.447715,
+        "constantMeanIssuedMinutes": 24.683221,
+        "constantMeanWeight": 0.552285,
+        "durationMeanHazard": 0.418356,
+        "durationMeanIssuedMinutes": 24.672415,
+        "durationMeanWeight": 0.581644
+      },
+      "allCaseMeanHazard": {
+        "constant": 0.447715,
+        "duration": 0.418356
+      },
+      "allCaseMeanIssuedMinutes": {
+        "composed": 23.78534,
+        "constant": 23.727569,
+        "duration": 23.719809,
+        "fixed": 23.636137
+      },
+      "allCaseMeanWeight": {
+        "constant": 0.396608,
+        "duration": 0.417691
+      },
+      "cases": 149
+    },
+    "3": {
+      "activeAtOrigin": 16,
+      "activeOnly": {
+        "constantMeanHazard": 0.460222,
+        "constantMeanIssuedMinutes": 25.894727,
+        "constantMeanWeight": 0.539778,
+        "durationMeanHazard": 0.367228,
+        "durationMeanIssuedMinutes": 25.518164,
+        "durationMeanWeight": 0.632772
+      },
+      "allCaseMeanHazard": {
+        "constant": 0.460222,
+        "duration": 0.367228
+      },
+      "allCaseMeanIssuedMinutes": {
+        "composed": 24.835337,
+        "constant": 24.46883,
+        "duration": 24.417334,
+        "fixed": 23.898331
+      },
+      "allCaseMeanWeight": {
+        "constant": 0.073816,
+        "duration": 0.086533
+      },
+      "cases": 117
+    },
+    "4": {
+      "activeAtOrigin": 25,
+      "activeOnly": {
+        "constantMeanHazard": 0.452669,
+        "constantMeanIssuedMinutes": 20.524812,
+        "constantMeanWeight": 0.547331,
+        "durationMeanHazard": 0.319471,
+        "durationMeanIssuedMinutes": 20.338562,
+        "durationMeanWeight": 0.680529
+      },
+      "allCaseMeanHazard": {
+        "constant": 0.452669,
+        "duration": 0.319471
+      },
+      "allCaseMeanIssuedMinutes": {
+        "composed": 22.177853,
+        "constant": 22.064254,
+        "duration": 22.034214,
+        "fixed": 21.764647
+      },
+      "allCaseMeanWeight": {
+        "constant": 0.088279,
+        "duration": 0.109763
+      },
+      "cases": 155
+    },
+    "5": {
+      "activeAtOrigin": 15,
+      "activeOnly": {
+        "constantMeanHazard": 0.463485,
+        "constantMeanIssuedMinutes": 20.450417,
+        "constantMeanWeight": 0.536515,
+        "durationMeanHazard": 0.296987,
+        "durationMeanIssuedMinutes": 19.947187,
+        "durationMeanWeight": 0.703013
+      },
+      "allCaseMeanHazard": {
+        "constant": 0.463485,
+        "duration": 0.296987
+      },
+      "allCaseMeanIssuedMinutes": {
+        "composed": 23.07752,
+        "constant": 22.835005,
+        "duration": 22.774131,
+        "fixed": 22.004499
+      },
+      "allCaseMeanWeight": {
+        "constant": 0.064901,
+        "duration": 0.085042
+      },
+      "cases": 124
+    }
+  },
+  "composedParity": {
+    "cases": 1400,
+    "sameAllMHatAsFixed": 0,
+    "sameHazardAsDuration": 1400,
+    "sameWeightAsDuration": 1400
+  },
+  "design": "constant_hazard and duration_hazard share identical pre/all emission profiles (same fixed recent-workload adapter, same prior pool and tuning), the same moment-matched mixture rule, the same simulator and the same case seed/320 draws; only the active-role probability differs (1 - h_const vs 1 - h_dur(age, direction, verified teammate absence/return)).",
+  "emissionIdentity": {
+    "cases": 1400,
+    "sameAllProfileAcrossFixedAdapterArms": 1400,
+    "samePreProfileAcrossFixedAdapterArms": 1400
+  },
+  "hazardCurves": {
+    "constant": {
+      "contraction": [
+        0.474301,
+        0.474301,
+        0.474301,
+        0.474301,
+        0.474301
+      ],
+      "default": [
+        0.42022,
+        0.42022,
+        0.42022,
+        0.42022,
+        0.42022
+      ],
+      "teammateAbsent": [
+        0.404014,
+        0.404014,
+        0.404014,
+        0.404014,
+        0.404014
+      ],
+      "teammateReturned": [
+        0.446071,
+        0.446071,
+        0.446071,
+        0.446071,
+        0.446071
+      ]
+    },
+    "duration": {
+      "contraction": [
+        0.550245,
+        0.440107,
+        0.377656,
+        0.335566,
+        0.30459
+      ],
+      "default": [
+        0.503784,
+        0.394782,
+        0.334916,
+        0.295329,
+        0.266577
+      ],
+      "teammateAbsent": [
+        0.477495,
+        0.369941,
+        0.3119,
+        0.273913,
+        0.246517
+      ],
+      "teammateReturned": [
+        0.537737,
+        0.427721,
+        0.365879,
+        0.324417,
+        0.294015
+      ]
+    }
+  },
+  "originChecks": {
+    "cases": 1400,
+    "resolvedAgeMatchesLabel": 923,
+    "resolvedDirectionMatchesLabel": 923,
+    "roleCases": 923,
+    "roleTriggerBeforeOrigin": 923,
+    "roleTriggerNotBeforeOrigin": 0
+  },
+  "parity": {
+    "roleCasesActiveAtOrigin": 458,
+    "roleCasesChecked": 923,
+    "roleCasesDifferConstantVsDuration": 458,
+    "roleCasesIdenticalConstantVsDuration": 465,
+    "roleCasesRevertedBeforeOrigin": 465,
+    "stableCasesChecked": 477,
+    "stableCasesIdenticalAcrossArms": 477
+  },
+  "weightFormula": {
+    "rows": 916,
+    "weightEqualsOneMinusHazard": 916
+  }
+}

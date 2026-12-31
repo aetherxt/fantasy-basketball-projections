@@ -1,0 +1,667 @@
+{
+  "assertions": {
+    "allFutureVariantsIdentical": true,
+    "durableDurationWeightAboveConstant": true,
+    "noTeammateEvidenceUsesPooledDurationCurve": true,
+    "seasonEndForecastIssued": true,
+    "shortRotationDurationWeightBelowConstant": true,
+    "shortRotationReturnedHazardAbovePooled": true
+  },
+  "cases": {
+    "durable_midseason_increase": {
+      "emission": {
+        "constant_hazard": {
+          "allMHat": 20.9256,
+          "mHat": 18.3254,
+          "preMHat": 14.7378,
+          "weight": 0.57978
+        },
+        "duration_hazard": {
+          "allMHat": 20.9256,
+          "mHat": 19.2761,
+          "preMHat": 14.7378,
+          "weight": 0.733423
+        },
+        "fixed_workload": {
+          "allMHat": 20.9256,
+          "mHat": 20.9256,
+          "preMHat": 14.7378,
+          "weight": 1.0
+        }
+      },
+      "forecast": {
+        "constant_hazard": {
+          "draws": 320,
+          "fptsMean": 11.959219,
+          "minutesMean": 18.217188,
+          "minutesMedian": 19.0,
+          "reason": null,
+          "status": "issued"
+        },
+        "duration_hazard": {
+          "draws": 320,
+          "fptsMean": 12.505781,
+          "minutesMean": 19.095312,
+          "minutesMedian": 20.0,
+          "reason": null,
+          "status": "issued"
+        },
+        "fixed_workload": {
+          "draws": 320,
+          "fptsMean": 13.662031,
+          "minutesMean": 20.721875,
+          "minutesMedian": 21.5,
+          "reason": null,
+          "status": "issued"
+        }
+      },
+      "noLeakage": {
+        "futureRowsDropped": 1,
+        "identicalAcrossFutureVariants": true,
+        "maxKnownDate": "2026-02-19",
+        "realizedReturnDateUsed": false
+      },
+      "originDay": "2026-02-20",
+      "role": {
+        "age": 5,
+        "direction": "expansion",
+        "episodeActiveAtOrigin": true,
+        "playedCount": 13,
+        "postTriggerAppearances": [
+          {
+            "date": "2026-02-12",
+            "gameId": "fixture2026021210",
+            "minutes": 27.0,
+            "opportunity": 19.759999999999998,
+            "shifted": true,
+            "starter": false
+          },
+          {
+            "date": "2026-02-14",
+            "gameId": "fixture2026021411",
+            "minutes": 26.0,
+            "opportunity": 19.759999999999998,
+            "shifted": true,
+            "starter": false
+          },
+          {
+            "date": "2026-02-17",
+            "gameId": "fixture2026021712",
+            "minutes": 27.0,
+            "opportunity": 19.759999999999998,
+            "shifted": true,
+            "starter": false
+          },
+          {
+            "date": "2026-02-19",
+            "gameId": "fixture2026021913",
+            "minutes": 26.0,
+            "opportunity": 19.759999999999998,
+            "shifted": true,
+            "starter": false
+          }
+        ],
+        "roleChange": true,
+        "triggerDate": "2026-02-10",
+        "triggerTypes": [
+          "minutes_jump_up"
+        ]
+      },
+      "transition": {
+        "constant_hazard": {
+          "age": 5,
+          "arm": "constant_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.42022,
+          "hazardCoefficients": [
+            -0.32187153961595194,
+            0.2189866296207159,
+            -0.06689458783253391,
+            0.17220860136736207
+          ],
+          "hazardModel": "constant",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-02-10",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.57978
+        },
+        "duration_hazard": {
+          "age": 5,
+          "arm": "duration_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.266577,
+          "hazardCoefficients": [
+            0.015136211933397956,
+            -0.6382333917297859,
+            0.18652567142550616,
+            -0.10521571946850675,
+            0.2413141726641052
+          ],
+          "hazardModel": "duration_log",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-02-10",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.733423
+        },
+        "fixed_workload": {
+          "age": 5,
+          "arm": "fixed_workload",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.0,
+          "hazardModel": null,
+          "mode": "role_fixed",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-02-10",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 1.0
+        }
+      }
+    },
+    "no_teammate_evidence": {
+      "emission": {
+        "constant_hazard": {
+          "allMHat": 18.8661,
+          "mHat": 17.5019,
+          "preMHat": 15.6197,
+          "weight": 0.57978
+        },
+        "duration_hazard": {
+          "allMHat": 18.8661,
+          "mHat": 17.5845,
+          "preMHat": 15.6197,
+          "weight": 0.605218
+        },
+        "fixed_workload": {
+          "allMHat": 18.8661,
+          "mHat": 18.8661,
+          "preMHat": 15.6197,
+          "weight": 1.0
+        }
+      },
+      "forecast": {
+        "constant_hazard": {
+          "draws": 320,
+          "fptsMean": 11.006406,
+          "minutesMean": 17.365625,
+          "minutesMedian": 18.0,
+          "reason": null,
+          "status": "issued"
+        },
+        "duration_hazard": {
+          "draws": 320,
+          "fptsMean": 11.225312,
+          "minutesMean": 17.4375,
+          "minutesMedian": 18.0,
+          "reason": null,
+          "status": "issued"
+        },
+        "fixed_workload": {
+          "draws": 320,
+          "fptsMean": 12.030156,
+          "minutesMean": 18.675,
+          "minutesMedian": 19.5,
+          "reason": null,
+          "status": "issued"
+        }
+      },
+      "noLeakage": {
+        "futureRowsDropped": 1,
+        "identicalAcrossFutureVariants": true,
+        "maxKnownDate": "2026-02-05",
+        "realizedReturnDateUsed": false
+      },
+      "originDay": "2026-02-06",
+      "role": {
+        "age": 2,
+        "direction": "expansion",
+        "episodeActiveAtOrigin": true,
+        "playedCount": 10,
+        "postTriggerAppearances": [
+          {
+            "date": "2026-02-05",
+            "gameId": "fixture2026020510",
+            "minutes": 26.0,
+            "opportunity": 18.759999999999998,
+            "shifted": true,
+            "starter": false
+          }
+        ],
+        "roleChange": true,
+        "triggerDate": "2026-02-03",
+        "triggerTypes": [
+          "minutes_jump_up"
+        ]
+      },
+      "transition": {
+        "constant_hazard": {
+          "age": 2,
+          "arm": "constant_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.42022,
+          "hazardCoefficients": [
+            -0.32187153961595194,
+            0.2189866296207159,
+            -0.06689458783253391,
+            0.17220860136736207
+          ],
+          "hazardModel": "constant",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-02-03",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.57978
+        },
+        "duration_hazard": {
+          "age": 2,
+          "arm": "duration_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.394782,
+          "hazardCoefficients": [
+            0.015136211933397956,
+            -0.6382333917297859,
+            0.18652567142550616,
+            -0.10521571946850675,
+            0.2413141726641052
+          ],
+          "hazardModel": "duration_log",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-02-03",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.605218
+        },
+        "fixed_workload": {
+          "age": 2,
+          "arm": "fixed_workload",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.0,
+          "hazardModel": null,
+          "mode": "role_fixed",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-02-03",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 1.0
+        }
+      }
+    },
+    "season_end_censoring": {
+      "emission": {
+        "constant_hazard": {
+          "allMHat": 20.5293,
+          "mHat": 18.477,
+          "preMHat": 15.6454,
+          "weight": 0.57978
+        },
+        "duration_hazard": {
+          "allMHat": 20.5293,
+          "mHat": 19.0869,
+          "preMHat": 15.6454,
+          "weight": 0.704671
+        },
+        "fixed_workload": {
+          "allMHat": 20.5293,
+          "mHat": 20.5293,
+          "preMHat": 15.6454,
+          "weight": 1.0
+        }
+      },
+      "forecast": {
+        "constant_hazard": {
+          "draws": 320,
+          "fptsMean": 11.8975,
+          "minutesMean": 18.332812,
+          "minutesMedian": 19.0,
+          "reason": null,
+          "status": "issued"
+        },
+        "duration_hazard": {
+          "draws": 320,
+          "fptsMean": 12.168437,
+          "minutesMean": 18.903125,
+          "minutesMedian": 19.5,
+          "reason": null,
+          "status": "issued"
+        },
+        "fixed_workload": {
+          "draws": 320,
+          "fptsMean": 13.348437,
+          "minutesMean": 20.314062,
+          "minutesMedian": 21.0,
+          "reason": null,
+          "status": "issued"
+        }
+      },
+      "noLeakage": {
+        "futureRowsDropped": 1,
+        "identicalAcrossFutureVariants": true,
+        "maxKnownDate": "2026-04-07",
+        "realizedReturnDateUsed": false
+      },
+      "originDay": "2026-04-11",
+      "role": {
+        "age": 4,
+        "direction": "expansion",
+        "episodeActiveAtOrigin": true,
+        "playedCount": 12,
+        "postTriggerAppearances": [
+          {
+            "date": "2026-04-03",
+            "gameId": "fixture2026040310",
+            "minutes": 26.0,
+            "opportunity": 19.759999999999998,
+            "shifted": true,
+            "starter": false
+          },
+          {
+            "date": "2026-04-05",
+            "gameId": "fixture2026040511",
+            "minutes": 25.0,
+            "opportunity": 19.759999999999998,
+            "shifted": true,
+            "starter": false
+          },
+          {
+            "date": "2026-04-07",
+            "gameId": "fixture2026040712",
+            "minutes": 26.0,
+            "opportunity": 19.759999999999998,
+            "shifted": true,
+            "starter": false
+          }
+        ],
+        "roleChange": true,
+        "triggerDate": "2026-04-01",
+        "triggerTypes": [
+          "minutes_jump_up"
+        ]
+      },
+      "transition": {
+        "constant_hazard": {
+          "age": 4,
+          "arm": "constant_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.42022,
+          "hazardCoefficients": [
+            -0.32187153961595194,
+            0.2189866296207159,
+            -0.06689458783253391,
+            0.17220860136736207
+          ],
+          "hazardModel": "constant",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-04-01",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.57978
+        },
+        "duration_hazard": {
+          "age": 4,
+          "arm": "duration_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.295329,
+          "hazardCoefficients": [
+            0.015136211933397956,
+            -0.6382333917297859,
+            0.18652567142550616,
+            -0.10521571946850675,
+            0.2413141726641052
+          ],
+          "hazardModel": "duration_log",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-04-01",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.704671
+        },
+        "fixed_workload": {
+          "age": 4,
+          "arm": "fixed_workload",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.0,
+          "hazardModel": null,
+          "mode": "role_fixed",
+          "roleChange": true,
+          "teammateAbsent": 0,
+          "teammateReturned": 0,
+          "triggerDate": "2026-04-01",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 1.0
+        }
+      }
+    },
+    "short_rotation_teammate_return": {
+      "emission": {
+        "constant_hazard": {
+          "allMHat": 17.9689,
+          "mHat": 16.9031,
+          "preMHat": 15.5797,
+          "weight": 0.553929
+        },
+        "duration_hazard": {
+          "allMHat": 17.9689,
+          "mHat": 16.6841,
+          "preMHat": 15.5797,
+          "weight": 0.462263
+        },
+        "fixed_workload": {
+          "allMHat": 17.9689,
+          "mHat": 17.9689,
+          "preMHat": 15.5797,
+          "weight": 1.0
+        }
+      },
+      "forecast": {
+        "constant_hazard": {
+          "draws": 320,
+          "fptsMean": 10.586094,
+          "minutesMean": 16.790625,
+          "minutesMedian": 17.5,
+          "reason": null,
+          "status": "issued"
+        },
+        "duration_hazard": {
+          "draws": 320,
+          "fptsMean": 10.365469,
+          "minutesMean": 16.584375,
+          "minutesMedian": 17.25,
+          "reason": null,
+          "status": "issued"
+        },
+        "fixed_workload": {
+          "draws": 320,
+          "fptsMean": 11.429531,
+          "minutesMean": 17.796875,
+          "minutesMedian": 18.5,
+          "reason": null,
+          "status": "issued"
+        }
+      },
+      "noLeakage": {
+        "futureRowsDropped": 1,
+        "identicalAcrossFutureVariants": true,
+        "maxKnownDate": "2026-03-24",
+        "realizedReturnDateUsed": false
+      },
+      "originDay": "2026-03-27",
+      "role": {
+        "age": 1,
+        "direction": "expansion",
+        "episodeActiveAtOrigin": true,
+        "playedCount": 9,
+        "postTriggerAppearances": [],
+        "roleChange": true,
+        "triggerDate": "2026-03-24",
+        "triggerTypes": [
+          "minutes_jump_up"
+        ]
+      },
+      "transition": {
+        "constant_hazard": {
+          "age": 1,
+          "arm": "constant_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.446071,
+          "hazardCoefficients": [
+            -0.32187153961595194,
+            0.2189866296207159,
+            -0.06689458783253391,
+            0.17220860136736207
+          ],
+          "hazardModel": "constant",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 1,
+          "teammateReturned": 1,
+          "triggerDate": "2026-03-24",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.553929
+        },
+        "duration_hazard": {
+          "age": 1,
+          "arm": "duration_hazard",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.537737,
+          "hazardCoefficients": [
+            0.015136211933397956,
+            -0.6382333917297859,
+            0.18652567142550616,
+            -0.10521571946850675,
+            0.2413141726641052
+          ],
+          "hazardModel": "duration_log",
+          "mode": "active_mixture",
+          "roleChange": true,
+          "teammateAbsent": 1,
+          "teammateReturned": 1,
+          "triggerDate": "2026-03-24",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 0.462263
+        },
+        "fixed_workload": {
+          "age": 1,
+          "arm": "fixed_workload",
+          "contraction": 0,
+          "direction": "expansion",
+          "episodeActiveAtOrigin": true,
+          "hazard": 0.0,
+          "hazardModel": null,
+          "mode": "role_fixed",
+          "roleChange": true,
+          "teammateAbsent": 1,
+          "teammateReturned": 1,
+          "triggerDate": "2026-03-24",
+          "triggerTypes": [
+            "minutes_jump_up"
+          ],
+          "weight": 1.0
+        }
+      }
+    }
+  },
+  "fitEpisodes": {
+    "summary": {
+      "censorReasons": {
+        "no_follow_up": 1,
+        "none": 3,
+        "season_end_or_data_end": 1,
+        "window_end": 1
+      },
+      "censored": 2,
+      "censoredByDuration": {
+        "3": 1,
+        "5": 1
+      },
+      "direction": {
+        "contraction": 2,
+        "expansion": 3
+      },
+      "episodes": 6,
+      "events": 3,
+      "exposureAppearances": 13,
+      "reversionByDuration": {
+        "1": 1,
+        "2": 2
+      },
+      "teammateAbsentEpisodes": 1,
+      "usableEpisodes": 5
+    },
+    "teammateReturn": {
+      "highMinuteAbsentTeammateIds": [
+        "fixture-teammate"
+      ],
+      "teammateAbsent": true,
+      "teammateReturnedAt": [
+        false,
+        true
+      ]
+    }
+  },
+  "generatedFrom": {
+    "hazardConstantForm": "constant",
+    "hazardDurationForm": "duration_log",
+    "hazardParamsSha256": "c5bb587223a6f9edc5ea30848cbb2d2171fdedaaf71c44e4f9f2388e74d36ad3"
+  },
+  "version": "duration-audit-fixtures-1"
+}

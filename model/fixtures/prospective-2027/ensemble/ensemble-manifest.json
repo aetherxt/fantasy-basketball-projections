@@ -1,0 +1,207 @@
+{
+  "adaptive": {
+    "fallbackComponent": "comp_mean",
+    "fallbackPolicy": "renormalize_available_then_best_component",
+    "grid": {
+      "learningRate": [
+        2.0,
+        4.0,
+        8.0,
+        16.0
+      ],
+      "recencyHalfLifeDays": [
+        7,
+        14,
+        28
+      ],
+      "weightCap": [
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.8
+      ]
+    },
+    "hyperparameters": {
+      "learningRate": 8.0,
+      "minFeedWeight": 0.5,
+      "recencyHalfLifeDays": 14.0,
+      "weightCap": 0.5
+    },
+    "policy": "kl_regularized_recent_component_crps",
+    "selectionRule": "minimise weighted mean dev-adapt expected CRPS over the grid; among candidates within 0.001 CRPS of the grid minimum, prefer the largest learningRate (strongest update), then the largest weightCap, then the longest recencyHalfLifeDays",
+    "selectionTolerance": 0.001,
+    "tuning": {
+      "devCaseCount": 11,
+      "devCrpsFrozen": 1.4137630262597178,
+      "devCrpsSelected": 1.403950236016562,
+      "devWeeks": [
+        "2026-W06",
+        "2026-W07"
+      ],
+      "evidenceSha256": "850541d518fb1a2e82806265e8f82e370f533b8c7c1f63131136134969ef6fc4",
+      "selected": {
+        "learningRate": 8.0,
+        "minFeedWeight": 0.5,
+        "recencyHalfLifeDays": 14.0,
+        "weightCap": 0.5
+      }
+    },
+    "updateCadence": "weekly Monday 12:00Z"
+  },
+  "componentArtifacts": {
+    "comp_mean": {
+      "sha256": "fb7c0b818a97d74ffd9b4bf10302a226c8a70264b0977c41829ce7c23cc6e943",
+      "version": "task2-retained-arm-1"
+    },
+    "comp_shift": {
+      "sha256": "f2492ff292462aab24379c66e01458f66455a81aec33b65ce0ebc3a55a7e034e",
+      "version": "task2-retained-arm-1"
+    },
+    "comp_trend": {
+      "sha256": "cff23f2e5933c45edc60371df7c9c1a0ce346297908ee01ff1c7d739f9f65eb2",
+      "version": "task2-retained-arm-1"
+    },
+    "comp_wide": {
+      "sha256": "1e012524eb8fff909a7fab4d47794f54e04498a0535c1041282e2688260654aa",
+      "version": "task2-retained-arm-1"
+    }
+  },
+  "components": [
+    "comp_mean",
+    "comp_shift",
+    "comp_trend",
+    "comp_wide"
+  ],
+  "cutoffPolicy": {
+    "consumedSourceCutoff": "component forecasts and verified labels known before the update cutoff; fit labels known before fitCutoffUtc",
+    "fitCutoff": "2026-01-19T00:00:00Z",
+    "fitCutoffEvidenceSha256": "537b825fd4c21f1c531535a73f38f0da8fcf81fd6156dd68efca516a2813b52b",
+    "lateCorrections": "retain issued forecasts; grade latest verified revision; revision enters adaptive weights only after its knownFrom"
+  },
+  "drawCount": 16,
+  "ensembleVersion": "part2-task7-adaptive-ensemble-1",
+  "evaluation": {
+    "evidenceBlock": "final_validation",
+    "evidenceRole": "diagnostic",
+    "firstOriginUtc": "2026-01-26T12:00:00Z",
+    "firstTargetDate": "2026-10-21",
+    "fitCutoffStrictlyBeforeFirstOrigin": true,
+    "lastTargetDate": "2026-12-15",
+    "note": "all Task 2 blocks were already inspected; this is a retrospective diagnostic and never qualifies an arm for release",
+    "slice": {
+      "cases": 12,
+      "outcomes": 4,
+      "sliceSeed": "fixture",
+      "weeks": 2
+    }
+  },
+  "fit": {
+    "bestComponent": "comp_mean",
+    "componentCrps": {
+      "comp_mean": 1.7470925820312495,
+      "comp_shift": 2.8509091927083334,
+      "comp_trend": 2.091461534722222,
+      "comp_wide": 3.6604438289930554
+    },
+    "components": [
+      "comp_mean",
+      "comp_shift",
+      "comp_trend",
+      "comp_wide"
+    ],
+    "evidenceSha256": "537b825fd4c21f1c531535a73f38f0da8fcf81fd6156dd68efca516a2813b52b",
+    "expectedCrps": 1.5721054722467693,
+    "fitBlock": "confirmation",
+    "fitCohort": {
+      "caseKeysSha256": "b06e1bc9251e8f43186222bc4e7b786da62ba1047e266daa4c47811c5ddf93df",
+      "cases": 9,
+      "distinctOutcomes": 3,
+      "excluded": {
+        "unlabeled_at_cutoff": 12
+      },
+      "isoWeeks": 1,
+      "labelsKnownAtCutoff": 3,
+      "weekKeys": [
+        "2026-W03"
+      ],
+      "weightSum": 3.0
+    },
+    "fitCutoffUtc": "2026-01-19T00:00:00Z",
+    "weights": {
+      "comp_mean": 0.6327281819528198,
+      "comp_shift": 0.0,
+      "comp_trend": 0.36727181804718023,
+      "comp_wide": 0.0
+    }
+  },
+  "fitCutoffUtc": "2026-01-19T00:00:00Z",
+  "fitHashes": {
+    "comp_mean": {
+      "cutoffUtc": "2026-01-19T00:00:00Z",
+      "sha256": "fb7c0b818a97d74ffd9b4bf10302a226c8a70264b0977c41829ce7c23cc6e943"
+    },
+    "comp_shift": {
+      "cutoffUtc": "2026-01-19T00:00:00Z",
+      "sha256": "f2492ff292462aab24379c66e01458f66455a81aec33b65ce0ebc3a55a7e034e"
+    },
+    "comp_trend": {
+      "cutoffUtc": "2026-01-19T00:00:00Z",
+      "sha256": "cff23f2e5933c45edc60371df7c9c1a0ce346297908ee01ff1c7d739f9f65eb2"
+    },
+    "comp_wide": {
+      "cutoffUtc": "2026-01-19T00:00:00Z",
+      "sha256": "1e012524eb8fff909a7fab4d47794f54e04498a0535c1041282e2688260654aa"
+    },
+    "ensemble": {
+      "cutoffUtc": "2026-01-19T00:00:00Z",
+      "sha256": "537b825fd4c21f1c531535a73f38f0da8fcf81fd6156dd68efca516a2813b52b"
+    }
+  },
+  "labelPolicy": {
+    "correctedFinals": "new revision with later knownFrom; highest revision known at cutoff is used; earlier revision used before then",
+    "delayedFinals": "excluded from every update cutoff earlier than knownFrom",
+    "diagnosticLabelAvailability": "knownFrom = targetDate + lag days at 00:00Z for Task 2 retrospective labels; only revisions with knownFrom <= update cutoff enter weights",
+    "knownFromLagDays": 2,
+    "replay": "identical revision replay is idempotent"
+  },
+  "manifestVersion": "part2-task7-ensemble-manifest-1",
+  "modelVersion": "part2-task7-challenger-ensemble-1",
+  "protocol": {
+    "id": "prospective-challenger-diagnostic",
+    "name": "Part II.7 adaptive ensemble (bounded retrospective diagnostic)",
+    "part": "part-2-task-7",
+    "status": "draft",
+    "version": 1
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "sourceHashes": {
+    "fixture:cases": "25a659e4da8bc1c5e54562abf5514b34ab8d44acb8da4fe6409b7e067c40fed6",
+    "fixture:labels": "c0771ae553ab6a7cc0b898ad1e495ae32b6d146c3eaf66f2dd343bdcdc67ed61"
+  }
+}

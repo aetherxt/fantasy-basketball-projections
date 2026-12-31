@@ -1,0 +1,1 @@
+../tests/test_challenger_joint_weekly.py

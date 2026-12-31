@@ -1,0 +1,324 @@
+{
+  "cases": [
+    {
+      "case": {
+        "leadHours": 36.0,
+        "leadOffsetDays": 1,
+        "overtimeTrigger": false
+      },
+      "expected": {
+        "cell": "near|low|deep",
+        "historyBin": "deep",
+        "historyDepth": 80.0,
+        "historySource": "history_played_count",
+        "leadBin": "near",
+        "leadHours": 36.0,
+        "leadSource": "leadHours",
+        "restCell": "short|low|deep",
+        "restDaysGap": 3.0,
+        "restGapBin": "short",
+        "roleBin": "low",
+        "roleEntropy": 0.5011535315688264,
+        "roleSource": "relativeWidth",
+        "roleUncertainty": 0.4375
+      },
+      "features": {
+        "forecast_lead_hours": null,
+        "hist_games_l20": 20.0,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 8.0,
+        "history_played_count": 80.0,
+        "hmm_predictive_p10": 25.0,
+        "hmm_predictive_p50": 32.0,
+        "hmm_predictive_p90": 39.0,
+        "hmm_state_expanded": 0.08,
+        "hmm_state_reduced": 0.08,
+        "hmm_state_typical": 0.84,
+        "quarter_ot_game_rate": 0.08,
+        "quarter_ot_minutes_mean": 0.4,
+        "rest_days_gap": 3.0
+      },
+      "label": "near_tip_low_uncertainty_deep_history"
+    },
+    {
+      "case": {
+        "leadHours": 84.0,
+        "leadOffsetDays": 3,
+        "overtimeTrigger": true
+      },
+      "expected": {
+        "cell": "mid|high|medium",
+        "historyBin": "medium",
+        "historyDepth": 35.0,
+        "historySource": "history_played_count",
+        "leadBin": "mid",
+        "leadHours": 84.0,
+        "leadSource": "leadHours",
+        "restCell": "medium|high|medium",
+        "restDaysGap": 5.0,
+        "restGapBin": "medium",
+        "roleBin": "high",
+        "roleEntropy": 0.9976834773764092,
+        "roleSource": "relativeWidth",
+        "roleUncertainty": 1.1111111111111112
+      },
+      "features": {
+        "forecast_lead_hours": null,
+        "hist_games_l20": 20.0,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 8.0,
+        "history_played_count": 35.0,
+        "hmm_predictive_p10": 8.0,
+        "hmm_predictive_p50": 18.0,
+        "hmm_predictive_p90": 28.0,
+        "hmm_state_expanded": 0.35,
+        "hmm_state_reduced": 0.3,
+        "hmm_state_typical": 0.35,
+        "quarter_ot_game_rate": 0.12,
+        "quarter_ot_minutes_mean": 0.7,
+        "rest_days_gap": 5.0
+      },
+      "label": "mid_lead_high_uncertainty_medium_history"
+    },
+    {
+      "case": {
+        "leadHours": 180.0,
+        "leadOffsetDays": 7,
+        "overtimeTrigger": false
+      },
+      "expected": {
+        "cell": "far|mid|thin",
+        "historyBin": "thin",
+        "historyDepth": 8.0,
+        "historySource": "history_played_count",
+        "leadBin": "far",
+        "leadHours": 180.0,
+        "leadSource": "leadHours",
+        "restCell": "long|mid|thin",
+        "restDaysGap": 8.0,
+        "restGapBin": "long",
+        "roleBin": "mid",
+        "roleEntropy": 0.7298466991620975,
+        "roleSource": "relativeWidth",
+        "roleUncertainty": 0.9
+      },
+      "features": {
+        "forecast_lead_hours": null,
+        "hist_games_l20": 8.0,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 6.0,
+        "history_played_count": 8.0,
+        "hmm_predictive_p10": 12.0,
+        "hmm_predictive_p50": 20.0,
+        "hmm_predictive_p90": 30.0,
+        "hmm_state_expanded": 0.2,
+        "hmm_state_reduced": 0.1,
+        "hmm_state_typical": 0.7,
+        "quarter_ot_game_rate": 0.0,
+        "quarter_ot_minutes_mean": 0.0,
+        "rest_days_gap": 8.0
+      },
+      "label": "far_lead_mid_uncertainty_thin_history"
+    },
+    {
+      "case": {
+        "leadHours": 30.0,
+        "leadOffsetDays": 1,
+        "overtimeTrigger": false
+      },
+      "expected": {
+        "cell": "near|high|thin",
+        "historyBin": "thin",
+        "historyDepth": 6.0,
+        "historySource": "hist_games_max",
+        "leadBin": "near",
+        "leadHours": 30.0,
+        "leadSource": "leadHours",
+        "restCell": null,
+        "restDaysGap": null,
+        "restGapBin": null,
+        "roleBin": "high",
+        "roleEntropy": 0.9372305632161295,
+        "roleSource": "stateEntropy",
+        "roleUncertainty": null
+      },
+      "features": {
+        "forecast_lead_hours": null,
+        "hist_games_l20": null,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 6.0,
+        "history_played_count": null,
+        "hmm_predictive_p10": null,
+        "hmm_predictive_p50": null,
+        "hmm_predictive_p90": null,
+        "hmm_state_expanded": 0.2,
+        "hmm_state_reduced": 0.5,
+        "hmm_state_typical": 0.3,
+        "quarter_ot_game_rate": 0.0,
+        "quarter_ot_minutes_mean": 0.0,
+        "rest_days_gap": null
+      },
+      "label": "near_tip_state_entropy_fallback_history_window_fallback"
+    },
+    {
+      "case": {
+        "leadOffsetDays": 3,
+        "overtimeTrigger": false
+      },
+      "expected": {
+        "cell": "mid|mid|medium",
+        "historyBin": "medium",
+        "historyDepth": 60.0,
+        "historySource": "history_played_count",
+        "leadBin": "mid",
+        "leadHours": 77.5,
+        "leadSource": "forecast_lead_hours",
+        "restCell": "medium|mid|medium",
+        "restDaysGap": 4.0,
+        "restGapBin": "medium",
+        "roleBin": "mid",
+        "roleEntropy": 0.5816718657178868,
+        "roleSource": "relativeWidth",
+        "roleUncertainty": 0.5714285714285714
+      },
+      "features": {
+        "forecast_lead_hours": 77.5,
+        "hist_games_l20": 20.0,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 8.0,
+        "history_played_count": 60.0,
+        "hmm_predictive_p10": 20.0,
+        "hmm_predictive_p50": 28.0,
+        "hmm_predictive_p90": 36.0,
+        "hmm_state_expanded": 0.1,
+        "hmm_state_reduced": 0.1,
+        "hmm_state_typical": 0.8,
+        "quarter_ot_game_rate": 0.0,
+        "quarter_ot_minutes_mean": 0.0,
+        "rest_days_gap": 4.0
+      },
+      "label": "forecast_lead_feature_fallback"
+    },
+    {
+      "case": {
+        "leadOffsetDays": 7,
+        "overtimeTrigger": false
+      },
+      "expected": {
+        "cell": "far|high|thin",
+        "historyBin": "thin",
+        "historyDepth": 12.0,
+        "historySource": "hist_games_l20",
+        "leadBin": "far",
+        "leadHours": 168.0,
+        "leadSource": "leadOffsetDays",
+        "restCell": "long|high|thin",
+        "restDaysGap": 10.0,
+        "restGapBin": "long",
+        "roleBin": "high",
+        "roleEntropy": 0.9372305632161295,
+        "roleSource": "relativeWidth",
+        "roleUncertainty": 1.1
+      },
+      "features": {
+        "forecast_lead_hours": null,
+        "hist_games_l20": 12.0,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 8.0,
+        "history_played_count": null,
+        "hmm_predictive_p10": 10.0,
+        "hmm_predictive_p50": 20.0,
+        "hmm_predictive_p90": 32.0,
+        "hmm_state_expanded": 0.3,
+        "hmm_state_reduced": 0.2,
+        "hmm_state_typical": 0.5,
+        "quarter_ot_game_rate": 0.0,
+        "quarter_ot_minutes_mean": 0.0,
+        "rest_days_gap": 10.0
+      },
+      "label": "lead_offset_days_fallback_hist_games_l20"
+    },
+    {
+      "case": {
+        "leadHours": 38.0,
+        "leadOffsetDays": 1,
+        "overtimeTrigger": false
+      },
+      "expected": {
+        "cell": null,
+        "historyBin": "thin",
+        "historyDepth": 20.0,
+        "historySource": "history_played_count",
+        "leadBin": "near",
+        "leadHours": 38.0,
+        "leadSource": "leadHours",
+        "restCell": null,
+        "restDaysGap": 2.0,
+        "restGapBin": "short",
+        "roleBin": null,
+        "roleEntropy": null,
+        "roleSource": null,
+        "roleUncertainty": null
+      },
+      "features": {
+        "forecast_lead_hours": null,
+        "hist_games_l20": 20.0,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 8.0,
+        "history_played_count": 20.0,
+        "hmm_predictive_p10": null,
+        "hmm_predictive_p50": null,
+        "hmm_predictive_p90": null,
+        "hmm_state_expanded": null,
+        "hmm_state_reduced": null,
+        "hmm_state_typical": null,
+        "quarter_ot_game_rate": 0.0,
+        "quarter_ot_minutes_mean": 0.0,
+        "rest_days_gap": 2.0
+      },
+      "label": "missing_role_features_pooled_fallback"
+    },
+    {
+      "case": {
+        "leadHours": 31.0,
+        "leadOffsetDays": 1,
+        "overtimeTrigger": true
+      },
+      "expected": {
+        "cell": "near|low|deep",
+        "historyBin": "deep",
+        "historyDepth": 70.0,
+        "historySource": "history_played_count",
+        "leadBin": "near",
+        "leadHours": 31.0,
+        "leadSource": "leadHours",
+        "restCell": "long|low|deep",
+        "restDaysGap": 9.0,
+        "restGapBin": "long",
+        "roleBin": "low",
+        "roleEntropy": 0.3589962496465303,
+        "roleSource": "relativeWidth",
+        "roleUncertainty": 0.375
+      },
+      "features": {
+        "forecast_lead_hours": null,
+        "hist_games_l20": 20.0,
+        "hist_games_l3": 3.0,
+        "hist_games_l8": 8.0,
+        "history_played_count": 70.0,
+        "hmm_predictive_p10": 26.0,
+        "hmm_predictive_p50": 32.0,
+        "hmm_predictive_p90": 38.0,
+        "hmm_state_expanded": 0.05,
+        "hmm_state_reduced": 0.05,
+        "hmm_state_typical": 0.9,
+        "quarter_ot_game_rate": 0.0,
+        "quarter_ot_minutes_mean": 0.0,
+        "rest_days_gap": 9.0
+      },
+      "label": "near_tip_long_rest_gap_return"
+    }
+  ],
+  "description": "Synthetic case/feature bundles for the Part II.4 strata contract: actual forecast lead from leadHours (with forecast_lead_hours and leadOffsetDays fallbacks), role uncertainty from hmm_predictive_* (with hmm_state_* entropy fallback) and verified history depth from history_played_count (with hist_games_* fallbacks).  rest_days_gap is recorded separately to distinguish forecast lead from days between a player's games.",
+  "schemaVersion": "prospective-2027-dispersion-cases-1"
+}

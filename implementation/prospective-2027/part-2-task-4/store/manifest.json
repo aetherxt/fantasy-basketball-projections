@@ -1,0 +1,141 @@
+{
+  "candidateArtifacts": {
+    "partially_pooled": {
+      "sha256": "afcc098e3e5a4198204a6d6418f0a71d8e910718b0b10417f88bd8d9e38d0f7f",
+      "version": "challenger-dispersion-1:diagnostic_repeat"
+    },
+    "partially_pooled_rest_gap": {
+      "sha256": "ee3c90b6e98efb0bbcc690a68026da367e3b6682a27c3a542ac3f38b250b2503",
+      "version": "challenger-dispersion-1:diagnostic_repeat"
+    },
+    "pooled": {
+      "sha256": "6a448af49aeb717d11a3b0c12a361781bb912f64c803006ccc0de44ee6319c19",
+      "version": "challenger-dispersion-1:diagnostic_repeat"
+    },
+    "raw": {
+      "sha256": "ff57b59a6daae79be57eae572a45a1dbbad304ff1e7c7f72d95df1afdaffc709",
+      "version": "challenger-dispersion-1:diagnostic_repeat"
+    },
+    "task2_dispersion_1p5": {
+      "sha256": "f1197b3f1fbf6194eb875768d4cba7781922397cd68e07a8ca73007a6a7dbbd8",
+      "version": "challenger-dispersion-1:diagnostic_repeat"
+    }
+  },
+  "contractVersion": "prospective-2027-contract-1",
+  "cutoffPolicy": {
+    "consumedSourceCutoff": "not after the origin slot",
+    "fitCutoff": "strictly before the case origin slot",
+    "lateCorrections": "retain issued forecasts; grade latest verified label revision"
+  },
+  "drawCount": 320,
+  "eligibility": {
+    "headlineMinimum": {
+      "distinctVerifiedPlayedOutcomes": 500,
+      "isoWeeks": 8
+    },
+    "note": "retrospective diagnostics only; sample minima are not met by bounded slices and no release decision may follow.",
+    "season": "retrospective",
+    "seasonType": "regular"
+  },
+  "fitHashes": {
+    "partially_pooled": {
+      "cutoffUtc": "2026-03-29T00:00:00Z",
+      "sha256": "86f51b9a46027afd9500f38f2034b80477c84f378d3f809acddb6f0ed2592840"
+    },
+    "partially_pooled_rest_gap": {
+      "cutoffUtc": "2026-03-29T00:00:00Z",
+      "sha256": "86f51b9a46027afd9500f38f2034b80477c84f378d3f809acddb6f0ed2592840"
+    },
+    "pooled": {
+      "cutoffUtc": "2026-03-29T00:00:00Z",
+      "sha256": "86f51b9a46027afd9500f38f2034b80477c84f378d3f809acddb6f0ed2592840"
+    },
+    "raw": {
+      "cutoffUtc": "2026-03-29T00:00:00Z",
+      "sha256": "86f51b9a46027afd9500f38f2034b80477c84f378d3f809acddb6f0ed2592840"
+    },
+    "task2_dispersion_1p5": {
+      "cutoffUtc": "2026-03-29T00:00:00Z",
+      "sha256": "86f51b9a46027afd9500f38f2034b80477c84f378d3f809acddb6f0ed2592840"
+    }
+  },
+  "labels": {
+    "finalLabelPackage": "task2-case-labels",
+    "retrospectiveDiagnostic": true
+  },
+  "manifestVersion": "prospective-2027-manifest-1",
+  "originPolicy": {
+    "note": "Retrospective Task 2 noon-UTC lead origins R1/R3/R7; not prospective H24 windows and not eligible for release.",
+    "primarySlot": "R1",
+    "publicationToleranceMinutes": 30,
+    "requirePublicationBeforeTipoff": true,
+    "secondarySlots": [
+      {
+        "slotName": "R3",
+        "slotOffsetHours": 72
+      },
+      {
+        "slotName": "R7",
+        "slotOffsetHours": 168
+      }
+    ],
+    "slotOffsetHours": 24
+  },
+  "protocol": {
+    "id": "prospective-2027-part-2-task-4-dispersion",
+    "name": "Part II.4 role- and lead-aware minutes dispersion diagnostic",
+    "part": "part-2-diagnostic",
+    "status": "draft",
+    "version": 1
+  },
+  "representation": {
+    "drawCount": 320,
+    "drawIds": "0..319",
+    "fields": [
+      "minutes",
+      "fpts"
+    ],
+    "jointGroupIds": "optional",
+    "version": "aligned-draws-1"
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "seed": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "caseSeedPolicy": "deterministic per canonical case; identical aligned draw IDs across arms"
+  },
+  "sourceHashes": {
+    "dataset_cases": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea",
+    "dataset_features": "4040798b2208e23aa8bd75cc25b140945c591c194df4e65229baafe3fc59443a",
+    "dataset_manifest": "c879f8fcd4f8c5f84729e651ae8f9f98578d096bd172cd3fabed07a25a245e86",
+    "dataset_outcomes": "1c732d133e2d1b1a3a18b6c3dd8d43d81e3604efe2ebca1f76036a389405d9e4",
+    "diagnosticBase": "8a93eb1827165f7c5653041d8d37e5765d2915e4d2ebd3e4631c807997d4c630",
+    "fitBase": "7675e0a754f9f09baee8f9219121c86eabad652353f6c0f40239c1035f4babe1",
+    "fitParams": "86f51b9a46027afd9500f38f2034b80477c84f378d3f809acddb6f0ed2592840",
+    "scorecard_case_labels": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301"
+  }
+}

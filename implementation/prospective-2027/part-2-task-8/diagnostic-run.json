@@ -1,0 +1,321 @@
+{
+ "schemaVersion": "part2-task8-sequence-run-1",
+ "generatedAtUtc": "2026-12-30T21:56:45Z",
+ "smoke": false,
+ "elapsedSeconds": 181.92,
+ "peakRssMb": 2205.5,
+ "budget": {
+  "computeMinutesMax": 25,
+  "peakRssMbMax": 2500,
+  "fitRowsMax": 60000
+ },
+ "budgetChecks": {
+  "fitRows": {
+   "fold1_dev_to_confirmation": 7428,
+   "fold2_devconf_to_final": 23835
+  },
+  "fitRowsWithinBudget": true,
+  "computeWithinBudget": true,
+  "peakRssWithinBudget": true
+ },
+ "phasesSeconds": {
+  "write_settings": 0.0,
+  "loader_verification": 21.668,
+  "fit_design": 36.124,
+  "fit": 59.818,
+  "forecast_design": 83.087,
+  "controls": 84.712,
+  "candidate_draws": 90.148,
+  "minutes_eval": 129.198,
+  "coherent_sim": 175.514,
+  "store_scorecard": 181.838,
+  "coherent_minutes_eval": 181.915,
+  "write_minutes": 181.924
+ },
+ "rssMbByPhase": {
+  "write_settings": 44.4,
+  "loader_verification": 910.9,
+  "fit_design": 959.2,
+  "fit": 996.8,
+  "forecast_design": 1187.9,
+  "controls": 1400.7,
+  "candidate_draws": 1507.2,
+  "minutes_eval": 1645.8,
+  "coherent_sim": 1646.0,
+  "store_scorecard": 1724.7,
+  "coherent_minutes_eval": 1724.7,
+  "write_minutes": 1724.7
+ },
+ "fit": {
+  "fold1_dev_to_confirmation": {
+   "fold": "fold1_dev_to_confirmation",
+   "fitBlocks": [
+    "development"
+   ],
+   "fitTargetEnd": "2026-01-08",
+   "fitCutoff": "2026-01-09T12:00:00Z",
+   "fitRows": 7428,
+   "fitOutcomes": 2476,
+   "fitPlayers": 354,
+   "heldOutPlayersExcluded": true,
+   "fitRowKeysDigest": "12fbb2d377b53018f2f33ea04672fc954a09a94c6ad744a2bb52785d2aeb09ed",
+   "fitSeconds": 9.798,
+   "targetMinutesMean": 22.2447,
+   "targetMinutesMedian": 23.3825,
+   "targetMinutesStd": 10.3904,
+   "params": {
+    "max_iter": 160,
+    "learning_rate": 0.06,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 20,
+    "l2_regularization": 1.0,
+    "early_stopping": false,
+    "random_state": 20261231
+   },
+   "quantiles": [
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9,
+    0.95,
+    0.98
+   ],
+   "fitArtifact": "implementation/prospective-2027/part-2-task-8/fit-artifacts/fold1_dev_to_confirmation.pkl",
+   "fitArtifactSha256": "27cca86654e76589c5b8176e39a4ff42a9c2dce9a9238af7777fce5f8ab21778",
+   "fitArtifactBytes": 8308657
+  },
+  "fold2_devconf_to_final": {
+   "fold": "fold2_devconf_to_final",
+   "fitBlocks": [
+    "development",
+    "confirmation"
+   ],
+   "fitTargetEnd": "2026-04-13",
+   "fitCutoff": "2026-10-14T12:00:00Z",
+   "fitRows": 23835,
+   "fitOutcomes": 7945,
+   "fitPlayers": 422,
+   "heldOutPlayersExcluded": true,
+   "fitRowKeysDigest": "6928d099b9f304c96dbbe7a6c9c51f673ef08d178df1170dcd349b0ce0d864dd",
+   "fitSeconds": 12.864,
+   "targetMinutesMean": 22.4636,
+   "targetMinutesMedian": 23.6167,
+   "targetMinutesStd": 10.1899,
+   "params": {
+    "max_iter": 160,
+    "learning_rate": 0.06,
+    "max_leaf_nodes": 31,
+    "min_samples_leaf": 20,
+    "l2_regularization": 1.0,
+    "early_stopping": false,
+    "random_state": 20261231
+   },
+   "quantiles": [
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9,
+    0.95,
+    0.98
+   ],
+   "fitArtifact": "implementation/prospective-2027/part-2-task-8/fit-artifacts/fold2_devconf_to_final.pkl",
+   "fitArtifactSha256": "c0103296d3abfa7577f508ce1bae5c5bbf2931feb6f9da1f4dc1b2e61f797ff9",
+   "fitArtifactBytes": 8389584
+  }
+ },
+ "coverage": {
+  "forecastCases": 87153,
+  "authoritativePlayedCases": 36495,
+  "authoritativePlayedOutcomes": 12165,
+  "outcomeStates": {
+   "verified_dnp": 15513,
+   "authoritative_played": 36495,
+   "provisional_played": 35145
+  },
+  "debutEligibleCases": 1028,
+  "debutAuthoritativeCases": 204,
+  "heldOutCases": 17841,
+  "heldOutAuthoritativeCases": 7476
+ },
+ "loaderVerification": {
+  "sliceBlocks": [
+   "confirmation"
+  ],
+  "sliceCases": 120,
+  "lightCasesChecked": 120,
+  "fieldMismatchCount": 0,
+  "featureCellsChecked": 13680,
+  "featureMismatchCount": 0,
+  "mismatchesSample": [],
+  "agree": true,
+  "note": "light loader streams the same labels, dataset cases, features and keys as the shared envelope; this slice check covers keys, cohorts, actuals, canonical identity and the full 114-column design matrix (dataset + DB features)."
+ },
+ "candidateForecastSha256": "f890744af138d7d434859c7e793ef7bd52ff79fa4ca17d9764639ba16bab41af",
+ "ii1PriorControl": {
+  "artifactPath": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-1/prior-artifact.json",
+  "artifactPresent": true,
+  "artifactDir": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-1/priors",
+  "source": "ii1_prior_artifact",
+  "usedArtifactCases": 87153,
+  "fallbackCases": 0,
+  "fitCutoff": {
+   "prior_artifact": "2026-12-09",
+   "dev_early": "2025-11-15",
+   "dev_late": "2025-12-07",
+   "final_validation": "2026-10-14",
+   "diagnostic_repeat": "2026-12-09"
+  },
+  "artifacts": [
+   {
+    "name": "prior_artifact",
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-1/prior-artifact.json",
+    "fitCutoff": "2026-12-09",
+    "sha256": "29d405c5a1b22f91539c50f1837a40942e4aff4a6a2eefb42978b645a25a9947",
+    "loaded": true
+   },
+   {
+    "name": "dev_early",
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-1/priors/dev_early.json",
+    "fitCutoff": "2025-11-15",
+    "sha256": "3b2e336000d877f96e289b833a876331eaf4f3785a3a77fe09d5fc4674d182d3",
+    "loaded": true
+   },
+   {
+    "name": "dev_late",
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-1/priors/dev_late.json",
+    "fitCutoff": "2025-12-07",
+    "sha256": "425e3af86aa5a286a1772232588f092823a3bc9ffae5254a2588392856cfe1ba",
+    "loaded": true
+   },
+   {
+    "name": "final_validation",
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-1/priors/final_validation.json",
+    "fitCutoff": "2026-10-14",
+    "sha256": "99ca1526c8322ec6390daaa2a2d5991de02b096cee564b4f7aa322dc6caa04e7",
+    "loaded": true
+   },
+   {
+    "name": "diagnostic_repeat",
+    "path": "/home/aether/Documents/fantasy/fantasy-projections/implementation/prospective-2027/part-2-task-1/priors/diagnostic_repeat.json",
+    "fitCutoff": "2026-12-09",
+    "sha256": "29d405c5a1b22f91539c50f1837a40942e4aff4a6a2eefb42978b645a25a9947",
+    "loaded": true
+   }
+  ],
+  "note": "Multi-cutoff II.1 opening-role prior control: for each case the latest artifact with fitCutoff strictly before the origin date is resolved via challenger_prior.resolve_prior (use_rookie_pool for zero-history debuts, return_case for return runs); cases with no earlier artifact fall back to retained pooled_fixed. All artifacts were fit on rows strictly before their fitCutoff.",
+  "usedByArtifact": {
+   "dev_late": 49120,
+   "final_validation": 29600,
+   "prior_artifact": 8433
+  }
+ },
+ "coherentSubset": {
+  "cases": 1200,
+  "coherence": {
+   "cases": 1200,
+   "failures": [],
+   "fptsRescoreCoherent": 1200,
+   "lineMinutesCoherent": 1200,
+   "statIdentityViolations": 0,
+   "minutesMin": 6.5,
+   "minutesMax": 58.0,
+   "fptsMin": 1.8,
+   "fptsMax": 46.65,
+   "examples": [
+    {
+     "caseKey": "2025|0022500589|1628386|37f110a6426b573b|R7@2026-01-09T12:00:00Z",
+     "draws": 320,
+     "fptsRescoreMaxAbsDiff": 0.0,
+     "lineMinutesMaxAbsDiff": 0.0,
+     "mHat": 28.4973,
+     "sigma": 6.1454
+    },
+    {
+     "caseKey": "2025|0022500589|1629656|37f110a6426b573b|R1@2026-01-15T12:00:00Z",
+     "draws": 320,
+     "fptsRescoreMaxAbsDiff": 0.0,
+     "lineMinutesMaxAbsDiff": 0.0,
+     "mHat": 29.2246,
+     "sigma": 6.4208
+    },
+    {
+     "caseKey": "2025|0022500593|1642383|37f110a6426b573b|R7@2026-01-10T12:00:00Z",
+     "draws": 320,
+     "fptsRescoreMaxAbsDiff": 0.0,
+     "lineMinutesMaxAbsDiff": 0.0,
+     "mHat": 19.5194,
+     "sigma": 7.9414
+    },
+    {
+     "caseKey": "2025|0022500594|1631199|37f110a6426b573b|R7@2026-01-10T12:00:00Z",
+     "draws": 320,
+     "fptsRescoreMaxAbsDiff": 0.0,
+     "lineMinutesMaxAbsDiff": 0.0,
+     "mHat": 9.9165,
+     "sigma": 10.3307
+    },
+    {
+     "caseKey": "2025|0022500594|1642854|37f110a6426b573b|R7@2026-01-10T12:00:00Z",
+     "draws": 320,
+     "fptsRescoreMaxAbsDiff": 0.0,
+     "lineMinutesMaxAbsDiff": 0.0,
+     "mHat": 12.1793,
+     "sigma": 8.4292
+    }
+   ]
+  },
+  "storeRecords": 3600,
+  "storeAppend": {
+   "appended": 3600,
+   "replayed": 0
+  },
+  "scorecardPath": "implementation/prospective-2027/part-2-task-8/fpts-scorecard/scorecard.json",
+  "scorecardSha256": "7e62ffeb0559efe654dc1fba56158a16a77e710ea9c0c60e842a9c2e80412426",
+  "storeManifestSha256": "62707d57f39e2da0372d04aed3d24b7bea35f3d54a088e260a09e9169728cfe5"
+ },
+ "sourceHashes": {
+  "task2SourceDb": "af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d",
+  "caseLabels": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301",
+  "envelopeSources": {
+   "dataset_cases": "8cd323c9820da4db40a784e2188c46e610f65257e9ff3e57aa4ff515c0ad60ea",
+   "dataset_outcomes": "1c732d133e2d1b1a3a18b6c3dd8d43d81e3604efe2ebca1f76036a389405d9e4",
+   "dataset_features": "4040798b2208e23aa8bd75cc25b140945c591c194df4e65229baafe3fc59443a",
+   "dataset_manifest": "c879f8fcd4f8c5f84729e651ae8f9f98578d096bd172cd3fabed07a25a245e86",
+   "scorecard_case_labels": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301"
+  },
+  "prior_confirmation": "af39309d9020bd36fb04c32f8be51673b4958a069b235ec1a1664af43c161172",
+  "prior_final_validation": "a6e90ceecedaefe0f3c08492809b215dd17d184b3f0888a37c166d8d5cf68cf8",
+  "prior_diagnostic": "2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9"
+ },
+ "modelSource": {
+  "model/challenger_sequence.py": "30df4643f8d042a87de28c0c7091410281d68b0d5503b1a618a73e1a4090e384"
+ },
+ "artifacts": {
+  "settings": "implementation/prospective-2027/part-2-task-8/diagnostic-settings.json",
+  "minutesDiagnostic": "implementation/prospective-2027/part-2-task-8/minutes-diagnostic.json",
+  "minutesTables": "implementation/prospective-2027/part-2-task-8/minutes-tables.md",
+  "fptsSubset": "implementation/prospective-2027/part-2-task-8/fpts-subset.json",
+  "store": "implementation/prospective-2027/part-2-task-8/diagnostic-store",
+  "scorecard": "implementation/prospective-2027/part-2-task-8/fpts-scorecard"
+ },
+ "labels": {
+  "retrospective": true,
+  "diagnosticOnly": true,
+  "activationAllowed": false
+ },
+ "smokeWarning": null
+}

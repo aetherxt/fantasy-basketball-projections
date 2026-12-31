@@ -1,0 +1,1273 @@
+{
+  "binding": {
+    "evaluationCaseCount": 2499,
+    "firstEvaluationOriginUtc": "2026-10-14T12:00:00Z",
+    "fitCutoffStrictlyBeforeAllOrigins": true,
+    "fitCutoffUtc": "2026-04-17T00:00:00Z",
+    "lastEvaluationOriginUtc": "2026-12-14T12:00:00Z",
+    "manifestSha256": "4f621b85eb9f3a62a0ad211361d9b90b51f0604929aba3438c2f5715f193d9a4"
+  },
+  "commonCounts": {
+    "adaptive_mixture": 2499,
+    "best_fixed_component": 2499,
+    "frozen_mixture": 2499,
+    "simple_average_mixture": 2499
+  },
+  "coverageSummary": {
+    "fullBlock": {
+      "adaptive_mixture": {
+        "abstained": 0,
+        "authoritativeAvailable": 14667,
+        "authoritativeAvailableRate": 1.0,
+        "fallback": 889,
+        "fallbackRate": 0.028834614511368428,
+        "forecastAvailable": 30831,
+        "forecastAvailableRate": 1.0,
+        "issued": 29942
+      },
+      "best_fixed_component": {
+        "abstained": 0,
+        "authoritativeAvailable": 14667,
+        "authoritativeAvailableRate": 1.0,
+        "fallback": 0,
+        "fallbackRate": 0.0,
+        "forecastAvailable": 30831,
+        "forecastAvailableRate": 1.0,
+        "issued": 30831
+      },
+      "frozen_mixture": {
+        "abstained": 0,
+        "authoritativeAvailable": 14667,
+        "authoritativeAvailableRate": 1.0,
+        "fallback": 889,
+        "fallbackRate": 0.028834614511368428,
+        "forecastAvailable": 30831,
+        "forecastAvailableRate": 1.0,
+        "issued": 29942
+      },
+      "simple_average_mixture": {
+        "abstained": 0,
+        "authoritativeAvailable": 14667,
+        "authoritativeAvailableRate": 1.0,
+        "fallback": 889,
+        "fallbackRate": 0.028834614511368428,
+        "forecastAvailable": 30831,
+        "forecastAvailableRate": 1.0,
+        "issued": 29942
+      }
+    },
+    "fullBlockComponentPresence": {
+      "hmm_current": {
+        "presentCases": 29942,
+        "presentRate": 0.9711653854886316
+      },
+      "hmm_dispersion": {
+        "presentCases": 29942,
+        "presentRate": 0.9711653854886316
+      },
+      "hmm_role_off": {
+        "presentCases": 29942,
+        "presentRate": 0.9711653854886316
+      },
+      "online_update": {
+        "presentCases": 30831,
+        "presentRate": 1.0
+      },
+      "pooled_fixed": {
+        "presentCases": 30831,
+        "presentRate": 1.0
+      },
+      "recent_workload": {
+        "presentCases": 30831,
+        "presentRate": 1.0
+      }
+    },
+    "fullBlockOutcomeStates": {
+      "unverified": 10434,
+      "verified_dnp": 5730,
+      "verified_played": 14667
+    }
+  },
+  "devTuning": {
+    "devCaseCount": 11120,
+    "devCrpsFrozen": 3.115330253183304,
+    "devCrpsSelected": 3.1163199937237582,
+    "devWeeks": [
+      "2026-W09",
+      "2026-W10",
+      "2026-W11",
+      "2026-W12",
+      "2026-W13",
+      "2026-W14",
+      "2026-W15"
+    ],
+    "gridSize": 72,
+    "selected": {
+      "learningRate": 16.0,
+      "minFeedWeight": 20.0,
+      "recencyHalfLifeDays": 28.0,
+      "weightCap": 0.55
+    }
+  },
+  "elapsedSeconds": 155.153,
+  "evidenceKind": "bounded retrospective diagnostic",
+  "evidenceLabels": {
+    "activationAllowed": false,
+    "evaluationBlock": "final_validation",
+    "evidenceRole": "diagnostic",
+    "fitBlock": "confirmation",
+    "note": "All Task 2 blocks were already inspected; no release decision may follow from this diagnostic.",
+    "retrospectiveDiagnostic": true,
+    "tuningBlock": "confirmation weeks W09-W15"
+  },
+  "fitCohort": {
+    "caseKeysSha256": "b76181aaa409a125731d4e300168469038df8880b2dc32f9150306b808aa88dd",
+    "cases": 18473,
+    "distinctOutcomes": 6179,
+    "excluded": {},
+    "isoWeeks": 13,
+    "labelsKnownAtCutoff": 6179,
+    "weekKeys": [
+      "2026-W03",
+      "2026-W04",
+      "2026-W05",
+      "2026-W06",
+      "2026-W07",
+      "2026-W08",
+      "2026-W09",
+      "2026-W10",
+      "2026-W11",
+      "2026-W12",
+      "2026-W13",
+      "2026-W14",
+      "2026-W15"
+    ],
+    "weightSum": 6157.666666666667
+  },
+  "fullBlockBinding": {
+    "evaluationCaseCount": 30831,
+    "firstEvaluationOriginUtc": "2026-10-14T12:00:00Z",
+    "fitCutoffStrictlyBeforeAllOrigins": true,
+    "fitCutoffUtc": "2026-04-17T00:00:00Z",
+    "lastEvaluationOriginUtc": "2026-12-14T12:00:00Z",
+    "manifestSha256": "4f621b85eb9f3a62a0ad211361d9b90b51f0604929aba3438c2f5715f193d9a4"
+  },
+  "generatedAtUtc": "2026-12-30T21:28:33Z",
+  "primaryContrasts": {
+    "adaptive_mixture - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.04249807435284148,
+              "point": -0.012890791648362678,
+              "upper95": 0.018247479752924952,
+              "upperOneSided95": 0.013628354604502055
+            },
+            "fptsMedianMae": {
+              "lower95": -0.06487221182905742,
+              "point": -0.011374554880598447,
+              "upper95": 0.04752325404878136,
+              "upperOneSided95": 0.03544517498736189
+            },
+            "meanBrier": {
+              "lower95": -0.0005413424891440953,
+              "point": 0.0005657497373949565,
+              "upper95": 0.0017108172858987345,
+              "upperOneSided95": 0.0015439229891175224
+            },
+            "minutesMedianMae": {
+              "lower95": -0.137209832889383,
+              "point": -0.04253543020964341,
+              "upper95": 0.05975832923150023,
+              "upperOneSided95": 0.04466443954678681
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.03829780507166326,
+              "point": -0.012890791648362678,
+              "upper95": 0.016192453845737573,
+              "upperOneSided95": 0.011650240603338281
+            },
+            "fptsMedianMae": {
+              "lower95": -0.062348582462316046,
+              "point": -0.011374554880598447,
+              "upper95": 0.03859922774976788,
+              "upperOneSided95": 0.030751185677125068
+            },
+            "meanBrier": {
+              "lower95": -0.0003314761695693907,
+              "point": 0.0005657497373949565,
+              "upper95": 0.0014568277473808514,
+              "upperOneSided95": 0.0013293693361513788
+            },
+            "minutesMedianMae": {
+              "lower95": -0.10437559224685318,
+              "point": -0.04253543020964341,
+              "upper95": 0.03782255809573704,
+              "upperOneSided95": 0.025802222332870106
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": -0.012890791648362671,
+        "fptsMedianMae": -0.011374554880598449,
+        "meanBrier": 0.0005657497373949579,
+        "minutesMedianMae": -0.04253543020964338
+      },
+      "relativeFptsCrpsPct": -0.40259828446933027
+    },
+    "adaptive_mixture - frozen_mixture": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.010410287320405033,
+              "point": -0.004066210071205674,
+              "upper95": 0.002102321720093591,
+              "upperOneSided95": 0.0009895551748499993
+            },
+            "fptsMedianMae": {
+              "lower95": -0.020412661747462094,
+              "point": -0.008093243023427598,
+              "upper95": 0.0036326965112604232,
+              "upperOneSided95": 0.001795211689604096
+            },
+            "meanBrier": {
+              "lower95": -0.0006674356754420509,
+              "point": -0.0003831249296593625,
+              "upper95": -0.00011416519732893168,
+              "upperOneSided95": -0.00016059944485606676
+            },
+            "minutesMedianMae": {
+              "lower95": -0.017536243097097136,
+              "point": -0.0006553449827272853,
+              "upper95": 0.015963726107789917,
+              "upperOneSided95": 0.013775952459367514
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.012118055729655212,
+              "point": -0.004066210071205674,
+              "upper95": 0.0034925763233331054,
+              "upperOneSided95": 0.0023306610876463276
+            },
+            "fptsMedianMae": {
+              "lower95": -0.017358778840763214,
+              "point": -0.008093243023427598,
+              "upper95": 0.001148054751183657,
+              "upperOneSided95": -0.00039916221408689274
+            },
+            "meanBrier": {
+              "lower95": -0.0007920566357699177,
+              "point": -0.0003831249296593625,
+              "upper95": -3.2231239919797e-05,
+              "upperOneSided95": -8.16315615038074e-05
+            },
+            "minutesMedianMae": {
+              "lower95": -0.017935766532188657,
+              "point": -0.0006553449827272853,
+              "upper95": 0.0198462417066494,
+              "upperOneSided95": 0.01612908207551029
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": -0.004066210071205676,
+        "fptsMedianMae": -0.008093243023427595,
+        "meanBrier": -0.00038312492965936337,
+        "minutesMedianMae": -0.0006553449827272805
+      },
+      "relativeFptsCrpsPct": -0.12734465776735404
+    },
+    "frozen_mixture - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.04079228160800813,
+              "point": -0.008824581577157002,
+              "upper95": 0.024783985577083414,
+              "upperOneSided95": 0.019807799743134534
+            },
+            "fptsMedianMae": {
+              "lower95": -0.06065701336801507,
+              "point": -0.0032813118571708116,
+              "upper95": 0.058835282406720146,
+              "upperOneSided95": 0.04765905830778085
+            },
+            "meanBrier": {
+              "lower95": -0.00026911626466993117,
+              "point": 0.0009488746670543218,
+              "upper95": 0.0022040107058448367,
+              "upperOneSided95": 0.0019725529371904973
+            },
+            "minutesMedianMae": {
+              "lower95": -0.1406155873001042,
+              "point": -0.04188008522691607,
+              "upper95": 0.0636709813502878,
+              "upperOneSided95": 0.04852775275292232
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.04059536916926811,
+              "point": -0.008824581577157002,
+              "upper95": 0.024620613625384744,
+              "upperOneSided95": 0.0199183523964166
+            },
+            "fptsMedianMae": {
+              "lower95": -0.06064122004664459,
+              "point": -0.0032813118571708116,
+              "upper95": 0.049390998924074454,
+              "upperOneSided95": 0.04188203454247632
+            },
+            "meanBrier": {
+              "lower95": -0.00020474326259464616,
+              "point": 0.0009488746670543218,
+              "upper95": 0.0022116938328065635,
+              "upperOneSided95": 0.002010816102976998
+            },
+            "minutesMedianMae": {
+              "lower95": -0.10189817950845206,
+              "point": -0.04188008522691607,
+              "upper95": 0.027286169167113794,
+              "upperOneSided95": 0.017342303193572335
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": -0.008824581577156999,
+        "fptsMedianMae": -0.0032813118571708494,
+        "meanBrier": 0.0009488746670543211,
+        "minutesMedianMae": -0.041880085226916094
+      },
+      "relativeFptsCrpsPct": -0.27560459442954366
+    },
+    "hmm_current - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.06707182144308729,
+              "point": 0.1338014674636889,
+              "upper95": 0.20180369428213393,
+              "upperOneSided95": 0.19360546234995207
+            },
+            "fptsMedianMae": {
+              "lower95": 0.0473784567518871,
+              "point": 0.14578831733203299,
+              "upper95": 0.2428376248260049,
+              "upperOneSided95": 0.22536364408350837
+            },
+            "meanBrier": {
+              "lower95": 0.002620223992917476,
+              "point": 0.005229961125075018,
+              "upper95": 0.007963891196126886,
+              "upperOneSided95": 0.00747663635766807
+            },
+            "minutesMedianMae": {
+              "lower95": -0.026214230624265488,
+              "point": 0.11878083884564984,
+              "upper95": 0.26665117445428715,
+              "upperOneSided95": 0.23969745922667382
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.04453725658823208,
+              "point": 0.1338014674636889,
+              "upper95": 0.22001416323187403,
+              "upperOneSided95": 0.204925567341342
+            },
+            "fptsMedianMae": {
+              "lower95": 0.024744116017674008,
+              "point": 0.14578831733203299,
+              "upper95": 0.24425769819227786,
+              "upperOneSided95": 0.2334187585554969
+            },
+            "meanBrier": {
+              "lower95": 0.0022456717699395052,
+              "point": 0.005229961125075018,
+              "upper95": 0.008435822122663477,
+              "upperOneSided95": 0.007869192860882298
+            },
+            "minutesMedianMae": {
+              "lower95": 0.023602034944515866,
+              "point": 0.11878083884564984,
+              "upper95": 0.23783714484815244,
+              "upperOneSided95": 0.21533796592457283
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.13380146746368893,
+        "fptsMedianMae": 0.14578831733203304,
+        "meanBrier": 0.00522996112507503,
+        "minutesMedianMae": 0.11878083884564973
+      },
+      "relativeFptsCrpsPct": 4.178815601848718
+    },
+    "hmm_dispersion - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.06917824705865838,
+              "point": 0.1399380657857776,
+              "upper95": 0.2189836267879243,
+              "upperOneSided95": 0.20574191982850207
+            },
+            "fptsMedianMae": {
+              "lower95": 0.05440101404352735,
+              "point": 0.15415166131063915,
+              "upper95": 0.26057897318519774,
+              "upperOneSided95": 0.24348889479629032
+            },
+            "meanBrier": {
+              "lower95": 0.0031865961228241288,
+              "point": 0.005998185406975279,
+              "upper95": 0.009256290626602203,
+              "upperOneSided95": 0.008687848674626112
+            },
+            "minutesMedianMae": {
+              "lower95": -0.026214227623759547,
+              "point": 0.11878084194633158,
+              "upper95": 0.2666511747560075,
+              "upperOneSided95": 0.23969745925529554
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.03406774908189889,
+              "point": 0.1399380657857776,
+              "upper95": 0.24057601363411463,
+              "upperOneSided95": 0.22721505528500074
+            },
+            "fptsMedianMae": {
+              "lower95": 0.016433833025751694,
+              "point": 0.15415166131063915,
+              "upper95": 0.2681352096465697,
+              "upperOneSided95": 0.25387065418764154
+            },
+            "meanBrier": {
+              "lower95": 0.0021686650126813453,
+              "point": 0.005998185406975279,
+              "upper95": 0.011015542888831742,
+              "upperOneSided95": 0.010109240000577687
+            },
+            "minutesMedianMae": {
+              "lower95": 0.023602036210513808,
+              "point": 0.11878084194633158,
+              "upper95": 0.23783714818203805,
+              "upperOneSided95": 0.21533796851000733
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.13993806578577767,
+        "fptsMedianMae": 0.1541516613106386,
+        "meanBrier": 0.00599818540697529,
+        "minutesMedianMae": 0.11878084194633153
+      },
+      "relativeFptsCrpsPct": 4.370470546272859
+    },
+    "hmm_role_off - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.01858031598233074,
+              "point": 0.08153234751936946,
+              "upper95": 0.15036487873394525,
+              "upperOneSided95": 0.13861885951755984
+            },
+            "fptsMedianMae": {
+              "lower95": -0.03080507622706018,
+              "point": 0.059443776888781004,
+              "upper95": 0.15772383695711287,
+              "upperOneSided95": 0.13783963729568177
+            },
+            "meanBrier": {
+              "lower95": 0.0014834066683313929,
+              "point": 0.0038845166973039205,
+              "upper95": 0.006391819740591542,
+              "upperOneSided95": 0.005955316452752973
+            },
+            "minutesMedianMae": {
+              "lower95": -0.0469268291888276,
+              "point": 0.1044941320771677,
+              "upper95": 0.26365301626792675,
+              "upperOneSided95": 0.23554864947532206
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.021203482602209427,
+              "point": 0.08153234751936946,
+              "upper95": 0.1433016467688864,
+              "upperOneSided95": 0.13411678238361344
+            },
+            "fptsMedianMae": {
+              "lower95": -0.034398034393504855,
+              "point": 0.059443776888781004,
+              "upper95": 0.1521470225014056,
+              "upperOneSided95": 0.139733605930403
+            },
+            "meanBrier": {
+              "lower95": 0.0013928861763435056,
+              "point": 0.0038845166973039205,
+              "upper95": 0.006566476533228576,
+              "upperOneSided95": 0.006172418186024422
+            },
+            "minutesMedianMae": {
+              "lower95": -0.008632696492529502,
+              "point": 0.1044941320771677,
+              "upper95": 0.2348970586960105,
+              "upperOneSided95": 0.2179122568414765
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.08153234751936964,
+        "fptsMedianMae": 0.05944377688878105,
+        "meanBrier": 0.003884516697303921,
+        "minutesMedianMae": 0.10449413207716758
+      },
+      "relativeFptsCrpsPct": 2.546374507901085
+    },
+    "online_update - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.008933758156476559,
+              "point": 0.05619196282231842,
+              "upper95": 0.10836506388397844,
+              "upperOneSided95": 0.09934015254654137
+            },
+            "fptsMedianMae": {
+              "lower95": 0.006680439328279148,
+              "point": 0.0808023252120826,
+              "upper95": 0.15739621753452215,
+              "upperOneSided95": 0.1434223645365014
+            },
+            "meanBrier": {
+              "lower95": -0.00014341576474339644,
+              "point": 0.0018714771064675842,
+              "upper95": 0.003988434778208154,
+              "upperOneSided95": 0.0036720202729529287
+            },
+            "minutesMedianMae": {
+              "lower95": 0.10331882753101235,
+              "point": 0.21525943710817705,
+              "upper95": 0.3244814592503667,
+              "upperOneSided95": 0.3055478858209953
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.01570648696672799,
+              "point": 0.05619196282231842,
+              "upper95": 0.11538388382756873,
+              "upperOneSided95": 0.10500068758898914
+            },
+            "fptsMedianMae": {
+              "lower95": 0.019625704335091285,
+              "point": 0.0808023252120826,
+              "upper95": 0.14237614460325435,
+              "upperOneSided95": 0.13262303647350085
+            },
+            "meanBrier": {
+              "lower95": 0.0005716665708101729,
+              "point": 0.0018714771064675842,
+              "upper95": 0.00360431480788424,
+              "upperOneSided95": 0.0032204993416239283
+            },
+            "minutesMedianMae": {
+              "lower95": 0.06408005717256986,
+              "point": 0.21525943710817705,
+              "upper95": 0.3712324731336587,
+              "upperOneSided95": 0.33878512286324863
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.05619196282231838,
+        "fptsMedianMae": 0.08080232521208251,
+        "meanBrier": 0.0018714771064675868,
+        "minutesMedianMae": 0.2152594371081766
+      },
+      "relativeFptsCrpsPct": 1.7549572167744072
+    },
+    "pooled_fixed - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.26235003904630627,
+              "point": 0.3696330134128088,
+              "upper95": 0.4807244253897699,
+              "upperOneSided95": 0.4656052729989935
+            },
+            "fptsMedianMae": {
+              "lower95": 0.41659039504507056,
+              "point": 0.5812625099535521,
+              "upper95": 0.7488698103882017,
+              "upperOneSided95": 0.7258128253676122
+            },
+            "meanBrier": {
+              "lower95": 0.007501592946749009,
+              "point": 0.012001346437012304,
+              "upper95": 0.01665522248938639,
+              "upperOneSided95": 0.015911525596566743
+            },
+            "minutesMedianMae": {
+              "lower95": 0.6994678204615173,
+              "point": 0.9219194344404439,
+              "upper95": 1.1472138855542202,
+              "upperOneSided95": 1.1040043350673587
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.24984785578487084,
+              "point": 0.3696330134128088,
+              "upper95": 0.45705709446773096,
+              "upperOneSided95": 0.44614176438336145
+            },
+            "fptsMedianMae": {
+              "lower95": 0.39410143527322244,
+              "point": 0.5812625099535521,
+              "upper95": 0.7058932757900176,
+              "upperOneSided95": 0.6939466580263841
+            },
+            "meanBrier": {
+              "lower95": 0.007333746259828094,
+              "point": 0.012001346437012304,
+              "upper95": 0.015095398120597079,
+              "upperOneSided95": 0.014860896096113971
+            },
+            "minutesMedianMae": {
+              "lower95": 0.6637199573674409,
+              "point": 0.9219194344404439,
+              "upper95": 1.165132938895577,
+              "upperOneSided95": 1.1290366761078343
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.3696330134128088,
+        "fptsMedianMae": 0.5812625099535512,
+        "meanBrier": 0.012001346437012304,
+        "minutesMedianMae": 0.9219194344404428
+      },
+      "relativeFptsCrpsPct": 11.544179841129045
+    },
+    "recent_workload - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            },
+            "fptsMedianMae": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            },
+            "meanBrier": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            },
+            "minutesMedianMae": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            },
+            "fptsMedianMae": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            },
+            "meanBrier": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            },
+            "minutesMedianMae": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.0,
+        "fptsMedianMae": 0.0,
+        "meanBrier": 0.0,
+        "minutesMedianMae": 0.0
+      },
+      "relativeFptsCrpsPct": 0.0
+    },
+    "simple_average_mixture - best_fixed_component": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.024523601534000284,
+              "point": 0.010685022719031436,
+              "upper95": 0.04470788931988387,
+              "upperOneSided95": 0.03976921588622522
+            },
+            "fptsMedianMae": {
+              "lower95": -0.03382603060774637,
+              "point": 0.03029211291602826,
+              "upper95": 0.09209933538957313,
+              "upperOneSided95": 0.08114445632913192
+            },
+            "meanBrier": {
+              "lower95": 3.827241345757008e-05,
+              "point": 0.001358994769782913,
+              "upper95": 0.002722198327573215,
+              "upperOneSided95": 0.0025166308222507776
+            },
+            "minutesMedianMae": {
+              "lower95": -0.11677878932713101,
+              "point": -0.006375985291221423,
+              "upper95": 0.1019828107850429,
+              "upperOneSided95": 0.08521093100806287
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.014258952954516197,
+              "point": 0.010685022719031436,
+              "upper95": 0.03483335929905807,
+              "upperOneSided95": 0.031974833988083616
+            },
+            "fptsMedianMae": {
+              "lower95": -0.02682494289017697,
+              "point": 0.03029211291602826,
+              "upper95": 0.08011403801358684,
+              "upperOneSided95": 0.07427969473512155
+            },
+            "meanBrier": {
+              "lower95": 8.58996912705057e-05,
+              "point": 0.001358994769782913,
+              "upper95": 0.0028482421324848833,
+              "upperOneSided95": 0.0026223103548411314
+            },
+            "minutesMedianMae": {
+              "lower95": -0.06727310643168262,
+              "point": -0.006375985291221423,
+              "upper95": 0.057220484647711,
+              "upperOneSided95": 0.04573182220904968
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.01068502271903141,
+        "fptsMedianMae": 0.03029211291602821,
+        "meanBrier": 0.001358994769782913,
+        "minutesMedianMae": -0.006375985291221413
+      },
+      "relativeFptsCrpsPct": 0.3337088934134038
+    },
+    "simple_average_mixture - frozen_mixture": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 833,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": -0.004541623595606779,
+              "point": 0.019509604296188435,
+              "upper95": 0.0427189788136871,
+              "upperOneSided95": 0.038518996716936274
+            },
+            "fptsMedianMae": {
+              "lower95": -0.0015008490503716299,
+              "point": 0.03357342477319913,
+              "upper95": 0.06713135658263576,
+              "upperOneSided95": 0.06193726722098862
+            },
+            "meanBrier": {
+              "lower95": -0.000605597341475653,
+              "point": 0.0004101201027285914,
+              "upper95": 0.0013635471278355088,
+              "upperOneSided95": 0.0012002453325080035
+            },
+            "minutesMedianMae": {
+              "lower95": -0.03037355368514526,
+              "point": 0.035504099935694616,
+              "upper95": 0.09866210703664069,
+              "upperOneSided95": 0.08758856037268244
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 9,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 0.0028048842712166855,
+              "point": 0.019509604296188435,
+              "upper95": 0.0334279188223681,
+              "upperOneSided95": 0.03140199019973853
+            },
+            "fptsMedianMae": {
+              "lower95": 0.01625449954812581,
+              "point": 0.03357342477319913,
+              "upper95": 0.051123145972204964,
+              "upperOneSided95": 0.04851734913284897
+            },
+            "meanBrier": {
+              "lower95": -0.00023096919695916177,
+              "point": 0.0004101201027285914,
+              "upper95": 0.0011117299214827379,
+              "upperOneSided95": 0.000995056798023185
+            },
+            "minutesMedianMae": {
+              "lower95": -0.045737622045324125,
+              "point": 0.035504099935694616,
+              "upper95": 0.10225184494446649,
+              "upperOneSided95": 0.09287564725694299
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 2499,
+        "distinctOutcomes": 833,
+        "isoWeeks": 9,
+        "weekKeys": [
+          "2026-W43",
+          "2026-W44",
+          "2026-W45",
+          "2026-W46",
+          "2026-W47",
+          "2026-W48",
+          "2026-W49",
+          "2026-W50",
+          "2026-W51"
+        ],
+        "weightSum": 833.0
+      },
+      "point": {
+        "fptsCrps": 0.019509604296188414,
+        "fptsMedianMae": 0.03357342477319907,
+        "meanBrier": 0.0004101201027285916,
+        "minutesMedianMae": 0.035504099935694686
+      },
+      "relativeFptsCrpsPct": 0.6109974248175909
+    }
+  },
+  "slice": {
+    "cases": 2499,
+    "firstOriginUtc": "2026-10-14T12:00:00Z",
+    "isoWeeks": 9,
+    "lastOriginUtc": "2026-12-14T12:00:00Z",
+    "outcomes": 833,
+    "selection": {
+      "2026-W43": {
+        "eligibleOutcomes": 349,
+        "selectedCases": 279,
+        "selectedOutcomes": 93
+      },
+      "2026-W44": {
+        "eligibleOutcomes": 553,
+        "selectedCases": 279,
+        "selectedOutcomes": 93
+      },
+      "2026-W45": {
+        "eligibleOutcomes": 890,
+        "selectedCases": 279,
+        "selectedOutcomes": 93
+      },
+      "2026-W46": {
+        "eligibleOutcomes": 738,
+        "selectedCases": 279,
+        "selectedOutcomes": 93
+      },
+      "2026-W47": {
+        "eligibleOutcomes": 573,
+        "selectedCases": 279,
+        "selectedOutcomes": 93
+      },
+      "2026-W48": {
+        "eligibleOutcomes": 564,
+        "selectedCases": 276,
+        "selectedOutcomes": 92
+      },
+      "2026-W49": {
+        "eligibleOutcomes": 549,
+        "selectedCases": 276,
+        "selectedOutcomes": 92
+      },
+      "2026-W50": {
+        "eligibleOutcomes": 411,
+        "selectedCases": 276,
+        "selectedOutcomes": 92
+      },
+      "2026-W51": {
+        "eligibleOutcomes": 172,
+        "selectedCases": 276,
+        "selectedOutcomes": 92
+      }
+    }
+  },
+  "store": {
+    "armCounts": {
+      "adaptive_mixture": 2499,
+      "best_fixed_component": 2499,
+      "frozen_mixture": 2499,
+      "simple_average_mixture": 2499
+    },
+    "manifestSha256": "1b103e88f256b6fba2aba95bdd2bc46588b57ce59cc32913dbb119889cd987ae",
+    "recordCount": 9996,
+    "recordsSha256": "df630331a3a9d9bdb54203a6ebbf4709f8291f08eec2fd085162dd50245a89e6",
+    "statusCounts": {
+      "issued": 9996
+    }
+  },
+  "storeAgreementMaxAbsDiff": {
+    "adaptive_mixture": {
+      "fptsCrps": 3.017492922197107e-10,
+      "fptsMedianMae": 5.989493345737174e-10,
+      "meanBrier": 2.2289189113150476e-05,
+      "minutesCoverage50": 0.0,
+      "minutesCoverage80": 0.0,
+      "minutesMedianMae": 1.6250645273885311e-10
+    },
+    "best_fixed_component": {
+      "fptsCrps": 1.3263479203828865e-10,
+      "fptsMedianMae": 2.9412392521521724e-09,
+      "meanBrier": 9.2898487519949e-06,
+      "minutesCoverage50": 0.0,
+      "minutesCoverage80": 0.0,
+      "minutesMedianMae": 0.0
+    },
+    "frozen_mixture": {
+      "fptsCrps": 2.750022431996513e-10,
+      "fptsMedianMae": 2.928679521119193e-09,
+      "meanBrier": 1.7129898834539192e-05,
+      "minutesCoverage50": 0.0004001600640256564,
+      "minutesCoverage80": 0.0,
+      "minutesMedianMae": 1.9936221562488754e-09
+    },
+    "simple_average_mixture": {
+      "fptsCrps": 3.1558977653389775e-10,
+      "fptsMedianMae": 1.3313306013174042e-09,
+      "meanBrier": 2.6763635141563435e-05,
+      "minutesCoverage50": 0.0,
+      "minutesCoverage80": 0.0,
+      "minutesMedianMae": 7.698695014823898e-10
+    }
+  },
+  "task": "Part II.7 adaptive ensemble"
+}

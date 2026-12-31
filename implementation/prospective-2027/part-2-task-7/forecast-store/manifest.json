@@ -1,0 +1,135 @@
+{
+  "candidateArtifacts": {
+    "adaptive_mixture": {
+      "sha256": "9d9a92f1bcbe165a772d705d1d7279f61236dd0b7383f38194eb0ae28c8c2d98",
+      "version": "part2-task7-adaptive-ensemble-1"
+    },
+    "best_fixed_component": {
+      "sha256": "bd30a4f6e7e8518f19b0847a9a7ab51732c16f2d15dfe762ad294df5149f4a37",
+      "version": "part2-task7-adaptive-ensemble-1"
+    },
+    "frozen_mixture": {
+      "sha256": "ed2fd58d89374fc19fa75a53ebad40792064c614310bd9a9db7e2e16e7c973ef",
+      "version": "part2-task7-adaptive-ensemble-1"
+    },
+    "simple_average_mixture": {
+      "sha256": "576c91e731568b0662d8ecd0a6d994cb23dc107d85b4290d006ca60997f22051",
+      "version": "part2-task7-adaptive-ensemble-1"
+    }
+  },
+  "contractVersion": "prospective-2027-contract-1",
+  "cutoffPolicy": {
+    "adaptiveUpdateCutoffs": "weekly Monday 12:00Z; only labels with knownFrom <= cutoff enter adaptive weights",
+    "consumedSourceCutoff": "not after the origin slot",
+    "fallbackPolicy": "renormalize_available_then_best_component",
+    "fitCutoff": "2026-04-17T00:00:00Z",
+    "fitCutoffEvidenceSha256": "494ed765213ef091fb2809274adc8e786ba9f6bc56a9ee9e797fea9949a9c750",
+    "lateCorrections": "retain issued forecasts; grade latest verified label revision"
+  },
+  "drawCount": 320,
+  "eligibility": {
+    "headlineMinimum": {
+      "distinctVerifiedPlayedOutcomes": 500,
+      "isoWeeks": 8
+    },
+    "note": "retrospective diagnostics only; sample minima are not met by bounded slices and no release decision may follow.",
+    "season": "retrospective",
+    "seasonType": "regular"
+  },
+  "fitHashes": {
+    "adaptive_mixture": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "14724cf263c92898b6a6fa0c48ca260a0f773aa3f5560cc0c0378192b25b0ffc"
+    },
+    "best_fixed_component": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "a3427140c9a39087665fa256f83d5c521f01f02819876dfa9277c58e09a54018"
+    },
+    "ensembleFit": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "494ed765213ef091fb2809274adc8e786ba9f6bc56a9ee9e797fea9949a9c750"
+    },
+    "frozen_mixture": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "8d72490bf93987b25cbe1fbefafcb0540ce86e255e27882e9f84f3380fbdf558"
+    },
+    "simple_average_mixture": {
+      "cutoffUtc": "2026-04-17T00:00:00Z",
+      "sha256": "2e25ab8881a099c14f83438c404b8c32d789bedf0dd4cf7d6f149beaed48b894"
+    }
+  },
+  "labels": {
+    "adaptiveFitCutoffBound": true,
+    "finalLabelPackage": "task2-case-labels",
+    "retrospectiveDiagnostic": true
+  },
+  "manifestVersion": "prospective-2027-manifest-1",
+  "originPolicy": {
+    "note": "Retrospective Task 2 noon-UTC lead origins R1/R3/R7; not prospective H24 windows and not eligible for release.",
+    "primarySlot": "R1",
+    "publicationToleranceMinutes": 30,
+    "requirePublicationBeforeTipoff": true,
+    "secondarySlots": [
+      {
+        "slotName": "R3",
+        "slotOffsetHours": 72
+      },
+      {
+        "slotName": "R7",
+        "slotOffsetHours": 168
+      }
+    ],
+    "slotOffsetHours": 24
+  },
+  "protocol": {
+    "id": "prospective-challenger-diagnostic",
+    "name": "Part II retrospective/diagnostic comparison",
+    "part": "part-2-diagnostic",
+    "status": "draft",
+    "version": 1
+  },
+  "representation": {
+    "drawCount": 320,
+    "drawIds": "0..319",
+    "fields": [
+      "minutes",
+      "fpts"
+    ],
+    "jointGroupIds": "optional",
+    "version": "aligned-draws-1"
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "seed": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "caseSeedPolicy": "deterministic per canonical case; identical aligned draw IDs across arms"
+  },
+  "sourceHashes": {
+    "task2:case-labels": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301",
+    "task2:predictions-merged": "1ae132e0d7d08e96faae08830fb00e8255c73acffaea856c2789700749d395f0"
+  }
+}
