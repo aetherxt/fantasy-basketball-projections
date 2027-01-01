@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { gameDay, matchupDays, nextScoreboardCheck, scoreboardWindow } from "../lib/matchup-calendar";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { gameDay, matchupDays } from "../lib/matchup-calendar";
 import { parseLockSnapshot } from "../lib/lock-snapshot";
 import { MatchupWinChance } from "./matchup-win-chance";
+import { useScoreboardRefresh } from "./scoreboard-refresh";
 
 const points = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dayLabel = new Intl.DateTimeFormat("en-US", {
@@ -199,11 +199,12 @@ function Team({ team, days, local, lockIn, picks, hasTabs, selected, liveGameIds
 }
 
 export function MatchupRosters({leagueId, week, teams, schedule, lockIn, savedLocks, observedAt, scoresReady, season, seasonType}) {
-  const router = useRouter();
-  const [liveGameIds, setLiveGameIds] = useState(() => new Set());
+  const liveGameIds = useScoreboardRefresh(season, seasonType, week);
   const [importedLocks, setPicks] = useState(null);
   const [locksLoaded, setLocksLoaded] = useState(false);
-  const picks = savedLocks ?? importedLocks;
+  const picks = useMemo(() => savedLocks && importedLocks ? {...importedLocks, ...savedLocks}
+    : savedLocks ?? importedLocks, [savedLocks, importedLocks]);
+  const hasServerLocks = teams.every(({rosterId}) => savedLocks?.[rosterId] != null);
   const [error, setError] = useState(null);
   const [local, setLocal] = useState(false);
   const [selectedRoster, setSelectedRoster] = useState(0);
@@ -219,43 +220,7 @@ export function MatchupRosters({leagueId, week, teams, schedule, lockIn, savedLo
   const storageKey = `sleeper-locks:${leagueId}:${week}:${rosterIds.join(":")}`;
 
   useEffect(() => {
-    const controller = new AbortController();
-    const type = ["regular", "post", "pre"].includes(seasonType) ? seasonType : "regular";
-    const query = new URLSearchParams({season, seasonType: type, week: String(week)});
-    let deadline = nextScoreboardCheck(Date.now());
-    let timer;
-    async function checkGames() {
-      window.clearTimeout(timer);
-      const now = Date.now();
-      const due = now >= deadline;
-      if (due) deadline = nextScoreboardCheck(now);
-      timer = window.setTimeout(checkGames, Math.max(0, deadline - now));
-      if (!due || !scoreboardWindow(now)) return;
-      try {
-        const response = await fetch(`/api/scoreboard?${query}`, {signal: controller.signal, cache: "no-store"});
-        if (response.ok) {
-          const {live} = await response.json();
-          if (!controller.signal.aborted) setLiveGameIds(new Set(live.map(String)));
-        }
-      } catch {
-        // The matchup refresh below can still retrieve scores if this request failed.
-      } finally {
-        if (!controller.signal.aborted) router.refresh();
-      }
-    }
-    timer = window.setTimeout(checkGames, Math.max(0, deadline - Date.now()));
-    document.addEventListener("visibilitychange", checkGames);
-    window.addEventListener("focus", checkGames);
-    return () => {
-      controller.abort();
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", checkGames);
-      window.removeEventListener("focus", checkGames);
-    };
-  }, [router, season, seasonType, week]);
-
-  useEffect(() => {
-    if (!lockIn || savedLocks) return;
+    if (!lockIn || hasServerLocks) return;
     try {
       const stored = localStorage.getItem(storageKey);
       if (stored) setPicks(JSON.parse(stored));
@@ -264,7 +229,7 @@ export function MatchupRosters({leagueId, week, teams, schedule, lockIn, savedLo
     } finally {
       setLocksLoaded(true);
     }
-  }, [storageKey, lockIn, savedLocks]);
+  }, [storageKey, lockIn, hasServerLocks]);
 
   async function importLocks(event) {
     const file = event.currentTarget.files[0];
@@ -298,7 +263,7 @@ export function MatchupRosters({leagueId, week, teams, schedule, lockIn, savedLo
 
   return (
     <>
-      {lockIn && !savedLocks && (
+      {lockIn && !hasServerLocks && (
         <div className="notice lock-import">
           <label className="lock-import-label">
             Import Sleeper locks

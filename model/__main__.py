@@ -290,10 +290,14 @@ def handler(db_path):
                     if matchup_draws not in (None, "true", "false"):
                         raise ValueError("includeMatchupDraws must be true or false")
                     replay_start, _ = date_range(option(p, "matchupReplayStart"), None)
+                    schedule_context = option(p, "includeScheduleContext")
+                    if schedule_context not in (None, "true", "false"):
+                        raise ValueError("includeScheduleContext must be true or false")
                     return self.reply(service.roster_view(
                         value, db=db, sleeper_ids=sleeper_player_ids(p),
                         include_role_scenario=role_scenario == "true",
                         include_matchup_draws=matchup_draws == "true",
+                        include_schedule_context=schedule_context != "false",
                         matchup_replay_start=replay_start, **read_options(p)))
                 if rest == "players/search":
                     return self.reply({**service.public_meta(value), "matches": service.search(value, option(p, "q") or "")})

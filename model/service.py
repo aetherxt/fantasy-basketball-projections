@@ -5513,12 +5513,17 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
                     latest_day.isoformat())
                 if context and context.get("estimatedPace"):
                     surprise_pace = float(context["estimatedPace"]) / 100.0
-            summary = form_model.build_form(
+            summary, scenario_draws = form_model.build_form(
                 rows, person, weights, upcoming, hmm_params=form_hmm, role_priors=form_priors,
                 pace_by_game=pace_by_game, as_of=issued, data_through=coverage,
                 cutoff_date=et_day, events=role_events.get(str(pid)),
                 surprise_hmm_params=target_hmm, surprise_role_priors=target_priors,
-                surprise_pace_factor=surprise_pace)
+                surprise_pace_factor=surprise_pace, capture_draws=True)
+            for game in forecasts.get(pid, []):
+                draws = scenario_draws.get(str(game["gameId"]), {}).get("currentRoleBaselineConversion")
+                if draws is not None and len(draws):
+                    stride = max(1, math.ceil(len(draws) / 256))
+                    game["_roleScenarioDraws"] = [round(float(value), 2) for value in draws[::stride]]
             summary["closing"] = closing_model.closing_summary(histories, str(pid),
                                                                cutoff=form_cutoff)
             forms[str(pid)] = summary
@@ -6641,7 +6646,8 @@ def _player_game_set_context(snapshot_data, pid, player_games, resolution,
 def player_view(snapshot_data, pid, *, threshold=None, week=None, start=None, end=None, selected_ids=None,
                 include_form=False, path_model="independent", db=None,
                 schedule_context=None, schedule_override=None, fpts_thresholds=None,
-                minutes_thresholds=None, include_role_scenario=False, include_matchup_draws=False):
+                minutes_thresholds=None, include_role_scenario=False, include_matchup_draws=False,
+                include_schedule_context=True):
     if pid not in snapshot_data["people"]:
         raise LookupError("NBA player ID not found")
     requested_fpts = threshold_stats.parse_fpts_thresholds(fpts_thresholds)
@@ -6741,21 +6747,26 @@ def player_view(snapshot_data, pid, *, threshold=None, week=None, start=None, en
         if include_matchup_draws and display_eligible:
             if game.get("forecastBasis") == "official_status_zero":
                 public_game["matchupDraws"] = [0]
+                if include_role_scenario:
+                    public_game["roleScenarioDraws"] = [0]
             elif game.get("forecastBasis") == "assumes_playing":
                 draws = game.get("_draws")
                 if isinstance(draws, (list, tuple)) and draws and all(
                         type(value) in (int, float) and math.isfinite(value) for value in draws):
                     public_game["matchupDraws"] = draws
+                role_draws = game.get("_roleScenarioDraws")
+                if key in role_by_game and isinstance(role_draws, (list, tuple)) and role_draws and all(
+                        type(value) in (int, float) and math.isfinite(value) for value in role_draws):
+                    public_game["roleScenarioDraws"] = role_draws
         public_games.append(public_game)
-    resolution = player_schedule.resolve_player_schedule(
-        snapshot_data, pid, db=db, context=schedule_context,
-        schedule_override=schedule_override)
     response = {"player": snapshot_data["people"][pid], "games": public_games,
         "coverage": "available" if selection else "no_upcoming_forecast",
         "results": [g for g in snapshot_data["results"].get(pid, [])
-                    if (not start or g["date"] >= start) and (not end or g["date"] <= end)],
-        "weekCounts": resolution["weekList"],
-        "weekScheduleCoverage": resolution["coverage"]}
+                    if (not start or g["date"] >= start) and (not end or g["date"] <= end)]}
+    if include_schedule_context or threshold is not None:
+        resolution = player_schedule.resolve_player_schedule(
+            snapshot_data, pid, db=db, context=schedule_context, schedule_override=schedule_override)
+        response.update(weekCounts=resolution["weekList"], weekScheduleCoverage=resolution["coverage"])
     if include_form and pid in snapshot_data.get("forms", {}):
         saved_form = snapshot_data["forms"][pid]
         form = {**saved_form} if isinstance(saved_form, dict) else saved_form

@@ -134,7 +134,120 @@ button:hover {
 }
 
 .matchup-header {
+  align-items: flex-end;
   margin-bottom: 0.75rem;
+}
+
+.matchup-header .controls {
+  padding-block: 0.3rem;
+}
+
+.dashboard-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.7rem;
+  margin-top: 0.3rem;
+  font-size: clamp(1.2rem, 3vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.dashboard-heading-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dashboard-view { position: relative; }
+
+.dashboard-view summary {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-block: 0.25rem;
+  list-style: none;
+  cursor: pointer;
+}
+
+.dashboard-view summary::-webkit-details-marker { display: none; }
+
+.dashboard-view summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.dashboard-view-chevron {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.05em;
+  height: 1.05em;
+  border: 1px solid var(--control-line);
+  border-radius: 0.25em;
+}
+
+.dashboard-view-chevron::before {
+  content: "";
+  width: 0.28em;
+  height: 0.28em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.07em) rotate(45deg);
+}
+
+.dashboard-view summary:hover .dashboard-view-chevron,
+.dashboard-view[open] .dashboard-view-chevron {
+  border-color: var(--accent);
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.dashboard-view[open] .dashboard-view-chevron::before {
+  transform: translateY(0.07em) rotate(225deg);
+}
+
+.dashboard-view-options {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  box-sizing: border-box;
+  min-width: max(100%, 10.5rem);
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background: var(--surface);
+  box-shadow: 0 0.45rem 1rem #0003;
+}
+
+.dashboard-view-options a {
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.25rem;
+  color: var(--text);
+  font-size: 0.875rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dashboard-view-options a:hover,
+.dashboard-view-options a[aria-current="page"] {
+  background: var(--wash);
+  color: var(--accent);
+}
+
+.dashboard-week {
+  padding-inline-start: 0.7rem;
+  border-inline-start: 1px solid var(--control-line);
+  color: var(--muted);
+  font-size: 0.88em;
+  line-height: 1.1;
+  white-space: nowrap;
 }
 
 .controls {
@@ -215,6 +328,238 @@ button:hover {
 }
 
 .win-chance h2 { font-size: 1.1rem; }
+
+.league-section {
+  margin-block: 1.5rem;
+}
+
+.league-section h2 {
+  font-size: 1.2rem;
+}
+
+.league-model-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.league-matchups {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.65rem;
+}
+
+.league-matchup {
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--panel);
+}
+
+.league-matchup summary {
+  position: relative;
+  padding: 0.6rem 2.3rem 0.6rem 0.7rem;
+  border-radius: inherit;
+  cursor: pointer;
+  list-style: none;
+}
+
+.league-matchup summary::-webkit-details-marker { display: none; }
+
+.league-matchup summary:hover { background: var(--surface); }
+
+.league-matchup summary:focus-visible,
+.league-stack-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.league-matchup-summary {
+  display: flex;
+  align-items: stretch;
+}
+
+.league-matchup-entry {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.league-matchup-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 0.24rem;
+  flex: 1 1 0;
+  padding: 0.35rem 0.4rem;
+}
+
+.league-team-name {
+  overflow-wrap: anywhere;
+  color: var(--chart-color);
+  font-weight: 700;
+}
+
+.league-matchup-metrics {
+  display: grid;
+  grid-template-columns: min-content minmax(2.55rem, 0.7fr) minmax(3.5rem, 1fr) minmax(0, 1.55fr);
+  gap: 0.12rem 0.5rem;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.league-matchup-model { display: contents; }
+.league-matchup-metrics strong { font-size: 0.82rem; }
+.league-matchup-metrics small { font-size: 0.69rem; }
+
+.league-versus,
+.league-no-opponent {
+  align-self: center;
+  margin-inline: 0.5rem;
+  color: var(--muted);
+}
+
+.league-versus {
+  padding: 0.15rem 0.36rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  font-size: 0.78rem;
+}
+
+.league-matchup-chevron {
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
+  translate: 0 -50%;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.league-matchup[open] .league-matchup-chevron { rotate: 180deg; }
+
+.league-lineups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.league-lineup {
+  min-width: 0;
+  padding: 0.55rem;
+  border-radius: 0.4rem;
+  background: var(--surface);
+}
+
+.league-lineup table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 0.4rem;
+  text-align: left;
+}
+
+.league-lineup th, .league-lineup td {
+  padding: 0.3rem 0.35rem;
+  border-top: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.league-lineup thead th {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+
+.league-lineup thead th:last-child, .league-player-score { text-align: right; }
+.league-player-score small { display: block; font-size: 0.72rem; }
+.league-player-score strong { display: block; font-variant-numeric: tabular-nums; font-size: 0.86rem; white-space: nowrap; }
+.league-player-info { display: flex; gap: 0.35rem; font-weight: 400; }
+.league-lineup .position-badge { min-width: 2.15rem; font-size: 0.72rem; }
+
+.league-roster-group th {
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+.league-distributions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.5fr);
+  align-items: start;
+  gap: 0.75rem;
+  margin-top: 0.65rem;
+}
+
+.league-stack-scroll,
+.league-distribution-stats {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  padding: 0.6rem;
+}
+
+.league-stack-scroll { overflow-x: auto; }
+.league-stack { display: block; width: 100%; min-width: 430px; }
+.league-stack text { fill: var(--muted); font-size: 12px; }
+.league-stack-tick line, .league-stack-baseline { stroke: var(--line); }
+.league-stack-row { color: var(--muted); cursor: pointer; }
+.league-stack-row:hover, .league-stack-row[aria-pressed="true"] { color: var(--accent); }
+.league-stack-row text { fill: currentColor; }
+.league-stack-row .league-stack-empty { fill: var(--muted); }
+.league-stack-target { fill: transparent; }
+.league-stack-row[aria-pressed="true"] .league-stack-target { fill: var(--wash); }
+.league-stack-area { fill: currentColor; fill-opacity: 0.18; }
+.league-stack-curve { stroke: currentColor; stroke-width: 1.25; fill: none; }
+.league-stack-row[aria-pressed="true"] .league-stack-curve { stroke-width: 2; }
+
+.league-carousel {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.5rem;
+  text-align: center;
+}
+
+.league-carousel h3 { overflow-wrap: anywhere; color: var(--accent); }
+.league-carousel button {
+  min-width: 2rem;
+  padding: 0.1rem 0.45rem;
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--accent);
+  font-size: 1.25rem;
+}
+.league-carousel button:hover { background: var(--wash); }
+.league-carousel button:disabled { opacity: 0.5; cursor: default; }
+
+.league-distribution-stats table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.league-distribution-stats th,
+.league-distribution-stats td {
+  padding: 0.35rem 0.2rem;
+  border-top: 1px solid var(--line);
+  text-align: right;
+}
+.league-distribution-stats th:first-child {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 400;
+}
+.league-distribution-stats td { font-weight: 650; }
+
+@media (max-width: 47rem) {
+  .league-matchup-summary { display: grid; }
+  .league-matchup-entry + .league-matchup-entry { border-top: 1px solid var(--line); }
+  .league-versus { display: none; }
+  .league-distributions { grid-template-columns: minmax(0, 1fr); }
+}
 
 .win-scorecards, .win-charts {
   display: grid;

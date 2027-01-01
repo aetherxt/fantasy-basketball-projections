@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { shareDashboardData } from "./dashboard-data";
 
 const SLEEPER = "https://api.sleeper.app/v1";
 
@@ -87,6 +88,7 @@ function teamView(entry, roster, users, positions) {
   const ids = new Set([...slots.keys(), ...bench, ...reserve, ...taxi, ...playerIds(entry.players)]);
   return {
     rosterId: String(entry.roster_id),
+    matchupId: entry.matchup_id == null || String(entry.matchup_id) === "0" ? null : String(entry.matchup_id),
     starterSlots,
     name: user?.metadata?.team_name || user?.display_name || user?.username || `Roster ${entry.roster_id}`,
     players: [...ids].map((id) => ({
@@ -99,12 +101,14 @@ function teamView(entry, roster, users, positions) {
   };
 }
 
-export async function currentMatchup(username, leagueId) {
+export async function currentMatchup(username, leagueId, { leagueWide = false, fresh = false } = {}) {
   const path = `/league/${leagueId}`;
+  const dashboardSleeper = (endpoint, options) =>
+    shareDashboardData(`${SLEEPER}${endpoint}`, () => sleeper(endpoint, options), fresh);
   const [user, league, rosters] = await Promise.all([
-    userFor(username),
-    sleeper(path, { allowMissing: true }),
-    sleeper(`${path}/rosters`, { allowMissing: true }),
+    validUsername(username) ? dashboardSleeper(`/user/${encodeURIComponent(username)}`, { allowMissing: true }) : null,
+    dashboardSleeper(path, { allowMissing: true }),
+    dashboardSleeper(`${path}/rosters`, { allowMissing: true }),
   ]);
   if (!user?.user_id || league?.sport !== "nba" || !Array.isArray(rosters)) {
     return { league, message: "This Sleeper NBA league or username is no longer available." };
@@ -114,32 +118,41 @@ export async function currentMatchup(username, leagueId) {
     ?? rosters.find((row) => (row.co_owners ?? []).map(String).includes(userId));
   if (!roster) return { league, message: "This username has no roster in the selected league." };
 
-  const state = league.settings?.leg > 0 ? null : await sleeper("/state/nba");
+  const state = league.settings?.leg > 0 ? null : await dashboardSleeper("/state/nba");
   const week = matchupWeek(league, state);
   if (!week) return { league, message: "Sleeper has no active matchup week for this league." };
 
   const [matchups, leagueUsers] = await Promise.all([
-    sleeper(`${path}/matchups/${week}`),
-    sleeper(`${path}/users`).catch(() => []),
+    dashboardSleeper(`${path}/matchups/${week}`),
+    dashboardSleeper(`${path}/users`).catch(() => []),
   ]);
   if (!Array.isArray(matchups)) throw new Error("Invalid Sleeper matchups response");
-  const entry = matchups.find((row) => String(row.roster_id) === String(roster.roster_id));
+  const matchupEntry = matchups.find((row) => String(row.roster_id) === String(roster.roster_id));
+  const entry = matchupEntry ?? (leagueWide ? roster : null);
   if (!entry) return { league, week, message: "Sleeper has no matchup for this roster this week." };
 
   const teams = [entry];
-  if (entry.matchup_id != null && String(entry.matchup_id) !== "0") {
+  if (leagueWide) {
+    teams.push(...matchups.filter((row) => row !== entry));
+    const included = new Set(teams.map((row) => String(row.roster_id)));
+    teams.push(...rosters.filter((row) => !included.has(String(row.roster_id))));
+  } else if (entry.matchup_id != null && String(entry.matchup_id) !== "0") {
     teams.push(...matchups.filter((row) => (
       row !== entry && String(row.matchup_id) === String(entry.matchup_id)
     )));
   }
   const rostersById = new Map(rosters.map((row) => [String(row.roster_id), row]));
   const usersById = new Map((leagueUsers ?? []).map((row) => [String(row.user_id), row]));
+  const views = teams.map((row) => (
+    teamView(row, rostersById.get(String(row.roster_id)), usersById, league.roster_positions ?? [])
+  ));
   return {
     league,
     week,
-    teams: teams.map((row) => (
-      teamView(row, rostersById.get(String(row.roster_id)), usersById, league.roster_positions ?? [])
-    )),
+    teams: views,
+    matchupTeams: matchupEntry ? views.filter((team, index) => index === 0 || (
+      views[0].matchupId != null && team.matchupId === views[0].matchupId
+    )) : null,
   };
 }
 

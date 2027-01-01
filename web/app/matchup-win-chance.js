@@ -12,7 +12,7 @@ const matchupDate = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York", month: "short", day: "numeric",
 });
 
-function ScoreDistributions({odds, names}) {
+export function ScoreDistributions({odds, names, caption = "Projected score distributions"}) {
   const {bins, low, step} = odds ?? {bins: 1, low: 0, step: 0};
   const results = odds?.results ?? [];
   const x = (bin) => 26 + bin / bins * 588;
@@ -34,7 +34,7 @@ function ScoreDistributions({odds, names}) {
     `${index === 0 ? "M" : "L"}${x(bin).toFixed(2)},${(baseline - height / peak * plotHeight).toFixed(2)}`).join(" "));
   return (
     <figure className="win-chart score-distribution-chart">
-      <figcaption>Projected score distributions</figcaption>
+      {caption && <figcaption>{caption}</figcaption>}
       <svg className="score-plot" viewBox="0 0 640 200" role="img" aria-label={odds ? results.map((team, i) =>
         `${names[i]} middle 50%: ${points.format(team.p25)}–${points.format(team.p75)} fantasy points`).join("; ")
         : "Projected score distributions unavailable"}>

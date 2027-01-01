@@ -99,8 +99,14 @@
           {
             "name": "includeMatchupDraws",
             "in": "query",
-            "description": "Include saved fantasy-point simulation draws for eligible per-game forecasts.",
+            "description": "Include saved Monte Carlo fantasy-point draws for eligible games and saved HMM draws when includeRoleScenario is also true.",
             "schema": {"type": "boolean", "default": false}
+          },
+          {
+            "name": "includeScheduleContext",
+            "in": "query",
+            "description": "Set false to omit per-player week counts and schedule coverage when no score comparison is requested.",
+            "schema": {"type": "boolean", "default": true}
           },
           {
             "name": "matchupReplayStart",
@@ -1655,6 +1661,12 @@
             "minItems": 1,
             "items": {"type": "number"},
             "description": "Opt-in fantasy-point samples from the saved released Monte Carlo forecast."
+          },
+          "roleScenarioDraws": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "number"},
+            "description": "Saved current-role HMM fantasy-point samples with baseline shooting conversion. Requires both includeRoleScenario and includeMatchupDraws. Older snapshots may have only roleScenarioFpts quantiles."
           },
           "date": {
             "type": [

@@ -843,6 +843,7 @@ class D14OpenApiContractTest(unittest.TestCase):
             snap7["forecasts"]["2001"] = [{
                 **snap7["forecasts"]["1001"][0], "playerId": "2001",
                 "forecastId": "opponent-current", "_draws": [1.0, 3.0, 5.0],
+                "_roleScenarioDraws": [2.0, 4.0, 6.0],
             }]
             role_scenario = {
                 "gameId": "g2", "sourceForecastId": "opponent-current",
@@ -949,6 +950,8 @@ class D14OpenApiContractTest(unittest.TestCase):
         self.assertEqual(opponent["games"][0]["projectedFpts"]["p50"], 3)
         self.assertNotIn("roleScenarioFpts", opponent["games"][0])
         self.assertNotIn("matchupDraws", opponent["games"][0])
+        self.assertNotIn("roleScenarioDraws", opponent["games"][0])
+        self.assertNotIn("_roleScenarioDraws", opponent["games"][0])
         self.assertEqual(unresolved["sleeperId"], "9999")
         self.assertEqual(unresolved["coverage"], "unresolved_nba_identity")
         self.assertEqual(unresolved["games"], [])
@@ -961,7 +964,12 @@ class D14OpenApiContractTest(unittest.TestCase):
         self.assertEqual(game["projectedFpts"]["p50"], 3)
         self.assertEqual(game["roleScenarioFpts"]["p50"], 4)
         self.assertEqual(game["matchupDraws"], [1.0, 3.0, 5.0])
+        self.assertEqual(game["roleScenarioDraws"], [2.0, 4.0, 6.0])
         self._validate([("matchup-role-scenario", "Roster", comparison)])
+        for flag in ("includeRoleScenario", "includeMatchupDraws"):
+            status, single_opt_in = _get(self.server, f"{path}?sleeperPlayerIds=3001&{flag}=true")
+            self.assertEqual(status, 200)
+            self.assertNotIn("roleScenarioDraws", single_opt_in["players"][0]["games"][0])
         status, roster_with_role = _get(self.server, f"{path}?includeRoleScenario=true")
         self.assertEqual(status, 200)
         self.assertNotIn("roleScenarioFpts", roster_with_role["players"][0]["games"][0])

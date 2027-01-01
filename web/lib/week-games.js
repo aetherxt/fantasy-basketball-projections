@@ -1,3 +1,5 @@
+import { shareDashboardData } from "./dashboard-data";
+
 const STATS_API = "https://api.sleeper.com";
 const COUNT_STATS = [
   "pts", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb",
@@ -98,16 +100,16 @@ export function buildWeekGames(scoreboard, stats, weights) {
   };
 }
 
-export async function loadWeekGames(league, week) {
+export async function loadWeekGames(league, week, { fresh = false } = {}) {
   const season = String(league.season);
   const seasonType = ["regular", "post", "pre"].includes(league.season_type) ? league.season_type : "regular";
   if (!/^\d{4}$/.test(season) || !Number.isSafeInteger(week) || week < 1) {
     return buildWeekGames(null, null, league.scoring_settings);
   }
   const [scoreboard, stats] = await Promise.all([
-    feed(`/scores/nba/${seasonType}/${season}/${week}`).catch(() => null),
-    feed(`/stats/nba/${season}/${week}?season_type=${seasonType}`).catch(() => null),
-  ]);
+    `/scores/nba/${seasonType}/${season}/${week}`,
+    `/stats/nba/${season}/${week}?season_type=${seasonType}`,
+  ].map((path) => shareDashboardData(`${STATS_API}${path}`, () => feed(path), fresh).catch(() => null)));
   const inWeek = (row) => String(row.season) === season && Number(row.week) === week && row.sport === "nba";
   return buildWeekGames(scoreboard?.filter(inWeek), stats?.filter(inWeek), league.scoring_settings);
 }

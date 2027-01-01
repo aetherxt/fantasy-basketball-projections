@@ -1,6 +1,6 @@
 # Fantasy Basketball Projections Web
 
-Standalone Sleeper dashboard. Search by Sleeper username, select an NBA league, and view lineup slots and each player's finished and remaining games for the current matchup. The browser displays tipoffs in its local time zone. Completed box scores use the selected league’s scoring. Import a signed-in lock snapshot to see manual locks. When an unlocked starter has no games left and the last game has a box score, the dashboard shows that score as settled. The dashboard saves your selection in cookies.
+Standalone Sleeper dashboard. Search by Sleeper username, select an NBA league, and view lineup slots and each player's finished and remaining games for the current matchup. The browser displays tipoffs in its local time zone. Completed box scores use the selected league’s scoring. When an unlocked starter has no games left and the last game has a box score, the dashboard shows that score as settled. The dashboard saves your selection in cookies.
 
 Run the web app from `fantasy-projections/web` with Node.js 20.9 or later:
 
@@ -15,7 +15,15 @@ The matchup win view assigns the best legal lineup by projected median and simul
 
 From the project root, run `model/.venv/bin/python -m model serve` to serve forecasts. The dashboard uses `http://127.0.0.1:8791` by default. Set the server-side `PROJECTIONS_API_URL` if the service runs elsewhere. Page loads only read snapshots. See the [Projection API usage](../usage.md) for the on-demand refresh command. Run `npm run build` from `web/` to verify the production build.
 
-## Verify Sleeper’s signed-in lock data
+## League view and Sleeper locks
+
+League view groups teams by their current matchup. Expand a matchup to see both starting lineups and benches. Select a row in the weekly score distribution chart or use the arrow buttons to see another team’s statistics. The middle 50% spans the 25th to 75th percentiles, and the middle 80% spans the 10th to 90th percentiles.
+
+League view stacks win odds, projected weekly medians, and middle-50% ranges for the released Monte Carlo forecast and the HMM current-role scenario with baseline shooting conversion. Both use the best legal lineup across the eligible roster, including confirmed locks and settled scores. The distribution chart overlays the models on a shared fantasy-points axis. Older snapshots can show individual HMM quantiles and need a new projection refresh to supply weekly HMM samples.
+
+Both views read confirmed locks directly from Sleeper’s signed-in API when `SLEEPER_AUTH_TOKEN` is available on the server. Use an ignored local environment file or your host’s secret settings.
+
+### Import a snapshot for Current matchup
 
 From the browser console on the signed-in `https://sleeper.com` tab, run this read-only query with your league ID and matchup week. Save the printed JSON to a file and choose **Import Sleeper locks** on the dashboard. Import a new snapshot after locks change. The dashboard keeps each imported snapshot in that browser for its league and week.
 

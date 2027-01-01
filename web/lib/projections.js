@@ -43,13 +43,16 @@ export function attachProjections(teams, snapshot, week, now) {
             || forecast.publicationAvailability?.displayEligible !== true
             || finals.has(forecast.gameId) || forecast.forecastBasis === "unavailable") return game;
           const monteCarlo = displayQuantiles(forecast.projectedFpts);
-          const roleScenario = displayQuantiles(forecast.roleScenarioFpts);
+          const roleScenario = displayQuantiles(forecast.roleScenarioFpts)
+            ?? (forecast.roleScenarioDraws?.length === 1 && forecast.roleScenarioDraws[0] === 0
+              && forecast.forecastBasis === "official_status_zero" ? monteCarlo : null);
           if (!monteCarlo && !roleScenario) return game;
           return {
             ...game,
             projection: {
               monteCarlo, roleScenario, officialStatusZero: forecast.forecastBasis === "official_status_zero",
               matchupDraws: forecast.matchupDraws,
+              roleScenarioDraws: forecast.roleScenarioDraws,
             },
           };
         }),
@@ -58,7 +61,7 @@ export function attachProjections(teams, snapshot, week, now) {
   }));
 }
 
-export async function matchupProjections(league, teams, now, replayStart) {
+export async function matchupProjections(league, teams, now, replayStart, { roleScenario = true, scheduleContext = true } = {}) {
   const ids = [...new Set(teams.flatMap((team) => team.players.map((player) => player.id)))];
   if (!ids.length) return { snapshot: null, message: null };
 
@@ -67,20 +70,27 @@ export async function matchupProjections(league, teams, now, replayStart) {
     const url = new URL(
       `/api/v1/leagues/${league.league_id}/rosters/${teams[0].rosterId}/projections`, base,
     );
-    url.searchParams.set("sleeperPlayerIds", ids.join(","));
-    url.searchParams.set("includeRoleScenario", "true");
+    if (roleScenario) url.searchParams.set("includeRoleScenario", "true");
+    if (!scheduleContext) url.searchParams.set("includeScheduleContext", "false");
     url.searchParams.set("includeMatchupDraws", "true");
     if (replayStart) url.searchParams.set("matchupReplayStart", replayStart);
     url.searchParams.set("from", EASTERN_DATE.format(new Date(now)));
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
-    if (response.status === 404) {
-      return { snapshot: null, message: "There’s no saved forecast for this roster. Request a refresh from the projections service." };
-    }
-    if (!response.ok) throw new Error(`Projection API returned HTTP ${response.status}`);
-    const snapshot = await response.json();
-    if (String(snapshot.leagueId) !== league.league_id || String(snapshot.rosterId) !== teams[0].rosterId
-      || !Array.isArray(snapshot.players)) {
-      throw new Error("Unexpected projection snapshot");
+    let snapshot;
+    const players = [];
+    for (let offset = 0; offset < ids.length; offset += 100) {
+      url.searchParams.set("sleeperPlayerIds", ids.slice(offset, offset + 100).join(","));
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+      if (response.status === 404) {
+        return { snapshot: null, message: "There’s no saved forecast for this roster. Request a refresh from the projections service." };
+      }
+      if (!response.ok) throw new Error(`Projection API returned HTTP ${response.status}`);
+      const batch = await response.json();
+      if (String(batch.leagueId) !== league.league_id || String(batch.rosterId) !== teams[0].rosterId
+        || !Array.isArray(batch.players) || (snapshot && batch.issuedAt !== snapshot.issuedAt)) {
+        throw new Error("Unexpected projection snapshot");
+      }
+      snapshot ??= batch;
+      players.push(...batch.players);
     }
     if (snapshot.season != null && String(snapshot.season) !== String(league.season)) {
       return { snapshot: null, message: "There’s no saved forecast for this roster this season." };
@@ -94,7 +104,7 @@ export async function matchupProjections(league, teams, now, replayStart) {
     if (snapshot.unsupportedScoringKeys?.length) {
       return { snapshot: null, message: `The model does not support these scoring rules: ${snapshot.unsupportedScoringKeys.join(", ")}.` };
     }
-    return { snapshot, message: null };
+    return { snapshot: {...snapshot, players}, message: null };
   } catch {
     return { snapshot: null, message: "The projection service is unavailable. Try reloading once it’s running." };
   }

@@ -60,31 +60,38 @@ function bestLineup(candidates, slots) {
   return candidates.filter((_, index) => assignedSlot[index + 1] !== 0);
 }
 
-function teamInputs(team, picks) {
+export function starterLock(player, picks) {
+  if (!player.starting) return null;
+  const lockId = picks?.[player.id];
+  if (lockId) return {game: player.finished.find((game) => game.id === lockId), confirmed: true};
+  return player.settled ? {game: player.settled, confirmed: false} : null;
+}
+
+function teamInputs(team, picks, model = "monteCarlo") {
   const fixed = [];
   const slots = team.starterSlots.map((slot, index) => ({slot, index}));
   let missing = 0;
   const candidates = [];
+  const drawKey = model === "roleScenario" ? "roleScenarioDraws" : "matchupDraws";
   for (const player of team.players) {
     if (["IR", "Taxi", "Matchup roster only"].includes(player.position)) continue;
-    const lockId = picks?.[player.id];
-    const settled = player.starting && player.settled;
-    if (player.starting && (lockId || settled)) {
-      const game = lockId ? player.finished.find((entry) => entry.id === lockId) : settled;
+    const lock = starterLock(player, picks);
+    if (lock) {
+      const {game} = lock;
       if (!Number.isFinite(game?.score)) {
         return {error: `${team.name} has a locked or settled starter whose final score is pending.`};
       }
       fixed.push({id: player.id, slot: player.slotIndex, game: game.id, score: cents(game.score)});
       continue;
     }
-    const projected = player.remaining.filter((game) => game.projection?.matchupDraws?.length
-      && game.projection.monteCarlo);
+    const projected = player.remaining.filter((game) => game.projection?.[drawKey]?.length
+      && game.projection[model]);
     if (!player.team || projected.length < player.remaining.length) missing++;
     const best = projected.reduce((choice, game) => !choice
-      || game.projection.monteCarlo.p50 > choice.projection.monteCarlo.p50 ? game : choice, null);
+      || game.projection[model].p50 > choice.projection[model].p50 ? game : choice, null);
     if (best) {
-      candidates.push({...player, median: cents(best.projection.monteCarlo.p50),
-        draws: best.projection.matchupDraws.map(cents), game: best.id});
+      candidates.push({...player, median: cents(best.projection[model].p50),
+        draws: best.projection[drawKey].map(cents), game: best.id});
     } else if (player.team && player.remaining.length === 0) {
       candidates.push({...player, median: 0, draws: zero});
     }
@@ -108,41 +115,95 @@ function quantile(sorted, probability) {
   return (sorted[floor] + (index - floor) * (sorted[Math.ceil(index)] - sorted[floor])) / 100;
 }
 
+function scoreAxis(totals) {
+  const low = Math.floor(Math.min(...totals.map((scores) => Math.min(...scores))) / 500) * 5;
+  const high = Math.ceil(Math.max(...totals.map((scores) => Math.max(...scores))) / 500) * 5;
+  const step = Math.max(1, Math.ceil((high - low) / 18 / 5)) * 5;
+  return {low, step, bins: Math.max(1, Math.ceil((high - low) / step))};
+}
+
+function scoreSummary(sampled, {low, step, bins}) {
+  const histogram = new Array(bins).fill(0);
+  for (const value of sampled) histogram[Math.min(bins - 1, Math.floor((value / 100 - low) / step))]++;
+  const mean = sampled.reduce((total, score) => total + score, 0) / sampled.length;
+  const variance = sampled.reduce((total, score) => total + (score - mean) ** 2, 0) / sampled.length;
+  const sorted = [...sampled].sort((a, b) => a - b);
+  return {mean: mean / 100, deviation: Math.sqrt(variance) / 100, median: quantile(sorted, 0.5),
+    p10: quantile(sorted, 0.1), p25: quantile(sorted, 0.25),
+    p75: quantile(sorted, 0.75), p90: quantile(sorted, 0.9),
+    histogram: histogram.map((count) => count / sampled.length)};
+}
+
+function sampler(seed) {
+  return (values) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return values[Math.floor(seed / 4294967296 * values.length)];
+  };
+}
+
+function sampleTotal({lockedPoints, lineup}, sample) {
+  return lineup.reduce((total, player) => total + sample(player.draws), lockedPoints);
+}
+
+function sampleTotals(inputs) {
+  const sample = sampler(737493);
+  const totals = inputs.map(() => []);
+  for (let draw = 0; draw < simulations; draw++) {
+    inputs.forEach((input, index) => totals[index].push(sampleTotal(input, sample)));
+  }
+  return totals;
+}
+
 export function matchupOdds(teams, picks) {
   const inputs = teams.map((team) => teamInputs(team, picks?.[team.rosterId]));
   const failed = inputs.find((team) => team.error || team.status === "insufficient_coverage");
   if (failed) return failed;
-  let seed = 737493;
-  const sample = (values) => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return values[Math.floor(seed / 4294967296 * values.length)];
-  };
-  const totals = [[], []];
+  const totals = sampleTotals(inputs);
   const wins = [0, 0];
   let ties = 0;
   for (let index = 0; index < simulations; index++) {
-    const [left, right] = inputs.map(({lockedPoints, lineup}) =>
-      lineup.reduce((total, player) => total + sample(player.draws), lockedPoints));
-    totals[0].push(left);
-    totals[1].push(right);
+    const left = totals[0][index];
+    const right = totals[1][index];
     if (left === right) ties++;
     else wins[left > right ? 0 : 1]++;
   }
-  const low = Math.floor(Math.min(...totals[0], ...totals[1]) / 500) * 5;
-  const high = Math.ceil(Math.max(...totals[0], ...totals[1]) / 500) * 5;
-  const step = Math.max(1, Math.ceil((high - low) / 18 / 5)) * 5;
-  const bins = Math.max(1, Math.ceil((high - low) / step));
+  const axis = scoreAxis(totals);
   const results = totals.map((sampled, index) => {
-    const histogram = new Array(bins).fill(0);
-    for (const value of sampled) histogram[Math.min(bins - 1, Math.floor((value / 100 - low) / step))]++;
-    sampled.sort((a, b) => a - b);
     const {missing, projected, lockedPoints} = inputs[index];
-    return {win: wins[index] / simulations, median: quantile(sampled, 0.5),
-      p25: quantile(sampled, 0.25), p75: quantile(sampled, 0.75),
-      histogram: histogram.map((count) => count / simulations), missing, projected, locked: lockedPoints / 100};
+    return {...scoreSummary(sampled, axis), win: wins[index] / simulations, missing, projected, locked: lockedPoints / 100};
   });
-  return {results, tie: ties / simulations, simulations, bins, low, step,
+  return {results, tie: ties / simulations, simulations, ...axis,
     locksKnown: teams.every((team) => picks?.[team.rosterId] != null)};
+}
+
+export const leagueProjectionModels = ["monteCarlo", "roleScenario"];
+
+function leagueTotals(groups, picks, model) {
+  const totals = new Map();
+  for (const group of groups.values()) {
+    const usable = group.map((team) => ({team, input: teamInputs(team, picks?.[team.rosterId], model)}))
+      .filter(({input}) => input.lineup);
+    const sampled = sampleTotals(usable.map(({input}) => input));
+    usable.forEach(({team, input}, index) => {
+      const opponent = group.length === 2 ? sampled[1 - index] : null;
+      const wins = opponent ? sampled[index].filter((score, draw) => score > opponent[draw]).length : null;
+      totals.set(team.rosterId, {scores: sampled[index], wins, input});
+    });
+  }
+  return totals;
+}
+
+export function leagueForecasts(groups, picks) {
+  const totals = leagueProjectionModels.map((model) => leagueTotals(groups, picks, model));
+  const scores = totals.flatMap((model) => [...model.values()].map((team) => team.scores));
+  const axis = scores.length ? scoreAxis(scores) : null;
+  const models = Object.fromEntries(leagueProjectionModels.map((model, index) => [model,
+    Object.fromEntries([...totals[index]].map(([id, {scores, wins, input}]) => [id, {
+      ...scoreSummary(scores, axis), win: wins === null ? null : wins / simulations,
+      locked: input.lockedPoints / 100, missing: input.missing,
+    }])),
+  ]));
+  return {axis, models};
 }
 
 function easternTime(date, hour) {
