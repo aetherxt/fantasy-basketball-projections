@@ -227,8 +227,9 @@ and owns shared files (`plan/tasks.md`, `plan/plan.md`,
 ## Part I.5 audit fixes — Fixes 1, 4 and 5 integration (2027-01-01/02 UTC)
 
 **Integrated revision:** baseline `c6a4104` plus the Part I.5 Fixes 1/4/5
-integration commit (see `git log`); Fixes 2 and 3 were the earlier `ef58540`
-commit. Work was parallelized across four teammates (`fix1-clock`,
+integration commit `43219ed` (followed by a docs-only commit recording this
+hash and the final verification run); Fixes 2 and 3 were the earlier
+`ef58540` commit. Work was parallelized across four teammates (`fix1-clock`,
 `fix4-protocol`, `fix5-rotation`, `fix5-prior`) with disjoint write scopes and
 coordinated through shared tasks 1–4. A concurrent Part II Tasks 2–3 session
 shared the tree; only Part I paths are committed here (see

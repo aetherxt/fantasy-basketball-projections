@@ -2,7 +2,9 @@
 
 **Date (UTC):** 2027-01-02
 **Baseline:** `c6a4104` (clean tree at start; Fixes 2–3 were `ef58540` + docs `f882490`)
-**Integrated revision:** `PART1_FIXES_COMMIT` (this commit; only Part I paths staged)
+**Integrated revision:** `43219ed` (Part I integration commit; followed by a
+docs-only commit recording this hash and the final verification run; only Part
+I paths staged)
 **Coordinator:** lead session (`fix1-clock`, `fix4-protocol`, `fix5-rotation`, `fix5-prior` teammates)
 **Plan:** [Part I Fixes 1, 4, 5](../plan/tasks.md#p5-prospective-capture-and-grading-audit-fixes)
 
