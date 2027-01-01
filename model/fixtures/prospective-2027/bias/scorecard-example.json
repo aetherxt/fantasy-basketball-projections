@@ -1,0 +1,695 @@
+{
+  "expected": {
+    "availability": {
+      "recent_workload": {
+        "available": 5,
+        "cases": 9,
+        "fallback": 0,
+        "unavailable": 4
+      },
+      "released_simulator_core": {
+        "available": 9,
+        "cases": 9,
+        "fallback": 0,
+        "unavailable": 0
+      },
+      "season_to_date_median": {
+        "available": 6,
+        "cases": 9,
+        "fallback": 1,
+        "unavailable": 3
+      }
+    },
+    "overall": {
+      "cases": 9,
+      "distinctOutcomes": 6,
+      "rawFptsFractionAboveP50": 0.5,
+      "rawFptsMedianMae": 2.111111111111111,
+      "rawFptsSignedMedianError": 0.27777777777777773,
+      "rawMinutesMedianMae": 2.1527777777777777,
+      "rawMinutesSignedMedianError": -0.4305555555555556,
+      "weightSum": 6.0
+    },
+    "recentWorkload": {
+      "cases": 5,
+      "distinctOutcomes": 4,
+      "fptsSignedMedianError": -0.1875,
+      "rawFptsSignedMedianErrorOnMatched": 0.125,
+      "weightSum": 4.0
+    },
+    "sliceCaseCounts": {
+      "control_debut": 2,
+      "control_early_bucket": 1,
+      "control_hot_shooting": 1,
+      "control_one_game_spike": 1,
+      "control_overtime": 1,
+      "control_teammate_absence_opening": 1,
+      "debut_or_zero_history": 2,
+      "first_appearances_le10": 4,
+      "first_appearances_le5": 3,
+      "history_bin_deep": 3,
+      "history_bin_medium": 4,
+      "history_bin_thin": 2,
+      "injury_return": 3,
+      "injury_return_h0": 1,
+      "injury_return_later": 2,
+      "lead_R1": 5,
+      "lead_R3": 2,
+      "lead_R7": 2,
+      "lead_far": 2,
+      "lead_mid": 1,
+      "lead_near": 6,
+      "overall": 9,
+      "role_bin_high": 3,
+      "role_bin_low": 1,
+      "role_bin_mid": 5,
+      "role_change": 6,
+      "role_contraction": 2,
+      "role_expansion": 4,
+      "stable_role": 3
+    }
+  },
+  "notRealEvidence": true,
+  "note": "Synthetic scorecard records; outcome-balanced weight = 1/n_leads within the selection.",
+  "records": [
+    {
+      "actualFpts": 30.0,
+      "actualMinutes": 34.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 26.5,
+          "fptsP50": 26.0,
+          "minutesMean": 32.2,
+          "minutesP50": 32.0,
+          "opportunityRateP50": null,
+          "source": "primary",
+          "status": "available"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 27.5,
+          "fptsP50": 27.0,
+          "minutesMean": 31.5,
+          "minutesP50": 31.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 28.5,
+          "fptsP50": 28.0,
+          "minutesMean": 33.2,
+          "minutesP50": 33.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game1|9001|rev|R1@2026-03-20T12:00:00Z",
+      "context": {
+        "debut": false,
+        "earlyBucket": false,
+        "historyBin": "deep",
+        "hotShootingTrigger": false,
+        "injuryReturn": false,
+        "leadBin": "near",
+        "leadOffsetDays": 1,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 40,
+        "returnHorizon": null,
+        "roleBin": "high",
+        "roleChange": true,
+        "roleDirection": "expansion",
+        "slotName": "R1",
+        "stableRole": false,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W12",
+      "leadOffsetDays": 1,
+      "outcomeKey": "2025|game1|9001",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R1",
+      "targetDate": "2026-03-21",
+      "weight": 0.3333333333333333
+    },
+    {
+      "actualFpts": 30.0,
+      "actualMinutes": 34.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 28.0,
+          "fptsP50": 27.5,
+          "minutesMean": 33.5,
+          "minutesP50": 33.0,
+          "opportunityRateP50": null,
+          "source": "primary",
+          "status": "available"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 28.5,
+          "fptsP50": 28.0,
+          "minutesMean": 32.5,
+          "minutesP50": 32.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 28.5,
+          "fptsP50": 28.0,
+          "minutesMean": 33.2,
+          "minutesP50": 33.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game1|9001|rev|R3@2026-03-18T12:00:00Z",
+      "context": {
+        "debut": false,
+        "earlyBucket": false,
+        "historyBin": "deep",
+        "hotShootingTrigger": false,
+        "injuryReturn": false,
+        "leadBin": "near",
+        "leadOffsetDays": 3,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 40,
+        "returnHorizon": null,
+        "roleBin": "high",
+        "roleChange": true,
+        "roleDirection": "expansion",
+        "slotName": "R3",
+        "stableRole": false,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W12",
+      "leadOffsetDays": 3,
+      "outcomeKey": "2025|game1|9001",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R3",
+      "targetDate": "2026-03-21",
+      "weight": 0.3333333333333333
+    },
+    {
+      "actualFpts": 30.0,
+      "actualMinutes": 34.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": false,
+          "fallback": false,
+          "fptsMean": null,
+          "fptsP50": null,
+          "minutesMean": null,
+          "minutesP50": null,
+          "opportunityRateP50": null,
+          "status": "unmatched"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 29.0,
+          "fptsP50": 28.5,
+          "minutesMean": 33.0,
+          "minutesP50": 32.5,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 28.5,
+          "fptsP50": 28.0,
+          "minutesMean": 33.2,
+          "minutesP50": 33.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game1|9001|rev|R7@2026-03-14T12:00:00Z",
+      "context": {
+        "debut": false,
+        "earlyBucket": false,
+        "historyBin": "deep",
+        "hotShootingTrigger": false,
+        "injuryReturn": false,
+        "leadBin": "far",
+        "leadOffsetDays": 7,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 40,
+        "returnHorizon": null,
+        "roleBin": "high",
+        "roleChange": true,
+        "roleDirection": "expansion",
+        "slotName": "R7",
+        "stableRole": false,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W12",
+      "leadOffsetDays": 7,
+      "outcomeKey": "2025|game1|9001",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R7",
+      "targetDate": "2026-03-21",
+      "weight": 0.3333333333333333
+    },
+    {
+      "actualFpts": 18.0,
+      "actualMinutes": 22.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 21.2,
+          "fptsP50": 21.0,
+          "minutesMean": 25.2,
+          "minutesP50": 25.0,
+          "opportunityRateP50": null,
+          "source": "secondary",
+          "status": "available"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 20.5,
+          "fptsP50": 20.0,
+          "minutesMean": 24.3,
+          "minutesP50": 24.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 19.8,
+          "fptsP50": 19.5,
+          "minutesMean": 23.8,
+          "minutesP50": 23.5,
+          "opportunityRateP50": null,
+          "status": "available"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game2|9002|rev|R1@2026-03-21T12:00:00Z",
+      "context": {
+        "debut": false,
+        "earlyBucket": false,
+        "historyBin": "medium",
+        "hotShootingTrigger": false,
+        "injuryReturn": false,
+        "leadBin": "near",
+        "leadOffsetDays": 1,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 60,
+        "returnHorizon": null,
+        "roleBin": "low",
+        "roleChange": true,
+        "roleDirection": "contraction",
+        "slotName": "R1",
+        "stableRole": false,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W12",
+      "leadOffsetDays": 1,
+      "outcomeKey": "2025|game2|9002",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R1",
+      "targetDate": "2026-03-22",
+      "weight": 1.0
+    },
+    {
+      "actualFpts": 12.0,
+      "actualMinutes": 18.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": false,
+          "fallback": false,
+          "fptsMean": null,
+          "fptsP50": null,
+          "minutesMean": null,
+          "minutesP50": null,
+          "opportunityRateP50": null,
+          "status": "unmatched"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 14.2,
+          "fptsP50": 14.0,
+          "minutesMean": 20.1,
+          "minutesP50": 20.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": true,
+          "fallback": true,
+          "fptsMean": 15.2,
+          "fptsP50": 15.0,
+          "minutesMean": 18.6,
+          "minutesP50": 18.5,
+          "opportunityRateP50": null,
+          "status": "fallback"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game3|9003|rev|R3@2026-03-19T12:00:00Z",
+      "context": {
+        "debut": false,
+        "earlyBucket": false,
+        "historyBin": "medium",
+        "hotShootingTrigger": false,
+        "injuryReturn": true,
+        "leadBin": "mid",
+        "leadOffsetDays": 3,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 30,
+        "returnHorizon": "0",
+        "roleBin": "mid",
+        "roleChange": false,
+        "roleDirection": null,
+        "slotName": "R3",
+        "stableRole": true,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W12",
+      "leadOffsetDays": 3,
+      "outcomeKey": "2025|game3|9003",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R3",
+      "targetDate": "2026-03-22",
+      "weight": 1.0
+    },
+    {
+      "actualFpts": 8.0,
+      "actualMinutes": 12.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 9.8,
+          "fptsP50": 9.5,
+          "minutesMean": 14.2,
+          "minutesP50": 14.0,
+          "opportunityRateP50": null,
+          "source": "primary",
+          "status": "available"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 10.5,
+          "fptsP50": 10.0,
+          "minutesMean": 15.4,
+          "minutesP50": 15.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": false,
+          "fallback": false,
+          "fptsMean": null,
+          "fptsP50": null,
+          "minutesMean": null,
+          "minutesP50": null,
+          "opportunityRateP50": null,
+          "status": "unavailable"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game4|9004|rev|R1@2026-03-26T12:00:00Z",
+      "context": {
+        "debut": true,
+        "earlyBucket": false,
+        "historyBin": "medium",
+        "hotShootingTrigger": false,
+        "injuryReturn": true,
+        "leadBin": "near",
+        "leadOffsetDays": 1,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 3,
+        "returnHorizon": "3",
+        "roleBin": "mid",
+        "roleChange": false,
+        "roleDirection": null,
+        "slotName": "R1",
+        "stableRole": true,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W13",
+      "leadOffsetDays": 1,
+      "outcomeKey": "2025|game4|9004",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R1",
+      "targetDate": "2026-03-27",
+      "weight": 0.5
+    },
+    {
+      "actualFpts": 8.0,
+      "actualMinutes": 12.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": false,
+          "fallback": false,
+          "fptsMean": null,
+          "fptsP50": null,
+          "minutesMean": null,
+          "minutesP50": null,
+          "opportunityRateP50": null,
+          "status": "unmatched"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 9.5,
+          "fptsP50": 9.0,
+          "minutesMean": 14.8,
+          "minutesP50": 14.5,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": false,
+          "fallback": false,
+          "fptsMean": null,
+          "fptsP50": null,
+          "minutesMean": null,
+          "minutesP50": null,
+          "opportunityRateP50": null,
+          "status": "unavailable"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game4|9004|rev|R7@2026-03-20T12:00:00Z",
+      "context": {
+        "debut": true,
+        "earlyBucket": false,
+        "historyBin": "medium",
+        "hotShootingTrigger": false,
+        "injuryReturn": true,
+        "leadBin": "far",
+        "leadOffsetDays": 7,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 3,
+        "returnHorizon": "3",
+        "roleBin": "mid",
+        "roleChange": false,
+        "roleDirection": null,
+        "slotName": "R7",
+        "stableRole": true,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W13",
+      "leadOffsetDays": 7,
+      "outcomeKey": "2025|game4|9004",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R7",
+      "targetDate": "2026-03-27",
+      "weight": 0.5
+    },
+    {
+      "actualFpts": 22.0,
+      "actualMinutes": 26.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": false,
+          "fallback": false,
+          "fptsMean": null,
+          "fptsP50": null,
+          "minutesMean": null,
+          "minutesP50": null,
+          "opportunityRateP50": null,
+          "status": "unmatched"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 19.6,
+          "fptsP50": 19.0,
+          "minutesMean": 23.5,
+          "minutesP50": 23.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": false,
+          "fallback": false,
+          "fptsMean": null,
+          "fptsP50": null,
+          "minutesMean": null,
+          "minutesP50": null,
+          "opportunityRateP50": null,
+          "status": "unavailable"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game5|9005|rev|R1@2026-03-20T12:00:00Z",
+      "context": {
+        "debut": false,
+        "earlyBucket": true,
+        "historyBin": "thin",
+        "hotShootingTrigger": true,
+        "injuryReturn": false,
+        "leadBin": "near",
+        "leadOffsetDays": 1,
+        "oneGameSpike": true,
+        "overtimeTrigger": true,
+        "priorVerifiedAppearances": 4,
+        "returnHorizon": null,
+        "roleBin": "mid",
+        "roleChange": true,
+        "roleDirection": "expansion",
+        "slotName": "R1",
+        "stableRole": false,
+        "teammateAbsenceOpening": true
+      },
+      "isoWeek": "2026-W12",
+      "leadOffsetDays": 1,
+      "outcomeKey": "2025|game5|9005",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R1",
+      "targetDate": "2026-03-21",
+      "weight": 1.0
+    },
+    {
+      "actualFpts": 15.0,
+      "actualMinutes": 20.0,
+      "actualOpportunityRate": 0.7,
+      "arms": {
+        "recent_workload": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 14.7,
+          "fptsP50": 14.5,
+          "minutesMean": 20.0,
+          "minutesP50": 19.8,
+          "opportunityRateP50": null,
+          "source": "primary",
+          "status": "available"
+        },
+        "released_simulator_core": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 13.4,
+          "fptsP50": 13.0,
+          "minutesMean": 21.3,
+          "minutesP50": 21.0,
+          "opportunityRateP50": null,
+          "status": "available"
+        },
+        "season_to_date_median": {
+          "available": true,
+          "fallback": false,
+          "fptsMean": 14.2,
+          "fptsP50": 14.0,
+          "minutesMean": 20.8,
+          "minutesP50": 20.5,
+          "opportunityRateP50": null,
+          "status": "available"
+        }
+      },
+      "base": {
+        "usable": true
+      },
+      "caseKey": "2025|game6|9006|rev|R1@2026-03-27T12:00:00Z",
+      "context": {
+        "debut": false,
+        "earlyBucket": false,
+        "historyBin": "thin",
+        "hotShootingTrigger": false,
+        "injuryReturn": false,
+        "leadBin": "near",
+        "leadOffsetDays": 1,
+        "oneGameSpike": false,
+        "overtimeTrigger": false,
+        "priorVerifiedAppearances": 10,
+        "returnHorizon": null,
+        "roleBin": "mid",
+        "roleChange": true,
+        "roleDirection": "contraction",
+        "slotName": "R1",
+        "stableRole": false,
+        "teammateAbsenceOpening": false
+      },
+      "isoWeek": "2026-W13",
+      "leadOffsetDays": 1,
+      "outcomeKey": "2025|game6|9006",
+      "playerId": "9001",
+      "playerName": "Synthetic Player",
+      "slotName": "R1",
+      "targetDate": "2026-03-28",
+      "weight": 1.0
+    }
+  ],
+  "schemaVersion": "bias-fixture-scorecard-1",
+  "syntheticOnly": true
+}

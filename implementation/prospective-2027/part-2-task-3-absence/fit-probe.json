@@ -1,0 +1,390 @@
+{
+  "schemaVersion": "part-2-task-3-absence-fit-probe-1",
+  "generatedAtUtc": "2027-01-01T15:39:19Z",
+  "evidenceRole": "retrospective_diagnostic_fit_only",
+  "input": "implementation/prospective-2027/part-2-task-4/fit",
+  "constants": {
+    "smooth": 0.5,
+    "trailingGames": 10,
+    "minPriorGames": 5,
+    "roleBinEdges": {
+      "low": "<20",
+      "mid": "20-28",
+      "high": ">=28"
+    },
+    "controlShrinkK": 20.0,
+    "minCellEffectiveOutcomes": 5.0,
+    "minPooledEffectiveOutcomes": 30.0,
+    "kGrid": [
+      0.0,
+      5.0,
+      10.0,
+      20.0,
+      40.0,
+      80.0,
+      160.0,
+      320.0
+    ],
+    "foldSplitDate": "2026-03-24"
+  },
+  "cohort": {
+    "usableCases": 2308,
+    "distinctOutcomes": 772,
+    "group:adjusted": 2109,
+    "adjusted:single": 296,
+    "adjustedAbsentRoleMix:low": 469,
+    "group:control": 147,
+    "adjusted:multi": 1813,
+    "adjustedAbsentRoleMix:low+mid": 398,
+    "group:fallbackNoKnownRole": 52,
+    "adjustedAbsentRoleMix:mid": 239,
+    "adjustedAbsentRoleMix:high+low": 168,
+    "adjustedAbsentRoleMix:high": 214,
+    "adjustedAbsentRoleMix:high+mid": 170,
+    "adjustedAbsentRoleMix:high+low+mid": 451,
+    "isoWeeks": [
+      "2026-W12",
+      "2026-W13"
+    ],
+    "leadCounts": {
+      "R1": 772,
+      "R3": 771,
+      "R7": 765
+    },
+    "recipientRoles": {
+      "low": 794,
+      "high": 776,
+      "mid": 738
+    },
+    "absentRoleInstances": {
+      "low": 1896,
+      "unknown": 1268,
+      "mid": 1930,
+      "high": 1466
+    },
+    "foldA": {
+      "adjusted": 700,
+      "control": 63,
+      "fallbackNoKnownRole": 30
+    },
+    "foldB": {
+      "adjusted": 1409,
+      "fallbackNoKnownRole": 22,
+      "control": 84
+    }
+  },
+  "audit": {
+    "otherTeamEpisodeExcluded": 9983,
+    "lateReportExcluded": 3043,
+    "adjustedWithPartialUnknownRole": 872,
+    "unusableCases": 20
+  },
+  "oof": {
+    "y_min": {
+      "table": [
+        {
+          "k": 0.0,
+          "oofWeightedMse": 0.22370804550927995
+        },
+        {
+          "k": 5.0,
+          "oofWeightedMse": 0.22237240261427518
+        },
+        {
+          "k": 10.0,
+          "oofWeightedMse": 0.2216140157250024
+        },
+        {
+          "k": 20.0,
+          "oofWeightedMse": 0.22081487727611454
+        },
+        {
+          "k": 40.0,
+          "oofWeightedMse": 0.22019631942800083
+        },
+        {
+          "k": 80.0,
+          "oofWeightedMse": 0.21987071750102377
+        },
+        {
+          "k": 160.0,
+          "oofWeightedMse": 0.21978268365738668
+        },
+        {
+          "k": 320.0,
+          "oofWeightedMse": 0.21980669542770861
+        }
+      ],
+      "selectedK": 160.0,
+      "selectedOofWeightedMse": 0.21978268365738668
+    },
+    "y_fga": {
+      "table": [
+        {
+          "k": 0.0,
+          "oofWeightedMse": 0.20163019987989952
+        },
+        {
+          "k": 5.0,
+          "oofWeightedMse": 0.20047871214881563
+        },
+        {
+          "k": 10.0,
+          "oofWeightedMse": 0.19980242631690864
+        },
+        {
+          "k": 20.0,
+          "oofWeightedMse": 0.19911673363651622
+        },
+        {
+          "k": 40.0,
+          "oofWeightedMse": 0.19875033906339404
+        },
+        {
+          "k": 80.0,
+          "oofWeightedMse": 0.1989355736190034
+        },
+        {
+          "k": 160.0,
+          "oofWeightedMse": 0.19954641118093727
+        },
+        {
+          "k": 320.0,
+          "oofWeightedMse": 0.20023374652317785
+        }
+      ],
+      "selectedK": 40.0,
+      "selectedOofWeightedMse": 0.19875033906339404
+    },
+    "y_ast": {
+      "table": [
+        {
+          "k": 0.0,
+          "oofWeightedMse": 0.4781664169985555
+        },
+        {
+          "k": 5.0,
+          "oofWeightedMse": 0.4738519852675011
+        },
+        {
+          "k": 10.0,
+          "oofWeightedMse": 0.4715845534164602
+        },
+        {
+          "k": 20.0,
+          "oofWeightedMse": 0.46933380104574773
+        },
+        {
+          "k": 40.0,
+          "oofWeightedMse": 0.4677090334327296
+        },
+        {
+          "k": 80.0,
+          "oofWeightedMse": 0.46693226201554405
+        },
+        {
+          "k": 160.0,
+          "oofWeightedMse": 0.46677432800773777
+        },
+        {
+          "k": 320.0,
+          "oofWeightedMse": 0.4668771723764697
+        }
+      ],
+      "selectedK": 160.0,
+      "selectedOofWeightedMse": 0.46677432800773777
+    }
+  },
+  "fit": {
+    "y_min": {
+      "selectedK": 160.0,
+      "controlPooled": -0.15105851530109052,
+      "controlByRole": {
+        "low": -0.22003490985399843,
+        "mid": -0.13921041308094795,
+        "high": -0.11034860478110198
+      },
+      "pooledEffect": 0.08802452222682354,
+      "rawCell": {
+        "low": {
+          "low": 0.020237827568473973,
+          "mid": 0.2405037446482232,
+          "high": 0.06889744567507244
+        },
+        "mid": {
+          "low": -0.12061552204948942,
+          "mid": 0.17696423356678548,
+          "high": 0.0344283482696706
+        },
+        "high": {
+          "low": 0.09594723785635918,
+          "mid": 0.08525445509993902,
+          "high": 0.14702023288726404
+        }
+      },
+      "effectiveCells": {
+        "low": {
+          "low": 82.3468533698736,
+          "mid": 74.86452180975613,
+          "high": 91.45529148703689
+        },
+        "mid": {
+          "low": 66.0159435051114,
+          "mid": 95.80826350727277,
+          "high": 62.842459654282486
+        },
+        "high": {
+          "low": 89.63400481993966,
+          "mid": 71.80248549473835,
+          "high": 68.23017635198865
+        }
+      },
+      "shrunkCell": {
+        "low": {
+          "low": 0.06499133269768145,
+          "mid": 0.1366282193052102,
+          "high": 0.08106792826934285
+        },
+        "mid": {
+          "low": 0.027083824140462547,
+          "mid": 0.12133524950158019,
+          "high": 0.0729101880700763
+        },
+        "high": {
+          "low": 0.09086926580026833,
+          "mid": 0.08716647403000173,
+          "high": 0.10566148770927028
+        }
+      }
+    },
+    "y_fga": {
+      "selectedK": 40.0,
+      "controlPooled": -0.07761295069152761,
+      "controlByRole": {
+        "low": -0.057665521767840726,
+        "mid": -0.17013859390599173,
+        "high": -0.01755396948627407
+      },
+      "pooledEffect": 0.0306770519439336,
+      "rawCell": {
+        "low": {
+          "low": -0.06538868610248427,
+          "mid": -0.09905936715827296,
+          "high": 0.03713213204498665
+        },
+        "mid": {
+          "low": 0.09378267158715584,
+          "mid": 0.27625323458703005,
+          "high": 0.07301202349003993
+        },
+        "high": {
+          "low": -0.11064833957027387,
+          "mid": 0.0026393975248177426,
+          "high": 0.05059654769953949
+        }
+      },
+      "effectiveCells": {
+        "low": {
+          "low": 82.3468533698736,
+          "mid": 74.86452180975613,
+          "high": 91.45529148703689
+        },
+        "mid": {
+          "low": 66.0159435051114,
+          "mid": 95.80826350727277,
+          "high": 62.842459654282486
+        },
+        "high": {
+          "low": 89.63400481993966,
+          "mid": 71.80248549473835,
+          "high": 68.23017635198865
+        }
+      },
+      "shrunkCell": {
+        "low": {
+          "low": -0.03398101670995934,
+          "mid": -0.05388043216315517,
+          "high": 0.03516794177830892
+        },
+        "mid": {
+          "low": 0.06997281146354917,
+          "mid": 0.20392297240679225,
+          "high": 0.05654607287453715
+        },
+        "high": {
+          "low": -0.06704083343467093,
+          "mid": 0.012670535668141171,
+          "high": 0.043234646822348545
+        }
+      }
+    },
+    "y_ast": {
+      "selectedK": 160.0,
+      "controlPooled": -0.08514357440365318,
+      "controlByRole": {
+        "low": -0.009128956390589481,
+        "mid": -0.09963819368716412,
+        "high": -0.12884848671173732
+      },
+      "pooledEffect": -0.017605074009425743,
+      "rawCell": {
+        "low": {
+          "low": -0.16763556345664526,
+          "mid": -0.09271855687367138,
+          "high": -0.10743019713935437
+        },
+        "mid": {
+          "low": 0.09597622192536845,
+          "mid": 0.06286849662492199,
+          "high": 0.05569431614140576
+        },
+        "high": {
+          "low": -0.08351448463513093,
+          "mid": 0.16616225814577656,
+          "high": -0.03092606707376766
+        }
+      },
+      "effectiveCells": {
+        "low": {
+          "low": 82.3468533698736,
+          "mid": 74.86452180975613,
+          "high": 91.45529148703689
+        },
+        "mid": {
+          "low": 66.0159435051114,
+          "mid": 95.80826350727277,
+          "high": 62.842459654282486
+        },
+        "high": {
+          "low": 89.63400481993966,
+          "mid": 71.80248549473835,
+          "high": 68.23017635198865
+        }
+      },
+      "shrunkCell": {
+        "low": {
+          "low": -0.06858382014839402,
+          "mid": -0.041547962159437804,
+          "high": -0.05027482921769943
+        },
+        "mid": {
+          "low": 0.015570357331324513,
+          "mid": 0.01253481652811162,
+          "high": 0.0030656454548243363
+        },
+        "high": {
+          "low": -0.04127061762783249,
+          "mid": 0.039318177582629295,
+          "high": -0.02158742954405024
+        }
+      }
+    }
+  },
+  "sanity": {
+    "adjustedCaseMeanShares": {
+      "low": 0.33854452588182743,
+      "mid": 0.3449150367165964,
+      "high": 0.3165404374015761
+    }
+  }
+}

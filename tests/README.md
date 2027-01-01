@@ -28,6 +28,7 @@ HTTP tests require local loopback. Tests use the system temporary directory. Set
 | Prospective H24 producer, capture and grader | `test_pretip_capture` (incl. `LivePublicationClockTests`), `test_pretip_grade`, `test_prospective_protocol_successor` |
 | Online role-update profile/prior update rule | `test_online_role_eval`, `test_challenger_prior`, `test_online_predict_timing`, `test_online_cohorts`, `test_online_grade` |
 | Part II challenger adapters (bounded retrospective diagnostics) | `test_challenger_prior`, `test_challenger_robust_workload`, `test_challenger_duration`, `test_challenger_dispersion`, `test_challenger_rotation`, `test_challenger_joint_weekly`, `test_challenger_ensemble`, `test_challenger_sequence` |
+| Part II follow-up retained-evidence diagnostics (signed median bias, teammate-absence redistribution) | `test_challenger_bias`, `test_challenger_absence` |
 
 Search by the test method name when a historical report names an old assignment module. New regression cases belong beside the existing contract or entry point they exercise. Keep separate suites for large subsystems when combining them would obscure the setup or shared fixtures.
 

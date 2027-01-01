@@ -1,0 +1,425 @@
+{
+  "activationAllowed": false,
+  "attempted": false,
+  "decision": {
+    "activationAllowed": false,
+    "attemptGateRule": "all three channels (minutes, opportunity_rate, fpts) recur",
+    "channelsFailed": {
+      "fpts": [
+        "R2_allFourEarlierIsoWeeksSameSign"
+      ],
+      "opportunity_rate": [
+        "R3_nonTrivialPooledMagnitude"
+      ]
+    },
+    "channelsPassed": [
+      "minutes"
+    ],
+    "diagnosticAdvance": false,
+    "failedCriteria": [
+      "opportunity_rate: R3_nonTrivialPooledMagnitude",
+      "fpts: R2_allFourEarlierIsoWeeksSameSign"
+    ],
+    "finding": "evidence insufficient / not justified: the predeclared recurrence attempt gate did not pass on the earlier blocks fit + confirmation_late (all three channels were required); no conditional center adjustment arm was fitted or evaluated on diagnostic_repeat, and no arm is forced.",
+    "passedCriteria": [
+      "minutes: all rules passed"
+    ],
+    "recurrenceAttemptGate": false
+  },
+  "diagnostic": true,
+  "evidenceRole": "bounded_retrospective_diagnostic",
+  "moduleVersion": "challenger-bias-1",
+  "params": null,
+  "recurrence": {
+    "attemptGate": false,
+    "attemptGateRule": "all three channels (minutes, opportunity_rate, fpts) recur",
+    "channels": {
+      "fpts": {
+        "combined": {
+          "cases": 1328,
+          "distinctOutcomes": 572,
+          "fractionPositive": 0.519522,
+          "medianSignedError": 0.2,
+          "signedMedianError": 0.427105,
+          "weeks": {
+            "2026-W12": {
+              "cases": 198,
+              "distinctOutcomes": 87,
+              "signedMedianError": 1.399856,
+              "weightSum": 87.0
+            },
+            "2026-W13": {
+              "cases": 725,
+              "distinctOutcomes": 317,
+              "signedMedianError": 0.34423,
+              "weightSum": 317.0
+            },
+            "2026-W14": {
+              "cases": 56,
+              "distinctOutcomes": 22,
+              "signedMedianError": 1.310606,
+              "weightSum": 22.0
+            },
+            "2026-W15": {
+              "cases": 349,
+              "distinctOutcomes": 146,
+              "signedMedianError": -0.105736,
+              "weightSum": 146.0
+            }
+          },
+          "weightSum": 572.0
+        },
+        "confirmation_late": {
+          "cases": 405,
+          "distinctOutcomes": 168,
+          "fractionPositive": 0.492063,
+          "medianSignedError": -0.3,
+          "signedMedianError": 0.079737,
+          "weeks": {
+            "2026-W14": {
+              "cases": 56,
+              "distinctOutcomes": 22,
+              "signedMedianError": 1.310606,
+              "weightSum": 22.0
+            },
+            "2026-W15": {
+              "cases": 349,
+              "distinctOutcomes": 146,
+              "signedMedianError": -0.105736,
+              "weightSum": 146.0
+            }
+          },
+          "weightSum": 168.0
+        },
+        "fit": {
+          "cases": 923,
+          "distinctOutcomes": 404,
+          "fractionPositive": 0.530941,
+          "medianSignedError": 0.25,
+          "signedMedianError": 0.571555,
+          "weeks": {
+            "2026-W12": {
+              "cases": 198,
+              "distinctOutcomes": 87,
+              "signedMedianError": 1.399856,
+              "weightSum": 87.0
+            },
+            "2026-W13": {
+              "cases": 725,
+              "distinctOutcomes": 317,
+              "signedMedianError": 0.34423,
+              "weightSum": 317.0
+            }
+          },
+          "weightSum": 404.0
+        },
+        "passes": false,
+        "rules": {
+          "R1_sameSignFitAndConfirmation": true,
+          "R2_allFourEarlierIsoWeeksSameSign": false,
+          "R3_nonTrivialPooledMagnitude": true,
+          "R4_sampleMinima": true
+        },
+        "sign": 1,
+        "threshold": 0.25,
+        "weeks": {
+          "2026-W12": {
+            "block": "fit",
+            "cases": 198,
+            "distinctOutcomes": 87,
+            "signedMedianError": 1.399856,
+            "weightSum": 87.0
+          },
+          "2026-W13": {
+            "block": "fit",
+            "cases": 725,
+            "distinctOutcomes": 317,
+            "signedMedianError": 0.34423,
+            "weightSum": 317.0
+          },
+          "2026-W14": {
+            "block": "confirmation_late",
+            "cases": 56,
+            "distinctOutcomes": 22,
+            "signedMedianError": 1.310606,
+            "weightSum": 22.0
+          },
+          "2026-W15": {
+            "block": "confirmation_late",
+            "cases": 349,
+            "distinctOutcomes": 146,
+            "signedMedianError": -0.105736,
+            "weightSum": 146.0
+          }
+        }
+      },
+      "minutes": {
+        "combined": {
+          "cases": 1328,
+          "distinctOutcomes": 572,
+          "fractionPositive": 0.525058,
+          "medianSignedError": 0.466667,
+          "signedMedianError": 0.447914,
+          "weeks": {
+            "2026-W12": {
+              "cases": 198,
+              "distinctOutcomes": 87,
+              "signedMedianError": 1.037134,
+              "weightSum": 87.0
+            },
+            "2026-W13": {
+              "cases": 725,
+              "distinctOutcomes": 317,
+              "signedMedianError": 0.193533,
+              "weightSum": 317.0
+            },
+            "2026-W14": {
+              "cases": 56,
+              "distinctOutcomes": 22,
+              "signedMedianError": 2.502891,
+              "weightSum": 22.0
+            },
+            "2026-W15": {
+              "cases": 349,
+              "distinctOutcomes": 146,
+              "signedMedianError": 0.339472,
+              "weightSum": 146.0
+            }
+          },
+          "weightSum": 572.0
+        },
+        "confirmation_late": {
+          "cases": 405,
+          "distinctOutcomes": 168,
+          "fractionPositive": 0.573413,
+          "medianSignedError": 1.55,
+          "signedMedianError": 0.622777,
+          "weeks": {
+            "2026-W14": {
+              "cases": 56,
+              "distinctOutcomes": 22,
+              "signedMedianError": 2.502891,
+              "weightSum": 22.0
+            },
+            "2026-W15": {
+              "cases": 349,
+              "distinctOutcomes": 146,
+              "signedMedianError": 0.339472,
+              "weightSum": 146.0
+            }
+          },
+          "weightSum": 168.0
+        },
+        "fit": {
+          "cases": 923,
+          "distinctOutcomes": 404,
+          "fractionPositive": 0.50495,
+          "medianSignedError": 0.05,
+          "signedMedianError": 0.375199,
+          "weeks": {
+            "2026-W12": {
+              "cases": 198,
+              "distinctOutcomes": 87,
+              "signedMedianError": 1.037134,
+              "weightSum": 87.0
+            },
+            "2026-W13": {
+              "cases": 725,
+              "distinctOutcomes": 317,
+              "signedMedianError": 0.193533,
+              "weightSum": 317.0
+            }
+          },
+          "weightSum": 404.0
+        },
+        "passes": true,
+        "rules": {
+          "R1_sameSignFitAndConfirmation": true,
+          "R2_allFourEarlierIsoWeeksSameSign": true,
+          "R3_nonTrivialPooledMagnitude": true,
+          "R4_sampleMinima": true
+        },
+        "sign": 1,
+        "threshold": 0.25,
+        "weeks": {
+          "2026-W12": {
+            "block": "fit",
+            "cases": 198,
+            "distinctOutcomes": 87,
+            "signedMedianError": 1.037134,
+            "weightSum": 87.0
+          },
+          "2026-W13": {
+            "block": "fit",
+            "cases": 725,
+            "distinctOutcomes": 317,
+            "signedMedianError": 0.193533,
+            "weightSum": 317.0
+          },
+          "2026-W14": {
+            "block": "confirmation_late",
+            "cases": 56,
+            "distinctOutcomes": 22,
+            "signedMedianError": 2.502891,
+            "weightSum": 22.0
+          },
+          "2026-W15": {
+            "block": "confirmation_late",
+            "cases": 349,
+            "distinctOutcomes": 146,
+            "signedMedianError": 0.339472,
+            "weightSum": 146.0
+          }
+        }
+      },
+      "opportunity_rate": {
+        "combined": {
+          "cases": 1328,
+          "distinctOutcomes": 572,
+          "fractionPositive": 0.517774,
+          "medianSignedError": 0.007307,
+          "signedMedianError": 0.008604,
+          "weeks": {
+            "2026-W12": {
+              "cases": 198,
+              "distinctOutcomes": 87,
+              "signedMedianError": 0.021626,
+              "weightSum": 87.0
+            },
+            "2026-W13": {
+              "cases": 725,
+              "distinctOutcomes": 317,
+              "signedMedianError": 0.003802,
+              "weightSum": 317.0
+            },
+            "2026-W14": {
+              "cases": 56,
+              "distinctOutcomes": 22,
+              "signedMedianError": 0.060987,
+              "weightSum": 22.0
+            },
+            "2026-W15": {
+              "cases": 349,
+              "distinctOutcomes": 146,
+              "signedMedianError": 0.003379,
+              "weightSum": 146.0
+            }
+          },
+          "weightSum": 572.0
+        },
+        "confirmation_late": {
+          "cases": 405,
+          "distinctOutcomes": 168,
+          "fractionPositive": 0.520833,
+          "medianSignedError": 0.01061,
+          "signedMedianError": 0.010922,
+          "weeks": {
+            "2026-W14": {
+              "cases": 56,
+              "distinctOutcomes": 22,
+              "signedMedianError": 0.060987,
+              "weightSum": 22.0
+            },
+            "2026-W15": {
+              "cases": 349,
+              "distinctOutcomes": 146,
+              "signedMedianError": 0.003379,
+              "weightSum": 146.0
+            }
+          },
+          "weightSum": 168.0
+        },
+        "fit": {
+          "cases": 923,
+          "distinctOutcomes": 404,
+          "fractionPositive": 0.516502,
+          "medianSignedError": 0.005761,
+          "signedMedianError": 0.00764,
+          "weeks": {
+            "2026-W12": {
+              "cases": 198,
+              "distinctOutcomes": 87,
+              "signedMedianError": 0.021626,
+              "weightSum": 87.0
+            },
+            "2026-W13": {
+              "cases": 725,
+              "distinctOutcomes": 317,
+              "signedMedianError": 0.003802,
+              "weightSum": 317.0
+            }
+          },
+          "weightSum": 404.0
+        },
+        "passes": false,
+        "rules": {
+          "R1_sameSignFitAndConfirmation": true,
+          "R2_allFourEarlierIsoWeeksSameSign": true,
+          "R3_nonTrivialPooledMagnitude": false,
+          "R4_sampleMinima": true
+        },
+        "sign": 1,
+        "threshold": 0.05,
+        "weeks": {
+          "2026-W12": {
+            "block": "fit",
+            "cases": 198,
+            "distinctOutcomes": 87,
+            "signedMedianError": 0.021626,
+            "weightSum": 87.0
+          },
+          "2026-W13": {
+            "block": "fit",
+            "cases": 725,
+            "distinctOutcomes": 317,
+            "signedMedianError": 0.003802,
+            "weightSum": 317.0
+          },
+          "2026-W14": {
+            "block": "confirmation_late",
+            "cases": 56,
+            "distinctOutcomes": 22,
+            "signedMedianError": 0.060987,
+            "weightSum": 22.0
+          },
+          "2026-W15": {
+            "block": "confirmation_late",
+            "cases": 349,
+            "distinctOutcomes": 146,
+            "signedMedianError": 0.003379,
+            "weightSum": 146.0
+          }
+        }
+      }
+    },
+    "evaluatedBlocks": [
+      "fit",
+      "confirmation_late"
+    ],
+    "excludedBlock": "diagnostic_repeat",
+    "minOutcomes": {
+      "confirmation_late": 60,
+      "fit": 100
+    },
+    "sample": {
+      "confirmation_late": {
+        "cases": 405,
+        "distinctOutcomes": 168,
+        "weightSum": 135.0
+      },
+      "fit": {
+        "cases": 923,
+        "distinctOutcomes": 404,
+        "weightSum": 307.666667
+      }
+    },
+    "schemaVersion": "part-2-task-2-bias-recurrence-1",
+    "targetCohort": "usable roleChange=true with roleDirection in {expansion, contraction}",
+    "thresholds": {
+      "fpts": 0.25,
+      "minutes": 0.25,
+      "opportunity_rate": 0.05
+    }
+  },
+  "schemaVersion": "part-2-task-2-bias-adjustment-1"
+}

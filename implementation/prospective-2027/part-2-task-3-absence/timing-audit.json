@@ -1,0 +1,234 @@
+{
+  "schemaVersion": "prospective-2027-absence-1-timing-audit",
+  "generatedAtUtc": "2027-01-01T17:11:45Z",
+  "evidenceRole": "retrospective_diagnostic",
+  "cohort": {
+    "games": 10,
+    "cases": 338,
+    "officialZeros": 66,
+    "teamGames": 20,
+    "targetDates": [
+      "2025-12-02",
+      "2025-12-03",
+      "2025-12-09"
+    ],
+    "e1Origin": "targetDate-1T23:45:00Z (after the 23:30Z report edition)"
+  },
+  "officialZeroReportKnownAtE1": {
+    "officialZeros": 66,
+    "inReport": 66,
+    "rawStatusCounts": {
+      "out": 65,
+      "doubtful": 1
+    },
+    "collapsedStatusCounts": {
+      "out": 66
+    },
+    "outcomeStateCounts": {
+      "unverified": 59,
+      "verified_dnp": 6,
+      "verified_played": 1
+    }
+  },
+  "officialZeroEpisodeSourceCrossCheck": {
+    "runKnownAtE1": 64,
+    "playedReturnGameHorizonOnly": 1,
+    "missingEpisodeCoverage": 1
+  },
+  "officialZeroExceptions": [
+    {
+      "playerId": "1641725",
+      "targetDate": "2025-12-02",
+      "gameId": "0022500321",
+      "reportStatus": "out",
+      "outcomeState": "verified_played",
+      "classification": "played_return_game_horizon_only",
+      "episodeIds": [
+        "abs|1641725|2025|2025-10-29|0022500134"
+      ]
+    },
+    {
+      "playerId": "1630169",
+      "targetDate": "2025-12-03",
+      "gameId": "0022500325",
+      "reportStatus": "out",
+      "outcomeState": "unverified",
+      "classification": "no_2025_episode_cover",
+      "episodeIds": []
+    }
+  ],
+  "r1R3R7LateReportRule": {
+    "rule": "origin-known iff run covers target game and firstMissedDate <= origin day; a run starting on targetDate is late for R1/R3/R7",
+    "leadAudit": {
+      "E1": {
+        "originRule": "firstMissedDate <= targetDate (E1 follows the targetDate-1T23:30Z report edition)",
+        "runPairs": 84,
+        "known": 84,
+        "lateExcluded": 0,
+        "lateStarts": {},
+        "startOnTargetDateKnown": 17
+      },
+      "R1": {
+        "originRule": "firstMissedDate <= targetDate-1d (noon-UTC origin)",
+        "runPairs": 84,
+        "known": 67,
+        "lateExcluded": 17,
+        "lateStarts": {
+          "2025-12-02": 11,
+          "2025-12-03": 4,
+          "2025-12-09": 2
+        },
+        "startOnTargetDateKnown": 0
+      },
+      "R3": {
+        "originRule": "firstMissedDate <= targetDate-3d (noon-UTC origin)",
+        "runPairs": 84,
+        "known": 63,
+        "lateExcluded": 21,
+        "lateStarts": {
+          "2025-11-30": 1,
+          "2025-12-01": 2,
+          "2025-12-02": 11,
+          "2025-12-03": 4,
+          "2025-12-07": 1,
+          "2025-12-09": 2
+        },
+        "startOnTargetDateKnown": 0
+      },
+      "R7": {
+        "originRule": "firstMissedDate <= targetDate-7d (noon-UTC origin)",
+        "runPairs": 84,
+        "known": 53,
+        "lateExcluded": 31,
+        "lateStarts": {
+          "2025-11-28": 5,
+          "2025-11-29": 2,
+          "2025-11-30": 3,
+          "2025-12-01": 2,
+          "2025-12-02": 11,
+          "2025-12-03": 4,
+          "2025-12-05": 1,
+          "2025-12-07": 1,
+          "2025-12-09": 2
+        },
+        "startOnTargetDateKnown": 0
+      }
+    },
+    "ruleCheck": {
+      "runPairsStartingOnTargetDate": 17,
+      "knownAtE1": 17,
+      "excludedAtR1": true,
+      "excludedAtR3": true,
+      "excludedAtR7": true,
+      "lateStartsAtR1": [
+        "2025-12-02",
+        "2025-12-03",
+        "2025-12-09"
+      ],
+      "ok": true
+    }
+  },
+  "cohortSelectionByOrigin": {
+    "E1": {
+      "cases": 338,
+      "group:adjusted": 246,
+      "withAbsentTeammates": 336,
+      "absentInstances": 1352,
+      "unknownRoleInstances": 571,
+      "multipleAbsenceCases": 302,
+      "adjustedWithPartialUnknownRole": 190,
+      "recipientEpisodeExcluded": 78,
+      "otherTeamEpisodeExcluded": 1420,
+      "duplicateEpisodeExcluded": 0,
+      "lateReportExcluded": 0,
+      "lateStartOnTargetDate": 0,
+      "playedParticipantExcluded": 0,
+      "teamChangeExcluded": 0,
+      "returnToLineupTeammates": 1651,
+      "returnToLineupOnTargetTeammates": 239,
+      "returnToLineupRecipient": 145,
+      "priorAbsenceEndedBeforeTargetTeammates": 1651,
+      "recipientReturnToLineupCases": 145,
+      "group:fallback_recipient_role_unknown": 43,
+      "group:fallback_no_known_absent_role": 47,
+      "group:no_absence_control": 2
+    },
+    "R1": {
+      "cases": 338,
+      "group:adjusted": 244,
+      "withAbsentTeammates": 335,
+      "absentInstances": 1083,
+      "unknownRoleInstances": 474,
+      "multipleAbsenceCases": 281,
+      "adjustedWithPartialUnknownRole": 188,
+      "recipientEpisodeExcluded": 78,
+      "otherTeamEpisodeExcluded": 1420,
+      "duplicateEpisodeExcluded": 0,
+      "lateReportExcluded": 269,
+      "lateStartOnTargetDate": 269,
+      "playedParticipantExcluded": 0,
+      "teamChangeExcluded": 0,
+      "returnToLineupTeammates": 1651,
+      "returnToLineupOnTargetTeammates": 239,
+      "returnToLineupRecipient": 145,
+      "priorAbsenceEndedBeforeTargetTeammates": 1651,
+      "recipientReturnToLineupCases": 145,
+      "group:fallback_recipient_role_unknown": 43,
+      "group:fallback_no_known_absent_role": 48,
+      "group:no_absence_control": 3
+    },
+    "R3": {
+      "cases": 338,
+      "group:adjusted": 241,
+      "withAbsentTeammates": 333,
+      "absentInstances": 1019,
+      "unknownRoleInstances": 457,
+      "multipleAbsenceCases": 250,
+      "adjustedWithPartialUnknownRole": 171,
+      "recipientEpisodeExcluded": 78,
+      "otherTeamEpisodeExcluded": 1420,
+      "duplicateEpisodeExcluded": 0,
+      "lateReportExcluded": 333,
+      "lateStartOnTargetDate": 269,
+      "playedParticipantExcluded": 0,
+      "teamChangeExcluded": 0,
+      "returnToLineupTeammates": 1651,
+      "returnToLineupOnTargetTeammates": 239,
+      "returnToLineupRecipient": 145,
+      "priorAbsenceEndedBeforeTargetTeammates": 1651,
+      "recipientReturnToLineupCases": 145,
+      "group:fallback_recipient_role_unknown": 44,
+      "group:no_absence_control": 5,
+      "group:fallback_no_known_absent_role": 48
+    },
+    "R7": {
+      "cases": 338,
+      "group:no_absence_control": 8,
+      "withAbsentTeammates": 330,
+      "absentInstances": 860,
+      "unknownRoleInstances": 377,
+      "multipleAbsenceCases": 202,
+      "adjustedWithPartialUnknownRole": 142,
+      "recipientEpisodeExcluded": 78,
+      "otherTeamEpisodeExcluded": 1420,
+      "duplicateEpisodeExcluded": 0,
+      "lateReportExcluded": 492,
+      "lateStartOnTargetDate": 269,
+      "playedParticipantExcluded": 0,
+      "teamChangeExcluded": 0,
+      "returnToLineupTeammates": 1651,
+      "returnToLineupOnTargetTeammates": 239,
+      "returnToLineupRecipient": 145,
+      "priorAbsenceEndedBeforeTargetTeammates": 1651,
+      "recipientReturnToLineupCases": 145,
+      "group:adjusted": 233,
+      "group:fallback_recipient_role_unknown": 48,
+      "group:fallback_no_known_absent_role": 49
+    }
+  },
+  "interpretation": {
+    "reportKnownAtE1": "All 66 official zeros are report-listed at E1 (inReport=true, raw out/doubtful).",
+    "episodeRepresentable": "run-covered ones are origin-known absence runs in the retained Task 2 episode source; played/return-game horizon cases cannot be runs because the player played; missing 2025 episode coverage is a retained-source limitation (not treated as absent).",
+    "sharedKeyAndReturn": "returnToLineupTeammates counts every played participant with any prior run returned on/before target; returnToLineupOnTargetTeammates narrows to returnGameId==target or returnDate==targetDate; both are audit-only counts, never adjustment features."
+  }
+}

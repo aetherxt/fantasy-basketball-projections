@@ -24,6 +24,9 @@ and owns shared files (`plan/tasks.md`, `plan/plan.md`,
 | II.6 joint weekly | `ii6-weekly` | `model/challenger_joint_weekly.py`; `tests/test_challenger_joint_weekly.py`; `model/fixtures/prospective-2027/weekly/`; evidence `part-2-task-6/`; report `part-2-task-6-*` |
 | II.7 adaptive ensemble | `ii7-ensemble` | `model/challenger_ensemble.py`; `tests/test_challenger_ensemble.py`; `model/fixtures/prospective-2027/ensemble/`; evidence `part-2-task-7/`; report `part-2-task-7-*` |
 | II.8 sequence minutes | `ii8-sequence` | `model/challenger_sequence.py`; `tests/test_challenger_sequence.py`; `model/fixtures/prospective-2027/sequence/`; evidence `part-2-task-8/`; report `part-2-task-8-*` |
+| Part II follow-up Task 2 signed median bias | `ii2-bias` (lead finalized artifacts) | `model/challenger_bias.py`; `tests/test_challenger_bias.py`; `model/fixtures/prospective-2027/bias/`; evidence `part-2-task-2-bias/`; report `part-2-task-2-signed-median-bias-20270101-172300Z.md` |
+| Part II follow-up Task 3 teammate-absence redistribution | `ii3-absence` (lead finalized artifacts) | `model/challenger_absence.py`; `tests/test_challenger_absence.py`; `model/fixtures/prospective-2027/absence/`; evidence `part-2-task-3-absence/`; report `part-2-task-3-absence-redistribution-20270101-171520.md` |
+| Part II follow-up independent review | `ii23-review` | `coordinator/review-ii-tasks-2-3-<UTC>.md` |
 
 ## Ordered log
 
@@ -311,3 +314,71 @@ shared the tree; only Part I paths are committed here (see
   instructions), `plan/next-model-improvements-legacy.md` (Fixes 1/4/5
   section and waves table), `implementation/README.md`, `plan/runbook.md`,
   `plan/directory.md`, `plan/plan.md`, `tests/README.md`, this log.
+
+## Part II follow-up Tasks 2 and 3 integration (2027-01-01 UTC)
+
+Baseline `c6a4104`; integrated on top of Part I commit `43219ed`. Only
+Part II Tasks 2–3 paths were staged. Raw `data/` is absent in this checkout,
+so both tasks are bounded **retained-evidence** diagnostics on the Part II.4
+`hmm_current` base artifacts (`fit`/`confirmation_late`/`diagnostic_repeat`),
+the Task 2 manifest/outcomes/episodes, retained frozen `recent_workload`
+stores and the Task 5 E1 cohort. Every record is `retrospective_diagnostic`
+with `activationAllowed=false`; no serving, dashboard, protocol or main-DB
+change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
+[Brief](part-2-tasks-2-3-brief.md) · [Input manifest](part-2-tasks-2-3-input-manifest.json)
+
+- **Task 2 signed median bias** (`model/challenger_bias.py` `2c126992…`,
+  `tests/test_challenger_bias.py` `04900bed…`, 44 tests; fixtures
+  `model/fixtures/prospective-2027/bias/`; evidence `part-2-task-2-bias/`;
+  report `part-2-task-2-signed-median-bias-20270101-172300Z.md`): outcome-
+  balanced signed-error scorecard on 4,248 retained cases / 1,412 outcomes
+  (fit/confirmation_late/diagnostic_repeat; 2,308/952/960 usable base).
+  Released simulator core FPTS signed median bias +0.567/+0.702/+0.930
+  (MAE 4.226/4.960/4.240) and minutes −0.038/+1.173/+0.707 (MAE
+  5.402/6.437/4.853); season-to-date median uniformly more biased and worse
+  in MAE; retained frozen `recent_workload` matched only 63/40/124 cases
+  (60/38/124 usable; three-arm 222 cases/210 outcomes) with small uncertain
+  differences on diagnostic_repeat. Predeclared earlier-block recurrence gate
+  failed: FPTS W15 sign flip (−0.106; fit/conf pooled +0.572/+0.080) and
+  opportunity-rate magnitude 0.0086 < 0.05 (minutes passed), so no center
+  adjustment was fitted/evaluated on diagnostic_repeat (evidence
+  insufficient; transform/fit remain tested code with a documented
+  integer-rounding conversion caveat). Repeated-origin, DNP/provisional
+  (full manifest 20,397 DNP / 48,390 provisional; 0 zero-filled actuals),
+  recent-workload parity, scoring parity and Murray example audits recorded.
+- **Task 3 teammate-absence redistribution** (`model/challenger_absence.py`,
+  `tests/test_challenger_absence.py` 50 tests; fixtures
+  `model/fixtures/prospective-2027/absence/`; evidence
+  `part-2-task-3-absence/`; report
+  `part-2-task-3-absence-redistribution-20270101-171520.md`): origin-known
+  report-confirmed absence selection (late/start-on-target runs excluded at
+  R1/R3/R7; 0 played-conflict/team-change exclusions), share-weighted
+  partial pooling by recipient × absent role with chronological-fold OOF
+  shrinkage (fit k minutes 160/FGA 40/AST 160/FTA 320; pooled effects
+  +0.0880/+0.0307/−0.0176/−0.1025), unadjusted fallbacks, coherent lines
+  with per-draw conversion preserved and exact rescoring. Fit 2,109 adjusted
+  cases/725 outcomes + 147 controls/60 outcomes; eval confirmation_late
+  789/278/2wk and diagnostic_repeat 854/295/3wk. Raw diagnostic_repeat FPTS
+  CRPS 2.9888, minutes CRPS 3.7072, min medMAE 4.879; minutes arm
+  overcorrected (+0.816→−1.285 mean signed; medMAE +0.256 [0.090,0.485]; FPTS
+  CRPS +0.010); attempts-only FPTS CRPS −0.0219 [−0.0304,+0.0154], FGA-rate
+  signed −0.0185 [−0.0192,−0.0119] but FGA error worsened and primary
+  ISO-week upper bound +0.0154 not <0; assists ~identity; combined FPTS
+  CRPS +0.0022. Gates: attempts-only passes G1/G2/G4/G5/G6, fails G3; no arm
+  passes all gates, baseline retained, feasible-rotation ablation deferred
+  (no full-team coherent draws). Task 5 E1 audit: 66 official zeros known at
+  E1 (65 out/1 doubtful), 84 run-pairs known at E1, 17 start-on-target runs
+  excluded at R1/R3/R7; physical-identity/share/bounds/exact-rescoring audits
+  clean.
+- **Verification:** `model.test_challenger_bias` 44 OK,
+  `model.test_challenger_absence` 50 OK, combined affected run 138 tests OK
+  (2 skips); `model.fixture_integrity verify` ok 0 problems; Task 3
+  `finalize_artifacts.py --check` 43/43 ok; both evidence `SHA256SUMS`
+  verified; Task 2/3 input hashes match manifest; reproducibility checks
+  recorded. Independent review `ii23-review` in
+  `coordinator/review-ii-tasks-2-3-<UTC>.md` (see final docs commit).
+- **Agent timeout note:** both modeling teammates delivered modules, fixtures,
+  tests, diagnostics, reports and handoffs before session timeout; the lead
+  renamed the Task 2 report to its correct UTC timestamp, generated Task 2
+  `hashes.json`/`SHA256SUMS`, ran verification, wrote root docs and the merge
+  report, and committed/pushed.

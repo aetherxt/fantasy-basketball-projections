@@ -1,0 +1,236 @@
+{
+  "activationAllowed": false,
+  "arms": {
+    "conditional_center_adjustment": {
+      "bounds": {
+        "minutes": [
+          0.5,
+          58.0
+        ],
+        "note": "same bounds as Part II.4 / Task 4; no special OT-aware bound predeclared; base>48 and adjusted>48 draws audited and reported"
+      },
+      "channels": [
+        "minutes_center",
+        "per_minute_opportunity_rate"
+      ],
+      "fitRule": "Fit on the fit slice only. For each channel c and direction d in {expansion, contraction}: raw_bias_{c,d} = weighted mean signed median error (actual - raw P50) over fit usable role-shift cases of direction d; pooled_bias_c = same over both directions; n_d = weight sum = distinct outcomes for direction d. Shrinkage weight w_d = n_d/(n_d+k) with k = 50 distinct outcomes when n_d >= 20, else w_d = 0; delta_{c,d} = w_d*raw_bias_{c,d} + (1-w_d)*pooled_bias_c. If n_d = 0, delta_{c,d} = 0. Safety caps: deltaMin clipped to [-6.0, +6.0] minutes; deltaRate clipped to [-0.20, +0.20] opportunity/min. No tuning on confirmation_late or diagnostic_repeat.",
+      "form": "Additive change to the minutes center (deltaMin) and to the per-minute opportunity-rate center (deltaRate, opportunity = fga + 0.44*fta + ast) at a verified role shift, holding shooting conversion on its existing slower update (per-draw 2P%, 3P%, FT% preserved within integer rounding; no conversion refit). Applied to each retained raw draw as: m' = clip(m + deltaMin, 0.5, 58.0); O' = (O/m + deltaRate) * m'; fga/fta/ast scaled preserving composition so that O' is met; non-opportunity counts (oreb,dreb,stl,blk,tov,pf,tf,ff) scale with m'/m; makes regenerated from the base draw's own conversion so conversion is fixed; shooting identities and coherent integer lines enforced; exact league rescoring required.",
+      "identityRule": "Adjusted arm must equal raw bit-for-bit (lines, minutes, scores array-identical) when no adjustment applies: non-usable case, roleChange false, unknown roleDirection, or fitted deltaMin = deltaRate = 0. Also no adjustment when the recurrence gate fails.",
+      "independence": "Evaluated alone against raw; independent of Task 1 dispersion (hmm_dispersion / task2_dispersion_1p5 are neither used nor applied).",
+      "status": "Only attempted if the predeclared recurrence gate (below) passes on the earlier blocks fit + confirmation_late. If the gate fails, no adjustment arm is evaluated on diagnostic_repeat and the finding is evidence-insufficient.",
+      "targetCohort": "usable base cases with verified role shift: roleChange=true and roleDirection in {expansion, contraction} from the Task 2 case record. All other cases (stable role, unknown direction, non-usable base) are identity controls."
+    },
+    "recent_workload": {
+      "definition": "Retained frozen Task 2 recent_workload arm: primary source Task 8 diagnostic store arm recent_workload (version task2-retained:recent_workload); secondary source Part II.2 store arm recent_workload (version task2-retained-recent_workload-1). Matched on caseKey. P50/mean from its 320 draws.",
+      "matchingRule": "Availability = union of caseKey matches against the two retained stores; where both stores match a case, the Task 8 store record is primary and the overlap is checked for draw parity. Report matches against each store and the union, and the unmatched availability separately; report the three-arm matched subset honestly (~fit 63, confirmation_late 40, diagnostic_repeat 124 cases; usable base subset reported)."
+    },
+    "released_simulator_core": {
+      "availability": "usable base cases only (fit 2308/2328, confirmation_late 952/960, diagnostic_repeat 960/960)",
+      "definition": "Retained hmm_current base draws from Part II.4 base.npz: baseScores P50/mean and baseMinutes P50/mean, usable cases only. Labels: released_simulator_core / hmm_current. Full serving path quarter-role-closing-6 NOT evaluated."
+    },
+    "season_to_date_median": {
+      "definition": "Per-player median of verified played games in the current season strictly before the origin day (targetDate < origin[:10]); FPTS computed from the Task 2 outcome boxScore under the reproduced PRIMARY_WEIGHTS; minutes from outcome minutes. P50 = history median; mean = history mean.",
+      "fallbackRule": "If no verified played games in the current season before the origin day, use the prior-season (season = current season - 1) verified played median through the origin (targetDate < origin[:10]) and flag fallback=true; if no prior-season verified played game either, status=unavailable. No zero-filled DNP outcomes; only Task 2 outcomes with playedVerified=true and positiveMinutes=true enter histories. Report full-cohort availability and fallback counts separately by slice."
+    }
+  },
+  "audits": {
+    "adjustmentAudits": "identity (ineligible cases array-identical to raw), coherent integer lines, physical shooting identities, minutes bounds [0.5,58.0], exact league rescoring (0 invalid, max |diff| <= 1e-9), conversion preservation (attempts-weighted cohort 2P/3P/FT conversion change <= 0.005 absolute; per-draw drift reported), median drift vs target center (|median(adjusted min) - (median(raw min)+deltaMin)| <= 0.5 for adjusted cases unless bound-clipped; report clipped cases), base>48 and adjusted>48 counts",
+    "dnpDebut": "Full Task 2 manifest audit from scorecard/case-labels.jsonl.gz and case-manifest: authoritative_played / verified_dnp / provisional_played counts; no zero-filled outcomes; DNP/provisional never zero-filled; retained Task 4 slices are authoritative-played only (0 DNP, 0 provisional); availability and fallback counts for season_to_date_median; zero-history/debut counts",
+    "hotShooting": "hotShootingTrigger cohort counts and signed bias by arm in retained slices; full-manifest count",
+    "jamalMurray": "Traceable example using player ID 1627750 from model/nba-player-names.json: dates, lead, prior-game sample sizes, P50s for arms present, actuals and signed errors",
+    "overtime": "overtimeTrigger cohort counts and signed bias by arm; base>48 minutes draws/cases audit",
+    "provisional": "full-manifest provisional_played count; confirm zero provisional rows in retained Task 4 slices",
+    "repeatedOrigins": "cases vs distinct outcomes, weight sum, lead distribution; R1-only sensitivity for bias and contrasts"
+  },
+  "baselineCommit": "c6a4104f6aae1accc4d4d7bdbb517d0a66dafe6f",
+  "chronology": {
+    "confirmation_late": {
+      "cases": 960,
+      "isoWeeks": [
+        "2026-W14",
+        "2026-W15"
+      ],
+      "outcomes": 320,
+      "role": "intermediate diagnostic; earlier block for recurrence check only; never used to fit or tune the adjustment",
+      "targets": "2026-04-05..2026-04-15",
+      "usableBase": 952
+    },
+    "diagnostic_repeat": {
+      "cases": 960,
+      "isoWeeks": [
+        "2026-W51",
+        "2026-W52",
+        "2026-W53"
+      ],
+      "outcomes": 320,
+      "role": "later evaluation block; opened once after this predeclaration and after the fit is frozen; never used to fit or tune",
+      "targets": "2026-12-16..2026-12-28",
+      "usableBase": 960
+    },
+    "fit": {
+      "cases": 2328,
+      "isoWeeks": [
+        "2026-W12",
+        "2026-W13"
+      ],
+      "outcomes": 776,
+      "role": "development / adjustment fit; recurrence check only",
+      "targets": "2026-03-20..2026-03-29",
+      "usableBase": 2308
+    },
+    "fitCutoff": "fit params frozen from fit slice only; confirmation_late used only for the predeclared recurrence gate and intermediate reporting; diagnostic_repeat not used for any fitting, tuning, shrinkage selection or feature choice",
+    "noPostOriginInputs": "All context labels are origin-known Task 2 case labels; all histories use verified played outcomes with targetDate < origin[:10] (strictly before the origin day). Outcomes after the origin never enter a forecast or arm. Outcomes are used only for grading and for the pre-origin history series. Task 4 cases (verified-played outcomes only) provide the evaluation cohort, base draws and actuals; Task 2 outcomes provide histories and box counts."
+  },
+  "conditionalRecurrenceRule": {
+    "attemptGate": "The conditional center adjustment arm is attempted on diagnostic_repeat ONLY IF all three channels (minutes, opportunity_rate, fpts) recur (R1-R4 satisfied for each). Otherwise the adjustment arm is NOT forced: the finding is reported as evidence-insufficient for a conditional center adjustment, and only the bias scorecard plus identity/no-adjustment results are reported.",
+    "channels": {
+      "fpts": {
+        "magnitudeThreshold": 0.25,
+        "perCaseBias": "actualFpts - median_over_draws(baseScores)",
+        "unit": "FPTS"
+      },
+      "minutes": {
+        "magnitudeThreshold": 0.25,
+        "perCaseBias": "actualMinutes - median_over_draws(baseMinutes)",
+        "unit": "minutes"
+      },
+      "opportunity_rate": {
+        "actualOpportunity": "fga + 0.44*fta + ast from the Task 2 outcome boxScore",
+        "magnitudeThreshold": 0.05,
+        "perCaseBias": "actualOpportunity/actualMinutes - median_over_draws((fga + 0.44*fta + ast)/baseMinutes) over draws with baseMinutes > 0",
+        "unit": "opportunity/minute"
+      }
+    },
+    "evaluatedOn": "fit and confirmation_late only (earlier blocks), BEFORE opening the diagnostic_repeat evaluation block.",
+    "fitFrozen": "If the attempt gate passes, fit the two channel effects on the fit slice only using the fitRule above, write and hash fit-params.json, and only then evaluate the frozen transformed arm on diagnostic_repeat (confirmation_late reported as intermediate diagnostic using the same frozen fit).",
+    "rule": "A channel recurs iff ALL of: (R1) the fit-pooled weighted signed median bias and the confirmation_late-pooled weighted signed median bias are nonzero and have the same sign; (R2) each of the four individual earlier ISO-week blocks (fit 2026-W12, fit 2026-W13, confirmation_late 2026-W14, confirmation_late 2026-W15) has a weighted signed median bias with that same sign; (R3) the pooled combined fit+confirmation_late weighted |bias| >= the channel magnitude threshold; (R4) sample minima: the fit role-shift cohort has >= 100 distinct outcomes and the confirmation_late role-shift cohort has >= 60 distinct outcomes. If a minimum is not met, recurrence is inconclusive for that channel.",
+    "targetCohort": "usable base cases with roleChange=true and roleDirection in {expansion, contraction}"
+  },
+  "createdAtUtc": "2027-01-01T15:23:02Z",
+  "decisionGates": {
+    "activation": "activationAllowed=false for every arm in this round. No serving default, dashboard artifact, frozen protocol, main database or candidate status changes. All slices are inspected retrospective diagnostics; no fresh outcomes exist. Fresh-evidence gates cannot be met here: diagnostic_repeat has 320 outcomes over 3 ISO weeks, below the project confirmation minimum of >=200 outcomes over >=4 ISO weeks and development minimum of >=500 outcomes over >=8 ISO weeks; a fresh predeclared prospective protocol would be required before any activation.",
+    "adjustmentDiagnosticAdvance": "If and only if the attempt gate passes, the frozen adjustment is recommended as a control/candidate for a future predeclared prospective test ONLY IF ALL of: (D1) recurrence gate passed; (D2) on diagnostic_repeat, paired ISO-week bootstrap (2,000 reps, seed 20261220) shows the adjustment reduces the weighted signed median bias in the corrected direction on the eligible role-shift cohort: oriented improvement = |raw bias| - |adjusted bias| has point estimate > 0 and 95% CI lower bound > 0 for minutes and opportunity-rate channels (and FPTS signed median error in the same direction); (D3) full diagnostic_repeat FPTS CRPS: adjusted - raw relative point change <= +0.5% and 95% CI upper bound <= +1.0% of raw FPTS CRPS; (D4) coverage |delta| <= 2 percentage points at 50% and 80% for FPTS and minutes; mean strict-threshold Brier delta <= +0.001; (D5) all adjustmentAudits pass; (D6) diagnostic_repeat eligible role-shift cohort has >= 50 distinct outcomes and >= 3 ISO weeks (else descriptive only, do not advance); (D7) design/chronology audit passes (no post-origin inputs; identity for ineligible; fixed seeds). If any criterion fails, or the attempt gate fails, do not advance; report the exact failure and state the evidence is insufficient/inconsistent to justify a conditional center adjustment.",
+    "biasScorecard": "Descriptive measurement only; report signed-bias direction/magnitude by context and arm availability/fallbacks. No arm is activated from this diagnostic.",
+    "freshEvidenceOpen": "Regardless of diagnostic outcome, the claim 'the released serving path quarter-role-closing-6 shows improved bias/accuracy on fresh prospective outcomes' remains OPEN and untested: raw data workspace absent, serving path not reconstructible, all retained slices previously inspected."
+  },
+  "diagnostic": true,
+  "evidenceRole": "bounded_retrospective_diagnostic",
+  "expectedArtifacts": [
+    "predeclaration.json / predeclaration.md (this file; hash recorded before evaluation)",
+    "probe.json (retained-data metadata/availability probe; no outcome bias opened before predeclaration)",
+    "fit-params.json (only if attempt gate passes; fit + recurrence results, frozen before diagnostic_repeat evaluation)",
+    "scorecard.json / scorecard.md (bias scorecard, slices, contrasts, audits, Jamal Murray example)",
+    "adjustment.json (if attempted: params, identity/bounds/rescoring/conversion/median-drift audits, paired contrast metrics) or adjustment-not-attempted evidence",
+    "hashes.json (baseline commit, module/test/fixture/runner hashes, input artifact hashes, predeclaration hash, report hash filled last)",
+    "handoff.md",
+    "report: implementation/part-2-task-2-signed-median-bias-<UTC>.md"
+  ],
+  "identities": {
+    "caseKey": "season|gameId|playerId|scoringRevision|slotName@origin",
+    "isoWeek": "targetDate.isocalendar() label YYYY-Www",
+    "legacyCaseId": "origin|targetDate|playerId|gameId",
+    "outcomeId": "targetDate|gameId|playerId",
+    "playerGameKey": "season|gameId|playerId"
+  },
+  "metrics": {
+    "cohortCounts": "report cases, distinct outcomes, weight sum and ISO weeks for every arm and slice.",
+    "distributionMetricsForAdjustment": "FPTS CRPS, minutes CRPS, 50%/80% coverage and width, strict-threshold Brier at THRESHOLDS, median drift",
+    "fractionAboveP50": "weighted fraction of cases with actual > forecast P50",
+    "meanSignedError": "weighted mean of (actual - forecast mean)",
+    "medianMae": "weighted mean of |actual - forecast P50|",
+    "medianSignedError": "weighted median of per-case (actual - forecast P50)",
+    "pairedUncertainty": "paired ISO-week block bootstrap over ISO weeks: resample ISO weeks with replacement, 2,000 replicates, seed 20261220, compute weighted paired aggregate difference per replicate; report point delta and 95% percentile interval plus cases/outcomes/weeks. Contrasts are always on the same matched cases/seeds (arm availability intersections).",
+    "signedMedianError": "weighted mean of (actual - forecast P50); positive = underprojection; called weighted signed median error / signed median bias",
+    "weights": "case weight 1/n_leads for all weighted summaries"
+  },
+  "provenance": {
+    "freshOutcomesAvailable": false,
+    "inspectedBlocks": "All three retained slices were already inspected by Part II.4 and are labelled retrospective_diagnostic. No fresh prospective outcomes exist in this checkout; no result may certify release, activation or a prospective protocol.",
+    "kind": "retrospective_diagnostic",
+    "rawDataBlocker": "model/subagent_work/data -> /home/aether/Documents/fantasy/data is a broken symlink; no data/player-projections.sqlite3, data/eval replay DB, prior-pool pickle or Task 2 predictions-merged.npz in this checkout. No raw-data download or fabrication is attempted.",
+    "rawDataWorkspacePresent": false,
+    "servingPathLimitation": "Base draws are the retained hmm_current simulator-core draws from Part II.4 (base.npz: counts/lineMinutes/baseMinutes/baseScores/usable). The full calibrated serving path quarter-role-closing-6 is not reconstructible without the missing database and is NOT evaluated here. Metrics describe this released simulator core only, not the full serving path."
+  },
+  "retainedInputs": {
+    "hashes": {
+      "implementation/evaluation-run-20261230/online-role-updates/case-manifest/cases.jsonl.gz": "9017aaee489dff2e3253037599007059d79e1501b5428fe5e222e3381959f9d0",
+      "implementation/evaluation-run-20261230/online-role-updates/case-manifest/episodes.jsonl.gz": "2b0e86888fcac7bbeb85ebe42ddebe3d3185a87dffcb670ebfbfe4839c766cc0",
+      "implementation/evaluation-run-20261230/online-role-updates/case-manifest/outcomes.jsonl.gz": "0aadce05137f3a51799340d0d578507d85fbe1b83987aeffa6e6615d296de5e4",
+      "implementation/evaluation-run-20261230/online-role-updates/scorecard/case-labels.jsonl.gz": "58d4ceb446b89344e0d20a1333591efb986e12850033b05571d45b871844e301",
+      "implementation/prospective-2027/part-2-task-2/store/forecast-records.jsonl": "05b3d2eb420ca5edfdcf1ef94c45e2187ad485669ad58e30d8f673333be78135",
+      "implementation/prospective-2027/part-2-task-4/confirmation_late/base.npz": "3b176fb0a15533f245d6f690981feee9c2de58c963e9e404c6e5d8afed17f154",
+      "implementation/prospective-2027/part-2-task-4/confirmation_late/cases.jsonl": "52b857020586a7d0b6972a6061b49bf255cea4c1b0c5ce9463052e0968ac18cf",
+      "implementation/prospective-2027/part-2-task-4/confirmation_late/profiles.jsonl": "21f359b0a4d27a2a017250d368e1ede5bcb5ce63d1c67f3ec086ec7255a4c4fc",
+      "implementation/prospective-2027/part-2-task-4/diagnostic_repeat/base.npz": "8a93eb1827165f7c5653041d8d37e5765d2915e4d2ebd3e4631c807997d4c630",
+      "implementation/prospective-2027/part-2-task-4/diagnostic_repeat/cases.jsonl": "e6a5fe656ce46e2c3dbd2790090acca7e1ab121176053c9bee3939133b4df3fb",
+      "implementation/prospective-2027/part-2-task-4/diagnostic_repeat/profiles.jsonl": "0adaf998c2608b77343b4afe09956b13014cb4442fe17c0fdc3c0ea3652367ce",
+      "implementation/prospective-2027/part-2-task-4/fit/base.npz": "7675e0a754f9f09baee8f9219121c86eabad652353f6c0f40239c1035f4babe1",
+      "implementation/prospective-2027/part-2-task-4/fit/cases.jsonl": "ca3f0da46d23287ea917846bce8556a6686b24c360b237444acf03090d2fae57",
+      "implementation/prospective-2027/part-2-task-4/fit/profiles.jsonl": "c7916caad415e6a7dc492676160e11662102070a5893730d80ea95a8661ec2f4",
+      "implementation/prospective-2027/part-2-task-8/diagnostic-store/forecast-records.jsonl": "3671addd773a3d7b080bf6c6ef86406ecb68d33086bba04a28e2b4d62d04f475",
+      "model/nba-player-names.json": "22283fe575c471a6817e4cf1726b4e0b63458a514d5e36b945dbac8dc12169b6"
+    },
+    "helperHashesAtPredeclaration": {
+      "model/challenger_dispersion.py": "e9436382dbd0ddf98da88af542e7a89de6e33b9e6ab5c250d646f7af55f48d16",
+      "model/fixture_integrity.py": "d811384836ade2e75d2f778c6584fa5a78b5fc36af747bba5a40a2155705c6d3",
+      "model/model.py": "7aa6a6a5d3641972aa9185f9799451017aa28a43f991f4685d954d296404a6a0",
+      "model/online_role_eval.py": "e3803e1ce28fecbd2908330833e4a651f07b081554ea6d2cf48f302869d0de03",
+      "model/prospective_eval.py": "dd835ed3f4ad7dd59bd1e4d9ff56f13d7cbf8e6a2fe6b6e04bc53146bf84cf97",
+      "model/scoring_line.py": "7e4c6c13be475db5ace041489759d851302580f8f335e2e4af19e610b6e642de"
+    },
+    "helperUse": "Diagnostics use retained base draws only. Stable constants/helpers used: reproduced PRIMARY_WEIGHTS/THRESHOLDS and a local fast score parity-checked against model.scoring_line.score_scoring_line / model.model.score, plus unchanged challenger_dispersion metric helpers where imported. build_pooled_profile, build_recent_profile and run_hmm_common are NOT called by diagnostics. online_role_eval.py is concurrently edited by unrelated Part I Fix 5b; its working-tree hash is recorded before/after each run and any mismatch from the input manifest is reported; if it differs at run time the diagnostic is unaffected because it does not import or call its changing behaviour from the diagnostic runner (the module reproduces the frozen constants and does not import online_role_eval).",
+    "referenceManifest": "implementation/prospective-2027/coordinator/part-2-tasks-2-3-input-manifest.json"
+  },
+  "schemaVersion": "part-2-task-2-bias-predeclaration-1",
+  "scoring": {
+    "drawCount": 320,
+    "drawIds": "0..319 aligned; paired arms use the same case seed and draw index",
+    "league": "1411448359499075584",
+    "opportunityDefinition": "opportunity = fga + 0.44*fta + ast",
+    "primaryWeights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    },
+    "scoringRevision": "37f110a6426b573b",
+    "strictThresholdRule": "strict > actual vs threshold",
+    "thresholds": [
+      10.6,
+      16.5,
+      19.95,
+      22.35
+    ]
+  },
+  "slices": {
+    "appearances": "priorVerifiedAppearances <= 10 (primary first-few-appearances slice), <= 5 sensitivity, debut / zero-history (priorVerifiedAppearances == 0 or debut=true)",
+    "controls": "hotShootingTrigger, overtimeTrigger, oneGameSpike, teammateAbsenceOpening, debut, earlyBucket",
+    "injury_return": "injuryReturn=true; h0 vs later returnHorizon where reported",
+    "lead": "R1/R3/R7 lead bin (leadOffsetDays 1/3/7) and Task 4 strata leadBin",
+    "note": "All slices use origin-known Task 2 case context labels; realized sustained-workload labels belong to grading and are not used. Subgroups below 50 distinct outcomes or fewer than 4 ISO weeks are descriptive only (project gate minima); all three slices are inspected diagnostics so every subgroup result is descriptive.",
+    "overall": "all usable cases",
+    "role": "stable role (stableRole=true) vs role change (roleChange=true); expansion vs contraction (roleDirection)",
+    "role_history_strata": "Task 4 strata roleBin (low/mid/high), historyBin (thin/medium/deep), roleUncertainty where available"
+  },
+  "task": "Part II Task 2 \u2014 signed median bias by player context + conditional center adjustment",
+  "weighting": {
+    "leadOnlySensitivity": "Recompute contrasts and bias on R1-only cases (weight 1) when repeated origins matter.",
+    "medians": "Per-case P50 from 320 aligned draws; streamed/target metrics use median over the 320 draws; mean from the 320 draws.",
+    "repeatedOrigins": "Preserve all leads (R1/R3/R7) for an outcome together; per-case weight = 1/n_leads (1/3 when all three leads present) so each distinct outcome has total weight 1. Report cases, distinct outcomes, weight sum and ISO weeks; never let repeated origins inflate the effective sample."
+  }
+}

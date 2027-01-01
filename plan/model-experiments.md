@@ -11,6 +11,19 @@ collecting and open follow-ups are in
 [tasks](tasks.md#open-items-and-continuation). The text below retains the
 original research rationale.
 
+**Part II follow-up (2027-01-01 UTC):** Tasks 2 and 3 were completed as
+bounded retained-evidence diagnostics because the raw `data/` tree is absent
+in this checkout. The signed median bias scorecard found FPTS underprojection
+in the retained `hmm_current` core but the predeclared recurrence gate failed
+(confirmation-week sign flip and sub-threshold opportunity-rate magnitude), so
+no center adjustment was fitted or evaluated. The teammate-absence
+redistribution evaluation found the minutes arm overcorrected; the
+attempts-only arm passed five of six predeclared gates but failed the primary
+ISO-week uncertainty gate, and no arm was recommended. No serving default
+changed; fresh-data confirmation of both experiments remains open.
+[Completed work](next-model-improvements-legacy.md#part-ii-follow-up-signed-median-bias-and-teammate-absence-redistribution) ·
+[Merge report](../implementation/merge-20270101-180500.md)
+
 The first study should answer three questions. Does a better prior help when a player's current role is uncertain? Does updating that prior after each verified appearance improve the next forecast? Does recalibrating the current model's minutes distribution improve its coverage? The December comparison showed better median minutes error with the role HMM and narrower, less reliable minutes intervals. It also had no matched rookie cases. The completed Task 2 backtest broadened the sample to two seasons, verified career starts and publication-timed injury reports: the online update beat its fixed prior and improved coverage, but no candidate earned a larger prospective test and the serving model is unchanged. [Cross-domain literature review](../research-notes/cross-domain-data-modeling.md) · [December role HMM ablation](../implementation/evaluation-run-20261229/dec16-29/final-summary.md#role-hmm-ablation) · [Task 2 results](../implementation/evaluation-run-20261230/online-role-updates/final-summary.md)
 
 ## 1. Verify the replay before comparing models

@@ -1,0 +1,471 @@
+{
+  "schemaVersion": "prospective-2027-absence-1-decision",
+  "generatedAtUtc": "2027-01-01T17:13:18Z",
+  "evidenceRole": "retrospective_diagnostic",
+  "activationAllowed": false,
+  "predeclarationSha256": "47a5e9d378ff863aac5acd72b724f14110b38660163a32550359073c763ce1e4",
+  "primaryBlock": "diagnostic_repeat",
+  "secondaryBlock": "confirmation_late",
+  "fitSlice": "fit",
+  "g1PrimaryCohort": {
+    "adjustedCases": 854,
+    "minCases": 100,
+    "adjustedDistinctOutcomes": 295,
+    "minOutcomes": 40,
+    "isoWeeks": [
+      "2026-W51",
+      "2026-W52",
+      "2026-W53"
+    ],
+    "minWeeks": 3,
+    "pass": true
+  },
+  "arms": {
+    "minutes": {
+      "gates": {
+        "G1_sample": {
+          "adjustedCases": 854,
+          "minCases": 100,
+          "adjustedDistinctOutcomes": 295,
+          "minOutcomes": 40,
+          "isoWeeks": [
+            "2026-W51",
+            "2026-W52",
+            "2026-W53"
+          ],
+          "minWeeks": 3,
+          "pass": true
+        },
+        "G2_accuracy": {
+          "fptsCrpsDelta": 0.009819403404932668,
+          "minutesCrpsDelta": 0.11829853597597316,
+          "fptsImproveThreshold": -0.005,
+          "minutesImproveThreshold": -0.03,
+          "fptsRegressLimit": 0.01,
+          "minutesRegressLimit": 0.05,
+          "improvingMetrics": [],
+          "pass": false
+        },
+        "G3_uncertainty": {
+          "note": "For every metric that satisfies G2: ISO-week block-bootstrap 95% upper < 0 and outcome-cluster 95% upper < 0.02.",
+          "outcomeUpperLimit": 0.02,
+          "metrics": {},
+          "pass": false
+        },
+        "G4_calibration": {
+          "fptsCoverage80Delta": 0.04098360655737705,
+          "minutesCoverage80Delta": 0.004683840749414521,
+          "meanBrierDelta": 1.3064668105972691e-05,
+          "coverageLowerLimit": -0.03,
+          "brierUpperLimit": 0.005,
+          "pass": true
+        },
+        "G5_consistency": {
+          "confirmationLateFptsCrpsDelta": -0.003335761124643566,
+          "confirmationReversalLimit": 0.01,
+          "r1OnlyFptsCrpsPoint": 0.01033743722098222,
+          "improvingMetrics": [],
+          "r1SameSignImprovement": false,
+          "pass": false
+        },
+        "G6_audits": {
+          "checks": {
+            "identity": true,
+            "physicalIdentity": true,
+            "shareAudit": true,
+            "bounds": true,
+            "rescoring": true,
+            "secondaryIdentity": true,
+            "secondaryPhysicalIdentity": true,
+            "secondaryShareAudit": true,
+            "secondaryBounds": true,
+            "secondaryRescoring": true
+          },
+          "pass": true
+        }
+      },
+      "failedGates": [
+        "G2_accuracy",
+        "G3_uncertainty",
+        "G5_consistency"
+      ],
+      "passesAllGates": false,
+      "summaryDelta": {
+        "fptsCrps": 0.009819403404932668,
+        "minutesCrps": 0.11829853597597316,
+        "minutesMedianMae": 0.256085769445025,
+        "minutesMeanSignedError": -2.1009210505585076,
+        "attemptsRateSignedError": 0.03150767405856197,
+        "assistsRateSignedError": 0.0624318659172005,
+        "fptsCoverage80": 0.04098360655737705,
+        "minutesCoverage80": 0.004683840749414521
+      }
+    },
+    "attempts": {
+      "gates": {
+        "G1_sample": {
+          "adjustedCases": 854,
+          "minCases": 100,
+          "adjustedDistinctOutcomes": 295,
+          "minOutcomes": 40,
+          "isoWeeks": [
+            "2026-W51",
+            "2026-W52",
+            "2026-W53"
+          ],
+          "minWeeks": 3,
+          "pass": true
+        },
+        "G2_accuracy": {
+          "fptsCrpsDelta": -0.02188682223818061,
+          "minutesCrpsDelta": 0.0,
+          "fptsImproveThreshold": -0.005,
+          "minutesImproveThreshold": -0.03,
+          "fptsRegressLimit": 0.01,
+          "minutesRegressLimit": 0.05,
+          "improvingMetrics": [
+            "fptsCrps"
+          ],
+          "pass": true
+        },
+        "G3_uncertainty": {
+          "note": "For every metric that satisfies G2: ISO-week block-bootstrap 95% upper < 0 and outcome-cluster 95% upper < 0.02.",
+          "outcomeUpperLimit": 0.02,
+          "metrics": {
+            "fptsCrps": {
+              "weekUpper": 0.0153776542467948,
+              "weekLower": -0.03039365969422041,
+              "outcomeUpper": 0.003831447684953894,
+              "outcomeLower": -0.049530874290362646,
+              "weekStrictUpperBelowZero": false,
+              "outcomeUpperBelowLimit": true
+            }
+          },
+          "pass": false
+        },
+        "G4_calibration": {
+          "fptsCoverage80Delta": 0.008196721311475412,
+          "minutesCoverage80Delta": 0.0,
+          "meanBrierDelta": -0.000867202365705503,
+          "coverageLowerLimit": -0.03,
+          "brierUpperLimit": 0.005,
+          "pass": true
+        },
+        "G5_consistency": {
+          "confirmationLateFptsCrpsDelta": -0.004699726215937907,
+          "confirmationReversalLimit": 0.01,
+          "r1OnlyFptsCrpsPoint": -0.020552898796237173,
+          "improvingMetrics": [
+            "fptsCrps"
+          ],
+          "r1SameSignImprovement": true,
+          "pass": true
+        },
+        "G6_audits": {
+          "checks": {
+            "identity": true,
+            "physicalIdentity": true,
+            "shareAudit": true,
+            "bounds": true,
+            "rescoring": true,
+            "secondaryIdentity": true,
+            "secondaryPhysicalIdentity": true,
+            "secondaryShareAudit": true,
+            "secondaryBounds": true,
+            "secondaryRescoring": true
+          },
+          "pass": true
+        }
+      },
+      "failedGates": [
+        "G3_uncertainty"
+      ],
+      "passesAllGates": false,
+      "summaryDelta": {
+        "fptsCrps": -0.02188682223818061,
+        "minutesCrps": 0.0,
+        "minutesMedianMae": 0.0,
+        "minutesMeanSignedError": 0.0,
+        "attemptsRateSignedError": -0.018485239598316095,
+        "assistsRateSignedError": 0.0,
+        "fptsCoverage80": 0.008196721311475412,
+        "minutesCoverage80": 0.0
+      }
+    },
+    "assists": {
+      "gates": {
+        "G1_sample": {
+          "adjustedCases": 854,
+          "minCases": 100,
+          "adjustedDistinctOutcomes": 295,
+          "minOutcomes": 40,
+          "isoWeeks": [
+            "2026-W51",
+            "2026-W52",
+            "2026-W53"
+          ],
+          "minWeeks": 3,
+          "pass": true
+        },
+        "G2_accuracy": {
+          "fptsCrpsDelta": -8.842064457699167e-05,
+          "minutesCrpsDelta": 0.0,
+          "fptsImproveThreshold": -0.005,
+          "minutesImproveThreshold": -0.03,
+          "fptsRegressLimit": 0.01,
+          "minutesRegressLimit": 0.05,
+          "improvingMetrics": [],
+          "pass": false
+        },
+        "G3_uncertainty": {
+          "note": "For every metric that satisfies G2: ISO-week block-bootstrap 95% upper < 0 and outcome-cluster 95% upper < 0.02.",
+          "outcomeUpperLimit": 0.02,
+          "metrics": {},
+          "pass": false
+        },
+        "G4_calibration": {
+          "fptsCoverage80Delta": 0.0,
+          "minutesCoverage80Delta": 0.0,
+          "meanBrierDelta": -8.773625036592374e-06,
+          "coverageLowerLimit": -0.03,
+          "brierUpperLimit": 0.005,
+          "pass": true
+        },
+        "G5_consistency": {
+          "confirmationLateFptsCrpsDelta": -0.00031665874524714903,
+          "confirmationReversalLimit": 0.01,
+          "r1OnlyFptsCrpsPoint": -0.0001422393176020291,
+          "improvingMetrics": [],
+          "r1SameSignImprovement": false,
+          "pass": false
+        },
+        "G6_audits": {
+          "checks": {
+            "identity": true,
+            "physicalIdentity": true,
+            "shareAudit": true,
+            "bounds": true,
+            "rescoring": true,
+            "secondaryIdentity": true,
+            "secondaryPhysicalIdentity": true,
+            "secondaryShareAudit": true,
+            "secondaryBounds": true,
+            "secondaryRescoring": true
+          },
+          "pass": true
+        }
+      },
+      "failedGates": [
+        "G2_accuracy",
+        "G3_uncertainty",
+        "G5_consistency"
+      ],
+      "passesAllGates": false,
+      "summaryDelta": {
+        "fptsCrps": -8.842064457699167e-05,
+        "minutesCrps": 0.0,
+        "minutesMedianMae": 0.0,
+        "minutesMeanSignedError": 0.0,
+        "attemptsRateSignedError": 0.0,
+        "assistsRateSignedError": 0.0003640634888267268,
+        "fptsCoverage80": 0.0,
+        "minutesCoverage80": 0.0
+      }
+    },
+    "combined": {
+      "gates": {
+        "G1_sample": {
+          "adjustedCases": 854,
+          "minCases": 100,
+          "adjustedDistinctOutcomes": 295,
+          "minOutcomes": 40,
+          "isoWeeks": [
+            "2026-W51",
+            "2026-W52",
+            "2026-W53"
+          ],
+          "minWeeks": 3,
+          "pass": true
+        },
+        "G2_accuracy": {
+          "fptsCrpsDelta": 0.0022157751436256124,
+          "minutesCrpsDelta": 0.11829853597597316,
+          "fptsImproveThreshold": -0.005,
+          "minutesImproveThreshold": -0.03,
+          "fptsRegressLimit": 0.01,
+          "minutesRegressLimit": 0.05,
+          "improvingMetrics": [],
+          "pass": false
+        },
+        "G3_uncertainty": {
+          "note": "For every metric that satisfies G2: ISO-week block-bootstrap 95% upper < 0 and outcome-cluster 95% upper < 0.02.",
+          "outcomeUpperLimit": 0.02,
+          "metrics": {},
+          "pass": false
+        },
+        "G4_calibration": {
+          "fptsCoverage80Delta": 0.03395784543325527,
+          "minutesCoverage80Delta": 0.004683840749414521,
+          "meanBrierDelta": -0.00032227420136855887,
+          "coverageLowerLimit": -0.03,
+          "brierUpperLimit": 0.005,
+          "pass": true
+        },
+        "G5_consistency": {
+          "confirmationLateFptsCrpsDelta": 0.004763812975285169,
+          "confirmationReversalLimit": 0.01,
+          "r1OnlyFptsCrpsPoint": 0.002141068439094472,
+          "improvingMetrics": [],
+          "r1SameSignImprovement": false,
+          "pass": false
+        },
+        "G6_audits": {
+          "checks": {
+            "identity": true,
+            "physicalIdentity": true,
+            "shareAudit": true,
+            "bounds": true,
+            "rescoring": true,
+            "secondaryIdentity": true,
+            "secondaryPhysicalIdentity": true,
+            "secondaryShareAudit": true,
+            "secondaryBounds": true,
+            "secondaryRescoring": true
+          },
+          "pass": true
+        }
+      },
+      "failedGates": [
+        "G2_accuracy",
+        "G3_uncertainty",
+        "G5_consistency"
+      ],
+      "passesAllGates": false,
+      "summaryDelta": {
+        "fptsCrps": 0.0022157751436256124,
+        "minutesCrps": 0.11829853597597316,
+        "minutesMedianMae": 0.256085769445025,
+        "minutesMeanSignedError": -2.1009210505585076,
+        "attemptsRateSignedError": 0.010565634003644167,
+        "assistsRateSignedError": 0.06977953427508682,
+        "fptsCoverage80": 0.03395784543325527,
+        "minutesCoverage80": 0.004683840749414521
+      }
+    },
+    "combined_with_fta_secondary": {
+      "gates": {
+        "G1_sample": {
+          "adjustedCases": 854,
+          "minCases": 100,
+          "adjustedDistinctOutcomes": 295,
+          "minOutcomes": 40,
+          "isoWeeks": [
+            "2026-W51",
+            "2026-W52",
+            "2026-W53"
+          ],
+          "minWeeks": 3,
+          "pass": true
+        },
+        "G2_accuracy": {
+          "fptsCrpsDelta": -0.0028345344061035957,
+          "minutesCrpsDelta": 0.11829853597597316,
+          "fptsImproveThreshold": -0.005,
+          "minutesImproveThreshold": -0.03,
+          "fptsRegressLimit": 0.01,
+          "minutesRegressLimit": 0.05,
+          "improvingMetrics": [],
+          "pass": false
+        },
+        "G3_uncertainty": {
+          "note": "For every metric that satisfies G2: ISO-week block-bootstrap 95% upper < 0 and outcome-cluster 95% upper < 0.02.",
+          "outcomeUpperLimit": 0.02,
+          "metrics": {},
+          "pass": false
+        },
+        "G4_calibration": {
+          "fptsCoverage80Delta": 0.03161592505854802,
+          "minutesCoverage80Delta": 0.004683840749414521,
+          "meanBrierDelta": -0.0005536360372145787,
+          "coverageLowerLimit": -0.03,
+          "brierUpperLimit": 0.005,
+          "pass": true
+        },
+        "G5_consistency": {
+          "confirmationLateFptsCrpsDelta": 0.0014192120415478225,
+          "confirmationReversalLimit": 0.01,
+          "r1OnlyFptsCrpsPoint": -0.002263093909438678,
+          "improvingMetrics": [],
+          "r1SameSignImprovement": false,
+          "pass": false
+        },
+        "G6_audits": {
+          "checks": {
+            "identity": true,
+            "physicalIdentity": true,
+            "shareAudit": true,
+            "bounds": true,
+            "rescoring": true,
+            "secondaryIdentity": true,
+            "secondaryPhysicalIdentity": true,
+            "secondaryShareAudit": true,
+            "secondaryBounds": true,
+            "secondaryRescoring": true
+          },
+          "pass": true
+        }
+      },
+      "failedGates": [
+        "G2_accuracy",
+        "G3_uncertainty",
+        "G5_consistency"
+      ],
+      "passesAllGates": false,
+      "summaryDelta": {
+        "fptsCrps": -0.0028345344061035957,
+        "minutesCrps": 0.11829853597597316,
+        "minutesMedianMae": 0.256085769445025,
+        "minutesMeanSignedError": -2.1009210505585076,
+        "attemptsRateSignedError": 0.010565634003644167,
+        "assistsRateSignedError": 0.06977953427508682,
+        "fptsCoverage80": 0.03161592505854802,
+        "minutesCoverage80": 0.004683840749414521
+      }
+    }
+  },
+  "materialSignalByDimension": {
+    "y_min": {
+      "pooledEffect": 0.08802452222682354,
+      "maxAbsShrunkCell": 0.1366282193052102,
+      "materialSignal": true,
+      "selectedK": 160.0
+    },
+    "y_fga": {
+      "pooledEffect": 0.03067705194393359,
+      "maxAbsShrunkCell": 0.20392297240679225,
+      "materialSignal": true,
+      "selectedK": 40.0
+    },
+    "y_ast": {
+      "pooledEffect": -0.017605074009425743,
+      "maxAbsShrunkCell": 0.06858382014839402,
+      "materialSignal": true,
+      "selectedK": 160.0
+    },
+    "y_fta": {
+      "pooledEffect": -0.10247309297179673,
+      "maxAbsShrunkCell": 0.14610136177427727,
+      "materialSignal": true,
+      "selectedK": 320.0
+    }
+  },
+  "passingArmsForFutureProspectiveRecommendation": [],
+  "anyArmRecommended": false,
+  "decision": "No arm passes all predeclared gates G1-G6 on diagnostic_repeat; retain the unadjusted baseline and make no future prospective-arm or rolling-budget recommendation.",
+  "feasibleRotationAblation": {
+    "status": "deferred",
+    "reason": "The retained Task 4 slices hold individual player-games only (960 cases per evaluation slice, sampled 320 outcomes; no complete team rosters, no team-level coherent draws, no team-minute budget). The retained Part II.5 rotation package covers 10 games / 20 team-games in Dec 2025 with only 68 real modelled player-games on 4 team-games and is being regenerated concurrently by Part I Fix 5a; the brief forbids depending on `challenger_rotation` or editing Part II.5 paths. A full-team feasible-rotation budget ablation cannot be run on these retained inputs.",
+    "revisitCondition": "Run the separate rotation-budget ablation only if the individual-forecast evidence passes G1-G6 AND a full-team coherent draw set (all roster players per team-game, including bench/residual) is available."
+  },
+  "freshDataClaimOpen": "Any pre-tip fresh-outcome prospective comparison, serving-path equivalence and release/activation claim remains open and blocked on raw data and a frozen prospective protocol."
+}

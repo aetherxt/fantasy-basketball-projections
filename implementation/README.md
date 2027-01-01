@@ -115,6 +115,42 @@ diagnostic and records are `retrospective_diagnostic`. No arm advanced.
 | II.7 Adaptive ensemble | [Report](part-2-task-7-adaptive-ensemble-20261230-213350.md) | `model/challenger_ensemble.py`, `test_challenger_ensemble` | `model/fixtures/prospective-2027/ensemble/` | [part-2-task-7](prospective-2027/part-2-task-7/) |
 | II.8 Sequence minutes benchmark | [Report](part-2-task-8-sequence-minutes-20261230-215727.md) | `model/challenger_sequence.py`, `test_challenger_sequence` | `model/fixtures/prospective-2027/sequence/` | [part-2-task-8](prospective-2027/part-2-task-8/) |
 
+### Part II follow-up — signed median bias and teammate-absence redistribution (2027-01-01 UTC)
+
+The local raw-data workspace is absent in this checkout (`data/` and
+`model/subagent_work/data` are missing/broken), so follow-up Tasks 2 and 3
+were completed as bounded **retained-evidence** diagnostics on the Part II.4
+`hmm_current`/`released_simulator_core` base draws for
+`fit`/`confirmation_late`/`diagnostic_repeat`, the Task 2
+manifest/outcomes/episodes, the retained frozen `recent_workload` stores and
+the Task 5 E1 cohort for the timing audit. Every record is
+`retrospective_diagnostic` with `activationAllowed=false`; the full
+`quarter-role-closing-6` serving path was not reconstructible and **no arm
+advanced**. No serving default, dashboard, protocol or main database changed.
+[Coordinator brief](prospective-2027/coordinator/part-2-tasks-2-3-brief.md) ·
+[Input manifest](prospective-2027/coordinator/part-2-tasks-2-3-input-manifest.json) ·
+[Merge report](merge-20270101-180500.md)
+
+| Task | Report | Adapter / tests | Fixture | Diagnostic evidence |
+| --- | --- | --- | --- | --- |
+| II follow-up Task 2 signed median bias | [Report](part-2-task-2-signed-median-bias-20270101-172300Z.md) | `model/challenger_bias.py`, `test_challenger_bias` (44 tests) | `model/fixtures/prospective-2027/bias/` | [part-2-task-2-bias](prospective-2027/part-2-task-2-bias/) |
+| II follow-up Task 3 teammate-absence redistribution | [Report](part-2-task-3-absence-redistribution-20270101-171520.md) | `model/challenger_absence.py`, `test_challenger_absence` (50 tests) | `model/fixtures/prospective-2027/absence/` | [part-2-task-3-absence](prospective-2027/part-2-task-3-absence/) |
+
+Task 2 found FPTS underprojection in the retained core (+0.57/+0.70/+0.93
+across the three slices) with mixed minutes bias; the season-to-date median
+was uniformly more biased, and the retained `recent_workload` arm matched only
+63/40/124 cases. The predeclared recurrence gate failed (confirmation-week
+FPTS sign flip and sub-threshold opportunity-rate magnitude), so no conditional
+center adjustment was fitted or evaluated. Task 3 fit a share-weighted,
+partially pooled absence adjustment on earlier games and evaluated it on
+confirmation_late and diagnostic_repeat: the minutes arm overcorrected; the
+attempts-only arm passed G1/G2/G4/G5/G6 but failed the primary ISO-week
+uncertainty gate (upper bound +0.0154 not < 0); assists were effectively
+identity; combined worsened FPTS CRPS. No arm passed all predeclared gates, so
+the unadjusted baseline is retained and the separate feasible-rotation budget
+ablation remains deferred. The Task 5 E1 timing audit verified all 66 official
+zeros report-known at E1 and 17 start-on-target runs excluded at R1/R3/R7.
+
 ## Model comparisons
 
 The Task 2 online role-update backtest compared the current role HMM, its

@@ -524,3 +524,42 @@ forecasts remain immutable. Collection continues until the frozen protocol's
 500-outcome / 8-ISO-week minimum and stop date are met.
 
 [Frozen protocol](../implementation/prospective-2027/protocol/protocol.json) · [I.3 runbook addendum](../implementation/prospective-2027/part-1-task-3/runbook-addendum.md) · [I.4 runbook addendum](../implementation/prospective-2027/part-1-task-4/runbook-addendum.md) · [Open continuation items](tasks.md#open-items-and-continuation)
+
+## Part II follow-up retained-evidence diagnostics (Tasks 2 and 3)
+
+The local raw-data workspace is absent in this checkout (no `data/` tree or
+main/replay database), so follow-up Tasks 2 and 3 run only on retained tracked
+artifacts: Part II.4 `hmm_current` base draws for `fit`,
+`confirmation_late` and `diagnostic_repeat`; the Task 2 manifest, outcomes and
+episodes; the retained frozen `recent_workload` stores; and the Task 5 E1
+cohort for the timing audit. All outputs are bounded
+`retrospective_diagnostic` evidence with `activationAllowed=false`; no arm
+advances and no serving, dashboard, protocol or main-database path is written.
+[Brief](../implementation/prospective-2027/coordinator/part-2-tasks-2-3-brief.md) ·
+[Input manifest](../implementation/prospective-2027/coordinator/part-2-tasks-2-3-input-manifest.json) ·
+[Merge report](../implementation/merge-20270101-180500.md)
+
+Run from the project root:
+
+```sh
+export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
+PY=model/.venv/bin/python
+
+# Focused tests (44 + 50) and fixture integrity
+$PY -m unittest model.test_challenger_bias model.test_challenger_absence
+$PY -m model.fixture_integrity verify
+
+# Task 2: probe -> fit -> evaluate on the retained slices (reproducible)
+$PY implementation/prospective-2027/part-2-task-2-bias/run_diagnostic.py all
+$PY -m unittest model.test_challenger_bias
+
+# Task 3: fit on fit slice, evaluate confirmation_late + diagnostic_repeat, gates/timing audit
+$PY implementation/prospective-2027/part-2-task-3-absence/run_diagnostic.py
+$PY implementation/prospective-2027/part-2-task-3-absence/evaluate_gates.py
+$PY implementation/prospective-2027/part-2-task-3-absence/finalize_artifacts.py --check
+```
+
+Task 2 evidence: [part-2-task-2-bias](../implementation/prospective-2027/part-2-task-2-bias/)
+(report: [part-2-task-2-signed-median-bias](../implementation/part-2-task-2-signed-median-bias-20270101-172300Z.md)).
+Task 3 evidence: [part-2-task-3-absence](../implementation/prospective-2027/part-2-task-3-absence/)
+(report: [part-2-task-3-absence-redistribution](../implementation/part-2-task-3-absence-redistribution-20270101-171520.md)).
