@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""Verify deterministic replay and benchmark update runtime for Task 2."""
+"""Verify deterministic replay and benchmark update runtime for Task 2.
+
+Archived Task 2 (v1) verification script: ``--prior-update-rule`` defaults to
+``v1_double_empty`` so the archived ``online-role-eval-1`` replay/state
+digests remain reproducible (see Fix 5); pass ``--prior-update-rule
+v2_single_empty`` for the corrected prior-once rule.
+"""
 from __future__ import annotations
 
 import argparse
@@ -65,12 +71,14 @@ def _select_sample_cases(path: Path, limit: int = 8, block: str = "confirmation"
 
 def _run_prediction_subprocess(cases_path: Path, output_path: Path,
                                summary_path: Path, tuning: Path,
-                               workers: int = 2):
+                               workers: int = 2,
+                               prior_update_rule: str = oe.LEGACY_PRIOR_UPDATE_RULE):
     command = [
         sys.executable, str(PREDICT_SCRIPT),
         "--cases", str(cases_path), "--blocks", "confirmation",
         "--output", str(output_path), "--summary", str(summary_path),
         "--tuning", str(tuning), "--workers", str(workers),
+        "--prior-update-rule", str(prior_update_rule),
     ]
     started = time.perf_counter()
     completed = subprocess.run(command, capture_output=True, text=True)
@@ -145,12 +153,23 @@ def main(argv: list[str] | None = None) -> int:
                         default=DEFAULT_PREDICTIONS_SUMMARY)
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     parser.add_argument("--sample-cases", type=int, default=8)
+    parser.add_argument(
+        "--prior-update-rule", choices=oe.PRIOR_UPDATE_RULES,
+        default=oe.LEGACY_PRIOR_UPDATE_RULE,
+        help=("prior update rule for the predictor subprocess and profile "
+              "builds; default v1_double_empty reproduces archived "
+              "online-role-eval-1 replay digests, pass v2_single_empty for "
+              "the corrected Fix 5 rule"))
     args = parser.parse_args(argv)
     started = time.perf_counter()
     tuning = json.loads(args.tuning.read_text(encoding="utf-8"))
     report: dict = {
         "schemaVersion": "online-role-replay-verification-1",
         "generatedAtUtc": datetime.now(timezone.utc).isoformat(),
+        "priorUpdateRule": args.prior_update_rule,
+        "evalVersion": (oe.LEGACY_EVAL_VERSION
+                        if args.prior_update_rule == oe.LEGACY_PRIOR_UPDATE_RULE
+                        else oe.EVAL_VERSION),
         "inputs": {
             "database": {"path": str(args.db), "sha256": oe.sha256_file(args.db)},
             "cases": {"path": str(args.cases), "sha256": oe.sha256_file(args.cases)},
@@ -174,7 +193,8 @@ def main(argv: list[str] | None = None) -> int:
             pred = tmp_path / f"pred-{index}.npz"
             summary = tmp_path / f"pred-{index}.json"
             command, elapsed = _run_prediction_subprocess(
-                sample_path, pred, summary, args.tuning, workers=2)
+                sample_path, pred, summary, args.tuning, workers=2,
+                prior_update_rule=args.prior_update_rule)
             commands.append({
                 "command": " ".join(command), "elapsedSeconds": round(elapsed, 3),
             })
@@ -229,7 +249,8 @@ def main(argv: list[str] | None = None) -> int:
         game = {"gameId": "verify", "targetDate": target_day}
         profile = oe.build_pooled_profile(
             rows_all, target_day, team, prior_pool, params,
-            as_of_date=target_day, arm_label="online_update")
+            as_of_date=target_day, arm_label="online_update",
+            prior_update_rule=args.prior_update_rule)
         result = oe.simulate_profile(
             profile, player_id=player_id, team=team, game=game,
             weights=oe.PRIMARY_WEIGHTS, seed=20261230)
@@ -238,7 +259,8 @@ def main(argv: list[str] | None = None) -> int:
         # Retry: repeat the same build twice.
         retry_profile = oe.build_pooled_profile(
             rows_all, target_day, team, prior_pool, params,
-            as_of_date=target_day, arm_label="online_update")
+            as_of_date=target_day, arm_label="online_update",
+            prior_update_rule=args.prior_update_rule)
         retry_result = oe.simulate_profile(
             retry_profile, player_id=player_id, team=team, game=game,
             weights=oe.PRIMARY_WEIGHTS, seed=20261230)
@@ -248,7 +270,8 @@ def main(argv: list[str] | None = None) -> int:
         duplicate_rows = list(rows_all) + [dict(rows_all[-1])]
         duplicate_profile = oe.build_pooled_profile(
             duplicate_rows, target_day, team, prior_pool, params,
-            as_of_date=target_day, arm_label="online_update")
+            as_of_date=target_day, arm_label="online_update",
+            prior_update_rule=args.prior_update_rule)
         duplicate_result = oe.simulate_profile(
             duplicate_profile, player_id=player_id, team=team, game=game,
             weights=oe.PRIMARY_WEIGHTS, seed=20261230)
@@ -265,14 +288,16 @@ def main(argv: list[str] | None = None) -> int:
         corrected[-1] = changed
         corrected_profile = oe.build_pooled_profile(
             corrected, target_day, team, prior_pool, params,
-            as_of_date=target_day, arm_label="online_update")
+            as_of_date=target_day, arm_label="online_update",
+            prior_update_rule=args.prior_update_rule)
         corrected_result = oe.simulate_profile(
             corrected_profile, player_id=player_id, team=team, game=game,
             weights=oe.PRIMARY_WEIGHTS, seed=20261230)
         corrected_digest = _draw_digest(corrected_result)
         corrected_profile2 = oe.build_pooled_profile(
             corrected, target_day, team, prior_pool, params,
-            as_of_date=target_day, arm_label="online_update")
+            as_of_date=target_day, arm_label="online_update",
+            prior_update_rule=args.prior_update_rule)
         corrected_result2 = oe.simulate_profile(
             corrected_profile2, player_id=player_id, team=team, game=game,
             weights=oe.PRIMARY_WEIGHTS, seed=20261230)
@@ -310,11 +335,13 @@ def main(argv: list[str] | None = None) -> int:
             t0 = time.perf_counter()
             current_profile = oe.build_pooled_profile(
                 rows_all, target_day, team, prior_pool, params,
-                as_of_date=target_day, arm_label="online_update")
+                as_of_date=target_day, arm_label="online_update",
+                prior_update_rule=args.prior_update_rule)
             timings["buildPooledMs"].append((time.perf_counter() - t0) * 1000.0)
             t0 = time.perf_counter()
             recent_profile = oe.build_recent_profile(
-                rows_all, target_day, team, prior_pool, recent_params)
+                rows_all, target_day, team, prior_pool, recent_params,
+                prior_update_rule=args.prior_update_rule)
             timings["buildRecentMs"].append((time.perf_counter() - t0) * 1000.0)
             t0 = time.perf_counter()
             simulated = oe.simulate_profile(

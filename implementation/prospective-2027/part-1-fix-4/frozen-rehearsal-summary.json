@@ -1,0 +1,256 @@
+{
+  "accountancy": {
+    "basis": "capture_conditional",
+    "capturedEligibleCases": 12,
+    "capturedSlots": 2,
+    "capturedSlotsWithoutUniverseEvidence": 0,
+    "coverageDenominators": {
+      "capturedSlots": 2,
+      "capturedUniverseCases": 12,
+      "fullEligibleCases": 12,
+      "primaryEligibleCases": 12
+    },
+    "labelDerivedMissedCasesLowerBound": 2,
+    "labelDerivedMissedSlots": 1,
+    "missedCasesKnownLowerBound": 2,
+    "missedSlotOrigins": [
+      "H24@2027-01-01T22:00:00Z"
+    ],
+    "missedSlots": 1,
+    "missedSlotsEnterCoverageDenominators": false,
+    "missedSlotsEnterGates": false,
+    "predecessorGap": {
+      "capturedCases": 48,
+      "capturedSlots": 1,
+      "declaredSummary": {
+        "capturedFirstPairCases": 48,
+        "capturedFirstPairOriginSlot": "H24@2026-12-30T23:00:00Z",
+        "capturedSlots": 1,
+        "note": "Counts through 2026-12-31T02:00:00Z (354 eligible cases, 306 uncaptured) and the per-slot counts/games are from the pinned schedule evidence in review-i3-i4.md section 7.2; 2026-12-31T22:00Z (game 0022600486, 44 cases) is from the scratch-capture evidence in section 7.3. Counts for the four 2027-01-01 early slots were not pinned in that review and are recorded as null rather than guessed. None of these slots enter v2 capture-conditional denominators; the captured 23:00Z v1 first pair stays in the immutable v1 store.",
+        "preStudyStartSlot": {
+          "gameIds": [
+            "0022600477"
+          ],
+          "originSlot": "H24@2026-12-30T18:00:00Z",
+          "reason": "before_v1_first_eligible_slot_not_eligible",
+          "scheduledOriginUtc": "2026-12-30T18:00:00Z"
+        },
+        "slotsListed": 10,
+        "uncapturedSlots": 9,
+        "v1ContinuationUncapturedCasesKnown": 44,
+        "v1ContinuationUncapturedSlotsWithCountKnown": [
+          "2026-12-31T22:00:00Z"
+        ],
+        "v1ContinuationUncapturedSlotsWithCountNotPinned": [
+          "2027-01-01T00:30:00Z",
+          "2027-01-01T01:00:00Z",
+          "2027-01-01T01:30:00Z",
+          "2027-01-01T02:30:00Z"
+        ],
+        "v1EligibleCasesThrough2026-12-31T02:00:00Z": 354,
+        "v1StudyWindowFirstSlotUtc": "2026-12-30T20:00:00Z",
+        "v1UncapturedCasesThrough2026-12-31T02:00:00Z": 306,
+        "v2StudyWindowFirstSlotUtc": "2027-01-01T18:00:00Z"
+      },
+      "eligibleCasesKnown": 398,
+      "slotsListed": 10,
+      "uncapturedCasesKnown": 350,
+      "uncapturedSlots": 9
+    },
+    "studyWindow": {
+      "eligibleSlotRule": "regular-season 2027 H24 slots (slotName H24; |scheduledOriginUtc - (origin-known tipoff - 24 h)| <= 30 min) with scheduledOriginUtc >= firstEligibleSlotUtc and targetDate <= stopDate",
+      "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+      "firstSlotRule": "First H24 origin at/after the successor freeze that can be captured cleanly: H24@2027-01-01T18:00:00Z (game 0022600492, origin-known tipoff 2027-01-02T18:00:00Z, target date 2027-01-02), derived from the pinned schedule revision sched-2026-310cc487147829e0 (review-i3-i4.md section 7.2). Earlier slots are predecessor-gap evidence, not v2 eligible denominators: 2026-12-30T20:00Z/21:00Z were held for the v1 freeze, 2026-12-30T23:00Z is the captured v1 first pair, 2026-12-31T01:00Z/02:00Z were missed under v1, and 2026-12-31T22:00Z plus 2027-01-01T00:30Z, 01:00Z, 01:30Z and 02:30Z fell before the successor freeze.",
+      "inclusive": true,
+      "stopDate": "2027-04-11"
+    }
+  },
+  "archivedV1": {
+    "frozenAtUtc": "2026-12-30T22:06:57Z",
+    "path": "implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json",
+    "sha256": "41e92e5db1c17bbb05c3927880f9fcfb03ddf5005304593e969b6802645110cf",
+    "valid": true
+  },
+  "baselineComponentFallbacks": {
+    "abstainedCount": 1,
+    "abstentionReasons": {
+      "abstained_no_personal_history": 1
+    },
+    "components": {
+      "closing": {
+        "applied": 9,
+        "notApplicable": 0,
+        "statuses": {
+          "applied": 9,
+          "unavailable_no_closing_windows": 3
+        },
+        "unavailable": 3
+      },
+      "injury": {
+        "applied": 0,
+        "notApplicable": 12,
+        "statuses": {
+          "not_applicable": 12
+        },
+        "unavailable": 0
+      },
+      "matchup": {
+        "applied": 12,
+        "notApplicable": 0,
+        "statuses": {
+          "applied": 12
+        },
+        "unavailable": 0
+      },
+      "role": {
+        "applied": 10,
+        "notApplicable": 0,
+        "statuses": {
+          "applied": 10,
+          "unavailable_no_valid_minutes": 2
+        },
+        "unavailable": 2
+      }
+    },
+    "fallbackCount": 4,
+    "fallbackReasons": {
+      "DISCIPLINE_PARTIALLY_VERIFIED": 3,
+      "GAME_TOTALS_FALLBACK": 1
+    },
+    "historicalFirstPairAbstainedCount": 1,
+    "historicalFirstPairFallbackCount": 47,
+    "liveCountsStatus": "pending_data_restore",
+    "recordsWithComponentEvidence": 12
+  },
+  "grade": {
+    "activationAllowed": false,
+    "checks": {
+      "coverageAccountancy": "pass",
+      "episodeEndpoint": "descriptive",
+      "fptsCrpsImprovement": "fail",
+      "headlineSampleMinimum": "fail",
+      "intervalCoverageTolerance": "pass",
+      "leakageClean": "pass",
+      "meanBrierTolerance": "fail",
+      "minutesMedianMaeTolerance": "pass",
+      "releaseProvenanceConsistent": "pass",
+      "usableCoverageFocalCohorts": "inconclusive",
+      "usableCoverageOverall": "pass",
+      "validComparatorAndProvenance": "pass"
+    },
+    "contentSha256": null,
+    "contentShaNote": "synthetic package lives in a temporary directory, so inputs.labels.directory and the content hash are rehearsal-local; gradeKey is path-independent",
+    "coverageReleaseEligibleCategories": {
+      "recent_workload": {
+        "abstained": 0,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 0,
+        "issued": 12,
+        "missing": 0,
+        "official_zero": 0
+      },
+      "released_baseline": {
+        "abstained": 0,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 4,
+        "issued": 4,
+        "missing": 0,
+        "official_zero": 0
+      }
+    },
+    "evidenceKind": "prospective_h24",
+    "explicitPairs": 8,
+    "failedChecks": [
+      "headlineSampleMinimum",
+      "fptsCrpsImprovement",
+      "meanBrierTolerance"
+    ],
+    "fullEligible": 12,
+    "gradeKey": null,
+    "gradeKeyNote": "run_grade is pure computation and does not assign a gradeKey; write_grade adds gradeKey/contentSha for a stored grade directory",
+    "matchedPairs": 8,
+    "outcomeStates": {
+      "missing": 0,
+      "pending": 2,
+      "unverified": 0,
+      "verified_dnp": 1,
+      "verified_played": 9
+    },
+    "packageReleaseEligible": true,
+    "pendingChecks": [
+      "usableCoverageFocalCohorts"
+    ],
+    "primaryEligible": 12,
+    "protocolCheckConsistent": true,
+    "protocolStatus": "frozen",
+    "releaseConclusion": "pending_headline_minimum",
+    "releaseDenials": {
+      "960007:released_baseline": [
+        "fit_cutoff_not_before_record_origin"
+      ],
+      "960009:released_baseline": [
+        "publication_commit_outside_origin_window"
+      ],
+      "960013:released_baseline": [
+        "fit_cutoff_before_declared_floor"
+      ]
+    },
+    "releaseEligible": false,
+    "releaseEligiblePairs": 5,
+    "releaseExplicitPairs": 5,
+    "slots": {
+      "H24@2027-01-01T18:00:00Z": {
+        "eligible": true,
+        "reasons": []
+      },
+      "H24@2027-01-02T00:00:00Z": {
+        "eligible": true,
+        "reasons": []
+      }
+    }
+  },
+  "leakage": {
+    "checked": true,
+    "findings": 0,
+    "gate": "pass"
+  },
+  "notRealEvidence": true,
+  "note": "synthetic fixture graded under the frozen v2 protocol; no database, live capture store or data/ directory was read",
+  "protocol": {
+    "captureRoot": "data/eval/prospective-2027/capture-v2",
+    "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+    "fitCutoffPolicy": {
+      "floorUtc": "2026-12-09T12:00:00Z",
+      "mode": "rolling",
+      "perArmFloorUtc": {
+        "recent_workload": "2026-12-09T12:00:00Z",
+        "released_baseline": "2026-12-15T00:00:00Z"
+      }
+    },
+    "frozenAtUtc": "2027-01-01T16:19:58Z",
+    "path": "implementation/prospective-2027/protocol/protocol.json",
+    "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+    "sha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+    "status": "frozen",
+    "storeVersion": "prospective-2027-h24-v2",
+    "version": 2
+  },
+  "rehearsal": "successor-v2-frozen-data-free-synthetic",
+  "rehearsalAssertions": {
+    "baselineFallbacks": true,
+    "checksPass": true,
+    "denialCommitWindow": true,
+    "denialFitFloor": true,
+    "denialFitOrigin": true,
+    "explicitPairs": true,
+    "missedSlotSeparate": true,
+    "pendingHeadlineMinimum": true,
+    "releasePairs": true
+  },
+  "runAtUtc": "2027-01-01T16:23:34Z",
+  "syntheticOnly": true
+}

@@ -1,0 +1,210 @@
+{
+  "archivedV1": {
+    "bytesPreservedUntouched": true,
+    "evidenceDirectory": "implementation/evaluation-run-20261230/online-role-updates/",
+    "frozenEvidenceCheck": "sha256sum -c erratum-timing/frozen-evidence-sha256.txt passes; source-hashes.json, replay-verification.json, freeze.json, final-summary.md, scorecard/*, erratum-timing/* are unchanged",
+    "frozenEvidenceSha256List": "erratum-timing/frozen-evidence-sha256.txt",
+    "frozenHashFiles": {
+      "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/erratum-tables.json": {
+        "bytes": 206709,
+        "sha256": "2de8f31cb3beb6ffbfa4030ed1420e6152dbe7eb12d70c787f3a745efc55f9c3"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/frozen-evidence-sha256.txt": {
+        "bytes": 976,
+        "sha256": "8b71506e94c1419e96b5948903681446b91aa1f3e245a172f4adf25b9f51654e"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch/comparison.json": {
+        "bytes": 2632,
+        "sha256": "2ae7ffd7c8cd7d14288dd3129aee5e27acf73c8fc2008031914efed69302bab8"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch/predictor-at-d84d5e8.py": {
+        "bytes": 21934,
+        "sha256": "80c2559f8a8b66d03f1e66a080b33dfd3e594db3a7d1bea5c6560ed792d2ee49"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/final-summary.md": {
+        "bytes": 26895,
+        "sha256": "e5f2c56ddff40a6466fcf4ff1866700208276cec08f3fcb564c2e09fcad0ccc5"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/freeze.json": {
+        "bytes": 16628,
+        "sha256": "9ea4fcf241eb0c652dbbba0501253f8ba9974221513a809b34820a45f1a0b2b2"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/replay-verification.json": {
+        "bytes": 7446,
+        "sha256": "15a1e325de77a9b82268b55e63bfe2050894001eb316e696fdc1dd493b554302"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/scorecard/scorecard.json": {
+        "bytes": 12871971,
+        "sha256": "b322d190670277064095b28617285b2e33f472d91ea1c163497ca65f7bc64b83"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/scorecard/tables.md": {
+        "bytes": 35999,
+        "sha256": "c67e53957e574334c677b1b20a9d17dbf433390632609f93636b91c86786af84"
+      },
+      "implementation/evaluation-run-20261230/online-role-updates/source-hashes.json": {
+        "bytes": 10127,
+        "sha256": "b8b9cfc6ebcc9b9f7497e24acc41b2bc0ddb9c16b1903173eb20d8777d9af869"
+      }
+    },
+    "note": "source-hashes.json, freeze.json, replay-verification.json, erratum-tables.json and the erratum report keep their recorded v1 source hashes as historical records and were NOT edited; live code now has new hashes (see liveSourceHashesV2). The v1 comparison remains reproducible through the explicit legacy pin below.",
+    "recordedV1SourceHashes": {
+      "implementation/scripts/eval_online_20261230_predict.py": "80c2559f8a8b66d03f1e66a080b33dfd3e594db3a7d1bea5c6560ed792d2ee49",
+      "implementation/scripts/eval_online_20261230_verify.py": "0a163397117bc03fe874cce2f8bb4190f6f96104bb90d813c91ce48529af69fc",
+      "model/online_role_eval.py": "4d46c0a8d5e74ebb67c5a62cfe751d0a6ddda01c36a96125710d9930a285e46b",
+      "tests/test_online_role_eval.py": "845aa8f1fddfaf885ecbe3ec419eca6d8c99e37875c3af85bcc2f170b5401085"
+    }
+  },
+  "bug": {
+    "affectedArmsInArchivedRun": [
+      "pooled_fixed",
+      "online_update"
+    ],
+    "affectedCasesInArchivedRun": null,
+    "affectedCasesNote": "Full Task 2 run has 87,153 cases across development/confirmation/final_validation/diagnostic; prepared cases, replay DB and predictions are absent from this checkout, so the exact count of zero-history cases (debuts and any other zero-row cases) cannot be computed here. For the available bounded Part II.1 diagnostic slice the count is 190/1,500 (all debuts; 27/550 matched) - see implementation/prospective-2027/part-2-task-1/fix5-prior/correction-record.json.",
+    "description": "For zero personal rows the else branch seeded totals[key] = e0_rate*prior_rate; the shared exposure-shrinkage block then added e0_rate*prior_rate again, giving rates = (2*e0*prior)/e0 = 2*prior and count shapes 2*e0*prior over beta=e0 (2x prior expected counts). Conversion entered once and minutes/mHat/sigma were unaffected.",
+    "location": "model/online_role_eval.py::build_pooled_profile (empty-history else branch)",
+    "unaffectedArmsInArchivedRun": [
+      "hmm_current",
+      "hmm_role_off",
+      "hmm_dispersion",
+      "recent_workload"
+    ]
+  },
+  "changedFiles": {
+    "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch/commands.sh": {
+      "bytes": 2813,
+      "sha256": "e5f334e6430015901eb14054fce142ac95247a9ca04dec08dc4e95ab80e729cc"
+    },
+    "implementation/prospective-2027/part-2-task-1/build_fixtures.py": {
+      "bytes": 23621,
+      "sha256": "8345f98cc6465d8079b0c0c14d33e96c6aa74e93713646c89102239d4bacaae0"
+    },
+    "implementation/prospective-2027/part-2-task-1/run_diagnostic.py": {
+      "bytes": 95819,
+      "sha256": "680a9000ab9b7adc137255f0ff410a35225b8f1e0348d7714f0a2b3524776f7d"
+    },
+    "implementation/scripts/eval_online_20261230_predict.py": {
+      "bytes": 23750,
+      "sha256": "f2758af01be0f70daecfdd5dad4c282da7af7c9cc5fe4bb13c003c5bc821ebdf"
+    },
+    "implementation/scripts/eval_online_20261230_verify.py": {
+      "bytes": 18348,
+      "sha256": "22d4fc56ed792fe15d8d46c7567aa0b144619706b7dc53baa3f646671d8e9130"
+    },
+    "model/challenger_prior.py": {
+      "bytes": 50290,
+      "sha256": "025d8c4c2982976ba11adcc64edd39d9966c60cd1ef692830d42ba15bd2754b8"
+    },
+    "model/online_role_eval.py": {
+      "bytes": 49261,
+      "sha256": "e3803e1ce28fecbd2908330833e4a651f07b081554ea6d2cf48f302869d0de03"
+    },
+    "tests/test_challenger_prior.py": {
+      "bytes": 64686,
+      "sha256": "f290e9f90c0b8c403283a37c6b8e04bb5ace04e19d8b3d7cc406fb50a6b719d9"
+    },
+    "tests/test_online_role_eval.py": {
+      "bytes": 25547,
+      "sha256": "5bd714f776e4eb3c68ea318857cc7428b74ec358dbfd96230f0971a00db5b624"
+    }
+  },
+  "generatedAtUtc": "2027-01-01T15:16:53Z",
+  "labels": {
+    "archivedEvidenceVersion": "online-role-eval-1",
+    "archivedRule": "v1_double_empty",
+    "correctedRule": "v2_single_empty",
+    "correctedVersion": "online-role-eval-2",
+    "dataBlockedReruns": true,
+    "diagnosticOnly": true,
+    "priorVersion": "opening-role-prior-1",
+    "retrospective": true
+  },
+  "liveSourceHashesV2": {
+    "erratum-timing/timing-batch/commands.sh": {
+      "bytes": 2813,
+      "sha256": "e5f334e6430015901eb14054fce142ac95247a9ca04dec08dc4e95ab80e729cc"
+    },
+    "erratum-timing/timing-batch/predictor-at-d84d5e8-legacy-prior.py (new pinned copy)": {
+      "bytes": 22794,
+      "sha256": "24ee7ba885745d9aa8b7a1e6ebd402aa1eecdf235e164cba7d519d05536ab78c"
+    },
+    "erratum-timing/timing-batch/predictor-at-d84d5e8.py (archived original, unchanged)": {
+      "bytes": 21934,
+      "sha256": "80c2559f8a8b66d03f1e66a080b33dfd3e594db3a7d1bea5c6560ed792d2ee49"
+    },
+    "implementation/scripts/eval_online_20261230_predict.py": {
+      "bytes": 23750,
+      "sha256": "f2758af01be0f70daecfdd5dad4c282da7af7c9cc5fe4bb13c003c5bc821ebdf"
+    },
+    "implementation/scripts/eval_online_20261230_verify.py": {
+      "bytes": 18348,
+      "sha256": "22d4fc56ed792fe15d8d46c7567aa0b144619706b7dc53baa3f646671d8e9130"
+    },
+    "model/challenger_prior.py": {
+      "bytes": 50290,
+      "sha256": "025d8c4c2982976ba11adcc64edd39d9966c60cd1ef692830d42ba15bd2754b8"
+    },
+    "model/online_role_eval.py": {
+      "bytes": 49261,
+      "sha256": "e3803e1ce28fecbd2908330833e4a651f07b081554ea6d2cf48f302869d0de03"
+    },
+    "tests/test_online_role_eval.py": {
+      "bytes": 25547,
+      "sha256": "5bd714f776e4eb3c68ea318857cc7428b74ec358dbfd96230f0971a00db5b624"
+    }
+  },
+  "newFiles": {
+    "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch/predictor-at-d84d5e8-legacy-prior.py": {
+      "bytes": 22794,
+      "sha256": "24ee7ba885745d9aa8b7a1e6ebd402aa1eecdf235e164cba7d519d05536ab78c"
+    },
+    "implementation/prospective-2027/part-1-fix-5/prior-baseline-vs-fixed.json": {
+      "bytes": 48771,
+      "sha256": "6e42f10c4029ff95b3c50570d2e1aea7d8488f4296596a709f9120613276ec49"
+    },
+    "implementation/prospective-2027/part-1-fix-5/prior-baseline-vs-fixed.py": {
+      "bytes": 28743,
+      "sha256": "3342f0b838971650712c95f2f130cadf8a2c012270dee621b97d66f0a6dd88ec"
+    }
+  },
+  "relatedRecords": {
+    "handoff": "implementation/prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md",
+    "mainReport": "implementation/part-1-fix-5-prior-empty-history-20270101-151653.md",
+    "parityEvidence": "implementation/prospective-2027/part-1-fix-5/prior-baseline-vs-fixed.json",
+    "partII1": "implementation/prospective-2027/part-2-task-1/fix5-prior/correction-record.json"
+  },
+  "reproducibility": {
+    "archivedPredictionsCommandWithData": "model/.venv/bin/python implementation/scripts/eval_online_20261230_predict.py --cases data/eval/20261230/online-role-updates/cases/cases.jsonl.gz --priors data/eval/20261230/online-role-updates/priors --tuning implementation/evaluation-run-20261230/online-role-updates/tuning.json --output data/eval/20261230/online-role-updates/predictions/predictions.npz --summary data/eval/20261230/online-role-updates/predictions/predictions-summary.json --blocks development,confirmation,final_validation,diagnostic",
+    "archivedPredictionsRerunRequiresData": [
+      "data/eval/20261229/dec16-29/working/coverage.sqlite3",
+      "data/eval/20261230/online-role-updates/cases/cases.jsonl.gz",
+      "data/eval/20261230/online-role-updates/priors/*.pkl",
+      "implementation/evaluation-run-20261230/online-role-updates/tuning.json"
+    ],
+    "archivedVerifyCommandWithData": "model/.venv/bin/python implementation/scripts/eval_online_20261230_verify.py --db data/eval/20261229/dec16-29/working/coverage.sqlite3 --cases data/eval/20261230/online-role-updates/cases/cases.jsonl.gz --priors data/eval/20261230/online-role-updates/priors --tuning implementation/evaluation-run-20261230/online-role-updates/tuning.json",
+    "correctedV2RunNote": "Pass --prior-update-rule v2_single_empty to predictor/verify for the corrected rule; write new predictions/summaries to a new versioned path (do not overwrite the archived v1 evidence bytes).",
+    "dataFreeEvidence": [
+      "model.test_online_role_eval::test_legacy_rule_reproduces_archived_double_count (legacy empty-history draw digest equals pre-fix baseline a5398673...)",
+      "model.test_online_role_eval::test_populated_history_parity_with_pre_fix_baseline (golden populated profiles/draws from c6a4104; v2 == legacy)",
+      "model.test_challenger_prior // FixtureTests (archivedV1 block reproduces pre-fix fixture forecast medians; populated cases identical)",
+      "implementation/prospective-2027/part-1-fix-5/prior-baseline-vs-fixed.json (baseline-commit c6a4104 vs corrected/legacy parity evidence)"
+    ],
+    "notExecutedHere": "Predictor/verify/timing-batch reruns are data-blocked: this checkout has no data/ directory. No archived metric, report, prediction or manifest bytes were modified; no legacy or corrected full-run outputs are claimed to have been recomputed.",
+    "timingBatchCommandWithData": "bash implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch/commands.sh"
+  },
+  "schemaVersion": "online-role-updates-fix5-prior-correction-1",
+  "versioningAndLegacyPin": {
+    "constants": {
+      "EVAL_VERSION": "online-role-eval-2",
+      "LEGACY_EVAL_VERSION": "online-role-eval-1",
+      "LEGACY_PRIOR_UPDATE_RULE": "v1_double_empty",
+      "PRIOR_UPDATE_RULE": "v2_single_empty"
+    },
+    "entryPoint": "model.online_role_eval.build_pooled_profile(..., prior_update_rule=None) and model.challenger_prior.build_challenger_profile(..., prior_update_rule=None); default = PRIOR_UPDATE_RULE ('v2_single_empty'); archived compatibility = LEGACY_PRIOR_UPDATE_RULE ('v1_double_empty')",
+    "metadata": "onlineRoleMetadata.version is online-role-eval-2 (or online-role-eval-1 under the legacy rule for the pooled arm) and onlineRoleMetadata.priorUpdateRule records the rule; build_recent_profile accepts prior_update_rule solely to select the version label (its EWMA/long-run numbers are identical under both rules and have no empty-history double count)",
+    "predictor": "implementation/scripts/eval_online_20261230_predict.py: --prior-update-rule, default v1_double_empty (archived Task 2 script); rule propagated to workers via _WORKER so _process_case/_run_origin signatures and the timing tests are unchanged; summary records priorUpdateRule/evalVersion",
+    "priorVersion": "PRIOR_VERSION stays opening-role-prior-1: the prior artifact schema, fit and resolution are unchanged, the four real -data prior artifacts cannot be refit here (data absent) and remain byte-identical/valid; only zero-history profile application changes.",
+    "timingBatch": "erratum-timing/timing-batch/predictor-at-d84d5e8.py is preserved byte-identical (sha256 80c2559f... = erratum-tables.json originalPredictorSha256). A new frozen copy predictor-at-d84d5e8-legacy-prior.py differs only by the two pinned prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE arguments, the recent-arm version label and a header note; commands.sh now uses that pinned copy for the pre-patch predictor (the patched/live predictor defaults to legacy as well). Archived erratum metrics and predictor hashes are untouched.",
+    "verify": "implementation/scripts/eval_online_20261230_verify.py: --prior-update-rule, default v1_double_empty; passed to the predictor subprocess and all build_pooled_profile/build_recent_profile calls; report records priorUpdateRule/evalVersion"
+  }
+}

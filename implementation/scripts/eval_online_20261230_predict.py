@@ -6,6 +6,11 @@ evidence once per origin, and runs all six arms with the common simulation
 configuration.  Writes one compact npz with score/minutes draws, presence and
 forecast opportunity summaries per arm.  Prediction only uses origin-known
 histories; outcomes are never read here.
+
+Archived Task 2 (v1) script: ``--prior-update-rule`` defaults to
+``v1_double_empty`` so archived ``online-role-eval-1`` predictions remain
+byte-reproducible (see Fix 5); pass ``--prior-update-rule v2_single_empty`` for
+the corrected prior-once rule.
 """
 from __future__ import annotations
 
@@ -54,7 +59,8 @@ def write_json(path: Path, payload: dict) -> None:
                     encoding="utf-8")
 
 
-def _worker_init(db_path: str, priors_dir: str, tuning: dict, arms: list[str]):
+def _worker_init(db_path: str, priors_dir: str, tuning: dict, arms: list[str],
+                 prior_update_rule: str = oe.LEGACY_PRIOR_UPDATE_RULE):
     connection = sqlite3.connect(
         "file:" + str(Path(db_path).resolve()) + "?mode=ro&immutable=1", uri=True)
     connection.execute("PRAGMA query_only = ON")
@@ -65,6 +71,7 @@ def _worker_init(db_path: str, priors_dir: str, tuning: dict, arms: list[str]):
         "priors_dir": priors_dir,
         "tuning": tuning,
         "arms": arms,
+        "prior_update_rule": prior_update_rule,
         "prior_pools": {},
     })
 
@@ -131,6 +138,13 @@ def _arm_result(n: int, index: int, result: dict, lines, *, status: str | None =
 
 def _process_case(case: dict, evidence: dict, prior_pool: dict, tuning: dict,
                   arms: list[str]):
+    # Archived Task 2 script: pin the v1 empty-history prior rule by default
+    # (``v1_double_empty``) so the archived predictions are reproducible
+    # byte-for-byte; pass ``--prior-update-rule v2_single_empty`` for the
+    # corrected Fix 5 rule.  The rule travels to worker processes via
+    # ``_WORKER`` so ``_run_origin``/``_process_case`` signatures stay stable.
+    prior_update_rule = (_WORKER.get("prior_update_rule")
+                         or oe.LEGACY_PRIOR_UPDATE_RULE)
     pid = str(case.get("playerId"))
     target_day = str(case.get("targetDate"))[:10]
     team = case.get("team")
@@ -229,7 +243,8 @@ def _process_case(case: dict, evidence: dict, prior_pool: dict, tuning: dict,
         recent_params = tuning.get("recent") or {}
         profile = oe.build_recent_profile(
             rows_all, target_day, team, prior_pool, recent_params,
-            arm_label="recent_workload")
+            arm_label="recent_workload",
+            prior_update_rule=prior_update_rule)
         output["recent_workload"] = candidate("recent_workload", profile)
         timings["recent_workload"] = time.perf_counter() - t0
 
@@ -241,7 +256,7 @@ def _process_case(case: dict, evidence: dict, prior_pool: dict, tuning: dict,
             cohort=cohort, use_rookie_pool=use_rookie,
             return_case=return_case, post_return_appearances=0,
             as_of_date=fixed_through if fixed_through else target_day,
-            arm_label="pooled_fixed")
+            arm_label="pooled_fixed", prior_update_rule=prior_update_rule)
         output["pooled_fixed"] = candidate("pooled_fixed", profile)
         timings["pooled_fixed"] = time.perf_counter() - t0
 
@@ -252,7 +267,8 @@ def _process_case(case: dict, evidence: dict, prior_pool: dict, tuning: dict,
             rows_all, target_day, team, prior_pool, pooled_params,
             cohort=cohort, use_rookie_pool=use_rookie,
             return_case=return_case, post_return_appearances=post_online,
-            as_of_date=target_day, arm_label="online_update")
+            as_of_date=target_day, arm_label="online_update",
+            prior_update_rule=prior_update_rule)
         output["online_update"] = candidate("online_update", profile)
         timings["online_update"] = time.perf_counter() - t0
 
@@ -343,6 +359,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--arms", default=",".join(oe.ARMS))
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument(
+        "--prior-update-rule", choices=oe.PRIOR_UPDATE_RULES,
+        default=oe.LEGACY_PRIOR_UPDATE_RULE,
+        help=("prior update rule passed to build_pooled_profile; default "
+              "v1_double_empty reproduces the archived online-role-eval-1 "
+              "Task 2 predictions, pass v2_single_empty for the corrected "
+              "Fix 5 rule"))
     args = parser.parse_args(argv)
 
     started = time.perf_counter()
@@ -406,7 +429,8 @@ def main(argv: list[str] | None = None) -> int:
     arm_case_counts_total = {arm: 0 for arm in arms}
     with concurrent.futures.ProcessPoolExecutor(
             max_workers=workers, initializer=_worker_init,
-            initargs=(str(args.db), str(args.priors), tuning, arms)) as pool:
+            initargs=(str(args.db), str(args.priors), tuning, arms,
+                      args.prior_update_rule)) as pool:
         futures = [pool.submit(_run_origin, spec) for spec in specs]
         for future in concurrent.futures.as_completed(futures):
             result = future.result()
@@ -489,6 +513,10 @@ def main(argv: list[str] | None = None) -> int:
         "elapsedSeconds": round(time.perf_counter() - started, 3),
         "runtimeBenchmark": runtime_benchmark,
         "caseSeedRule": "prepared case seed (ml_features.case_seed) shared by every arm",
+        "priorUpdateRule": args.prior_update_rule,
+        "evalVersion": (oe.LEGACY_EVAL_VERSION
+                        if args.prior_update_rule == oe.LEGACY_PRIOR_UPDATE_RULE
+                        else oe.EVAL_VERSION),
         "drawCount": oe.DRAW_COUNT,
         "output": {"path": str(args.output), "sha256": sha256_file(args.output)},
     }

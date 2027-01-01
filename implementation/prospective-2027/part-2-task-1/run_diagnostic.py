@@ -23,6 +23,15 @@ All blocks are already-inspected retrospective blocks: development is used
 for fitting/tuning only; final_validation and diagnostic_repeat are labelled
 diagnostic.  Every forecast record is a ``retrospective_diagnostic`` and no
 result here qualifies an arm for release.
+
+Fix 5 prior-update-rule versioning: the archived v1 evidence in this directory
+was produced with ``online-role-eval-1`` (rule ``v1_double_empty``, which
+double-counted the prior for zero-history profiles).  This driver therefore
+defaults to ``--prior-update-rule v1_double_empty`` so ``--stage diagnostic``
+on the existing evidence directory reproduces the archived store/scorecards;
+pass ``--prior-update-rule v2_single_empty`` (with a new ``--evidence-dir``,
+e.g. ``fix5-prior/v2-evidence``) for a corrected rerun under
+``online-role-eval-2``.
 """
 from __future__ import annotations
 
@@ -56,6 +65,10 @@ PRIORS_DIR = EVIDENCE_DIR / "priors"
 STORE_DIR = EVIDENCE_DIR / "store"
 SCORECARD_DIR = EVIDENCE_DIR / "scorecard"
 CONTROLS_SCORECARD_DIR = EVIDENCE_DIR / "scorecard-with-controls"
+# Fix 5: default to the archived v1 rule so this driver reproduces the
+# evidence in this directory; ``--prior-update-rule v2_single_empty`` (with a
+# separate ``--evidence-dir``) runs the corrected prior-once rule.
+RUN_PRIOR_UPDATE_RULE = oe.LEGACY_PRIOR_UPDATE_RULE
 DB_PATH = ROOT / "data/eval/20261229/dec16-29/working/coverage.sqlite3"
 BIOS_PATH = ROOT / "data/eval/20261230/online-role-updates/player-bios/bios.jsonl.gz"
 TUNING_PATH = ROOT / "implementation/evaluation-run-20261230/online-role-updates/tuning.json"
@@ -375,7 +388,8 @@ def build_profiles(ctx: dict, base_prior: dict, artifact: dict, params: dict,
             cohort=ctx["cohort"], use_rookie_pool=ctx["useRookie"],
             return_case=ctx["returnCase"],
             post_return_appearances=ctx["postOnline"],
-            as_of_date=ctx["target"], arm_label="broad_pool")
+            as_of_date=ctx["target"], arm_label="broad_pool",
+            prior_update_rule=RUN_PRIOR_UPDATE_RULE)
     except Exception as error:  # noqa: BLE001 - reported per case
         out["broad_pool"] = None
         out["broad_error"] = f"{type(error).__name__}: {error}"
@@ -386,7 +400,8 @@ def build_profiles(ctx: dict, base_prior: dict, artifact: dict, params: dict,
             use_rookie_pool=ctx["useRookie"], return_case=ctx["returnCase"],
             post_return_appearances=ctx["postOnline"],
             as_of_date=ctx["target"], arm_label="stratified_prior",
-            shrinkage=shrinkage)
+            shrinkage=shrinkage,
+            prior_update_rule=RUN_PRIOR_UPDATE_RULE)
     except Exception as error:  # noqa: BLE001 - reported per case
         out["stratified_prior"] = None
         out["stratified_error"] = f"{type(error).__name__}: {error}"
@@ -641,7 +656,8 @@ def run_tuning(index, base_by_fold: dict, artifacts: dict, params: dict):
             use_rookie_pool=ctx["useRookie"],
             return_case=ctx["returnCase"],
             post_return_appearances=ctx["postOnline"],
-            as_of_date=ctx["target"], arm_label="broad_pool")}
+            as_of_date=ctx["target"], arm_label="broad_pool",
+            prior_update_rule=RUN_PRIOR_UPDATE_RULE)}
         if profiles["broad"] is None:
             continue
         fpts, minutes = simulate_arm(profiles["broad"], ctx)
@@ -675,7 +691,8 @@ def run_tuning(index, base_by_fold: dict, artifacts: dict, params: dict):
                     return_case=ctx["returnCase"],
                     post_return_appearances=ctx["postOnline"],
                     as_of_date=ctx["target"],
-                    arm_label="stratified_prior", shrinkage=shrink)
+                    arm_label="stratified_prior", shrinkage=shrink,
+                    prior_update_rule=RUN_PRIOR_UPDATE_RULE)
                 if profile is None:
                     failures += 1
                     continue
@@ -745,7 +762,8 @@ def run_tuning(index, base_by_fold: dict, artifacts: dict, params: dict):
             return_case=ctx["returnCase"],
             post_return_appearances=ctx["postOnline"],
             as_of_date=ctx["target"], arm_label="stratified_prior",
-            shrinkage=current)
+            shrinkage=current,
+            prior_update_rule=RUN_PRIOR_UPDATE_RULE)
         if profile is None:
             continue
         try:
@@ -923,7 +941,13 @@ def run_diagnostic(index, base_by_fold: dict, artifacts: dict,
     print(f"[diag] contexts built: {len(contexts)} cases, "
           f"{len(cache)} origins, {round(time.perf_counter()-started,1)}s", flush=True)
 
-    model_version = "part-2-task-1-opening-role-prior-1"
+    legacy_rule = RUN_PRIOR_UPDATE_RULE == oe.LEGACY_PRIOR_UPDATE_RULE
+    # Legacy strings are unchanged so ``--stage diagnostic`` under the
+    # default v1 rule reproduces the archived manifest hash / store records;
+    # corrected v2 runs carry the new eval/rule versions.
+    model_version = (
+        "part-2-task-1-opening-role-prior-1" if legacy_rule
+        else "part-2-task-1-opening-role-prior-2")
     source = ("implementation/prospective-2027/part-2-task-1/run_diagnostic.py "
               "retrospective reconstruction from read-only Task 2 replay DB")
     fit_hashes = {}
@@ -950,11 +974,21 @@ def run_diagnostic(index, base_by_fold: dict, artifacts: dict,
     for fold in DIAG_FOLDS:
         source_hashes[f"prior_artifact:{fold}"] = {"sha256": artifact_shas[fold]}
     artifact_versions = {
-        "broad_pool": "online-role-eval-1+task2-pooled-tuning+broad-parent-prior",
-        "stratified_prior": ("opening-role-prior-1+partial-pooling+"
-                             + ",".join(f"{key}={shrink[key]:g}"
-                                        for key in cp.SHRINKAGE_KEYS)
-                             + f"+pre-tip-covariates"),
+        "broad_pool": (
+            "online-role-eval-1+task2-pooled-tuning+broad-parent-prior"
+            if legacy_rule else
+            f"{oe.EVAL_VERSION}+task2-pooled-tuning+broad-parent-prior+"
+            f"prior-update-rule={RUN_PRIOR_UPDATE_RULE}"),
+        "stratified_prior": (
+            ("opening-role-prior-1+partial-pooling+"
+             + ",".join(f"{key}={shrink[key]:g}"
+                        for key in cp.SHRINKAGE_KEYS)
+             + "+pre-tip-covariates")
+            if legacy_rule else
+            (f"{cp.PRIOR_VERSION}+partial-pooling+"
+             + ",".join(f"{key}={shrink[key]:g}"
+                        for key in cp.SHRINKAGE_KEYS)
+             + f"+pre-tip-covariates+prior-update-rule={RUN_PRIOR_UPDATE_RULE}")),
     }
     manifest = pe.retrospective_manifest(
         list(ARMS),
@@ -976,6 +1010,8 @@ def run_diagnostic(index, base_by_fold: dict, artifacts: dict,
                  "activationAllowed=false; diagnostic records never qualify an "
                  "arm for release"),
     })
+    if not legacy_rule:
+        manifest["labels"]["priorUpdateRule"] = RUN_PRIOR_UPDATE_RULE
     manifest_sha = pc.manifest_sha256(manifest)
 
     # Build forecasts, audit metadata, and contract records.
@@ -1352,6 +1388,11 @@ def run_diagnostic(index, base_by_fold: dict, artifacts: dict,
             "blocks": list(DIAG_FOLDS),
             "evidenceRoles": {"final_validation": "diagnostic",
                               "diagnostic_repeat": "diagnostic"},
+            "priorUpdateRule": RUN_PRIOR_UPDATE_RULE,
+            "evalVersion": (
+                oe.LEGACY_EVAL_VERSION
+                if RUN_PRIOR_UPDATE_RULE == oe.LEGACY_PRIOR_UPDATE_RULE
+                else oe.EVAL_VERSION),
         },
         "selection": selection,
         "foldCutoffs": {fold: {key: FOLDS[fold][key] for key in
@@ -1893,7 +1934,15 @@ def collect_hashes(artifact_shas: dict, shrink: dict | None = None) -> dict:
     output = {
         "schemaVersion": "part-2-task-1-hashes-1",
         "generatedAtUtc": datetime.now(timezone.utc).isoformat(),
-        "labels": {"retrospective": True, "diagnosticOnly": True},
+        "labels": {
+            "retrospective": True,
+            "diagnosticOnly": True,
+            "priorUpdateRule": RUN_PRIOR_UPDATE_RULE,
+            "evalVersion": (
+                oe.LEGACY_EVAL_VERSION
+                if RUN_PRIOR_UPDATE_RULE == oe.LEGACY_PRIOR_UPDATE_RULE
+                else oe.EVAL_VERSION),
+        },
         "selectedShrinkage": dict(shrink or {}),
         "priorArtifactShas": dict(artifact_shas),
         "groups": {},
@@ -1921,8 +1970,40 @@ def main(argv=None) -> int:
                         help="override the bounded diagnostic slice size (smoke runs)")
     parser.add_argument("--refit-artifacts", action="store_true",
                         help="force refitting challenger prior artifacts")
+    parser.add_argument(
+        "--prior-update-rule", choices=oe.PRIOR_UPDATE_RULES,
+        default=oe.LEGACY_PRIOR_UPDATE_RULE,
+        help=("prior update rule passed to build_pooled_profile / "
+              "build_challenger_profile; default v1_double_empty reproduces "
+              "the archived online-role-eval-1 evidence in this directory, "
+              "pass v2_single_empty with a new --evidence-dir for the "
+              "corrected Fix 5 prior-once rule"))
+    parser.add_argument(
+        "--evidence-dir", type=Path, default=None,
+        help=("write stage outputs under this directory (must be inside the "
+              "project root); default is the archived evidence directory. "
+              "Use e.g. implementation/prospective-2027/part-2-task-1/"
+              "fix5-prior/v2-evidence for a corrected rerun so archived v1 "
+              "evidence is never mutated"))
     args = parser.parse_args(argv)
     started = time.perf_counter()
+    global EVIDENCE_DIR, PRIORS_DIR, STORE_DIR, SCORECARD_DIR
+    global CONTROLS_SCORECARD_DIR, RUN_PRIOR_UPDATE_RULE
+    RUN_PRIOR_UPDATE_RULE = args.prior_update_rule
+    if args.evidence_dir is not None:
+        requested = args.evidence_dir
+        if not requested.is_absolute():
+            requested = (ROOT / requested).resolve()
+        try:
+            requested.relative_to(ROOT)
+        except ValueError as error:
+            raise SystemExit(
+                f"--evidence-dir must be inside the project root: {requested}")
+        EVIDENCE_DIR = requested
+        PRIORS_DIR = EVIDENCE_DIR / "priors"
+        STORE_DIR = EVIDENCE_DIR / "store"
+        SCORECARD_DIR = EVIDENCE_DIR / "scorecard"
+        CONTROLS_SCORECARD_DIR = EVIDENCE_DIR / "scorecard-with-controls"
     EVIDENCE_DIR.mkdir(parents=True, exist_ok=True)
     tuning = json.loads(TUNING_PATH.read_text(encoding="utf-8"))
     params = dict(tuning["pooled"])

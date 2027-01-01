@@ -55,6 +55,24 @@ def _compact_resolution(resolved: dict) -> dict:
     }
 
 
+def _row_rates(profile: dict) -> dict:
+    """First-row per-minute rates for the three shooting-opportunity columns."""
+    row = np.asarray(profile["rates"])[0]
+    return {key: round(float(row[index]), 10)
+            for index, key in enumerate(("fga2", "fga3", "fta"))}
+
+
+def _row_conversion(profile: dict) -> dict:
+    row = np.asarray(profile["conversion"])[0]
+    return {key: round(float(row[index]), 10)
+            for index, key in enumerate(("fg2", "fg3", "ft"))}
+
+
+def _count_parameters(profile: dict) -> dict:
+    return {stat: [round(float(value[0]), 10), round(float(value[1]), 10)]
+            for stat, value in sorted(profile["countParameters"].items())}
+
+
 def main() -> int:
     FIXTURE_DIR.mkdir(parents=True, exist_ok=True)
     bundle = t.build_synthetic_bundle()
@@ -119,6 +137,14 @@ def main() -> int:
         "schemaVersion": "part-2-task-1-prior-fixture-expected-1",
         "labels": {
             "synthetic": True,
+            "updateRule": oe.PRIOR_UPDATE_RULE,
+            "evalVersion": oe.EVAL_VERSION,
+            "archivedV1Note": (
+                "per-case archivedV1 records reproduce the pre-Fix-5 "
+                "online-role-eval-1 v1_double_empty rule (prior seeded twice "
+                "for zero personal rows); populated-history cases are "
+                "identical under both rules, debut_zero_history rates/count "
+                "shapes are 2x under archivedV1"),
             "note": ("expected values are computed from the fixture artifact "
                      "with the fixture shrinkage/params; deterministic "
                      "synthetic data, no real player records"),
@@ -149,6 +175,23 @@ def main() -> int:
             seed=spec["seed"])
         fpts = np.asarray(result["_draws"], dtype=np.float64)
         minutes = np.asarray(result["_minutesDraws"], dtype=np.float64)
+        legacy_profile = cp.build_challenger_profile(
+            spec["rows"], spec["targetDay"], spec["team"], artifact, PARAMS,
+            player_id=spec["playerId"], cohort=spec["cohort"],
+            use_rookie_pool=spec["useRookie"],
+            return_case=spec["returnCase"],
+            post_return_appearances=spec["postOnline"],
+            as_of_date=spec["targetDay"], arm_label="stratified_prior",
+            shrinkage=SHRINKAGE,
+            prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE)
+        legacy_metadata = legacy_profile["onlineRoleMetadata"]
+        legacy_result = cp.simulate_challenger_profile(
+            legacy_profile, player_id=spec["playerId"], team=spec["team"],
+            game={"gameId": spec["gameId"], "targetDate": spec["targetDay"]},
+            seed=spec["seed"])
+        legacy_fpts = np.asarray(legacy_result["_draws"], dtype=np.float64)
+        legacy_minutes = np.asarray(legacy_result["_minutesDraws"],
+                                    dtype=np.float64)
         expected["cases"][name] = {
             "resolution": _compact_resolution(resolved),
             "parent": resolved["parent"],
@@ -171,6 +214,11 @@ def main() -> int:
                 "priorSource": metadata["priorSource"],
                 "stratum": metadata["stratum"],
                 "rowsUsed": metadata["rowsUsed"],
+                "version": metadata["version"],
+                "priorUpdateRule": metadata["priorUpdateRule"],
+                "ratesRow0": _row_rates(profile),
+                "conversionRow0": _row_conversion(profile),
+                "countParameters": _count_parameters(profile),
             },
             "forecast": {
                 "draws": len(fpts),
@@ -181,6 +229,25 @@ def main() -> int:
                 "fptsP90": round(float(np.quantile(fpts, 0.90)), 2),
                 "minutesP10": round(float(np.quantile(minutes, 0.10)), 2),
                 "minutesP90": round(float(np.quantile(minutes, 0.90)), 2),
+            },
+            "archivedV1": {
+                "profile": {
+                    "version": legacy_metadata["version"],
+                    "priorUpdateRule": legacy_metadata["priorUpdateRule"],
+                    "mHat": legacy_metadata["mHat"],
+                    "sigma": legacy_metadata["sigma"],
+                    "priorMinutesMean": legacy_metadata["priorMinutesMean"],
+                    "exposureWeight": legacy_metadata["exposureWeight"],
+                },
+                "ratesRow0": _row_rates(legacy_profile),
+                "conversionRow0": _row_conversion(legacy_profile),
+                "countParameters": _count_parameters(legacy_profile),
+                "forecast": {
+                    "draws": len(legacy_fpts),
+                    "seed": spec["seed"],
+                    "fptsMedian": round(float(np.median(legacy_fpts)), 2),
+                    "minutesMedian": round(float(np.median(legacy_minutes)), 2),
+                },
             },
         }
 
@@ -411,7 +478,7 @@ veterans, static synthetic bios).
 | `prior-artifact.schema.json` | JSON Schema (draft 2020-12) for the prior artifact |
 | `example-prior-artifact.json` | Compact fitted prior artifact (`opening-role-prior-1`) |
 | `cases.json` | Four audit-style cases: verified debut with zero history, thin-history appearance 3, injury return with meaningful history, missing bio/draft |
-| `expected.json` | Expected resolved prior, profile metadata and deterministic 320-draw medians for each case |
+| `expected.json` | Expected resolved prior, corrected (`v2_single_empty`, `online-role-eval-2`) profile metadata/rates/count parameters and deterministic 320-draw medians for each case; plus an `archivedV1` block per case reproducing the pre-Fix-5 `v1_double_empty` (`online-role-eval-1`) rule (2x prior rates/count shapes only for `debut_zero_history`; populated-history fields identical) |
 
 Regenerate with:
 
@@ -425,6 +492,11 @@ Real-data prior artifacts for the diagnostic cutoffs (2025-11-15, 2025-12-07,
 `implementation/prospective-2027/part-2-task-1/priors/` and are fitted from the
 read-only Task 2 replay database and archived static bio fields; they are not
 part of the checked-in fixtures.
+
+Fix 5 note: passing `prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE` to
+`build_challenger_profile` reproduces the archived v1 rule and the
+`archivedV1` expected block; the default `v2_single_empty` contributes the
+prior exposure exactly once for zero-history profiles.
 """
 
 

@@ -223,3 +223,90 @@ and owns shared files (`plan/tasks.md`, `plan/plan.md`,
   pre-existing dashboard/serving work), `6d0ecab` (Part I), `c0f5e27`
   (Part II), final integration commit containing reviewer corrections, docs,
   reviewer handoffs and the merge report (pushed to `origin/main`).
+
+## Part I.5 audit fixes — Fixes 1, 4 and 5 integration (2027-01-01/02 UTC)
+
+**Integrated revision:** baseline `c6a4104` plus the Part I.5 Fixes 1/4/5
+integration commit (see `git log`); Fixes 2 and 3 were the earlier `ef58540`
+commit. Work was parallelized across four teammates (`fix1-clock`,
+`fix4-protocol`, `fix5-rotation`, `fix5-prior`) with disjoint write scopes and
+coordinated through shared tasks 1–4. A concurrent Part II Tasks 2–3 session
+shared the tree; only Part I paths are committed here (see
+`part-1-fixes-coordination-note.md`).
+
+- **Fix 1 live publication clock/freeze boundary**
+  (`model/pretip_capture.py` `38c07e87…`, `model/pretip_serving.py`
+  `db43c179…`, `tests/test_pretip_capture.py` `80a45dea…`): all capture paths
+  default to live wall clock; explicit clocks only in fixture mode on
+  temp/scratch roots (refused on live roots and live resume of fixture
+  staging); frozen protocol with canonical `frozenAtUtc` required; hard
+  issue/commit `> frozenAtUtc`, protocol ±30 min window and strict pre-tip
+  cutoff on both pre-write issue and post-append commit; origin >=
+  `firstEligibleSlotUtc`; commit evidence recorded after the atomic append in
+  capture-manifest slot and staging publication (immutable records retain
+  only issue evidence); fixture/audited override captures are diagnostic
+  (`diagnostic=true`, `provenance.kind=retrospective_diagnostic`) and grade
+  to zero release-eligible pairs; a commit crossing window/tipoff raises
+  after persisting non-qualifying manifest evidence; replay samples no clock
+  and preserves issue/commit/verdict evidence; `build_store_manifest` v1
+  bytes unchanged (`d053b38f…`) and v2-aware policy prose.
+- **Fix 4 successor H24 protocol v2** (`model/prospective_protocol.py`
+  `0ff54ad4…`, `model/pretip_grade.py` `7ce814fc…`,
+  `tests/test_prospective_protocol_successor.py` `e9945cb4…`): v2 frozen at
+  `2027-01-01T16:19:58Z`, `protocol.json` `5fd85b11…`, rules `e569279a…`,
+  `firstEligibleSlotUtc=2027-01-01T18:00:00Z`, store
+  `prospective-2027-h24-v2` at `data/eval/prospective-2027/capture-v2`; v1
+  archived byte-identically (`41e92e5d…`, manifest `57c2f70c…`); rolling
+  fit-cutoff policy with per-arm floors enforced, recursive leakage hard gate,
+  missed-slot accountancy separate from capture-conditional denominators,
+  baseline component fallback extraction/declaration, refreshed dry-run pins
+  (`grade-2a5dea335f3ffd8d`, `558ba983…`), deterministic successor fixture
+  (12 files), 22 new tests, and frozen-v2 synthetic rehearsal (8 explicit
+  pairs, 5 release-eligible, exact fit/timing denials). Default grader store
+  paths now target `capture-v2`; v1 regrade uses explicit v1 paths + archived
+  v1 protocol.
+- **Fix 5a rotation OT counts** (`model/challenger_rotation.py`
+  `6e1b99fb…`, `implementation/prospective-2027/part-2-task-5/build_diagnostic.py`
+  `f45465b3…`, `tests/test_challenger_rotation.py` `75f8f8bd…`): DB-free
+  `infer_ot_periods` (both-team 50-min/period, one-complete-team 25-min/period,
+  explicit verified period evidence, team-minutes fallback) verified 0/1/2;
+  builder routes game OT, league prior, team histories and realized arm
+  through it; v2 identities/edition, `--replace-fixture` guard, dynamic
+  serialized tolerance; synthetic rehearsal `{0,1,2}` draws and reproducible
+  `--check`; archived v1 fixture/evidence untouched
+  (`7373bc82…`/`bb45a57d…`) and marked `reuseAllowed=false`; real v2
+  regeneration/re-pin and II.6 rerun data-blocked with recheck steps in
+  `part-2-task-6/rotation-ot-fix-recheck.md`.
+- **Fix 5b zero-history prior** (`model/online_role_eval.py`, 
+  `model/challenger_prior.py`, prior fixture/tests, archived predictor/verify
+  scripts): empty-history prior exposure now enters once (rates = prior rates,
+  count means = prior rates, conversion/minutes/sigma unchanged); populated
+  histories bit-identical to pre-fix baseline; `EVAL_VERSION=online-role-eval-2`
+  with `v2_single_empty` default and `v1_double_empty` legacy switch;
+  archived predictor/verify and `run_diagnostic.py` pin legacy so archived
+  comparison stays reproducible (erratum frozen evidence 11/11 OK); synthetic
+  prior fixtures regenerated data-free (`debut_zero_history` FPTS median
+  49.7→22.25, `archivedV1` retained); real predictor/diagnostic reruns
+  data-blocked, analytic impact recorded only.
+- **Verification:** broad Part I/II relevant run 418 tests OK (5
+  data-dependent skips), including `test_pretip_capture` 25 (1 skip),
+  `test_pretip_grade` 33, `test_prospective_protocol_successor` 22,
+  `test_prospective_contract` 18, `test_prospective_eval` 18 (2 skips),
+  `test_prospective_capture` 22, `test_online_role_eval` 10,
+  `test_challenger_prior` 23, `test_challenger_rotation` 67,
+  `test_challenger_joint_weekly` 31, `test_online_predict_timing` 4,
+  `test_episode_grade` 24, `test_model_readiness` 30 (2 skips);
+  `model.fixture_integrity verify` ok 0 problems (23 SHA256SUMS manifests, 9
+  sidecars); v2 and archived v1 protocols validate; tracked first-pair
+  evidence, archived rotation/prior/Task 2 evidence byte-unchanged.
+- **Data-blocked (no `data/` tree in this checkout; not run and not
+  claimed):** fresh origin-known v2 snapshot, live next-slot preflight/capture
+  and v2 grade, original-pair regrade under archived v1 protocol with verified
+  finals, real rotation v2 package regeneration/re-pin and Part II.6 rerun,
+  real online-role-updates / Part II.1 reruns, and restored-DB write tests /
+  saved API reads / first-pair store-byte hashes. Exact commands are in
+  `part-1-fix-4/runbook-v2-commands.md` and `plan/runbook.md`.
+- **Docs updated:** `plan/tasks.md` (Fix 1/4/5 status + Part I merge
+  instructions), `plan/next-model-improvements-legacy.md` (Fixes 1/4/5
+  section and waves table), `implementation/README.md`, `plan/runbook.md`,
+  `plan/directory.md`, `plan/plan.md`, `tests/README.md`, this log.

@@ -1,0 +1,132 @@
+{
+  "blocker": {
+    "blocked": true,
+    "missing": [
+      "data/eval/20261229/dec16-29/working/coverage.sqlite3 (Part II.5 replay coverage DB: required for real v2 regeneration, real OT histories/probabilities, real fixture hashes)",
+      "data/player-projections.sqlite3 (main DB; required by Part II.6 run_diagnostic.py people mapping)",
+      "data/eval/20261230/online-role-updates/cases/cases.jsonl.gz, cases/outcomes.jsonl.gz, predictions/predictions-merged.npz (Task 2 retained artifacts; required by Part II.6 run_diagnostic.py)",
+      "data/eval/20261229/dec16-29/refresh-runs/20261229T070133610379Z/sources (Sleeper run sources; required by Part II.6 run_diagnostic.py)"
+    ],
+    "reason": "missing-replay-db-and-dependent-inputs",
+    "whatIsBlocked": [
+      "real version-2 diagnostic/fixture regeneration and hash re-pin",
+      "Part II.6 joint-weekly diagnostic rerun/re-pin",
+      "replacement of the archived v1 fixture at model/fixtures/prospective-2027/rotation/"
+    ],
+    "whatIsNotBlocked": [
+      "code fix and unit tests (67 rotation tests, 31 joint-weekly tests)",
+      "version-2 identity/OT inference end-to-end rehearsal on a compact synthetic replay DB",
+      "archived v1 fixture/evidence byte verification against preserved v1 code",
+      "version-2 fixture loading through challenger_rotation.load_rotation_fixture and challenger_joint_weekly.load_rotation_package (synthetic rehearsal fixture)"
+    ]
+  },
+  "changedFiles": "implementation/prospective-2027/part-1-fix-5/rotation-changed-files.json",
+  "component": "Part II.5 rotation OT-period inference / rotation fixture",
+  "generatedAtUtc": "2027-01-01T16:44:00Z",
+  "handoff": "implementation/prospective-2027/part-1-fix-5/rotation-handoff.md",
+  "ii6Dependency": {
+    "currentPinnedFixture": "prospective-2027-rotation-fixture-1",
+    "currentPinnedFixtureDataSha256": "bb45a57dac4b4d568c33d47cc1db62f3ce8644adbdabdbd808a2fbddfecb5b7b",
+    "currentPinnedManifestSha256": "7373bc82dfa86a20d25bbdc4bc7ea28ef883b87be41a8b36f1d191d3173f1d62",
+    "mustRerun": [
+      "archive v1 fixture/evidence if side-by-side retention is wanted (git c6a4104)",
+      "run fixed builder with --replace-fixture; re-pin manifest/expected/SHA256SUMS and fixture README",
+      "update tests/test_challenger_joint_weekly.py hard-coded ids (lines ~572, ~1232) and tests/test_challenger_rotation.py archived-v1 assertions",
+      "rerun implementation/prospective-2027/part-2-task-6/run_diagnostic.py (needs Task 2 artifacts + main DB + Sleeper run sources)",
+      "re-pin rotation hashes in part-2-task-6 handoff/runbook/report and SHA256SUMS; refresh diagnostic-summary/fixture/scenario outputs",
+      "re-run rotation + joint-weekly tests and model.fixture_integrity verify; refresh gate marker/report"
+    ],
+    "outputsUntouched": true,
+    "recheckNote": "implementation/prospective-2027/part-2-task-6/rotation-ot-fix-recheck.md",
+    "status": "blocked-missing-task2-maindb-sleeper-inputs"
+  },
+  "nextVersion": {
+    "defaultRunner": "implementation/prospective-2027/part-2-task-5/build_diagnostic.py (--replace-fixture required to replace v1; --db defaults to the replay coverage DB; --out defaults to diagnostic-2/; --fixture-root defaults to model/fixtures/prospective-2027/rotation)",
+    "diagnosticEdition": "part-2-task-5-team-rotation-diagnostic-2",
+    "evidenceDir": "implementation/prospective-2027/part-2-task-5/diagnostic-2",
+    "expectedChanges": [
+      "new fixtureId/fixtureVersion and diagnosticEdition; manifest adds otInference block; expected.json/manifest/SHA256SUMS re-pinned",
+      "OT-period inference: explicit verified period evidence -> both-team 50 player-minutes/period (3000 s) when both teams' quarter data are complete -> one complete team's 25 player-minutes/period (1500 s) -> team-minutes fallback -> 0",
+      "team/league OT histories record 1OT games as 1 (0/1/2/3 preserved; 3OT folds to 2 in estimate_ot_probabilities(max_periods=2)); drawn OT can include 1OT",
+      "summary records otInference version/policy, homeOtHistory/awayOtHistory per target game, fixture fixtureId/fixtureVersion, and derived serializedToleranceMinutes/roundingBoundMinutes",
+      "realized-lineup arm continues to use per-team actual participants/minutes; _realized_team_minutes now routes its team OT count through the shared helper (complete quarter evidence or team-minutes fallback)"
+    ],
+    "fixtureDir": "model/fixtures/prospective-2027/rotation",
+    "fixtureId": "prospective-2027-rotation-fixture-2",
+    "fixtureVersion": "rotation-fixture-2",
+    "otInferenceVersion": "ot-period-inference-1",
+    "rotationVersion": "shared-team-rotation-1",
+    "status": "ready-to-run-once-replay-db-restored"
+  },
+  "planItem": "plan/tasks.md Part I Fix 5 - Rotation OT counts",
+  "priorVersion": {
+    "archivedEvidencePins": {
+      "diagnostic-summary.json": "b29a504a985751ab78b52508e61a611448e099e1b1cd73bd145ee35a57db3bfa",
+      "handoff.md": "6868b6b30cc846192e2d8e948a82ba31551dcdbc8140a410866d22a39f97b9dc",
+      "hashes.json": "b24177d6ed8196bed21ec8f5c2b285ec8f31211411fee5e0b67fc577ace0dcfa",
+      "run-metadata.json": "b29a504a985751ab78b52508e61a611448e099e1b1cd73bd145ee35a57db3bfa"
+    },
+    "archivedEvidenceUntouched": true,
+    "codeSnapshotDir": "implementation/prospective-2027/part-1-fix-5/rotation-v1-code",
+    "codeSnapshotSha256": {
+      "implementation/prospective-2027/part-2-task-5/build_diagnostic.py": "5e6a7cd114a5a1a7c9b41def399b437faa3b8bbc5de0202a25dcedcd875ebdef",
+      "model/challenger_rotation.py": "6bc1e227b1e73228a8697c5373acdd2a9c45a45b69fe871ed16771a5b8ca1b5c",
+      "tests/test_challenger_rotation.py": "4bd9e76540542186ad8a69de2b84920e4631a43cef55b790817a787c3ddca278"
+    },
+    "diagnosticEdition": "part-2-task-5-team-rotation-diagnostic-1",
+    "evidenceDir": "implementation/prospective-2027/part-2-task-5",
+    "fixtureDataSha256": "bb45a57dac4b4d568c33d47cc1db62f3ce8644adbdabdbd808a2fbddfecb5b7b",
+    "fixtureDir": "model/fixtures/prospective-2027/rotation",
+    "fixtureFiles": {
+      "README.md": "f83ac8d6299b2f7c2d45a25517934e45cb418910bb8f9f02fc8c37e43213409b",
+      "draws.jsonl": "6faba58e68c095b5a233f48aae37d5d9c5be83f880099e99196a74e29dc5d213",
+      "expected.json": "2a37c6fe95947840e01466e12d511034c9473566ba38575cfaaf23ed4e83740f",
+      "manifest.json": "7373bc82dfa86a20d25bbdc4bc7ea28ef883b87be41a8b36f1d191d3173f1d62",
+      "team-games.json": "93ecc38aab3c73e817a085890fe3dfef75cd2ef5e78325b41c873608a899ddde"
+    },
+    "fixtureId": "prospective-2027-rotation-fixture-1",
+    "fixtureManifestSha256": "7373bc82dfa86a20d25bbdc4bc7ea28ef883b87be41a8b36f1d191d3173f1d62",
+    "fixtureVersion": "rotation-fixture-1",
+    "otDefect": "build_diagnostic.py::_game_ot_periods summed both teams' OT player-seconds and divided by 25 team-minutes/period instead of 50, so drawn OT periods were {0,2} instead of {0,1,2}; 1OT never drawn, 2OT draws carry +50 min.  The dead _team_ot_seconds helper had the correct per-team 25-minute rule; _team_ot_history/league OT prior were affected, the realized arm (team totals) was not.",
+    "reproduceV1": "git worktree add /tmp/fb-v1 c6a4104; place the replay DB at data/eval/20261229/dec16-29/working/coverage.sqlite3 in that worktree; run model/.venv/bin/python implementation/prospective-2027/part-2-task-5/build_diagnostic.py --check (against the archived v1 evidence) or rerun without --check to regenerate v1 bytes.  The preserved v1 code snapshot under rotation-v1-code/ matches the archived hashes.json pins."
+  },
+  "report": "implementation/part-1-fix-5-rotation-ot-20270101-162946.md",
+  "reproductionCommands": {
+    "fixtureIntegrity": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python -m model.fixture_integrity verify",
+    "ii6Rerun": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python implementation/prospective-2027/part-2-task-6/run_diagnostic.py",
+    "ii6Tests": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_challenger_joint_weekly",
+    "jointWeeklyTests": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_challenger_joint_weekly",
+    "realV2Check": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python implementation/prospective-2027/part-2-task-5/build_diagnostic.py --check",
+    "realV2ManifestsOnly": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python implementation/prospective-2027/part-2-task-5/build_diagnostic.py --manifests-only (after documentation edits; default --out is diagnostic-2/ and --fixture-root the active fixture)",
+    "realV2Regeneration": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python implementation/prospective-2027/part-2-task-5/build_diagnostic.py --replace-fixture",
+    "syntheticRehearsal": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python implementation/prospective-2027/part-1-fix-5/rotation-synthetic/run_synthetic_rehearsal.py",
+    "syntheticRehearsalExtractAndCheck": "mkdir -p implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal && tar -xzf implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal-outputs.tar.gz -C implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal && PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python implementation/prospective-2027/part-2-task-5/build_diagnostic.py --check --db implementation/prospective-2027/part-1-fix-5/rotation-synthetic/synthetic-coverage.sqlite3 --out implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal/evidence --fixture-root implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal/fixture",
+    "tests": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_challenger_rotation"
+  },
+  "reuseAllowed": false,
+  "reuseStatement": "Do not reuse the archived version-1 rotation fixture or its {0,2} OT draws as an origin-known OT model for any future diagnostic, protocol or release. Version 1 is superseded by version 2, which is code-ready but not yet regenerated on the real replay DB; until then the version-1 package must be used only as the archived comparison it is (Part II.6 outputs that already pin it remain valid for v1, but no new work may treat its OT distribution as correct).",
+  "schemaVersion": "part1-fix5-rotation-version-gate-1",
+  "status": "code-fixed-and-rehearsed; real-regeneration-blocked",
+  "syntheticRehearsal": {
+    "archiveBytes": 2012093,
+    "archiveMembers": 19,
+    "archivePath": "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal-outputs.tar.gz",
+    "archiveSha256": "b7a3eacb8b8c2635841406024140e11561388e47d5822e6897ea87377151c86f",
+    "buildSummaryPath": "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/build-summary.json",
+    "buildSummarySha256": "6b4e9bb8f05d73e2a2f5b29b7e0f0f117c9e53b489e31e670661a965b6dd5165",
+    "dbBytes": 1155072,
+    "dbPath": "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/synthetic-coverage.sqlite3",
+    "dbSha256": "8b60abdc20c9255cf64865885027f79f2af0ba0027ce7c2076fe1f4080391faa",
+    "evidenceArtifactDigest": "8fdc4e2a274a219871177f0beda4f5f81376ca62ecd1b4a23321e75fc677c753",
+    "fixtureDataSha256": "c26e94d30ab13d6598b6d539356585dca5dd64e2323041abc5da856a83c7badc",
+    "fixtureId": "prospective-2027-rotation-fixture-2",
+    "fixtureManifestSha256": "a711b68fe5568f845777dd948e46dd254916de7776810abdf31d2a257bf3655a",
+    "fixtureVersion": "rotation-fixture-2",
+    "notRealReplayData": true,
+    "note": "Synthetic rehearsal only (compact DB built from archived target rosters/outcomes plus synthetic prior/league games). These v2 hashes are NOT real re-pins and must not be used in Part II.6; the archive is retained as pipeline evidence and can be extracted and --check'ed without touching archived v1 paths.",
+    "reproducible": true,
+    "summaryPath": "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal-summary.json",
+    "summarySha256": "7d52bc5a8f314b4cc0e0e98cbafd5c2ed577dccca571e104d8ca73dc65689811",
+    "synthetic": true
+  }
+}

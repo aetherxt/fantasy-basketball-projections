@@ -1,0 +1,142 @@
+{
+  "archivedEvidencePreserved": {
+    "check": "git status shows no modification to archived evidence files; only new fix5-prior/ directories, fixtures expected/README, scripts and code listed above",
+    "onlineRoleUpdates": "implementation/evaluation-run-20261230/online-role-updates/{source-hashes.json,replay-verification.json,freeze.json,final-summary.md,scorecard/*,erratum-timing/*} unchanged; sha256sum -c erratum-timing/frozen-evidence-sha256.txt OK; predictor-at-d84d5e8.py sha256 80c2559f... unchanged",
+    "partII1": "implementation/prospective-2027/part-2-task-1/{hashes.json,diagnostic-summary.json,prior-artifact.json,priors/*,store/*,scorecard/*,scorecard-with-controls/*,audit-cases.json,cohort-*.json,minutes-calibration.json,tuning-shrinkage.json,prior-fit-summary.json,slice-manifest.json,leakage-audit.json} unchanged"
+  },
+  "baselineCommit": "c6a4104",
+  "changedFiles": {
+    "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch/commands.sh": {
+      "bytes": 2813,
+      "change": "use legacy-pinned d84d5e8 snapshot for pre-patch predictor",
+      "sha256": "e5f334e6430015901eb14054fce142ac95247a9ca04dec08dc4e95ab80e729cc"
+    },
+    "implementation/prospective-2027/part-2-task-1/build_fixtures.py": {
+      "bytes": 23621,
+      "change": "generate corrected profile fields + archivedV1 blocks + README note",
+      "sha256": "8345f98cc6465d8079b0c0c14d33e96c6aa74e93713646c89102239d4bacaae0"
+    },
+    "implementation/prospective-2027/part-2-task-1/run_diagnostic.py": {
+      "bytes": 95819,
+      "change": "--prior-update-rule (default legacy), --evidence-dir, v2 version strings, rule pass-through",
+      "sha256": "680a9000ab9b7adc137255f0ff410a35225b8f1e0348d7714f0a2b3524776f7d"
+    },
+    "implementation/scripts/eval_online_20261230_predict.py": {
+      "bytes": 23750,
+      "change": "--prior-update-rule default legacy, worker propagation, summary fields",
+      "sha256": "f2758af01be0f70daecfdd5dad4c282da7af7c9cc5fe4bb13c003c5bc821ebdf"
+    },
+    "implementation/scripts/eval_online_20261230_verify.py": {
+      "bytes": 18348,
+      "change": "--prior-update-rule default legacy, pass-through, report fields",
+      "sha256": "22d4fc56ed792fe15d8d46c7567aa0b144619706b7dc53baa3f646671d8e9130"
+    },
+    "model/challenger_prior.py": {
+      "bytes": 50290,
+      "change": "pass-through prior_update_rule; no separate 2x seeding; docstring update",
+      "sha256": "025d8c4c2982976ba11adcc64edd39d9966c60cd1ef692830d42ba15bd2754b8"
+    },
+    "model/fixtures/prospective-2027/prior/README.md": {
+      "bytes": 1889,
+      "change": "regenerated: documents v2 rule + archivedV1",
+      "sha256": "73fd91d4a150be6f7adef932a91f72734d05c9aa3fd761d4c88434d712a496d7"
+    },
+    "model/fixtures/prospective-2027/prior/expected.json": {
+      "bytes": 17184,
+      "change": "regenerated: corrected debut case + archivedV1 blocks; populated unchanged",
+      "sha256": "6e0be9c086d088254caeef81467d3d75482221e03bb09b5fdb060c6928a8e8a6"
+    },
+    "model/online_role_eval.py": {
+      "bytes": 49261,
+      "change": "core fix: empty-history prior-once default, version/rule constants, legacy switch, recent version label",
+      "sha256": "e3803e1ce28fecbd2908330833e4a651f07b081554ea6d2cf48f302869d0de03"
+    },
+    "tests/test_challenger_prior.py": {
+      "bytes": 64686,
+      "change": "debut prior-once/legacy 2x assertions, populated both-rules parity, fixture archivedV1 parity",
+      "sha256": "f290e9f90c0b8c403283a37c6b8e04bb5ace04e19d8b3d7cc406fb50a6b719d9"
+    },
+    "tests/test_online_role_eval.py": {
+      "bytes": 25547,
+      "change": "new zero-history once, legacy 2x + draw digest, populated golden parity, rule/recent tests",
+      "sha256": "5bd714f776e4eb3c68ea318857cc7428b74ec358dbfd96230f0971a00db5b624"
+    }
+  },
+  "excludedFromManifest": {
+    "implementation/part-1-fix-5-prior-empty-history-20270101-151653.md": "main report quotes this manifest's SHA-256; hashing it here would be circular",
+    "implementation/prospective-2027/part-1-fix-5/prior-changed-files.json": "self"
+  },
+  "fixturesBeforeAfter": {
+    "model/fixtures/prospective-2027/prior/README.md": {
+      "afterSha256": "73fd91d4a150be6f7adef932a91f72734d05c9aa3fd761d4c88434d712a496d7",
+      "beforeSha256": "5ecfe0e4fde54a4552cde54a62ef7cde7570e5a4f83e49342e3d795400ddee7f"
+    },
+    "model/fixtures/prospective-2027/prior/cases.json": {
+      "sha256": "b9c9c7e50385ebffa273f4030d4e5b8997779a5e3d689c299d1624dcfbe0ec00",
+      "unchanged": true
+    },
+    "model/fixtures/prospective-2027/prior/example-prior-artifact.json": {
+      "afterSha256": "e317be6bfdc9ab1a781a36c6d9b9b4fb5358f4ff8f6526324380433e66b33f25",
+      "beforeSha256": "e317be6bfdc9ab1a781a36c6d9b9b4fb5358f4ff8f6526324380433e66b33f25",
+      "unchanged": true
+    },
+    "model/fixtures/prospective-2027/prior/expected.json": {
+      "afterSha256": "6e0be9c086d088254caeef81467d3d75482221e03bb09b5fdb060c6928a8e8a6",
+      "beforeSha256": "4bf04b321a2f04bec45fe7f8778c7220b3cc5ed2c51eee05b2a7ba54260e3ef2"
+    },
+    "model/fixtures/prospective-2027/prior/prior-artifact.schema.json": {
+      "sha256": "c4510e59eeebae5d61eca724e30ba2c23ff41d6e5618f043c6e44d6e2e3038f8",
+      "unchanged": true
+    }
+  },
+  "generatedAtUtc": "2027-01-01T15:16:53Z",
+  "labels": {
+    "dataBlockedReruns": true,
+    "fix": "Fix 5b zero-history prior exposure once",
+    "noCommitMade": true,
+    "syntheticOnlyForFixtureChanges": true
+  },
+  "newFiles": {
+    "implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch/predictor-at-d84d5e8-legacy-prior.py": {
+      "bytes": 22794,
+      "purpose": "frozen d84d5e8 predictor + explicit legacy prior-rule pins",
+      "sha256": "24ee7ba885745d9aa8b7a1e6ebd402aa1eecdf235e164cba7d519d05536ab78c"
+    },
+    "implementation/evaluation-run-20261230/online-role-updates/fix5-prior/README.md": {
+      "bytes": 5910,
+      "purpose": "archived Task 2 v1 vs corrected v2 note, legacy pin, data-blocked status",
+      "sha256": "eb74e2ac6b5ed0e51950f00c108ebd82a0c59b099daa2911fd0f3e48c6f1ea6b"
+    },
+    "implementation/evaluation-run-20261230/online-role-updates/fix5-prior/correction-record.json": {
+      "bytes": 13989,
+      "purpose": "versioned machine-readable correction/provenance record",
+      "sha256": "915d97809f93250f1dbdd141ad6a9ff89194edc4dfb08968cbc016208dbd2e00"
+    },
+    "implementation/prospective-2027/part-1-fix-5/prior-baseline-vs-fixed.json": {
+      "bytes": 48771,
+      "purpose": "data-free parity/impact evidence output",
+      "sha256": "6e42f10c4029ff95b3c50570d2e1aea7d8488f4296596a709f9120613276ec49"
+    },
+    "implementation/prospective-2027/part-1-fix-5/prior-baseline-vs-fixed.py": {
+      "bytes": 28743,
+      "purpose": "data-free parity/impact evidence generator (baseline from git c6a4104)",
+      "sha256": "3342f0b838971650712c95f2f130cadf8a2c012270dee621b97d66f0a6dd88ec"
+    },
+    "implementation/prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md": {
+      "bytes": 11457,
+      "purpose": "Fix 5b handoff",
+      "sha256": "0698bc64cd550ffb8ff598d545155d1415e9cd09f914cbd2ce30c3fbc3b2d5ab"
+    },
+    "implementation/prospective-2027/part-2-task-1/fix5-prior/README.md": {
+      "bytes": 7444,
+      "purpose": "Part II.1 analytic impact, rerun instructions, data-blocked status",
+      "sha256": "e732563f96a76a155081495e38df96e887805d2c8d4dcd2cf02ed80792c01f96"
+    },
+    "implementation/prospective-2027/part-2-task-1/fix5-prior/correction-record.json": {
+      "bytes": 24117,
+      "purpose": "versioned machine-readable Part II.1 correction/provenance record",
+      "sha256": "c55018bd871f8d62cf6a6d237afe602e2de3bfa75a5505cdc96d07401e735991"
+    }
+  },
+  "schemaVersion": "part-1-fix-5-prior-changed-files-1"
+}

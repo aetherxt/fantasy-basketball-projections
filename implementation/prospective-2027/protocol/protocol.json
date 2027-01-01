@@ -9,7 +9,7 @@
           "verified_production_reference",
           "historically_reconstructable_reference"
         ],
-        "fitArtifactNote": "prior-pool fit cutoff strictly before the first origin; uncalibrated pinned artifact",
+        "fitArtifactNote": "pinned Task 2 recent-workload artifacts fit cutoff 2026-12-09T12:00:00Z (strictly before the first v2 origin, equals the arm floor 2026-12-09T12:00:00Z); no prospective refit; uncalibrated pinned artifact",
         "label": "Pinned Task 2 recent-workload reference parameters, prior, simulator and fallback",
         "modelVersion": "recent-workload-ref-1",
         "requiresCalibrationProvenance": true,
@@ -22,7 +22,7 @@
           "verified_production_reference",
           "historically_reconstructable_reference"
         ],
-        "fitArtifactNote": "effective fit cutoff must be strictly before the first origin; calibration provenance classification must be production-equivalent",
+        "fitArtifactNote": "rolling per-origin fitCutoffPolicy (v2): effective fitCutoffUtc = max(released calibration artifact cutoff 2026-12-15T00:00:00Z, prefix-fitted component cutoffs at the origin's known-date bound) must be strictly before each origin's scheduledOriginUtc, not before the arm floor 2026-12-15T00:00:00Z and not after actualIssueUtc/commit; calibration provenance classification must be production-equivalent",
         "label": "Released baseline quarter-role-closing-6 through the ordinary settings and calibration path",
         "modelVersion": "quarter-role-closing-6",
         "requiresCalibrationProvenance": true,
@@ -57,34 +57,407 @@
       "model/scoring_line.py": "7e4c6c13be475db5ace041489759d851302580f8f335e2e4af19e610b6e642de"
     },
     "fixtureHashes": {
-      "model/fixtures/prospective-2027/grading/capture-manifest.json": "9140302879f23fe9b19d926a5f46343f1b6c3453f7d9bee07bf31441376c44d3",
-      "model/fixtures/prospective-2027/grading/cohorts.json": "1b70344543268cb013c7f3db59039ade2916097598e2f06beaa4849b2d5566a1",
-      "model/fixtures/prospective-2027/grading/episodes.json": "b573478aa29d066b175dced05c8178c6208577a5a6de2c2a402f3440f7ec8575",
-      "model/fixtures/prospective-2027/grading/expected.json": "3e50aa312038779de400896879993c969e81d89c6e79d58910b7cccf41614a0b",
-      "model/fixtures/prospective-2027/grading/final-labels/final-labels.jsonl": "53ed4430eb68d7fba3c22dd4b32dae6d49100ac1c884f4a68627ea5667a22b0a",
-      "model/fixtures/prospective-2027/grading/final-labels/final-manifest.json": "efb377e54a00695393b1ea8f37f4476b1f53a6b1dab965a094da25b65ffcf2b0",
-      "model/fixtures/prospective-2027/grading/store/forecast-records.jsonl": "d0d659b8565cc4ffa23eec037183a10f378bca1f0ca4d42278efeb8d0ae941e3",
-      "model/fixtures/prospective-2027/grading/store/manifest.json": "8f3ea9be09d0e6335a1b25d40f70b1fbff44f38cd62149e2f8b4130db8367fbe",
-      "model/fixtures/prospective-2027/grading/universe.jsonl": "dd2bee829ceed7c403528eeca337b4e3975a8e8ff93188ad870cf69dfba9b826"
+      "model/fixtures/prospective-2027/successor/README.md": "e5b88700161354481e5b093a9f338a1e902629b99d049dd0b124b3bd83b3b245",
+      "model/fixtures/prospective-2027/successor/SHA256SUMS": "a71c0e49a479f4c501c9e0201068529fe65ac5ad6572760a81acef42bdcb3ae4",
+      "model/fixtures/prospective-2027/successor/build_fixture.py": "f4aa242a5eff41f743ee2b3334620a968d3e1c6ef0249689816a3b4fb085ceef",
+      "model/fixtures/prospective-2027/successor/capture-manifest.json": "0302d0b3a428540022d09b3f1102b41d76578a45927030c5ce92059a14094bc5",
+      "model/fixtures/prospective-2027/successor/cohorts.json": "04aaa95eb9e89a72a180ee1eb54baed585ab919957879e9d478ed0e2c56224aa",
+      "model/fixtures/prospective-2027/successor/expected.json": "9faac4f116e5eb435d884f0a1b2dbe6f07557e495ec9497496d6ffcaefc7a088",
+      "model/fixtures/prospective-2027/successor/final-labels/final-labels.jsonl": "9b6fbda9bc92f01fe43c33481d59ed6f1d3921c95cc543aae9b9fc14ae4d78ab",
+      "model/fixtures/prospective-2027/successor/final-labels/final-manifest.json": "9a9e8c4dcc600c82db488c35286b6540a84b2b9c4461cf393b08afeb4f053bd3",
+      "model/fixtures/prospective-2027/successor/store/forecast-records.jsonl": "2961498430acfde49f48b70df0e03cb33feb0d4787577b6ca0cee3b1209d5aff",
+      "model/fixtures/prospective-2027/successor/store/manifest.json": "50cf2e02877171a40461e84818608a4496754bd031f6b24b334e20f94c555220",
+      "model/fixtures/prospective-2027/successor/universe.jsonl": "5024301320bec8ca21200f58e3024350c306b28f2fe70bacc7123743409e4336"
     },
     "protocol": {
       "id": "prospective-workload-2027",
-      "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+      "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary, successor v2)",
       "part": "I.4",
-      "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+      "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
       "sourceFile": "implementation/prospective-2027/protocol/protocol.json",
-      "version": 1
+      "version": 2
     },
     "sourceHashes": {
-      "model/pretip_grade.py": "554959f0f0687f5fe9e1bbbceedc4b2d255d147dda9271096c2f7d5c80f4054e",
-      "model/prospective_protocol.py": "74b101ef6141f4c438b8e8a6375558f58480bf06e76a2b2dc3e380797a1058b3",
-      "tests/test_pretip_grade.py": "413ac4d145770ff87cd8e22bc29571ff5959f2c9a0bced8d2b2c0dc3ef2efa80"
+      "model/pretip_capture.py": "38c07e87e913ab84441836598395905f64a8c3d5b1f4a669f9a222580f853166",
+      "model/pretip_grade.py": "7ce814fc0e84c1f5b58077cebde0c6d1dcd8918d6a623dae8b83f1773d9beaa6",
+      "model/pretip_serving.py": "db43c179b319df11ad0716ab34f66e435207e7c71b58aef177ef774ca7e10f23",
+      "model/prospective_protocol.py": "0ff54ad43fd87524b6b87ead95c5041993a72358001850da1556a5f0c1004c75",
+      "tests/test_pretip_capture.py": "80a45dea8ea61f19a6dbd1e5a9f1f7545ba455726d5266833c42428f649b6623",
+      "tests/test_pretip_grade.py": "8de84cc7a75597829525bf88d55a8ed08cc3944b15be02a2abe851a40cbeec53",
+      "tests/test_prospective_protocol_successor.py": "e9945cb47f8843b5e4325da5e45b532f280dfee5e7dc2b0918b1104aa7a7e9a6"
+    }
+  },
+  "baselineComponentFallbacks": {
+    "arm": "released_baseline",
+    "components": {
+      "closing": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "closing-game tendency component of the released quarter-role-closing baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.closing",
+          "provenance.configuration.applied.closingStatus",
+          "closingStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_closing_windows",
+          "unavailable_no_valid_closing_evidence"
+        ]
+      },
+      "injury": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "origin-known injury/availability adjustment component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.injury"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable"
+        ]
+      },
+      "matchup": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "matchup/opponent adjustment component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.matchup",
+          "provenance.configuration.applied.matchupStatus",
+          "matchupStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_matchup_history",
+          "unavailable_no_valid_matchup"
+        ]
+      },
+      "role": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "role/quarter distribution component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.role",
+          "provenance.configuration.applied.roleStatus",
+          "roleStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_valid_minutes"
+        ]
+      }
+    },
+    "declaredAt": "successor-v2-freeze",
+    "knownFirstPairEvidence": {
+      "abstainedPlayerIds": [
+        "1627732"
+      ],
+      "abstainedReason": "abstained_no_personal_history",
+      "baselineAbstainedCount": 1,
+      "baselineFallbackCount": 47,
+      "candidateIssuedCount": 48,
+      "caseCount": 48,
+      "componentApplied": {
+        "closing": 42,
+        "matchup": 48,
+        "role": 47
+      },
+      "componentUnavailable": {
+        "closing": 6,
+        "matchup": 0,
+        "role": 1
+      },
+      "componentUnavailablePlayers": {
+        "closing": [
+          "1627732",
+          "1629610",
+          "1641815",
+          "1642284",
+          "1642951",
+          "203967"
+        ],
+        "matchup": [],
+        "role": [
+          "1627732"
+        ]
+      },
+      "evidence": "implementation/prospective-2027/part-1-task-4/first-pair-summary.json; implementation/prospective-2027/coordinator/review-i3-i4.md D3",
+      "fallbackReasons": {
+        "DISCIPLINE_PARTIALLY_VERIFIED": 47
+      },
+      "gameId": "0022600482",
+      "gradeKey": "grade-d0dd6f6d3bf03bd3",
+      "label": "historical_v1_first_pair_evidence_not_v2_live_counts",
+      "note": "Historical v1 first-pair record; not v2 live counts and not a v2 study denominator.",
+      "originSlot": "H24@2026-12-30T23:00:00Z"
+    },
+    "policy": {
+      "abstentionSeparate": true,
+      "disclosure": "Baseline component application is disclosed per component (closing, role, matchup, injury) from record provenance.fitComponents and fallback.reason. Component unavailability is not a release exclusion; it is disclosed with counts and reasons.",
+      "fallbackAllowed": true,
+      "fallbackIsDeclaredForecast": true,
+      "fallbackReleaseEligible": true,
+      "fallbackRowCovered": true,
+      "rule": "A baseline fallback row is a declared forecast (status=fallback with fallback.reason/source recorded); it remains covered and release-eligible when provenance is serving/non-diagnostic, calibration is production-equivalent (or a declared uncalibrated candidate artifact for the candidate arm) and timing/fit rules pass. It is reported in coverage.fallback/fallbackReasons and in scorecard.baselineComponentFallbacks; it is never silently treated as issued or dropped. An abstention/error row is not a forecast and is not covered; it is reported separately (abstained/error) and never zero-filled."
+    },
+    "reporting": {
+      "basis": "selected baseline records on the full eligible cohort; counts are extracted from each graded store's records (provenance.fitComponents and fallback/status fields) and never inferred from the historical evidence below",
+      "fallbackCountsFromCoverage": "fallbackCount/fallbackReasons must agree with coverage.fullEligible.perArm.<baseline>.categories.fallback and fallbackReasons",
+      "scorecardPath": "baselineComponentFallbacks"
+    },
+    "schemaVersion": "prospective-baseline-component-fallbacks-1",
+    "scratchEvidence": {
+      "abstainedPlayerIds": [
+        "1643519"
+      ],
+      "baselineAbstainedCount": 1,
+      "baselineFallbackCount": 43,
+      "caseCount": 44,
+      "componentApplied": {
+        "closing": 35,
+        "matchup": null,
+        "role": null
+      },
+      "componentUnavailable": {
+        "closing": 9,
+        "matchup": null,
+        "role": null
+      },
+      "evidence": "implementation/prospective-2027/coordinator/review-i3-i4.md section 7.3 (scratch /tmp capture; outside the live root, not release-eligible evidence)",
+      "fallbackReasons": {
+        "DISCIPLINE_PARTIALLY_VERIFIED": 42,
+        "GAME_TOTALS_FALLBACK": 1
+      },
+      "gameId": "0022600486",
+      "gameTotalsFallbackPlayerIds": [
+        "1641736"
+      ],
+      "label": "historical_scratch_capture_evidence_not_protocol_eligible",
+      "note": "Recorded to show component fallback rates vary by origin (closing applied 35/44, unavailable 9/44; one GAME_TOTALS_FALLBACK vs zero in the first pair); not v2 evidence.",
+      "originSlot": "H24@2026-12-31T22:00:00Z"
+    },
+    "successorLiveCounts": {
+      "expectedReporting": "scorecard.baselineComponentFallbacks",
+      "note": "v2 live capture/preflight/grade are data-blocked in this checkout: no data/ directory, no DB snapshot and no v2 capture store exist. No live v2 fallback counts are claimed here; the grader reports the actual counts for each graded v2 store in scorecard.baselineComponentFallbacks from provenance.fitComponents and fallback fields.",
+      "status": "pending_data_restore"
+    }
+  },
+  "coverageAccountancy": {
+    "basis": "capture_conditional",
+    "declaredMissedSlots": [],
+    "evidenceSources": {
+      "captureManifestExpectedSlots": "optional capture-manifest expectedSlots/scheduleSlots entries listing eligible slots expected in the study window; any entry without capture/universe evidence is reported as missed",
+      "capturedSlots": "originSlot values with universe rows or forecast records/cases; reported with per-slot eligible case counts and manifest status",
+      "declaredMissedSlots": "protocol-declared missed slots inside the v2 study window (empty at freeze; later missed slots are derived by the grader from label/expected-slot evidence)",
+      "declaredPredecessorGap": "protocol-declared H24 slots before firstEligibleSlotUtc; reported for accountancy only and never treated as v2 missed slots or v2 denominators",
+      "labelDerivedSlots": "final-label package entries for regular-season 2027 games in the study window: slot origin = verifiedTipoffUtc - 24 h (H24 rule); revised-schedule labels are excluded; labels cover captured cases plus case-player follow-ups only, so label-derived missed slots and case counts are lower bounds on the true schedule enumeration"
+    },
+    "missedSlotDefinition": "an eligible H24 slot in the declared v2 study window with no capture or universe evidence (no universe rows, records or cases for that originSlot); derived from final-label evidence (label tipoff - 24 h origin in the study window) and/or listed in declaredMissedSlots or capture-manifest expectedSlots; a manifest slot entry with no universe rows is reported as capturedSlotsWithoutUniverseEvidence and is not treated as captured evidence",
+    "predecessorGap": {
+      "note": "V1-era H24 slots before 2027-01-01T18:00:00Z, declared at the successor freeze. 2026-12-30T23:00:00Z (game 0022600482, 48 cases) is the captured v1 first pair retained immutably in the v1 store; the other nine slots are uncaptured and cannot be retro-published. 306 of 354 v1-eligible cases through 2026-12-31T02:00:00Z were uncaptured; counts for 2026-12-31T22:00Z and the four 2027-01-01 early slots were not all pinned in the review and are recorded as published.",
+      "scope": "predecessor_gap_before_v2_study_start",
+      "slots": [
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": 134,
+          "gameIds": [
+            "0022600478",
+            "0022600479",
+            "0022600480"
+          ],
+          "originSlot": "H24@2026-12-30T20:00:00Z",
+          "reason": "held_for_protocol_freeze_uncaptured",
+          "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+          "slotName": "H24",
+          "targetDate": "2026-12-31"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": 45,
+          "gameIds": [
+            "0022600481"
+          ],
+          "originSlot": "H24@2026-12-30T21:00:00Z",
+          "reason": "held_for_protocol_freeze_uncaptured",
+          "scheduledOriginUtc": "2026-12-30T21:00:00Z",
+          "slotName": "H24",
+          "targetDate": "2026-12-31"
+        },
+        {
+          "captureVersion": "v1",
+          "captured": true,
+          "eligibleCases": 48,
+          "gameIds": [
+            "0022600482"
+          ],
+          "originSlot": "H24@2026-12-30T23:00:00Z",
+          "reason": "captured_v1_first_pair_retained_immutable",
+          "scheduledOriginUtc": "2026-12-30T23:00:00Z",
+          "slotName": "H24",
+          "targetDate": "2026-12-31"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": 84,
+          "gameIds": [
+            "0022600483",
+            "0022600484"
+          ],
+          "originSlot": "H24@2026-12-31T01:00:00Z",
+          "reason": "publication_window_closed_uncaptured",
+          "scheduledOriginUtc": "2026-12-31T01:00:00Z",
+          "slotName": "H24",
+          "targetDate": "2026-12-31"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": 43,
+          "gameIds": [
+            "0022600485"
+          ],
+          "originSlot": "H24@2026-12-31T02:00:00Z",
+          "reason": "publication_window_closed_uncaptured",
+          "scheduledOriginUtc": "2026-12-31T02:00:00Z",
+          "slotName": "H24",
+          "targetDate": "2026-12-31"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": 44,
+          "gameIds": [
+            "0022600486"
+          ],
+          "originSlot": "H24@2026-12-31T22:00:00Z",
+          "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+          "scheduledOriginUtc": "2026-12-31T22:00:00Z",
+          "slotName": "H24",
+          "targetDate": "2027-01-01"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": null,
+          "gameIds": [
+            "0022600487",
+            "0022600488"
+          ],
+          "originSlot": "H24@2027-01-01T00:30:00Z",
+          "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+          "scheduledOriginUtc": "2027-01-01T00:30:00Z",
+          "slotName": "H24",
+          "targetDate": "2027-01-01"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": null,
+          "gameIds": [
+            "0022600489"
+          ],
+          "originSlot": "H24@2027-01-01T01:00:00Z",
+          "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+          "scheduledOriginUtc": "2027-01-01T01:00:00Z",
+          "slotName": "H24",
+          "targetDate": "2027-01-01"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": null,
+          "gameIds": [
+            "0022600490"
+          ],
+          "originSlot": "H24@2027-01-01T01:30:00Z",
+          "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+          "scheduledOriginUtc": "2027-01-01T01:30:00Z",
+          "slotName": "H24",
+          "targetDate": "2027-01-01"
+        },
+        {
+          "captureVersion": null,
+          "captured": false,
+          "eligibleCases": null,
+          "gameIds": [
+            "0022600491"
+          ],
+          "originSlot": "H24@2027-01-01T02:30:00Z",
+          "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+          "scheduledOriginUtc": "2027-01-01T02:30:00Z",
+          "slotName": "H24",
+          "targetDate": "2027-01-01"
+        }
+      ],
+      "summary": {
+        "capturedFirstPairCases": 48,
+        "capturedFirstPairOriginSlot": "H24@2026-12-30T23:00:00Z",
+        "capturedSlots": 1,
+        "note": "Counts through 2026-12-31T02:00:00Z (354 eligible cases, 306 uncaptured) and the per-slot counts/games are from the pinned schedule evidence in review-i3-i4.md section 7.2; 2026-12-31T22:00Z (game 0022600486, 44 cases) is from the scratch-capture evidence in section 7.3. Counts for the four 2027-01-01 early slots were not pinned in that review and are recorded as null rather than guessed. None of these slots enter v2 capture-conditional denominators; the captured 23:00Z v1 first pair stays in the immutable v1 store.",
+        "preStudyStartSlot": {
+          "gameIds": [
+            "0022600477"
+          ],
+          "originSlot": "H24@2026-12-30T18:00:00Z",
+          "reason": "before_v1_first_eligible_slot_not_eligible",
+          "scheduledOriginUtc": "2026-12-30T18:00:00Z"
+        },
+        "slotsListed": 10,
+        "uncapturedSlots": 9,
+        "v1ContinuationUncapturedCasesKnown": 44,
+        "v1ContinuationUncapturedSlotsWithCountKnown": [
+          "2026-12-31T22:00:00Z"
+        ],
+        "v1ContinuationUncapturedSlotsWithCountNotPinned": [
+          "2027-01-01T00:30:00Z",
+          "2027-01-01T01:00:00Z",
+          "2027-01-01T01:30:00Z",
+          "2027-01-01T02:30:00Z"
+        ],
+        "v1EligibleCasesThrough2026-12-31T02:00:00Z": 354,
+        "v1StudyWindowFirstSlotUtc": "2026-12-30T20:00:00Z",
+        "v1UncapturedCasesThrough2026-12-31T02:00:00Z": 306,
+        "v2StudyWindowFirstSlotUtc": "2027-01-01T18:00:00Z"
+      }
+    },
+    "reconciliation": {
+      "captureConditionalDenominatorsOnly": true,
+      "formula": "expected eligible slots/cases (captured + missed) are reported side by side; capture-conditional coverage rates, matched pairs and gates use captured universe cases only",
+      "missedSlotsEnterCoverageDenominators": false,
+      "missedSlotsEnterGates": false,
+      "missedSlotsEnterMatchedPairs": false,
+      "missingUniverseEvidence": "a capture-manifest slot with no universe rows is reported under missedSlots.capturedSlotsWithoutUniverseEvidence and is not silently counted as captured coverage",
+      "noSilentDrop": "every manifest slot, universe slot, label-derived slot and declared gap is reported explicitly with a reason",
+      "retroactivePublicationAllowed": false
+    },
+    "reporting": {
+      "manifestCountsPath": "counts.coverageAccountancy",
+      "requiredSections": [
+        "capturedSlots",
+        "missedSlots",
+        "predecessorGap",
+        "reconciliation"
+      ],
+      "scorecardPath": "coverage.accountancy"
+    },
+    "schemaVersion": "prospective-coverage-accountancy-1",
+    "statement": "Capture-conditional coverage: coverage rates, matched pairs, standouts and release gates are computed only over the captured origin-known universe (cases with universe/record evidence in the v2 store). Eligible H24 slots in the declared study window with no capture or universe evidence are recorded separately as missed slots, never retro-published, and never added to capture-conditional coverage denominators, matched pairs or gates. Every manifest slot, universe slot, label-derived slot and declared gap is reported explicitly with a reason.",
+    "studyWindow": {
+      "eligibleSlotRule": "regular-season 2027 H24 slots (slotName H24; |scheduledOriginUtc - (origin-known tipoff - 24 h)| <= 30 min) with scheduledOriginUtc >= firstEligibleSlotUtc and targetDate <= stopDate",
+      "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+      "firstSlotRule": "First H24 origin at/after the successor freeze that can be captured cleanly: H24@2027-01-01T18:00:00Z (game 0022600492, origin-known tipoff 2027-01-02T18:00:00Z, target date 2027-01-02), derived from the pinned schedule revision sched-2026-310cc487147829e0 (review-i3-i4.md section 7.2). Earlier slots are predecessor-gap evidence, not v2 eligible denominators: 2026-12-30T20:00Z/21:00Z were held for the v1 freeze, 2026-12-30T23:00Z is the captured v1 first pair, 2026-12-31T01:00Z/02:00Z were missed under v1, and 2026-12-31T22:00Z plus 2027-01-01T00:30Z, 01:00Z, 01:30Z and 02:30Z fell before the successor freeze.",
+      "inclusive": true,
+      "stopDate": "2027-04-11"
     }
   },
   "eligibility": {
     "accuracyBasis": "verified_played outcomes only; verified DNP is excluded from conditional-on-playing accuracy and never zero-filled; pending/missing/unverified outcomes are reported in coverage and excluded from accuracy",
     "caseWeight": "1.0 per distinct verified played outcome (H24 selects one origin per playerGameKey; repeated origins are never treated as independent outcomes)",
-    "firstEligibleSlotUtc": "2026-12-30T20:00:00Z",
+    "coverageBasis": "capture_conditional",
+    "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
     "focalMinima": {
       "debut": {
         "claimLevel": "descriptive",
@@ -114,18 +487,20 @@
         "isoWeeks": 4
       }
     },
-    "fullEligibleCohort": "one row per distinct canonical playerGameKey H24 outcome in the origin-known universe (regular season, first eligible slot .. stopDate), independent of whether an arm forecasts",
+    "fullEligibleCohort": "one row per distinct canonical playerGameKey H24 outcome in the captured origin-known universe (regular season, first eligible slot .. stopDate), independent of whether an arm forecasts. Capture-conditional: eligible H24 slots with no capture/universe evidence (missed slots) are reported separately under coverage.accountancy and are not part of this denominator",
     "headlineMinimum": {
       "distinctVerifiedPlayedOutcomes": 500,
       "isoWeeks": 8
     },
+    "missedSlotsPolicy": "eligible H24 slots in the declared study window with no capture/universe evidence are reported separately under coverage.accountancy as missed slots; they never enter capture-conditional coverage denominators, matched pairs or gates and are never retro-published",
     "pairMinimum": "a matched pair requires a verified_played outcome and structurally eligible H24 results for both primary arms; official zeros are policy results and are reported separately (matched performance includes issued and fallback usable forecasts; official-zero and diagnostic pairs are excluded from primary matched performance and reported separately)",
-    "primaryEligibleCohort": "full eligible cohort minus cases excluded for revised game identity or unverified tipoff",
+    "primaryEligibleCohort": "capture-conditional full eligible cohort minus cases excluded for revised game identity or unverified tipoff; missed slots are reported separately and never enter this denominator",
     "regularSeasonOnly": true,
     "season": "2027",
     "seasonType": "regular",
     "smallCohortsDescriptive": true,
     "stopDate": "2027-04-11",
+    "studyStartRule": "First H24 origin at/after the successor freeze that can be captured cleanly: H24@2027-01-01T18:00:00Z (game 0022600492, origin-known tipoff 2027-01-02T18:00:00Z, target date 2027-01-02), derived from the pinned schedule revision sched-2026-310cc487147829e0 (review-i3-i4.md section 7.2). Earlier slots are predecessor-gap evidence, not v2 eligible denominators: 2026-12-30T20:00Z/21:00Z were held for the v1 freeze, 2026-12-30T23:00Z is the captured v1 first pair, 2026-12-31T01:00Z/02:00Z were missed under v1, and 2026-12-31T22:00Z plus 2027-01-01T00:30Z, 01:00Z, 01:30Z and 02:30Z fell before the successor freeze.",
     "subgroupMinimum": {
       "distinctVerifiedPlayedOutcomes": 50,
       "isoWeeks": 4,
@@ -175,37 +550,51 @@
     "schemaVersion": "role-episode-grade-1",
     "threats": "sample minima are likely binding; endpoint cannot by itself qualify or disqualify a candidate"
   },
-  "firstEligibleSlotUtc": "2026-12-30T20:00:00Z",
+  "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+  "fitCutoffPolicy": {
+    "floorUtc": "2026-12-09T12:00:00Z",
+    "justification": "A fixed cutoff is rejected for the successor: continuing capture needs each origin's fit to use the latest origin-known data before that origin, and baseline prefix-fitted components legitimately advance with the known-date bound. The rolling rule forbids look-ahead per record (cutoff strictly before its own origin and not after issue/commit) and pins a declared floor so stale fits older than the released calibration artifact / pinned Task 2 artifact are denied.",
+    "mode": "rolling",
+    "perArmFloorUtc": {
+      "recent_workload": "2026-12-09T12:00:00Z",
+      "released_baseline": "2026-12-15T00:00:00Z"
+    },
+    "requireNotAfterCommit": true,
+    "requireNotAfterIssue": true,
+    "requireStrictlyBeforeOrigin": true,
+    "rule": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+    "v1Compatibility": "v1's prose 'strictly before the first origin' is unchanged for protocol.version=1 records; v2 replaces it with this structured rolling policy. The v1 first pair remains graded only under the archived v1 protocol."
+  },
   "freeze": {
     "captureStoreAtFreeze": {
       "earliestH24IssueUtc": null,
       "h24RecordCount": 0,
       "present": false,
-      "storeDir": "data/eval/prospective-2027/capture/store"
+      "storeDir": "data/eval/prospective-2027/capture-v2/store"
     },
     "dryRun": {
       "captureStoreAtFreeze": {
         "earliestH24IssueUtc": null,
         "h24RecordCount": 0,
         "present": false,
-        "storeDir": "data/eval/prospective-2027/capture/store"
+        "storeDir": "data/eval/prospective-2027/capture-v2/store"
       },
-      "command": "model.pretip_grade grade --fixture model/fixtures/prospective-2027/grading --protocol implementation/prospective-2027/protocol/protocol.draft.json --allow-draft --out-root <dry-run-grading-root>",
-      "fixtureDirectory": "model/fixtures/prospective-2027/grading",
-      "fixtureLabelsSha256": "53ed4430eb68d7fba3c22dd4b32dae6d49100ac1c884f4a68627ea5667a22b0a",
-      "fixtureManifestSha256": "43f9d077b4272839a09f001b3cdc135ee7029ea9716f4ea676cc9bbc381a9c1b",
-      "fixtureStoreSha256": "d0d659b8565cc4ffa23eec037183a10f378bca1f0ca4d42278efeb8d0ae941e3",
-      "gradeKey": "grade-a3c8aefbf67eb588",
-      "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
-      "runAtUtc": "2026-12-30T22:06:19Z",
-      "scorecardSha256": "64f222cc1b7c61524741f9a0bcc70141ea7f8ae6b0af37227ae9f3b1728b473b",
-      "testResult": "model.test_pretip_grade: Ran 26 tests in 0.314s - OK",
-      "testsCommand": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_pretip_grade"
+      "command": "model.pretip_grade grade --fixture model/fixtures/prospective-2027/successor --protocol implementation/prospective-2027/protocol/protocol.v2-draft.json --out-root implementation/prospective-2027/part-1-fix-4/dry-run-v2",
+      "fixtureDirectory": "/home/aether/Documents/fantasy-basketball-projections/model/fixtures/prospective-2027/successor",
+      "fixtureLabelsSha256": "9b6fbda9bc92f01fe43c33481d59ed6f1d3921c95cc543aae9b9fc14ae4d78ab",
+      "fixtureManifestSha256": "50cf2e02877171a40461e84818608a4496754bd031f6b24b334e20f94c555220",
+      "fixtureStoreSha256": "2961498430acfde49f48b70df0e03cb33feb0d4787577b6ca0cee3b1209d5aff",
+      "gradeKey": "grade-2a5dea335f3ffd8d",
+      "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+      "runAtUtc": "2027-01-01T16:12:58Z",
+      "scorecardSha256": "558ba983130308efde945cd4a7e22c7f9a3915e021fe05a6fec9e804407f9f5b",
+      "testResult": "model.test_pretip_capture: Ran 25 tests in 0.671s - OK (skipped=1); model.test_pretip_grade: Ran 33 tests in 0.949s - OK; model.test_prospective_contract+model.test_prospective_eval: Ran 36 tests in 0.268s - OK (skipped=2); model.test_prospective_capture: Ran 22 tests in 0.011s - OK; model.test_prospective_protocol_successor: Ran 22 tests in 2.284s - OK",
+      "testsCommand": "PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 model/.venv/bin/python -m unittest model.test_pretip_capture model.test_pretip_grade model.test_prospective_contract model.test_prospective_eval model.test_prospective_capture model.test_prospective_protocol_successor"
     },
-    "dryRunUtc": "2026-12-30T22:06:19Z",
+    "dryRunUtc": "2027-01-01T16:12:58Z",
     "firstEligiblePublicationUtc": null,
-    "firstEligibleSlotUtc": "2026-12-30T20:00:00Z",
-    "frozenAtUtc": "2026-12-30T22:06:57Z"
+    "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+    "frozenAtUtc": "2027-01-01T16:19:58Z"
   },
   "gates": {
     "activationAllowed": false,
@@ -244,6 +633,7 @@
         "rule": "baseline comparator production-equivalent and valid; both arms serving, non-diagnostic, matching scoring revision and draw representation; no diagnostic arm may qualify an arm for release"
       }
     ],
+    "coverageAccountancyRule": "Missed H24 slots/cases are reported separately in coverage.accountancy and never enter capture-conditional coverage denominators, matched pairs or release gates. The grader records a coverageAccountancy check as pass when the declared accountancy is computed and reported; it is reporting accountability, not a release gate.",
     "descriptiveOnly": [
       "all strata below their predeclared minima",
       "episode endpoint metrics (secondary/descriptive)",
@@ -404,12 +794,12 @@
     ]
   },
   "protocol": {
-    "frozenAtUtc": "2026-12-30T22:06:57Z",
+    "frozenAtUtc": "2027-01-01T16:19:58Z",
     "id": "prospective-workload-2027",
-    "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+    "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary, successor v2)",
     "part": "I.4",
     "status": "frozen",
-    "version": 1
+    "version": 2
   },
   "representation": {
     "alignedAcrossArms": true,
@@ -423,7 +813,7 @@
     "pairedSeeds": true,
     "version": "aligned-draws-1"
   },
-  "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+  "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
   "schemaVersion": "prospective-protocol-1",
   "scoring": {
     "league": "1411448359499075584",
@@ -460,6 +850,19 @@
   },
   "stopDate": "2027-04-11",
   "stopDateRule": "include targetDate <= stopDate; 2027-04-11 is the last NBA regular-season game date in schedule revision sched-2026-310cc487147829e0",
+  "store": {
+    "captureRoot": "data/eval/prospective-2027/capture-v2",
+    "freshOriginKnownSnapshot": true,
+    "note": "No data/ directory or DB snapshot is present in this checkout; the live v2 store is created at capture time once a fresh snapshot is restored. The v2 freeze records captureStoreAtFreeze.present=false.",
+    "paths": {
+      "captureManifest": "data/eval/prospective-2027/capture-v2/capture-manifest.json",
+      "store": "data/eval/prospective-2027/capture-v2/store",
+      "universe": "data/eval/prospective-2027/capture-v2/universe.jsonl"
+    },
+    "protocolArtifact": "implementation/prospective-2027/protocol/protocol.json",
+    "snapshotPolicy": "The successor collection uses a fresh consistent origin-known DB snapshot and a new store version. The v1 store (data/eval/prospective-2027/capture/, snapshot a5ec3230... as of 2026-12-30T14:16Z) is retained immutable for the v1 first pair and must not be appended under v2: capture refuses to mix snapshots, and the store/capture manifests pin the protocol identity and sha256. Capture commands must pass --capture-root data/eval/prospective-2027/capture-v2 and --protocol-file implementation/prospective-2027/protocol/protocol.json.",
+    "storeVersion": "prospective-2027-h24-v2"
+  },
   "strata": {
     "definitions": {
       "controls": {

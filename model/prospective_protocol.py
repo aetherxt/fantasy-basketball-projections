@@ -46,10 +46,16 @@ from . import prospective_contract as pc
 PROTOCOL_SCHEMA_VERSION = "prospective-protocol-1"
 PROTOCOL_ID = "prospective-workload-2027"
 PROTOCOL_VERSION = 1
+SUCCESSOR_PROTOCOL_VERSION = 2
+SUPPORTED_PROTOCOL_VERSIONS = (PROTOCOL_VERSION, SUCCESSOR_PROTOCOL_VERSION)
 PROTOCOL_PART = "I.4"
 PROTOCOL_NAME = (
     "Prospective workload comparison: released_baseline vs recent_workload "
     "(H24 primary)"
+)
+PROTOCOL_NAME_V2 = (
+    "Prospective workload comparison: released_baseline vs recent_workload "
+    "(H24 primary, successor v2)"
 )
 DEFAULT_PROTOCOL_PATH = (
     Path(__file__).resolve().parents[1]
@@ -63,10 +69,196 @@ SEASON = "2027"
 SEASON_TYPE = "regular"
 SEASON_TYPE_RULE = "NBA regular-season games: 10-digit game id starting '002'"
 FIRST_ELIGIBLE_SLOT_UTC = "2026-12-30T20:00:00Z"
+# Successor (v2) study start: the first H24 origin after the v2 freeze that
+# can still be captured cleanly.  All earlier H24 slots are recorded
+# separately as the declared predecessor gap under ``coverageAccountancy`` and
+# are never retro-published.
+SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC = "2027-01-01T18:00:00Z"
+SUCCESSOR_FIRST_ELIGIBLE_SLOT_RULE = (
+    "First H24 origin at/after the successor freeze that can be captured "
+    "cleanly: H24@2027-01-01T18:00:00Z (game 0022600492, origin-known tipoff "
+    "2027-01-02T18:00:00Z, target date 2027-01-02), derived from the pinned "
+    "schedule revision sched-2026-310cc487147829e0 (review-i3-i4.md section "
+    "7.2). Earlier slots are predecessor-gap evidence, not v2 eligible "
+    "denominators: 2026-12-30T20:00Z/21:00Z were held for the v1 freeze, "
+    "2026-12-30T23:00Z is the captured v1 first pair, 2026-12-31T01:00Z/02:00Z "
+    "were missed under v1, and 2026-12-31T22:00Z plus 2027-01-01T00:30Z, "
+    "01:00Z, 01:30Z and 02:30Z fell before the successor freeze."
+)
 STOP_DATE = "2027-04-11"
 STOP_DATE_RULE = (
     "include targetDate <= stopDate; 2027-04-11 is the last NBA regular-season "
     "game date in schedule revision sched-2026-310cc487147829e0"
+)
+
+# Successor v2 store / capture root (no data/ directory is committed in the
+# repository; these are the expected live paths once data is restored).
+SUCCESSOR_STORE_VERSION = "prospective-2027-h24-v2"
+SUCCESSOR_CAPTURE_ROOT = "data/eval/prospective-2027/capture-v2"
+SUCCESSOR_STORE_PATH = SUCCESSOR_CAPTURE_ROOT + "/store"
+SUCCESSOR_UNIVERSE_PATH = SUCCESSOR_CAPTURE_ROOT + "/universe.jsonl"
+SUCCESSOR_CAPTURE_MANIFEST_PATH = (
+    SUCCESSOR_CAPTURE_ROOT + "/capture-manifest.json")
+
+# Successor v2 rolling fit-cutoff policy (Fix 4 / review D2).  The floor is the
+# candidate's pinned Task 2 artifact cutoff so it is never denied; the
+# baseline prefix fits use the origin's known-date bound (>= 2026-12-15).
+FIT_CUTOFF_FLOOR_UTC = "2026-12-09T12:00:00Z"
+BASELINE_FIT_FLOOR_UTC = "2026-12-15T00:00:00Z"
+
+# Declared H24 slots before the successor study start (review-i3-i4.md
+# section 7.2, pinned schedule sched-2026-310cc487147829e0).  The captured v1
+# first-pair slot is retained as historical evidence and is NOT a v2 missed
+# slot or a v2 coverage denominator.
+PREDECESSOR_GAP_SLOTS = (
+    {
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "targetDate": "2026-12-31",
+        "gameIds": ["0022600478", "0022600479", "0022600480"],
+        "eligibleCases": 134,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "held_for_protocol_freeze_uncaptured",
+    },
+    {
+        "originSlot": "H24@2026-12-30T21:00:00Z",
+        "scheduledOriginUtc": "2026-12-30T21:00:00Z",
+        "slotName": "H24",
+        "targetDate": "2026-12-31",
+        "gameIds": ["0022600481"],
+        "eligibleCases": 45,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "held_for_protocol_freeze_uncaptured",
+    },
+    {
+        "originSlot": "H24@2026-12-30T23:00:00Z",
+        "scheduledOriginUtc": "2026-12-30T23:00:00Z",
+        "slotName": "H24",
+        "targetDate": "2026-12-31",
+        "gameIds": ["0022600482"],
+        "eligibleCases": 48,
+        "captured": True,
+        "captureVersion": "v1",
+        "reason": "captured_v1_first_pair_retained_immutable",
+    },
+    {
+        "originSlot": "H24@2026-12-31T01:00:00Z",
+        "scheduledOriginUtc": "2026-12-31T01:00:00Z",
+        "slotName": "H24",
+        "targetDate": "2026-12-31",
+        "gameIds": ["0022600483", "0022600484"],
+        "eligibleCases": 84,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "publication_window_closed_uncaptured",
+    },
+    {
+        "originSlot": "H24@2026-12-31T02:00:00Z",
+        "scheduledOriginUtc": "2026-12-31T02:00:00Z",
+        "slotName": "H24",
+        "targetDate": "2026-12-31",
+        "gameIds": ["0022600485"],
+        "eligibleCases": 43,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "publication_window_closed_uncaptured",
+    },
+    {
+        "originSlot": "H24@2026-12-31T22:00:00Z",
+        "scheduledOriginUtc": "2026-12-31T22:00:00Z",
+        "slotName": "H24",
+        "targetDate": "2027-01-01",
+        "gameIds": ["0022600486"],
+        "eligibleCases": 44,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+    },
+    {
+        "originSlot": "H24@2027-01-01T00:30:00Z",
+        "scheduledOriginUtc": "2027-01-01T00:30:00Z",
+        "slotName": "H24",
+        "targetDate": "2027-01-01",
+        "gameIds": ["0022600487", "0022600488"],
+        "eligibleCases": None,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+    },
+    {
+        "originSlot": "H24@2027-01-01T01:00:00Z",
+        "scheduledOriginUtc": "2027-01-01T01:00:00Z",
+        "slotName": "H24",
+        "targetDate": "2027-01-01",
+        "gameIds": ["0022600489"],
+        "eligibleCases": None,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+    },
+    {
+        "originSlot": "H24@2027-01-01T01:30:00Z",
+        "scheduledOriginUtc": "2027-01-01T01:30:00Z",
+        "slotName": "H24",
+        "targetDate": "2027-01-01",
+        "gameIds": ["0022600490"],
+        "eligibleCases": None,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+    },
+    {
+        "originSlot": "H24@2027-01-01T02:30:00Z",
+        "scheduledOriginUtc": "2027-01-01T02:30:00Z",
+        "slotName": "H24",
+        "targetDate": "2027-01-01",
+        "gameIds": ["0022600491"],
+        "eligibleCases": None,
+        "captured": False,
+        "captureVersion": None,
+        "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+    },
+)
+PREDECESSOR_GAP_SUMMARY = {
+    "v1StudyWindowFirstSlotUtc": FIRST_ELIGIBLE_SLOT_UTC,
+    "v2StudyWindowFirstSlotUtc": SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC,
+    "slotsListed": 10,
+    "uncapturedSlots": 9,
+    "capturedSlots": 1,
+    "v1EligibleCasesThrough2026-12-31T02:00:00Z": 354,
+    "v1UncapturedCasesThrough2026-12-31T02:00:00Z": 306,
+    "capturedFirstPairCases": 48,
+    "capturedFirstPairOriginSlot": "H24@2026-12-30T23:00:00Z",
+    "v1ContinuationUncapturedCasesKnown": 44,
+    "v1ContinuationUncapturedSlotsWithCountKnown": ["2026-12-31T22:00:00Z"],
+    "v1ContinuationUncapturedSlotsWithCountNotPinned": [
+        "2027-01-01T00:30:00Z", "2027-01-01T01:00:00Z",
+        "2027-01-01T01:30:00Z", "2027-01-01T02:30:00Z"],
+    "preStudyStartSlot": {
+        "originSlot": "H24@2026-12-30T18:00:00Z",
+        "scheduledOriginUtc": "2026-12-30T18:00:00Z",
+        "gameIds": ["0022600477"],
+        "reason": "before_v1_first_eligible_slot_not_eligible",
+    },
+    "note": (
+        "Counts through 2026-12-31T02:00:00Z (354 eligible cases, 306 "
+        "uncaptured) and the per-slot counts/games are from the pinned "
+        "schedule evidence in review-i3-i4.md section 7.2; 2026-12-31T22:00Z "
+        "(game 0022600486, 44 cases) is from the scratch-capture evidence in "
+        "section 7.3. Counts for the four 2027-01-01 early slots were not "
+        "pinned in that review and are recorded as null rather than guessed. "
+        "None of these slots enter v2 capture-conditional denominators; the "
+        "captured 23:00Z v1 first pair stays in the immutable v1 store."),
+}
+
+PREDECESSOR_GAP_REASONS = (
+    "held_for_protocol_freeze_uncaptured",
+    "captured_v1_first_pair_retained_immutable",
+    "publication_window_closed_uncaptured",
+    "v1_continuation_slot_not_captured_before_v2_freeze",
 )
 
 # H24 primary rule ----------------------------------------------------------
@@ -482,6 +674,333 @@ LABEL_POLICY = {
     "outcomeStates": list(pc.OUTCOME_STATES),
 }
 
+# Successor v2 declarations -------------------------------------------------
+FIT_CUTOFF_POLICY_V2 = {
+    "mode": "rolling",
+    "floorUtc": FIT_CUTOFF_FLOOR_UTC,
+    "perArmFloorUtc": {
+        CONTROL_ARM: BASELINE_FIT_FLOOR_UTC,
+        CANDIDATE_ARM: FIT_CUTOFF_FLOOR_UTC,
+    },
+    "requireStrictlyBeforeOrigin": True,
+    "requireNotAfterIssue": True,
+    "requireNotAfterCommit": True,
+    "rule": (
+        "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be "
+        "strictly before its own scheduledOriginUtc, not before the arm's "
+        "declared fit floor, and not after the record's actualIssueUtc or "
+        "the publication commit time. Baseline: released calibration artifact "
+        "fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior "
+        "components at the origin's known-date bound; effective fitCutoffUtc "
+        "= max(component cutoffs), recorded per record (for example "
+        "2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z "
+        "for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload "
+        "artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit."),
+    "justification": (
+        "A fixed cutoff is rejected for the successor: continuing capture "
+        "needs each origin's fit to use the latest origin-known data before "
+        "that origin, and baseline prefix-fitted components legitimately "
+        "advance with the known-date bound. The rolling rule forbids "
+        "look-ahead per record (cutoff strictly before its own origin and not "
+        "after issue/commit) and pins a declared floor so stale fits older "
+        "than the released calibration artifact / pinned Task 2 artifact are "
+        "denied."),
+    "v1Compatibility": (
+        "v1's prose 'strictly before the first origin' is unchanged for "
+        "protocol.version=1 records; v2 replaces it with this structured "
+        "rolling policy. The v1 first pair remains graded only under the "
+        "archived v1 protocol."),
+}
+
+STORE_V2 = {
+    "storeVersion": SUCCESSOR_STORE_VERSION,
+    "captureRoot": SUCCESSOR_CAPTURE_ROOT,
+    "paths": {
+        "store": SUCCESSOR_STORE_PATH,
+        "universe": SUCCESSOR_UNIVERSE_PATH,
+        "captureManifest": SUCCESSOR_CAPTURE_MANIFEST_PATH,
+    },
+    "freshOriginKnownSnapshot": True,
+    "snapshotPolicy": (
+        "The successor collection uses a fresh consistent origin-known DB "
+        "snapshot and a new store version. The v1 store "
+        "(data/eval/prospective-2027/capture/, snapshot a5ec3230... as of "
+        "2026-12-30T14:16Z) is retained immutable for the v1 first pair and "
+        "must not be appended under v2: capture refuses to mix snapshots, and "
+        "the store/capture manifests pin the protocol identity and sha256. "
+        "Capture commands must pass --capture-root "
+        "data/eval/prospective-2027/capture-v2 and --protocol-file "
+        "implementation/prospective-2027/protocol/protocol.json."),
+    "protocolArtifact": "implementation/prospective-2027/protocol/protocol.json",
+    "note": (
+        "No data/ directory or DB snapshot is present in this checkout; the "
+        "live v2 store is created at capture time once a fresh snapshot is "
+        "restored. The v2 freeze records captureStoreAtFreeze.present=false."),
+}
+
+COVERAGE_ACCOUNTANCY_V2 = {
+    "schemaVersion": "prospective-coverage-accountancy-1",
+    "basis": "capture_conditional",
+    "statement": (
+        "Capture-conditional coverage: coverage rates, matched pairs, "
+        "standouts and release gates are computed only over the captured "
+        "origin-known universe (cases with universe/record evidence in the "
+        "v2 store). Eligible H24 slots in the declared study window with no "
+        "capture or universe evidence are recorded separately as missed "
+        "slots, never retro-published, and never added to capture-conditional "
+        "coverage denominators, matched pairs or gates. Every manifest slot, "
+        "universe slot, label-derived slot and declared gap is reported "
+        "explicitly with a reason."),
+    "studyWindow": {
+        "firstEligibleSlotUtc": SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC,
+        "stopDate": STOP_DATE,
+        "inclusive": True,
+        "eligibleSlotRule": (
+            "regular-season 2027 H24 slots (slotName H24; |scheduledOriginUtc "
+            "- (origin-known tipoff - 24 h)| <= 30 min) with scheduledOriginUtc "
+            ">= firstEligibleSlotUtc and targetDate <= stopDate"),
+        "firstSlotRule": SUCCESSOR_FIRST_ELIGIBLE_SLOT_RULE,
+    },
+    "missedSlotDefinition": (
+        "an eligible H24 slot in the declared v2 study window with no capture "
+        "or universe evidence (no universe rows, records or cases for that "
+        "originSlot); derived from final-label evidence (label tipoff - 24 h "
+        "origin in the study window) and/or listed in declaredMissedSlots or "
+        "capture-manifest expectedSlots; a manifest slot entry with no "
+        "universe rows is reported as capturedSlotsWithoutUniverseEvidence "
+        "and is not treated as captured evidence"),
+    "evidenceSources": {
+        "capturedSlots": (
+            "originSlot values with universe rows or forecast records/cases; "
+            "reported with per-slot eligible case counts and manifest status"),
+        "labelDerivedSlots": (
+            "final-label package entries for regular-season 2027 games in the "
+            "study window: slot origin = verifiedTipoffUtc - 24 h (H24 rule); "
+            "revised-schedule labels are excluded; labels cover captured cases "
+            "plus case-player follow-ups only, so label-derived missed slots "
+            "and case counts are lower bounds on the true schedule enumeration"),
+        "captureManifestExpectedSlots": (
+            "optional capture-manifest expectedSlots/scheduleSlots entries "
+            "listing eligible slots expected in the study window; any entry "
+            "without capture/universe evidence is reported as missed"),
+        "declaredPredecessorGap": (
+            "protocol-declared H24 slots before firstEligibleSlotUtc; reported "
+            "for accountancy only and never treated as v2 missed slots or v2 "
+            "denominators"),
+        "declaredMissedSlots": (
+            "protocol-declared missed slots inside the v2 study window "
+            "(empty at freeze; later missed slots are derived by the grader "
+            "from label/expected-slot evidence)"),
+    },
+    "predecessorGap": {
+        "scope": "predecessor_gap_before_v2_study_start",
+        "note": (
+            "V1-era H24 slots before 2027-01-01T18:00:00Z, declared at the "
+            "successor freeze. 2026-12-30T23:00:00Z (game 0022600482, 48 "
+            "cases) is the captured v1 first pair retained immutably in the v1 "
+            "store; the other nine slots are uncaptured and cannot be "
+            "retro-published. 306 of 354 v1-eligible cases through "
+            "2026-12-31T02:00:00Z were uncaptured; counts for 2026-12-31T22:00Z "
+            "and the four 2027-01-01 early slots were not all pinned in the "
+            "review and are recorded as published."),
+        "slots": list(PREDECESSOR_GAP_SLOTS),
+        "summary": copy.deepcopy(PREDECESSOR_GAP_SUMMARY),
+    },
+    "declaredMissedSlots": [],
+    "reconciliation": {
+        "captureConditionalDenominatorsOnly": True,
+        "missedSlotsEnterCoverageDenominators": False,
+        "missedSlotsEnterMatchedPairs": False,
+        "missedSlotsEnterGates": False,
+        "retroactivePublicationAllowed": False,
+        "formula": (
+            "expected eligible slots/cases (captured + missed) are reported "
+            "side by side; capture-conditional coverage rates, matched pairs "
+            "and gates use captured universe cases only"),
+        "noSilentDrop": (
+            "every manifest slot, universe slot, label-derived slot and "
+            "declared gap is reported explicitly with a reason"),
+        "missingUniverseEvidence": (
+            "a capture-manifest slot with no universe rows is reported under "
+            "missedSlots.capturedSlotsWithoutUniverseEvidence and is not "
+            "silently counted as captured coverage"),
+    },
+    "reporting": {
+        "scorecardPath": "coverage.accountancy",
+        "manifestCountsPath": "counts.coverageAccountancy",
+        "requiredSections": [
+            "capturedSlots", "missedSlots", "predecessorGap",
+            "reconciliation"],
+    },
+}
+
+BASELINE_COMPONENT_FALLBACKS_V2 = {
+    "schemaVersion": "prospective-baseline-component-fallbacks-1",
+    "arm": CONTROL_ARM,
+    "declaredAt": "successor-v2-freeze",
+    "policy": {
+        "fallbackAllowed": True,
+        "fallbackReleaseEligible": True,
+        "fallbackIsDeclaredForecast": True,
+        "abstentionSeparate": True,
+        "fallbackRowCovered": True,
+        "rule": (
+            "A baseline fallback row is a declared forecast (status=fallback "
+            "with fallback.reason/source recorded); it remains covered and "
+            "release-eligible when provenance is serving/non-diagnostic, "
+            "calibration is production-equivalent (or a declared uncalibrated "
+            "candidate artifact for the candidate arm) and timing/fit rules "
+            "pass. It is reported in coverage.fallback/fallbackReasons and in "
+            "scorecard.baselineComponentFallbacks; it is never silently "
+            "treated as issued or dropped. An abstention/error row is not a "
+            "forecast and is not covered; it is reported separately "
+            "(abstained/error) and never zero-filled."),
+        "disclosure": (
+            "Baseline component application is disclosed per component "
+            "(closing, role, matchup, injury) from record provenance."
+            "fitComponents and fallback.reason. Component unavailability is "
+            "not a release exclusion; it is disclosed with counts and "
+            "reasons."),
+    },
+    "components": {
+        "closing": {
+            "description": "closing-game tendency component of the released "
+                           "quarter-role-closing baseline",
+            "evidenceFields": ["provenance.fitComponents.closing",
+                               "provenance.configuration.applied.closingStatus",
+                               "closingStatus"],
+            "appliedStatusValues": ["applied"],
+            "knownUnavailableReasons": [
+                "unavailable_no_closing_windows",
+                "unavailable_no_valid_closing_evidence",
+            ],
+        },
+        "role": {
+            "description": "role/quarter distribution component of the "
+                           "released baseline",
+            "evidenceFields": ["provenance.fitComponents.role",
+                               "provenance.configuration.applied.roleStatus",
+                               "roleStatus"],
+            "appliedStatusValues": ["applied"],
+            "knownUnavailableReasons": ["unavailable_no_valid_minutes"],
+        },
+        "matchup": {
+            "description": "matchup/opponent adjustment component of the "
+                           "released baseline",
+            "evidenceFields": ["provenance.fitComponents.matchup",
+                               "provenance.configuration.applied.matchupStatus",
+                               "matchupStatus"],
+            "appliedStatusValues": ["applied"],
+            "knownUnavailableReasons": [
+                "unavailable_no_matchup_history",
+                "unavailable_no_valid_matchup",
+            ],
+        },
+        "injury": {
+            "description": "origin-known injury/availability adjustment "
+                           "component of the released baseline",
+            "evidenceFields": ["provenance.fitComponents.injury"],
+            "appliedStatusValues": ["applied"],
+            "knownUnavailableReasons": ["unavailable"],
+        },
+    },
+    "reporting": {
+        "scorecardPath": "baselineComponentFallbacks",
+        "basis": (
+            "selected baseline records on the full eligible cohort; counts are "
+            "extracted from each graded store's records (provenance."
+            "fitComponents and fallback/status fields) and never inferred from "
+            "the historical evidence below"),
+        "fallbackCountsFromCoverage": (
+            "fallbackCount/fallbackReasons must agree with coverage."
+            "fullEligible.perArm.<baseline>.categories.fallback and "
+            "fallbackReasons"),
+    },
+    "knownFirstPairEvidence": {
+        "label": "historical_v1_first_pair_evidence_not_v2_live_counts",
+        "originSlot": "H24@2026-12-30T23:00:00Z",
+        "gameId": "0022600482",
+        "caseCount": 48,
+        "baselineFallbackCount": 47,
+        "fallbackReasons": {"DISCIPLINE_PARTIALLY_VERIFIED": 47},
+        "baselineAbstainedCount": 1,
+        "abstainedReason": "abstained_no_personal_history",
+        "abstainedPlayerIds": ["1627732"],
+        "componentApplied": {"closing": 42, "role": 47, "matchup": 48},
+        "componentUnavailable": {"closing": 6, "role": 1, "matchup": 0},
+        "componentUnavailablePlayers": {
+            "closing": ["1627732", "1629610", "1641815", "1642284",
+                        "1642951", "203967"],
+            "role": ["1627732"],
+            "matchup": [],
+        },
+        "candidateIssuedCount": 48,
+        "gradeKey": "grade-d0dd6f6d3bf03bd3",
+        "evidence": (
+            "implementation/prospective-2027/part-1-task-4/first-pair-summary.json; "
+            "implementation/prospective-2027/coordinator/review-i3-i4.md D3"),
+        "note": (
+            "Historical v1 first-pair record; not v2 live counts and not a v2 "
+            "study denominator."),
+    },
+    "scratchEvidence": {
+        "label": "historical_scratch_capture_evidence_not_protocol_eligible",
+        "originSlot": "H24@2026-12-31T22:00:00Z",
+        "gameId": "0022600486",
+        "caseCount": 44,
+        "baselineFallbackCount": 43,
+        "fallbackReasons": {
+            "DISCIPLINE_PARTIALLY_VERIFIED": 42,
+            "GAME_TOTALS_FALLBACK": 1,
+        },
+        "baselineAbstainedCount": 1,
+        "abstainedPlayerIds": ["1643519"],
+        "gameTotalsFallbackPlayerIds": ["1641736"],
+        "componentApplied": {"closing": 35, "role": None, "matchup": None},
+        "componentUnavailable": {"closing": 9, "role": None, "matchup": None},
+        "evidence": (
+            "implementation/prospective-2027/coordinator/review-i3-i4.md "
+            "section 7.3 (scratch /tmp capture; outside the live root, not "
+            "release-eligible evidence)"),
+        "note": (
+            "Recorded to show component fallback rates vary by origin "
+            "(closing applied 35/44, unavailable 9/44; one GAME_TOTALS_FALLBACK "
+            "vs zero in the first pair); not v2 evidence."),
+    },
+    "successorLiveCounts": {
+        "status": "pending_data_restore",
+        "note": (
+            "v2 live capture/preflight/grade are data-blocked in this "
+            "checkout: no data/ directory, no DB snapshot and no v2 capture "
+            "store exist. No live v2 fallback counts are claimed here; the "
+            "grader reports the actual counts for each graded v2 store in "
+            "scorecard.baselineComponentFallbacks from provenance."
+            "fitComponents and fallback fields."),
+        "expectedReporting": "scorecard.baselineComponentFallbacks",
+    },
+}
+
+GATES_V2 = copy.deepcopy(GATES)
+GATES_V2["coverageAccountancyRule"] = (
+    "Missed H24 slots/cases are reported separately in coverage.accountancy "
+    "and never enter capture-conditional coverage denominators, matched pairs "
+    "or release gates. The grader records a coverageAccountancy check as pass "
+    "when the declared accountancy is computed and reported; it is reporting "
+    "accountability, not a release gate.")
+
+SUCCESSOR_ARM_DEFINITIONS = copy.deepcopy(ARM_DEFINITIONS)
+SUCCESSOR_ARM_DEFINITIONS[CONTROL_ARM]["fitArtifactNote"] = (
+    "rolling per-origin fitCutoffPolicy (v2): effective fitCutoffUtc = max("
+    "released calibration artifact cutoff 2026-12-15T00:00:00Z, prefix-fitted "
+    "component cutoffs at the origin's known-date bound) must be strictly "
+    "before each origin's scheduledOriginUtc, not before the arm floor "
+    "2026-12-15T00:00:00Z and not after actualIssueUtc/commit; calibration "
+    "provenance classification must be production-equivalent")
+SUCCESSOR_ARM_DEFINITIONS[CANDIDATE_ARM]["fitArtifactNote"] = (
+    "pinned Task 2 recent-workload artifacts fit cutoff 2026-12-09T12:00:00Z "
+    "(strictly before the first v2 origin, equals the arm floor "
+    "2026-12-09T12:00:00Z); no prospective refit; uncalibrated pinned artifact")
+
 # Rule sections excluded from rulesSha256 -----------------------------------
 _ENVELOPE_KEYS = ("protocol", "artifacts", "freeze", "rulesSha256")
 
@@ -533,9 +1052,20 @@ def rules_sha256(protocol) -> str:
 # ---------------------------------------------------------------------------
 
 
-def build_protocol(*, status="draft", frozen_at_utc=None, artifacts=None,
-                   freeze=None) -> dict:
-    """Return the protocol document (draft by default)."""
+def build_protocol(*, version=PROTOCOL_VERSION, status="draft",
+                   frozen_at_utc=None, artifacts=None, freeze=None) -> dict:
+    """Return the protocol document (draft by default).
+
+    ``version=1`` reproduces the original v1 protocol (rules unchanged; the
+    archived v1 artifact stays valid and byte-identical).  ``version=2``
+    builds the successor: successor study start, rolling fit-cutoff policy,
+    coverage/missed-slot accountancy, baseline component-fallback disclosure
+    and the v2 store declaration.
+    """
+    if version not in SUPPORTED_PROTOCOL_VERSIONS:
+        raise ValueError(
+            "protocol version must be one of "
+            f"{SUPPORTED_PROTOCOL_VERSIONS}, got {version!r}")
     protocol = {
         "schemaVersion": PROTOCOL_SCHEMA_VERSION,
         "protocol": {
@@ -726,6 +1256,42 @@ def build_protocol(*, status="draft", frozen_at_utc=None, artifacts=None,
         "episodeRule": copy.deepcopy(EPISODE_RULE),
         "labels": copy.deepcopy(LABEL_POLICY),
     }
+    if version == SUCCESSOR_PROTOCOL_VERSION:
+        protocol["protocol"]["version"] = SUCCESSOR_PROTOCOL_VERSION
+        protocol["protocol"]["name"] = PROTOCOL_NAME_V2
+        protocol["firstEligibleSlotUtc"] = SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC
+        protocol["arms"]["definitions"] = copy.deepcopy(
+            SUCCESSOR_ARM_DEFINITIONS)
+        protocol["gates"] = copy.deepcopy(GATES_V2)
+        protocol["eligibility"].update({
+            "firstEligibleSlotUtc": SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC,
+            "studyStartRule": SUCCESSOR_FIRST_ELIGIBLE_SLOT_RULE,
+            "coverageBasis": "capture_conditional",
+            "missedSlotsPolicy": (
+                "eligible H24 slots in the declared study window with no "
+                "capture/universe evidence are reported separately under "
+                "coverage.accountancy as missed slots; they never enter "
+                "capture-conditional coverage denominators, matched pairs or "
+                "gates and are never retro-published"),
+            "fullEligibleCohort": (
+                "one row per distinct canonical playerGameKey H24 outcome in "
+                "the captured origin-known universe (regular season, first "
+                "eligible slot .. stopDate), independent of whether an arm "
+                "forecasts. Capture-conditional: eligible H24 slots with no "
+                "capture/universe evidence (missed slots) are reported "
+                "separately under coverage.accountancy and are not part of "
+                "this denominator"),
+            "primaryEligibleCohort": (
+                "capture-conditional full eligible cohort minus cases excluded "
+                "for revised game identity or unverified tipoff; missed slots "
+                "are reported separately and never enter this denominator"),
+        })
+        protocol["fitCutoffPolicy"] = copy.deepcopy(FIT_CUTOFF_POLICY_V2)
+        protocol["coverageAccountancy"] = copy.deepcopy(
+            COVERAGE_ACCOUNTANCY_V2)
+        protocol["baselineComponentFallbacks"] = copy.deepcopy(
+            BASELINE_COMPONENT_FALLBACKS_V2)
+        protocol["store"] = copy.deepcopy(STORE_V2)
     if status == "frozen":
         protocol["protocol"]["frozenAtUtc"] = (
             frozen_at_utc or pc.utc_now())
@@ -774,8 +1340,12 @@ def validate_protocol(protocol) -> list[str]:
         return errors + ["protocol header must be an object"]
     if header.get("id") != PROTOCOL_ID:
         errors.append(f"protocol.id must be {PROTOCOL_ID!r}")
-    if header.get("version") != PROTOCOL_VERSION:
-        errors.append(f"protocol.version must be {PROTOCOL_VERSION}")
+    version = header.get("version")
+    if version not in SUPPORTED_PROTOCOL_VERSIONS:
+        errors.append(
+            "protocol.version must be one of "
+            f"{list(SUPPORTED_PROTOCOL_VERSIONS)}")
+        version = None
     if header.get("part") != PROTOCOL_PART:
         errors.append(f"protocol.part must be {PROTOCOL_PART!r}")
     status = header.get("status")
@@ -804,9 +1374,14 @@ def validate_protocol(protocol) -> list[str]:
         errors.append("season/seasonType must be 2027 regular season")
     if protocol.get("stopDate") != STOP_DATE:
         errors.append(f"stopDate must be {STOP_DATE!r}")
-    if protocol.get("firstEligibleSlotUtc") != FIRST_ELIGIBLE_SLOT_UTC:
+    expected_first = (SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC
+                      if version == SUCCESSOR_PROTOCOL_VERSION
+                      else FIRST_ELIGIBLE_SLOT_UTC)
+    if version is not None and \
+            protocol.get("firstEligibleSlotUtc") != expected_first:
         errors.append(
-            f"firstEligibleSlotUtc must be {FIRST_ELIGIBLE_SLOT_UTC!r}")
+            f"protocol.version={version} requires firstEligibleSlotUtc="
+            f"{expected_first!r}")
 
     # Arms.
     arms = protocol.get("arms") or {}
@@ -916,6 +1491,11 @@ def validate_protocol(protocol) -> list[str]:
         errors.append("eligibility.regularSeasonOnly must be true")
     if eligibility.get("season") != SEASON:
         errors.append("eligibility.season must be 2027")
+    if version is not None and \
+            eligibility.get("firstEligibleSlotUtc") != expected_first:
+        errors.append(
+            f"eligibility.firstEligibleSlotUtc must equal the top-level "
+            f"firstEligibleSlotUtc {expected_first!r}")
 
     # Metrics, thresholds and margins.
     metrics = protocol.get("metrics") or {}
@@ -969,6 +1549,11 @@ def validate_protocol(protocol) -> list[str]:
             gates.get("diagnosticComparatorRule") or "").lower():
         errors.append("gates.diagnosticComparatorRule must state that a "
                       "diagnostic comparator cannot qualify an arm for release")
+    if version == SUCCESSOR_PROTOCOL_VERSION and not str(
+            gates.get("coverageAccountancyRule") or "").strip():
+        errors.append("v2 gates.coverageAccountancyRule must declare that "
+                      "missed slots stay outside capture-conditional "
+                      "denominators and gates")
 
     # Strata.
     strata = protocol.get("strata") or {}
@@ -1039,13 +1624,354 @@ def validate_protocol(protocol) -> list[str]:
                 "fixtureOrDiagnosticNeverQualifies") is not True:
         errors.append("labels release eligibility must exclude diagnostics")
 
+    if version == SUCCESSOR_PROTOCOL_VERSION:
+        errors.extend(_validate_successor_blocks(protocol))
+
     # Frozen envelope.
     if status == "frozen":
-        errors.extend(_validate_frozen_envelope(protocol))
+        errors.extend(_validate_frozen_envelope(protocol, version=version))
     return errors
 
 
-def _validate_frozen_envelope(protocol) -> list[str]:
+def _validate_successor_fit_cutoff(protocol) -> list[str]:
+    errors: list[str] = []
+    policy = protocol.get("fitCutoffPolicy")
+    if not isinstance(policy, dict):
+        return ["v2 requires a structured top-level fitCutoffPolicy object"]
+    if policy.get("mode") != "rolling":
+        errors.append("v2 fitCutoffPolicy.mode must be 'rolling'")
+    if policy.get("floorUtc") != FIT_CUTOFF_FLOOR_UTC:
+        errors.append(
+            f"v2 fitCutoffPolicy.floorUtc must be {FIT_CUTOFF_FLOOR_UTC!r}")
+    expected_floors = {
+        CONTROL_ARM: BASELINE_FIT_FLOOR_UTC,
+        CANDIDATE_ARM: FIT_CUTOFF_FLOOR_UTC,
+    }
+    if policy.get("perArmFloorUtc") != expected_floors:
+        errors.append(
+            "v2 fitCutoffPolicy.perArmFloorUtc must be "
+            f"{expected_floors!r}")
+    for flag in ("requireStrictlyBeforeOrigin", "requireNotAfterIssue",
+                 "requireNotAfterCommit"):
+        if policy.get(flag) is not True:
+            errors.append(f"v2 fitCutoffPolicy.{flag} must be true")
+    for key in ("rule", "justification"):
+        if not str(policy.get(key) or "").strip():
+            errors.append(f"v2 fitCutoffPolicy.{key} must be present")
+    return errors
+
+
+def _validate_successor_store(protocol) -> list[str]:
+    errors: list[str] = []
+    store = protocol.get("store")
+    if not isinstance(store, dict):
+        return ["v2 requires a top-level store declaration"]
+    if store.get("storeVersion") != SUCCESSOR_STORE_VERSION:
+        errors.append(
+            f"v2 store.storeVersion must be {SUCCESSOR_STORE_VERSION!r}")
+    if store.get("captureRoot") != SUCCESSOR_CAPTURE_ROOT:
+        errors.append(
+            f"v2 store.captureRoot must be {SUCCESSOR_CAPTURE_ROOT!r}")
+    expected_paths = {
+        "store": SUCCESSOR_STORE_PATH,
+        "universe": SUCCESSOR_UNIVERSE_PATH,
+        "captureManifest": SUCCESSOR_CAPTURE_MANIFEST_PATH,
+    }
+    if store.get("paths") != expected_paths:
+        errors.append(f"v2 store.paths must be {expected_paths!r}")
+    if store.get("freshOriginKnownSnapshot") is not True:
+        errors.append("v2 store.freshOriginKnownSnapshot must be true")
+    if str(store.get("protocolArtifact") or "") != (
+            "implementation/prospective-2027/protocol/protocol.json"):
+        errors.append("v2 store.protocolArtifact must name the frozen v2 "
+                      "protocol.json")
+    for key in ("snapshotPolicy", "note"):
+        if not str(store.get(key) or "").strip():
+            errors.append(f"v2 store.{key} must be present")
+    return errors
+
+
+def _validate_successor_coverage_accountancy(protocol) -> list[str]:
+    errors: list[str] = []
+    block = protocol.get("coverageAccountancy")
+    if not isinstance(block, dict):
+        return ["v2 requires a top-level coverageAccountancy object"]
+    if block.get("schemaVersion") != "prospective-coverage-accountancy-1":
+        errors.append("v2 coverageAccountancy.schemaVersion must be "
+                      "'prospective-coverage-accountancy-1'")
+    if block.get("basis") != "capture_conditional":
+        errors.append("v2 coverageAccountancy.basis must be "
+                      "'capture_conditional'")
+    if not str(block.get("statement") or "").strip():
+        errors.append("v2 coverageAccountancy.statement must be present")
+    window = block.get("studyWindow") or {}
+    if window.get("firstEligibleSlotUtc") != \
+            SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC:
+        errors.append(
+            "v2 coverageAccountancy.studyWindow.firstEligibleSlotUtc must be "
+            f"{SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC!r}")
+    if window.get("stopDate") != STOP_DATE:
+        errors.append(
+            f"v2 coverageAccountancy.studyWindow.stopDate must be "
+            f"{STOP_DATE!r}")
+    if window.get("inclusive") is not True:
+        errors.append(
+            "v2 coverageAccountancy.studyWindow.inclusive must be true")
+    for key in ("eligibleSlotRule", "firstSlotRule"):
+        if not str(window.get(key) or "").strip():
+            errors.append(
+                f"v2 coverageAccountancy.studyWindow.{key} must be present")
+    if not str(block.get("missedSlotDefinition") or "").strip():
+        errors.append(
+            "v2 coverageAccountancy.missedSlotDefinition must be present")
+    sources = block.get("evidenceSources") or {}
+    for key in ("capturedSlots", "labelDerivedSlots",
+                "captureManifestExpectedSlots", "declaredPredecessorGap",
+                "declaredMissedSlots"):
+        if not str(sources.get(key) or "").strip():
+            errors.append(
+                f"v2 coverageAccountancy.evidenceSources.{key} must be "
+                "present")
+    gap = block.get("predecessorGap") or {}
+    if gap.get("scope") != "predecessor_gap_before_v2_study_start":
+        errors.append(
+            "v2 coverageAccountancy.predecessorGap.scope must be "
+            "'predecessor_gap_before_v2_study_start'")
+    if not str(gap.get("note") or "").strip():
+        errors.append(
+            "v2 coverageAccountancy.predecessorGap.note must be present")
+    gap_slots = gap.get("slots")
+    expected_slots = {row["originSlot"]: row for row in PREDECESSOR_GAP_SLOTS}
+    if not isinstance(gap_slots, list):
+        errors.append(
+            "v2 coverageAccountancy.predecessorGap.slots must be a list")
+    else:
+        seen: dict[str, dict] = {}
+        first_dt = pc.parse_utc(SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC)
+        for index, row in enumerate(gap_slots):
+            if not isinstance(row, dict):
+                errors.append(
+                    f"predecessorGap.slots[{index}] must be an object")
+                continue
+            slot = row.get("originSlot")
+            if not slot:
+                errors.append(
+                    f"predecessorGap.slots[{index}].originSlot missing")
+                continue
+            if slot in seen:
+                errors.append(f"predecessorGap slot {slot!r} duplicated")
+                continue
+            seen[slot] = row
+            expected = expected_slots.get(slot)
+            if expected is None:
+                errors.append(
+                    f"predecessorGap slot {slot!r} is not a declared v1-era "
+                    "gap slot")
+                continue
+            for field in ("scheduledOriginUtc", "slotName", "targetDate",
+                          "gameIds", "eligibleCases", "captured",
+                          "captureVersion", "reason"):
+                if row.get(field) != expected[field]:
+                    errors.append(
+                        f"predecessorGap slot {slot} field {field!r} must be "
+                        f"{expected[field]!r}")
+            try:
+                if pc.parse_utc(row.get("scheduledOriginUtc")) >= first_dt:
+                    errors.append(
+                        f"predecessorGap slot {slot} must precede the v2 "
+                        "first eligible slot")
+            except Exception:  # noqa: BLE001
+                errors.append(
+                    f"predecessorGap slot {slot} scheduledOriginUtc invalid")
+        for missing in sorted(set(expected_slots) - set(seen)):
+            errors.append(
+                f"predecessorGap missing declared slot {missing!r}")
+        captured = [slot for slot, row in seen.items()
+                    if row.get("captured") is True]
+        if captured != ["H24@2026-12-30T23:00:00Z"]:
+            errors.append(
+                "predecessorGap must mark only H24@2026-12-30T23:00:00Z as "
+                "captured (v1 first pair)")
+    summary = gap.get("summary") or {}
+    for key, value in PREDECESSOR_GAP_SUMMARY.items():
+        if summary.get(key) != value:
+            errors.append(
+                f"predecessorGap.summary.{key} must be {value!r}")
+    declared = block.get("declaredMissedSlots")
+    if not isinstance(declared, list):
+        errors.append(
+            "v2 coverageAccountancy.declaredMissedSlots must be a list")
+    else:
+        first_dt = pc.parse_utc(SUCCESSOR_FIRST_ELIGIBLE_SLOT_UTC)
+        seen_declared: set[str] = set()
+        for index, row in enumerate(declared):
+            if not isinstance(row, dict):
+                errors.append(
+                    f"declaredMissedSlots[{index}] must be an object")
+                continue
+            origin_raw = (row.get("scheduledOriginUtc")
+                          or row.get("originSlot"))
+            if not origin_raw:
+                errors.append(
+                    f"declaredMissedSlots[{index}] missing originSlot/"
+                    "scheduledOriginUtc")
+                continue
+            try:
+                origin_dt = pc.parse_utc(origin_raw)
+            except Exception:  # noqa: BLE001
+                errors.append(
+                    f"declaredMissedSlots[{index}] origin invalid")
+                continue
+            slot = row.get("originSlot") or f"H24@{pc.iso_utc(origin_dt)}"
+            if slot in seen_declared:
+                errors.append(f"declaredMissedSlots slot {slot!r} duplicated")
+                continue
+            seen_declared.add(slot)
+            if origin_dt < first_dt:
+                errors.append(
+                    f"declaredMissedSlots slot {slot} precedes the v2 first "
+                    "eligible slot; predecessor-gap slots belong under "
+                    "predecessorGap, not declaredMissedSlots")
+            cases = row.get("eligibleCases")
+            if isinstance(cases, bool) or not isinstance(cases, int) or \
+                    cases < 0:
+                errors.append(
+                    f"declaredMissedSlots slot {slot} requires a non-negative "
+                    "integer eligibleCases")
+            if not str(row.get("reason") or "").strip():
+                errors.append(
+                    f"declaredMissedSlots slot {slot} requires a reason")
+    reconciliation = block.get("reconciliation") or {}
+    if reconciliation.get("captureConditionalDenominatorsOnly") is not True:
+        errors.append(
+            "coverageAccountancy.reconciliation."
+            "captureConditionalDenominatorsOnly must be true")
+    for key in ("missedSlotsEnterCoverageDenominators",
+                "missedSlotsEnterMatchedPairs", "missedSlotsEnterGates",
+                "retroactivePublicationAllowed"):
+        if reconciliation.get(key) is not False:
+            errors.append(
+                f"coverageAccountancy.reconciliation.{key} must be false")
+    for key in ("formula", "noSilentDrop", "missingUniverseEvidence"):
+        if not str(reconciliation.get(key) or "").strip():
+            errors.append(
+                f"coverageAccountancy.reconciliation.{key} must be present")
+    reporting = block.get("reporting") or {}
+    if reporting.get("scorecardPath") != "coverage.accountancy":
+        errors.append(
+            "coverageAccountancy.reporting.scorecardPath must be "
+            "'coverage.accountancy'")
+    if reporting.get("manifestCountsPath") != "counts.coverageAccountancy":
+        errors.append(
+            "coverageAccountancy.reporting.manifestCountsPath must be "
+            "'counts.coverageAccountancy'")
+    required_sections = reporting.get("requiredSections") or []
+    for section in ("capturedSlots", "missedSlots", "predecessorGap",
+                    "reconciliation"):
+        if section not in required_sections:
+            errors.append(
+                f"coverageAccountancy.reporting.requiredSections missing "
+                f"{section!r}")
+    return errors
+
+
+def _validate_successor_baseline_fallbacks(protocol) -> list[str]:
+    errors: list[str] = []
+    block = protocol.get("baselineComponentFallbacks")
+    if not isinstance(block, dict):
+        return ["v2 requires a top-level baselineComponentFallbacks object"]
+    if block.get("schemaVersion") != \
+            "prospective-baseline-component-fallbacks-1":
+        errors.append(
+            "baselineComponentFallbacks.schemaVersion must be "
+            "'prospective-baseline-component-fallbacks-1'")
+    if block.get("arm") != CONTROL_ARM:
+        errors.append(
+            f"baselineComponentFallbacks.arm must be {CONTROL_ARM!r}")
+    policy = block.get("policy") or {}
+    for flag in ("fallbackAllowed", "fallbackReleaseEligible",
+                 "fallbackIsDeclaredForecast", "abstentionSeparate",
+                 "fallbackRowCovered"):
+        if policy.get(flag) is not True:
+            errors.append(
+                f"baselineComponentFallbacks.policy.{flag} must be true")
+    for key in ("rule", "disclosure"):
+        if not str(policy.get(key) or "").strip():
+            errors.append(
+                f"baselineComponentFallbacks.policy.{key} must be present")
+    components = block.get("components") or {}
+    for name in ("closing", "role", "matchup", "injury"):
+        info = components.get(name)
+        if not isinstance(info, dict):
+            errors.append(
+                f"baselineComponentFallbacks.components.{name} missing")
+        elif not str(info.get("description") or "").strip():
+            errors.append(
+                f"baselineComponentFallbacks.components.{name}.description "
+                "must be present")
+    evidence = block.get("knownFirstPairEvidence") or {}
+    expected_first = {
+        "label": "historical_v1_first_pair_evidence_not_v2_live_counts",
+        "originSlot": "H24@2026-12-30T23:00:00Z",
+        "gameId": "0022600482",
+        "caseCount": 48,
+        "baselineFallbackCount": 47,
+        "fallbackReasons": {"DISCIPLINE_PARTIALLY_VERIFIED": 47},
+        "baselineAbstainedCount": 1,
+        "abstainedReason": "abstained_no_personal_history",
+        "componentApplied": {"closing": 42, "role": 47, "matchup": 48},
+        "componentUnavailable": {"closing": 6, "role": 1, "matchup": 0},
+        "candidateIssuedCount": 48,
+        "gradeKey": "grade-d0dd6f6d3bf03bd3",
+    }
+    for key, value in expected_first.items():
+        if evidence.get(key) != value:
+            errors.append(
+                f"baselineComponentFallbacks.knownFirstPairEvidence.{key} "
+                f"must be {value!r}")
+    scratch = block.get("scratchEvidence") or {}
+    expected_scratch = {
+        "label": "historical_scratch_capture_evidence_not_protocol_eligible",
+        "originSlot": "H24@2026-12-31T22:00:00Z",
+        "gameId": "0022600486",
+        "caseCount": 44,
+        "baselineFallbackCount": 43,
+        "fallbackReasons": {
+            "DISCIPLINE_PARTIALLY_VERIFIED": 42,
+            "GAME_TOTALS_FALLBACK": 1,
+        },
+        "baselineAbstainedCount": 1,
+        "componentApplied": {"closing": 35, "role": None, "matchup": None},
+        "componentUnavailable": {"closing": 9, "role": None,
+                                 "matchup": None},
+    }
+    for key, value in expected_scratch.items():
+        if scratch.get(key) != value:
+            errors.append(
+                f"baselineComponentFallbacks.scratchEvidence.{key} must be "
+                f"{value!r}")
+    live = block.get("successorLiveCounts") or {}
+    if live.get("status") != "pending_data_restore":
+        errors.append(
+            "baselineComponentFallbacks.successorLiveCounts.status must be "
+            "'pending_data_restore' until a live v2 store is captured")
+    if not str(live.get("note") or "").strip():
+        errors.append(
+            "baselineComponentFallbacks.successorLiveCounts.note must be "
+            "present")
+    return errors
+
+
+def _validate_successor_blocks(protocol) -> list[str]:
+    errors: list[str] = []
+    errors.extend(_validate_successor_fit_cutoff(protocol))
+    errors.extend(_validate_successor_store(protocol))
+    errors.extend(_validate_successor_coverage_accountancy(protocol))
+    errors.extend(_validate_successor_baseline_fallbacks(protocol))
+    return errors
+
+
+def _validate_frozen_envelope(protocol, *, version=None) -> list[str]:
     errors: list[str] = []
     header = protocol.get("protocol") or {}
     frozen_at = header.get("frozenAtUtc")
@@ -1054,6 +1980,9 @@ def _validate_frozen_envelope(protocol) -> list[str]:
     if not _is_utc(frozen_at):
         return ["frozenAtUtc invalid"]
     frozen_dt = pc.parse_utc(frozen_at)
+    if version is None:
+        version = header.get("version")
+    successor = version == SUCCESSOR_PROTOCOL_VERSION
     first_slot = pc.parse_utc(protocol.get("firstEligibleSlotUtc")
                               or FIRST_ELIGIBLE_SLOT_UTC)
     source_hashes = artifacts.get("sourceHashes") or {}
@@ -1062,12 +1991,36 @@ def _validate_frozen_envelope(protocol) -> list[str]:
     for name, digest in source_hashes.items():
         if not isinstance(digest, str) or len(digest) != 64:
             errors.append(f"artifacts.sourceHashes[{name!r}] must be 64-hex")
+    if successor:
+        for required_source in ("model/pretip_grade.py",
+                                "model/prospective_protocol.py",
+                                "model/pretip_capture.py"):
+            if required_source not in source_hashes:
+                errors.append(
+                    f"v2 artifacts.sourceHashes must pin {required_source!r}")
     for required in ("protocol", "sourceHashes", "contractHashes",
                      "fixtureHashes"):
         if required not in artifacts:
             errors.append(f"artifacts.{required} missing")
+    protocol_block = artifacts.get("protocol") or {}
+    if isinstance(protocol_block, dict):
+        if protocol_block.get("id") != header.get("id") or \
+                protocol_block.get("version") != header.get("version"):
+            errors.append("artifacts.protocol id/version must match the "
+                          "protocol header")
+        if protocol_block.get("rulesSha256") != protocol.get("rulesSha256"):
+            errors.append("artifacts.protocol.rulesSha256 must match "
+                          "rulesSha256")
     if not _is_utc(freeze.get("dryRunUtc")):
         errors.append("freeze.dryRunUtc must be canonical UTC")
+    if freeze.get("firstEligibleSlotUtc") != protocol.get(
+            "firstEligibleSlotUtc"):
+        errors.append("freeze.firstEligibleSlotUtc must match the protocol's "
+                      "firstEligibleSlotUtc")
+    if successor and not frozen_dt < first_slot:
+        errors.append(
+            "successor protocol must be frozen strictly before its declared "
+            "first eligible slot")
     dry_run = freeze.get("dryRun") or {}
     if dry_run.get("rulesSha256") != protocol.get("rulesSha256"):
         errors.append("freeze.dryRun.rulesSha256 must match rulesSha256")
@@ -1162,6 +2115,13 @@ def freeze_protocol(protocol, *, dry_run, source_hashes, contract_hashes,
     now_dt = pc.parse_utc(now or pc.utc_now())
     first_slot = pc.parse_utc(draft.get("firstEligibleSlotUtc")
                               or FIRST_ELIGIBLE_SLOT_UTC)
+    version = (draft.get("protocol") or {}).get("version")
+    if version == SUCCESSOR_PROTOCOL_VERSION and not now_dt < first_slot:
+        raise ValueError(
+            "cannot freeze successor protocol: freeze time "
+            f"{pc.iso_utc(now_dt)} must be strictly before the declared first "
+            f"eligible slot {pc.iso_utc(first_slot)}; bump firstEligibleSlotUtc "
+            "to a later capturable slot before freezing")
     if first_eligible_publication_utc is not None:
         first_pub_dt = pc.parse_utc(first_eligible_publication_utc)
         if not now_dt < first_pub_dt:
@@ -1197,12 +2157,13 @@ def freeze_protocol(protocol, *, dry_run, source_hashes, contract_hashes,
     frozen_at = pc.iso_utc(now_dt)
     frozen["protocol"]["status"] = "frozen"
     frozen["protocol"]["frozenAtUtc"] = frozen_at
+    frozen_header = frozen["protocol"]
     frozen["artifacts"] = {
         "protocol": {
-            "id": PROTOCOL_ID,
-            "version": PROTOCOL_VERSION,
-            "part": PROTOCOL_PART,
-            "name": PROTOCOL_NAME,
+            "id": frozen_header["id"],
+            "version": frozen_header["version"],
+            "part": frozen_header.get("part"),
+            "name": frozen_header.get("name"),
             "rulesSha256": frozen["rulesSha256"],
             "sourceFile": "implementation/prospective-2027/protocol/"
                           "protocol.json",
@@ -1216,7 +2177,8 @@ def freeze_protocol(protocol, *, dry_run, source_hashes, contract_hashes,
             sorted(conditional_hashes.items()))
     frozen["freeze"] = {
         "frozenAtUtc": frozen_at,
-        "firstEligibleSlotUtc": FIRST_ELIGIBLE_SLOT_UTC,
+        "firstEligibleSlotUtc": frozen.get("firstEligibleSlotUtc")
+        or FIRST_ELIGIBLE_SLOT_UTC,
         "firstEligiblePublicationUtc": (
             pc.iso_utc(first_eligible_publication_utc)
             if first_eligible_publication_utc is not None else None),
@@ -1265,23 +2227,57 @@ def write_protocol(protocol, directory=None, *, write_manifest=True) -> dict:
               "protocolSha256": digest,
               "protocolFileBytes": len(payload)}
     if write_manifest:
+        header = protocol["protocol"]
         manifest = {
             "schemaVersion": "prospective-protocol-manifest-1",
             "protocol": {
-                "id": PROTOCOL_ID,
-                "version": PROTOCOL_VERSION,
-                "part": PROTOCOL_PART,
-                "status": protocol["protocol"]["status"],
-                "frozenAtUtc": protocol["protocol"].get("frozenAtUtc"),
+                "id": header["id"],
+                "version": header["version"],
+                "part": header.get("part"),
+                "name": header.get("name"),
+                "status": header["status"],
+                "frozenAtUtc": header.get("frozenAtUtc"),
             },
             "protocolFile": "protocol.json",
             "protocolSha256": digest,
             "protocolFileBytes": len(payload),
             "rulesSha256": protocol["rulesSha256"],
+            "firstEligibleSlotUtc": protocol.get("firstEligibleSlotUtc"),
             "artifacts": copy.deepcopy(protocol.get("artifacts")),
             "freeze": copy.deepcopy(protocol.get("freeze")),
             "writtenAtUtc": pc.utc_now(),
         }
+        if header.get("version") == SUCCESSOR_PROTOCOL_VERSION:
+            manifest["storeVersion"] = (protocol.get("store") or {}).get(
+                "storeVersion")
+            manifest["captureRoot"] = (protocol.get("store") or {}).get(
+                "captureRoot")
+            manifest["fitCutoffPolicy"] = copy.deepcopy(
+                protocol.get("fitCutoffPolicy"))
+            manifest["baselineComponentFallbacks"] = {
+                "policy": copy.deepcopy(
+                    (protocol.get("baselineComponentFallbacks") or {}).get(
+                        "policy")),
+                "knownFirstPairEvidence": copy.deepcopy(
+                    (protocol.get("baselineComponentFallbacks") or {}).get(
+                        "knownFirstPairEvidence")),
+                "successorLiveCounts": copy.deepcopy(
+                    (protocol.get("baselineComponentFallbacks") or {}).get(
+                        "successorLiveCounts")),
+            }
+            manifest["coverageAccountancy"] = {
+                "basis": (protocol.get("coverageAccountancy") or {}).get(
+                    "basis"),
+                "studyWindow": copy.deepcopy(
+                    (protocol.get("coverageAccountancy") or {}).get(
+                        "studyWindow")),
+                "predecessorGapSummary": copy.deepcopy(
+                    ((protocol.get("coverageAccountancy") or {}).get(
+                        "predecessorGap") or {}).get("summary")),
+                "declaredMissedSlots": copy.deepcopy(
+                    (protocol.get("coverageAccountancy") or {}).get(
+                        "declaredMissedSlots")),
+            }
         manifest_payload = protocol_file_bytes(manifest)
         manifest_digest = hashlib.sha256(manifest_payload).hexdigest()
         manifest_path = directory / "manifest.json"
@@ -1337,6 +2333,13 @@ def _main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     build = sub.add_parser("build", help="write a draft protocol")
     build.add_argument("--out", default=str(DEFAULT_PROTOCOL_PATH))
+    build.add_argument("--version", type=int, default=PROTOCOL_VERSION,
+                       choices=list(SUPPORTED_PROTOCOL_VERSIONS),
+                       help="protocol version (1 = original v1, 2 = successor)")
+    build.add_argument("--file", default=None,
+                       help="write canonical draft bytes to this file (and "
+                            "a matching .sha256 sidecar) instead of a "
+                            "directory")
     build.add_argument("--stdout", action="store_true")
     validate = sub.add_parser("validate", help="validate a protocol file")
     validate.add_argument("--protocol", default=str(
@@ -1344,9 +2347,27 @@ def _main(argv=None) -> int:
     sub.add_parser("show", help="print protocol identity and rules hash")
     args = parser.parse_args(argv)
     if args.command == "build":
-        protocol = build_protocol()
+        protocol = build_protocol(version=args.version)
         if args.stdout:
             print(protocol_file_bytes(protocol).decode("utf-8"), end="")
+            return 0
+        if args.file:
+            target = Path(args.file)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            payload = protocol_file_bytes(protocol)
+            digest = hashlib.sha256(payload).hexdigest()
+            target.write_bytes(payload)
+            sidecar = Path(str(target) + ".sha256")
+            sidecar.write_text(f"{digest}  {target.name}\n", encoding="utf-8")
+            print(json.dumps({
+                "protocol": protocol["protocol"],
+                "file": str(target),
+                "sha256": digest,
+                "sidecar": str(sidecar),
+                "rulesSha256": protocol["rulesSha256"],
+                "firstEligibleSlotUtc": protocol.get("firstEligibleSlotUtc"),
+                "protocolFileBytes": len(payload),
+            }, indent=2, sort_keys=True))
             return 0
         result = write_protocol(protocol, args.out)
         print(json.dumps(result, indent=2, sort_keys=True))
@@ -1357,7 +2378,9 @@ def _main(argv=None) -> int:
         print(json.dumps({
             "protocol": args.protocol,
             "sha256": sha256_file(args.protocol),
+            "protocolVersion": (protocol.get("protocol") or {}).get("version"),
             "status": (protocol.get("protocol") or {}).get("status"),
+            "firstEligibleSlotUtc": protocol.get("firstEligibleSlotUtc"),
             "rulesSha256": protocol.get("rulesSha256"),
             "valid": not errors,
             "errors": errors,
@@ -1366,11 +2389,42 @@ def _main(argv=None) -> int:
     if args.command == "show":
         protocol = load_protocol()
         path = DEFAULT_PROTOCOL_PATH / "protocol.json"
-        print(json.dumps({
+        payload = {
             "identity": protocol_identity(
                 protocol, sha256_file(path) if path.exists() else None),
+            "firstEligibleSlotUtc": protocol.get("firstEligibleSlotUtc"),
             "dryRun": (protocol.get("freeze") or {}).get("dryRun"),
-        }, indent=2, sort_keys=True))
+        }
+        if (protocol.get("protocol") or {}).get("version") == \
+                SUCCESSOR_PROTOCOL_VERSION:
+            payload["store"] = copy.deepcopy(protocol.get("store"))
+            payload["fitCutoffPolicy"] = copy.deepcopy(
+                protocol.get("fitCutoffPolicy"))
+            payload["coverageAccountancy"] = {
+                "basis": (protocol.get("coverageAccountancy") or {}).get(
+                    "basis"),
+                "studyWindow": copy.deepcopy(
+                    (protocol.get("coverageAccountancy") or {}).get(
+                        "studyWindow")),
+                "predecessorGapSummary": copy.deepcopy(
+                    ((protocol.get("coverageAccountancy") or {}).get(
+                        "predecessorGap") or {}).get("summary")),
+                "declaredMissedSlots": copy.deepcopy(
+                    (protocol.get("coverageAccountancy") or {}).get(
+                        "declaredMissedSlots")),
+            }
+            payload["baselineComponentFallbacks"] = {
+                "policy": copy.deepcopy(
+                    (protocol.get("baselineComponentFallbacks") or {}).get(
+                        "policy")),
+                "knownFirstPairEvidence": copy.deepcopy(
+                    (protocol.get("baselineComponentFallbacks") or {}).get(
+                        "knownFirstPairEvidence")),
+                "successorLiveCounts": copy.deepcopy(
+                    (protocol.get("baselineComponentFallbacks") or {}).get(
+                        "successorLiveCounts")),
+            }
+        print(json.dumps(payload, indent=2, sort_keys=True))
         return 0
     return 2
 

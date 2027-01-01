@@ -1,0 +1,292 @@
+{
+  "baselineLabel": "baseline",
+  "command": {},
+  "fixedLabel": "fixed",
+  "origin": "2026-12-30T20:00:00Z",
+  "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+  "scenarios": {
+    "fixture_clock_after_freeze": {
+      "baseline": {
+        "error": null,
+        "explicitPairs": 1,
+        "outcome": "published",
+        "recordDiagnostic": false,
+        "recordIssueUtc": "2026-12-30T20:20:00Z",
+        "recordProvenanceKind": "serving",
+        "recordWithinPublicationWindow": true,
+        "releaseEligiblePairs": 0,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": "2026-12-30T20:20:00Z",
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": "2027-01-01T14:56:44Z",
+        "slotQualifiesForRelease": null,
+        "storeExists": true
+      },
+      "fixed": {
+        "error": null,
+        "explicitPairs": 0,
+        "outcome": "published",
+        "recordDiagnostic": true,
+        "recordIssueUtc": "2026-12-30T20:20:00Z",
+        "recordProvenanceKind": "retrospective_diagnostic",
+        "recordWithinPublicationWindow": true,
+        "releaseEligiblePairs": 0,
+        "slotActualCommitUtc": "2026-12-30T20:20:01Z",
+        "slotActualIssueUtc": "2026-12-30T20:20:00Z",
+        "slotClockMode": "fixture",
+        "slotDiagnostic": true,
+        "slotPublishedAtUtc": "2026-12-30T20:20:01Z",
+        "slotQualifiesForRelease": false,
+        "storeExists": true
+      }
+    },
+    "forged_fixture_clock_at_freeze": {
+      "baseline": {
+        "error": null,
+        "explicitPairs": 1,
+        "outcome": "published",
+        "recordDiagnostic": false,
+        "recordIssueUtc": "2026-12-30T20:15:00Z",
+        "recordProvenanceKind": "serving",
+        "recordWithinPublicationWindow": true,
+        "releaseEligiblePairs": 0,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": "2026-12-30T20:15:00Z",
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": "2027-01-01T14:56:44Z",
+        "slotQualifiesForRelease": null,
+        "storeExists": true
+      },
+      "fixed": {
+        "error": "publication issue time 2026-12-30T20:15:00Z is at or before the frozen protocol boundary frozenAtUtc=2026-12-30T20:15:00Z; refusing to publish before/at the protocol freeze (the freeze boundary cannot be overridden)",
+        "explicitPairs": null,
+        "outcome": "error",
+        "recordDiagnostic": null,
+        "recordIssueUtc": null,
+        "recordProvenanceKind": null,
+        "recordWithinPublicationWindow": null,
+        "releaseEligiblePairs": null,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": null,
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": null,
+        "slotQualifiesForRelease": null,
+        "storeExists": false
+      }
+    },
+    "forged_fixture_clock_before_freeze": {
+      "baseline": {
+        "error": null,
+        "explicitPairs": 1,
+        "outcome": "published",
+        "recordDiagnostic": false,
+        "recordIssueUtc": "2026-12-30T20:01:00Z",
+        "recordProvenanceKind": "serving",
+        "recordWithinPublicationWindow": true,
+        "releaseEligiblePairs": 0,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": "2026-12-30T20:01:00Z",
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": "2027-01-01T14:56:44Z",
+        "slotQualifiesForRelease": null,
+        "storeExists": true
+      },
+      "fixed": {
+        "error": "publication issue time 2026-12-30T20:01:00Z is at or before the frozen protocol boundary frozenAtUtc=2026-12-30T20:15:00Z; refusing to publish before/at the protocol freeze (the freeze boundary cannot be overridden)",
+        "explicitPairs": null,
+        "outcome": "error",
+        "recordDiagnostic": null,
+        "recordIssueUtc": null,
+        "recordProvenanceKind": null,
+        "recordWithinPublicationWindow": null,
+        "releaseEligiblePairs": null,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": null,
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": null,
+        "slotQualifiesForRelease": null,
+        "storeExists": false
+      }
+    },
+    "forged_live_now": {
+      "baseline": {
+        "error": null,
+        "explicitPairs": 1,
+        "outcome": "published",
+        "recordDiagnostic": false,
+        "recordIssueUtc": "2026-12-30T20:01:00Z",
+        "recordProvenanceKind": "serving",
+        "recordWithinPublicationWindow": true,
+        "releaseEligiblePairs": 0,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": "2026-12-30T20:01:00Z",
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": "2027-01-01T14:56:44Z",
+        "slotQualifiesForRelease": null,
+        "storeExists": true
+      },
+      "fixed": {
+        "error": "--now is available only with --fixture-clock / --clock-mode fixture; live publication always uses the actual wall clock and its output is never release-eligible",
+        "explicitPairs": null,
+        "outcome": "error",
+        "recordDiagnostic": null,
+        "recordIssueUtc": null,
+        "recordProvenanceKind": null,
+        "recordWithinPublicationWindow": null,
+        "releaseEligiblePairs": null,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": null,
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": null,
+        "slotQualifiesForRelease": null,
+        "storeExists": false
+      }
+    },
+    "live_real_clock_audited_override": {
+      "baseline": {
+        "error": null,
+        "explicitPairs": 0,
+        "outcome": "published",
+        "recordDiagnostic": false,
+        "recordIssueUtc": "2027-01-01T14:56:44Z",
+        "recordProvenanceKind": "serving",
+        "recordWithinPublicationWindow": false,
+        "releaseEligiblePairs": 0,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": "2027-01-01T14:56:44Z",
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": "2027-01-01T14:56:44Z",
+        "slotQualifiesForRelease": null,
+        "storeExists": true
+      },
+      "fixed": {
+        "error": null,
+        "explicitPairs": 0,
+        "outcome": "published",
+        "recordDiagnostic": true,
+        "recordIssueUtc": "2027-01-01T16:14:48Z",
+        "recordProvenanceKind": "retrospective_diagnostic",
+        "recordWithinPublicationWindow": false,
+        "releaseEligiblePairs": 0,
+        "slotActualCommitUtc": "2027-01-01T16:14:48Z",
+        "slotActualIssueUtc": "2027-01-01T16:14:48Z",
+        "slotClockMode": "live",
+        "slotDiagnostic": true,
+        "slotPublishedAtUtc": "2027-01-01T16:14:48Z",
+        "slotQualifiesForRelease": false,
+        "storeExists": true
+      }
+    },
+    "live_real_clock_no_override": {
+      "baseline": {
+        "error": "publication time 2027-01-01T14:56:44Z is 2576.7 min late of the scheduled origin 2026-12-30T20:00:00Z (tolerance +/-30 min); refusing to publish outside the H24 publication window (pass --allow-outside-window only for audited late/post-tip exercise)",
+        "explicitPairs": null,
+        "outcome": "error",
+        "recordDiagnostic": null,
+        "recordIssueUtc": null,
+        "recordProvenanceKind": null,
+        "recordWithinPublicationWindow": null,
+        "releaseEligiblePairs": null,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": null,
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": null,
+        "slotQualifiesForRelease": null,
+        "storeExists": false
+      },
+      "fixed": {
+        "error": "publication issue time 2027-01-01T16:14:48Z is 2654.8 min late of the scheduled origin 2026-12-30T20:00:00Z (tolerance +/-30 min); publication issue time 2027-01-01T16:14:48Z is at or after the origin-known tipoff 2026-12-31T20:00:00Z; refusing live publication outside the H24 publication window / strict pre-tip cutoff (pass --allow-outside-window only for audited diagnostic exercises)",
+        "explicitPairs": null,
+        "outcome": "error",
+        "recordDiagnostic": null,
+        "recordIssueUtc": null,
+        "recordProvenanceKind": null,
+        "recordWithinPublicationWindow": null,
+        "releaseEligiblePairs": null,
+        "slotActualCommitUtc": null,
+        "slotActualIssueUtc": null,
+        "slotClockMode": null,
+        "slotDiagnostic": null,
+        "slotPublishedAtUtc": null,
+        "slotQualifiesForRelease": null,
+        "storeExists": false
+      }
+    }
+  },
+  "tipoff": "2026-12-31T20:00:00Z",
+  "wallClock": {
+    "baseline": {
+      "fixture_clock_after_freeze": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      },
+      "forged_fixture_clock_at_freeze": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      },
+      "forged_fixture_clock_before_freeze": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      },
+      "forged_live_now": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      },
+      "live_real_clock_audited_override": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      },
+      "live_real_clock_no_override": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      }
+    },
+    "fixed": {
+      "fixture_clock_after_freeze": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      },
+      "forged_fixture_clock_at_freeze": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      },
+      "forged_fixture_clock_before_freeze": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      },
+      "forged_live_now": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      },
+      "live_real_clock_audited_override": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      },
+      "live_real_clock_no_override": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      }
+    }
+  }
+}

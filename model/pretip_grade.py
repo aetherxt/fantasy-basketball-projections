@@ -83,10 +83,16 @@ from . import scoring_line
 
 ROOT = Path(__file__).resolve().parents[1]
 GRADING_ROOT = ROOT / "data" / "eval" / "prospective-2027" / "grading"
-CAPTURE_ROOT = ROOT / "data" / "eval" / "prospective-2027" / "capture"
-DEFAULT_STORE = CAPTURE_ROOT / "store"
-DEFAULT_UNIVERSE = CAPTURE_ROOT / "universe.jsonl"
-DEFAULT_CAPTURE_MANIFEST = CAPTURE_ROOT / "capture-manifest.json"
+CAPTURE_ROOT_V1 = ROOT / "data" / "eval" / "prospective-2027" / "capture"
+CAPTURE_ROOT_V2 = ROOT / pp.SUCCESSOR_CAPTURE_ROOT
+# The default protocol artifact is the frozen successor v2 protocol, so the
+# default capture paths point at the v2 store/capture root.  The v1 first pair
+# remains at CAPTURE_ROOT_V1 and is graded/regraded only with explicit
+# --store/--universe/--capture-manifest paths and the archived v1 protocol.
+CAPTURE_ROOT = CAPTURE_ROOT_V2
+DEFAULT_STORE = CAPTURE_ROOT_V2 / "store"
+DEFAULT_UNIVERSE = CAPTURE_ROOT_V2 / "universe.jsonl"
+DEFAULT_CAPTURE_MANIFEST = CAPTURE_ROOT_V2 / "capture-manifest.json"
 DEFAULT_DB = ROOT / "data" / "player-projections.sqlite3"
 DEFAULT_PROTOCOL = pp.DEFAULT_PROTOCOL_PATH / "protocol.json"
 DEFAULT_FIXTURE = ROOT / "model" / "fixtures" / "prospective-2027" / "grading"
@@ -1261,7 +1267,10 @@ def check_no_label_leakage(records, labels) -> dict:
     """Verify final evidence never appears in forecast records.
 
     Forecasts are origin-known inputs; the grader rejects a store that embeds
-    final-label evidence ids, label revision ids or outcome fields.  (A
+    final-label evidence ids, label revision ids or outcome fields anywhere in
+    a record (top level or nested under provenance/case/fallback/extra), and
+    scans the whole record for embedded final evidence tokens.  Schedule
+    evidence ids (``ev:schedule:*``) are origin-known and remain allowed.  (A
     forecast's own simulated ``boxLines`` are forecast draws, not labels.)
     """
     tokens: dict[str, str] = {}
@@ -1274,26 +1283,45 @@ def check_no_label_leakage(records, labels) -> dict:
             if value and not str(value).startswith("ev:schedule:"):
                 tokens[str(value)] = (
                     f"final evidence id of {label['playerGameKey']}")
+
+    def _walk(value, path: str):
+        if isinstance(value, dict):
+            for key, item in value.items():
+                child = f"{path}.{key}" if path else str(key)
+                if key in _FORBIDDEN_RECORD_KEYS:
+                    yield ("field", child, str(key))
+                yield from _walk(item, child)
+        elif isinstance(value, list):
+            for index, item in enumerate(value):
+                yield from _walk(item, f"{path}[{index}]")
+        elif isinstance(value, str):
+            yield ("string", path, value)
+
     findings: list[dict] = []
     for index, record in enumerate(records):
         if not isinstance(record, dict):
             continue
         where = f"record[{index}] {record.get('arm')}/{record.get('recordType')}"
-        for key in _FORBIDDEN_RECORD_KEYS:
-            if key in record:
-                findings.append({"where": where, "field": key,
-                                 "issue": "forbidden final/label field in "
-                                          "forecast record"})
-        scan = {
-            "evidenceIds": record.get("evidenceIds"),
-            "provenance": record.get("provenance"),
-            "case": record.get("case"),
-        }
-        blob = canonical_json(scan)
-        for token, description in tokens.items():
-            if token in blob:
+        string_paths: list[tuple[str, str]] = []
+        for kind, path, value in _walk(record, ""):
+            if kind == "field":
                 findings.append({
-                    "where": where, "token": token,
+                    "where": where, "field": path, "key": value,
+                    "issue": "forbidden final/label field in forecast "
+                             "record"})
+            else:
+                string_paths.append((path, value))
+        blob = canonical_json(record)
+        for token, description in tokens.items():
+            matched_paths = [
+                path for path, value in string_paths if token in value]
+            if not matched_paths and len(token) >= 8 and token in blob:
+                # Long tokens (db final revision ids / final evidence ids) are
+                # matched anywhere in the record, including embedded text.
+                matched_paths = ["<embedded>"]
+            for path in matched_paths:
+                findings.append({
+                    "where": where, "token": token, "path": path,
                     "issue": f"forecast record embeds {description}"})
     return {"checked": True, "findings": findings,
             "tokensChecked": len(tokens)}
@@ -1437,6 +1465,22 @@ _COMMIT_EVIDENCE_KEYS = (
     "publicationCommitUtc", "actualCommitTimeUtc", "commitTimeUtc",
     "actualWriteUtc", "writeUtc", "writeCompletedAtUtc",
 )
+
+# Clock-mode hints that mark diagnostic timing evidence (Fix 1 fixture/forged
+# clocks, audited overrides, tests/mocks).  Absent or unrecognised live labels
+# (for example "live", "wall_clock", "real") remain allowed; a mode carrying
+# any of these hints is never release evidence.
+_NON_LIVE_CLOCK_HINTS = (
+    "fixture", "forged", "override", "audited", "test", "mock", "fake",
+    "simulat", "diagnostic", "manual", "synthetic",
+)
+
+
+def _clock_mode_is_live(mode) -> bool:
+    text = str(mode or "").strip().lower()
+    if not text:
+        return True
+    return not any(hint in text for hint in _NON_LIVE_CLOCK_HINTS)
 
 
 def _commit_time_from_containers(*containers) -> tuple[str | None, str | None]:
@@ -1589,6 +1633,30 @@ def _fit_cutoff_policy(protocol) -> dict:
                 out["floorUtc"] = pc.iso_utc(floor)
             except Exception:  # noqa: BLE001
                 out["floorUtc"] = str(floor)
+                out["invalid"] = True
+        per_arm = (candidate.get("perArmFloorUtc")
+                   or candidate.get("perArmFloorsUtc")
+                   or candidate.get("armFloorsUtc"))
+        if isinstance(per_arm, dict):
+            normalised: dict[str, str] = {}
+            for arm, value in sorted(per_arm.items()):
+                if not value:
+                    continue
+                try:
+                    normalised[str(arm)] = pc.iso_utc(value)
+                except Exception:  # noqa: BLE001
+                    normalised[str(arm)] = str(value)
+                    out["invalid"] = True
+            if normalised:
+                out["perArmFloorUtc"] = normalised
+        # A rolling rule must pin a floor (global or per arm); without one a
+        # stale fit could pass as long as it precedes its own origin.
+        if not out.get("floorUtc") and not out.get("perArmFloorUtc"):
+            out["invalid"] = True
+        for flag in ("requireStrictlyBeforeOrigin", "requireNotAfterIssue",
+                     "requireNotAfterCommit"):
+            if flag in candidate:
+                out[flag] = bool(candidate[flag])
         return out
     cutoff = None
     for key in ("cutoffUtc", "fixedCutoffUtc", "effectiveFitCutoffUtc",
@@ -1631,7 +1699,8 @@ def _fit_cutoff_policy(protocol) -> dict:
     }
 
 
-def _fit_cutoff_release_reasons(record, case, policy) -> list[str]:
+def _fit_cutoff_release_reasons(record, case, policy,
+                                slot_entry=None) -> list[str]:
     reasons: list[str] = []
     raw = record.get("fitCutoffUtc")
     origin = _utc(case["scheduledOriginUtc"])
@@ -1649,6 +1718,14 @@ def _fit_cutoff_release_reasons(record, case, policy) -> list[str]:
         issue = None
     if issue is not None and cutoff > issue:
         reasons.append("fit_cutoff_after_actual_issue")
+    commit_iso, commit_source = _record_commit_evidence(record, slot_entry)
+    if commit_iso is not None:
+        try:
+            commit = _utc(commit_iso)
+        except Exception:  # noqa: BLE001
+            commit = None
+        if commit is not None and cutoff > commit:
+            reasons.append("fit_cutoff_after_publication_commit")
     mode = policy.get("mode")
     if mode == "strict_before_first_origin":
         first = policy.get("firstOriginUtc") or pp.FIRST_ELIGIBLE_SLOT_UTC
@@ -1668,8 +1745,14 @@ def _fit_cutoff_release_reasons(record, case, policy) -> list[str]:
             except Exception:  # noqa: BLE001
                 reasons.append("fit_cutoff_policy_invalid")
     elif mode == "rolling":
-        floor = policy.get("floorUtc")
-        if floor:
+        if policy.get("invalid"):
+            reasons.append("fit_cutoff_policy_invalid")
+        arm = str(record.get("arm") or "")
+        per_arm = policy.get("perArmFloorUtc") or {}
+        floor = per_arm.get(arm) or policy.get("floorUtc")
+        if not floor:
+            reasons.append("fit_cutoff_floor_missing")
+        else:
             try:
                 if cutoff < _utc(floor):
                     reasons.append("fit_cutoff_before_declared_floor")
@@ -1768,6 +1851,19 @@ def _release_timing_reasons(*, record, case, label, protocol,
         computed_late = issue >= origin_tipoff
         if isinstance(claimed_late, bool) and claimed_late != computed_late:
             reasons.append("publication_late_evidence_conflict")
+    # Fix 1 diagnostic clock contract: fixture/forged clocks and audited
+    # timing overrides are diagnostic, never release evidence, even if a
+    # record claims serving provenance.
+    if isinstance(publication, dict):
+        if publication.get("diagnosticCapture") is True:
+            reasons.append("publication_diagnostic_capture")
+        if publication.get("auditedTimingOverride") is True:
+            reasons.append("publication_audited_timing_override")
+        clock_mode = str(publication.get("clockMode") or "").strip().lower()
+        if clock_mode and not _clock_mode_is_live(clock_mode):
+            reasons.append(f"publication_non_live_clock:{clock_mode}")
+    if record.get("diagnostic") is True:
+        reasons.append("record_diagnostic")
     return list(dict.fromkeys(reasons))
 
 
@@ -1966,6 +2062,22 @@ def _slot_release_checks(slot: str, protocol, capture_inputs,
                             "capture_manifest_wall_clock_issue_conflict")
                 except Exception:  # noqa: BLE001
                     reasons.append("capture_manifest_wall_clock_invalid")
+            # Diagnostic clock / timing-override evidence can never qualify
+            # for release, even if individual records claim serving provenance.
+            slot_clock = str(
+                entry.get("clockMode") or publication.get("clockMode")
+                or "").strip().lower()
+            if slot_clock and not _clock_mode_is_live(slot_clock):
+                reasons.append(
+                    f"capture_manifest_slot_non_live_clock:{slot_clock}")
+            if entry.get("diagnostic") is True or \
+                    publication.get("diagnosticCapture") is True or \
+                    entry.get("diagnosticCapture") is True:
+                reasons.append("capture_manifest_slot_diagnostic_capture")
+            if entry.get("auditedTimingOverride") is True or \
+                    publication.get("auditedTimingOverride") is True:
+                reasons.append(
+                    "capture_manifest_slot_audited_timing_override")
     return {
         "originSlot": slot,
         "eligible": not reasons,
@@ -2071,7 +2183,7 @@ def _apply_release_eligibility(selected, release_block, protocol) -> dict:
                     record=record, case=item["case"], label=item.get("label"),
                     protocol=protocol, slot_entry=entry))
                 reasons.extend(_fit_cutoff_release_reasons(
-                    record, item["case"], policy))
+                    record, item["case"], policy, slot_entry=entry))
             reasons = list(dict.fromkeys(reasons))
             arm_entry["releaseReasons"] = sorted(reasons)
             if arm_entry.get("bucket") in USABLE_BUCKETS or \
@@ -2673,6 +2785,746 @@ def _non_vacuous_outcome_states(counter):
 
 
 # ===========================================================================
+# Successor coverage accountancy (missed slots) and baseline fallbacks
+# ===========================================================================
+
+
+def _is_successor_protocol(protocol) -> bool:
+    """True for successor (version >= 2) protocol documents."""
+    try:
+        version = ((protocol or {}).get("protocol") or {}).get("version")
+        return int(version or 1) >= pp.SUCCESSOR_PROTOCOL_VERSION
+    except (TypeError, ValueError):
+        return False
+
+
+def _label_h24_origin(label, *, offset_hours=24.0,
+                      tolerance_minutes=30.0):
+    """Derive the H24 origin slot UTC from a final-label tipoff, or None.
+
+    Only regular-season 2027 labels with a known tipoff and non-revised
+    schedule identity are eligible.  Labels carry the final verified (or
+    scheduled origin-known) tipoff; the H24 origin is ``tipoff - 24 h``.
+    """
+    if not isinstance(label, dict):
+        return None
+    game = str(label.get("gameId") or "")
+    if len(game) != 10 or not game.startswith("002"):
+        return None
+    if str(label.get("season")) != pp.SEASON:
+        return None
+    if label.get("scheduleIdentity") == "revised":
+        return None
+    tipoff_raw = label.get("verifiedTipoffUtc")
+    if not tipoff_raw:
+        provenance = label.get("provenance") or {}
+        tipoff_raw = provenance.get("scheduledTipoffUtc") or provenance.get(
+            "originKnownTipoffUtc")
+    if not tipoff_raw:
+        return None
+    try:
+        tipoff = _utc(tipoff_raw)
+    except Exception:  # noqa: BLE001
+        return None
+    origin = tipoff - timedelta(hours=offset_hours)
+    expected = tipoff - timedelta(hours=offset_hours)
+    if abs((origin - expected).total_seconds()) / 60.0 > \
+            tolerance_minutes + 1e-9:
+        return None
+    return origin
+
+
+def _coverage_accountancy(protocol, capture_inputs, label_package, *,
+                          full_eligible_cases=0,
+                          primary_eligible_cases=0) -> dict:
+    """Report missed H24 slots separately from capture-conditional coverage.
+
+    Capture-conditional denominators (``coverage.fullEligible`` /
+    ``coverage.primaryEligible``) are never changed here: they count captured
+    universe cases only.  Eligible H24 slots in the declared successor study
+    window with no capture/universe evidence are derived from final-label
+    evidence, the capture manifest's optional expected-slot list and the
+    protocol's declared missed slots; declared predecessor-gap slots before
+    the study start are reported as historical gap evidence only.
+    """
+    block = protocol.get("coverageAccountancy") or {}
+    window = block.get("studyWindow") or {}
+    first_iso = window.get("firstEligibleSlotUtc") \
+        or protocol.get("firstEligibleSlotUtc") \
+        or pp.FIRST_ELIGIBLE_SLOT_UTC
+    first_dt = _utc(first_iso)
+    stop = date.fromisoformat(protocol.get("stopDate") or pp.STOP_DATE)
+    h24 = protocol.get("h24") or {}
+    offset_hours = float(h24.get("slotOffsetHours",
+                                 pp.SLOT_OFFSET_HOURS) or 24.0)
+    origin_tol = float(h24.get("commonOriginToleranceMinutes",
+                               pp.COMMON_ORIGIN_TOLERANCE_MINUTES) or 30.0)
+    rows = (capture_inputs.get("universe") or {}).get("rows") or []
+    cases = capture_inputs.get("cases") or []
+    records = capture_inputs.get("records") or []
+    capture_manifest = capture_inputs.get("captureManifest") or {}
+    manifest_slots = capture_manifest.get("slots") or []
+
+    def _slot_origin(slot, fallback=None):
+        raw = fallback
+        if raw is None and isinstance(slot, str) and "@" in slot:
+            raw = slot.split("@", 1)[1]
+        if raw is None:
+            return None, None
+        try:
+            dt = _utc(raw)
+        except Exception:  # noqa: BLE001
+            return None, None
+        return dt, _iso(dt)
+
+    def _slot_key(origin_dt):
+        return f"H24@{_iso(origin_dt)}"
+
+    # --- Slots with capture/universe evidence (universe rows, cases, records).
+    evidence: dict[str, dict] = {}
+
+    def _evidence_entry(slot, *, origin=None, target=None, tipoff=None,
+                        game=None):
+        info = evidence.setdefault(slot, {
+            "scheduledOriginUtc": None, "scheduledTipoffUtc": None,
+            "targetDate": None, "gameIds": set(), "caseKeys": set(),
+            "universeRows": 0, "records": 0,
+        })
+        if origin and not info["scheduledOriginUtc"]:
+            info["scheduledOriginUtc"] = origin
+        if tipoff and not info["scheduledTipoffUtc"]:
+            info["scheduledTipoffUtc"] = tipoff
+        if target and not info["targetDate"]:
+            info["targetDate"] = target
+        if game:
+            info["gameIds"].add(str(game))
+        return info
+
+    for case in cases:
+        slot = str(case.get("originSlot"))
+        info = _evidence_entry(
+            slot, origin=case.get("scheduledOriginUtc"),
+            target=case.get("targetDate"), game=case.get("gameId"))
+        info["caseKeys"].add(case.get("caseKey"))
+        if case.get("scheduledTipoffUtc") and not info["scheduledTipoffUtc"]:
+            info["scheduledTipoffUtc"] = case.get("scheduledTipoffUtc")
+    for row in rows:
+        slot = str(row.get("originSlot"))
+        info = _evidence_entry(
+            slot, origin=row.get("scheduledOriginUtc"),
+            target=row.get("targetDate"), tipoff=row.get("scheduledTipoffUtc"),
+            game=row.get("gameId"))
+        info["universeRows"] += 1
+        info["caseKeys"].add(row.get("caseKey"))
+    for record in records:
+        case = record.get("case") or {}
+        slot = str(case.get("originSlot"))
+        info = _evidence_entry(
+            slot, origin=case.get("scheduledOriginUtc"),
+            target=case.get("targetDate"),
+            tipoff=case.get("scheduledTipoffUtc"), game=case.get("gameId"))
+        info["records"] += 1
+
+    manifest_by_slot: dict[str, dict] = {}
+    for entry in manifest_slots:
+        if not isinstance(entry, dict):
+            continue
+        slot = str(entry.get("originSlot") or "")
+        if not slot:
+            origin_dt, origin_iso = _slot_origin(
+                None, entry.get("scheduledOriginUtc"))
+            if origin_iso is None:
+                continue
+            slot = _slot_key(origin_dt)
+        manifest_by_slot.setdefault(slot, entry)
+
+    captured_slots: list[dict] = []
+    evidence_origins: list[tuple[datetime, str]] = []
+    captured_game_ids: set[str] = set()
+    captured_origin_by_iso: dict[str, datetime] = {}
+    out_of_window: list[dict] = []
+    for slot in sorted(
+            evidence,
+            key=lambda name: (str(evidence[name].get("scheduledOriginUtc")),
+                              name)):
+        info = evidence[slot]
+        origin_dt, origin_iso = _slot_origin(
+            slot, info.get("scheduledOriginUtc"))
+        target = info.get("targetDate")
+        try:
+            target_date = date.fromisoformat(str(target)[:10]) if target \
+                else None
+        except ValueError:
+            target_date = None
+        in_window = bool(
+            origin_dt is not None and origin_dt >= first_dt and
+            (target_date is None or target_date <= stop))
+        entry = manifest_by_slot.get(slot)
+        row = {
+            "originSlot": slot,
+            "scheduledOriginUtc": origin_iso,
+            "scheduledTipoffUtc": info.get("scheduledTipoffUtc"),
+            "targetDate": target,
+            "gameIds": sorted(info["gameIds"]),
+            "universeRows": int(info["universeRows"]),
+            "records": int(info["records"]),
+            "eligibleCases": len(info["caseKeys"]),
+            "captureManifestEntry": entry is not None,
+            "captureManifestRecordCount": (
+                (entry.get("records") or {}).get("count")
+                if isinstance(entry, dict) else None),
+            "inStudyWindow": in_window,
+        }
+        captured_slots.append(row)
+        if origin_dt is not None:
+            evidence_origins.append((origin_dt, slot))
+            captured_origin_by_iso[origin_iso] = origin_dt
+        captured_game_ids.update(info["gameIds"])
+        if not in_window:
+            out_of_window.append({
+                "originSlot": slot,
+                "scheduledOriginUtc": origin_iso,
+                "targetDate": target,
+                "reason": "evidence_slot_outside_declared_v2_study_window",
+                "eligibleCases": len(info["caseKeys"]),
+            })
+
+    manifest_only: list[dict] = []
+    for slot in sorted(manifest_by_slot):
+        if slot in evidence:
+            continue
+        entry = manifest_by_slot[slot]
+        origin_dt, origin_iso = _slot_origin(
+            slot, entry.get("scheduledOriginUtc"))
+        case_keys = entry.get("caseKeys") or []
+        manifest_only.append({
+            "originSlot": slot,
+            "scheduledOriginUtc": origin_iso,
+            "scheduledTipoffUtc": entry.get("scheduledTipoffUtc"),
+            "targetDate": entry.get("targetDate"),
+            "gameIds": sorted(entry.get("gameIds") or []),
+            "eligibleCaseCount": entry.get("eligibleCaseCount"),
+            "caseKeys": list(case_keys),
+            "reason": "capture_manifest_slot_without_universe_evidence",
+            "note": "capture manifest lists the slot but there are no "
+                    "universe rows or forecast records for it; it is not "
+                    "captured coverage evidence and is not silently dropped",
+            "originDt": origin_dt,
+        })
+
+    # --- Missed slots in the v2 study window (unified by canonical origin).
+    missed: dict[str, dict] = {}
+
+    def _missed_entry(origin_dt, *, source, reason, game_ids=(),
+                      label_cases=(), declared_cases=None,
+                      expected_cases=None, manifest_only=False,
+                      note=None):
+        origin_iso = _iso(origin_dt)
+        slot = _slot_key(origin_dt)
+        info = missed.setdefault(slot, {
+            "originSlot": slot,
+            "scheduledOriginUtc": origin_iso,
+            "sources": [],
+            "reasons": [],
+            "gameIds": set(),
+            "labelDerivedCaseKeys": set(),
+            "declaredEligibleCases": None,
+            "expectedEligibleCases": None,
+            "manifestEligibleCaseCount": None,
+            "notes": [],
+        })
+        if source not in info["sources"]:
+            info["sources"].append(source)
+        if reason not in info["reasons"]:
+            info["reasons"].append(reason)
+        info["gameIds"].update(str(game) for game in game_ids if game)
+        info["labelDerivedCaseKeys"].update(
+            str(key) for key in label_cases if key)
+        if declared_cases is not None and info["declaredEligibleCases"] is None:
+            info["declaredEligibleCases"] = int(declared_cases)
+        if expected_cases is not None and info["expectedEligibleCases"] is None:
+            info["expectedEligibleCases"] = int(expected_cases)
+        if manifest_only:
+            info["manifestEligibleCaseCount"] = 0
+        if note and note not in info["notes"]:
+            info["notes"].append(note)
+        return info
+
+    # Declared predecessor gap (before study start; never v2 missed slots).
+    predecessor = block.get("predecessorGap") or {}
+    predecessor_slots = []
+    for row in predecessor.get("slots") or []:
+        if not isinstance(row, dict):
+            continue
+        entry = copy.deepcopy(row)
+        try:
+            origin_dt = _utc(row.get("scheduledOriginUtc")
+                             or str(row.get("originSlot", "")).split("@")[-1])
+            entry["beforeV2StudyStart"] = origin_dt < first_dt
+        except Exception:  # noqa: BLE001
+            entry["beforeV2StudyStart"] = None
+        predecessor_slots.append(entry)
+    predecessor_captured = [row for row in predecessor_slots
+                            if row.get("captured") is True]
+    predecessor_uncaptured = [row for row in predecessor_slots
+                              if row.get("captured") is not True]
+
+    def _case_sum(rows, key, *, captured=None):
+        total = 0
+        for row in rows:
+            if captured is not None and row.get("captured") is not captured:
+                continue
+            value = row.get(key)
+            if isinstance(value, int) and not isinstance(value, bool):
+                total += value
+        return total
+
+    predecessor_counts = {
+        "slotsListed": len(predecessor_slots),
+        "capturedSlots": len(predecessor_captured),
+        "uncapturedSlots": len(predecessor_uncaptured),
+        "eligibleCasesKnown": _case_sum(predecessor_slots, "eligibleCases"),
+        "capturedCases": _case_sum(predecessor_slots, "eligibleCases",
+                                   captured=True),
+        "uncapturedCasesKnown": _case_sum(predecessor_slots, "eligibleCases",
+                                          captured=False),
+        "declaredSummary": copy.deepcopy(predecessor.get("summary")),
+    }
+
+    # Declared missed slots inside the study window.
+    declared_rows = block.get("declaredMissedSlots") or []
+    declared_in_window: list[dict] = []
+    declared_captured: list[dict] = []
+    for row in declared_rows:
+        if not isinstance(row, dict):
+            continue
+        raw = row.get("scheduledOriginUtc") or row.get("originSlot")
+        try:
+            origin_dt = _utc(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        if origin_dt < first_dt:
+            continue
+        slot = row.get("originSlot") or _slot_key(origin_dt)
+        if slot in evidence or any(
+                abs((origin_dt - captured_dt).total_seconds()) / 60.0 <=
+                origin_tol for captured_dt, _ in evidence_origins):
+            declared_captured.append({
+                "originSlot": slot,
+                "scheduledOriginUtc": _iso(origin_dt),
+                "note": "declared missed slot has capture/universe evidence; "
+                        "counted as captured, not missed",
+            })
+            continue
+        entry = _missed_entry(
+            origin_dt, source="protocol_declared_missed_slot",
+            reason=str(row.get("reason") or "declared_missed_slot"),
+            game_ids=row.get("gameIds") or [],
+            declared_cases=row.get("eligibleCases"))
+        entry["declared"] = True
+        declared_in_window.append({
+            "originSlot": entry["originSlot"],
+            "scheduledOriginUtc": entry["scheduledOriginUtc"],
+            "gameIds": sorted(entry["gameIds"]),
+            "eligibleCases": row.get("eligibleCases"),
+            "reason": row.get("reason"),
+            "source": "protocol.declaredMissedSlots",
+        })
+
+    # Label-derived slots inside the study window with no capture evidence.
+    label_groups: dict[str, dict] = {}
+    for label in (label_package or {}).get("labels") or []:
+        origin_dt = _label_h24_origin(
+            label, offset_hours=offset_hours,
+            tolerance_minutes=origin_tol)
+        if origin_dt is None or origin_dt < first_dt:
+            continue
+        target_raw = label.get("targetDate")
+        try:
+            target_date = date.fromisoformat(str(target_raw)[:10]) \
+                if target_raw else origin_dt.date() + timedelta(days=1)
+        except ValueError:
+            target_date = None
+        if target_date is not None and target_date > stop:
+            continue
+        game_id = str(label.get("gameId") or "")
+        if game_id in captured_game_ids:
+            continue
+        if any(abs((origin_dt - captured_dt).total_seconds()) / 60.0 <=
+               origin_tol for captured_dt, _ in evidence_origins):
+            # Within the H24 tolerance of a captured slot origin: treat as
+            # that captured slot (no false missed slot for rounded origins).
+            continue
+        group = label_groups.setdefault(_slot_key(origin_dt), {
+            "originDt": origin_dt, "gameIds": set(), "caseKeys": set(),
+            "tipoffs": set()})
+        group["gameIds"].add(game_id)
+        group["caseKeys"].add(str(label.get("playerGameKey")))
+        if label.get("verifiedTipoffUtc"):
+            try:
+                group["tipoffs"].add(_iso(_utc(label["verifiedTipoffUtc"])))
+            except Exception:  # noqa: BLE001
+                pass
+    for slot, group in sorted(label_groups.items(),
+                              key=lambda item: item[1]["originDt"]):
+        entry = _missed_entry(
+            group["originDt"],
+            source="final_label_evidence",
+            reason="no_capture_or_universe_evidence",
+            game_ids=sorted(group["gameIds"]),
+            label_cases=sorted(group["caseKeys"]),
+            note="label-derived lower bound: the final-label package covers "
+                 "captured cases and case-player follow-ups only")
+        entry["labelDerivedScheduledTipoffUtc"] = sorted(group["tipoffs"])
+        entry["labelDerivedCaseKeys"] = sorted(group["caseKeys"])
+
+    # Optional capture-manifest expected-slot evidence.
+    expected_entries: list[dict] = []
+    for key in ("expectedSlots", "scheduleSlots", "expectedH24Slots"):
+        value = capture_manifest.get(key)
+        if isinstance(value, list):
+            expected_entries.extend(
+                entry for entry in value if isinstance(entry, dict))
+    for row in expected_entries:
+        raw = row.get("scheduledOriginUtc") or row.get("originSlot")
+        try:
+            origin_dt = _utc(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        if origin_dt < first_dt:
+            continue
+        slot = row.get("originSlot") or _slot_key(origin_dt)
+        if slot in evidence or any(
+                abs((origin_dt - captured_dt).total_seconds()) / 60.0 <=
+                origin_tol for captured_dt, _ in evidence_origins):
+            continue
+        cases_value = row.get("eligibleCaseCount", row.get("caseCount",
+                                                           row.get("eligibleCases")))
+        entry = _missed_entry(
+            origin_dt,
+            source="capture_manifest_expected_slots",
+            reason=str(row.get("reason")
+                       or "expected_slot_not_captured"),
+            game_ids=row.get("gameIds") or ([row["gameId"]]
+                                            if row.get("gameId") else []),
+            expected_cases=(cases_value
+                            if isinstance(cases_value, int)
+                            and not isinstance(cases_value, bool) else None),
+            note="capture manifest expectedSlots entry without capture/"
+                 "universe evidence")
+
+    # Manifest slots with no universe evidence (not silently dropped).
+    for row in manifest_only:
+        origin_dt = row.pop("originDt", None)
+        if origin_dt is None or origin_dt < first_dt:
+            continue
+        if row["originSlot"] in evidence:
+            continue
+        eligible = row.get("eligibleCaseCount")
+        entry = _missed_entry(
+            origin_dt,
+            source="capture_manifest_slot_without_universe_evidence",
+            reason="capture_manifest_slot_without_universe_evidence",
+            game_ids=row.get("gameIds") or [],
+            manifest_only=True,
+            note=row["note"])
+        entry["manifestEligibleCaseCount"] = (
+            int(eligible) if isinstance(eligible, int) and not isinstance(
+                eligible, bool) else 0)
+        entry["manifestCaseKeys"] = list(row.get("caseKeys") or [])
+
+    missed_rows: list[dict] = []
+    for slot in sorted(missed, key=lambda name: missed[name][
+            "scheduledOriginUtc"]):
+        info = missed[slot]
+        declared_cases = info["declaredEligibleCases"]
+        expected_cases = info["expectedEligibleCases"]
+        manifest_cases = info["manifestEligibleCaseCount"]
+        label_cases = len(info["labelDerivedCaseKeys"])
+        known = [value for value in (declared_cases, expected_cases,
+                                     manifest_cases, label_cases)
+                 if isinstance(value, int)]
+        cases_lower_bound = max(known) if known else None
+        missed_rows.append({
+            "originSlot": slot,
+            "scheduledOriginUtc": info["scheduledOriginUtc"],
+            "gameIds": sorted(info["gameIds"]),
+            "sources": list(info["sources"]),
+            "reasons": list(info["reasons"]),
+            "declared": bool(info.get("declared")),
+            "declaredEligibleCases": declared_cases,
+            "expectedEligibleCases": expected_cases,
+            "manifestEligibleCaseCount": manifest_cases,
+            "labelDerivedCases": label_cases,
+            "labelDerivedCaseKeys": sorted(info["labelDerivedCaseKeys"]),
+            "eligibleCasesKnownLowerBound": cases_lower_bound,
+            "inStudyWindow": True,
+            "captureConditionalDenominatorEligible": False,
+            "retroactivePublicationAllowed": False,
+            "notes": list(info["notes"]),
+        })
+    reason_counts: dict[str, int] = {}
+    for row in missed_rows:
+        for reason in row["reasons"]:
+            reason_counts[reason] = reason_counts.get(reason, 0) + 1
+    missed_cases_lower_bound = sum(
+        row["eligibleCasesKnownLowerBound"] or 0 for row in missed_rows)
+    captured_eligible_cases = sum(row["eligibleCases"] for row in captured_slots)
+    label_derived_rows = [row for row in missed_rows
+                          if "final_label_evidence" in row["sources"]]
+    results = {
+        "schemaVersion": block.get("schemaVersion")
+        or "prospective-coverage-accountancy-1",
+        "declared": True,
+        "basis": "capture_conditional",
+        "statement": block.get("statement"),
+        "studyWindow": {
+            "firstEligibleSlotUtc": first_iso,
+            "stopDate": stop.isoformat(),
+            "inclusive": bool(window.get("inclusive", True)),
+            "eligibleSlotRule": window.get("eligibleSlotRule"),
+            "firstSlotRule": window.get("firstSlotRule"),
+        },
+        "missedSlotDefinition": block.get("missedSlotDefinition"),
+        "capturedSlots": captured_slots,
+        "capturedSlotsWithoutUniverseEvidence": manifest_only,
+        "outOfStudyWindowEvidenceSlots": out_of_window,
+        "missedSlots": {
+            "declared": declared_in_window,
+            "declaredButCaptured": declared_captured,
+            "derivedFromLabels": label_derived_rows,
+            "derivedFromCaptureManifestExpectedSlots": [
+                row for row in missed_rows
+                if "capture_manifest_expected_slots" in row["sources"]],
+            "capturedSlotsWithoutUniverseEvidence": [
+                row for row in missed_rows
+                if "capture_manifest_slot_without_universe_evidence" in
+                row["sources"]],
+            "all": missed_rows,
+            "counts": {
+                "capturedSlots": len(captured_slots),
+                "capturedEligibleCases": captured_eligible_cases,
+                "capturedSlotsWithoutUniverseEvidence": len(manifest_only),
+                "declaredMissedSlots": len(declared_in_window),
+                "declaredMissedCases": sum(
+                    row.get("eligibleCases") or 0
+                    for row in declared_in_window),
+                "declaredMissedSlotsWithCaptureEvidence": len(
+                    declared_captured),
+                "labelDerivedMissedSlots": len(label_derived_rows),
+                "labelDerivedMissedCasesLowerBound": sum(
+                    row["labelDerivedCases"] for row in label_derived_rows),
+                "captureManifestExpectedMissedSlots": len([
+                    row for row in missed_rows
+                    if "capture_manifest_expected_slots" in row["sources"]]),
+                "totalMissedSlots": len(missed_rows),
+                "missedCasesKnownLowerBound": missed_cases_lower_bound,
+            },
+            "reasons": dict(sorted(reason_counts.items())),
+            "note": "missed slots/cases are reported separately from the "
+                    "capture-conditional coverage denominators; label-derived "
+                    "case counts are lower bounds (labels cover captured "
+                    "cases and case-player follow-ups only)",
+        },
+        "predecessorGap": {
+            "scope": predecessor.get("scope"),
+            "inV2StudyWindow": False,
+            "slots": predecessor_slots,
+            "counts": predecessor_counts,
+            "note": predecessor.get("note"),
+        },
+        "reconciliation": {
+            "captureConditionalDenominatorsOnly": True,
+            "coverageDenominators": {
+                "fullEligibleCases": int(full_eligible_cases),
+                "primaryEligibleCases": int(primary_eligible_cases),
+                "capturedSlots": len(captured_slots),
+                "capturedUniverseCases": captured_eligible_cases,
+            },
+            "expectedEligibleCasesKnownLowerBound": (
+                captured_eligible_cases + missed_cases_lower_bound),
+            "missedSlotsEnterCoverageDenominators": False,
+            "missedSlotsEnterMatchedPairs": False,
+            "missedSlotsEnterGates": False,
+            "retroactivePublicationAllowed": False,
+            "formula": (block.get("reconciliation") or {}).get("formula"),
+            "noSilentDrop": (block.get("reconciliation") or {}).get(
+                "noSilentDrop"),
+            "missingUniverseEvidence": (block.get("reconciliation") or {}).get(
+                "missingUniverseEvidence"),
+            "note": "the full/primary eligible denominators count captured "
+                    "universe cases only; missed slots/cases above are never "
+                    "added to these denominators, matched pairs or gates",
+        },
+        "evidenceSources": copy.deepcopy(block.get("evidenceSources")),
+        "reporting": copy.deepcopy(block.get("reporting")),
+    }
+    return results
+
+
+_BASELINE_COMPONENT_NAMES = ("closing", "role", "matchup", "injury")
+_BASELINE_FLAT_COMPONENT_FIELDS = {
+    "closing": "closingStatus",
+    "role": "roleStatus",
+    "matchup": "matchupStatus",
+    "injury": "injuryStatus",
+}
+
+
+def _component_status_text(value) -> str:
+    if value is True:
+        return "applied"
+    if value is False:
+        return "unavailable"
+    if isinstance(value, dict):
+        for key in ("status", "state", "value", "applied"):
+            if key in value and value[key] is not None:
+                return _component_status_text(value[key])
+        return ""
+    return str(value or "").strip()
+
+
+def _component_status_applied(text: str) -> bool:
+    return str(text or "").strip().lower() in (
+        "applied", "true", "used", "ok", "present")
+
+
+def _component_status_not_applicable(text: str) -> bool:
+    return str(text or "").strip().lower() in (
+        "not_applicable", "not applicable", "n/a", "na", "none",
+        "not_applicable_origin_known", "not_applicable_no_injury")
+
+
+def _record_component_statuses(record) -> dict:
+    statuses: dict[str, str] = {}
+    if not isinstance(record, dict):
+        return statuses
+    provenance = record.get("provenance") or {}
+    fit = provenance.get("fitComponents")
+    if isinstance(fit, dict):
+        for name in _BASELINE_COMPONENT_NAMES:
+            if name in fit and fit[name] is not None:
+                text = _component_status_text(fit[name])
+                if text:
+                    statuses[name] = text
+    applied = (provenance.get("configuration") or {}).get("applied")
+    if isinstance(applied, dict):
+        for name, field in _BASELINE_FLAT_COMPONENT_FIELDS.items():
+            if name not in statuses and applied.get(field):
+                text = _component_status_text(applied.get(field))
+                if text:
+                    statuses[name] = text
+    for name, field in _BASELINE_FLAT_COMPONENT_FIELDS.items():
+        if name in statuses:
+            continue
+        value = record.get(field)
+        if value is None:
+            value = provenance.get(field)
+        if value is not None:
+            text = _component_status_text(value)
+            if text:
+                statuses[name] = text
+    return statuses
+
+
+def _baseline_component_fallbacks(protocol, player_games, order) -> dict:
+    """Report baseline fallback + component evidence from the graded store."""
+    declaration = protocol.get("baselineComponentFallbacks") or {}
+    control_arm = protocol["arms"]["control"]
+    buckets: Counter = Counter()
+    fallback_reasons: Counter = Counter()
+    abstention_reasons: Counter = Counter()
+    component_statuses = {name: Counter() for name in _BASELINE_COMPONENT_NAMES}
+    records_with_components = 0
+    for pg in order:
+        item = player_games.get(pg) or {}
+        entry = (item.get("arms") or {}).get(control_arm) or {}
+        bucket = str(entry.get("bucket") or "missing")
+        buckets[bucket] += 1
+        record = entry.get("selected")
+        if bucket == "fallback":
+            fallback = (record or {}).get("fallback")
+            if isinstance(fallback, dict):
+                fallback_reasons[str(fallback.get("reason")
+                                     or fallback.get("source")
+                                     or "fallback")] += 1
+            else:
+                fallback_reasons[str((record or {}).get("reason")
+                                     or "fallback")] += 1
+        if bucket == "abstained":
+            abstention_reasons[str(entry.get("reason") or "abstained")] += 1
+        statuses = _record_component_statuses(record)
+        if statuses:
+            records_with_components += 1
+        for name, text in statuses.items():
+            component_statuses[name][text] += 1
+    components: dict[str, dict] = {}
+    for name in _BASELINE_COMPONENT_NAMES:
+        counter = component_statuses[name]
+        applied = sum(count for status, count in counter.items()
+                      if _component_status_applied(status))
+        not_applicable = sum(count for status, count in counter.items()
+                             if not _component_status_applied(status)
+                             and _component_status_not_applicable(status))
+        unavailable = sum(count for status, count in counter.items()
+                          if not _component_status_applied(status)
+                          and not _component_status_not_applicable(status))
+        components[name] = {
+            "statuses": dict(sorted(counter.items())),
+            "applied": int(applied),
+            "unavailable": int(unavailable),
+            "notApplicable": int(not_applicable),
+            "unavailableReasons": {
+                status: int(count) for status, count in sorted(counter.items())
+                if not _component_status_applied(status)
+                and not _component_status_not_applicable(status)},
+            "evidenceRecords": int(sum(counter.values())),
+            "evidenceAvailable": bool(counter),
+        }
+    fallback_count = int(buckets.get("fallback", 0))
+    return {
+        "declared": bool(declaration),
+        "arm": control_arm,
+        "policy": copy.deepcopy(declaration.get("policy"))
+        if declaration else None,
+        "componentsDeclared": copy.deepcopy(declaration.get("components"))
+        if declaration else None,
+        "historicalEvidence": {
+            "label": "declared_historical_evidence_not_live_v2_counts",
+            "knownFirstPairEvidence": copy.deepcopy(
+                declaration.get("knownFirstPairEvidence"))
+            if declaration else None,
+            "scratchEvidence": copy.deepcopy(
+                declaration.get("scratchEvidence")) if declaration else None,
+        },
+        "liveCounts": copy.deepcopy(declaration.get("successorLiveCounts"))
+        if declaration else {"status": "not_declared"},
+        "reporting": {
+            "basis": "selected baseline records on the full eligible cohort "
+                     "in this graded store; extracted from provenance."
+                     "fitComponents and record fallback fields",
+            "eligibleCases": len(order),
+            "buckets": {key: int(buckets.get(key, 0))
+                        for key in COVERAGE_BUCKETS if buckets.get(key)},
+            "fallbackCount": fallback_count,
+            "fallbackReasons": dict(sorted(fallback_reasons.items())),
+            "abstainedCount": int(buckets.get("abstained", 0)),
+            "abstentionReasons": dict(sorted(abstention_reasons.items())),
+            "recordsWithComponentEvidence": int(records_with_components),
+            "componentEvidenceAvailable": records_with_components > 0,
+            "components": components,
+            "fallbackCountMatchesCoverage": True,
+        },
+        "note": (
+            "component counts are extracted per graded store from baseline "
+            "records; a store without component evidence reports "
+            "evidenceRecords=0 rather than borrowing the historical first-pair "
+            "or scratch counts. v2 live counts are pending a fresh-snapshot "
+            "capture/grade (data-blocked in this checkout)."),
+    }
+
+
+# ===========================================================================
 # Matched metrics, contrasts and uncertainty
 # ===========================================================================
 
@@ -3204,7 +4056,7 @@ def _pct(value):
 def evaluate_gates(protocol, *, release_eval, matched_eval, coverage_primary,
                    cohort, focal_coverage, comparator_info,
                    episode_summary, release_eligibility=None,
-                   leakage=None) -> dict:
+                   leakage=None, accountancy=None) -> dict:
     """Apply the predeclared candidate release gates (never activation)."""
     margins = (protocol.get("metrics") or {}).get("effectMargins") or {}
     minimum = (protocol.get("eligibility") or {}).get("headlineMinimum") or {}
@@ -3449,6 +4301,40 @@ def evaluate_gates(protocol, *, release_eval, matched_eval, coverage_primary,
             "status": "pass" if (leakage.get("checked") and not findings)
             else "fail",
         }
+    if accountancy is not None:
+        missed_counts = (accountancy.get("missedSlots") or {}).get(
+            "counts") or {}
+        captured_counts = {
+            "capturedSlots": missed_counts.get("capturedSlots"),
+            "capturedEligibleCases": missed_counts.get(
+                "capturedEligibleCases"),
+        }
+        reported = bool(
+            accountancy.get("capturedSlots") is not None
+            and (accountancy.get("missedSlots") or {}).get("all") is not None
+            and (accountancy.get("reconciliation") or {}).get(
+                "captureConditionalDenominatorsOnly") is True)
+        checks["coverageAccountancy"] = {
+            "rule": "missed H24 slots/cases are reported separately in "
+                    "coverage.accountancy and never enter capture-conditional "
+                    "coverage denominators, matched pairs or release gates",
+            "observed": {
+                "basis": accountancy.get("basis"),
+                "capturedSlots": captured_counts["capturedSlots"],
+                "capturedEligibleCases": captured_counts[
+                    "capturedEligibleCases"],
+                "missedSlots": missed_counts.get("totalMissedSlots"),
+                "missedCasesKnownLowerBound": missed_counts.get(
+                    "missedCasesKnownLowerBound"),
+                "predecessorGapUncapturedSlots": (
+                    (accountancy.get("predecessorGap") or {}).get(
+                        "counts") or {}).get("uncapturedSlots"),
+                "missedSlotsEnterCoverageDenominators": False,
+                "missedSlotsEnterGates": False,
+            },
+            "status": "pass" if reported else "fail",
+            "reportingOnly": True,
+        }
 
     comparator_state = (comparator_info or {}).get("valid")
     comparator_reasons = list((comparator_info or {}).get("reasons") or [])
@@ -3508,9 +4394,11 @@ def evaluate_gates(protocol, *, release_eval, matched_eval, coverage_primary,
         release_eligible = False
     else:
         failed = [name for name, item in checks.items()
-                  if item["status"] == "fail"]
+                  if item["status"] == "fail"
+                  and not item.get("reportingOnly")]
         pending = [name for name, item in checks.items()
-                   if item["status"] in ("pending", "inconclusive")]
+                   if item["status"] in ("pending", "inconclusive")
+                   and not item.get("reportingOnly")]
         if failed:
             conclusion = "candidate_fails_gates"
         elif pending:
@@ -3526,9 +4414,11 @@ def evaluate_gates(protocol, *, release_eval, matched_eval, coverage_primary,
         "comparator": copy.deepcopy(comparator_info),
         "checks": checks,
         "failedChecks": [name for name, item in checks.items()
-                         if item["status"] == "fail"],
+                         if item["status"] == "fail"
+                         and not item.get("reportingOnly")],
         "pendingChecks": [name for name, item in checks.items()
-                          if item["status"] in ("pending", "inconclusive")],
+                          if item["status"] in ("pending", "inconclusive")
+                          and not item.get("reportingOnly")],
     }
 
 
@@ -3788,6 +4678,17 @@ def run_grade(*, protocol, capture_inputs, label_package, cohorts=None,
     primary_coverage = _coverage_block(
         player_games, psc_order, arms,
         outcome_state_of={pg: _state_of(pg) for pg in psc_order}, label_of={})
+    successor = _is_successor_protocol(protocol)
+    accountancy = None
+    if successor and protocol.get("coverageAccountancy"):
+        accountancy = _coverage_accountancy(
+            protocol, capture_inputs, label_package,
+            full_eligible_cases=len(fec_order),
+            primary_eligible_cases=len(psc_order))
+    baseline_fallbacks = None
+    if successor and protocol.get("baselineComponentFallbacks"):
+        baseline_fallbacks = _baseline_component_fallbacks(
+            protocol, player_games, fec_order)
 
     # Usable eligible forecasts at the selected origin (dry-run and release).
     forecast_map: dict[str, dict] = {arm: {} for arm in arms}
@@ -3949,7 +4850,8 @@ def run_grade(*, protocol, capture_inputs, label_package, cohorts=None,
             "primaryEligible": primary_coverage},
         focal_coverage=focal_coverage, comparator_info=comparator_info,
         episode_summary=episode_for_gate,
-        release_eligibility=release_block, leakage=leakage)
+        release_eligibility=release_block, leakage=leakage,
+        accountancy=accountancy)
 
     # Secondary-window audit (outside primary aggregates).
     secondary_audit = {
@@ -4186,6 +5088,24 @@ def run_grade(*, protocol, capture_inputs, label_package, cohorts=None,
             "aggregates",
         ],
     }
+    if successor:
+        scorecard["study"].update({
+            "firstEligibleSlotUtc": protocol.get("firstEligibleSlotUtc"),
+            "coverageBasis": "capture_conditional",
+            "storeVersion": (protocol.get("store") or {}).get("storeVersion"),
+            "captureRoot": (protocol.get("store") or {}).get("captureRoot"),
+            "fitCutoffPolicy": copy.deepcopy(release_block.get(
+                "fitCutoffPolicy")),
+            "missedSlotsPolicy": (
+                "missed H24 slots/cases in the declared study window are "
+                "reported separately under coverage.accountancy and never "
+                "enter capture-conditional coverage denominators, matched "
+                "pairs or release gates"),
+        })
+        if accountancy is not None:
+            scorecard["coverage"]["accountancy"] = accountancy
+        if baseline_fallbacks is not None:
+            scorecard["baselineComponentFallbacks"] = baseline_fallbacks
     return scorecard
 
 
@@ -4714,6 +5634,70 @@ def _render_tables(scorecard: dict) -> str:
         if payload["absenceReasons"]:
             lines.append(f"- {arm} absence reasons: `{payload['absenceReasons']}`")
     lines.append("")
+    accountancy = (scorecard.get("coverage") or {}).get("accountancy")
+    if accountancy:
+        missed = accountancy.get("missedSlots") or {}
+        counts = missed.get("counts") or {}
+        predecessor = (accountancy.get("predecessorGap") or {}).get(
+            "counts") or {}
+        lines.append("## Coverage accountancy — missed slots (separate from "
+                     "capture-conditional denominators)")
+        lines.append("")
+        lines.append(f"- basis: `{accountancy.get('basis')}`; study window "
+                     f"`{(accountancy.get('studyWindow') or {}).get('firstEligibleSlotUtc')}` "
+                     f".. `{(accountancy.get('studyWindow') or {}).get('stopDate')}`")
+        lines.append(f"- captured slots: {counts.get('capturedSlots')} "
+                     f"({counts.get('capturedEligibleCases')} eligible cases); "
+                     f"missed slots in window: "
+                     f"{counts.get('totalMissedSlots')} "
+                     f"(cases known lower bound "
+                     f"{counts.get('missedCasesKnownLowerBound')}); "
+                     f"missed slots/cases never enter the coverage "
+                     f"denominators above")
+        lines.append(f"- declared missed slots: "
+                     f"{counts.get('declaredMissedSlots')}; label-derived "
+                     f"missed slots: {counts.get('labelDerivedMissedSlots')} "
+                     f"(lower bound "
+                     f"{counts.get('labelDerivedMissedCasesLowerBound')} "
+                     f"cases); manifest slots without universe evidence: "
+                     f"{counts.get('capturedSlotsWithoutUniverseEvidence')}")
+        lines.append(f"- predecessor gap (before v2 study start; not v2 "
+                     f"denominators): {predecessor.get('slotsListed')} slots, "
+                     f"{predecessor.get('capturedSlots')} captured (v1 first "
+                     f"pair), {predecessor.get('uncapturedSlots')} uncaptured, "
+                     f"{predecessor.get('uncapturedCasesKnown')} known "
+                     f"uncaptured cases")
+        for row in missed.get("all") or []:
+            lines.append(
+                f"  - missed `{row.get('originSlot')}`: sources="
+                f"{row.get('sources')}, reasons={row.get('reasons')}, "
+                f"games={row.get('gameIds')}, casesLowerBound="
+                f"{row.get('eligibleCasesKnownLowerBound')}")
+        lines.append("")
+    baseline = scorecard.get("baselineComponentFallbacks")
+    if baseline:
+        reporting = baseline.get("reporting") or {}
+        lines.append("## Baseline component fallbacks")
+        lines.append("")
+        lines.append(f"- arm: `{baseline.get('arm')}`; fallback count: "
+                     f"{reporting.get('fallbackCount')} "
+                     f"(`{reporting.get('fallbackReasons')}`); abstained: "
+                     f"{reporting.get('abstainedCount')} "
+                     f"(`{reporting.get('abstentionReasons')}`); component "
+                     f"evidence records: "
+                     f"{reporting.get('recordsWithComponentEvidence')}/"
+                     f"{reporting.get('eligibleCases')}")
+        for name, info in (reporting.get("components") or {}).items():
+            lines.append(f"  - {name}: applied {info.get('applied')}, "
+                         f"unavailable {info.get('unavailable')} "
+                         f"(`{info.get('statuses')}`)")
+        live = baseline.get("liveCounts") or {}
+        lines.append(f"- live v2 counts status: "
+                     f"`{live.get('status')}` (historical first-pair/scratch "
+                     f"evidence is declared in the protocol and "
+                     f"`scorecard.baselineComponentFallbacks`; it is not a v2 "
+                     f"live count)")
+        lines.append("")
     lines.append("## Matched performance (common eligible pairs)")
     lines.append("")
     matched = scorecard["matched"]
@@ -4908,6 +5892,66 @@ def write_grade(scorecard: dict, *, grading_root=None, command=None,
             "tables": "scorecard-tables.md",
         },
     }
+    accountancy = (scorecard.get("coverage") or {}).get("accountancy")
+    if accountancy:
+        missed = accountancy.get("missedSlots") or {}
+        missed_counts = missed.get("counts") or {}
+        predecessor = accountancy.get("predecessorGap") or {}
+        manifest["firstEligibleSlotUtc"] = (
+            accountancy.get("studyWindow") or {}).get("firstEligibleSlotUtc")
+        manifest["coverageBasis"] = accountancy.get("basis")
+        manifest["counts"]["coverageBasis"] = accountancy.get("basis")
+        manifest["counts"]["coverageAccountancy"] = {
+            "studyWindow": copy.deepcopy(accountancy.get("studyWindow")),
+            "capturedSlots": missed_counts.get("capturedSlots"),
+            "capturedEligibleCases": missed_counts.get(
+                "capturedEligibleCases"),
+            "capturedSlotsWithoutUniverseEvidence": missed_counts.get(
+                "capturedSlotsWithoutUniverseEvidence"),
+            "declaredMissedSlots": missed_counts.get("declaredMissedSlots"),
+            "declaredMissedCases": missed_counts.get("declaredMissedCases"),
+            "labelDerivedMissedSlots": missed_counts.get(
+                "labelDerivedMissedSlots"),
+            "labelDerivedMissedCasesLowerBound": missed_counts.get(
+                "labelDerivedMissedCasesLowerBound"),
+            "totalMissedSlots": missed_counts.get("totalMissedSlots"),
+            "missedCasesKnownLowerBound": missed_counts.get(
+                "missedCasesKnownLowerBound"),
+            "missedSlotsEnterCoverageDenominators": False,
+            "missedSlotsEnterMatchedPairs": False,
+            "missedSlotsEnterGates": False,
+            "predecessorGapCounts": copy.deepcopy(
+                predecessor.get("counts")),
+            "note": "missed slots/cases are reported separately from "
+                    "capture-conditional coverage denominators",
+        }
+    baseline = scorecard.get("baselineComponentFallbacks")
+    if baseline:
+        reporting = baseline.get("reporting") or {}
+        manifest["counts"]["baselineComponentFallbacks"] = {
+            "arm": baseline.get("arm"),
+            "eligibleCases": reporting.get("eligibleCases"),
+            "fallbackCount": reporting.get("fallbackCount"),
+            "fallbackReasons": copy.deepcopy(
+                reporting.get("fallbackReasons")),
+            "abstainedCount": reporting.get("abstainedCount"),
+            "abstentionReasons": copy.deepcopy(
+                reporting.get("abstentionReasons")),
+            "recordsWithComponentEvidence": reporting.get(
+                "recordsWithComponentEvidence"),
+            "components": {
+                name: {
+                    "applied": info.get("applied"),
+                    "unavailable": info.get("unavailable"),
+                    "notApplicable": info.get("notApplicable"),
+                }
+                for name, info in (reporting.get("components") or {}).items()
+            },
+            "liveCounts": copy.deepcopy(baseline.get("liveCounts")),
+            "note": "actual counts extracted from this graded store's baseline "
+                    "records; historical first-pair/scratch evidence is in the "
+                    "protocol declaration and scorecard",
+        }
     manifest_path = grade_dir / "grade-manifest.json"
     replayed = False
     if manifest_path.exists() and not force:
@@ -5153,11 +6197,31 @@ def _hash_paths(paths: list[str | Path]) -> dict:
 def collect_freeze_hashes(fixture_dir=None, *, protocol_path=None) -> dict:
     """Collect source / contract / fixture hashes pinned in the frozen protocol."""
     fixture = Path(fixture_dir or DEFAULT_FIXTURE)
+    version = None
+    if protocol_path is not None and Path(protocol_path).exists():
+        try:
+            version = (json.loads(
+                Path(protocol_path).read_text(encoding="utf-8")
+            ).get("protocol") or {}).get("version")
+        except (OSError, ValueError):
+            version = None
+    successor = isinstance(version, int) and \
+        version >= pp.SUCCESSOR_PROTOCOL_VERSION
     source = _hash_paths([
         ROOT / "model/pretip_grade.py",
         ROOT / "model/prospective_protocol.py",
         ROOT / "tests/test_pretip_grade.py",
     ])
+    if successor:
+        # Successor freeze additionally pins the capture/producer and the
+        # successor test module so a post-freeze capture/grader change is
+        # visible as an artifact deviation.
+        source.update(_hash_paths([
+            ROOT / "model/pretip_capture.py",
+            ROOT / "model/pretip_serving.py",
+            ROOT / "tests/test_pretip_capture.py",
+            ROOT / "tests/test_prospective_protocol_successor.py",
+        ]))
     contract = _hash_paths([
         ROOT / "model/prospective_contract.py",
         ROOT / "model/prospective_eval.py",
@@ -5177,6 +6241,12 @@ def collect_freeze_hashes(fixture_dir=None, *, protocol_path=None) -> dict:
         fixture / "episodes.json",
         fixture / "expected.json",
     ]
+    if successor:
+        fixture_files.extend([
+            fixture / "README.md",
+            fixture / "build_fixture.py",
+            fixture / "SHA256SUMS",
+        ])
     fixtures = _hash_paths(fixture_files)
     return {"source": source, "contract": contract, "fixture": fixtures}
 
@@ -5230,12 +6300,25 @@ def freeze_from_dry_run(*, protocol_path, dry_run_manifest_path,
                         "storeDir": None, "present": False,
                         "earliestH24IssueUtc": None, "h24RecordCount": 0})
     hashes = collect_freeze_hashes(fixture_dir, protocol_path=protocol_path)
+    dry_command = dry.get("command")
+    argv = []
+    if isinstance(dry_command, dict):
+        argv = list(dry_command.get("argv") or [])
+    elif isinstance(dry_command, list):
+        argv = list(dry_command)
+    if argv:
+        import shlex
+        command_text = "model.pretip_grade " + " ".join(
+            shlex.quote(str(item)) for item in argv)
+    else:
+        command_text = (
+            "model.pretip_grade grade --fixture "
+            f"{fixture_dir or DEFAULT_FIXTURE} --protocol "
+            f"{protocol_path} --allow-draft --out-root "
+            "<dry-run-grading-root>")
     dry_run = {
         "rulesSha256": draft["rulesSha256"],
-        "command": "model.pretip_grade grade --fixture "
-                   f"{fixture_dir or DEFAULT_FIXTURE} --protocol "
-                   f"{protocol_path} --allow-draft --out-root "
-                   "<dry-run-grading-root>",
+        "command": command_text,
         "scorecardSha256": dry["contentSha256"],
         "gradeKey": dry.get("gradeKey"),
         "testResult": test_result or "not-recorded",
@@ -5370,7 +6453,7 @@ def _cmd_grade(args, argv) -> int:
             _write_json_atomic(manifest_path, manifest)
         else:
             _write_json_atomic(manifest_path, manifest)
-        print(json.dumps({
+        fixture_payload = {
             "command": "grade --fixture",
             "gradeKey": result["gradeKey"],
             "gradeDir": result["gradeDir"],
@@ -5389,7 +6472,30 @@ def _cmd_grade(args, argv) -> int:
                 "releaseConclusion"],
             "episodeStatus": (result["scorecard"].get("episodes") or {}).get(
                 "status"),
-        }, indent=2, sort_keys=True))
+        }
+        accountancy = (result["scorecard"].get("coverage") or {}).get(
+            "accountancy")
+        if accountancy:
+            fixture_payload["coverageAccountancy"] = {
+                "basis": accountancy.get("basis"),
+                "counts": copy.deepcopy(
+                    (accountancy.get("missedSlots") or {}).get("counts")),
+                "predecessorGapCounts": copy.deepcopy(
+                    (accountancy.get("predecessorGap") or {}).get("counts")),
+            }
+        baseline = result["scorecard"].get("baselineComponentFallbacks")
+        if baseline:
+            fixture_payload["baselineComponentFallbacks"] = {
+                "fallbackCount": (baseline.get("reporting") or {}).get(
+                    "fallbackCount"),
+                "fallbackReasons": (baseline.get("reporting") or {}).get(
+                    "fallbackReasons"),
+                "abstainedCount": (baseline.get("reporting") or {}).get(
+                    "abstainedCount"),
+                "liveCountsStatus": (baseline.get("liveCounts") or {}).get(
+                    "status"),
+            }
+        print(json.dumps(fixture_payload, indent=2, sort_keys=True))
         return 0
     result = grade_capture(
         store_dir=args.store, universe_path=args.universe,
@@ -5400,7 +6506,7 @@ def _cmd_grade(args, argv) -> int:
         allow_draft=args.allow_draft, followup=not args.no_followup,
         episodes_from_db=not args.no_episodes)
     manifest = result["manifest"]
-    print(json.dumps({
+    capture_payload = {
         "command": "grade",
         "gradeKey": result["gradeKey"],
         "gradeDir": result["gradeDir"],
@@ -5423,7 +6529,30 @@ def _cmd_grade(args, argv) -> int:
         "activationAllowed": False,
         "episodeStatus": (result["scorecard"].get("episodes") or {}).get(
             "status"),
-    }, indent=2, sort_keys=True))
+    }
+    accountancy = (result["scorecard"].get("coverage") or {}).get(
+        "accountancy")
+    if accountancy:
+        capture_payload["coverageAccountancy"] = {
+            "basis": accountancy.get("basis"),
+            "counts": copy.deepcopy(
+                (accountancy.get("missedSlots") or {}).get("counts")),
+            "predecessorGapCounts": copy.deepcopy(
+                (accountancy.get("predecessorGap") or {}).get("counts")),
+        }
+    baseline = result["scorecard"].get("baselineComponentFallbacks")
+    if baseline:
+        capture_payload["baselineComponentFallbacks"] = {
+            "fallbackCount": (baseline.get("reporting") or {}).get(
+                "fallbackCount"),
+            "fallbackReasons": (baseline.get("reporting") or {}).get(
+                "fallbackReasons"),
+            "abstainedCount": (baseline.get("reporting") or {}).get(
+                "abstainedCount"),
+            "liveCountsStatus": (baseline.get("liveCounts") or {}).get(
+                "status"),
+        }
+    print(json.dumps(capture_payload, indent=2, sort_keys=True))
     return 0
 
 

@@ -84,11 +84,16 @@ captured `23:00Z` slot (48 cases) is in the coverage cohort, the held
 `20:00Z`/`21:00Z` slots were not retro-published, and the `01:00Z`/`02:00Z`
 windows passed uncaptured; 306 of 354 study-eligible cases through 02:00Z are
 absent and are not counted. The review found that the frozen v1 protocol
-needs a **v2** before the next capture (explicit missed slots /
+needed a **v2** before the next capture (explicit missed slots /
 `firstEligibleSlotUtc`, a pinned baseline fit floor or declared rolling rule,
 fit-cutoff and leakage hard gates) plus a fresher DB snapshot and new store
-version for targets after 2026-12-31. The frozen v1 first pair remains valid
-as a coverage-only 23:00Z record. [Open items](tasks.md#open-items-and-continuation)
+version for targets after 2026-12-31. Fix 4 subsequently froze successor
+protocol v2 (`5fd85b11…`, `frozenAtUtc 2027-01-01T16:19:58Z`,
+`firstEligibleSlotUtc 2027-01-01T18:00:00Z`) with store
+`prospective-2027-h24-v2` and archived the v1 artifact byte-identically
+(`41e92e5d…`); fresh-data capture and the original-pair regrade remain
+pending a restored DB. The frozen v1 first pair remains valid as a
+coverage-only 23:00Z record. [Open items](tasks.md#open-items-and-continuation)
 
 **Decisions.** No prospective challenger is released or promoted; each diagnostic
 is bounded, retrospective and descriptive, with `activationAllowed=false` and
@@ -118,6 +123,44 @@ report explicit incomplete/conflicting states when evidence is insufficient.
 Repeat resume is read-only, check-only writes nothing, and recovered and
 unrecoverable packages were exercised through the grader. [Report](../implementation/part-1-fix-2-3-release-provenance-and-resume-recovery-20261231-180925.md) · [Active tasks](tasks.md#p5-prospective-capture-and-grading-audit-fixes)
 
+## Prospective-2027 audit fixes (Part I.5 Fixes 1, 4 and 5)
+
+Completed 2027-01-01/02 UTC from baseline commit `c6a4104` as the final Part I
+audit-fix batch (Fix 1 live publication clock and freeze boundary, Fix 4
+successor H24 protocol v2, Fix 5 rotation OT counts and zero-history prior).
+All code, tests, protocol/fixture artifacts and synthetic evidence are
+complete; every live-data step is blocked by the absent `data/` tree in this
+checkout (no main DB, private snapshot, v1 capture store or grade, verified
+finals, replay coverage DB, Task 2 artifacts or v2 store), so no live artifact
+or new predictive metric is claimed. The serving model remains
+`quarter-role-closing-6`; `activationAllowed=false`; no candidate advances.
+[Integration log](../implementation/prospective-2027/coordinator/merge-log.md) · [Active tasks](tasks.md#p5-prospective-capture-and-grading-audit-fixes)
+
+| Work | Outcome and retained evidence |
+| --- | --- |
+| I.5 Fix 1 live publication clock and freeze boundary | Live capture now samples the actual wall clock for the pre-write issue and the post-append commit, requires a frozen protocol with canonical `frozenAtUtc`, enforces issue/commit `> frozenAtUtc`, the protocol window and strict pre-tip cutoff on issue and commit, rejects `--now` outside an explicit fixture-only clock mode, treats fixture-clock and audited `--allow-outside-window` captures as diagnostic/never release-eligible, records commit evidence in the capture-manifest slot and staging publication (immutable records carry issue evidence only), and refuses fixture-clock use on live roots or live resume of fixture staging. A commit crossing the window/tipoff raises after recording non-qualifying manifest evidence. Reproduced the pre-fix defect (frozen 20:15Z, origin 20:00Z, `--now 20:01Z` published serving records with `withinPublicationWindow=true`; actual write at 2027-01-01T14:56Z) and confirmed the fix: forged `--now` live refused, issue at/before freeze refused, fixture-clock 20:20Z published only as diagnostic with 0 explicit/release pairs, audited override diagnostic, normal live H24 pair release-eligible (1/1) and replay preserving original issue+commit. 10 new `LivePublicationClockTests` (25 capture tests total, 1 data-dependent skip); `model.test_pretip_grade` (33) unchanged and green. [Report](../implementation/part-1-fix-1-live-publication-clock-20270101-161705Z.md) · [Handoff](../implementation/prospective-2027/part-1-fix-1/handoff.md) · [Timing contract](../implementation/prospective-2027/part-1-fix-1/timing-contract.md) · [Before/after comparison](../implementation/prospective-2027/part-1-fix-1/reproduction-comparison.json) |
+| I.5 Fix 4 successor H24 protocol v2 | Froze successor protocol v2: `protocol.json` SHA-256 `5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93`, `rulesSha256 e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b`, `version=2`, `frozenAtUtc=2027-01-01T16:19:58Z`, `firstEligibleSlotUtc=2027-01-01T18:00:00Z`, store `prospective-2027-h24-v2` at `data/eval/prospective-2027/capture-v2`; archived v1 byte-identically (`41e92e5d…`, manifest `57c2f70c…`). Declared a rolling fit-cutoff policy (floor `2026-12-09T12:00:00Z`; per-arm floors baseline `2026-12-15T00:00:00Z`, candidate `2026-12-09T12:00:00Z`; strictly before own origin, not after issue/commit) enforced by the grader; recorded missed slots separately from capture-conditional coverage (declared 10-slot predecessor gap, captured v1 23:00Z retained as immutable v1 evidence, label-derived missed slot `H24@2027-01-01T22:00:00Z`/2 cases lower bound, never in denominators or gates); extracted baseline component fallbacks (policy plus labelled first-pair historical evidence 47 fallback/1 abstained, closing 42/6, role 47/1, matchup 48/0; live counts pending data); made leakage a recursive hard gate; refreshed dry-run pins (`grade-2a5dea335f3ffd8d`, scorecard `558ba983…`, 8 diagnostic pairs/0 release pairs); added a deterministic 12-file successor fixture and 22 tests; frozen-v2 synthetic rehearsal shows 8 explicit pairs/5 release-eligible with exact denials `fit_cutoff_not_before_record_origin`, `publication_commit_outside_origin_window`, `fit_cutoff_before_declared_floor`. Live fresh-snapshot capture, next-slot preflight and original-pair regrade under the archived v1 protocol were **not run** (data-blocked); commands are in the handoff. [Report](../implementation/part-1-fix-4-successor-protocol-20270101-161958Z.md) · [Handoff](../implementation/prospective-2027/part-1-fix-4/handoff.md) · [Runbook v2 commands](../implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md) · [Frozen v2 protocol](../implementation/prospective-2027/protocol/protocol.json) |
+| I.5 Fix 5a rotation OT counts | Fixed the both-team double count with a DB-free `infer_ot_periods` helper (explicit verified period evidence → both-team 50 player-minutes/3000 s per period → one-complete-team 25 player-minutes/1500 s per period → team-minutes fallback → 0), verified for 0/1/2 OT periods; routed the builder's game OT, league prior, team histories and realized arm through it. Added 12 tests (67 in `model.test_challenger_rotation`), versioned identities (`rotation-fixture-2`, `…diagnostic-2`, `ot-period-inference-1`), `--replace-fixture` guard, and a deterministic synthetic-replay-DB rehearsal: target 1OT/2OT realized budgets, real fixture draws now `{0:257,1:36,2:27}` / `{0:260,1:29,2:31}` versus v1 `{0:294,2:26}` / `{0:318,2:2}`, `--check` reproducible, joint-weekly loader accepts v2 fixture unchanged. **Real** v2 regeneration/re-pin and the Part II.6 rerun are blocked by missing replay/main DBs and Task 2 artifacts; archived v1 evidence/fixture bytes are untouched and marked `reuseAllowed=false` with recheck steps recorded. [Report](../implementation/part-1-fix-5-rotation-ot-20270101-162946.md) · [Handoff](../implementation/prospective-2027/part-1-fix-5/rotation-handoff.md) · [Version gate](../implementation/prospective-2027/part-1-fix-5/rotation-version-gate.json) · [II.6 recheck note](../implementation/prospective-2027/part-2-task-6/rotation-ot-fix-recheck.md) |
+| I.5 Fix 5b zero-history prior | Corrected `build_pooled_profile` so the prior exposure enters exactly once for empty histories: rates equal the prior rates, count shapes `e0*prior_rate` over `beta=e0`, conversion unchanged, minutes/sigma unchanged; populated-history profiles are bit-identical to the pre-fix module; the challenger inherits the corrected rule. Versioned `EVAL_VERSION=online-role-eval-2` (`v2_single_empty`) with an explicit `v1_double_empty` legacy switch; archived predictor/verify scripts and `run_diagnostic.py` pin legacy by default so the archived Task 2/Part II.1 comparison remains reproducible (frozen evidence 11/11 checksums OK); synthetic prior fixtures regenerated data-free (debut FPTS median 49.7→22.25, other cases unchanged; `archivedV1` blocks retained); 5 new `test_online_role_eval` tests (10) and 23 `test_challenger_prior` tests. Real predictor/diagnostic reruns were not run (data-blocked); analytic impact is recorded without new metric claims. [Report](../implementation/part-1-fix-5-prior-empty-history-20270101-151653.md) · [Handoff](../implementation/prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md) · [Correction record](../implementation/evaluation-run-20261230/online-role-updates/fix5-prior/correction-record.json) |
+
+**Integration verification (2027-01-02 UTC).** `model.test_pretip_capture`
+(25, 1 skip), `model.test_pretip_grade` (33), `model.test_prospective_protocol_successor`
+(22), `model.test_prospective_contract` (18), `model.test_prospective_eval`
+(18, 2 skips), `model.test_prospective_capture` (22),
+`model.test_online_role_eval` (10), `model.test_challenger_prior` (23),
+`model.test_challenger_rotation` (67), `model.test_challenger_joint_weekly`
+(31), `model.test_online_predict_timing` (4), `model.test_episode_grade` (24),
+`model.test_model_readiness` (30, 2 skips) and the broad Part I/II
+integration run (418 tests, 5 data-dependent skips) all pass with the pinned
+interpreter; `model.fixture_integrity verify` is `ok=true` with 0 problems;
+both frozen protocol versions validate (v2 `5fd85b11…`/`e569279a…`, archived
+v1 `41e92e5d…`/`11f4fd7f…`); the tracked first-pair evidence and the archived
+rotation fixture/evidence, prior artifacts and Task 2 frozen evidence are
+byte-unchanged. The two-slot interruption/recovery and grader flow, bad
+timing and mismatched provenance denials, and replay byte/evidence
+preservation were exercised on temporary roots; live-DB reruns remain
+data-blocked as stated above.
+
 ## Evaluation protocol
 
 1. **Freeze the comparison.** Record the source/DB hashes, league, season, exact Sleeper scoring weights and bonuses, baseline and candidate versions, forecast horizons, scoring and outcome rules, fit cutoffs, case IDs, random seeds, thresholds and gates. Use `quarter-role-closing-6` through its ordinary production-equivalent path as the baseline. Start with the direct fantasy-score head, forest-weighted box model and composed model. Fit and test an ensemble after individual runs produce comparable distributions. Compare score-only forecasts and coherent box-draw models on league fantasy points. Use alternative weights and per-stat calibration only on arms with rescoreable box draws.
@@ -143,6 +186,7 @@ These are the gates for the earlier main-model challenger comparison. Freeze the
 | A–C corrective merges | Fixed point-in-time evidence selection, source authority, grading, candidate artifact provenance and portable fixtures. Reports in Git include `merge-20261222-210553.md`, `merge-20261223-101609.md`, and `merge-20261224-192318.md`. |
 | D promotion and debugging | Promoted the integrated correction batch to main, repaired remaining fixture and code failures, and optimized repeat snapshot reads in D51. Reports in Git include `merge-20261226-163115.md`, `merge-20261227-051122.md`, and `merge-20261227-083143.md`. |
 | Prospective-2027 batch | Published the producer/consumer contract and envelope, reconciled Task 2 reporting and elapsed timing, added the role-episode grader and H24 pre-tip producer/grader, froze the H24 protocol, captured and graded the first prospective pair, and ran bounded retrospective diagnostics for eight challengers (no arm advanced). [Merge report](../implementation/merge-20261231-043000.md) · [Outcomes](#prospective-2027-workload-study-and-challengers-parts-i-and-ii) |
+| Part I.5 audit fixes (Fixes 1–5) | Enforced the live publication clock/freeze boundary and commit evidence (Fix 1), added release provenance and interrupted-slot recovery (Fixes 2–3), froze successor H24 protocol v2 with missed-slot accountancy, rolling fit policy, fallback accounting and leakage gate (Fix 4), and corrected rotation OT counts plus the zero-history prior with versioned compatibility (Fix 5). All data-free deliverables, tests and synthetic evidence are complete; live-data regeneration/preflight/regrade steps are data-blocked in this checkout (no `data/` tree). [Completed work](#prospective-2027-audit-fixes-part-i5-fixes-1-4-and-5) · [Integration log](../implementation/prospective-2027/coordinator/merge-log.md) |
 
 ## Recover older reports
 

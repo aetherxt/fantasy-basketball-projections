@@ -72,12 +72,13 @@ def _zero_result():
             "fpts": [0.0] * serving.DRAW_COUNT}
 
 
-def _protocol_dict(status="draft"):
+def _protocol_dict(status="frozen", *,
+                   frozen_at="2026-12-29T00:00:00Z"):
     return {
         "id": "prospective-workload-2027",
         "version": 1,
         "status": status,
-        "frozenAtUtc": "2026-12-30T20:15:00Z",
+        "frozenAtUtc": frozen_at if status == "frozen" else None,
         "sha256": pc.sha256_canonical({"protocol": "unit-test", "status": status}),
         "name": "unit test protocol",
         "part": "I.3-test",
@@ -307,20 +308,27 @@ def serving_slot_schema():
     return capture.SCHEMA_SLOT_PREDICTIONS
 
 
-def _write_protocol_file(directory: Path, *, status="draft") -> Path:
+def _write_protocol_file(directory: Path, *, status="frozen",
+                         frozen_at="2026-12-29T00:00:00Z",
+                         first_eligible="2026-12-30T20:00:00Z",
+                         version=1, extra_payload=None) -> Path:
     path = directory / "protocol.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "schemaVersion": "prospective-2027-protocol-1",
         "protocol": {
             "id": "prospective-workload-2027",
-            "version": 1,
+            "version": version,
             "part": "I.3-test",
             "name": "unit test protocol",
             "status": status,
-            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "frozenAtUtc": (frozen_at if status == "frozen" else None),
         },
+        "firstEligibleSlotUtc": first_eligible,
         "rulesSha256": pc.sha256_canonical({"rules": "unit-test"}),
     }
+    if extra_payload:
+        payload.update(extra_payload)
     path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n",
                     encoding="utf-8")
     return path
@@ -335,9 +343,62 @@ def _resume_args(root: Path, origin: str, protocol_file: Path, **overrides):
         prior_pool_meta=serving.DEFAULT_PRIOR_POOL_META,
         require_frozen=False, allow_draft=False, allow_outside_window=False,
         consumed_cutoff=None, check_only=False, origin=origin, json_out=None,
+        now=None, clock_mode=None, fixture_clock=False,
     )
     values.update(overrides)
     return argparse.Namespace(**values)
+
+
+def _capture_args(root: Path, origin: str, protocol_file: Path, *,
+                  db=None, now=None, fixture_clock=False, clock_mode=None,
+                  allow_outside_window=False, allow_draft=False):
+    return argparse.Namespace(
+        capture_root=root, store=None, universe=None, capture_manifest=None,
+        staging_dir=None, protocol_file=protocol_file, db=db or MAIN_DB,
+        slot="H24", offset_hours=None, tuning=serving.DEFAULT_TUNING,
+        prior_pool=serving.DEFAULT_PRIOR_POOL,
+        prior_pool_meta=serving.DEFAULT_PRIOR_POOL_META,
+        require_frozen=False, allow_draft=allow_draft,
+        allow_outside_window=allow_outside_window, consumed_cutoff=None,
+        origin=origin, json_out=None, now=now, clock_mode=clock_mode,
+        fixture_clock=fixture_clock)
+
+
+def _publish_live(paths, protocol, slot, *, issue, commit, **kwargs):
+    """Publish with a deterministic live wall clock (issue, then commit)."""
+    kwargs.setdefault("clock_mode", capture.CLOCK_MODE_LIVE)
+    with mock.patch.object(
+            capture, "_wall_clock_now", side_effect=[issue, commit]):
+        return capture._publish_predictions(
+            paths=paths, protocol=protocol, slot_predictions=slot, **kwargs)
+
+
+def _grade_synthetic_package(root: Path, paths: dict, *, frozen,
+                             protocol_sha, player_ids=("900001",),
+                             game_id="0022600480",
+                             tipoff="2026-12-31T20:00:00Z",
+                             target="2026-12-31"):
+    """Run the grader over a synthetic capture store (labels = played)."""
+    labels_specs = [{
+        "player": player_id, "game": game_id, "tipoff": tipoff,
+        "target": target, "box": grade_support.NORMAL_BOX, "minutes": 24.0,
+    } for player_id in player_ids]
+    labels_dir = grade_support._build_labels(root / "labels", labels_specs)
+    capture_inputs = grader.load_capture_inputs(
+        paths["store"], universe_path=paths["universe"],
+        capture_manifest_path=paths["capture_manifest"])
+    label_package = grader.load_final_package(labels_dir)
+    return grader.run_grade(
+        protocol=frozen, capture_inputs=capture_inputs,
+        label_package=label_package, protocol_sha256=protocol_sha)
+
+
+def _denied_reasons(scorecard) -> list[str]:
+    reasons: list[str] = []
+    for items in (scorecard.get("releaseEligibility", {}).get("denied") or
+                  {}).values():
+        reasons.extend(items)
+    return reasons
 
 
 # ---------------------------------------------------------------------------
@@ -546,7 +607,7 @@ class PretipServingUnitTest(unittest.TestCase):
     def test_paired_draws_and_late_issuance_flags(self):
         origin = "2026-12-30T20:00:00Z"
         slot = _synthetic_slot(origin)
-        protocol = _protocol_dict("draft")
+        protocol = _protocol_dict()
         manifest = capture.build_store_manifest(slot, protocol)
         self.assertEqual(manifest["drawCount"], serving.DRAW_COUNT)
         self.assertEqual(manifest["protocol"]["id"], protocol["id"])
@@ -560,6 +621,20 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(record["diagnostic"], False)
             self.assertEqual(record["provenance"]["kind"], "serving")
             self.assertNotIn("lateIssuance", record)
+            # Fix 1: records carry pre-write issue evidence only; the
+            # post-append commit is recorded in the capture-manifest slot.
+            timing = record["provenance"]["timing"]
+            self.assertEqual(timing["actualIssueUtc"], "2026-12-30T20:01:12Z")
+            self.assertEqual(timing["clockMode"], "live")
+            self.assertEqual(
+                record["provenance"]["consumedEvidence"]["publication"]
+                ["clockMode"], "live")
+            for key in ("actualCommitUtc", "commitUtc", "committedAtUtc"):
+                self.assertNotIn(key, record)
+                self.assertNotIn(
+                    key,
+                    record["provenance"]["consumedEvidence"]["publication"])
+                self.assertNotIn(key, timing)
             if record["status"] in pc.FORECAST_RESULT_STATUSES:
                 self.assertEqual(record["result"]["drawIds"],
                                  list(range(serving.DRAW_COUNT)))
@@ -586,11 +661,23 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertFalse(pub["withinPublicationWindow"])
             self.assertFalse(pub["beforeVerifiedTipoff"])
             self.assertTrue(pub["lateIssuance"])
+        # Strict pre-tip cutoff: issue exactly at the origin-known tipoff is
+        # already late (the grader excludes issue/commit >= tipoff).
+        at_tipoff = serving.records_from_predictions(
+            _synthetic_slot(origin), manifest,
+            actual_issue_utc="2026-12-31T20:00:00Z",
+            consumed_source_cutoff_utc="2026-12-30T19:58:00Z")
+        for record in at_tipoff:
+            self.assertIs(record.get("lateIssuance"), True)
+            pub = record["provenance"]["consumedEvidence"]["publication"]
+            self.assertFalse(pub["beforeVerifiedTipoff"])
+            self.assertTrue(pub["lateIssuance"])
+            self.assertEqual(pc.validate_forecast_record(record, manifest=manifest), [])
 
     def test_interruption_before_publication_resume_and_replay(self):
         root = Path(tempfile.mkdtemp(prefix="pretip-interrupt-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             protocol = capture.load_protocol(protocol_file)
             origin = _iso(_utc_now() - timedelta(minutes=2))
             slot = _synthetic_slot(origin)
@@ -622,6 +709,13 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(report["action"], "published")
             self.assertEqual(report["appended"], 6)
             self.assertEqual(report["recordCount"], 6)
+            self.assertEqual(report["clockMode"], "live")
+            self.assertEqual(report["diagnostic"], False)
+            self.assertTrue(report["qualifiesForRelease"])
+            self.assertEqual(report["commitSource"], "post_append_wall_clock")
+            self.assertGreaterEqual(
+                pc.parse_utc(report["actualCommitUtc"]),
+                pc.parse_utc(report["actualIssueUtc"]))
             summary = pc.validate_store(paths["store"])
             self.assertEqual(summary["recordCount"], 6)
             self.assertEqual(summary["distinctRowKeys"], 6)
@@ -637,6 +731,23 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(replay["appended"], 0)
             self.assertEqual(replay["recordCount"], 6)
             self.assertEqual(replay["recordsSha256"], records_sha)
+            # Replay reports the original issue and commit evidence; the
+            # capture-manifest slot keeps the original commit time.
+            entry = capture._read_json(paths["capture_manifest"])["slots"][0]
+            self.assertEqual(entry["actualIssueUtc"], report["actualIssueUtc"])
+            self.assertEqual(entry["actualCommitUtc"],
+                             report["actualCommitUtc"])
+            self.assertEqual(entry["publishedAtUtc"], report["actualCommitUtc"])
+            self.assertEqual(entry["publication"]["actualCommitUtc"],
+                             report["actualCommitUtc"])
+            self.assertEqual(entry["timing"]["actualCommitUtc"],
+                             report["actualCommitUtc"])
+            original = replay["originalPublication"]
+            self.assertEqual(original["actualIssueUtc"],
+                             report["actualIssueUtc"])
+            self.assertEqual(original["actualCommitUtc"],
+                             report["actualCommitUtc"])
+            self.assertTrue(original["qualifiesForRelease"])
             self.assertEqual(
                 capture._file_snapshot(
                     paths, {"storeRecords":
@@ -648,17 +759,16 @@ class PretipServingUnitTest(unittest.TestCase):
     def test_duplicate_replay_idempotent_and_conflicting_duplicate_rejected(self):
         root = Path(tempfile.mkdtemp(prefix="pretip-conflict-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             protocol = capture.load_protocol(protocol_file)
             origin = _iso(_utc_now() - timedelta(minutes=2))
             slot = _synthetic_slot(origin)
             paths = capture.resolve_paths(capture_root=root)
-            actual = _iso(_utc_now())
             report = capture._publish_predictions(
-                paths=paths, protocol=protocol, slot_predictions=slot,
-                actual_issue_utc=actual)
+                paths=paths, protocol=protocol, slot_predictions=slot)
             self.assertEqual(report["action"], "published")
             self.assertEqual(report["appended"], 6)
+            self.assertTrue(report["qualifiesForRelease"])
             records_path = paths["store"] / "forecast-records.jsonl"
             records_before = records_path.read_bytes()
             records = pc.read_forecast_records(paths["store"])
@@ -671,11 +781,14 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(records_path.read_bytes(), records_before)
             # Publishing the same slot predictions again is a replay.
             replay = capture._publish_predictions(
-                paths=paths, protocol=protocol, slot_predictions=slot,
-                actual_issue_utc=actual)
+                paths=paths, protocol=protocol, slot_predictions=slot)
             self.assertEqual(replay["action"], "replayed")
             self.assertEqual(replay["appended"], 0)
             self.assertEqual(replay["recordCount"], 6)
+            self.assertEqual(replay["originalPublication"]["actualIssueUtc"],
+                             report["actualIssueUtc"])
+            self.assertEqual(replay["originalPublication"]["actualCommitUtc"],
+                             report["actualCommitUtc"])
             self.assertEqual(records_path.read_bytes(), records_before)
             # Conflicting duplicate: same row key, different forecast content.
             tampered = json.loads(json.dumps(records[0]))
@@ -720,7 +833,7 @@ class PretipServingUnitTest(unittest.TestCase):
         # schedule revision, and issuance before that tipoff is not late.
         root = Path(tempfile.mkdtemp(prefix="pretip-revised-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             protocol = capture.load_protocol(protocol_file)
             origin = "2026-12-30T21:30:00Z"
             tipoff = "2026-12-31T21:30:00Z"
@@ -728,11 +841,15 @@ class PretipServingUnitTest(unittest.TestCase):
                 origin, tipoff=tipoff, player_ids=("900001",),
                 schedule_revision="sched-revised-20261230")
             paths = capture.resolve_paths(capture_root=root)
-            report = capture._publish_predictions(
-                paths=paths, protocol=protocol, slot_predictions=slot,
-                actual_issue_utc="2026-12-30T21:30:10Z")
+            report = _publish_live(
+                paths, protocol, slot,
+                issue="2026-12-30T21:30:10Z",
+                commit="2026-12-30T21:30:11Z")
             self.assertEqual(report["action"], "published")
             self.assertFalse(report["lateIssuance"])
+            self.assertTrue(report["qualifiesForRelease"])
+            self.assertFalse(report["diagnostic"])
+            self.assertEqual(report["clockMode"], "live")
             records = pc.read_forecast_records(paths["store"])
             self.assertEqual(len(records), 2)
             for record in records:
@@ -747,85 +864,172 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(
                 capture._read_json(paths["capture_manifest"])["slots"][0]
                 ["scheduledTipoffUtc"], tipoff)
+            entry = capture._read_json(paths["capture_manifest"])["slots"][0]
+            self.assertEqual(entry["actualIssueUtc"], "2026-12-30T21:30:10Z")
+            self.assertEqual(entry["actualCommitUtc"], "2026-12-30T21:30:11Z")
+            self.assertEqual(entry["publication"]["wallClockUtc"],
+                             "2026-12-30T21:30:10Z")
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
-        # Post-tip issuance: after the origin-known tipoff, refused unless the
-        # audited override is passed, then flagged lateIssuance=true.
+        # Post-tip issuance: at/after the origin-known tipoff, refused on the
+        # live path; the audited override publishes a diagnostic record set
+        # (lateIssuance=true, diagnostic provenance: never release-eligible).
         root2 = Path(tempfile.mkdtemp(prefix="pretip-posttip-"))
         try:
-            protocol_file = _write_protocol_file(root2, status="draft")
+            protocol_file = _write_protocol_file(root2)
             protocol = capture.load_protocol(protocol_file)
             origin = "2026-12-30T20:00:00Z"
             slot = _synthetic_slot(origin, player_ids=("900001",))
             paths = capture.resolve_paths(capture_root=root2)
             with self.assertRaises(capture.PretipCaptureError):
-                capture._publish_predictions(
-                    paths=paths, protocol=protocol, slot_predictions=slot,
-                    actual_issue_utc="2026-12-31T20:05:00Z")
+                _publish_live(
+                    paths, protocol, slot,
+                    issue="2026-12-31T20:05:00Z",
+                    commit="2026-12-31T20:05:01Z")
             self.assertFalse((paths["store"] / "forecast-records.jsonl").exists())
-            report = capture._publish_predictions(
-                paths=paths, protocol=protocol, slot_predictions=slot,
-                actual_issue_utc="2026-12-31T20:05:00Z",
+            self.assertFalse((paths["store"] / "manifest.json").exists())
+            self.assertFalse(paths["capture_manifest"].exists())
+            self.assertFalse(capture._staging_path(paths, slot["originSlot"]).exists())
+            report = _publish_live(
+                paths, protocol, slot,
+                issue="2026-12-31T20:05:00Z",
+                commit="2026-12-31T20:05:01Z",
                 allow_outside_window=True)
             self.assertEqual(report["action"], "published")
             self.assertTrue(report["lateIssuance"])
             self.assertFalse(report["withinPublicationWindow"])
+            self.assertTrue(report["diagnostic"])
+            self.assertTrue(report["auditedTimingOverride"])
+            self.assertFalse(report["qualifiesForRelease"])
+            self.assertIn("issue_at_or_after_origin_known_tipoff",
+                          report["timingViolations"])
             records = pc.read_forecast_records(paths["store"])
             for record in records:
                 self.assertIs(record.get("lateIssuance"), True)
+                self.assertTrue(record["diagnostic"])
+                self.assertEqual(record["provenance"]["kind"],
+                                 "retrospective_diagnostic")
                 pub = record["provenance"]["consumedEvidence"]["publication"]
                 self.assertTrue(pub["lateIssuance"])
                 self.assertFalse(pub["beforeVerifiedTipoff"])
+                self.assertEqual(pub["clockMode"], "live")
+                self.assertTrue(pub["auditedTimingOverride"])
+                self.assertEqual(pc.validate_forecast_record(record), [])
+            entry = capture._read_json(paths["capture_manifest"])["slots"][0]
+            self.assertTrue(entry["diagnostic"])
+            self.assertTrue(entry["auditedTimingOverride"])
+            self.assertEqual(entry["actualCommitUtc"], "2026-12-31T20:05:01Z")
+            self.assertFalse(entry["publication"]["qualifiesForRelease"])
+            self.assertFalse(entry["timing"]["qualifiesForRelease"])
         finally:
             shutil.rmtree(root2, ignore_errors=True)
 
     def test_early_publication_refused_and_live_draft_protocol_refused(self):
         root = Path(tempfile.mkdtemp(prefix="pretip-window-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             protocol = capture.load_protocol(protocol_file)
             future_origin = _iso(_utc_now() + timedelta(hours=5))
             slot = _synthetic_slot(future_origin, player_ids=("900001",))
             paths = capture.resolve_paths(capture_root=root)
             with self.assertRaises(capture.PretipCaptureError) as ctx:
                 capture._publish_predictions(
-                    paths=paths, protocol=protocol, slot_predictions=slot,
-                    actual_issue_utc=_iso(_utc_now()))
+                    paths=paths, protocol=protocol, slot_predictions=slot)
             self.assertIn("publication window", str(ctx.exception))
             self.assertFalse((paths["store"] / "forecast-records.jsonl").exists())
-            # Draft protocol is refused when frozen is required / live root.
+            self.assertFalse(paths["capture_manifest"].exists())
+            # Live local clock override (--now) is rejected before any write;
+            # --now is available only through the fixture clock path.
+            live_now_args = _capture_args(
+                root, future_origin, protocol_file,
+                db=root / "missing.sqlite3", now="2026-12-30T20:01:00Z")
+            with self.assertRaises(capture.PretipCaptureError) as now_ctx:
+                capture.run_capture(live_now_args)
+            self.assertIn("--fixture-clock", str(now_ctx.exception))
+            # Draft protocol is refused under live rules on every capture path
+            # (default root and alternate/scratch roots alike).
+            draft_file = _write_protocol_file(
+                root / "draft", status="draft")
             with self.assertRaises(capture.PretipCaptureError):
-                capture.load_protocol(protocol_file, require_frozen=True)
-            args = argparse.Namespace(
-                capture_root=capture.DEFAULT_CAPTURE_ROOT, store=None,
-                universe=None, capture_manifest=None, staging_dir=None,
-                protocol_file=protocol_file, db=MAIN_DB, slot="H24",
-                offset_hours=None, tuning=serving.DEFAULT_TUNING,
-                prior_pool=serving.DEFAULT_PRIOR_POOL,
-                prior_pool_meta=serving.DEFAULT_PRIOR_POOL_META,
-                require_frozen=False, allow_draft=True, allow_outside_window=False,
-                consumed_cutoff=None, origin=ORIGIN_21Z, json_out=None)
+                capture.load_protocol(draft_file, require_frozen=True)
+            args = _capture_args(
+                capture.DEFAULT_CAPTURE_ROOT, ORIGIN_21Z, draft_file,
+                allow_draft=True)
             live_paths = capture.resolve_paths(capture_root=capture.DEFAULT_CAPTURE_ROOT)
             with self.assertRaises(capture.PretipCaptureError):
                 capture._enforce_frozen(args, live_paths, True)
-            # On a scratch root a draft protocol is allowed for dry runs.
+            # On an alternate/scratch root live rules still apply: a draft
+            # protocol with --allow-draft is refused unless fixture clock mode
+            # is explicitly selected.
             scratch_paths = capture.resolve_paths(capture_root=root)
+            with self.assertRaises(capture.PretipCaptureError):
+                capture._enforce_frozen(args, scratch_paths, True)
+            scratch_args = _capture_args(
+                root, ORIGIN_21Z, draft_file, allow_draft=True)
+            with self.assertRaises(capture.PretipCaptureError):
+                capture._enforce_frozen(scratch_args, scratch_paths, True)
+            # Explicit fixture clock mode is the only path that permits a draft
+            # protocol (for diagnostic exercises; never release-eligible).
+            fixture_args = _capture_args(
+                root, ORIGIN_21Z, draft_file, allow_draft=True,
+                fixture_clock=True)
             self.assertEqual(
-                capture._enforce_frozen(args, scratch_paths, True)["status"], "draft")
+                capture._enforce_frozen(fixture_args, scratch_paths, True)
+                ["status"], "draft")
+            fixture_mode_args = _capture_args(
+                root, ORIGIN_21Z, draft_file, allow_draft=True,
+                clock_mode="fixture")
+            self.assertEqual(
+                capture._enforce_frozen(fixture_mode_args, scratch_paths, True)
+                ["status"], "draft")
+            # Fixture clock mode may not target any live prospective capture
+            # area (default root or successor roots under data/eval).
+            for live_root in (
+                    capture.DEFAULT_CAPTURE_ROOT,
+                    ROOT / "data/eval/prospective-2027/capture-v2"):
+                live_target_paths = capture.resolve_paths(
+                    capture_root=live_root)
+                with self.assertRaises(capture.PretipCaptureError) as live_fix_ctx:
+                    capture._enforce_frozen(
+                        fixture_args, live_target_paths, True)
+                self.assertIn("live prospective capture area",
+                              str(live_fix_ctx.exception))
+            with self.assertRaises(capture.PretipCaptureError) as direct_ctx:
+                capture._publish_predictions(
+                    paths=live_paths, protocol=protocol, slot_predictions=slot,
+                    actual_issue_utc="2026-12-30T20:01:00Z",
+                    clock_mode="fixture")
+            self.assertIn("live prospective capture area",
+                          str(direct_ctx.exception))
+            # --fixture-clock conflicts with an explicit live --clock-mode.
+            conflict_args = _capture_args(
+                root, ORIGIN_21Z, draft_file, fixture_clock=True,
+                clock_mode="live")
+            with self.assertRaises(capture.PretipCaptureError) as conflict_ctx:
+                capture._resolve_clock_mode(conflict_args)
+            self.assertIn("conflicts", str(conflict_ctx.exception))
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
     def _two_slot_state(self, root, protocol_file, *, crash_point="append"):
         """Publish slot A, then interrupt slot B at a selected publication step."""
         protocol = capture.load_protocol(protocol_file)
-        origin_a = _iso(_utc_now() - timedelta(minutes=4))
-        origin_b = _iso(_utc_now() - timedelta(minutes=2))
+        now_dt = _utc_now()
+        origin_a = _iso(now_dt - timedelta(minutes=4))
+        origin_b = _iso(now_dt - timedelta(minutes=2))
+        issue_a = _iso(now_dt - timedelta(minutes=3, seconds=30))
+        commit_a = _iso(now_dt - timedelta(minutes=3, seconds=28))
+        issue_b = _iso(now_dt - timedelta(minutes=1, seconds=30))
+        commit_b = _iso(now_dt - timedelta(minutes=1, seconds=28))
         slot_a = _synthetic_slot(origin_a, game_id="0022600480")
         slot_b = _synthetic_slot(origin_b, game_id="0022600481")
         paths = capture.resolve_paths(capture_root=root)
-        capture._publish_predictions(
-            paths=paths, protocol=protocol, slot_predictions=slot_a)
+        report_a = _publish_live(
+            paths, protocol, slot_a, issue=issue_a, commit=commit_a)
+        self.assertTrue(report_a["qualifiesForRelease"])
+        self.assertEqual(report_a["actualIssueUtc"], issue_a)
+        self.assertEqual(report_a["actualCommitUtc"], commit_a)
         manifest_after_a = capture._read_json(paths["capture_manifest"])
         entry_a = next(item for item in manifest_after_a["slots"]
                        if item["originSlot"] == slot_a["originSlot"])
@@ -843,14 +1047,13 @@ class PretipServingUnitTest(unittest.TestCase):
         else:
             raise AssertionError(crash_point)
         if patcher is None:
-            capture._publish_predictions(
-                paths=paths, protocol=protocol, slot_predictions=slot_b)
+            _publish_live(paths, protocol, slot_b,
+                          issue=issue_b, commit=commit_b)
         else:
             with patcher:
                 with self.assertRaises(RuntimeError):
-                    capture._publish_predictions(
-                        paths=paths, protocol=protocol,
-                        slot_predictions=slot_b)
+                    _publish_live(paths, protocol, slot_b,
+                                  issue=issue_b, commit=commit_b)
         return {
             "protocol": protocol,
             "paths": paths,
@@ -859,12 +1062,16 @@ class PretipServingUnitTest(unittest.TestCase):
             "origin_a": origin_a,
             "origin_b": origin_b,
             "entry_a": entry_a,
+            "issue_a": issue_a,
+            "commit_a": commit_a,
+            "issue_b": issue_b,
+            "commit_b": commit_b,
         }
 
     def test_resume_recovers_second_slot_after_append_before_universe(self):
         root = Path(tempfile.mkdtemp(prefix="pretip-resume-append-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             state = self._two_slot_state(
                 root, protocol_file, crash_point="append")
             paths = state["paths"]
@@ -887,7 +1094,22 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertTrue(staging_b.exists())
             staging_payload_before = json.loads(
                 gzip.decompress(staging_b.read_bytes()).decode("utf-8"))
-            self.assertNotIn("publication", staging_payload_before)
+            # Interruption happened AFTER the atomic append and post-append
+            # commit measurement: the pre-recovery staging already carries the
+            # original issue and post-append commit evidence.
+            self.assertIn("publication", staging_payload_before)
+            self.assertEqual(staging_payload_before["actualIssueUtc"],
+                             state["issue_b"])
+            self.assertEqual(
+                staging_payload_before["publication"]["actualCommitUtc"],
+                state["commit_b"])
+            self.assertEqual(
+                staging_payload_before["publication"]["committedAtUtc"],
+                state["commit_b"])
+            self.assertEqual(staging_payload_before["clockMode"], "live")
+            self.assertEqual(records_b_sel[0]["actualIssueUtc"],
+                             state["issue_b"])
+            self.assertNotEqual(state["issue_b"], state["commit_b"])
             # Check-only must report the recoverable gap without writing.
             args = _resume_args(
                 root, state["origin_b"], protocol_file, check_only=True)
@@ -924,6 +1146,19 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(report["recovery"]["evidence"], "valid_staging")
             self.assertEqual(report["originalPublication"]["actualIssueUtc"],
                              records_b_sel[0]["actualIssueUtc"])
+            self.assertEqual(report["originalPublication"]["actualCommitUtc"],
+                             state["commit_b"])
+            self.assertEqual(report["originalPublication"]["publishedAtUtc"],
+                             state["commit_b"])
+            self.assertTrue(
+                report["originalPublication"]["qualifiesForRelease"])
+            self.assertEqual(report["recovery"]["originalPublishedAtUtc"],
+                             state["commit_b"])
+            self.assertEqual(report["recovery"]["actualCommitUtc"],
+                             state["commit_b"])
+            self.assertTrue(report["recovery"]["commitEvidencePresent"])
+            self.assertEqual(report["recovery"]["originalIssueUtc"],
+                             state["issue_b"])
             manifest_after = capture._read_json(paths["capture_manifest"])
             self.assertEqual(
                 {slot["originSlot"] for slot in manifest_after["slots"]},
@@ -937,6 +1172,21 @@ class PretipServingUnitTest(unittest.TestCase):
                 if slot["originSlot"] == slot_b["originSlot"])
             self.assertEqual(entry_b["actualIssueUtc"],
                              records_b_sel[0]["actualIssueUtc"])
+            self.assertEqual(entry_b["actualCommitUtc"], state["commit_b"])
+            self.assertEqual(entry_b["publishedAtUtc"], state["commit_b"])
+            self.assertEqual(entry_b["publication"]["actualCommitUtc"],
+                             state["commit_b"])
+            self.assertEqual(entry_b["publication"]["committedAtUtc"],
+                             state["commit_b"])
+            self.assertEqual(entry_b["timing"]["actualCommitUtc"],
+                             state["commit_b"])
+            self.assertEqual(entry_b["timing"]["actualIssueUtc"],
+                             state["issue_b"])
+            self.assertEqual(entry_b["timing"]["commitSource"],
+                             "post_append_wall_clock")
+            self.assertTrue(entry_b["timing"]["qualifiesForRelease"])
+            self.assertFalse(entry_b["diagnostic"])
+            self.assertEqual(entry_b["clockMode"], "live")
             self.assertEqual(
                 entry_b["publication"]["wallClockUtc"],
                 records_b_sel[0]["actualIssueUtc"])
@@ -966,6 +1216,14 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(replay["action"], "replayed")
             self.assertEqual(replay["appended"], 0)
             self.assertEqual(replay["recordCount"], 6)
+            self.assertEqual(
+                replay["originalPublication"]["actualIssueUtc"],
+                state["issue_b"])
+            self.assertEqual(
+                replay["originalPublication"]["actualCommitUtc"],
+                state["commit_b"])
+            self.assertTrue(
+                replay["originalPublication"]["qualifiesForRelease"])
             self.assertEqual(capture._file_snapshot(
                 paths, {
                     "records": records_path,
@@ -980,7 +1238,7 @@ class PretipServingUnitTest(unittest.TestCase):
     def test_resume_recovers_after_universe_write_before_manifest(self):
         root = Path(tempfile.mkdtemp(prefix="pretip-resume-universe-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             state = self._two_slot_state(
                 root, protocol_file, crash_point="universe")
             paths = state["paths"]
@@ -1000,12 +1258,28 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(report["action"], "metadata_recovered")
             self.assertFalse(report["universeRecovered"])
             self.assertEqual(records_path.read_bytes(), records_before)
+            self.assertEqual(report["originalPublication"]["actualIssueUtc"],
+                             state["issue_b"])
+            self.assertEqual(report["originalPublication"]["actualCommitUtc"],
+                             state["commit_b"])
             manifest_after = capture._read_json(paths["capture_manifest"])
             self.assertEqual(
                 {slot["originSlot"] for slot in manifest_after["slots"]},
                 {state["slot_a"]["originSlot"], slot_b["originSlot"]})
-            self.assertEqual(capture.run_resume(_resume_args(
-                root, state["origin_b"], protocol_file))["action"], "replayed")
+            entry_b = next(slot for slot in manifest_after["slots"]
+                           if slot["originSlot"] == slot_b["originSlot"])
+            self.assertEqual(entry_b["actualCommitUtc"], state["commit_b"])
+            self.assertEqual(entry_b["publication"]["actualCommitUtc"],
+                             state["commit_b"])
+            replay = capture.run_resume(_resume_args(
+                root, state["origin_b"], protocol_file))
+            self.assertEqual(replay["action"], "replayed")
+            self.assertEqual(replay["originalPublication"]["actualIssueUtc"],
+                             state["issue_b"])
+            self.assertEqual(replay["originalPublication"]["actualCommitUtc"],
+                             state["commit_b"])
+            self.assertTrue(
+                replay["originalPublication"]["qualifiesForRelease"])
         finally:
             shutil.rmtree(root, ignore_errors=True)
 
@@ -1013,7 +1287,7 @@ class PretipServingUnitTest(unittest.TestCase):
         # Missing staging: recover missing metadata from immutable records.
         root = Path(tempfile.mkdtemp(prefix="pretip-resume-missing-staging-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             state = self._two_slot_state(
                 root, protocol_file, crash_point="append")
             paths = state["paths"]
@@ -1026,19 +1300,37 @@ class PretipServingUnitTest(unittest.TestCase):
             self.assertEqual(report["action"], "metadata_recovered")
             self.assertEqual(report["recovery"]["evidence"], "stored_records")
             self.assertEqual(records_path.read_bytes(), records_before)
+            # No commit evidence survives when both staging and the manifest
+            # slot are gone: recovery preserves the original issue but does
+            # NOT fabricate a commit from the issue time, so the recovered
+            # slot is not release-eligible.
+            self.assertIsNone(report["originalPublication"]["actualCommitUtc"])
+            self.assertFalse(report["recovery"]["commitEvidencePresent"])
+            self.assertEqual(report["recovery"]["commitEvidence"],
+                             "commit_evidence_missing")
+            self.assertFalse(
+                report["originalPublication"]["qualifiesForRelease"])
             self.assertIn(slot_b["originSlot"], {
                 slot["originSlot"] for slot in
                 capture._read_json(paths["capture_manifest"])["slots"]})
+            entry_b = next(slot for slot in capture._read_json(
+                paths["capture_manifest"])["slots"]
+                if slot["originSlot"] == slot_b["originSlot"])
+            self.assertIsNone(entry_b["actualCommitUtc"])
+            self.assertIsNone(entry_b["publishedAtUtc"])
+            self.assertFalse(entry_b["timing"]["commitEvidencePresent"])
+            self.assertFalse(entry_b["timing"]["qualifiesForRelease"])
             replay = capture.run_resume(_resume_args(
                 root, state["origin_b"], protocol_file))
             self.assertEqual(replay["action"], "replayed")
+            self.assertIsNone(replay["originalPublication"]["actualCommitUtc"])
             self.assertEqual(records_path.read_bytes(), records_before)
         finally:
             shutil.rmtree(root, ignore_errors=True)
         # Conflicting staging identity is reported without any writes.
         root2 = Path(tempfile.mkdtemp(prefix="pretip-resume-conflict-staging-"))
         try:
-            protocol_file = _write_protocol_file(root2, status="draft")
+            protocol_file = _write_protocol_file(root2)
             state = self._two_slot_state(
                 root2, protocol_file, crash_point="append")
             paths = state["paths"]
@@ -1072,7 +1364,7 @@ class PretipServingUnitTest(unittest.TestCase):
         # Conflicting staged predictions are rejected by the duplicate check.
         root3 = Path(tempfile.mkdtemp(prefix="pretip-resume-conflict-pred-"))
         try:
-            protocol_file = _write_protocol_file(root3, status="draft")
+            protocol_file = _write_protocol_file(root3)
             state = self._two_slot_state(
                 root3, protocol_file, crash_point="append")
             paths = state["paths"]
@@ -1104,7 +1396,7 @@ class PretipServingUnitTest(unittest.TestCase):
     def test_manifest_with_incomplete_universe_recovers_or_reports_conflict(self):
         root = Path(tempfile.mkdtemp(prefix="pretip-resume-incomplete-universe-"))
         try:
-            protocol_file = _write_protocol_file(root, status="draft")
+            protocol_file = _write_protocol_file(root)
             state = self._two_slot_state(root, protocol_file, crash_point="none")
             paths = state["paths"]
             slot_b = state["slot_b"]
@@ -1311,6 +1603,720 @@ class PretipServingUnitTest(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
+# Fix 1: live publication clock, freeze boundary and commit evidence
+# ---------------------------------------------------------------------------
+
+
+class LivePublicationClockTests(unittest.TestCase):
+    """Focused Fix 1 exercises using synthetic slots and temporary roots."""
+
+    ORIGIN = "2026-12-30T20:00:00Z"
+    TIPOFF = "2026-12-31T20:00:00Z"
+    GAME = "0022600480"
+    PLAYER = "900001"
+    V1_MANIFEST_SHA256 = (
+        "d053b38f51c16287b3077761f2e32e4a4443d61bd2d72d6214c5699d3956e81b")
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="pretip-clock-")
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _frozen(self, name, *, now="2026-12-30T19:00:00Z"):
+        return grade_support._frozen_protocol_file(
+            self.root / name / "protocol", now=now)
+
+    def _store(self, name, *, origin=None, tipoff=None,
+               player_ids=None, game_id=None):
+        root = self.root / name / "capture"
+        paths = capture.resolve_paths(capture_root=root)
+        slot = _synthetic_slot(
+            origin or self.ORIGIN, tipoff=tipoff or self.TIPOFF,
+            player_ids=player_ids or (self.PLAYER,),
+            game_id=game_id or self.GAME)
+        return root, paths, slot
+
+    def _grade(self, name, paths, *, frozen, protocol_sha, tipoff=None,
+               player_ids=None):
+        return _grade_synthetic_package(
+            self.root / name / "grade", paths, frozen=frozen,
+            protocol_sha=protocol_sha,
+            player_ids=player_ids or (self.PLAYER,), game_id=self.GAME,
+            tipoff=tipoff or self.TIPOFF)
+
+    def test_normal_live_h24_issue_and_post_append_commit_evidence(self):
+        protocol_path, frozen, protocol_sha = self._frozen("normal")
+        protocol = capture.load_protocol(protocol_path)
+        self.assertEqual(protocol["status"], "frozen")
+        self.assertEqual(protocol["frozenAtUtc"], "2026-12-30T19:00:00Z")
+        _, paths, slot = self._store("normal")
+        issue = "2026-12-30T20:01:00Z"
+        commit = "2026-12-30T20:01:02Z"
+        events: list[str] = []
+        real_append = pc.append_forecast_records
+
+        def fake_clock():
+            events.append("clock")
+            return [issue, commit][
+                len([item for item in events if item == "clock"]) - 1]
+
+        def recording_append(*args, **kwargs):
+            events.append("append")
+            return real_append(*args, **kwargs)
+
+        with mock.patch.object(capture, "_wall_clock_now",
+                               side_effect=fake_clock), \
+                mock.patch.object(pc, "append_forecast_records",
+                                  side_effect=recording_append):
+            report = capture._publish_predictions(
+                paths=paths, protocol=protocol, slot_predictions=slot)
+        # Evidence order: pre-write issue clock -> atomic append -> post-append
+        # commit clock.
+        self.assertEqual(events, ["clock", "append", "clock"])
+        self.assertEqual(report["action"], "published")
+        self.assertEqual(report["actualIssueUtc"], issue)
+        self.assertEqual(report["actualCommitUtc"], commit)
+        self.assertEqual(report["publishedAtUtc"], commit)
+        self.assertNotEqual(report["actualIssueUtc"], report["actualCommitUtc"])
+        self.assertEqual(report["commitSource"], "post_append_wall_clock")
+        self.assertEqual(report["clockMode"], "live")
+        self.assertFalse(report["diagnostic"])
+        self.assertFalse(report["auditedTimingOverride"])
+        self.assertTrue(report["qualifiesForRelease"])
+        self.assertTrue(report["withinPublicationWindow"])
+        self.assertFalse(report["lateIssuance"])
+        self.assertEqual(report["timing"]["violations"], [])
+        self.assertEqual(report["timing"]["issueWithinWindow"], True)
+        self.assertEqual(report["timing"]["commitWithinWindow"], True)
+        self.assertEqual(report["timing"]["bothBeforeTipoff"], True)
+        entry = capture._read_json(paths["capture_manifest"])["slots"][0]
+        self.assertEqual(entry["actualIssueUtc"], issue)
+        self.assertEqual(entry["actualCommitUtc"], commit)
+        self.assertEqual(entry["publishedAtUtc"], commit)
+        self.assertEqual(entry["publication"]["wallClockUtc"], issue)
+        self.assertEqual(entry["publication"]["actualCommitUtc"], commit)
+        self.assertEqual(entry["publication"]["committedAtUtc"], commit)
+        self.assertEqual(entry["publication"]["actualIssueUtc"], issue)
+        self.assertEqual(entry["timing"]["actualIssueUtc"], issue)
+        self.assertEqual(entry["timing"]["actualCommitUtc"], commit)
+        self.assertEqual(entry["timing"]["commitSource"],
+                         "post_append_wall_clock")
+        self.assertEqual(entry["timing"]["issueSource"], "pre_write_wall_clock")
+        self.assertEqual(entry["timing"]["clockMode"], "live")
+        self.assertTrue(entry["timing"]["qualifiesForRelease"])
+        self.assertTrue(entry["publication"]["bothWithinWindow"])
+        self.assertTrue(entry["publication"]["bothBeforeTipoff"])
+        self.assertFalse(entry["diagnostic"])
+        self.assertEqual(entry["clockMode"], "live")
+        self.assertFalse(entry["auditedTimingOverride"])
+        records = pc.read_forecast_records(paths["store"])
+        self.assertEqual(len(records), 2)
+        for record in records:
+            self.assertEqual(record["actualIssueUtc"], issue)
+            self.assertFalse(record["diagnostic"])
+            self.assertEqual(record["provenance"]["kind"], "serving")
+            timing = record["provenance"]["timing"]
+            self.assertEqual(timing["actualIssueUtc"], issue)
+            self.assertEqual(timing["clockMode"], "live")
+            self.assertEqual(timing["issueSource"], "pre_write_wall_clock")
+            self.assertEqual(timing["commitEvidence"],
+                             "capture-manifest.slot.actualCommitUtc")
+            # Immutable records never carry pre-append commit evidence.
+            for key in ("actualCommitUtc", "commitUtc", "committedAtUtc"):
+                self.assertNotIn(key, record)
+                self.assertNotIn(
+                    key,
+                    record["provenance"]["consumedEvidence"]["publication"])
+                self.assertNotIn(key, timing)
+        scorecard = self._grade(
+            "normal", paths, frozen=frozen, protocol_sha=protocol_sha)
+        self.assertTrue(
+            scorecard["inputs"]["protocolCheck"]["consistent"])
+        self.assertEqual(scorecard["matched"]["explicitPairs"], 1)
+        self.assertEqual(scorecard["matched"]["releaseEligiblePairs"], 1)
+        self.assertTrue(scorecard["releaseEligibility"]["packageEligible"])
+        slot_release = scorecard["releaseEligibility"]["slots"][
+            slot["originSlot"]]
+        self.assertTrue(slot_release["eligible"], slot_release["reasons"])
+        self.assertEqual(scorecard["releaseEligibility"]["denied"], {})
+
+    def test_forged_clock_rejected_live_and_fixture_output_is_diagnostic(self):
+        protocol_path, frozen, protocol_sha = self._frozen("forged")
+        protocol = capture.load_protocol(protocol_path)
+        root, paths, slot = self._store("forged")
+        # 1. Explicit issue override on the live path is refused before any
+        # write: --now/explicit clock is fixture-clock-only.
+        with self.assertRaises(capture.PretipCaptureError) as ctx:
+            capture._publish_predictions(
+                paths=paths, protocol=protocol, slot_predictions=slot,
+                actual_issue_utc="2026-12-30T20:01:00Z")
+        self.assertIn("fixture clock", str(ctx.exception))
+        self.assertFalse((paths["store"] / "forecast-records.jsonl").exists())
+        self.assertFalse(paths["capture_manifest"].exists())
+        self.assertFalse(
+            capture._staging_path(paths, slot["originSlot"]).exists())
+        cli_args = _capture_args(
+            root, self.ORIGIN, protocol_path,
+            db=self.root / "missing.sqlite3", now="2026-12-30T20:01:00Z")
+        with self.assertRaises(capture.PretipCaptureError) as cli_ctx:
+            capture.run_capture(cli_args)
+        self.assertIn("--fixture-clock", str(cli_ctx.exception))
+        # 2. Fixture clock path: issue after freeze (20:15Z), inside the
+        # window -> publishes, but every record and the slot are diagnostic
+        # and the grader yields zero release-eligible pairs.
+        froot, fpaths, fslot = self._store("fixture")
+        fixture_protocol_path, fixture_frozen, fixture_sha = self._frozen(
+            "fixture", now="2026-12-30T20:15:00Z")
+        fixture_protocol = capture.load_protocol(fixture_protocol_path)
+        report = capture._publish_predictions(
+            paths=fpaths, protocol=fixture_protocol,
+            slot_predictions=fslot,
+            actual_issue_utc="2026-12-30T20:20:00Z",
+            fixture_commit_utc="2026-12-30T20:20:01Z", clock_mode="fixture")
+        self.assertEqual(report["action"], "published")
+        self.assertEqual(report["clockMode"], "fixture")
+        self.assertTrue(report["diagnostic"])
+        self.assertFalse(report["auditedTimingOverride"])
+        self.assertFalse(report["qualifiesForRelease"])
+        self.assertEqual(report["timing"]["violations"], [])
+        self.assertIn("fixture_clock", report["releaseTiming"]["reasons"])
+        self.assertIn("diagnostic_capture",
+                      report["releaseTiming"]["reasons"])
+        self.assertEqual(report["actualIssueUtc"], "2026-12-30T20:20:00Z")
+        self.assertEqual(report["actualCommitUtc"], "2026-12-30T20:20:01Z")
+        entry = capture._read_json(fpaths["capture_manifest"])["slots"][0]
+        self.assertTrue(entry["diagnostic"])
+        self.assertEqual(entry["clockMode"], "fixture")
+        self.assertEqual(entry["actualIssueUtc"], "2026-12-30T20:20:00Z")
+        self.assertEqual(entry["actualCommitUtc"], "2026-12-30T20:20:01Z")
+        self.assertEqual(entry["publishedAtUtc"], "2026-12-30T20:20:01Z")
+        self.assertTrue(entry["publication"]["bothWithinWindow"])
+        self.assertFalse(entry["publication"]["qualifiesForRelease"])
+        self.assertTrue(entry["publication"]["diagnostic"])
+        self.assertFalse(entry["timing"]["qualifiesForRelease"])
+        self.assertEqual(entry["timing"]["clockMode"], "fixture")
+        records = pc.read_forecast_records(fpaths["store"])
+        self.assertEqual(len(records), 2)
+        for record in records:
+            self.assertTrue(record["diagnostic"])
+            self.assertEqual(record["provenance"]["kind"],
+                             "retrospective_diagnostic")
+            self.assertEqual(record["provenance"]["timing"]["clockMode"],
+                             "fixture")
+            self.assertEqual(record["actualIssueUtc"],
+                             "2026-12-30T20:20:00Z")
+            self.assertEqual(pc.validate_forecast_record(record), [])
+        scorecard = self._grade(
+            "fixture", fpaths, frozen=fixture_frozen,
+            protocol_sha=fixture_sha)
+        self.assertEqual(scorecard["matched"]["explicitPairs"], 0)
+        self.assertEqual(scorecard["matched"]["releaseEligiblePairs"], 0)
+        denied = _denied_reasons(scorecard)
+        self.assertTrue(
+            any("diagnostic_provenance" in item for item in denied), denied)
+
+    def test_issue_at_or_before_freeze_rejected_and_store_unchanged(self):
+        protocol_path, frozen, protocol_sha = self._frozen(
+            "freeze", now="2026-12-30T20:15:00Z")
+        protocol = capture.load_protocol(protocol_path)
+        paths = capture.resolve_paths(
+            capture_root=self.root / "freeze" / "capture")
+        # A valid normal publication under the same frozen protocol first
+        # (origin 20:30Z, issue 20:20Z > freeze 20:15Z, inside window).
+        slot_a = _synthetic_slot(
+            "2026-12-30T20:30:00Z", tipoff="2026-12-31T20:30:00Z",
+            player_ids=(self.PLAYER,), game_id=self.GAME)
+        report_a = _publish_live(
+            paths, protocol, slot_a, issue="2026-12-30T20:20:00Z",
+            commit="2026-12-30T20:20:02Z")
+        self.assertTrue(report_a["qualifiesForRelease"])
+        slot_b = _synthetic_slot(
+            self.ORIGIN, tipoff=self.TIPOFF,
+            player_ids=(self.PLAYER,), game_id=self.GAME)
+        watched = {
+            "records": paths["store"] / "forecast-records.jsonl",
+            "storeManifest": paths["store"] / "manifest.json",
+            "appendLog": paths["store"] / "append-log.jsonl",
+            "universe": paths["universe"],
+            "captureManifest": paths["capture_manifest"],
+            "stagingA": capture._staging_path(paths, slot_a["originSlot"]),
+        }
+        snapshot = capture._file_snapshot(paths, watched)
+        # Issue before freeze, issue equal to freeze, and the same with the
+        # audited override (the freeze boundary is never overridable).
+        for issue, extra in (
+                ("2026-12-30T20:01:00Z", {}),
+                ("2026-12-30T20:15:00Z", {}),
+                ("2026-12-30T20:15:00Z", {"allow_outside_window": True})):
+            with self.assertRaises(capture.PretipCaptureError) as ctx:
+                _publish_live(paths, protocol, slot_b, issue=issue,
+                              commit="2026-12-30T20:15:02Z", **extra)
+            self.assertIn("frozenAtUtc=2026-12-30T20:15:00Z",
+                          str(ctx.exception))
+            self.assertIn("refusing", str(ctx.exception))
+            self.assertEqual(capture._file_snapshot(paths, watched), snapshot)
+            self.assertFalse(
+                capture._staging_path(paths, slot_b["originSlot"]).exists())
+        # The forged fixture-clock reproduction (--fixture-clock --now 20:01Z
+        # against freeze 20:15Z) is also rejected at the freeze boundary.
+        with self.assertRaises(capture.PretipCaptureError) as fixture_ctx:
+            capture._publish_predictions(
+                paths=paths, protocol=protocol, slot_predictions=slot_b,
+                actual_issue_utc="2026-12-30T20:01:00Z", clock_mode="fixture")
+        self.assertIn("frozenAtUtc=2026-12-30T20:15:00Z",
+                      str(fixture_ctx.exception))
+        self.assertEqual(capture._file_snapshot(paths, watched), snapshot)
+        # Live outside-window attempt without override is rejected pre-write
+        # and leaves the existing store byte-identical.
+        with self.assertRaises(capture.PretipCaptureError) as window_ctx:
+            _publish_live(paths, protocol, slot_b,
+                          issue="2026-12-30T20:45:00Z",
+                          commit="2026-12-30T20:45:01Z")
+        self.assertIn("publication window", str(window_ctx.exception))
+        self.assertEqual(capture._file_snapshot(paths, watched), snapshot)
+        # A live CLI attempt with --now is refused before touching the store.
+        cli_args = _capture_args(
+            paths["capture_root"], self.ORIGIN, protocol_path,
+            db=self.root / "missing.sqlite3", now="2026-12-30T20:15:00Z")
+        with self.assertRaises(capture.PretipCaptureError):
+            capture.run_capture(cli_args)
+        self.assertEqual(capture._file_snapshot(paths, watched), snapshot)
+
+    def test_commit_crossing_window_or_at_tipoff_does_not_qualify(self):
+        protocol_path, frozen, protocol_sha = self._frozen("cross")
+        protocol = capture.load_protocol(protocol_path)
+        # (a) Issue inside the window, real post-append commit crosses +30min.
+        _, paths, slot = self._store("cross-window")
+        with self.assertRaises(capture.PretipCaptureError) as ctx:
+            _publish_live(paths, protocol, slot,
+                          issue="2026-12-30T20:01:00Z",
+                          commit="2026-12-30T20:45:00Z")
+        self.assertIn("commit_outside_origin_window", str(ctx.exception))
+        details = getattr(ctx.exception, "report", None)
+        self.assertIsNotNone(details)
+        self.assertFalse(details["qualifiesForRelease"])
+        self.assertFalse(details["withinPublicationWindow"])
+        self.assertTrue(details["timing"]["issueWithinWindow"])
+        self.assertFalse(details["timing"]["commitWithinWindow"])
+        self.assertTrue(details["timing"]["bothBeforeTipoff"])
+        entry = capture._read_json(paths["capture_manifest"])["slots"][0]
+        self.assertEqual(entry["actualIssueUtc"], "2026-12-30T20:01:00Z")
+        self.assertEqual(entry["actualCommitUtc"], "2026-12-30T20:45:00Z")
+        self.assertEqual(entry["publishedAtUtc"], "2026-12-30T20:45:00Z")
+        # Issue-side flags stay aligned with the grader's recomputation; the
+        # combined issue+commit verdict is explicitly false.
+        self.assertTrue(entry["publication"]["withinWindow"])
+        self.assertTrue(entry["publication"]["beforeTipoff"])
+        self.assertFalse(entry["publication"]["lateIssuance"])
+        self.assertFalse(entry["publication"]["commitWithinWindow"])
+        self.assertFalse(entry["publication"]["bothWithinWindow"])
+        self.assertTrue(entry["publication"]["bothBeforeTipoff"])
+        self.assertFalse(entry["publication"]["qualifiesForRelease"])
+        self.assertEqual(entry["timing"]["violations"],
+                         ["commit_outside_origin_window"])
+        self.assertFalse(entry["timing"]["qualifiesForRelease"])
+        self.assertFalse(entry["diagnostic"])
+        scorecard = self._grade(
+            "cross-window", paths, frozen=frozen, protocol_sha=protocol_sha)
+        self.assertEqual(scorecard["matched"]["explicitPairs"], 1)
+        self.assertEqual(scorecard["matched"]["releaseEligiblePairs"], 0)
+        denied = _denied_reasons(scorecard)
+        self.assertTrue(any(
+            "publication_commit_outside_origin_window" in item
+            for item in denied), denied)
+        # Replay preserves the non-qualifying commit evidence and writes
+        # nothing.
+        watched = {
+            "records": paths["store"] / "forecast-records.jsonl",
+            "storeManifest": paths["store"] / "manifest.json",
+            "universe": paths["universe"],
+            "captureManifest": paths["capture_manifest"],
+            "staging": capture._staging_path(paths, slot["originSlot"]),
+        }
+        snapshot = capture._file_snapshot(paths, watched)
+        replay = capture.run_resume(_resume_args(
+            paths["capture_root"], self.ORIGIN, protocol_path))
+        self.assertEqual(replay["action"], "replayed")
+        self.assertEqual(replay["originalPublication"]["actualCommitUtc"],
+                         "2026-12-30T20:45:00Z")
+        self.assertFalse(
+            replay["originalPublication"]["qualifiesForRelease"])
+        self.assertEqual(capture._file_snapshot(paths, watched), snapshot)
+        # (b) Issue inside the window, real post-append commit at tipoff.
+        _, paths2, slot2 = self._store("cross-tipoff")
+        with self.assertRaises(capture.PretipCaptureError) as ctx2:
+            _publish_live(paths2, protocol, slot2,
+                          issue="2026-12-30T20:01:00Z",
+                          commit="2026-12-31T20:00:00Z")
+        self.assertIn("commit_at_or_after_origin_known_tipoff",
+                      str(ctx2.exception))
+        entry2 = capture._read_json(paths2["capture_manifest"])["slots"][0]
+        self.assertIn("commit_at_or_after_origin_known_tipoff",
+                      entry2["timing"]["violations"])
+        self.assertFalse(entry2["publication"]["commitBeforeTipoff"])
+        self.assertTrue(entry2["publication"]["commitAtOrAfterTipoff"])
+        self.assertFalse(entry2["publication"]["bothBeforeTipoff"])
+        self.assertFalse(entry2["publication"]["qualifiesForRelease"])
+        self.assertFalse(entry2["timing"]["qualifiesForRelease"])
+        scorecard2 = self._grade(
+            "cross-tipoff", paths2, frozen=frozen, protocol_sha=protocol_sha)
+        self.assertEqual(scorecard2["matched"]["explicitPairs"], 1)
+        self.assertEqual(scorecard2["matched"]["releaseEligiblePairs"], 0)
+        denied2 = _denied_reasons(scorecard2)
+        self.assertTrue(any(
+            "publication_commit_at_or_after_origin_known_tipoff" in item
+            for item in denied2), denied2)
+        # (c) Commit crossing with the audited override: published diagnostic,
+        # still never release-eligible.
+        _, paths3, slot3 = self._store("cross-override")
+        report3 = _publish_live(
+            paths3, protocol, slot3, issue="2026-12-30T20:01:00Z",
+            commit="2026-12-30T20:45:00Z", allow_outside_window=True)
+        self.assertEqual(report3["action"], "published")
+        self.assertTrue(report3["diagnostic"])
+        self.assertTrue(report3["auditedTimingOverride"])
+        self.assertFalse(report3["qualifiesForRelease"])
+        entry3 = capture._read_json(paths3["capture_manifest"])["slots"][0]
+        self.assertTrue(entry3["diagnostic"])
+        self.assertTrue(entry3["auditedTimingOverride"])
+        self.assertFalse(entry3["publication"]["bothWithinWindow"])
+        self.assertFalse(entry3["publication"]["qualifiesForRelease"])
+        scorecard3 = self._grade(
+            "cross-override", paths3, frozen=frozen,
+            protocol_sha=protocol_sha)
+        self.assertEqual(scorecard3["matched"]["explicitPairs"], 0)
+        self.assertEqual(scorecard3["matched"]["releaseEligiblePairs"], 0)
+
+    def test_audited_override_is_diagnostic_and_grades_to_zero_release(self):
+        protocol_path, frozen, protocol_sha = self._frozen("override")
+        protocol = capture.load_protocol(protocol_path)
+        for name, issue, commit in (
+                ("override-in-window", "2026-12-30T20:01:00Z",
+                 "2026-12-30T20:01:01Z"),
+                ("override-late", "2026-12-30T20:45:00Z",
+                 "2026-12-30T20:45:01Z")):
+            _, paths, slot = self._store(name)
+            report = _publish_live(
+                paths, protocol, slot, issue=issue, commit=commit,
+                allow_outside_window=True)
+            self.assertEqual(report["action"], "published")
+            self.assertTrue(report["diagnostic"])
+            self.assertTrue(report["auditedTimingOverride"])
+            self.assertFalse(report["qualifiesForRelease"])
+            self.assertIn("audited_timing_override",
+                          report["releaseTiming"]["reasons"])
+            entry = capture._read_json(paths["capture_manifest"])["slots"][0]
+            self.assertTrue(entry["diagnostic"])
+            self.assertTrue(entry["auditedTimingOverride"])
+            self.assertFalse(entry["publication"]["qualifiesForRelease"])
+            self.assertFalse(entry["timing"]["qualifiesForRelease"])
+            records = pc.read_forecast_records(paths["store"])
+            for record in records:
+                self.assertTrue(record["diagnostic"])
+                self.assertEqual(record["provenance"]["kind"],
+                                 "retrospective_diagnostic")
+                self.assertTrue(
+                    record["provenance"]["timing"]
+                    ["auditedTimingOverride"])
+                self.assertEqual(pc.validate_forecast_record(record), [])
+            scorecard = self._grade(
+                name, paths, frozen=frozen, protocol_sha=protocol_sha)
+            self.assertEqual(scorecard["matched"]["explicitPairs"], 0)
+            self.assertEqual(scorecard["matched"]["releaseEligiblePairs"], 0)
+            denied = _denied_reasons(scorecard)
+            if name == "override-in-window":
+                self.assertTrue(any(
+                    "diagnostic_provenance" in item for item in denied),
+                    denied)
+                self.assertTrue(any(
+                    "provenance_not_serving:retrospective_diagnostic" in item
+                    for item in denied), denied)
+
+    def test_replay_preserves_original_issue_and_commit_without_sampling_clock(
+            self):
+        protocol_path, frozen, protocol_sha = self._frozen("replay")
+        protocol = capture.load_protocol(protocol_path)
+        _, paths, slot = self._store("replay")
+        issue = "2026-12-30T20:01:00Z"
+        commit = "2026-12-30T20:01:03Z"
+        report = _publish_live(
+            paths, protocol, slot, issue=issue, commit=commit)
+        self.assertEqual(report["actualIssueUtc"], issue)
+        self.assertEqual(report["actualCommitUtc"], commit)
+        watched = {
+            "records": paths["store"] / "forecast-records.jsonl",
+            "storeManifest": paths["store"] / "manifest.json",
+            "appendLog": paths["store"] / "append-log.jsonl",
+            "universe": paths["universe"],
+            "captureManifest": paths["capture_manifest"],
+            "staging": capture._staging_path(paths, slot["originSlot"]),
+        }
+        snapshot = capture._file_snapshot(paths, watched)
+        with mock.patch.object(
+                capture, "_wall_clock_now",
+                side_effect=AssertionError("replay sampled the clock")):
+            replay_resume = capture.run_resume(_resume_args(
+                paths["capture_root"], self.ORIGIN, protocol_path))
+            replay_publish = capture._publish_predictions(
+                paths=paths, protocol=protocol, slot_predictions=slot)
+        for replay in (replay_resume, replay_publish):
+            self.assertEqual(replay["action"], "replayed")
+            self.assertEqual(replay["appended"], 0)
+            self.assertEqual(replay["replayed"], 2)
+            original = replay["originalPublication"]
+            self.assertEqual(original["actualIssueUtc"], issue)
+            self.assertEqual(original["actualCommitUtc"], commit)
+            self.assertEqual(original["publishedAtUtc"], commit)
+            self.assertEqual(original["commitEvidence"],
+                             "captureManifest.slot.actualCommitUtc")
+            self.assertTrue(original["qualifiesForRelease"])
+        self.assertEqual(capture._file_snapshot(paths, watched), snapshot)
+
+    def test_run_capture_cli_forged_clock_freeze_and_fixture_diagnostic(self):
+        protocol_path, frozen, protocol_sha = self._frozen(
+            "cli", now="2026-12-30T20:15:00Z")
+        root = self.root / "cli" / "capture"
+        db = self.root / "cli" / "placeholder.sqlite3"
+        db.write_bytes(b"fix1-placeholder-db\n")
+        slot = _synthetic_slot(
+            self.ORIGIN, tipoff=self.TIPOFF,
+            player_ids=(self.PLAYER,), game_id=self.GAME)
+        meta = {"databasePath": str(db), "databaseSha256": pc.sha256_file(db),
+                "provider": {}}
+
+        def run_capture(args):
+            with mock.patch.object(capture, "_prepare_slot",
+                                   return_value=(slot, meta)):
+                return capture.run_capture(args)
+
+        # Live --now is refused (fixture-only clock override).
+        with self.assertRaises(capture.PretipCaptureError) as live_ctx:
+            run_capture(_capture_args(
+                root, self.ORIGIN, protocol_path, db=db,
+                now="2026-12-30T20:01:00Z"))
+        self.assertIn("--fixture-clock", str(live_ctx.exception))
+        self.assertFalse((root / "store" / "forecast-records.jsonl").exists())
+        # Fixture --now 20:01Z predates frozenAtUtc=20:15Z: rejected pre-write.
+        with self.assertRaises(capture.PretipCaptureError) as before_ctx:
+            run_capture(_capture_args(
+                root, self.ORIGIN, protocol_path, db=db,
+                now="2026-12-30T20:01:00Z", fixture_clock=True))
+        self.assertIn("frozenAtUtc=2026-12-30T20:15:00Z",
+                      str(before_ctx.exception))
+        self.assertFalse((root / "store" / "forecast-records.jsonl").exists())
+        self.assertFalse((root / "capture-manifest.json").exists())
+        # Fixture --now 20:20Z (after freeze, inside window): publishes a
+        # diagnostic package only; the grader gives zero release-eligible
+        # pairs.
+        report = run_capture(_capture_args(
+            root, self.ORIGIN, protocol_path, db=db,
+            now="2026-12-30T20:20:00Z", fixture_clock=True))
+        self.assertEqual(report["action"], "published")
+        self.assertEqual(report["clockMode"], "fixture")
+        self.assertTrue(report["diagnostic"])
+        self.assertFalse(report["qualifiesForRelease"])
+        self.assertEqual(report["actualIssueUtc"], "2026-12-30T20:20:00Z")
+        self.assertEqual(report["actualCommitUtc"], "2026-12-30T20:20:01Z")
+        entry = capture._read_json(root / "capture-manifest.json")["slots"][0]
+        self.assertTrue(entry["diagnostic"])
+        self.assertEqual(entry["clockMode"], "fixture")
+        scorecard = self._grade(
+            "cli", capture.resolve_paths(capture_root=root),
+            frozen=frozen, protocol_sha=protocol_sha)
+        self.assertEqual(scorecard["matched"]["explicitPairs"], 0)
+        self.assertEqual(scorecard["matched"]["releaseEligiblePairs"], 0)
+        # Live real wall clock (2027) is far outside the 2026-12-30 window:
+        # refused, and no new store is created.
+        root2 = self.root / "cli-live" / "capture"
+        with self.assertRaises(capture.PretipCaptureError) as real_ctx:
+            run_capture(_capture_args(
+                root2, self.ORIGIN, protocol_path, db=db))
+        self.assertIn("publication window", str(real_ctx.exception))
+        self.assertFalse((root2 / "store" / "forecast-records.jsonl").exists())
+        self.assertFalse((root2 / "capture-manifest.json").exists())
+
+    def test_fixture_clock_staging_cannot_resume_as_live_publication(self):
+        protocol_path, frozen, protocol_sha = self._frozen(
+            "staging", now="2026-12-30T20:15:00Z")
+        protocol = capture.load_protocol(protocol_path)
+        _, paths, slot = self._store("staging")
+        # Simulate a fixture-clock attempt that crashes before the atomic
+        # append, leaving only fixture-mode staging behind.
+        with mock.patch.object(pc, "append_forecast_records",
+                               side_effect=RuntimeError("simulated crash")):
+            with self.assertRaises(RuntimeError):
+                capture._publish_predictions(
+                    paths=paths, protocol=protocol, slot_predictions=slot,
+                    actual_issue_utc="2026-12-30T20:20:00Z",
+                    fixture_commit_utc="2026-12-30T20:20:01Z",
+                    clock_mode="fixture")
+        staging = capture._staging_path(paths, slot["originSlot"])
+        self.assertTrue(staging.exists())
+        self.assertFalse((paths["store"] / "forecast-records.jsonl").exists())
+        payload = json.loads(gzip.decompress(staging.read_bytes()).decode("utf-8"))
+        self.assertEqual(payload["clockMode"], "fixture")
+        self.assertTrue(payload["diagnosticCapture"])
+        watched = {
+            "records": paths["store"] / "forecast-records.jsonl",
+            "storeManifest": paths["store"] / "manifest.json",
+            "universe": paths["universe"],
+            "captureManifest": paths["capture_manifest"],
+            "staging": staging,
+        }
+        snapshot = capture._file_snapshot(paths, watched)
+        # A live resume must refuse to turn fixture-clock staging into a live
+        # publication; nothing is written.
+        live_resume = capture.run_resume(_resume_args(
+            paths["capture_root"], self.ORIGIN, protocol_path))
+        self.assertEqual(live_resume["action"], "metadata_conflict")
+        self.assertFalse(live_resume["ok"])
+        self.assertTrue(any("fixture clock" in item
+                            for item in live_resume["conflicts"]))
+        self.assertEqual(capture._file_snapshot(paths, watched), snapshot)
+        self.assertFalse((paths["store"] / "forecast-records.jsonl").exists())
+        # Resuming under the explicit fixture clock publishes diagnostic
+        # records only; the grader still yields zero release-eligible pairs.
+        fixture_resume = capture.run_resume(_resume_args(
+            paths["capture_root"], self.ORIGIN, protocol_path,
+            fixture_clock=True))
+        self.assertEqual(fixture_resume["action"], "published")
+        self.assertEqual(fixture_resume["clockMode"], "fixture")
+        self.assertTrue(fixture_resume["diagnostic"])
+        self.assertFalse(fixture_resume["qualifiesForRelease"])
+        self.assertEqual(fixture_resume["actualIssueUtc"],
+                         "2026-12-30T20:20:00Z")
+        self.assertEqual(fixture_resume["actualCommitUtc"],
+                         "2026-12-30T20:20:01Z")
+        records = pc.read_forecast_records(paths["store"])
+        for record in records:
+            self.assertTrue(record["diagnostic"])
+            self.assertEqual(record["provenance"]["kind"],
+                             "retrospective_diagnostic")
+        scorecard = self._grade(
+            "staging", paths, frozen=frozen, protocol_sha=protocol_sha)
+        self.assertEqual(scorecard["matched"]["explicitPairs"], 0)
+        self.assertEqual(scorecard["matched"]["releaseEligiblePairs"], 0)
+
+    def test_v1_store_manifest_bytes_unchanged_and_v2_policy_and_first_eligible(
+            self):
+        # v1 bytes are preserved exactly (baseline SHA-256 from c6a4104).
+        slot_v1 = _synthetic_slot(self.ORIGIN)
+        v1_protocol = {
+            "id": "prospective-workload-2027", "version": 1,
+            "status": "frozen", "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "sha256": pc.sha256_canonical(
+                {"protocol": "unit-test", "status": "frozen"}),
+            "name": "unit test protocol", "part": "I.3-test",
+            "rulesSha256": pc.sha256_canonical({"rules": "unit-test"}),
+            "path": "unit-test-protocol.json",
+        }
+        manifest_v1 = capture.build_store_manifest(slot_v1, v1_protocol)
+        self.assertEqual(pc.manifest_sha256(manifest_v1),
+                         self.V1_MANIFEST_SHA256)
+        self.assertNotIn("fitCutoffPolicy", manifest_v1["cutoffPolicy"])
+        self.assertIn("strictly before the first H24 origin",
+                      manifest_v1["cutoffPolicy"]["fitCutoff"])
+        # v2 successor protocol: protocol-aware cutoffPolicy/fitHashes/
+        # tolerance/firstEligibleSlotUtc, rolling rule accepted on a
+        # non-default capture root.
+        v2_root = self.root / "v2"
+        v2_protocol_path = _write_protocol_file(
+            v2_root, version=2, frozen_at="2027-01-01T00:00:00Z",
+            first_eligible="2027-01-01T18:00:00Z",
+            extra_payload={
+                "fitCutoffPolicy": {
+                    "mode": "rolling",
+                    "floorUtc": "2026-12-09T12:00:00Z",
+                    "rule": ("rolling per-origin fit cutoff; strictly before "
+                             "each record origin; floor 2026-12-09T12:00:00Z"),
+                },
+                "h24": {"publicationToleranceMinutes": 30.0},
+            })
+        v2_protocol = capture.load_protocol(v2_protocol_path)
+        self.assertEqual(v2_protocol["version"], 2)
+        origin_v2 = "2027-01-01T18:00:00Z"
+        tipoff_v2 = "2027-01-02T18:00:00Z"
+        slot_v2 = _synthetic_slot(
+            origin_v2, tipoff=tipoff_v2, player_ids=(self.PLAYER,),
+            game_id=self.GAME)
+        manifest_v2 = capture.build_store_manifest(slot_v2, v2_protocol)
+        self.assertEqual(
+            manifest_v2["cutoffPolicy"]["fitCutoffPolicy"]["mode"], "rolling")
+        self.assertEqual(
+            manifest_v2["cutoffPolicy"]["fitCutoffPolicy"]["floorUtc"],
+            "2026-12-09T12:00:00Z")
+        self.assertEqual(
+            manifest_v2["cutoffPolicy"]["firstEligibleSlotUtc"], origin_v2)
+        self.assertEqual(
+            manifest_v2["eligibility"]["firstEligibleSlotUtc"], origin_v2)
+        self.assertIn("rolling per-origin fit cutoff",
+                      manifest_v2["cutoffPolicy"]["fitCutoff"])
+        self.assertNotIn(
+            "strictly before the first H24 origin",
+            manifest_v2["cutoffPolicy"]["fitCutoff"])
+        self.assertIn(
+            "rolling per-origin",
+            manifest_v2["fitHashes"][serving.CANDIDATE_ARM]["policy"])
+        self.assertEqual(
+            manifest_v2["originPolicy"]["publicationToleranceMinutes"], 30.0)
+        # v2 live capture on a non-default root: origin == firstEligibleSlotUtc
+        # is accepted and the publication is release-timing qualified.
+        v2_paths = capture.resolve_paths(
+            capture_root=self.root / "v2-capture")
+        report = _publish_live(
+            v2_paths, v2_protocol, slot_v2,
+            issue="2027-01-01T18:01:00Z", commit="2027-01-01T18:01:02Z")
+        self.assertEqual(report["action"], "published")
+        self.assertTrue(report["qualifiesForRelease"])
+        self.assertFalse(report["diagnostic"])
+        entry = capture._read_json(v2_paths["capture_manifest"])["slots"][0]
+        self.assertEqual(entry["actualCommitUtc"], "2027-01-01T18:01:02Z")
+        self.assertTrue(entry["timing"]["qualifiesForRelease"])
+        # v2 origin before firstEligibleSlotUtc is refused on the live path.
+        v2_early = capture.resolve_paths(capture_root=self.root / "v2-early")
+        early_slot = _synthetic_slot(
+            self.ORIGIN, tipoff=self.TIPOFF, player_ids=(self.PLAYER,),
+            game_id=self.GAME)
+        with self.assertRaises(capture.PretipCaptureError) as early_ctx:
+            _publish_live(
+                v2_early, v2_protocol, early_slot,
+                issue="2026-12-30T20:01:00Z", commit="2026-12-30T20:01:02Z")
+        self.assertIn("firstEligibleSlotUtc", str(early_ctx.exception))
+        self.assertFalse(
+            (v2_early["store"] / "forecast-records.jsonl").exists())
+
+    def test_frozen_protocol_requires_canonical_freeze_boundary(self):
+        noncanonical = _write_protocol_file(
+            self.root / "noncanonical",
+            frozen_at="2026-12-30T20:15:00+00:00")
+        with self.assertRaises(capture.PretipCaptureError) as ctx:
+            capture.load_protocol(noncanonical)
+        self.assertIn("canonical UTC", str(ctx.exception))
+        missing = _write_protocol_file(self.root / "missing-freeze")
+        payload = json.loads(missing.read_text(encoding="utf-8"))
+        payload["protocol"]["frozenAtUtc"] = None
+        missing.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n",
+                           encoding="utf-8")
+        with self.assertRaises(capture.PretipCaptureError) as missing_ctx:
+            capture.load_protocol(missing)
+        self.assertIn("frozenAtUtc", str(missing_ctx.exception))
+        draft = _write_protocol_file(self.root / "draft", status="draft")
+        with self.assertRaises(capture.PretipCaptureError):
+            capture._enforce_frozen(
+                _capture_args(self.root, self.ORIGIN, draft),
+                capture.resolve_paths(capture_root=self.root / "draft-cap"),
+                True)
+        self.assertEqual(
+            capture._enforce_frozen(
+                _capture_args(self.root, self.ORIGIN, draft,
+                              fixture_clock=True, allow_draft=True),
+                capture.resolve_paths(capture_root=self.root / "draft-cap"),
+                True)["status"], "draft")
+
+
+# ---------------------------------------------------------------------------
 # Integration exercises against a private read-only copy of the main database
 # ---------------------------------------------------------------------------
 
@@ -1365,7 +2371,7 @@ class PretipServingIntegrationTest(unittest.TestCase):
             raise AssertionError(
                 "expected at least one veteran and one zero-history debut in "
                 "the 21:00Z origin universe")
-        cls.protocol = _protocol_dict("draft")
+        cls.protocol = _protocol_dict()
         # Predict both selected cases once: the expensive part is the provider's
         # first evidence build / prefix fit, shared for all later cases.
         cls.selected = [cls.veteran, cls.debut]
@@ -1662,17 +2668,21 @@ class PretipServingIntegrationTest(unittest.TestCase):
     def test_publish_store_resume_and_preflight_no_main_db_write(self):
         root = self.tmp / "capture-e2e"
         root.mkdir(parents=True, exist_ok=True)
-        protocol_file = _write_protocol_file(root, status="draft")
+        protocol_file = _write_protocol_file(root)
         protocol = capture.load_protocol(protocol_file)
         paths = capture.resolve_paths(capture_root=root)
         actual = "2026-12-30T21:00:05Z"
-        report = capture._publish_predictions(
-            paths=paths, protocol=protocol, slot_predictions=self.predictions,
-            actual_issue_utc=actual, database_path=self.db_copy,
+        commit = "2026-12-30T21:00:06Z"
+        report = _publish_live(
+            paths, protocol, self.predictions, issue=actual, commit=commit,
+            database_path=self.db_copy,
             consumed_source_cutoff="2026-12-30T14:16:42Z")
         self.assertEqual(report["action"], "published")
         self.assertEqual(report["appended"], 4)
         self.assertEqual(report["recordCount"], 4)
+        self.assertTrue(report["qualifiesForRelease"])
+        self.assertEqual(report["actualIssueUtc"], actual)
+        self.assertEqual(report["actualCommitUtc"], commit)
         summary = pc.validate_store(paths["store"])
         self.assertEqual(summary["recordCount"], 4)
         package = pc.load_forecast_package(paths["store"])
@@ -1684,6 +2694,8 @@ class PretipServingIntegrationTest(unittest.TestCase):
         capture_manifest = capture._read_json(paths["capture_manifest"])
         self.assertEqual(capture_manifest["slots"][0]["eligibleCaseCount"], 2)
         self.assertEqual(capture_manifest["slots"][0]["actualIssueUtc"], actual)
+        self.assertEqual(capture_manifest["slots"][0]["actualCommitUtc"], commit)
+        self.assertEqual(capture_manifest["slots"][0]["publishedAtUtc"], commit)
         self.assertEqual(capture_manifest["protocolSha256"],
                          protocol["sha256"])
         # Resume: complete rows -> idempotent replay, bytes untouched.
@@ -1695,11 +2707,13 @@ class PretipServingIntegrationTest(unittest.TestCase):
         self.assertEqual(replay["appended"], 0)
         self.assertEqual(replay["recordsSha256"], records_sha)
         self.assertEqual(replay["recordCount"], 4)
+        self.assertEqual(replay["originalPublication"]["actualIssueUtc"], actual)
+        self.assertEqual(replay["originalPublication"]["actualCommitUtc"], commit)
         # Read-only preflight over the main DB + scratch capture root: proves
         # read-only hashes and that the main DB is unchanged.
         preflight_root = self.tmp / "preflight-root"
         preflight_root.mkdir(parents=True, exist_ok=True)
-        preflight_protocol = _write_protocol_file(preflight_root, status="draft")
+        preflight_protocol = _write_protocol_file(preflight_root)
         args = argparse.Namespace(
             db=MAIN_DB, capture_root=preflight_root, store=None, universe=None,
             capture_manifest=None, staging_dir=None,

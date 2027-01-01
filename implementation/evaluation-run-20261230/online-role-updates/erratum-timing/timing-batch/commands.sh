@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Reproduce the Task 2 erratum timed batch (run from the project root).
 # Original source commit: d84d5e8 (HEAD when the Task 2 run was frozen).
+# Fix 5 (2027-01-01): the pre-patch predictor is now taken from the frozen
+# predictor-at-d84d5e8.py copy with the explicit v1 legacy prior-rule pin
+# (predictor-at-d84d5e8-legacy-prior.py), because online-role-eval-2 corrected
+# the default empty-history prior rule; both predictors in this batch pin
+# oe.LEGACY_PRIOR_UPDATE_RULE so archived predictions stay byte-reproducible.
+# Original snapshot predictor-at-d84d5e8.py (sha256 80c2559f...) is unchanged.
 set -euo pipefail
 ROOT=/home/aether/Documents/fantasy/fantasy-projections
 cd "$ROOT"
@@ -8,8 +14,8 @@ SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/i1-erratum-batch.XXXXXX")
 trap 'rm -rf "$SCRATCH"' EXIT
 B=implementation/evaluation-run-20261230/online-role-updates/erratum-timing/timing-batch
 
-# 1. Pre-patch predictor exactly as committed at d84d5e8.
-git show d84d5e8:implementation/scripts/eval_online_20261230_predict.py > "$SCRATCH/predict-prefix.py"
+# 1. Pre-patch predictor: d84d5e8 source + the Fix 5 legacy prior-rule pin.
+cp "$B/predictor-at-d84d5e8-legacy-prior.py" "$SCRATCH/predict-prefix.py"
 
 # 2. The 10-case sample (2 confirmation origin groups; 6 normal + 2 debut + 2 normal).
 cp "$B/sample-cases.jsonl.gz" "$SCRATCH/sample-cases.jsonl.gz"

@@ -1,0 +1,917 @@
+{
+  "dataAvailability": "No data/ directory in this checkout; _prepare_slot is mocked to the synthetic slot and a placeholder DB file is hashed only.",
+  "generatedAtUtc": "2027-01-01T16:14:48Z",
+  "label": "fixed",
+  "origin": "2026-12-30T20:00:00Z",
+  "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+  "scenarios": {
+    "fixture_clock_after_freeze": {
+      "capture": {
+        "captureManifest": {
+          "capturePolicy": {
+            "actualCommitUtc": "real wall-clock UTC measured after the atomic store append and post-append read; recorded per slot in actualCommitUtc/publishedAtUtc/publication/timing and staging publication",
+            "actualIssueUtc": "real wall-clock UTC immediately before publication; explicit clock overrides are permitted only in fixture clock mode and are diagnostic/never release-eligible",
+            "clockMode": "live (default for every capture path) uses the actual wall clock; fixture (explicit --fixture-clock/--clock-mode fixture only) is diagnostic and never release-eligible; audited --allow-outside-window override is diagnostic and never release-eligible",
+            "commitEvidence": "forecast records are immutable and built pre-append, so they carry issue evidence (actualIssueUtc, provenance publication/timing); the distinct post-append commit is recorded in the capture-manifest slot and staging publication and read by the grader's _record_commit_evidence fallback",
+            "missingRows": "every eligible case gets an explicit result or abstention/error row per arm; tautological gaps are errors, not silent omissions",
+            "publicationWindow": "symmetric +/-30 min around scheduled origin; BOTH issue and commit must be inside the window, strictly after the frozen protocol boundary and strictly before the origin-known tipoff; post-tip issuance flagged lateIssuance=true",
+            "universeRule": "origin-known schedule revision x origin roster snapshot/team spells; independent of arm forecastability; postponed/cancelled excluded; rescheduled use origin-known tipoff"
+          },
+          "protocol": {
+            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "id": "prospective-workload-2027",
+            "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+            "part": "I.4",
+            "path": "/tmp/fix1-repro-fixture_clock_after_freeze-q3aryi6g/protocol/protocol.json",
+            "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+            "sha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+            "status": "frozen",
+            "version": 1
+          },
+          "slots": [
+            {
+              "actualCommitUtc": "2026-12-30T20:20:01Z",
+              "actualIssueUtc": "2026-12-30T20:20:00Z",
+              "auditedTimingOverride": false,
+              "clockMode": "fixture",
+              "diagnostic": true,
+              "originSlot": "H24@2026-12-30T20:00:00Z",
+              "publication": {
+                "actualCommitUtc": "2026-12-30T20:20:01Z",
+                "actualIssueDeltaMinutes": 20.0,
+                "actualIssueUtc": "2026-12-30T20:20:00Z",
+                "auditedOverride": false,
+                "beforeTipoff": true,
+                "bothAfterFreeze": true,
+                "bothBeforeTipoff": true,
+                "bothWithinWindow": true,
+                "clockMode": "fixture",
+                "commitAfterFreeze": true,
+                "commitAtOrAfterTipoff": false,
+                "commitBeforeTipoff": true,
+                "commitDeltaMinutes": 20.017,
+                "commitEvidencePresent": true,
+                "commitNotBeforeIssue": true,
+                "commitWithinWindow": true,
+                "committedAtUtc": "2026-12-30T20:20:01Z",
+                "diagnostic": true,
+                "issueAfterFreeze": true,
+                "issueBeforeTipoff": true,
+                "issueWithinWindow": true,
+                "lateIssuance": false,
+                "qualifiesForRelease": false,
+                "source": "prospective_live_capture_fixture_clock",
+                "timingQualified": true,
+                "timingReleaseReasons": [
+                  "fixture_clock",
+                  "diagnostic_capture"
+                ],
+                "timingViolations": [],
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": "2026-12-30T20:20:00Z",
+                "withinWindow": true
+              },
+              "publishedAtUtc": "2026-12-30T20:20:01Z",
+              "records": {
+                "count": 2,
+                "recordsSha256": "96745304492234d51bfdde15260496f39faadb9d44cedb8c919334449ad9d85e"
+              },
+              "source": {
+                "auditedTimingOverride": false,
+                "baseline": "released_production_comparator+production_forecast",
+                "candidate": "recent_workload (Task 2 pinned artifacts)",
+                "clockMode": "fixture",
+                "databasePath": "/tmp/fix1-repro-fixture_clock_after_freeze-q3aryi6g/placeholder.sqlite3",
+                "databaseSha256": "5be5a20e4d1758b7071e070b69cdae5036e1784a9347b646d1f9288aa6682427",
+                "diagnostic": true,
+                "injuryReplayDigest": "2cd9cdc87a949a6926be0c06aabf7a0d8506e29192e720ff9a30d08250eefb1c",
+                "injurySelectedAvailability": "2026-12-30T18:00:00Z",
+                "kind": "prospective_live_capture_fixture_clock",
+                "observedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+                "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+                "snapshotIssuedAt": "2026-12-30T18:00:00Z",
+                "snapshotRevision": "snap:unittest"
+              },
+              "timing": {
+                "actualCommitUtc": "2026-12-30T20:20:01Z",
+                "actualIssueUtc": "2026-12-30T20:20:00Z",
+                "auditedTimingOverride": false,
+                "bothAfterFreeze": true,
+                "bothBeforeTipoff": true,
+                "bothWithinWindow": true,
+                "clockMode": "fixture",
+                "commitAfterFreeze": true,
+                "commitBeforeTipoff": true,
+                "commitDeltaMinutes": 20.017,
+                "commitEvidencePresent": true,
+                "commitNotBeforeIssue": true,
+                "commitSource": "fixture_clock_post_append",
+                "commitWithinWindow": true,
+                "diagnostic": true,
+                "fixtureClock": true,
+                "issueAfterFreeze": true,
+                "issueBeforeTipoff": true,
+                "issueDeltaMinutes": 20.0,
+                "issueSource": "fixture_clock",
+                "issueWithinWindow": true,
+                "originKnownTipoffUtc": "2026-12-31T20:00:00Z",
+                "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+                "qualifiesForRelease": false,
+                "releaseReasons": [
+                  "fixture_clock",
+                  "diagnostic_capture"
+                ],
+                "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+                "timingQualified": true,
+                "toleranceMinutes": 30.0,
+                "violations": []
+              }
+            }
+          ]
+        },
+        "publication": {
+          "actualCommitUtc": "2026-12-30T20:20:01Z",
+          "actualIssueDeltaMinutes": 20.0,
+          "actualIssueUtc": "2026-12-30T20:20:00Z",
+          "auditedOverride": false,
+          "beforeTipoff": true,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": true,
+          "bothWithinWindow": true,
+          "clockMode": "fixture",
+          "commitAfterFreeze": true,
+          "commitAtOrAfterTipoff": false,
+          "commitBeforeTipoff": true,
+          "commitDeltaMinutes": 20.017,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitWithinWindow": true,
+          "committedAtUtc": "2026-12-30T20:20:01Z",
+          "diagnostic": true,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": true,
+          "issueWithinWindow": true,
+          "lateIssuance": false,
+          "qualifiesForRelease": false,
+          "source": "prospective_live_capture_fixture_clock",
+          "timingQualified": true,
+          "timingReleaseReasons": [
+            "fixture_clock",
+            "diagnostic_capture"
+          ],
+          "timingViolations": [],
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2026-12-30T20:20:00Z",
+          "withinWindow": true
+        },
+        "records": [
+          {
+            "actualIssueUtc": "2026-12-30T20:20:00Z",
+            "arm": "recent_workload",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": true,
+            "lateIssuance": null,
+            "provenanceKind": "retrospective_diagnostic",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": "fixture",
+            "publicationWallClockUtc": "2026-12-30T20:20:00Z",
+            "timing": {
+              "actualIssueUtc": "2026-12-30T20:20:00Z",
+              "auditedTimingOverride": false,
+              "clockMode": "fixture",
+              "commitEvidence": "capture-manifest.slot.actualCommitUtc",
+              "diagnosticCapture": true,
+              "issueSource": "fixture_clock",
+              "note": "pre-write issue evidence only; the post-append commit is recorded in the capture-manifest slot and staging publication after the atomic store append"
+            },
+            "withinPublicationWindow": true
+          },
+          {
+            "actualIssueUtc": "2026-12-30T20:20:00Z",
+            "arm": "released_baseline",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": true,
+            "lateIssuance": null,
+            "provenanceKind": "retrospective_diagnostic",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": "fixture",
+            "publicationWallClockUtc": "2026-12-30T20:20:00Z",
+            "timing": {
+              "actualIssueUtc": "2026-12-30T20:20:00Z",
+              "auditedTimingOverride": false,
+              "clockMode": "fixture",
+              "commitEvidence": "capture-manifest.slot.actualCommitUtc",
+              "diagnosticCapture": true,
+              "issueSource": "fixture_clock",
+              "note": "pre-write issue evidence only; the post-append commit is recorded in the capture-manifest slot and staging publication after the atomic store append"
+            },
+            "withinPublicationWindow": true
+          }
+        ],
+        "storeExists": true,
+        "timing": {
+          "actualCommitUtc": "2026-12-30T20:20:01Z",
+          "actualIssueUtc": "2026-12-30T20:20:00Z",
+          "auditedTimingOverride": false,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": true,
+          "bothWithinWindow": true,
+          "clockMode": "fixture",
+          "commitAfterFreeze": true,
+          "commitBeforeTipoff": true,
+          "commitDeltaMinutes": 20.017,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitSource": "fixture_clock_post_append",
+          "commitWithinWindow": true,
+          "diagnostic": true,
+          "fixtureClock": true,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": true,
+          "issueDeltaMinutes": 20.0,
+          "issueSource": "fixture_clock",
+          "issueWithinWindow": true,
+          "originKnownTipoffUtc": "2026-12-31T20:00:00Z",
+          "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+          "qualifiesForRelease": false,
+          "releaseReasons": [
+            "fixture_clock",
+            "diagnostic_capture"
+          ],
+          "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+          "timingQualified": true,
+          "toleranceMinutes": 30.0,
+          "violations": []
+        }
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": true,
+        "now": "2026-12-30T20:20:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "grader": {
+        "denied": {
+          "H24@2026-12-30T20:00:00Z": [
+            "2027|0022600480|900001:released_baseline:provenance_not_serving:retrospective_diagnostic,diagnostic_provenance,capture_manifest_slot_diagnostic_capture,capture_manifest_slot_non_live_clock:fixture,publication_diagnostic_capture,publication_non_live_clock:fixture,record_diagnostic",
+            "2027|0022600480|900001:recent_workload:provenance_not_serving:retrospective_diagnostic,diagnostic_provenance,capture_manifest_slot_diagnostic_capture,capture_manifest_slot_non_live_clock:fixture,publication_diagnostic_capture,publication_non_live_clock:fixture,record_diagnostic"
+          ]
+        },
+        "explicitPairs": 0,
+        "globalReasons": [],
+        "ok": true,
+        "packageEligible": true,
+        "protocolCheckIssues": [],
+        "releaseEligiblePairs": 0,
+        "slots": {
+          "H24@2026-12-30T20:00:00Z": {
+            "eligible": false,
+            "reasons": [
+              "capture_manifest_slot_diagnostic_capture",
+              "capture_manifest_slot_non_live_clock:fixture"
+            ]
+          }
+        },
+        "warnings": []
+      },
+      "outcome": "published",
+      "report": {
+        "action": "published",
+        "actualCommitUtc": "2026-12-30T20:20:01Z",
+        "actualIssueUtc": "2026-12-30T20:20:00Z",
+        "appended": 2,
+        "auditedTimingOverride": false,
+        "captureManifest": {
+          "path": "/tmp/fix1-repro-fixture_clock_after_freeze-q3aryi6g/capture/capture-manifest.json",
+          "sha256": "6da13273c8900fca4cc6f9f9dd94906a40925d299ce1a2a6d916307bcd36c83c"
+        },
+        "clockMode": "fixture",
+        "commitSource": "fixture_clock_post_append",
+        "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+        "databasePath": "/tmp/fix1-repro-fixture_clock_after_freeze-q3aryi6g/placeholder.sqlite3",
+        "databaseSha256": "6b0af6a0c7007652b18aada99bfd3f738ce92d1d352da35af29ccd6c460eab52",
+        "diagnostic": true,
+        "elapsedMonotonicSeconds": 0.007,
+        "eligibleCaseCount": 1,
+        "issueSource": "fixture_clock",
+        "lateIssuance": false,
+        "ok": true,
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "protocolSha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+        "publishedAtUtc": "2026-12-30T20:20:01Z",
+        "qualifiesForRelease": false,
+        "recordCount": 2,
+        "recordsSha256": "96745304492234d51bfdde15260496f39faadb9d44cedb8c919334449ad9d85e",
+        "releaseTiming": {
+          "auditedTimingOverride": false,
+          "diagnostic": true,
+          "fixtureClock": true,
+          "qualifiesForRelease": false,
+          "reasons": [
+            "fixture_clock",
+            "diagnostic_capture"
+          ]
+        },
+        "replayed": 0,
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "staging": {
+          "path": "/tmp/fix1-repro-fixture_clock_after_freeze-q3aryi6g/capture/staging/H24_20261230T200000Z.json.gz",
+          "sha256": "43de29ef9fcbec3d4015510d6a2600ced9db2896f71128407157b8fda14db47f"
+        },
+        "statusCounts": {
+          "recent_workload": {
+            "issued": 1
+          },
+          "released_baseline": {
+            "issued": 1
+          }
+        },
+        "storeDir": "/tmp/fix1-repro-fixture_clock_after_freeze-q3aryi6g/capture/store",
+        "storeManifestSha256": "a643fa500d5779829fd5fddb96c8025b14fdcfbf292dd4c6e47cd92da41d808c",
+        "timing": {
+          "actualCommitUtc": "2026-12-30T20:20:01Z",
+          "actualIssueUtc": "2026-12-30T20:20:00Z",
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": true,
+          "bothWithinWindow": true,
+          "commitAfterFreeze": true,
+          "commitBeforeTipoff": true,
+          "commitDeltaMinutes": 20.017,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitWithinWindow": true,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": true,
+          "issueDeltaMinutes": 20.0,
+          "issueWithinWindow": true,
+          "originKnownTipoffUtc": "2026-12-31T20:00:00Z",
+          "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+          "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+          "timingQualified": true,
+          "toleranceMinutes": 30.0,
+          "violations": []
+        },
+        "timingViolations": [],
+        "universe": {
+          "path": "/tmp/fix1-repro-fixture_clock_after_freeze-q3aryi6g/capture/universe.jsonl",
+          "rowCount": 1,
+          "sha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3",
+          "slotRowCount": 1,
+          "slotRowsSha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3"
+        },
+        "wallStartedUtc": "2027-01-01T16:14:48Z",
+        "withinPublicationWindow": true
+      },
+      "scenario": "fixture_clock_after_freeze",
+      "wallClockUtc": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      }
+    },
+    "forged_fixture_clock_at_freeze": {
+      "capture": {
+        "captureManifest": null,
+        "publication": null,
+        "records": [],
+        "storeExists": false,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": true,
+        "now": "2026-12-30T20:15:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "error": {
+        "message": "publication issue time 2026-12-30T20:15:00Z is at or before the frozen protocol boundary frozenAtUtc=2026-12-30T20:15:00Z; refusing to publish before/at the protocol freeze (the freeze boundary cannot be overridden)",
+        "type": "PretipCaptureError"
+      },
+      "grader": {
+        "skipped": "no store published"
+      },
+      "outcome": "error",
+      "scenario": "forged_fixture_clock_at_freeze",
+      "wallClockUtc": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      }
+    },
+    "forged_fixture_clock_before_freeze": {
+      "capture": {
+        "captureManifest": null,
+        "publication": null,
+        "records": [],
+        "storeExists": false,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": true,
+        "now": "2026-12-30T20:01:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "error": {
+        "message": "publication issue time 2026-12-30T20:01:00Z is at or before the frozen protocol boundary frozenAtUtc=2026-12-30T20:15:00Z; refusing to publish before/at the protocol freeze (the freeze boundary cannot be overridden)",
+        "type": "PretipCaptureError"
+      },
+      "grader": {
+        "skipped": "no store published"
+      },
+      "outcome": "error",
+      "scenario": "forged_fixture_clock_before_freeze",
+      "wallClockUtc": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      }
+    },
+    "forged_live_now": {
+      "capture": {
+        "captureManifest": null,
+        "publication": null,
+        "records": [],
+        "storeExists": false,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": false,
+        "now": "2026-12-30T20:01:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "error": {
+        "message": "--now is available only with --fixture-clock / --clock-mode fixture; live publication always uses the actual wall clock and its output is never release-eligible",
+        "type": "PretipCaptureError"
+      },
+      "grader": {
+        "skipped": "no store published"
+      },
+      "outcome": "error",
+      "scenario": "forged_live_now",
+      "wallClockUtc": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      }
+    },
+    "live_real_clock_audited_override": {
+      "capture": {
+        "captureManifest": {
+          "capturePolicy": {
+            "actualCommitUtc": "real wall-clock UTC measured after the atomic store append and post-append read; recorded per slot in actualCommitUtc/publishedAtUtc/publication/timing and staging publication",
+            "actualIssueUtc": "real wall-clock UTC immediately before publication; explicit clock overrides are permitted only in fixture clock mode and are diagnostic/never release-eligible",
+            "clockMode": "live (default for every capture path) uses the actual wall clock; fixture (explicit --fixture-clock/--clock-mode fixture only) is diagnostic and never release-eligible; audited --allow-outside-window override is diagnostic and never release-eligible",
+            "commitEvidence": "forecast records are immutable and built pre-append, so they carry issue evidence (actualIssueUtc, provenance publication/timing); the distinct post-append commit is recorded in the capture-manifest slot and staging publication and read by the grader's _record_commit_evidence fallback",
+            "missingRows": "every eligible case gets an explicit result or abstention/error row per arm; tautological gaps are errors, not silent omissions",
+            "publicationWindow": "symmetric +/-30 min around scheduled origin; BOTH issue and commit must be inside the window, strictly after the frozen protocol boundary and strictly before the origin-known tipoff; post-tip issuance flagged lateIssuance=true",
+            "universeRule": "origin-known schedule revision x origin roster snapshot/team spells; independent of arm forecastability; postponed/cancelled excluded; rescheduled use origin-known tipoff"
+          },
+          "protocol": {
+            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "id": "prospective-workload-2027",
+            "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+            "part": "I.4",
+            "path": "/tmp/fix1-repro-live_real_clock_audited_override-fawm6wkl/protocol/protocol.json",
+            "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+            "sha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+            "status": "frozen",
+            "version": 1
+          },
+          "slots": [
+            {
+              "actualCommitUtc": "2027-01-01T16:14:48Z",
+              "actualIssueUtc": "2027-01-01T16:14:48Z",
+              "auditedTimingOverride": true,
+              "clockMode": "live",
+              "diagnostic": true,
+              "originSlot": "H24@2026-12-30T20:00:00Z",
+              "publication": {
+                "actualCommitUtc": "2027-01-01T16:14:48Z",
+                "actualIssueDeltaMinutes": 2654.8,
+                "actualIssueUtc": "2027-01-01T16:14:48Z",
+                "auditedOverride": true,
+                "beforeTipoff": false,
+                "bothAfterFreeze": true,
+                "bothBeforeTipoff": false,
+                "bothWithinWindow": false,
+                "clockMode": "live",
+                "commitAfterFreeze": true,
+                "commitAtOrAfterTipoff": true,
+                "commitBeforeTipoff": false,
+                "commitDeltaMinutes": 2654.8,
+                "commitEvidencePresent": true,
+                "commitNotBeforeIssue": true,
+                "commitWithinWindow": false,
+                "committedAtUtc": "2027-01-01T16:14:48Z",
+                "diagnostic": true,
+                "issueAfterFreeze": true,
+                "issueBeforeTipoff": false,
+                "issueWithinWindow": false,
+                "lateIssuance": true,
+                "qualifiesForRelease": false,
+                "source": "prospective_live_capture_audited_override",
+                "timingQualified": false,
+                "timingReleaseReasons": [
+                  "issue_outside_origin_window",
+                  "issue_at_or_after_origin_known_tipoff",
+                  "commit_outside_origin_window",
+                  "commit_at_or_after_origin_known_tipoff",
+                  "audited_timing_override",
+                  "diagnostic_capture"
+                ],
+                "timingViolations": [
+                  "issue_outside_origin_window",
+                  "issue_at_or_after_origin_known_tipoff",
+                  "commit_outside_origin_window",
+                  "commit_at_or_after_origin_known_tipoff"
+                ],
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": "2027-01-01T16:14:48Z",
+                "withinWindow": false
+              },
+              "publishedAtUtc": "2027-01-01T16:14:48Z",
+              "records": {
+                "count": 2,
+                "recordsSha256": "e72f4a60ac5348804f3c0ecfe7d90449904e363c0eb74a5e67ab117b704ffa28"
+              },
+              "source": {
+                "auditedTimingOverride": true,
+                "baseline": "released_production_comparator+production_forecast",
+                "candidate": "recent_workload (Task 2 pinned artifacts)",
+                "clockMode": "live",
+                "databasePath": "/tmp/fix1-repro-live_real_clock_audited_override-fawm6wkl/placeholder.sqlite3",
+                "databaseSha256": "5be5a20e4d1758b7071e070b69cdae5036e1784a9347b646d1f9288aa6682427",
+                "diagnostic": true,
+                "injuryReplayDigest": "2cd9cdc87a949a6926be0c06aabf7a0d8506e29192e720ff9a30d08250eefb1c",
+                "injurySelectedAvailability": "2026-12-30T18:00:00Z",
+                "kind": "prospective_live_capture_audited_override",
+                "observedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+                "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+                "snapshotIssuedAt": "2026-12-30T18:00:00Z",
+                "snapshotRevision": "snap:unittest"
+              },
+              "timing": {
+                "actualCommitUtc": "2027-01-01T16:14:48Z",
+                "actualIssueUtc": "2027-01-01T16:14:48Z",
+                "auditedTimingOverride": true,
+                "bothAfterFreeze": true,
+                "bothBeforeTipoff": false,
+                "bothWithinWindow": false,
+                "clockMode": "live",
+                "commitAfterFreeze": true,
+                "commitBeforeTipoff": false,
+                "commitDeltaMinutes": 2654.8,
+                "commitEvidencePresent": true,
+                "commitNotBeforeIssue": true,
+                "commitSource": "post_append_wall_clock",
+                "commitWithinWindow": false,
+                "diagnostic": true,
+                "fixtureClock": false,
+                "issueAfterFreeze": true,
+                "issueBeforeTipoff": false,
+                "issueDeltaMinutes": 2654.8,
+                "issueSource": "pre_write_wall_clock",
+                "issueWithinWindow": false,
+                "originKnownTipoffUtc": "2026-12-31T20:00:00Z",
+                "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+                "qualifiesForRelease": false,
+                "releaseReasons": [
+                  "issue_outside_origin_window",
+                  "issue_at_or_after_origin_known_tipoff",
+                  "commit_outside_origin_window",
+                  "commit_at_or_after_origin_known_tipoff",
+                  "audited_timing_override",
+                  "diagnostic_capture"
+                ],
+                "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+                "timingQualified": false,
+                "toleranceMinutes": 30.0,
+                "violations": [
+                  "issue_outside_origin_window",
+                  "issue_at_or_after_origin_known_tipoff",
+                  "commit_outside_origin_window",
+                  "commit_at_or_after_origin_known_tipoff"
+                ]
+              }
+            }
+          ]
+        },
+        "publication": {
+          "actualCommitUtc": "2027-01-01T16:14:48Z",
+          "actualIssueDeltaMinutes": 2654.8,
+          "actualIssueUtc": "2027-01-01T16:14:48Z",
+          "auditedOverride": true,
+          "beforeTipoff": false,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": false,
+          "bothWithinWindow": false,
+          "clockMode": "live",
+          "commitAfterFreeze": true,
+          "commitAtOrAfterTipoff": true,
+          "commitBeforeTipoff": false,
+          "commitDeltaMinutes": 2654.8,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitWithinWindow": false,
+          "committedAtUtc": "2027-01-01T16:14:48Z",
+          "diagnostic": true,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": false,
+          "issueWithinWindow": false,
+          "lateIssuance": true,
+          "qualifiesForRelease": false,
+          "source": "prospective_live_capture_audited_override",
+          "timingQualified": false,
+          "timingReleaseReasons": [
+            "issue_outside_origin_window",
+            "issue_at_or_after_origin_known_tipoff",
+            "commit_outside_origin_window",
+            "commit_at_or_after_origin_known_tipoff",
+            "audited_timing_override",
+            "diagnostic_capture"
+          ],
+          "timingViolations": [
+            "issue_outside_origin_window",
+            "issue_at_or_after_origin_known_tipoff",
+            "commit_outside_origin_window",
+            "commit_at_or_after_origin_known_tipoff"
+          ],
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2027-01-01T16:14:48Z",
+          "withinWindow": false
+        },
+        "records": [
+          {
+            "actualIssueUtc": "2027-01-01T16:14:48Z",
+            "arm": "recent_workload",
+            "beforeVerifiedTipoff": false,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": true,
+            "lateIssuance": true,
+            "provenanceKind": "retrospective_diagnostic",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": "live",
+            "publicationWallClockUtc": "2027-01-01T16:14:48Z",
+            "timing": {
+              "actualIssueUtc": "2027-01-01T16:14:48Z",
+              "auditedTimingOverride": true,
+              "clockMode": "live",
+              "commitEvidence": "capture-manifest.slot.actualCommitUtc",
+              "diagnosticCapture": true,
+              "issueSource": "pre_write_wall_clock",
+              "note": "pre-write issue evidence only; the post-append commit is recorded in the capture-manifest slot and staging publication after the atomic store append"
+            },
+            "withinPublicationWindow": false
+          },
+          {
+            "actualIssueUtc": "2027-01-01T16:14:48Z",
+            "arm": "released_baseline",
+            "beforeVerifiedTipoff": false,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": true,
+            "lateIssuance": true,
+            "provenanceKind": "retrospective_diagnostic",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": "live",
+            "publicationWallClockUtc": "2027-01-01T16:14:48Z",
+            "timing": {
+              "actualIssueUtc": "2027-01-01T16:14:48Z",
+              "auditedTimingOverride": true,
+              "clockMode": "live",
+              "commitEvidence": "capture-manifest.slot.actualCommitUtc",
+              "diagnosticCapture": true,
+              "issueSource": "pre_write_wall_clock",
+              "note": "pre-write issue evidence only; the post-append commit is recorded in the capture-manifest slot and staging publication after the atomic store append"
+            },
+            "withinPublicationWindow": false
+          }
+        ],
+        "storeExists": true,
+        "timing": {
+          "actualCommitUtc": "2027-01-01T16:14:48Z",
+          "actualIssueUtc": "2027-01-01T16:14:48Z",
+          "auditedTimingOverride": true,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": false,
+          "bothWithinWindow": false,
+          "clockMode": "live",
+          "commitAfterFreeze": true,
+          "commitBeforeTipoff": false,
+          "commitDeltaMinutes": 2654.8,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitSource": "post_append_wall_clock",
+          "commitWithinWindow": false,
+          "diagnostic": true,
+          "fixtureClock": false,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": false,
+          "issueDeltaMinutes": 2654.8,
+          "issueSource": "pre_write_wall_clock",
+          "issueWithinWindow": false,
+          "originKnownTipoffUtc": "2026-12-31T20:00:00Z",
+          "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+          "qualifiesForRelease": false,
+          "releaseReasons": [
+            "issue_outside_origin_window",
+            "issue_at_or_after_origin_known_tipoff",
+            "commit_outside_origin_window",
+            "commit_at_or_after_origin_known_tipoff",
+            "audited_timing_override",
+            "diagnostic_capture"
+          ],
+          "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+          "timingQualified": false,
+          "toleranceMinutes": 30.0,
+          "violations": [
+            "issue_outside_origin_window",
+            "issue_at_or_after_origin_known_tipoff",
+            "commit_outside_origin_window",
+            "commit_at_or_after_origin_known_tipoff"
+          ]
+        }
+      },
+      "command": {
+        "allowOutsideWindow": true,
+        "fixtureClock": false,
+        "now": null,
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "grader": {
+        "denied": {
+          "H24@2026-12-30T20:00:00Z": [
+            "2027|0022600480|900001:released_baseline:capture_manifest_slot_audited_timing_override,capture_manifest_slot_diagnostic_capture",
+            "2027|0022600480|900001:recent_workload:capture_manifest_slot_audited_timing_override,capture_manifest_slot_diagnostic_capture"
+          ]
+        },
+        "explicitPairs": 0,
+        "globalReasons": [],
+        "ok": true,
+        "packageEligible": true,
+        "protocolCheckIssues": [],
+        "releaseEligiblePairs": 0,
+        "slots": {
+          "H24@2026-12-30T20:00:00Z": {
+            "eligible": false,
+            "reasons": [
+              "capture_manifest_slot_audited_timing_override",
+              "capture_manifest_slot_diagnostic_capture"
+            ]
+          }
+        },
+        "warnings": []
+      },
+      "outcome": "published",
+      "report": {
+        "action": "published",
+        "actualCommitUtc": "2027-01-01T16:14:48Z",
+        "actualIssueUtc": "2027-01-01T16:14:48Z",
+        "appended": 2,
+        "auditedTimingOverride": true,
+        "captureManifest": {
+          "path": "/tmp/fix1-repro-live_real_clock_audited_override-fawm6wkl/capture/capture-manifest.json",
+          "sha256": "338518206adc69851248892a578c3b56cae1bb71f3c73692b9d0a1506f88caf8"
+        },
+        "clockMode": "live",
+        "commitSource": "post_append_wall_clock",
+        "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+        "databasePath": "/tmp/fix1-repro-live_real_clock_audited_override-fawm6wkl/placeholder.sqlite3",
+        "databaseSha256": "6b0af6a0c7007652b18aada99bfd3f738ce92d1d352da35af29ccd6c460eab52",
+        "diagnostic": true,
+        "elapsedMonotonicSeconds": 0.006,
+        "eligibleCaseCount": 1,
+        "issueSource": "pre_write_wall_clock",
+        "lateIssuance": true,
+        "ok": true,
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "protocolSha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+        "publishedAtUtc": "2027-01-01T16:14:48Z",
+        "qualifiesForRelease": false,
+        "recordCount": 2,
+        "recordsSha256": "e72f4a60ac5348804f3c0ecfe7d90449904e363c0eb74a5e67ab117b704ffa28",
+        "releaseTiming": {
+          "auditedTimingOverride": true,
+          "diagnostic": true,
+          "fixtureClock": false,
+          "qualifiesForRelease": false,
+          "reasons": [
+            "issue_outside_origin_window",
+            "issue_at_or_after_origin_known_tipoff",
+            "commit_outside_origin_window",
+            "commit_at_or_after_origin_known_tipoff",
+            "audited_timing_override",
+            "diagnostic_capture"
+          ]
+        },
+        "replayed": 0,
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "staging": {
+          "path": "/tmp/fix1-repro-live_real_clock_audited_override-fawm6wkl/capture/staging/H24_20261230T200000Z.json.gz",
+          "sha256": "e21423c9254c7c4b6d5d2861ef5a91d59dae41bf76c2d4b9c403ee30a97ea868"
+        },
+        "statusCounts": {
+          "recent_workload": {
+            "issued": 1
+          },
+          "released_baseline": {
+            "issued": 1
+          }
+        },
+        "storeDir": "/tmp/fix1-repro-live_real_clock_audited_override-fawm6wkl/capture/store",
+        "storeManifestSha256": "f403281e793a0e14f84d42c72852e7dd4291718b121797bf13d14b2cda6e7ba5",
+        "timing": {
+          "actualCommitUtc": "2027-01-01T16:14:48Z",
+          "actualIssueUtc": "2027-01-01T16:14:48Z",
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": false,
+          "bothWithinWindow": false,
+          "commitAfterFreeze": true,
+          "commitBeforeTipoff": false,
+          "commitDeltaMinutes": 2654.8,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitWithinWindow": false,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": false,
+          "issueDeltaMinutes": 2654.8,
+          "issueWithinWindow": false,
+          "originKnownTipoffUtc": "2026-12-31T20:00:00Z",
+          "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+          "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+          "timingQualified": false,
+          "toleranceMinutes": 30.0,
+          "violations": [
+            "issue_outside_origin_window",
+            "issue_at_or_after_origin_known_tipoff",
+            "commit_outside_origin_window",
+            "commit_at_or_after_origin_known_tipoff"
+          ]
+        },
+        "timingViolations": [
+          "issue_outside_origin_window",
+          "issue_at_or_after_origin_known_tipoff",
+          "commit_outside_origin_window",
+          "commit_at_or_after_origin_known_tipoff"
+        ],
+        "universe": {
+          "path": "/tmp/fix1-repro-live_real_clock_audited_override-fawm6wkl/capture/universe.jsonl",
+          "rowCount": 1,
+          "sha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3",
+          "slotRowCount": 1,
+          "slotRowsSha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3"
+        },
+        "wallStartedUtc": "2027-01-01T16:14:48Z",
+        "withinPublicationWindow": false
+      },
+      "scenario": "live_real_clock_audited_override",
+      "wallClockUtc": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      }
+    },
+    "live_real_clock_no_override": {
+      "capture": {
+        "captureManifest": null,
+        "publication": null,
+        "records": [],
+        "storeExists": false,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": false,
+        "now": null,
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "error": {
+        "message": "publication issue time 2027-01-01T16:14:48Z is 2654.8 min late of the scheduled origin 2026-12-30T20:00:00Z (tolerance +/-30 min); publication issue time 2027-01-01T16:14:48Z is at or after the origin-known tipoff 2026-12-31T20:00:00Z; refusing live publication outside the H24 publication window / strict pre-tip cutoff (pass --allow-outside-window only for audited diagnostic exercises)",
+        "type": "PretipCaptureError"
+      },
+      "grader": {
+        "skipped": "no store published"
+      },
+      "outcome": "error",
+      "scenario": "live_real_clock_no_override",
+      "wallClockUtc": {
+        "after": "2027-01-01T16:14:48Z",
+        "before": "2027-01-01T16:14:48Z",
+        "realWriteIs2027": true
+      }
+    }
+  },
+  "syntheticSource": "tests.test_pretip_capture._synthetic_slot",
+  "tipoff": "2026-12-31T20:00:00Z"
+}

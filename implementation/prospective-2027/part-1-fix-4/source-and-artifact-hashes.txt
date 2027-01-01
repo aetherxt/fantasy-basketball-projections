@@ -1,0 +1,90 @@
+Part I Fix 4 — changed-file and artifact SHA-256 at completion
+================================================================
+Completed (UTC): 2027-01-01T16:19:58Z (v2 freeze) / handoff 2027-01-01T16:30Z
+Baseline commit: c6a4104 (work uncommitted by instruction)
+Verification: 138 tests OK (3 skipped); model.fixture_integrity verify ok=true
+(23 SHA256SUMS manifests, 9 sidecars, 0 problems); 0 artifact mismatches at freeze.
+
+Source / tests (Fix 4 authored or verified)
+-------------------------------------------
+0ff54ad43fd87524b6b87ead95c5041993a72358001850da1556a5f0c1004c75  model/prospective_protocol.py
+7ce814fc0e84c1f5b58077cebde0c6d1dcd8918d6a623dae8b83f1773d9beaa6  model/pretip_grade.py
+e9945cb47f8843b5e4325da5e45b532f280dfee5e7dc2b0918b1104aa7a7e9a6  tests/test_prospective_protocol_successor.py
+symlink model/test_prospective_protocol_successor.py -> ../tests/test_prospective_protocol_successor.py
+8de84cc7a75597829525bf88d55a8ed08cc3944b15be02a2abe851a40cbeec53  tests/test_pretip_grade.py (untouched by Fix 4; 33 tests pass)
+
+Fix 1 files (NOT edited by Fix 4; pinned in frozen v2 artifacts.sourceHashes)
+----------------------------------------------------------------------------
+38c07e87e913ab84441836598395905f64a8c3d5b1f4a669f9a222580f853166  model/pretip_capture.py
+db43c179b319df11ad0716ab34f66e435207e7c71b58aef177ef774ca7e10f23  model/pretip_serving.py
+80a45dea8ea61f19a6dbd1e5a9f1f7545ba455726d5266833c42428f649b6623  tests/test_pretip_capture.py
+
+Frozen protocol v2 artifacts
+----------------------------
+5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93  implementation/prospective-2027/protocol/protocol.json
+8ff65e5305217c89cac97da807927d91ce4d07e20e84969cdadd05ede05e6b3f  implementation/prospective-2027/protocol/protocol.sha256
+fedfc8faa44dcdb943ffb6cd108d214f69592b01ea1b5c3b6640b154534878e9  implementation/prospective-2027/protocol/manifest.json
+27c26b1b1838582418be6f81edd93933c388db0e616ba6c5b0deaf1bd9de0566  implementation/prospective-2027/protocol/manifest.sha256
+cc3d366eb994882844bcfe837b3c9e193fa0b708e38519f1b5641ce371b281d6  implementation/prospective-2027/protocol/protocol.v2-draft.json
+73f38c842c22ec7e6cf4e991a5315548e8491c32b43e2e44bbffd8a6630c70f4  implementation/prospective-2027/protocol/protocol.v2-draft.json.sha256
+(frozen fields: version=2, status=frozen, frozenAtUtc=2027-01-01T16:19:58Z,
+ firstEligibleSlotUtc=2027-01-01T18:00:00Z,
+ rulesSha256=e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b,
+ storeVersion=prospective-2027-h24-v2,
+ captureRoot=data/eval/prospective-2027/capture-v2,
+ firstEligiblePublicationUtc=null, captureStoreAtFreeze.present=false)
+
+Archived v1 artifacts (byte-identical; old digests preserved)
+-------------------------------------------------------------
+41e92e5db1c17bbb05c3927880f9fcfb03ddf5005304593e969b6802645110cf  implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json
+44390e86852e315029b7f46756828a1cec2dbf84ae330985faa850ee7c23dfec  implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json.sha256
+57c2f70c40430aec552afd91d40785893e80eb47ecce6208ad1239ad924382e6  implementation/prospective-2027/protocol/manifest.v1-frozen-20261230T220657Z.json
+3b242b73bf789dd1502b8d77fe0ceaa0859acadfacf680dd96a168e2c4f3c1b2  implementation/prospective-2027/protocol/manifest.v1-frozen-20261230T220657Z.json.sha256
+4628d7ef777138d37c25a19b66c35453f9a5854baed52ce0af8fb4e00617efb0  implementation/prospective-2027/protocol/protocol.draft.json (v1 draft, untouched)
+f045959ad0e5414bb9d1121707f00c0b14126e60ec04163e7ea5bee4fbd119d0  implementation/prospective-2027/protocol/protocol.v1-superseded-20261230T215652Z.json (untouched)
+
+Successor synthetic fixture (pinned in artifacts.fixtureHashes)
+---------------------------------------------------------------
+e5b88700161354481e5b093a9f338a1e902629b99d049dd0b124b3bd83b3b245  model/fixtures/prospective-2027/successor/README.md
+f4aa242a5eff41f743ee2b3334620a968d3e1c6ef0249689816a3b4fb085ceef  model/fixtures/prospective-2027/successor/build_fixture.py
+0302d0b3a428540022d09b3f1102b41d76578a45927030c5ce92059a14094bc5  model/fixtures/prospective-2027/successor/capture-manifest.json
+04aaa95eb9e89a72a180ee1eb54baed585ab919957879e9d478ed0e2c56224aa  model/fixtures/prospective-2027/successor/cohorts.json
+9faac4f116e5eb435d884f0a1b2dbe6f07557e495ec9497496d6ffcaefc7a088  model/fixtures/prospective-2027/successor/expected.json
+a71c0e49a479f4c501c9e0201068529fe65ac5ad6572760a81acef42bdcb3ae4  model/fixtures/prospective-2027/successor/SHA256SUMS
+9b6fbda9bc92f01fe43c33481d59ed6f1d3921c95cc543aae9b9fc14ae4d78ab  model/fixtures/prospective-2027/successor/final-labels/final-labels.jsonl
+9a9e8c4dcc600c82db488c35286b6540a84b2b9c4461cf393b08afeb4f053bd3  model/fixtures/prospective-2027/successor/final-labels/final-manifest.json
+cdca0fbe3d5b90d07d3cf4ff376a3f8f0fe60f3f0d6e7af9b1e2e51be5c9208c  model/fixtures/prospective-2027/successor/store/append-log.jsonl
+2961498430acfde49f48b70df0e03cb33feb0d4787577b6ca0cee3b1209d5aff  model/fixtures/prospective-2027/successor/store/forecast-records.jsonl
+50cf2e02877171a40461e84818608a4496754bd031f6b24b334e20f94c555220  model/fixtures/prospective-2027/successor/store/manifest.json
+5024301320bec8ca21200f58e3024350c306b28f2fe70bacc7123743409e4336  model/fixtures/prospective-2027/successor/universe.jsonl
+
+Retained dry-run v2 evidence (draft protocol; never release evidence)
+---------------------------------------------------------------------
+d129aef436af7668cbb58976ee849217c9f96022cd74e7c9008d0c2bf4274d33  implementation/prospective-2027/part-1-fix-4/dry-run-v2/grades/grade-2a5dea335f3ffd8d/grade-manifest.json
+d0f72ec8c93717bcd6fccaa4c8c48520e452b33ca3b47e3fa7f02ca204ecc1de  implementation/prospective-2027/part-1-fix-4/dry-run-v2/grades/grade-2a5dea335f3ffd8d/scorecard.json
+e87c099defd8a2aec2b7c8615d8562a006f59b370d78e91ea6c0dd87915d74b9  implementation/prospective-2027/part-1-fix-4/dry-run-v2/grades/grade-2a5dea335f3ffd8d/scorecard-tables.md
+3138c979489e6b80cd58de760d898a9daac6475a2449d89c80af1daedb0c0d94  implementation/prospective-2027/part-1-fix-4/dry-run-v2/grades/latest.json
+(pins: gradeKey=grade-2a5dea335f3ffd8d,
+ scorecardSha256=558ba983130308efde945cd4a7e22c7f9a3915e021fe05a6fec9e804407f9f5b,
+ rulesSha256=e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b,
+ draftSha256=cc3d366eb994882844bcfe837b3c9e193fa0b708e38519f1b5641ce371b281d6,
+ fixtureStoreSha256=2961498430acfde49f48b70df0e03cb33feb0d4787577b6ca0cee3b1209d5aff,
+ runAtUtc=2027-01-01T16:12:58Z)
+
+Other Fix 4 evidence / docs
+---------------------------
+c1cec1148e7b35c66b5c76399cd5b7de603d26260bacb4713787cf707635dde2  implementation/prospective-2027/part-1-fix-4/tests-output.txt
+ae23100cfdec9dc9b32e7d7153e240b445c128388016ad5c1e1129f84db5b7be  implementation/prospective-2027/part-1-fix-4/fixture-integrity-verify.json
+d6ea21883351c0b68118d2744ff077f7476aa91a4e07fd55bec87a39a006eaaa  implementation/prospective-2027/part-1-fix-4/verify_successor_frozen.py
+a0da386dc522ac420f046ab29715638b02e21815dbcf01eb90118e4de54858fc  implementation/prospective-2027/part-1-fix-4/frozen-rehearsal-summary.json
+623a26edce48d86ac6c19a4a4a52fd5c9662b51c454c48cff3c94a4cdc66cee3  implementation/prospective-2027/part-1-fix-4/handoff.md
+0c87d3f6dd0a0b1b674d40e558e3710aa331768ba7e2cf8f166e6cfe8c1a162f  implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md
+b5a8852a2cfec2e5ecf73ba5a223d112c98f5c8321ff797ffe00d7e7e3acbbac  implementation/prospective-2027/part-1-task-4/successor-v2-addendum.md
+a8c2eaa1aa763b16769b9d7ef0619ce803d0cb4e5a4692f70dc3abc1268e045e  implementation/part-1-fix-4-successor-protocol-20270101-161958Z.md
+
+Data-blocked, not produced (no data/ in checkout)
+-------------------------------------------------
+fresh origin-known snapshot; live preflight report for H24@2027-01-01T18:00:00Z;
+v2 capture store (data/eval/prospective-2027/capture-v2/); v2 live grade;
+v1 regrade (original pair / verified finals / original pending grade + label
+package absent). No live artifact was fabricated.

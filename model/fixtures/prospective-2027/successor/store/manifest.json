@@ -1,0 +1,134 @@
+{
+  "candidateArtifacts": {
+    "recent_workload": {
+      "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "version": "recent-workload-ref-1"
+    },
+    "released_baseline": {
+      "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "version": "quarter-role-closing-6"
+    }
+  },
+  "contractVersion": "prospective-2027-contract-1",
+  "cutoffPolicy": {
+    "consumedSourceCutoff": "min(scheduled origin, observed-at of the consistent DB snapshot); never after the origin slot",
+    "fitCutoff": "rolling per-origin v2 fitCutoffPolicy (floor 2026-12-09T12:00:00Z; baseline floor 2026-12-15T00:00:00Z); see protocol.fitCutoffPolicy",
+    "fitCutoffPolicy": {
+      "floorUtc": "2026-12-09T12:00:00Z",
+      "mode": "rolling",
+      "perArmFloorUtc": {
+        "recent_workload": "2026-12-09T12:00:00Z",
+        "released_baseline": "2026-12-15T00:00:00Z"
+      },
+      "rule": "per-record fitCutoffUtc strictly before its own scheduled origin, at/above the arm floor, not after issue/commit"
+    },
+    "lateCorrections": "retain original forecasts; never retro-edit records"
+  },
+  "drawCount": 320,
+  "eligibility": {
+    "independentOfArmForecast": true,
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "season": "2027",
+    "seasonType": "regular",
+    "universeRule": "synthetic origin-known H24 universe for the fixed successor dry-run fixture"
+  },
+  "fitHashes": {
+    "recent_workload": {
+      "cutoffUtc": "2026-12-09T12:00:00Z",
+      "policy": "pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit",
+      "priorFitCutoffUtc": "2026-12-09T12:00:00Z",
+      "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+    },
+    "released_baseline": {
+      "calibrationArtifactFitCutoff": "2026-12-15T00:00:00Z",
+      "cutoffUtc": "2027-01-01T00:00:00Z",
+      "policy": "rolling per-origin v2 fitCutoffPolicy: calibrated artifact 2026-12-15T00:00:00Z + prefix fits at the origin's known-date bound; effective cutoff recorded per record",
+      "sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+    }
+  },
+  "fixture": {
+    "label": "successor-v2-dry-run-fixture",
+    "notRealEvidence": true,
+    "protocolPath": "implementation/prospective-2027/protocol/protocol.v2-draft.json",
+    "syntheticOnly": true
+  },
+  "labels": {
+    "diagnosticOnly": false,
+    "finalLabelPackage": "separate (grader input)",
+    "producer": "model.fixtures.prospective-2027.successor"
+  },
+  "manifestVersion": "prospective-2027-manifest-1",
+  "originPolicy": {
+    "originRule": "scheduled origin = origin-known tipoff - 24 h",
+    "primarySlot": "H24",
+    "publicationToleranceMinutes": 30.0,
+    "requirePublicationBeforeTipoff": true,
+    "secondarySlots": [
+      "H3",
+      "H48"
+    ],
+    "slotOffsetHours": 24.0
+  },
+  "protocol": {
+    "frozenAtUtc": null,
+    "id": "prospective-workload-2027",
+    "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary, successor v2)",
+    "part": "I.4",
+    "path": "implementation/prospective-2027/protocol/protocol.v2-draft.json",
+    "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+    "sha256": null,
+    "status": "draft",
+    "version": 2
+  },
+  "representation": {
+    "alignedAcrossArms": true,
+    "caseSeedPolicy": "deterministic synthetic per-case seed",
+    "drawCount": 320,
+    "drawIds": "0..319",
+    "fields": [
+      "minutes",
+      "fpts"
+    ],
+    "pairedSeeds": true,
+    "version": "aligned-draws-1"
+  },
+  "scoring": {
+    "league": "1411448359499075584",
+    "scoringRevision": "37f110a6426b573b",
+    "weights": {
+      "ast": 0.75,
+      "blk": 1.5,
+      "bonus_ast_15p": 3.0,
+      "bonus_pt_40p": 2.5,
+      "bonus_pt_50p": 5.0,
+      "bonus_reb_20p": 3.0,
+      "dd": 1.25,
+      "dreb": 0.5,
+      "ff": -1.0,
+      "fga": 0.15,
+      "fgmi": -0.2,
+      "oreb": 0.7,
+      "pts": 0.5,
+      "reb": 0.0,
+      "stl": 1.5,
+      "td": 2.5,
+      "tf": -0.5,
+      "to": -0.5,
+      "tpm": 0.4
+    }
+  },
+  "seed": {
+    "bootstrapReplicates": 2000,
+    "bootstrapSeed": 20261220,
+    "caseSeedPolicy": "deterministic synthetic per-case seed",
+    "drawIds": "0..319",
+    "pairedAcrossArms": true
+  },
+  "sourceHashes": {
+    "successor-fixture:artifacts": "f75973506fd66a0b7b7adc5b0a5bbea8069691221d13459a92dfebe12c8658e9",
+    "successor-fixture:schedule": "407083ac3eb75636910f74d70469e10295f80dd0ddef617541991444670fd5bc",
+    "successor-fixture:snapshot": "bda16956f484dd7464458a84dba943403a84b82d57080243b9525c62b898818f"
+  },
+  "storeVersion": "prospective-2027-h24-v2"
+}

@@ -1,0 +1,195 @@
+{
+  "activationAllowed": false,
+  "captureManifestSha256": "0302d0b3a428540022d09b3f1102b41d76578a45927030c5ce92059a14094bc5",
+  "cohortsSha256": "04aaa95eb9e89a72a180ee1eb54baed585ab919957879e9d478ed0e2c56224aa",
+  "command": {
+    "argv": [
+      "grade",
+      "--fixture",
+      "model/fixtures/prospective-2027/successor",
+      "--protocol",
+      "implementation/prospective-2027/protocol/protocol.v2-draft.json",
+      "--out-root",
+      "implementation/prospective-2027/part-1-fix-4/dry-run-v2"
+    ],
+    "grader": "model.pretip_grade",
+    "version": "prospective-pretip-grade-1"
+  },
+  "contentSha256": "558ba983130308efde945cd4a7e22c7f9a3915e021fe05a6fec9e804407f9f5b",
+  "counts": {
+    "baselineComponentFallbacks": {
+      "abstainedCount": 1,
+      "abstentionReasons": {
+        "abstained_no_personal_history": 1
+      },
+      "arm": "released_baseline",
+      "components": {
+        "closing": {
+          "applied": 9,
+          "notApplicable": 0,
+          "unavailable": 3
+        },
+        "injury": {
+          "applied": 0,
+          "notApplicable": 12,
+          "unavailable": 0
+        },
+        "matchup": {
+          "applied": 12,
+          "notApplicable": 0,
+          "unavailable": 0
+        },
+        "role": {
+          "applied": 10,
+          "notApplicable": 0,
+          "unavailable": 2
+        }
+      },
+      "eligibleCases": 12,
+      "fallbackCount": 4,
+      "fallbackReasons": {
+        "DISCIPLINE_PARTIALLY_VERIFIED": 3,
+        "GAME_TOTALS_FALLBACK": 1
+      },
+      "liveCounts": {
+        "expectedReporting": "scorecard.baselineComponentFallbacks",
+        "note": "v2 live capture/preflight/grade are data-blocked in this checkout: no data/ directory, no DB snapshot and no v2 capture store exist. No live v2 fallback counts are claimed here; the grader reports the actual counts for each graded v2 store in scorecard.baselineComponentFallbacks from provenance.fitComponents and fallback fields.",
+        "status": "pending_data_restore"
+      },
+      "note": "actual counts extracted from this graded store's baseline records; historical first-pair/scratch evidence is in the protocol declaration and scorecard",
+      "recordsWithComponentEvidence": 12
+    },
+    "coverageAccountancy": {
+      "capturedEligibleCases": 12,
+      "capturedSlots": 2,
+      "capturedSlotsWithoutUniverseEvidence": 0,
+      "declaredMissedCases": 0,
+      "declaredMissedSlots": 0,
+      "labelDerivedMissedCasesLowerBound": 2,
+      "labelDerivedMissedSlots": 1,
+      "missedCasesKnownLowerBound": 2,
+      "missedSlotsEnterCoverageDenominators": false,
+      "missedSlotsEnterGates": false,
+      "missedSlotsEnterMatchedPairs": false,
+      "note": "missed slots/cases are reported separately from capture-conditional coverage denominators",
+      "predecessorGapCounts": {
+        "capturedCases": 48,
+        "capturedSlots": 1,
+        "declaredSummary": {
+          "capturedFirstPairCases": 48,
+          "capturedFirstPairOriginSlot": "H24@2026-12-30T23:00:00Z",
+          "capturedSlots": 1,
+          "note": "Counts through 2026-12-31T02:00:00Z (354 eligible cases, 306 uncaptured) and the per-slot counts/games are from the pinned schedule evidence in review-i3-i4.md section 7.2; 2026-12-31T22:00Z (game 0022600486, 44 cases) is from the scratch-capture evidence in section 7.3. Counts for the four 2027-01-01 early slots were not pinned in that review and are recorded as null rather than guessed. None of these slots enter v2 capture-conditional denominators; the captured 23:00Z v1 first pair stays in the immutable v1 store.",
+          "preStudyStartSlot": {
+            "gameIds": [
+              "0022600477"
+            ],
+            "originSlot": "H24@2026-12-30T18:00:00Z",
+            "reason": "before_v1_first_eligible_slot_not_eligible",
+            "scheduledOriginUtc": "2026-12-30T18:00:00Z"
+          },
+          "slotsListed": 10,
+          "uncapturedSlots": 9,
+          "v1ContinuationUncapturedCasesKnown": 44,
+          "v1ContinuationUncapturedSlotsWithCountKnown": [
+            "2026-12-31T22:00:00Z"
+          ],
+          "v1ContinuationUncapturedSlotsWithCountNotPinned": [
+            "2027-01-01T00:30:00Z",
+            "2027-01-01T01:00:00Z",
+            "2027-01-01T01:30:00Z",
+            "2027-01-01T02:30:00Z"
+          ],
+          "v1EligibleCasesThrough2026-12-31T02:00:00Z": 354,
+          "v1StudyWindowFirstSlotUtc": "2026-12-30T20:00:00Z",
+          "v1UncapturedCasesThrough2026-12-31T02:00:00Z": 306,
+          "v2StudyWindowFirstSlotUtc": "2027-01-01T18:00:00Z"
+        },
+        "eligibleCasesKnown": 398,
+        "slotsListed": 10,
+        "uncapturedCasesKnown": 350,
+        "uncapturedSlots": 9
+      },
+      "studyWindow": {
+        "eligibleSlotRule": "regular-season 2027 H24 slots (slotName H24; |scheduledOriginUtc - (origin-known tipoff - 24 h)| <= 30 min) with scheduledOriginUtc >= firstEligibleSlotUtc and targetDate <= stopDate",
+        "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+        "firstSlotRule": "First H24 origin at/after the successor freeze that can be captured cleanly: H24@2027-01-01T18:00:00Z (game 0022600492, origin-known tipoff 2027-01-02T18:00:00Z, target date 2027-01-02), derived from the pinned schedule revision sched-2026-310cc487147829e0 (review-i3-i4.md section 7.2). Earlier slots are predecessor-gap evidence, not v2 eligible denominators: 2026-12-30T20:00Z/21:00Z were held for the v1 freeze, 2026-12-30T23:00Z is the captured v1 first pair, 2026-12-31T01:00Z/02:00Z were missed under v1, and 2026-12-31T22:00Z plus 2027-01-01T00:30Z, 01:00Z, 01:30Z and 02:30Z fell before the successor freeze.",
+        "inclusive": true,
+        "stopDate": "2027-04-11"
+      },
+      "totalMissedSlots": 1
+    },
+    "coverageBasis": "capture_conditional",
+    "excludedByReason": {},
+    "fullEligibleDistinctOutcomes": 12,
+    "matchedPairs": 8,
+    "outsideCohortByReason": {},
+    "primaryEligibleDistinctOutcomes": 12,
+    "releaseEligiblePairs": 0,
+    "samples": {
+      "recent_workload": {
+        "abstained": 0,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 0,
+        "issued": 12,
+        "missing": 0,
+        "official_zero": 0
+      },
+      "released_baseline": {
+        "abstained": 1,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 4,
+        "issued": 7,
+        "missing": 0,
+        "official_zero": 0
+      }
+    }
+  },
+  "coverageBasis": "capture_conditional",
+  "derivation": null,
+  "episodesSha256": null,
+  "evidenceKind": "dry_run_draft_protocol",
+  "files": {
+    "scorecard": "scorecard.json",
+    "tables": "scorecard-tables.md"
+  },
+  "finalManifestSha256": "9a9e8c4dcc600c82db488c35286b6540a84b2b9c4461cf393b08afeb4f053bd3",
+  "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+  "fixture": {
+    "directory": "/home/aether/Documents/fantasy-basketball-projections/model/fixtures/prospective-2027/successor",
+    "labelRevisionKey": "lbl-d610199f8dbd31a4",
+    "labelsSha256": "9b6fbda9bc92f01fe43c33481d59ed6f1d3921c95cc543aae9b9fc14ae4d78ab",
+    "storeManifestSha256": "50cf2e02877171a40461e84818608a4496754bd031f6b24b334e20f94c555220",
+    "storeRecordsSha256": "2961498430acfde49f48b70df0e03cb33feb0d4787577b6ca0cee3b1209d5aff",
+    "universeSha256": "5024301320bec8ca21200f58e3024350c306b28f2fe70bacc7123743409e4336"
+  },
+  "fixtureDirectory": "/home/aether/Documents/fantasy-basketball-projections/model/fixtures/prospective-2027/successor",
+  "generatedAtUtc": "2027-01-01T16:12:58Z",
+  "gradeKey": "grade-2a5dea335f3ffd8d",
+  "gradeManifestVersion": "prospective-grade-manifest-1",
+  "grader": {
+    "module": "model.pretip_grade",
+    "note": "post-freeze grader patches change sourceSha256 and therefore gradeKey; the frozen protocol bytes and rules are unchanged",
+    "schemaVersion": "prospective-pretip-grade-1",
+    "sourceSha256": "7ce814fc0e84c1f5b58077cebde0c6d1dcd8918d6a623dae8b83f1773d9beaa6"
+  },
+  "labelRevisionIds": [
+    "successor-fixture-rev-1"
+  ],
+  "labelRevisionKey": "lbl-d610199f8dbd31a4",
+  "labelsSha256": "9b6fbda9bc92f01fe43c33481d59ed6f1d3921c95cc543aae9b9fc14ae4d78ab",
+  "protocolFrozenAtUtc": null,
+  "protocolRulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+  "protocolSha256": "cc3d366eb994882844bcfe837b3c9e193fa0b708e38519f1b5641ce371b281d6",
+  "protocolStatus": "draft",
+  "releaseConclusion": "pending_no_release_eligible_pairs",
+  "releaseEligible": false,
+  "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+  "storeManifestSha256": "7f838da4990f431d1b7c4c51c80bec14502b4e4184897de05c037757b8b664a8",
+  "storeRecordsSha256": "2961498430acfde49f48b70df0e03cb33feb0d4787577b6ca0cee3b1209d5aff",
+  "universeSha256": "5024301320bec8ca21200f58e3024350c306b28f2fe70bacc7123743409e4336"
+}

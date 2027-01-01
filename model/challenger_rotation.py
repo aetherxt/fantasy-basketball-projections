@@ -66,7 +66,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
@@ -78,8 +78,17 @@ from . import scoring_line
 
 ROTATION_VERSION = "shared-team-rotation-1"
 ROTATION_RESULT_SCHEMA = "part2-task5-team-rotation-result-1"
-FIXTURE_VERSION = "rotation-fixture-1"
-FIXTURE_ID = "prospective-2027-rotation-fixture-1"
+# Fix 5a (rotation OT counts): the generation defaults are version-2.  The
+# archived version-1 package (fixtureId prospective-2027-rotation-fixture-1)
+# stays readable/loadable by ``load_rotation_fixture`` (which validates bytes
+# and manifest hashes, not these constants) and is pinned in its own archived
+# manifest; a rerun with a restored replay DB emits version 2.
+FIXTURE_VERSION = "rotation-fixture-2"
+FIXTURE_ID = "prospective-2027-rotation-fixture-2"
+# Archived version-1 identity (used to recognise the frozen package that the
+# Part II.6 diagnostic currently pins; never silently reused for new runs).
+ARCHIVED_FIXTURE_VERSION = "rotation-fixture-1"
+ARCHIVED_FIXTURE_ID = "prospective-2027-rotation-fixture-1"
 FIXTURE_ROOT = Path(__file__).resolve().parents[1] / "model/fixtures/prospective-2027/rotation"
 
 DRAW_COUNT = oe.DRAW_COUNT  # 320 aligned draws for the main comparison
@@ -87,13 +96,37 @@ PRIMARY_WEIGHTS = dict(oe.PRIMARY_WEIGHTS)
 PRIMARY_LEAGUE = oe.PRIMARY_LEAGUE
 
 REGULATION_MINUTES = 240.0
-OT_MINUTES_PER_PERIOD = 25.0
+OT_MINUTES_PER_PERIOD = 25.0  # team player-minutes per OT period (5 players x 5 min)
+OT_GAME_MINUTES_PER_PERIOD = 2.0 * OT_MINUTES_PER_PERIOD  # both teams: 50 player-minutes
 OT_PERIOD_PLAYER_MINUTES = 5.0  # a single player can play at most 5 minutes of one OT period
 REGULATION_PLAYER_MAX = 48.0
 MAX_PLAYER_MINUTES = 72.0
 MAX_OT_PERIODS = 6
 TEAM_TOTAL_TOLERANCE = 1e-6
 BOUNDS_TOLERANCE = 1e-6
+
+# Fix 5a: DB-free overtime-period inference from appearance rows.
+OT_INFERENCE_VERSION = "ot-period-inference-1"
+OT_INFERENCE_POLICY = (
+    "1) explicit verified game period evidence (row gamePeriods/gamePeriod or "
+    "reconciled closing periods; max across played rows, OT = periods - 4); "
+    "2) quarter OT exposure (quarter[:4] regulation, quarter[4:] overtime, "
+    "periodEvidence.quarter.status verified/absent): when both teams' quarter "
+    "data are complete, both teams' OT player-seconds divided by 50 "
+    "player-minutes (3000 s) per period; when exactly one team is complete, "
+    "that team's OT player-seconds divided by 25 player-minutes (1500 s) per "
+    "period; 3) otherwise team total minutes round-half-up((teamMinutes - "
+    "240) / 25), most common team candidate, ties to the larger count; "
+    "4) unknown/absent data -> 0. A team's quarter data are complete only "
+    "when it has >= 5 played rows, every active row carries valid nonnegative "
+    "quarter cells, team regulation quarter player-minutes are within 2.0 of "
+    "240, team OT player-seconds are within 0.02 periods of a 25-minute "
+    "multiple, and each active row's quarter minutes are within 1.0 of min."
+)
+TEAM_MINUTES_TOLERANCE = 2.0  # team total tolerance (same as final_coverage D31)
+QUARTER_TEAM_MINUTES_TOLERANCE = 2.0
+QUARTER_ROW_MINUTES_TOLERANCE = 1.0
+QUARTER_OT_MATCH_TOLERANCE_PERIODS = 0.02  # ~30 s per team; real boxes are exact to seconds
 
 # Origin-known status policy: the official Doubtful/Out zero rule is unchanged.
 OFFICIAL_ZERO_STATUSES = ("out", "doubtful")
@@ -206,6 +239,295 @@ def player_effective_cap(player_upper: float, ot_periods: int) -> float:
     """Physical per-player cap for a draw: regulation max + 5 minutes per OT."""
     physical = REGULATION_PLAYER_MAX + OT_PERIOD_PLAYER_MINUTES * int(ot_periods)
     return float(min(float(player_upper), physical, MAX_PLAYER_MINUTES))
+
+
+# ---------------------------------------------------------------------------
+# Overtime-period inference from replay appearance rows (DB-free, Fix 5a)
+#
+# Replay appearance bodies carry per-player box exposure: ``min`` (total
+# minutes, including overtime) and ``quarter`` cells with ``quarter[:4]``
+# regulation and ``quarter[4:]`` overtime (the same contract as
+# ``challenger_robust_workload.minutes_parts`` and
+# ``final_coverage._duration_from_rows``).  Each team always fields five
+# players, so one OT period contributes 5 * 5 = 25 team player-minutes
+# (1500 player-seconds) per team and 50 player-minutes (3000 player-seconds)
+# across both teams.  The original ``build_diagnostic._game_ot_periods``
+# summed both teams' OT seconds but divided by 25, double-counting periods.
+
+
+def _appearance_is_played_default(row: Any) -> bool:
+    """Default played test for appearance rows (mirrors replay builders)."""
+    if not isinstance(row, Mapping):
+        return False
+    status = str(row.get("statusRaw") if row.get("statusRaw") is not None
+                 else row.get("status") or "").strip().casefold()
+    if status in ("played", "play"):
+        return True
+    if str(row.get("statusCanonical") or "").strip().casefold() == "played":
+        return True
+    if not any(key in row for key in ("statusRaw", "status", "statusCanonical")):
+        try:
+            return float(row.get("min", 0) or 0) > 0
+        except (TypeError, ValueError):
+            return False
+    return False
+
+
+def _appearance_minutes(row: Mapping[str, Any]) -> float | None:
+    try:
+        value = float(row.get("min", 0) or 0)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(value) or value < 0:
+        return None
+    return value
+
+
+def _appearance_quarter_seconds(row: Mapping[str, Any]) -> tuple[float, float] | None:
+    """Return ``(regulation_seconds, overtime_seconds)`` or ``None`` if unusable.
+
+    A non-verified ``periodEvidence.quarter.status`` marks the quarter cells
+    unverified, so the row is excluded from quarter-based inference (same
+    contract as ``challenger_robust_workload.minutes_parts``).
+    """
+    evidence = row.get("periodEvidence")
+    if isinstance(evidence, Mapping):
+        quarter_status = evidence.get("quarter")
+        if isinstance(quarter_status, Mapping):
+            status = str(quarter_status.get("status") or "").strip().casefold()
+            if status and status != "verified":
+                return None
+    quarter = row.get("quarter")
+    if not isinstance(quarter, (list, tuple)) or len(quarter) < 4:
+        return None
+    seconds: list[float] = []
+    for cell in quarter:
+        if not isinstance(cell, Mapping):
+            return None
+        try:
+            value = float(cell.get("seconds", 0) or 0)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(value) or value < 0:
+            return None
+        seconds.append(value)
+    return sum(seconds[:4]), sum(seconds[4:])
+
+
+def _parse_explicit_period_count(value: Any) -> int | None:
+    """Parse a verified game period count (>= 4) from rows/closing evidence."""
+    if isinstance(value, (bool, np.bool_)) or value is None:
+        return None
+    if isinstance(value, (int, np.integer)):
+        period = int(value)
+    elif isinstance(value, (float, np.floating)):
+        if not math.isfinite(float(value)) or not float(value).is_integer():
+            return None
+        period = int(value)
+    elif isinstance(value, str):
+        text = value.strip()
+        if not text.isdigit():
+            return None
+        period = int(text)
+    else:
+        return None
+    return period if period >= 4 else None
+
+
+def _explicit_game_periods(rows: Iterable[Any]) -> int | None:
+    """Verified game period count from row evidence, or ``None``.
+
+    Recognises the fields ``final_coverage`` treats as verified duration
+    evidence: ``gamePeriods``/``gamePeriod`` on rows, and
+    ``closing.reconciled`` ``periods`` or ``overtimePeriods`` lists.  Never
+    infers periods from totals.
+    """
+    periods: list[int] = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        for key in ("gamePeriods", "gamePeriod"):
+            parsed = _parse_explicit_period_count(row.get(key))
+            if parsed is not None:
+                periods.append(parsed)
+        closing = row.get("closing")
+        if isinstance(closing, Mapping) and closing.get("reconciled") is True:
+            parsed = _parse_explicit_period_count(closing.get("periods"))
+            if parsed is not None:
+                periods.append(parsed)
+            else:
+                overtime = closing.get("overtimePeriods")
+                if isinstance(overtime, (list, tuple)) and overtime and all(
+                        isinstance(item, (int, np.integer))
+                        and not isinstance(item, (bool, np.bool_))
+                        and int(item) >= 0 for item in overtime):
+                    periods.append(4 + len(overtime))
+    return max(periods) if periods else None
+
+
+def _round_half_up(value: float) -> int:
+    return int(math.floor(float(value) + 0.5))
+
+
+def infer_ot_periods(
+    appearances: Mapping[str, Mapping[str, Any]] | Iterable[Mapping[str, Any]] | None,
+    *,
+    played: Any = None,
+    regulation_minutes: float = REGULATION_MINUTES,
+    ot_minutes_per_period: float = OT_MINUTES_PER_PERIOD,
+    team_minutes_tolerance: float = TEAM_MINUTES_TOLERANCE,
+    quarter_minutes_tolerance: float = QUARTER_TEAM_MINUTES_TOLERANCE,
+    quarter_row_minutes_tolerance: float = QUARTER_ROW_MINUTES_TOLERANCE,
+    quarter_ot_tolerance_periods: float = QUARTER_OT_MATCH_TOLERANCE_PERIODS,
+    max_periods: int | None = None,
+) -> int:
+    """Infer a game's overtime-period count from replay appearance rows.
+
+    DB-free and deterministic; usable from diagnostics, fixture builds and
+    tests.  ``appearances`` may be a mapping ``playerId -> row`` (as returned
+    by the replay coverage DB accessor) or an iterable of rows.  ``played``
+    is an optional callable predicate; by default rows with status
+    ``played``/``play`` or ``statusCanonical == "played"`` count (rows with no
+    status field at all count when ``min > 0``).
+
+    Evidence priority (see :data:`OT_INFERENCE_POLICY`):
+
+    1. **Explicit verified game period evidence** (``gamePeriods`` /
+       ``gamePeriod`` / reconciled ``closing`` periods): ``OT = periods - 4``.
+    2. **Quarter OT exposure**: a team is quarter-complete when it has at
+       least five played rows, every active row has valid nonnegative
+       ``quarter`` cells, the sum of regulation cells over the team is within
+       ``quarter_minutes_tolerance`` of ``regulation_minutes``, the team's
+       overtime seconds are within ``quarter_ot_tolerance_periods`` of a
+       ``ot_minutes_per_period``-minute multiple, and each active row's
+       quarter minutes are within ``quarter_row_minutes_tolerance`` of
+       ``min`` (when ``min`` is present).
+       * two or more complete teams that agree: both teams' combined OT
+         player-seconds divided by **50 team-minutes** (3000 s) per period;
+       * exactly one complete team: that team's OT player-seconds divided by
+         **25 team-minutes** (1500 s) per period;
+       * complete teams disagree: the maximum complete-team count.
+    3. **Team total minutes fallback** (partial/absent quarter data): per
+       team with usable ``min`` values, ``round-half-up((teamMinutes - 240) /
+       25)``; the most common team candidate wins, ties resolve to the larger
+       count.
+    4. **Unknown**: ``0`` (also all-zero/regulation games).
+
+    The result is clipped to ``[0, max_periods]``; ``max_periods`` defaults to
+    :data:`MAX_OT_PERIODS`.  Callers that need the legacy support ``{0,1,2}``
+    (for example :func:`estimate_ot_probabilities`) fold longer games there.
+    """
+    if isinstance(appearances, Mapping):
+        raw_rows = list(appearances.values())
+    else:
+        raw_rows = list(appearances or ())
+    is_played = played if callable(played) else _appearance_is_played_default
+    played_rows = [row for row in raw_rows
+                   if isinstance(row, Mapping) and is_played(row)]
+    if not played_rows:
+        return 0
+
+    active: list[tuple[Mapping[str, Any], float | None, tuple[float, float] | None]] = []
+    for row in played_rows:
+        minutes = _appearance_minutes(row)
+        quarter = _appearance_quarter_seconds(row)
+        has_quarter_exposure = bool(
+            quarter is not None and (quarter[0] + quarter[1]) > 0)
+        if (minutes is not None and minutes > 0) or has_quarter_exposure:
+            active.append((row, minutes, quarter))
+    if not active:
+        return 0
+
+    cap = MAX_OT_PERIODS if max_periods is None else max(0, int(max_periods))
+
+    explicit = _explicit_game_periods(row for row, _, _ in active)
+    if explicit is not None:
+        return int(max(0, min(explicit - 4, cap)))
+
+    expected_regulation_seconds = float(regulation_minutes) * 60.0
+    team_seconds_per_period = float(ot_minutes_per_period) * 60.0
+
+    teams: dict[Any, list[tuple[Mapping[str, Any], float | None,
+                                tuple[float, float] | None]]] = defaultdict(list)
+    for item in active:
+        teams[item[0].get("team")].append(item)
+
+    team_info: dict[Any, dict[str, Any]] = {}
+    for team, entries in teams.items():
+        minutes_values = [minutes for _, minutes, _ in entries]
+        minutes_known = all(value is not None for value in minutes_values)
+        team_minutes = (float(sum(value for value in minutes_values
+                                   if value is not None))
+                        if minutes_known else None)
+        minutes_periods: int | None = None
+        if team_minutes is not None and team_minutes >= (
+                float(regulation_minutes) - float(team_minutes_tolerance)):
+            minutes_periods = max(0, _round_half_up(
+                (team_minutes - float(regulation_minutes))
+                / float(ot_minutes_per_period)))
+
+        quarter_periods: int | None = None
+        ot_seconds: float | None = None
+        quarter_complete = bool(len(entries) >= 5
+                                and all(quarter is not None
+                                        for _, _, quarter in entries))
+        if quarter_complete:
+            regulation_seconds = math.fsum(
+                quarter[0] for _, _, quarter in entries if quarter is not None)
+            ot_seconds = math.fsum(
+                quarter[1] for _, _, quarter in entries if quarter is not None)
+            if abs(regulation_seconds - expected_regulation_seconds) / 60.0 > (
+                    float(quarter_minutes_tolerance)):
+                quarter_complete = False
+            else:
+                for (_, minutes, quarter) in entries:
+                    if minutes is None or quarter is None:
+                        continue
+                    quarter_minutes = (quarter[0] + quarter[1]) / 60.0
+                    if abs(quarter_minutes - minutes) > float(
+                            quarter_row_minutes_tolerance):
+                        quarter_complete = False
+                        break
+        if quarter_complete and ot_seconds is not None:
+            periods_float = ot_seconds / team_seconds_per_period
+            nearest = int(round(periods_float))
+            if abs(periods_float - nearest) <= float(quarter_ot_tolerance_periods):
+                quarter_periods = max(0, nearest)
+            else:
+                quarter_complete = False
+        team_info[team] = {
+            "quarterPeriods": quarter_periods,
+            "otSeconds": ot_seconds if quarter_complete else None,
+            "minutesPeriods": minutes_periods,
+        }
+
+    complete = {team: info for team, info in team_info.items()
+                if info["quarterPeriods"] is not None}
+    if len(complete) >= 2:
+        candidates = {info["quarterPeriods"] for info in complete.values()}
+        if len(candidates) == 1:
+            agreed = next(iter(candidates))
+            total_ot_seconds = math.fsum(
+                info["otSeconds"] or 0.0 for info in complete.values())
+            combined_periods = total_ot_seconds / (
+                len(complete) * team_seconds_per_period)
+            if abs(combined_periods - agreed) <= float(
+                    quarter_ot_tolerance_periods):
+                return int(max(0, min(agreed, cap)))
+        # Complete-team evidence conflicts: take the largest complete count
+        # (a team cannot play fewer OT periods than its complete box shows).
+        return int(max(0, min(max(candidates), cap)))
+    if len(complete) == 1:
+        agreed = next(iter(complete.values()))["quarterPeriods"]
+        return int(max(0, min(agreed, cap)))
+
+    minute_candidates = [info["minutesPeriods"] for info in team_info.values()
+                         if info["minutesPeriods"] is not None]
+    if minute_candidates:
+        counts = Counter(minute_candidates)
+        chosen = max(counts.items(), key=lambda item: (item[1], item[0]))[0]
+        return int(max(0, min(chosen, cap)))
+    return 0
 
 
 def _finite_float(value: Any, label: str, *, code: str = REASON_INVALID_SPEC,
@@ -1948,10 +2270,13 @@ def write_rotation_fixture(
 
     Serialization: per-player minutes, residual minutes and box-line ``min``
     values are written at 6 decimal places, and the fixture contains no
-    wall-clock fields (deterministic bytes across rebuilds).  Re-summed
-    serialized team totals can deviate from ``240 + 25*OT`` by up to 5.0e-6;
-    use a serialized tolerance of 1e-5 (in-memory constraints use 1e-6 with
-    max abs error ~1.4e-13).
+    wall-clock fields (deterministic bytes across rebuilds).  Each minute
+    bucket contributes at most 0.5e-6 rounding error, so re-summed serialized
+    team totals can deviate from ``240 + 25*OT`` by up to
+    ``bucketCount * 0.5e-6`` (version 1 observed 5.0e-6 over 18 buckets and
+    documented 1e-5; version 2 diagnostics derive and record
+    ``constraints.serializedFixture.serializedToleranceMinutes``).  In-memory
+    constraints use 1e-6 with max abs error ~1.4e-13.
     """
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
@@ -2006,6 +2331,15 @@ def write_rotation_fixture(
             "playerCap": "min(playerUpper, 48 + 5 * otPeriods)",
             "residualBucket": "unmodelled bench/unknown minutes",
             "officialStatusPolicy": "Doubtful/Out -> zero minutes and zero FPTS draws",
+        },
+        "otInference": {
+            "version": OT_INFERENCE_VERSION,
+            "policy": OT_INFERENCE_POLICY,
+            "teamSecondsPerPeriod": OT_MINUTES_PER_PERIOD * 60.0,
+            "gameSecondsPerPeriod": OT_GAME_MINUTES_PER_PERIOD * 60.0,
+            "teamMinutesPerPeriod": OT_MINUTES_PER_PERIOD,
+            "gameMinutesPerPeriod": OT_GAME_MINUTES_PER_PERIOD,
+            "unknownFallback": "0 periods",
         },
         "idPolicy": {
             "teamGameId": "season|gameId|team",
@@ -2070,8 +2404,11 @@ def load_rotation_fixture(
 
     Serialized budget tolerance: arrays are stored at 6 decimal places, so a
     re-sum of serialized player minutes + residual minutes differs from
-    ``240 + 25*OT`` by up to 5.0e-6; consumers should compare with tolerance
-    1e-5 (the embedded ``constraints`` fields are pre-rounding at 1e-6).
+    ``240 + 25*OT`` by at most half a rounding unit per minute bucket
+    (players + residual).  Version 1's 18-bucket fixture observed 5.0e-6 and
+    documented 1e-5; version 2 diagnostics record the derived tolerance in
+    ``constraints.serializedFixture.serializedToleranceMinutes``.  The
+    embedded ``constraints`` fields are pre-rounding at 1e-6.
     """
     root = Path(root) if root is not None else FIXTURE_ROOT
     manifest_path = root / "manifest.json"
@@ -2200,10 +2537,12 @@ def team_game_flow(result: Mapping[str, Any]) -> dict:
 
 
 __all__ = [
-    "ABSTAIN_STATUS", "AVAILABILITY_DEFAULT_STATUS_RATES", "AVAILABILITY_K_BUCKETS",
+    "ABSTAIN_STATUS", "ARCHIVED_FIXTURE_ID", "ARCHIVED_FIXTURE_VERSION",
+    "AVAILABILITY_DEFAULT_STATUS_RATES", "AVAILABILITY_K_BUCKETS",
     "AVAILABILITY_RATE_VERSION", "BOUNDS_TOLERANCE", "DRAW_COUNT", "FIXTURE_ID", "FIXTURE_ROOT",
     "FIXTURE_VERSION", "ISSUED_STATUS", "MAX_OT_PERIODS", "MAX_PLAYER_MINUTES",
-    "OFFICIAL_ZERO_STATUSES", "OT_MINUTES_PER_PERIOD", "OT_PERIOD_PLAYER_MINUTES",
+    "OFFICIAL_ZERO_STATUSES", "OT_GAME_MINUTES_PER_PERIOD", "OT_INFERENCE_POLICY",
+    "OT_INFERENCE_VERSION", "OT_MINUTES_PER_PERIOD", "OT_PERIOD_PLAYER_MINUTES",
     "PLAY_RATE_PRIOR_APPEARANCES", "PLAY_RATE_PRIOR_GAMES", "PRIMARY_LEAGUE",
     "PRIMARY_WEIGHTS", "REASON_BOUNDS_INVERTED", "REASON_CAPS_BELOW_BUDGET",
     "REASON_DUPLICATE_PLAYER", "REASON_FLOORS_ABOVE_BUDGET", "REASON_FLOOR_ABOVE_CAP",
@@ -2214,10 +2553,12 @@ __all__ = [
     "REASON_NEGATIVE_TARGET", "REASON_ROSTER_EMPTY", "REGULATION_MINUTES",
     "REGULATION_PLAYER_MAX", "ROTATION_RESULT_SCHEMA", "ROTATION_VERSION",
     "RotationError", "RotationInfeasibleError", "STATUS_PLAY_FACTORS",
+    "QUARTER_OT_MATCH_TOLERANCE_PERIODS", "QUARTER_ROW_MINUTES_TOLERANCE",
+    "QUARTER_TEAM_MINUTES_TOLERANCE", "TEAM_MINUTES_TOLERANCE",
     "appearance_bucket", "availability_play_probability", "fit_availability_rates",
     "TEAM_TOTAL_TOLERANCE", "budget_for_ot", "compute_fixture_checksums",
     "estimate_ot_probabilities", "estimate_play_probability",
-    "game_draw_id", "is_official_zero", "load_rotation_fixture",
+    "game_draw_id", "infer_ot_periods", "is_official_zero", "load_rotation_fixture",
     "player_effective_cap", "player_game_draws", "player_game_key",
     "project_exposures", "realized_lineup_spec", "regenerate_lines",
     "simulate_game_rotation", "simulate_team_rotation", "stable_seed",

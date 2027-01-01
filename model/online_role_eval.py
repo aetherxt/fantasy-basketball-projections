@@ -21,7 +21,20 @@ import numpy as np
 from . import form, model, replay_origin, thin_history
 from .model import PERIOD_COUNTS
 
-EVAL_VERSION = "online-role-eval-1"
+EVAL_VERSION = "online-role-eval-2"
+# Prior update-rule versions for ``build_pooled_profile``.  ``v2_single_empty``
+# is the corrected rule: the prior contributes its specified exposure
+# (``ratePriorMinutes`` minutes / ``minutesPriorGames`` games) exactly once in
+# both the empty-history and populated-history cases.  ``v1_double_empty`` is
+# the archived compatibility rule used only to reproduce the v1
+# (``online-role-eval-1``) Task 2 online-role-updates predictions and the v1
+# Part II.1 diagnostic; it seeds the empty-history totals with the prior
+# pseudo-counts that the common shrinkage block adds again (2x prior rates for
+# zero-history profiles).  See Fix 5 in ``plan/tasks.md``.
+LEGACY_EVAL_VERSION = "online-role-eval-1"
+PRIOR_UPDATE_RULE = "v2_single_empty"
+LEGACY_PRIOR_UPDATE_RULE = "v1_double_empty"
+PRIOR_UPDATE_RULES = (PRIOR_UPDATE_RULE, LEGACY_PRIOR_UPDATE_RULE)
 PRIMARY_LEAGUE = "1411448359499075584"
 PRIMARY_WEIGHTS = {
     "ast": 0.75, "blk": 1.5, "bonus_ast_15p": 3.0, "bonus_pt_40p": 2.5,
@@ -126,6 +139,17 @@ SKIP_KEYS = {
 
 def _date(value) -> date:
     return value if isinstance(value, date) else date.fromisoformat(str(value)[:10])
+
+
+def resolve_prior_update_rule(prior_update_rule=None) -> str:
+    """Validate and normalize ``prior_update_rule`` (None -> current rule)."""
+    rule = (PRIOR_UPDATE_RULE if prior_update_rule is None
+            else str(prior_update_rule))
+    if rule not in PRIOR_UPDATE_RULES:
+        raise ValueError(
+            f"unknown prior_update_rule {rule!r}; expected one of "
+            f"{PRIOR_UPDATE_RULES}")
+    return rule
 
 
 def season_year(value) -> int:
@@ -561,13 +585,28 @@ def _base_profile(rows_used, pool_rows, pool_weights, templates, *,
 def build_pooled_profile(rows_used, target_day, team, prior_pool, params, *,
                          cohort=None, use_rookie_pool=False,
                          return_case=False, post_return_appearances=None,
-                         as_of_date=None, arm_label="online_update"):
+                         as_of_date=None, arm_label="online_update",
+                         prior_update_rule=None):
     """Build a profile from the block pooled prior and personal rows.
 
     ``rows_used`` is the exact origin-known (or anchor-frozen) history the arm
     is allowed to consume.  ``as_of_date`` sets the decay clock: the target
     day for online updates, the anchor date for the fixed-prior arm.
+
+    ``prior_update_rule`` selects how the prior pseudo-observations enter the
+    exposure shrinkage.  The default ``v2_single_empty`` (``online-role-eval-2``)
+    contributes the prior exactly once in both branches: rates are
+    ``(personal_count + e0*prior_rate) / (personal_exposure + e0)`` and count
+    shapes are ``(personal_count + e0*prior_rate, personal_exposure + e0)``
+    with no personal rows, so a zero-history profile has rates equal to the
+    prior rates and expected count means equal to the prior rates (up to the
+    non-negativity floor).  ``v1_double_empty`` reproduces the archived
+    ``online-role-eval-1`` bug where the empty-history branch seeded the same
+    ``e0*prior_rate`` pseudo-counts that the shrinkage block adds again,
+    giving exactly 2x prior rates/count means for zero-history profiles;
+    populated-history profiles are mathematically identical under both rules.
     """
+    rule = resolve_prior_update_rule(prior_update_rule)
     prior = _pool_prior_means(prior_pool, cohort, use_rookie_pool=use_rookie_pool)
     as_of = _date(target_day if as_of_date is None else as_of_date)
     target_day = _date(target_day)
@@ -619,7 +658,16 @@ def build_pooled_profile(rows_used, target_day, team, prior_pool, params, *,
         exposure_weight = 0.0
         rate_exposure = 0.0
         conv_exposure = 0.0
-        totals = {key: e0_rate * float(prior["rates"].get(key, 0.0) or 0.0)
+        # The shrinkage block below adds the prior pseudo-counts
+        # ``e0_rate * prior_rate`` exactly once over ``e0_rate`` pseudo-minutes
+        # (and the count shapes over the same beta), so a zero-history profile
+        # has rate = (0 + e0*prior_rate) / (0 + e0) = prior_rate.  The archived
+        # v1 rule seeded those same pseudo-counts here as well, so the common
+        # block added them a second time (2x prior rate and 2x count mean).
+        empty_prior_seed = (e0_rate if rule == LEGACY_PRIOR_UPDATE_RULE
+                            else 0.0)
+        totals = {key: empty_prior_seed
+                  * float(prior["rates"].get(key, 0.0) or 0.0)
                   for key in ("fga2", "fga3", "fta", "ast", "oreb", "dreb",
                               "stl", "blk", "tov")}
         conv_attempts = {key: 0.0 for key in ("fg2", "fg3", "ft")}
@@ -655,7 +703,9 @@ def build_pooled_profile(rows_used, target_day, team, prior_pool, params, *,
         beta = max(1e-6, rate_exposure + e0_rate)
         count_params[stat] = (float(shape), float(beta))
     metadata = {
-        "version": EVAL_VERSION,
+        "version": (LEGACY_EVAL_VERSION
+                    if rule == LEGACY_PRIOR_UPDATE_RULE else EVAL_VERSION),
+        "priorUpdateRule": rule,
         "arm": arm_label,
         "priorSource": prior["source"],
         "rookiePool": bool(use_rookie_pool and prior_pool.get("rookiePool")),
@@ -681,8 +731,19 @@ def build_pooled_profile(rows_used, target_day, team, prior_pool, params, *,
 
 
 def build_recent_profile(rows_used, target_day, team, prior_pool, params, *,
-                         arm_label="recent_workload"):
-    """Simple recent-workload reference: EWMA with long-run shrinkage."""
+                         arm_label="recent_workload",
+                         prior_update_rule=None):
+    """Simple recent-workload reference: EWMA with long-run shrinkage.
+
+    The recent-workload update rule already shrinks toward the long-run league
+    rate once (``(0 + e_long * long_mean) / (0 + e_long) = long_mean``) when no
+    personal rows exist, so it has no empty-history double count and its
+    numbers are identical under both prior-update-rule versions.
+    ``prior_update_rule`` only selects the evaluation-version label recorded in
+    ``onlineRoleMetadata`` so that archived ``online-role-eval-1`` replay can
+    report a consistent version across arms.
+    """
+    rule = resolve_prior_update_rule(prior_update_rule)
     target_day = _date(target_day)
     rows_used = _played_rows(rows_used or [], target_day)
     priors = (prior_pool or {}).get("priors") or {}
@@ -784,7 +845,8 @@ def build_recent_profile(rows_used, target_day, team, prior_pool, params, *,
         beta = max(1e-6, rate_exposure + e0_rate)
         count_params[stat] = (float(shape), float(beta))
     metadata = {
-        "version": EVAL_VERSION,
+        "version": (LEGACY_EVAL_VERSION
+                    if rule == LEGACY_PRIOR_UPDATE_RULE else EVAL_VERSION),
         "arm": arm_label,
         "priorSource": "recent_long_run",
         "returnCase": False,
@@ -1063,11 +1125,14 @@ def dispersion_scale_metrics(base_minutes, actual_minutes, base_scores,
 __all__ = [
     "ARMS", "BLOCKS", "BLOCK_NAMES", "BOOTSTRAP_REPLICATES",
     "BOOTSTRAP_SEED", "CANDIDATE_ARMS", "COMMON_ARM_CONFIG", "DISPERSION_GRID",
-    "DRAW_COUNT", "EVAL_VERSION", "HMM_ARMS", "OPPORTUNITY_STATS",
+    "DRAW_COUNT", "EVAL_VERSION", "HMM_ARMS", "LEGACY_EVAL_VERSION",
+    "LEGACY_PRIOR_UPDATE_RULE", "OPPORTUNITY_STATS",
     "POOLED_TUNING", "PRIMARY_LEAGUE", "PRIMARY_WEIGHTS", "RECENT_TUNING",
-    "THRESHOLDS", "WARMUP_END", "WARMUP_START",
+    "PRIOR_UPDATE_RULES", "PRIOR_UPDATE_RULE", "THRESHOLDS", "WARMUP_END",
+    "WARMUP_START",
     "assign_case_cohort", "build_pooled_profile", "build_recent_profile",
     "dispersion_lines", "fast_score_lines", "final_rows_by_player",
     "fit_prior_pool", "fit_rookie_pool", "load_bios", "opportunity_summary",
-    "run_hmm_common", "season_year", "sha256_file", "simulate_profile",
+    "resolve_prior_update_rule", "run_hmm_common", "season_year",
+    "sha256_file", "simulate_profile",
 ]

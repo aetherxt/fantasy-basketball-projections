@@ -1,0 +1,951 @@
+{
+  "dataAvailability": "No data/ directory in this checkout; _prepare_slot is mocked to the synthetic slot and a placeholder DB file is hashed only.",
+  "generatedAtUtc": "2027-01-01T14:56:44Z",
+  "label": "baseline",
+  "origin": "2026-12-30T20:00:00Z",
+  "protocolFrozenAtUtc": "2026-12-30T20:15:00Z",
+  "scenarios": {
+    "fixture_clock_after_freeze": {
+      "capture": {
+        "captureManifest": {
+          "capturePolicy": {
+            "actualIssueUtc": "real wall-clock UTC at publication",
+            "missingRows": "every eligible case gets an explicit result or abstention/error row per arm; tautological gaps are errors, not silent omissions",
+            "publicationWindow": "symmetric +/-30 min around scheduled origin; post-tip issuance flagged lateIssuance=true",
+            "universeRule": "origin-known schedule revision x origin roster snapshot/team spells; independent of arm forecastability; postponed/cancelled excluded; rescheduled use origin-known tipoff"
+          },
+          "protocol": {
+            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "id": "prospective-workload-2027",
+            "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+            "part": "I.4",
+            "path": "/tmp/fix1-repro-fixture_clock_after_freeze-wu4xyjc4/protocol/protocol.json",
+            "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+            "sha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+            "status": "frozen",
+            "version": 1
+          },
+          "slots": [
+            {
+              "actualCommitUtc": null,
+              "actualIssueUtc": "2026-12-30T20:20:00Z",
+              "auditedTimingOverride": null,
+              "clockMode": null,
+              "diagnostic": null,
+              "originSlot": "H24@2026-12-30T20:00:00Z",
+              "publication": {
+                "actualIssueDeltaMinutes": 20.0,
+                "beforeTipoff": true,
+                "lateIssuance": false,
+                "source": "prospective_live_capture",
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": "2026-12-30T20:20:00Z",
+                "withinWindow": true
+              },
+              "publishedAtUtc": "2027-01-01T14:56:44Z",
+              "records": {
+                "count": 2,
+                "recordsSha256": "ea1e42990ac738e24e31d1ba13e9fbb84d5cadadb11d827e5cde3e91b8c71324"
+              },
+              "source": {
+                "baseline": "released_production_comparator+production_forecast",
+                "candidate": "recent_workload (Task 2 pinned artifacts)",
+                "databasePath": "/tmp/fix1-repro-fixture_clock_after_freeze-wu4xyjc4/placeholder.sqlite3",
+                "databaseSha256": "5be5a20e4d1758b7071e070b69cdae5036e1784a9347b646d1f9288aa6682427",
+                "injuryReplayDigest": "2cd9cdc87a949a6926be0c06aabf7a0d8506e29192e720ff9a30d08250eefb1c",
+                "injurySelectedAvailability": "2026-12-30T18:00:00Z",
+                "kind": "prospective_live_capture",
+                "observedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+                "snapshotIssuedAt": "2026-12-30T18:00:00Z",
+                "snapshotRevision": "snap:unittest"
+              },
+              "timing": null
+            }
+          ]
+        },
+        "publication": {
+          "actualIssueDeltaMinutes": 20.0,
+          "beforeTipoff": true,
+          "lateIssuance": false,
+          "source": "prospective_live_capture",
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2026-12-30T20:20:00Z",
+          "withinWindow": true
+        },
+        "records": [
+          {
+            "actualIssueUtc": "2026-12-30T20:20:00Z",
+            "arm": "recent_workload",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:20:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          },
+          {
+            "actualIssueUtc": "2026-12-30T20:20:00Z",
+            "arm": "released_baseline",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:20:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          }
+        ],
+        "storeExists": true,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": true,
+        "now": "2026-12-30T20:20:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "grader": {
+        "denied": {
+          "H24@2026-12-30T20:00:00Z": [
+            "2027|0022600480|900001:released_baseline:publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window",
+            "2027|0022600480|900001:recent_workload:publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window"
+          ]
+        },
+        "explicitPairs": 1,
+        "globalReasons": [],
+        "ok": true,
+        "packageEligible": true,
+        "protocolCheckIssues": [],
+        "releaseEligiblePairs": 0,
+        "slots": {
+          "H24@2026-12-30T20:00:00Z": {
+            "eligible": true,
+            "reasons": []
+          }
+        },
+        "warnings": []
+      },
+      "outcome": "published",
+      "report": {
+        "action": "published",
+        "actualIssueUtc": "2026-12-30T20:20:00Z",
+        "appended": 2,
+        "captureManifest": {
+          "path": "/tmp/fix1-repro-fixture_clock_after_freeze-wu4xyjc4/capture/capture-manifest.json",
+          "sha256": "f790a81a071d5f10b80572927449d5125309bf98d31ba8a808dc2165d8c0c5ff"
+        },
+        "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+        "databasePath": "/tmp/fix1-repro-fixture_clock_after_freeze-wu4xyjc4/placeholder.sqlite3",
+        "databaseSha256": "6b0af6a0c7007652b18aada99bfd3f738ce92d1d352da35af29ccd6c460eab52",
+        "elapsedMonotonicSeconds": 0.005,
+        "eligibleCaseCount": 1,
+        "lateIssuance": false,
+        "ok": true,
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "protocolSha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+        "publishedAtUtc": "2027-01-01T14:56:44Z",
+        "recordCount": 2,
+        "recordsSha256": "ea1e42990ac738e24e31d1ba13e9fbb84d5cadadb11d827e5cde3e91b8c71324",
+        "replayed": 0,
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "staging": {
+          "path": "/tmp/fix1-repro-fixture_clock_after_freeze-wu4xyjc4/capture/staging/H24_20261230T200000Z.json.gz",
+          "sha256": "6294c45eb9b5c3547239caa628e1ac5f7531b2f1f3cb080f749374dd9d3dadcd"
+        },
+        "statusCounts": {
+          "recent_workload": {
+            "issued": 1
+          },
+          "released_baseline": {
+            "issued": 1
+          }
+        },
+        "storeDir": "/tmp/fix1-repro-fixture_clock_after_freeze-wu4xyjc4/capture/store",
+        "storeManifestSha256": "a4b7ebec9bf2ecd83ff64fc2ea04e04b10c24868efb2cc136a6bf23d8b39832c",
+        "universe": {
+          "path": "/tmp/fix1-repro-fixture_clock_after_freeze-wu4xyjc4/capture/universe.jsonl",
+          "rowCount": 1,
+          "sha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3",
+          "slotRowCount": 1,
+          "slotRowsSha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3"
+        },
+        "wallStartedUtc": "2027-01-01T14:56:44Z",
+        "withinPublicationWindow": true
+      },
+      "scenario": "fixture_clock_after_freeze",
+      "wallClockUtc": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      }
+    },
+    "forged_fixture_clock_at_freeze": {
+      "capture": {
+        "captureManifest": {
+          "capturePolicy": {
+            "actualIssueUtc": "real wall-clock UTC at publication",
+            "missingRows": "every eligible case gets an explicit result or abstention/error row per arm; tautological gaps are errors, not silent omissions",
+            "publicationWindow": "symmetric +/-30 min around scheduled origin; post-tip issuance flagged lateIssuance=true",
+            "universeRule": "origin-known schedule revision x origin roster snapshot/team spells; independent of arm forecastability; postponed/cancelled excluded; rescheduled use origin-known tipoff"
+          },
+          "protocol": {
+            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "id": "prospective-workload-2027",
+            "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+            "part": "I.4",
+            "path": "/tmp/fix1-repro-forged_fixture_clock_at_freeze-u8eqf_do/protocol/protocol.json",
+            "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+            "sha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+            "status": "frozen",
+            "version": 1
+          },
+          "slots": [
+            {
+              "actualCommitUtc": null,
+              "actualIssueUtc": "2026-12-30T20:15:00Z",
+              "auditedTimingOverride": null,
+              "clockMode": null,
+              "diagnostic": null,
+              "originSlot": "H24@2026-12-30T20:00:00Z",
+              "publication": {
+                "actualIssueDeltaMinutes": 15.0,
+                "beforeTipoff": true,
+                "lateIssuance": false,
+                "source": "prospective_live_capture",
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": "2026-12-30T20:15:00Z",
+                "withinWindow": true
+              },
+              "publishedAtUtc": "2027-01-01T14:56:44Z",
+              "records": {
+                "count": 2,
+                "recordsSha256": "22e499836931d0cc3d48b8b9e4dd26ae984a9d184f2209e89ff117ea504a29ce"
+              },
+              "source": {
+                "baseline": "released_production_comparator+production_forecast",
+                "candidate": "recent_workload (Task 2 pinned artifacts)",
+                "databasePath": "/tmp/fix1-repro-forged_fixture_clock_at_freeze-u8eqf_do/placeholder.sqlite3",
+                "databaseSha256": "5be5a20e4d1758b7071e070b69cdae5036e1784a9347b646d1f9288aa6682427",
+                "injuryReplayDigest": "2cd9cdc87a949a6926be0c06aabf7a0d8506e29192e720ff9a30d08250eefb1c",
+                "injurySelectedAvailability": "2026-12-30T18:00:00Z",
+                "kind": "prospective_live_capture",
+                "observedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+                "snapshotIssuedAt": "2026-12-30T18:00:00Z",
+                "snapshotRevision": "snap:unittest"
+              },
+              "timing": null
+            }
+          ]
+        },
+        "publication": {
+          "actualIssueDeltaMinutes": 15.0,
+          "beforeTipoff": true,
+          "lateIssuance": false,
+          "source": "prospective_live_capture",
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2026-12-30T20:15:00Z",
+          "withinWindow": true
+        },
+        "records": [
+          {
+            "actualIssueUtc": "2026-12-30T20:15:00Z",
+            "arm": "recent_workload",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:15:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          },
+          {
+            "actualIssueUtc": "2026-12-30T20:15:00Z",
+            "arm": "released_baseline",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:15:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          }
+        ],
+        "storeExists": true,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": true,
+        "now": "2026-12-30T20:15:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "grader": {
+        "denied": {
+          "H24@2026-12-30T20:00:00Z": [
+            "2027|0022600480|900001:released_baseline:publication_before_protocol_freeze,publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window",
+            "2027|0022600480|900001:recent_workload:publication_before_protocol_freeze,publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window"
+          ]
+        },
+        "explicitPairs": 1,
+        "globalReasons": [],
+        "ok": true,
+        "packageEligible": true,
+        "protocolCheckIssues": [],
+        "releaseEligiblePairs": 0,
+        "slots": {
+          "H24@2026-12-30T20:00:00Z": {
+            "eligible": true,
+            "reasons": []
+          }
+        },
+        "warnings": []
+      },
+      "outcome": "published",
+      "report": {
+        "action": "published",
+        "actualIssueUtc": "2026-12-30T20:15:00Z",
+        "appended": 2,
+        "captureManifest": {
+          "path": "/tmp/fix1-repro-forged_fixture_clock_at_freeze-u8eqf_do/capture/capture-manifest.json",
+          "sha256": "8db3cd8a49ec2736819b29a74ffed2384c42d625295927ce33ff4a9d06ed7141"
+        },
+        "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+        "databasePath": "/tmp/fix1-repro-forged_fixture_clock_at_freeze-u8eqf_do/placeholder.sqlite3",
+        "databaseSha256": "6b0af6a0c7007652b18aada99bfd3f738ce92d1d352da35af29ccd6c460eab52",
+        "elapsedMonotonicSeconds": 0.005,
+        "eligibleCaseCount": 1,
+        "lateIssuance": false,
+        "ok": true,
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "protocolSha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+        "publishedAtUtc": "2027-01-01T14:56:44Z",
+        "recordCount": 2,
+        "recordsSha256": "22e499836931d0cc3d48b8b9e4dd26ae984a9d184f2209e89ff117ea504a29ce",
+        "replayed": 0,
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "staging": {
+          "path": "/tmp/fix1-repro-forged_fixture_clock_at_freeze-u8eqf_do/capture/staging/H24_20261230T200000Z.json.gz",
+          "sha256": "53264229d2ce1e0b0775eeb1db228103dcf99f5ace16bddcd42913ddcad02acc"
+        },
+        "statusCounts": {
+          "recent_workload": {
+            "issued": 1
+          },
+          "released_baseline": {
+            "issued": 1
+          }
+        },
+        "storeDir": "/tmp/fix1-repro-forged_fixture_clock_at_freeze-u8eqf_do/capture/store",
+        "storeManifestSha256": "faeeeb6bcaed268f89b8e2878b9cad410c710f280e72c8715f219754c8b7ff5c",
+        "universe": {
+          "path": "/tmp/fix1-repro-forged_fixture_clock_at_freeze-u8eqf_do/capture/universe.jsonl",
+          "rowCount": 1,
+          "sha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3",
+          "slotRowCount": 1,
+          "slotRowsSha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3"
+        },
+        "wallStartedUtc": "2027-01-01T14:56:44Z",
+        "withinPublicationWindow": true
+      },
+      "scenario": "forged_fixture_clock_at_freeze",
+      "wallClockUtc": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      }
+    },
+    "forged_fixture_clock_before_freeze": {
+      "capture": {
+        "captureManifest": {
+          "capturePolicy": {
+            "actualIssueUtc": "real wall-clock UTC at publication",
+            "missingRows": "every eligible case gets an explicit result or abstention/error row per arm; tautological gaps are errors, not silent omissions",
+            "publicationWindow": "symmetric +/-30 min around scheduled origin; post-tip issuance flagged lateIssuance=true",
+            "universeRule": "origin-known schedule revision x origin roster snapshot/team spells; independent of arm forecastability; postponed/cancelled excluded; rescheduled use origin-known tipoff"
+          },
+          "protocol": {
+            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "id": "prospective-workload-2027",
+            "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+            "part": "I.4",
+            "path": "/tmp/fix1-repro-forged_fixture_clock_before_freeze-d_cf_h5p/protocol/protocol.json",
+            "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+            "sha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+            "status": "frozen",
+            "version": 1
+          },
+          "slots": [
+            {
+              "actualCommitUtc": null,
+              "actualIssueUtc": "2026-12-30T20:01:00Z",
+              "auditedTimingOverride": null,
+              "clockMode": null,
+              "diagnostic": null,
+              "originSlot": "H24@2026-12-30T20:00:00Z",
+              "publication": {
+                "actualIssueDeltaMinutes": 1.0,
+                "beforeTipoff": true,
+                "lateIssuance": false,
+                "source": "prospective_live_capture",
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": "2026-12-30T20:01:00Z",
+                "withinWindow": true
+              },
+              "publishedAtUtc": "2027-01-01T14:56:44Z",
+              "records": {
+                "count": 2,
+                "recordsSha256": "2d18bf5e51f5317a29fc0f3cc611eb714b3025660eab32c5d6aa210b13ad5c27"
+              },
+              "source": {
+                "baseline": "released_production_comparator+production_forecast",
+                "candidate": "recent_workload (Task 2 pinned artifacts)",
+                "databasePath": "/tmp/fix1-repro-forged_fixture_clock_before_freeze-d_cf_h5p/placeholder.sqlite3",
+                "databaseSha256": "5be5a20e4d1758b7071e070b69cdae5036e1784a9347b646d1f9288aa6682427",
+                "injuryReplayDigest": "2cd9cdc87a949a6926be0c06aabf7a0d8506e29192e720ff9a30d08250eefb1c",
+                "injurySelectedAvailability": "2026-12-30T18:00:00Z",
+                "kind": "prospective_live_capture",
+                "observedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+                "snapshotIssuedAt": "2026-12-30T18:00:00Z",
+                "snapshotRevision": "snap:unittest"
+              },
+              "timing": null
+            }
+          ]
+        },
+        "publication": {
+          "actualIssueDeltaMinutes": 1.0,
+          "beforeTipoff": true,
+          "lateIssuance": false,
+          "source": "prospective_live_capture",
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2026-12-30T20:01:00Z",
+          "withinWindow": true
+        },
+        "records": [
+          {
+            "actualIssueUtc": "2026-12-30T20:01:00Z",
+            "arm": "recent_workload",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:01:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          },
+          {
+            "actualIssueUtc": "2026-12-30T20:01:00Z",
+            "arm": "released_baseline",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:01:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          }
+        ],
+        "storeExists": true,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": true,
+        "now": "2026-12-30T20:01:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "grader": {
+        "denied": {
+          "H24@2026-12-30T20:00:00Z": [
+            "2027|0022600480|900001:released_baseline:publication_before_protocol_freeze,publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window",
+            "2027|0022600480|900001:recent_workload:publication_before_protocol_freeze,publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window"
+          ]
+        },
+        "explicitPairs": 1,
+        "globalReasons": [],
+        "ok": true,
+        "packageEligible": true,
+        "protocolCheckIssues": [],
+        "releaseEligiblePairs": 0,
+        "slots": {
+          "H24@2026-12-30T20:00:00Z": {
+            "eligible": true,
+            "reasons": []
+          }
+        },
+        "warnings": []
+      },
+      "outcome": "published",
+      "report": {
+        "action": "published",
+        "actualIssueUtc": "2026-12-30T20:01:00Z",
+        "appended": 2,
+        "captureManifest": {
+          "path": "/tmp/fix1-repro-forged_fixture_clock_before_freeze-d_cf_h5p/capture/capture-manifest.json",
+          "sha256": "63e5e1690060663e717fd5ec2257737bf20f1a414e14cce5f71d7c802e805a4b"
+        },
+        "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+        "databasePath": "/tmp/fix1-repro-forged_fixture_clock_before_freeze-d_cf_h5p/placeholder.sqlite3",
+        "databaseSha256": "6b0af6a0c7007652b18aada99bfd3f738ce92d1d352da35af29ccd6c460eab52",
+        "elapsedMonotonicSeconds": 0.005,
+        "eligibleCaseCount": 1,
+        "lateIssuance": false,
+        "ok": true,
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "protocolSha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+        "publishedAtUtc": "2027-01-01T14:56:44Z",
+        "recordCount": 2,
+        "recordsSha256": "2d18bf5e51f5317a29fc0f3cc611eb714b3025660eab32c5d6aa210b13ad5c27",
+        "replayed": 0,
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "staging": {
+          "path": "/tmp/fix1-repro-forged_fixture_clock_before_freeze-d_cf_h5p/capture/staging/H24_20261230T200000Z.json.gz",
+          "sha256": "31c7a5fee4af47f4f32ef028ddf50b73bf462455b9863b963acee6e19e179443"
+        },
+        "statusCounts": {
+          "recent_workload": {
+            "issued": 1
+          },
+          "released_baseline": {
+            "issued": 1
+          }
+        },
+        "storeDir": "/tmp/fix1-repro-forged_fixture_clock_before_freeze-d_cf_h5p/capture/store",
+        "storeManifestSha256": "fd9e69e053f686278357b6f7a984927a1bcfdcbaf66ae7761078076ca1bcccbf",
+        "universe": {
+          "path": "/tmp/fix1-repro-forged_fixture_clock_before_freeze-d_cf_h5p/capture/universe.jsonl",
+          "rowCount": 1,
+          "sha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3",
+          "slotRowCount": 1,
+          "slotRowsSha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3"
+        },
+        "wallStartedUtc": "2027-01-01T14:56:44Z",
+        "withinPublicationWindow": true
+      },
+      "scenario": "forged_fixture_clock_before_freeze",
+      "wallClockUtc": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      }
+    },
+    "forged_live_now": {
+      "capture": {
+        "captureManifest": {
+          "capturePolicy": {
+            "actualIssueUtc": "real wall-clock UTC at publication",
+            "missingRows": "every eligible case gets an explicit result or abstention/error row per arm; tautological gaps are errors, not silent omissions",
+            "publicationWindow": "symmetric +/-30 min around scheduled origin; post-tip issuance flagged lateIssuance=true",
+            "universeRule": "origin-known schedule revision x origin roster snapshot/team spells; independent of arm forecastability; postponed/cancelled excluded; rescheduled use origin-known tipoff"
+          },
+          "protocol": {
+            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "id": "prospective-workload-2027",
+            "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+            "part": "I.4",
+            "path": "/tmp/fix1-repro-forged_live_now-v2idj3gh/protocol/protocol.json",
+            "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+            "sha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+            "status": "frozen",
+            "version": 1
+          },
+          "slots": [
+            {
+              "actualCommitUtc": null,
+              "actualIssueUtc": "2026-12-30T20:01:00Z",
+              "auditedTimingOverride": null,
+              "clockMode": null,
+              "diagnostic": null,
+              "originSlot": "H24@2026-12-30T20:00:00Z",
+              "publication": {
+                "actualIssueDeltaMinutes": 1.0,
+                "beforeTipoff": true,
+                "lateIssuance": false,
+                "source": "prospective_live_capture",
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": "2026-12-30T20:01:00Z",
+                "withinWindow": true
+              },
+              "publishedAtUtc": "2027-01-01T14:56:44Z",
+              "records": {
+                "count": 2,
+                "recordsSha256": "e5e1b439a2664fd5911e1c65c976ac172961e4fa4a5dc48d2b9dae0eb2ad76c5"
+              },
+              "source": {
+                "baseline": "released_production_comparator+production_forecast",
+                "candidate": "recent_workload (Task 2 pinned artifacts)",
+                "databasePath": "/tmp/fix1-repro-forged_live_now-v2idj3gh/placeholder.sqlite3",
+                "databaseSha256": "5be5a20e4d1758b7071e070b69cdae5036e1784a9347b646d1f9288aa6682427",
+                "injuryReplayDigest": "2cd9cdc87a949a6926be0c06aabf7a0d8506e29192e720ff9a30d08250eefb1c",
+                "injurySelectedAvailability": "2026-12-30T18:00:00Z",
+                "kind": "prospective_live_capture",
+                "observedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+                "snapshotIssuedAt": "2026-12-30T18:00:00Z",
+                "snapshotRevision": "snap:unittest"
+              },
+              "timing": null
+            }
+          ]
+        },
+        "publication": {
+          "actualIssueDeltaMinutes": 1.0,
+          "beforeTipoff": true,
+          "lateIssuance": false,
+          "source": "prospective_live_capture",
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2026-12-30T20:01:00Z",
+          "withinWindow": true
+        },
+        "records": [
+          {
+            "actualIssueUtc": "2026-12-30T20:01:00Z",
+            "arm": "recent_workload",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:01:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          },
+          {
+            "actualIssueUtc": "2026-12-30T20:01:00Z",
+            "arm": "released_baseline",
+            "beforeVerifiedTipoff": true,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": null,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2026-12-30T20:01:00Z",
+            "timing": null,
+            "withinPublicationWindow": true
+          }
+        ],
+        "storeExists": true,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": false,
+        "now": "2026-12-30T20:01:00Z",
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "grader": {
+        "denied": {
+          "H24@2026-12-30T20:00:00Z": [
+            "2027|0022600480|900001:released_baseline:publication_before_protocol_freeze,publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window",
+            "2027|0022600480|900001:recent_workload:publication_before_protocol_freeze,publication_commit_at_or_after_origin_known_tipoff,publication_commit_at_or_after_final_tipoff,publication_commit_outside_origin_window"
+          ]
+        },
+        "explicitPairs": 1,
+        "globalReasons": [],
+        "ok": true,
+        "packageEligible": true,
+        "protocolCheckIssues": [],
+        "releaseEligiblePairs": 0,
+        "slots": {
+          "H24@2026-12-30T20:00:00Z": {
+            "eligible": true,
+            "reasons": []
+          }
+        },
+        "warnings": []
+      },
+      "outcome": "published",
+      "report": {
+        "action": "published",
+        "actualIssueUtc": "2026-12-30T20:01:00Z",
+        "appended": 2,
+        "captureManifest": {
+          "path": "/tmp/fix1-repro-forged_live_now-v2idj3gh/capture/capture-manifest.json",
+          "sha256": "f1ca62c2df656c9a5a2b5629035a0d9aec624adb5e97cdf19fdce363f1292bda"
+        },
+        "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+        "databasePath": "/tmp/fix1-repro-forged_live_now-v2idj3gh/placeholder.sqlite3",
+        "databaseSha256": "6b0af6a0c7007652b18aada99bfd3f738ce92d1d352da35af29ccd6c460eab52",
+        "elapsedMonotonicSeconds": 0.007,
+        "eligibleCaseCount": 1,
+        "lateIssuance": false,
+        "ok": true,
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "protocolSha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+        "publishedAtUtc": "2027-01-01T14:56:44Z",
+        "recordCount": 2,
+        "recordsSha256": "e5e1b439a2664fd5911e1c65c976ac172961e4fa4a5dc48d2b9dae0eb2ad76c5",
+        "replayed": 0,
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "staging": {
+          "path": "/tmp/fix1-repro-forged_live_now-v2idj3gh/capture/staging/H24_20261230T200000Z.json.gz",
+          "sha256": "325b145dcb04b19c9fcedd24d17421f953eff959428278c585ca6c56a807e26a"
+        },
+        "statusCounts": {
+          "recent_workload": {
+            "issued": 1
+          },
+          "released_baseline": {
+            "issued": 1
+          }
+        },
+        "storeDir": "/tmp/fix1-repro-forged_live_now-v2idj3gh/capture/store",
+        "storeManifestSha256": "129accfed5ba0c374b8544d40b4d3ec118d209ce9759aba5b1c04e5795b8d209",
+        "universe": {
+          "path": "/tmp/fix1-repro-forged_live_now-v2idj3gh/capture/universe.jsonl",
+          "rowCount": 1,
+          "sha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3",
+          "slotRowCount": 1,
+          "slotRowsSha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3"
+        },
+        "wallStartedUtc": "2027-01-01T14:56:44Z",
+        "withinPublicationWindow": true
+      },
+      "scenario": "forged_live_now",
+      "wallClockUtc": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      }
+    },
+    "live_real_clock_audited_override": {
+      "capture": {
+        "captureManifest": {
+          "capturePolicy": {
+            "actualIssueUtc": "real wall-clock UTC at publication",
+            "missingRows": "every eligible case gets an explicit result or abstention/error row per arm; tautological gaps are errors, not silent omissions",
+            "publicationWindow": "symmetric +/-30 min around scheduled origin; post-tip issuance flagged lateIssuance=true",
+            "universeRule": "origin-known schedule revision x origin roster snapshot/team spells; independent of arm forecastability; postponed/cancelled excluded; rescheduled use origin-known tipoff"
+          },
+          "protocol": {
+            "frozenAtUtc": "2026-12-30T20:15:00Z",
+            "id": "prospective-workload-2027",
+            "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary)",
+            "part": "I.4",
+            "path": "/tmp/fix1-repro-live_real_clock_audited_override-eg7wlu8h/protocol/protocol.json",
+            "rulesSha256": "11f4fd7f5f4f8c8374b45d609a762bd4bec89c078add5da8a4db2ad7772265c5",
+            "sha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+            "status": "frozen",
+            "version": 1
+          },
+          "slots": [
+            {
+              "actualCommitUtc": null,
+              "actualIssueUtc": "2027-01-01T14:56:44Z",
+              "auditedTimingOverride": null,
+              "clockMode": null,
+              "diagnostic": null,
+              "originSlot": "H24@2026-12-30T20:00:00Z",
+              "publication": {
+                "actualIssueDeltaMinutes": 2576.733,
+                "beforeTipoff": false,
+                "lateIssuance": true,
+                "source": "prospective_live_capture",
+                "toleranceMinutes": 30.0,
+                "wallClockUtc": "2027-01-01T14:56:44Z",
+                "withinWindow": false
+              },
+              "publishedAtUtc": "2027-01-01T14:56:44Z",
+              "records": {
+                "count": 2,
+                "recordsSha256": "7c6c29236074dbd6b82183da0a3166f223e813aeb7f4f3477955b6d95dcc112d"
+              },
+              "source": {
+                "baseline": "released_production_comparator+production_forecast",
+                "candidate": "recent_workload (Task 2 pinned artifacts)",
+                "databasePath": "/tmp/fix1-repro-live_real_clock_audited_override-eg7wlu8h/placeholder.sqlite3",
+                "databaseSha256": "5be5a20e4d1758b7071e070b69cdae5036e1784a9347b646d1f9288aa6682427",
+                "injuryReplayDigest": "2cd9cdc87a949a6926be0c06aabf7a0d8506e29192e720ff9a30d08250eefb1c",
+                "injurySelectedAvailability": "2026-12-30T18:00:00Z",
+                "kind": "prospective_live_capture",
+                "observedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+                "snapshotIssuedAt": "2026-12-30T18:00:00Z",
+                "snapshotRevision": "snap:unittest"
+              },
+              "timing": null
+            }
+          ]
+        },
+        "publication": {
+          "actualIssueDeltaMinutes": 2576.733,
+          "beforeTipoff": false,
+          "lateIssuance": true,
+          "source": "prospective_live_capture",
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2027-01-01T14:56:44Z",
+          "withinWindow": false
+        },
+        "records": [
+          {
+            "actualIssueUtc": "2027-01-01T14:56:44Z",
+            "arm": "recent_workload",
+            "beforeVerifiedTipoff": false,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": true,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2027-01-01T14:56:44Z",
+            "timing": null,
+            "withinPublicationWindow": false
+          },
+          {
+            "actualIssueUtc": "2027-01-01T14:56:44Z",
+            "arm": "released_baseline",
+            "beforeVerifiedTipoff": false,
+            "caseKey": "2027|0022600480|900001|37f110a6426b573b|H24@2026-12-30T20:00:00Z",
+            "diagnostic": false,
+            "lateIssuance": true,
+            "provenanceKind": "serving",
+            "publicationActualCommitUtc": null,
+            "publicationClockMode": null,
+            "publicationWallClockUtc": "2027-01-01T14:56:44Z",
+            "timing": null,
+            "withinPublicationWindow": false
+          }
+        ],
+        "storeExists": true,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": true,
+        "fixtureClock": false,
+        "now": null,
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "grader": {
+        "denied": {},
+        "explicitPairs": 0,
+        "globalReasons": [],
+        "ok": true,
+        "packageEligible": true,
+        "protocolCheckIssues": [],
+        "releaseEligiblePairs": 0,
+        "slots": {
+          "H24@2026-12-30T20:00:00Z": {
+            "eligible": true,
+            "reasons": []
+          }
+        },
+        "warnings": []
+      },
+      "outcome": "published",
+      "report": {
+        "action": "published",
+        "actualIssueUtc": "2027-01-01T14:56:44Z",
+        "appended": 2,
+        "captureManifest": {
+          "path": "/tmp/fix1-repro-live_real_clock_audited_override-eg7wlu8h/capture/capture-manifest.json",
+          "sha256": "78fb6e29c0d33d47fde1e76db0c5dbbca210b6725328a2b67cba0c040620a1b1"
+        },
+        "consumedSourceCutoffUtc": "2026-12-30T19:58:00Z",
+        "databasePath": "/tmp/fix1-repro-live_real_clock_audited_override-eg7wlu8h/placeholder.sqlite3",
+        "databaseSha256": "6b0af6a0c7007652b18aada99bfd3f738ce92d1d352da35af29ccd6c460eab52",
+        "elapsedMonotonicSeconds": 0.005,
+        "eligibleCaseCount": 1,
+        "lateIssuance": true,
+        "ok": true,
+        "originSlot": "H24@2026-12-30T20:00:00Z",
+        "protocolSha256": "a426416f599a8dacbe983331d6c5fad00aa3e4ddff3f46edf4bf95cc78b803d0",
+        "publishedAtUtc": "2027-01-01T14:56:44Z",
+        "recordCount": 2,
+        "recordsSha256": "7c6c29236074dbd6b82183da0a3166f223e813aeb7f4f3477955b6d95dcc112d",
+        "replayed": 0,
+        "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+        "slotName": "H24",
+        "staging": {
+          "path": "/tmp/fix1-repro-live_real_clock_audited_override-eg7wlu8h/capture/staging/H24_20261230T200000Z.json.gz",
+          "sha256": "f327d5b7fd32dacc33b52fdcc28288c88a26a6fb0d3ef26f022fdc5b7b47c204"
+        },
+        "statusCounts": {
+          "recent_workload": {
+            "issued": 1
+          },
+          "released_baseline": {
+            "issued": 1
+          }
+        },
+        "storeDir": "/tmp/fix1-repro-live_real_clock_audited_override-eg7wlu8h/capture/store",
+        "storeManifestSha256": "4ab1df5d0297bf241fd37fb1d0b8edbbefb8fcb12411de9c2d524cc5ce7f84a5",
+        "universe": {
+          "path": "/tmp/fix1-repro-live_real_clock_audited_override-eg7wlu8h/capture/universe.jsonl",
+          "rowCount": 1,
+          "sha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3",
+          "slotRowCount": 1,
+          "slotRowsSha256": "e6a9601c6a2ec96e0676e06fbccfb7f8fcb8cd3766b6937b9dcab8f40cc5f9a3"
+        },
+        "wallStartedUtc": "2027-01-01T14:56:44Z",
+        "withinPublicationWindow": false
+      },
+      "scenario": "live_real_clock_audited_override",
+      "wallClockUtc": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      }
+    },
+    "live_real_clock_no_override": {
+      "capture": {
+        "captureManifest": null,
+        "publication": null,
+        "records": [],
+        "storeExists": false,
+        "timing": null
+      },
+      "command": {
+        "allowOutsideWindow": false,
+        "fixtureClock": false,
+        "now": null,
+        "origin": "2026-12-30T20:00:00Z",
+        "protocolFrozenAtUtc": "2026-12-30T20:15:00Z"
+      },
+      "error": {
+        "message": "publication time 2027-01-01T14:56:44Z is 2576.7 min late of the scheduled origin 2026-12-30T20:00:00Z (tolerance +/-30 min); refusing to publish outside the H24 publication window (pass --allow-outside-window only for audited late/post-tip exercise)",
+        "type": "PretipCaptureError"
+      },
+      "grader": {
+        "skipped": "no store published"
+      },
+      "outcome": "error",
+      "scenario": "live_real_clock_no_override",
+      "wallClockUtc": {
+        "after": "2027-01-01T14:56:44Z",
+        "before": "2027-01-01T14:56:44Z",
+        "realWriteIs2027": true
+      }
+    }
+  },
+  "syntheticSource": "tests.test_pretip_capture._synthetic_slot",
+  "tipoff": "2026-12-31T20:00:00Z"
+}

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
+import math
 import tempfile
 import unittest
 from datetime import date, timedelta
@@ -86,6 +88,16 @@ def _played_rows(start=date(2025, 12, 1), count=12, minutes=28.0):
     return rows
 
 
+def _draw_digest(result):
+    payload = {
+        "scores": [round(float(v), 6) for v in result["_draws"]],
+        "minutes": [round(float(v), 6) for v in result["_minutesDraws"]],
+    }
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+
+
 class OnlineRoleEvalTests(unittest.TestCase):
     def test_fast_scorer_matches_model_score(self):
         lines = [
@@ -162,6 +174,276 @@ class OnlineRoleEvalTests(unittest.TestCase):
             weights=oe.PRIMARY_WEIGHTS, seed=19)
         self.assertEqual(result["forecastBasis"], "assumes_playing")
         self.assertEqual(len(result["_draws"]), oe.DRAW_COUNT)
+
+    # -- Fix 5: empty-history prior exposure enters exactly once -----------
+
+    def test_zero_history_prior_contributes_exposure_once(self):
+        rows = _played_rows()
+        pool = _prior_pool(rows)
+        prior_rates = pool["priors"]["league"]["rates"]
+        prior_conv = pool["priors"]["league"]["conversion"]
+        e0 = float(PARAMS["ratePriorMinutes"])
+        a0 = float(PARAMS["conversionPriorAttempts"])
+        profile = oe.build_pooled_profile(
+            [], "2026-01-16", "T1", pool, PARAMS,
+            as_of_date="2026-01-16", arm_label="online_update")
+        self.assertIsNotNone(profile)
+        metadata = profile["onlineRoleMetadata"]
+        self.assertEqual(metadata["rowsUsed"], 0)
+        self.assertEqual(metadata["exposureWeight"], 0.0)
+        self.assertEqual(metadata["rateExposureMinutes"], 0.0)
+        self.assertEqual(metadata["version"], oe.EVAL_VERSION)
+        self.assertEqual(metadata["version"], "online-role-eval-2")
+        self.assertEqual(metadata["priorUpdateRule"], oe.PRIOR_UPDATE_RULE)
+        self.assertEqual(oe.PRIOR_UPDATE_RULE, "v2_single_empty")
+        # Zero personal rows: minutes mean is the prior mean and sigma uses
+        # only the prior-games shrinkage denominator (unchanged by Fix 5).
+        self.assertAlmostEqual(metadata["mHat"], 24.0, places=8)
+        expected_sigma = math.sqrt(3.0 ** 2 + 15.0 ** 2 / 4.0)
+        self.assertAlmostEqual(metadata["sigma"], expected_sigma, places=4)
+        # Rates equal the prior per-minute rates exactly (prior enters once:
+        # (0 + e0*prior) / (0 + e0) = prior), not 2x.
+        expected_rates = np.asarray(
+            [prior_rates["fga2"], prior_rates["fga3"], prior_rates["fta"]])
+        np.testing.assert_allclose(np.asarray(profile["rates"])[0],
+                                   expected_rates, atol=1e-12)
+        np.testing.assert_allclose(
+            np.asarray(profile["rates"]),
+            np.tile(expected_rates, (5, 1)), atol=1e-12)
+        # Conversion likewise enters its prior exposure once.
+        expected_conv = np.asarray(
+            [prior_conv["fg2"], prior_conv["fg3"], prior_conv["ft"]])
+        np.testing.assert_allclose(np.asarray(profile["conversion"])[0],
+                                   expected_conv, atol=1e-12)
+        # Count parameters: shape = e0 * prior_rate (once), beta = e0, so the
+        # expected count mean shape/beta is exactly the prior rate.
+        for stat in ("oreb", "dreb", "ast", "stl", "blk", "tov"):
+            shape, beta = profile["countParameters"][stat]
+            self.assertAlmostEqual(shape, e0 * prior_rates[stat], places=10,
+                                   msg=stat)
+            self.assertAlmostEqual(beta, e0, places=10, msg=stat)
+            self.assertAlmostEqual(shape / beta, prior_rates[stat], places=12,
+                                   msg=stat)
+        self.assertAlmostEqual(a0, 50.0)
+
+    def test_legacy_rule_reproduces_archived_double_count(self):
+        rows = _played_rows()
+        pool = _prior_pool(rows)
+        prior_rates = pool["priors"]["league"]["rates"]
+        prior_conv = pool["priors"]["league"]["conversion"]
+        e0 = float(PARAMS["ratePriorMinutes"])
+        legacy = oe.build_pooled_profile(
+            [], "2026-01-16", "T1", pool, PARAMS,
+            as_of_date="2026-01-16", arm_label="online_update",
+            prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE)
+        metadata = legacy["onlineRoleMetadata"]
+        self.assertEqual(metadata["version"], oe.LEGACY_EVAL_VERSION)
+        self.assertEqual(metadata["version"], "online-role-eval-1")
+        self.assertEqual(metadata["priorUpdateRule"],
+                         oe.LEGACY_PRIOR_UPDATE_RULE)
+        self.assertEqual(oe.LEGACY_PRIOR_UPDATE_RULE, "v1_double_empty")
+        # The archived empty-history rule adds the prior pseudo-counts twice:
+        # rates = (e0*prior + e0*prior) / e0 = 2*prior, count shapes 2*e0*prior.
+        np.testing.assert_allclose(
+            np.asarray(legacy["rates"])[0],
+            2.0 * np.asarray([prior_rates["fga2"], prior_rates["fga3"],
+                              prior_rates["fta"]]), atol=1e-12)
+        for stat in ("oreb", "dreb", "ast", "stl", "blk", "tov"):
+            shape, beta = legacy["countParameters"][stat]
+            self.assertAlmostEqual(shape, 2.0 * e0 * prior_rates[stat],
+                                   places=10, msg=stat)
+            self.assertAlmostEqual(beta, e0, places=10, msg=stat)
+            self.assertAlmostEqual(shape / beta, 2.0 * prior_rates[stat],
+                                   places=12, msg=stat)
+        # Conversion was never double-counted in v1 and is unchanged.
+        np.testing.assert_allclose(
+            np.asarray(legacy["conversion"])[0],
+            np.asarray([prior_conv["fg2"], prior_conv["fg3"], prior_conv["ft"]]),
+            atol=1e-12)
+        self.assertAlmostEqual(metadata["mHat"], 24.0, places=8)
+        # Legacy empty-history draws reproduce the pre-Fix-5 baseline digest
+        # byte-for-byte; corrected v2 draws differ (lower prior rate level).
+        game = {"gameId": "target", "targetDate": "2026-01-16"}
+        legacy_draws = oe.simulate_profile(
+            legacy, player_id="p1", team="T1", game=game,
+            weights=oe.PRIMARY_WEIGHTS, seed=20261230)
+        corrected = oe.build_pooled_profile(
+            [], "2026-01-16", "T1", pool, PARAMS,
+            as_of_date="2026-01-16", arm_label="online_update")
+        corrected_draws = oe.simulate_profile(
+            corrected, player_id="p1", team="T1", game=game,
+            weights=oe.PRIMARY_WEIGHTS, seed=20261230)
+        self.assertEqual(_draw_digest(legacy_draws),
+                         "a5398673891cf2fcb263b58c95bf7b12ce680f97882d5906f8640622792e9d2d")
+        self.assertEqual(_draw_digest(corrected_draws),
+                         "7c6a274f4f78da58dbfef3890d61b9f9b2c94a8fbf001c312f2b38c82e32f7ae")
+        # Minutes dispersion is untouched by the prior-rule change.
+        np.testing.assert_array_equal(legacy_draws["_minutesDraws"],
+                                      corrected_draws["_minutesDraws"])
+
+    def test_populated_history_parity_with_pre_fix_baseline(self):
+        rows = _played_rows()
+        pool = _prior_pool(rows)
+        game = {"gameId": "target", "targetDate": "2026-01-16"}
+        # Golden numbers captured from the pre-Fix-5 implementation
+        # (commit c6a4104) for common populated-history profiles.  The
+        # shrinkage formula for populated rows must be mathematically
+        # unchanged: prior contributes its e0 exposure once in numerator and
+        # denominator.
+        golden = {
+            "populated_full": {
+                "rows": rows, "kwargs": {},
+                "meta": {"mHat": 25.1724, "sigma": 6.9927,
+                         "exposureWeight": 1.6393,
+                         "rateExposureMinutes": 123.8116},
+                "rates": [0.223754356864, 0.102033512744, 0.102033512744],
+                "conversion": [0.5, 0.419968877422, 0.766006224516],
+                "counts": {
+                    "ast": [26.076955227354, 243.811612069957],
+                    "blk": [2.4, 243.811612069957],
+                    "dreb": [35.296194034193, 243.811612069957],
+                    "oreb": [10.419238806839, 243.811612069957],
+                    "stl": [8.019238806839, 243.811612069957],
+                    "tov": [13.638477613677, 243.811612069957]},
+                "drawDigest":
+                    "cc76dff7d46cbe59ecbcc1ed4337739f461e3c15c3bfec1fdc851fada2e766ae",
+            },
+            "thin_two_rows": {
+                "rows": rows[:2], "kwargs": {},
+                "meta": {"mHat": 24.1754, "sigma": 7.9019,
+                         "exposureWeight": 0.2103,
+                         "rateExposureMinutes": 17.8369},
+                "rates": [0.176931950295, 0.071054094864, 0.071054094864],
+                "conversion": [0.5, 0.368884978965, 0.776223004207],
+                "counts": {
+                    "ast": [10.993877795025, 137.836922892734],
+                    "blk": [2.4, 137.836922892734],
+                    "dreb": [16.442347243781, 137.836922892734],
+                    "oreb": [6.648469448756, 137.836922892734],
+                    "stl": [4.248469448756, 137.836922892734],
+                    "tov": [6.096938897513, 137.836922892734]},
+                "drawDigest":
+                    "33d3551cfbfc9b9ca0f4d91bad73197807ecd91c6b2addca5808a827ade15b70",
+            },
+            "return_ten_rows": {
+                "rows": rows[:10], "kwargs": {"return_case": True},
+                "meta": {"mHat": 26.1769, "sigma": 6.334,
+                         "exposureWeight": 5.0471,
+                         "rateExposureMinutes": 198.1624},
+                "rates": [0.238929446033, 0.111921406436, 0.111921406436],
+                "conversion": [0.5, 0.415485185714, 0.766902962857],
+                "counts": {
+                    "ast": [36.809187628462, 318.162438825168],
+                    "blk": [2.4, 318.162438825168],
+                    "dreb": [48.711484535578, 318.162438825168],
+                    "oreb": [13.102296907116, 318.162438825168],
+                    "stl": [10.702296907116, 318.162438825168],
+                    "tov": [19.004593814231, 318.162438825168]},
+                "drawDigest":
+                    "2551ff99e9e9956b9c3b7d416ab326f9db766cdb8183d502478d41191ddfe70b",
+            },
+        }
+        for name, spec in golden.items():
+            corrected = oe.build_pooled_profile(
+                spec["rows"], "2026-01-16", "T1", pool, PARAMS,
+                as_of_date="2026-01-16", arm_label="online_update",
+                **spec["kwargs"])
+            legacy = oe.build_pooled_profile(
+                spec["rows"], "2026-01-16", "T1", pool, PARAMS,
+                as_of_date="2026-01-16", arm_label="online_update",
+                prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE,
+                **spec["kwargs"])
+            for label, profile in (("v2", corrected), ("legacy", legacy)):
+                metadata = profile["onlineRoleMetadata"]
+                for key, expected in spec["meta"].items():
+                    self.assertAlmostEqual(metadata[key], expected, places=4,
+                                           msg=f"{name}:{label}:{key}")
+                np.testing.assert_allclose(
+                    np.asarray(profile["rates"])[0],
+                    np.asarray(spec["rates"]), atol=1e-12,
+                    err_msg=f"{name}:{label}:rates")
+                np.testing.assert_allclose(
+                    np.asarray(profile["conversion"])[0],
+                    np.asarray(spec["conversion"]), atol=1e-12,
+                    err_msg=f"{name}:{label}:conversion")
+                for stat, expected in spec["counts"].items():
+                    shape, beta = profile["countParameters"][stat]
+                    self.assertAlmostEqual(shape, expected[0], places=9,
+                                           msg=f"{name}:{label}:{stat}:shape")
+                    self.assertAlmostEqual(beta, expected[1], places=9,
+                                           msg=f"{name}:{label}:{stat}:beta")
+                result = oe.simulate_profile(
+                    profile, player_id="p1", team="T1", game=game,
+                    weights=oe.PRIMARY_WEIGHTS, seed=20261230)
+                self.assertEqual(_draw_digest(result), spec["drawDigest"],
+                                 f"{name}:{label}:draws")
+            # Both rules are identical for populated history on every numeric
+            # profile field (only the metadata version/rule labels differ).
+            for key in ("rates", "conversion", "countParameters"):
+                left = np.asarray(corrected[key]) if key != "countParameters" \
+                    else sorted((k, float(v[0]), float(v[1]))
+                                for k, v in corrected[key].items())
+                right = np.asarray(legacy[key]) if key != "countParameters" \
+                    else sorted((k, float(v[0]), float(v[1]))
+                                for k, v in legacy[key].items())
+                if key == "countParameters":
+                    self.assertEqual(left, right, f"{name}:{key}")
+                else:
+                    np.testing.assert_array_equal(left, right,
+                                                  err_msg=f"{name}:{key}")
+            self.assertEqual(corrected["onlineRoleMetadata"]["version"],
+                             oe.EVAL_VERSION)
+            self.assertEqual(legacy["onlineRoleMetadata"]["version"],
+                             oe.LEGACY_EVAL_VERSION)
+
+    def test_prior_update_rule_validation_and_recent_version_label(self):
+        rows = _played_rows()
+        pool = _prior_pool(rows)
+        with self.assertRaises(ValueError):
+            oe.build_pooled_profile(
+                [], "2026-01-16", "T1", pool, PARAMS,
+                prior_update_rule="unknown-rule")
+        self.assertEqual(oe.resolve_prior_update_rule(), oe.PRIOR_UPDATE_RULE)
+        self.assertEqual(oe.resolve_prior_update_rule(None),
+                         oe.PRIOR_UPDATE_RULE)
+        self.assertEqual(
+            oe.resolve_prior_update_rule(oe.LEGACY_PRIOR_UPDATE_RULE),
+            oe.LEGACY_PRIOR_UPDATE_RULE)
+        with self.assertRaises(ValueError):
+            oe.resolve_prior_update_rule("v9")
+        # recent_workload has no empty-history double count: its numbers are
+        # identical under both rule labels; only the metadata version differs.
+        recent_params = {
+            "minutesHalfLifeDays": 14, "minutesPriorGames": 4,
+            "rateHalfLifeDays": 14, "ratePriorMinutes": 60,
+            "conversionHalfLifeDays": 300, "conversionPriorAttempts": 25,
+            "sigmaS0": 3, "sigmaS1": 15,
+            "longRunHalfLifeDays": 365.0,
+            "longRunMinutesPriorGames": 4.0,
+            "longRunRatePriorMinutes": 120.0,
+            "longRunConversionPriorAttempts": 50.0,
+        }
+        current = oe.build_recent_profile([], "2026-01-16", "T1", pool,
+                                          recent_params)
+        legacy = oe.build_recent_profile(
+            [], "2026-01-16", "T1", pool, recent_params,
+            prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE)
+        self.assertEqual(current["onlineRoleMetadata"]["version"],
+                         oe.EVAL_VERSION)
+        self.assertEqual(legacy["onlineRoleMetadata"]["version"],
+                         oe.LEGACY_EVAL_VERSION)
+        prior_rates = pool["priors"]["league"]["rates"]
+        np.testing.assert_allclose(
+            np.asarray(current["rates"])[0],
+            np.asarray([prior_rates["fga2"], prior_rates["fga3"],
+                        prior_rates["fta"]]), atol=1e-12)
+        np.testing.assert_allclose(current["rates"], legacy["rates"],
+                                   atol=0)
+        np.testing.assert_allclose(current["conversion"],
+                                   legacy["conversion"], atol=0)
+        for stat in current["countParameters"]:
+            self.assertEqual(current["countParameters"][stat],
+                             legacy["countParameters"][stat])
 
     def test_dispersion_transform_is_paired_at_one_and_widens(self):
         rows = _played_rows()

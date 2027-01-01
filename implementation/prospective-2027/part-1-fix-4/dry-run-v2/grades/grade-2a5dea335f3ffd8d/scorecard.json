@@ -1,0 +1,2747 @@
+{
+  "baselineComponentFallbacks": {
+    "arm": "released_baseline",
+    "componentsDeclared": {
+      "closing": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "closing-game tendency component of the released quarter-role-closing baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.closing",
+          "provenance.configuration.applied.closingStatus",
+          "closingStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_closing_windows",
+          "unavailable_no_valid_closing_evidence"
+        ]
+      },
+      "injury": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "origin-known injury/availability adjustment component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.injury"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable"
+        ]
+      },
+      "matchup": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "matchup/opponent adjustment component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.matchup",
+          "provenance.configuration.applied.matchupStatus",
+          "matchupStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_matchup_history",
+          "unavailable_no_valid_matchup"
+        ]
+      },
+      "role": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "role/quarter distribution component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.role",
+          "provenance.configuration.applied.roleStatus",
+          "roleStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_valid_minutes"
+        ]
+      }
+    },
+    "declared": true,
+    "historicalEvidence": {
+      "knownFirstPairEvidence": {
+        "abstainedPlayerIds": [
+          "1627732"
+        ],
+        "abstainedReason": "abstained_no_personal_history",
+        "baselineAbstainedCount": 1,
+        "baselineFallbackCount": 47,
+        "candidateIssuedCount": 48,
+        "caseCount": 48,
+        "componentApplied": {
+          "closing": 42,
+          "matchup": 48,
+          "role": 47
+        },
+        "componentUnavailable": {
+          "closing": 6,
+          "matchup": 0,
+          "role": 1
+        },
+        "componentUnavailablePlayers": {
+          "closing": [
+            "1627732",
+            "1629610",
+            "1641815",
+            "1642284",
+            "1642951",
+            "203967"
+          ],
+          "matchup": [],
+          "role": [
+            "1627732"
+          ]
+        },
+        "evidence": "implementation/prospective-2027/part-1-task-4/first-pair-summary.json; implementation/prospective-2027/coordinator/review-i3-i4.md D3",
+        "fallbackReasons": {
+          "DISCIPLINE_PARTIALLY_VERIFIED": 47
+        },
+        "gameId": "0022600482",
+        "gradeKey": "grade-d0dd6f6d3bf03bd3",
+        "label": "historical_v1_first_pair_evidence_not_v2_live_counts",
+        "note": "Historical v1 first-pair record; not v2 live counts and not a v2 study denominator.",
+        "originSlot": "H24@2026-12-30T23:00:00Z"
+      },
+      "label": "declared_historical_evidence_not_live_v2_counts",
+      "scratchEvidence": {
+        "abstainedPlayerIds": [
+          "1643519"
+        ],
+        "baselineAbstainedCount": 1,
+        "baselineFallbackCount": 43,
+        "caseCount": 44,
+        "componentApplied": {
+          "closing": 35,
+          "matchup": null,
+          "role": null
+        },
+        "componentUnavailable": {
+          "closing": 9,
+          "matchup": null,
+          "role": null
+        },
+        "evidence": "implementation/prospective-2027/coordinator/review-i3-i4.md section 7.3 (scratch /tmp capture; outside the live root, not release-eligible evidence)",
+        "fallbackReasons": {
+          "DISCIPLINE_PARTIALLY_VERIFIED": 42,
+          "GAME_TOTALS_FALLBACK": 1
+        },
+        "gameId": "0022600486",
+        "gameTotalsFallbackPlayerIds": [
+          "1641736"
+        ],
+        "label": "historical_scratch_capture_evidence_not_protocol_eligible",
+        "note": "Recorded to show component fallback rates vary by origin (closing applied 35/44, unavailable 9/44; one GAME_TOTALS_FALLBACK vs zero in the first pair); not v2 evidence.",
+        "originSlot": "H24@2026-12-31T22:00:00Z"
+      }
+    },
+    "liveCounts": {
+      "expectedReporting": "scorecard.baselineComponentFallbacks",
+      "note": "v2 live capture/preflight/grade are data-blocked in this checkout: no data/ directory, no DB snapshot and no v2 capture store exist. No live v2 fallback counts are claimed here; the grader reports the actual counts for each graded v2 store in scorecard.baselineComponentFallbacks from provenance.fitComponents and fallback fields.",
+      "status": "pending_data_restore"
+    },
+    "note": "component counts are extracted per graded store from baseline records; a store without component evidence reports evidenceRecords=0 rather than borrowing the historical first-pair or scratch counts. v2 live counts are pending a fresh-snapshot capture/grade (data-blocked in this checkout).",
+    "policy": {
+      "abstentionSeparate": true,
+      "disclosure": "Baseline component application is disclosed per component (closing, role, matchup, injury) from record provenance.fitComponents and fallback.reason. Component unavailability is not a release exclusion; it is disclosed with counts and reasons.",
+      "fallbackAllowed": true,
+      "fallbackIsDeclaredForecast": true,
+      "fallbackReleaseEligible": true,
+      "fallbackRowCovered": true,
+      "rule": "A baseline fallback row is a declared forecast (status=fallback with fallback.reason/source recorded); it remains covered and release-eligible when provenance is serving/non-diagnostic, calibration is production-equivalent (or a declared uncalibrated candidate artifact for the candidate arm) and timing/fit rules pass. It is reported in coverage.fallback/fallbackReasons and in scorecard.baselineComponentFallbacks; it is never silently treated as issued or dropped. An abstention/error row is not a forecast and is not covered; it is reported separately (abstained/error) and never zero-filled."
+    },
+    "reporting": {
+      "abstainedCount": 1,
+      "abstentionReasons": {
+        "abstained_no_personal_history": 1
+      },
+      "basis": "selected baseline records on the full eligible cohort in this graded store; extracted from provenance.fitComponents and record fallback fields",
+      "buckets": {
+        "abstained": 1,
+        "fallback": 4,
+        "issued": 7
+      },
+      "componentEvidenceAvailable": true,
+      "components": {
+        "closing": {
+          "applied": 9,
+          "evidenceAvailable": true,
+          "evidenceRecords": 12,
+          "notApplicable": 0,
+          "statuses": {
+            "applied": 9,
+            "unavailable_no_closing_windows": 3
+          },
+          "unavailable": 3,
+          "unavailableReasons": {
+            "unavailable_no_closing_windows": 3
+          }
+        },
+        "injury": {
+          "applied": 0,
+          "evidenceAvailable": true,
+          "evidenceRecords": 12,
+          "notApplicable": 12,
+          "statuses": {
+            "not_applicable": 12
+          },
+          "unavailable": 0,
+          "unavailableReasons": {}
+        },
+        "matchup": {
+          "applied": 12,
+          "evidenceAvailable": true,
+          "evidenceRecords": 12,
+          "notApplicable": 0,
+          "statuses": {
+            "applied": 12
+          },
+          "unavailable": 0,
+          "unavailableReasons": {}
+        },
+        "role": {
+          "applied": 10,
+          "evidenceAvailable": true,
+          "evidenceRecords": 12,
+          "notApplicable": 0,
+          "statuses": {
+            "applied": 10,
+            "unavailable_no_valid_minutes": 2
+          },
+          "unavailable": 2,
+          "unavailableReasons": {
+            "unavailable_no_valid_minutes": 2
+          }
+        }
+      },
+      "eligibleCases": 12,
+      "fallbackCount": 4,
+      "fallbackCountMatchesCoverage": true,
+      "fallbackReasons": {
+        "DISCIPLINE_PARTIALLY_VERIFIED": 3,
+        "GAME_TOTALS_FALLBACK": 1
+      },
+      "recordsWithComponentEvidence": 12
+    }
+  },
+  "cohort": {
+    "excluded": {
+      "byReason": {},
+      "cases": [],
+      "count": 0
+    },
+    "fullEligible": {
+      "distinctOutcomes": 12,
+      "eligibleCases": 12,
+      "games": {
+        "0022600492": {
+          "eligibleCases": 8,
+          "excludedCases": 0,
+          "gameId": "0022600492",
+          "originKnownTipoffUtc": "2027-01-02T18:00:00Z",
+          "originSlot": "H24@2027-01-01T18:00:00Z",
+          "outcomeStates": {
+            "pending": 1,
+            "verified_dnp": 1,
+            "verified_played": 6
+          },
+          "targetDate": "2027-01-02"
+        },
+        "0022600493": {
+          "eligibleCases": 4,
+          "excludedCases": 0,
+          "gameId": "0022600493",
+          "originKnownTipoffUtc": "2027-01-03T00:00:00Z",
+          "originSlot": "H24@2027-01-02T00:00:00Z",
+          "outcomeStates": {
+            "pending": 1,
+            "verified_played": 3
+          },
+          "targetDate": "2027-01-03"
+        }
+      },
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 2,
+        "unverified": 0,
+        "verified_dnp": 1,
+        "verified_played": 9
+      },
+      "weekKeys": [
+        "2026-W53"
+      ]
+    },
+    "originCounts": {
+      "byArm": {
+        "recent_workload": {
+          "records": 12
+        },
+        "released_baseline": {
+          "records": 12
+        }
+      },
+      "extraArms": [],
+      "ineligibleRecordsByReason": {
+        "recent_workload": {},
+        "released_baseline": {}
+      },
+      "originsSeen": {
+        "H24@2027-01-01T18:00:00Z": 16,
+        "H24@2027-01-02T00:00:00Z": 8
+      },
+      "records": 24,
+      "selectedOriginCases": 12,
+      "selectedOrigins": {
+        "H24@2027-01-01T18:00:00Z": 8,
+        "H24@2027-01-02T00:00:00Z": 4
+      },
+      "supersededCaseCount": 0,
+      "supersededOrigins": {}
+    },
+    "outsideCohort": {
+      "byReason": {},
+      "cases": [],
+      "count": 0
+    },
+    "primaryEligible": {
+      "distinctOutcomes": 12,
+      "eligibleCases": 12,
+      "games": {
+        "0022600492": {
+          "eligibleCases": 8,
+          "excludedCases": 0,
+          "gameId": "0022600492",
+          "originKnownTipoffUtc": "2027-01-02T18:00:00Z",
+          "originSlot": "H24@2027-01-01T18:00:00Z",
+          "outcomeStates": {
+            "pending": 1,
+            "verified_dnp": 1,
+            "verified_played": 6
+          },
+          "targetDate": "2027-01-02"
+        },
+        "0022600493": {
+          "eligibleCases": 4,
+          "excludedCases": 0,
+          "gameId": "0022600493",
+          "originKnownTipoffUtc": "2027-01-03T00:00:00Z",
+          "originSlot": "H24@2027-01-02T00:00:00Z",
+          "outcomeStates": {
+            "pending": 1,
+            "verified_played": 3
+          },
+          "targetDate": "2027-01-03"
+        }
+      },
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 2,
+        "unverified": 0,
+        "verified_dnp": 1,
+        "verified_played": 9
+      },
+      "verifiedPlayedOutcomes": 9,
+      "weekKeys": [
+        "2026-W53"
+      ]
+    },
+    "secondaryWindows": {
+      "bySlot": {},
+      "caseCount": 0,
+      "note": "secondary lead windows are reported here only; they never enter H24 coverage, matched performance or gates"
+    }
+  },
+  "contentSha256": "558ba983130308efde945cd4a7e22c7f9a3915e021fe05a6fec9e804407f9f5b",
+  "coverage": {
+    "accountancy": {
+      "basis": "capture_conditional",
+      "capturedSlots": [
+        {
+          "captureManifestEntry": true,
+          "captureManifestRecordCount": 16,
+          "eligibleCases": 8,
+          "gameIds": [
+            "0022600492"
+          ],
+          "inStudyWindow": true,
+          "originSlot": "H24@2027-01-01T18:00:00Z",
+          "records": 16,
+          "scheduledOriginUtc": "2027-01-01T18:00:00Z",
+          "scheduledTipoffUtc": "2027-01-02T18:00:00Z",
+          "targetDate": "2027-01-02",
+          "universeRows": 8
+        },
+        {
+          "captureManifestEntry": true,
+          "captureManifestRecordCount": 8,
+          "eligibleCases": 4,
+          "gameIds": [
+            "0022600493"
+          ],
+          "inStudyWindow": true,
+          "originSlot": "H24@2027-01-02T00:00:00Z",
+          "records": 8,
+          "scheduledOriginUtc": "2027-01-02T00:00:00Z",
+          "scheduledTipoffUtc": "2027-01-03T00:00:00Z",
+          "targetDate": "2027-01-03",
+          "universeRows": 4
+        }
+      ],
+      "capturedSlotsWithoutUniverseEvidence": [],
+      "declared": true,
+      "evidenceSources": {
+        "captureManifestExpectedSlots": "optional capture-manifest expectedSlots/scheduleSlots entries listing eligible slots expected in the study window; any entry without capture/universe evidence is reported as missed",
+        "capturedSlots": "originSlot values with universe rows or forecast records/cases; reported with per-slot eligible case counts and manifest status",
+        "declaredMissedSlots": "protocol-declared missed slots inside the v2 study window (empty at freeze; later missed slots are derived by the grader from label/expected-slot evidence)",
+        "declaredPredecessorGap": "protocol-declared H24 slots before firstEligibleSlotUtc; reported for accountancy only and never treated as v2 missed slots or v2 denominators",
+        "labelDerivedSlots": "final-label package entries for regular-season 2027 games in the study window: slot origin = verifiedTipoffUtc - 24 h (H24 rule); revised-schedule labels are excluded; labels cover captured cases plus case-player follow-ups only, so label-derived missed slots and case counts are lower bounds on the true schedule enumeration"
+      },
+      "missedSlotDefinition": "an eligible H24 slot in the declared v2 study window with no capture or universe evidence (no universe rows, records or cases for that originSlot); derived from final-label evidence (label tipoff - 24 h origin in the study window) and/or listed in declaredMissedSlots or capture-manifest expectedSlots; a manifest slot entry with no universe rows is reported as capturedSlotsWithoutUniverseEvidence and is not treated as captured evidence",
+      "missedSlots": {
+        "all": [
+          {
+            "captureConditionalDenominatorEligible": false,
+            "declared": false,
+            "declaredEligibleCases": null,
+            "eligibleCasesKnownLowerBound": 2,
+            "expectedEligibleCases": null,
+            "gameIds": [
+              "0022600494"
+            ],
+            "inStudyWindow": true,
+            "labelDerivedCaseKeys": [
+              "2027|0022600494|960101",
+              "2027|0022600494|960102"
+            ],
+            "labelDerivedCases": 2,
+            "manifestEligibleCaseCount": null,
+            "notes": [
+              "label-derived lower bound: the final-label package covers captured cases and case-player follow-ups only"
+            ],
+            "originSlot": "H24@2027-01-01T22:00:00Z",
+            "reasons": [
+              "no_capture_or_universe_evidence"
+            ],
+            "retroactivePublicationAllowed": false,
+            "scheduledOriginUtc": "2027-01-01T22:00:00Z",
+            "sources": [
+              "final_label_evidence"
+            ]
+          }
+        ],
+        "capturedSlotsWithoutUniverseEvidence": [],
+        "counts": {
+          "captureManifestExpectedMissedSlots": 0,
+          "capturedEligibleCases": 12,
+          "capturedSlots": 2,
+          "capturedSlotsWithoutUniverseEvidence": 0,
+          "declaredMissedCases": 0,
+          "declaredMissedSlots": 0,
+          "declaredMissedSlotsWithCaptureEvidence": 0,
+          "labelDerivedMissedCasesLowerBound": 2,
+          "labelDerivedMissedSlots": 1,
+          "missedCasesKnownLowerBound": 2,
+          "totalMissedSlots": 1
+        },
+        "declared": [],
+        "declaredButCaptured": [],
+        "derivedFromCaptureManifestExpectedSlots": [],
+        "derivedFromLabels": [
+          {
+            "captureConditionalDenominatorEligible": false,
+            "declared": false,
+            "declaredEligibleCases": null,
+            "eligibleCasesKnownLowerBound": 2,
+            "expectedEligibleCases": null,
+            "gameIds": [
+              "0022600494"
+            ],
+            "inStudyWindow": true,
+            "labelDerivedCaseKeys": [
+              "2027|0022600494|960101",
+              "2027|0022600494|960102"
+            ],
+            "labelDerivedCases": 2,
+            "manifestEligibleCaseCount": null,
+            "notes": [
+              "label-derived lower bound: the final-label package covers captured cases and case-player follow-ups only"
+            ],
+            "originSlot": "H24@2027-01-01T22:00:00Z",
+            "reasons": [
+              "no_capture_or_universe_evidence"
+            ],
+            "retroactivePublicationAllowed": false,
+            "scheduledOriginUtc": "2027-01-01T22:00:00Z",
+            "sources": [
+              "final_label_evidence"
+            ]
+          }
+        ],
+        "note": "missed slots/cases are reported separately from the capture-conditional coverage denominators; label-derived case counts are lower bounds (labels cover captured cases and case-player follow-ups only)",
+        "reasons": {
+          "no_capture_or_universe_evidence": 1
+        }
+      },
+      "outOfStudyWindowEvidenceSlots": [],
+      "predecessorGap": {
+        "counts": {
+          "capturedCases": 48,
+          "capturedSlots": 1,
+          "declaredSummary": {
+            "capturedFirstPairCases": 48,
+            "capturedFirstPairOriginSlot": "H24@2026-12-30T23:00:00Z",
+            "capturedSlots": 1,
+            "note": "Counts through 2026-12-31T02:00:00Z (354 eligible cases, 306 uncaptured) and the per-slot counts/games are from the pinned schedule evidence in review-i3-i4.md section 7.2; 2026-12-31T22:00Z (game 0022600486, 44 cases) is from the scratch-capture evidence in section 7.3. Counts for the four 2027-01-01 early slots were not pinned in that review and are recorded as null rather than guessed. None of these slots enter v2 capture-conditional denominators; the captured 23:00Z v1 first pair stays in the immutable v1 store.",
+            "preStudyStartSlot": {
+              "gameIds": [
+                "0022600477"
+              ],
+              "originSlot": "H24@2026-12-30T18:00:00Z",
+              "reason": "before_v1_first_eligible_slot_not_eligible",
+              "scheduledOriginUtc": "2026-12-30T18:00:00Z"
+            },
+            "slotsListed": 10,
+            "uncapturedSlots": 9,
+            "v1ContinuationUncapturedCasesKnown": 44,
+            "v1ContinuationUncapturedSlotsWithCountKnown": [
+              "2026-12-31T22:00:00Z"
+            ],
+            "v1ContinuationUncapturedSlotsWithCountNotPinned": [
+              "2027-01-01T00:30:00Z",
+              "2027-01-01T01:00:00Z",
+              "2027-01-01T01:30:00Z",
+              "2027-01-01T02:30:00Z"
+            ],
+            "v1EligibleCasesThrough2026-12-31T02:00:00Z": 354,
+            "v1StudyWindowFirstSlotUtc": "2026-12-30T20:00:00Z",
+            "v1UncapturedCasesThrough2026-12-31T02:00:00Z": 306,
+            "v2StudyWindowFirstSlotUtc": "2027-01-01T18:00:00Z"
+          },
+          "eligibleCasesKnown": 398,
+          "slotsListed": 10,
+          "uncapturedCasesKnown": 350,
+          "uncapturedSlots": 9
+        },
+        "inV2StudyWindow": false,
+        "note": "V1-era H24 slots before 2027-01-01T18:00:00Z, declared at the successor freeze. 2026-12-30T23:00:00Z (game 0022600482, 48 cases) is the captured v1 first pair retained immutably in the v1 store; the other nine slots are uncaptured and cannot be retro-published. 306 of 354 v1-eligible cases through 2026-12-31T02:00:00Z were uncaptured; counts for 2026-12-31T22:00Z and the four 2027-01-01 early slots were not all pinned in the review and are recorded as published.",
+        "scope": "predecessor_gap_before_v2_study_start",
+        "slots": [
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 134,
+            "gameIds": [
+              "0022600478",
+              "0022600479",
+              "0022600480"
+            ],
+            "originSlot": "H24@2026-12-30T20:00:00Z",
+            "reason": "held_for_protocol_freeze_uncaptured",
+            "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 45,
+            "gameIds": [
+              "0022600481"
+            ],
+            "originSlot": "H24@2026-12-30T21:00:00Z",
+            "reason": "held_for_protocol_freeze_uncaptured",
+            "scheduledOriginUtc": "2026-12-30T21:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": "v1",
+            "captured": true,
+            "eligibleCases": 48,
+            "gameIds": [
+              "0022600482"
+            ],
+            "originSlot": "H24@2026-12-30T23:00:00Z",
+            "reason": "captured_v1_first_pair_retained_immutable",
+            "scheduledOriginUtc": "2026-12-30T23:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 84,
+            "gameIds": [
+              "0022600483",
+              "0022600484"
+            ],
+            "originSlot": "H24@2026-12-31T01:00:00Z",
+            "reason": "publication_window_closed_uncaptured",
+            "scheduledOriginUtc": "2026-12-31T01:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 43,
+            "gameIds": [
+              "0022600485"
+            ],
+            "originSlot": "H24@2026-12-31T02:00:00Z",
+            "reason": "publication_window_closed_uncaptured",
+            "scheduledOriginUtc": "2026-12-31T02:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 44,
+            "gameIds": [
+              "0022600486"
+            ],
+            "originSlot": "H24@2026-12-31T22:00:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2026-12-31T22:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600487",
+              "0022600488"
+            ],
+            "originSlot": "H24@2027-01-01T00:30:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T00:30:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600489"
+            ],
+            "originSlot": "H24@2027-01-01T01:00:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T01:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600490"
+            ],
+            "originSlot": "H24@2027-01-01T01:30:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T01:30:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600491"
+            ],
+            "originSlot": "H24@2027-01-01T02:30:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T02:30:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          }
+        ]
+      },
+      "reconciliation": {
+        "captureConditionalDenominatorsOnly": true,
+        "coverageDenominators": {
+          "capturedSlots": 2,
+          "capturedUniverseCases": 12,
+          "fullEligibleCases": 12,
+          "primaryEligibleCases": 12
+        },
+        "expectedEligibleCasesKnownLowerBound": 14,
+        "formula": "expected eligible slots/cases (captured + missed) are reported side by side; capture-conditional coverage rates, matched pairs and gates use captured universe cases only",
+        "missedSlotsEnterCoverageDenominators": false,
+        "missedSlotsEnterGates": false,
+        "missedSlotsEnterMatchedPairs": false,
+        "missingUniverseEvidence": "a capture-manifest slot with no universe rows is reported under missedSlots.capturedSlotsWithoutUniverseEvidence and is not silently counted as captured coverage",
+        "noSilentDrop": "every manifest slot, universe slot, label-derived slot and declared gap is reported explicitly with a reason",
+        "note": "the full/primary eligible denominators count captured universe cases only; missed slots/cases above are never added to these denominators, matched pairs or gates",
+        "retroactivePublicationAllowed": false
+      },
+      "reporting": {
+        "manifestCountsPath": "counts.coverageAccountancy",
+        "requiredSections": [
+          "capturedSlots",
+          "missedSlots",
+          "predecessorGap",
+          "reconciliation"
+        ],
+        "scorecardPath": "coverage.accountancy"
+      },
+      "schemaVersion": "prospective-coverage-accountancy-1",
+      "statement": "Capture-conditional coverage: coverage rates, matched pairs, standouts and release gates are computed only over the captured origin-known universe (cases with universe/record evidence in the v2 store). Eligible H24 slots in the declared study window with no capture or universe evidence are recorded separately as missed slots, never retro-published, and never added to capture-conditional coverage denominators, matched pairs or gates. Every manifest slot, universe slot, label-derived slot and declared gap is reported explicitly with a reason.",
+      "studyWindow": {
+        "eligibleSlotRule": "regular-season 2027 H24 slots (slotName H24; |scheduledOriginUtc - (origin-known tipoff - 24 h)| <= 30 min) with scheduledOriginUtc >= firstEligibleSlotUtc and targetDate <= stopDate",
+        "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+        "firstSlotRule": "First H24 origin at/after the successor freeze that can be captured cleanly: H24@2027-01-01T18:00:00Z (game 0022600492, origin-known tipoff 2027-01-02T18:00:00Z, target date 2027-01-02), derived from the pinned schedule revision sched-2026-310cc487147829e0 (review-i3-i4.md section 7.2). Earlier slots are predecessor-gap evidence, not v2 eligible denominators: 2026-12-30T20:00Z/21:00Z were held for the v1 freeze, 2026-12-30T23:00Z is the captured v1 first pair, 2026-12-31T01:00Z/02:00Z were missed under v1, and 2026-12-31T22:00Z plus 2027-01-01T00:30Z, 01:00Z, 01:30Z and 02:30Z fell before the successor freeze.",
+        "inclusive": true,
+        "stopDate": "2027-04-11"
+      }
+    },
+    "fullEligible": {
+      "distinctOutcomes": 12,
+      "eligibleCases": 12,
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 2,
+        "unverified": 0,
+        "verified_dnp": 1,
+        "verified_played": 9
+      },
+      "perArm": {
+        "recent_workload": {
+          "absenceReasons": {},
+          "categories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 12,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 2,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_dnp": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 1,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_played": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 9,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 12,
+          "coveredRate": 1.0,
+          "eligibleCases": 12,
+          "fallbackReasons": {},
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 0,
+          "releaseEligibleCoveredRate": 0.0,
+          "releaseEligibleUsable": 0,
+          "releaseEligibleUsableRate": 0.0,
+          "usable": 12,
+          "usableRate": 1.0
+        },
+        "released_baseline": {
+          "absenceReasons": {
+            "abstained_no_personal_history": 1
+          },
+          "categories": {
+            "abstained": 1,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 4,
+            "issued": 7,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 2,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_dnp": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 1,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_played": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 3,
+              "issued": 5,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 11,
+          "coveredRate": 0.9166666666666666,
+          "eligibleCases": 12,
+          "fallbackReasons": {
+            "DISCIPLINE_PARTIALLY_VERIFIED": 3,
+            "GAME_TOTALS_FALLBACK": 1
+          },
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 0,
+          "releaseEligibleCoveredRate": 0.0,
+          "releaseEligibleUsable": 0,
+          "releaseEligibleUsableRate": 0.0,
+          "usable": 11,
+          "usableRate": 0.9166666666666666
+        }
+      },
+      "weekKeys": [
+        "2026-W53"
+      ]
+    },
+    "primaryEligible": {
+      "distinctOutcomes": 12,
+      "eligibleCases": 12,
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 2,
+        "unverified": 0,
+        "verified_dnp": 1,
+        "verified_played": 9
+      },
+      "perArm": {
+        "recent_workload": {
+          "absenceReasons": {},
+          "categories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 12,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 2,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_dnp": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 1,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_played": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 9,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 12,
+          "coveredRate": 1.0,
+          "eligibleCases": 12,
+          "fallbackReasons": {},
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 0,
+          "releaseEligibleCoveredRate": 0.0,
+          "releaseEligibleUsable": 0,
+          "releaseEligibleUsableRate": 0.0,
+          "usable": 12,
+          "usableRate": 1.0
+        },
+        "released_baseline": {
+          "absenceReasons": {
+            "abstained_no_personal_history": 1
+          },
+          "categories": {
+            "abstained": 1,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 4,
+            "issued": 7,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 2,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_dnp": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 1,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "verified_played": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 3,
+              "issued": 5,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 11,
+          "coveredRate": 0.9166666666666666,
+          "eligibleCases": 12,
+          "fallbackReasons": {
+            "DISCIPLINE_PARTIALLY_VERIFIED": 3,
+            "GAME_TOTALS_FALLBACK": 1
+          },
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 0,
+          "releaseEligibleCoveredRate": 0.0,
+          "releaseEligibleUsable": 0,
+          "releaseEligibleUsableRate": 0.0,
+          "usable": 11,
+          "usableRate": 0.9166666666666666
+        }
+      },
+      "weekKeys": [
+        "2026-W53"
+      ]
+    }
+  },
+  "diagnosticComparators": {
+    "recent_workload": {
+      "categoriesOnPrimary": {
+        "abstained": 0,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 0,
+        "issued": 12,
+        "missing": 0,
+        "official_zero": 0
+      },
+      "protocolArm": true,
+      "qualifiesForRelease": false,
+      "releaseEligible": false
+    },
+    "released_baseline": {
+      "categoriesOnPrimary": {
+        "abstained": 1,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 4,
+        "issued": 7,
+        "missing": 0,
+        "official_zero": 0
+      },
+      "protocolArm": true,
+      "qualifiesForRelease": false,
+      "releaseEligible": false
+    }
+  },
+  "episodes": {
+    "caseTargetCount": 12,
+    "decisionRule": {
+      "carriedForwardOriginalDecision": "original role-expansion false-breakout gate (<=25%) failed for all arms (60.9-67.0%); no candidate earned a prospective test; serving unchanged",
+      "descriptiveOnly": true,
+      "suggestedConsistencyGateIfReviewerRequires": {
+        "falseAlertRateAmongEvaluableAlertsMax": 0.25,
+        "minEvaluableAlerts": 50,
+        "minSustainedEvaluableEpisodes": 50,
+        "missedRateAmongSustained": "not worse than baseline (no absolute threshold justified by earlier data)"
+      }
+    },
+    "episodeCount": 0,
+    "module": "model.episode_grade",
+    "outcomeRows": 16,
+    "policy": {
+      "followup_requires_authoritative": false,
+      "followup_season_scope": "any",
+      "followup_window": 5,
+      "fpts_sustain_min_delta": null,
+      "horizon_mode": "first_targets",
+      "label_as_of": null,
+      "max_targets": 5,
+      "min_followup_observed": 3,
+      "minutes_early_movement": 2.0,
+      "minutes_forecast_trigger": 3.0,
+      "minutes_realized_cutoff": 4.0,
+      "opportunity_early_movement": 2.0,
+      "opportunity_forecast_trigger": 2.0,
+      "opportunity_realized_cutoff": 2.0,
+      "primary_lead_offset_days": 1,
+      "require_trigger_verified": true,
+      "sustained_minutes_delta": 4.0,
+      "sustained_opportunity_delta": 2.0,
+      "sustained_opportunity_multiplier": 1.15,
+      "trigger_known_rule": "timestamp"
+    },
+    "reason": "no origin-known role-trigger episodes available for the eligible cohort",
+    "role": "secondary/descriptive; never qualifies an arm for release",
+    "schemaVersion": "role-episode-grade-1",
+    "status": "no_episodes"
+  },
+  "gates": {
+    "activationAllowed": false,
+    "checks": {
+      "coverageAccountancy": {
+        "observed": {
+          "basis": "capture_conditional",
+          "capturedEligibleCases": 12,
+          "capturedSlots": 2,
+          "missedCasesKnownLowerBound": 2,
+          "missedSlots": 1,
+          "missedSlotsEnterCoverageDenominators": false,
+          "missedSlotsEnterGates": false,
+          "predecessorGapUncapturedSlots": 9
+        },
+        "reportingOnly": true,
+        "rule": "missed H24 slots/cases are reported separately in coverage.accountancy and never enter capture-conditional coverage denominators, matched pairs or release gates",
+        "status": "pass"
+      },
+      "episodeEndpoint": {
+        "observed": {
+          "alertCount": null,
+          "episodeCount": 0,
+          "status": "no_episodes"
+        },
+        "rule": "episode endpoint is secondary and descriptive-only; carried forward original decision as issued",
+        "status": "descriptive"
+      },
+      "fptsCrpsImprovement": {
+        "observed": {
+          "baselineCrps": null,
+          "candidateCrps": null,
+          "lower95": null,
+          "pointDifference": null,
+          "relativeImprovement": null,
+          "upper95": null
+        },
+        "rule": "relative improvement >= 1.0% AND paired 95% week-block upper bound < 0",
+        "status": "pending"
+      },
+      "headlineSampleMinimum": {
+        "observed": {
+          "distinctVerifiedPlayedOutcomes": 0,
+          "isoWeeks": 0,
+          "matchedPairs": 0
+        },
+        "rule": ">= 500 distinct verified played outcomes over >= 8 ISO weeks",
+        "status": "pending"
+      },
+      "intervalCoverageTolerance": {
+        "observed": {
+          "fptsCoverage50": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.5,
+            "status": "pending"
+          },
+          "fptsCoverage80": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.8,
+            "status": "pending"
+          },
+          "minutesCoverage50": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.5,
+            "status": "pending"
+          },
+          "minutesCoverage80": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.8,
+            "status": "pending"
+          }
+        },
+        "rule": "50% and 80% coverage error versus nominal no more than 2 percentage points worse than baseline (FPTS and minutes)",
+        "status": "pending"
+      },
+      "leakageClean": {
+        "observed": {
+          "checked": true,
+          "findingCount": 0,
+          "tokensChecked": 17
+        },
+        "rule": "no final-label evidence id, label revision id or outcome field may appear in forecast records",
+        "status": "pass"
+      },
+      "meanBrierTolerance": {
+        "observed": {
+          "baseline": null,
+          "candidate": null,
+          "difference": null
+        },
+        "rule": "mean strict-threshold Brier deterioration <= +0.001 absolute",
+        "status": "pending"
+      },
+      "minutesMedianMaeTolerance": {
+        "observed": {
+          "baseline": null,
+          "candidate": null,
+          "pointDifference": null,
+          "relativeDeterioration": null
+        },
+        "rule": "minutes median MAE relative deterioration <= 0.5%",
+        "status": "pending"
+      },
+      "releaseProvenanceConsistent": {
+        "observed": {
+          "packageEligible": false,
+          "packageReasons": [
+            "protocol_not_frozen"
+          ],
+          "releaseEligiblePairs": 0,
+          "slots": {}
+        },
+        "rule": "frozen protocol identity/hashes, store manifest and record integrity, published slot universe/roster, and actual issue/commit timing agree before a pair may be release-eligible",
+        "status": "fail"
+      },
+      "usableCoverageFocalCohorts": {
+        "observed": {
+          "debut": {
+            "baselineUsableRate": 0.0,
+            "candidateUsableRate": 1.0,
+            "observed": {
+              "isoWeeks": 1,
+              "verifiedPlayedOutcomes": 1
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "firstAppearances": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "injuryReturn": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "sustainedContraction": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "sustainedExpansion": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          }
+        },
+        "rule": "candidate usable coverage >= baseline usable coverage in each focal cohort with an adequate sample",
+        "status": "inconclusive"
+      },
+      "usableCoverageOverall": {
+        "observed": {
+          "baselineCategories": {
+            "abstained": 1,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 4,
+            "issued": 7,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "baselineCoveredRate": 0.0,
+          "candidateCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 12,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "candidateCoveredRate": 0.0,
+          "candidateUsableRate": 0.0
+        },
+        "rule": "eligible covered rate (issued+fallback+official_zero) >= 90% of the primary eligible cohort",
+        "status": "fail"
+      },
+      "validComparatorAndProvenance": {
+        "observed": {
+          "candidateReasons": [],
+          "candidateReleaseEligible": true,
+          "comparator": {
+            "baselineClassifications": {
+              "historically_reconstructable_reference": 8
+            },
+            "candidateClassifications": {
+              "None": 9
+            }
+          },
+          "comparatorValid": true,
+          "releaseEligiblePairs": 0
+        },
+        "rule": "baseline comparator production-equivalent and valid; both arms serving, non-diagnostic; no diagnostic arm may qualify release",
+        "status": "pending"
+      }
+    },
+    "comparator": {
+      "baseline": {
+        "arm": "released_baseline",
+        "calibrationClassifications": {
+          "historically_reconstructable_reference": 8
+        },
+        "invalidReasons": {},
+        "provenanceKinds": {
+          "serving": 8
+        },
+        "releaseEligible": 8,
+        "usableOnVerifiedPlayed": 8
+      },
+      "calibration": {
+        "baselineClassifications": {
+          "historically_reconstructable_reference": 8
+        },
+        "candidateClassifications": {
+          "None": 9
+        }
+      },
+      "candidate": {
+        "arm": "recent_workload",
+        "calibrationClassifications": {
+          "None": 9
+        },
+        "invalidReasons": {},
+        "releaseEligible": 9,
+        "usableOnVerifiedPlayed": 9
+      },
+      "candidateReasons": [],
+      "candidateReleaseEligible": true,
+      "reasons": [],
+      "valid": true,
+      "verifiedPlayedCases": 9
+    },
+    "failedChecks": [
+      "usableCoverageOverall",
+      "releaseProvenanceConsistent"
+    ],
+    "pendingChecks": [
+      "headlineSampleMinimum",
+      "fptsCrpsImprovement",
+      "meanBrierTolerance",
+      "minutesMedianMaeTolerance",
+      "intervalCoverageTolerance",
+      "usableCoverageFocalCohorts",
+      "validComparatorAndProvenance"
+    ],
+    "releaseConclusion": "pending_no_release_eligible_pairs",
+    "releaseEligible": false,
+    "reviewerOwnsReleaseDecision": true
+  },
+  "generatedAtUtc": "2027-01-01T16:12:58Z",
+  "gradeKey": "grade-2a5dea335f3ffd8d",
+  "grader": {
+    "module": "model.pretip_grade",
+    "note": "post-freeze grader patches change sourceSha256 and therefore gradeKey; the frozen protocol bytes and rules are unchanged",
+    "schemaVersion": "prospective-pretip-grade-1",
+    "sourceSha256": "7ce814fc0e84c1f5b58077cebde0c6d1dcd8918d6a623dae8b83f1773d9beaa6"
+  },
+  "inputs": {
+    "captureManifest": {
+      "path": "model/fixtures/prospective-2027/successor/capture-manifest.json",
+      "sha256": "0302d0b3a428540022d09b3f1102b41d76578a45927030c5ce92059a14094bc5"
+    },
+    "cohorts": {
+      "caseCount": 12,
+      "sha256": "04aaa95eb9e89a72a180ee1eb54baed585ab919957879e9d478ed0e2c56224aa",
+      "source": "model/fixtures/prospective-2027/successor/cohorts.json"
+    },
+    "labels": {
+      "directory": "model/fixtures/prospective-2027/successor/final-labels",
+      "labelCount": 16,
+      "labelRevisionIds": [
+        "successor-fixture-rev-1"
+      ],
+      "labelRevisionKey": "lbl-d610199f8dbd31a4",
+      "labelsSha256": "9b6fbda9bc92f01fe43c33481d59ed6f1d3921c95cc543aae9b9fc14ae4d78ab",
+      "manifestSha256": "9a9e8c4dcc600c82db488c35286b6540a84b2b9c4461cf393b08afeb4f053bd3"
+    },
+    "protocolCheck": {
+      "consistent": true,
+      "expectedProtocolSha256": "cc3d366eb994882844bcfe837b3c9e193fa0b708e38519f1b5641ce371b281d6",
+      "issues": [],
+      "protocolId": "prospective-workload-2027",
+      "protocolRulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+      "protocolSha256": "cc3d366eb994882844bcfe837b3c9e193fa0b708e38519f1b5641ce371b281d6",
+      "protocolStatus": "draft",
+      "protocolVersion": 2,
+      "storeProtocol": {
+        "frozenAtUtc": null,
+        "id": "prospective-workload-2027",
+        "sha256": null,
+        "status": "draft",
+        "version": 2
+      }
+    },
+    "store": {
+      "manifestSha256": "7f838da4990f431d1b7c4c51c80bec14502b4e4184897de05c037757b8b664a8",
+      "protocol": {
+        "frozenAtUtc": null,
+        "id": "prospective-workload-2027",
+        "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary, successor v2)",
+        "part": "I.4",
+        "path": "implementation/prospective-2027/protocol/protocol.v2-draft.json",
+        "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+        "sha256": null,
+        "status": "draft",
+        "version": 2
+      },
+      "recordCount": 24,
+      "recordsSha256": "2961498430acfde49f48b70df0e03cb33feb0d4787577b6ca0cee3b1209d5aff",
+      "storeDir": "model/fixtures/prospective-2027/successor/store"
+    },
+    "universe": {
+      "caseCount": 12,
+      "notInUniverse": [],
+      "rowCount": 12,
+      "sha256": "5024301320bec8ca21200f58e3024350c306b28f2fe70bacc7123743409e4336",
+      "source": "model/fixtures/prospective-2027/successor/universe.jsonl"
+    },
+    "warnings": []
+  },
+  "leakage": {
+    "checked": true,
+    "findings": [],
+    "tokensChecked": 17
+  },
+  "matched": {
+    "armMetrics": {
+      "recent_workload": {
+        "fptsCoverage50": 0.0,
+        "fptsCoverage80": 0.0,
+        "fptsCrps": 8.862499999999999,
+        "fptsMedianMae": 8.8625,
+        "fptsWidth50": 0.0,
+        "fptsWidth80": 0.0,
+        "meanBrier": 0.46875,
+        "minutesCoverage50": 0.5,
+        "minutesCoverage80": 0.5,
+        "minutesMedianMae": 1.0,
+        "minutesWidth50": 0.0,
+        "minutesWidth80": 0.0
+      },
+      "released_baseline": {
+        "fptsCoverage50": 0.0,
+        "fptsCoverage80": 0.0,
+        "fptsCrps": 7.4875,
+        "fptsMedianMae": 7.487500000000001,
+        "fptsWidth50": 0.0,
+        "fptsWidth80": 0.0,
+        "meanBrier": 0.375,
+        "minutesCoverage50": 0.0,
+        "minutesCoverage80": 0.0,
+        "minutesMedianMae": 1.0,
+        "minutesWidth50": 0.0,
+        "minutesWidth80": 0.0
+      }
+    },
+    "basis": "usable (issued or fallback) eligible forecasts from both arms on common verified_played outcomes in the primary eligible cohort",
+    "byWeek": null,
+    "contrast": {
+      "bootstrap": {
+        "playerCluster": {
+          "blocks": 8,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 1.0,
+              "point": 1.3749999999999991,
+              "upper95": 1.7499999999999987,
+              "upperOneSided95": 1.6249999999999991
+            },
+            "fptsMedianMae": {
+              "lower95": 1.0,
+              "point": 1.375,
+              "upper95": 1.75,
+              "upperOneSided95": 1.625
+            },
+            "meanBrier": {
+              "lower95": 0.0,
+              "point": 0.09375,
+              "upper95": 0.1875,
+              "upperOneSided95": 0.15625
+            },
+            "minutesMedianMae": {
+              "lower95": -0.75,
+              "point": 0.0,
+              "upper95": 0.75,
+              "upperOneSided95": 0.625
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        },
+        "replicates": 2000,
+        "seed": 20261220,
+        "weekBlock": {
+          "blocks": 1,
+          "metrics": {
+            "fptsCrps": {
+              "lower95": 1.3749999999999991,
+              "point": 1.3749999999999991,
+              "upper95": 1.3749999999999991,
+              "upperOneSided95": 1.3749999999999991
+            },
+            "fptsMedianMae": {
+              "lower95": 1.375,
+              "point": 1.375,
+              "upper95": 1.375,
+              "upperOneSided95": 1.375
+            },
+            "meanBrier": {
+              "lower95": 0.09375,
+              "point": 0.09375,
+              "upper95": 0.09375,
+              "upperOneSided95": 0.09375
+            },
+            "minutesMedianMae": {
+              "lower95": 0.0,
+              "point": 0.0,
+              "upper95": 0.0,
+              "upperOneSided95": 0.0
+            }
+          },
+          "replicates": 2000,
+          "seed": 20261220
+        }
+      },
+      "counts": {
+        "cases": 8,
+        "distinctOutcomes": 8,
+        "isoWeeks": 1,
+        "weekKeys": [
+          "2026-W53"
+        ],
+        "weightSum": 8.0
+      },
+      "leftMetrics": {
+        "fptsCoverage50": 0.0,
+        "fptsCoverage80": 0.0,
+        "fptsCrps": 8.862499999999999,
+        "fptsMedianMae": 8.8625,
+        "fptsWidth50": 0.0,
+        "fptsWidth80": 0.0,
+        "meanBrier": 0.46875,
+        "minutesCoverage50": 0.5,
+        "minutesCoverage80": 0.5,
+        "minutesMedianMae": 1.0,
+        "minutesWidth50": 0.0,
+        "minutesWidth80": 0.0
+      },
+      "metrics": {
+        "fptsCoverage50": 0.0,
+        "fptsCoverage80": 0.0,
+        "fptsCrps": 1.3749999999999991,
+        "fptsMedianMae": 1.375,
+        "fptsWidth50": 0.0,
+        "fptsWidth80": 0.0,
+        "meanBrier": 0.09375,
+        "minutesCoverage50": 0.5,
+        "minutesCoverage80": 0.5,
+        "minutesMedianMae": 0.0,
+        "minutesWidth50": 0.0,
+        "minutesWidth80": 0.0
+      },
+      "point": {
+        "fptsCrps": 1.3749999999999991,
+        "fptsMedianMae": 1.375,
+        "meanBrier": 0.09375,
+        "minutesMedianMae": 0.0
+      },
+      "relativeFptsCrpsPct": 18.363939899833046,
+      "rightMetrics": {
+        "fptsCoverage50": 0.0,
+        "fptsCoverage80": 0.0,
+        "fptsCrps": 7.4875,
+        "fptsMedianMae": 7.487500000000001,
+        "fptsWidth50": 0.0,
+        "fptsWidth80": 0.0,
+        "meanBrier": 0.375,
+        "minutesCoverage50": 0.0,
+        "minutesCoverage80": 0.0,
+        "minutesMedianMae": 1.0,
+        "minutesWidth50": 0.0,
+        "minutesWidth80": 0.0
+      }
+    },
+    "counterfactualOfficialZeroPolicy": {
+      "recent_workload": {
+        "byOutcomeState": {},
+        "excludedFromMatchedConditionalAccuracy": true,
+        "meanActualFptsOnVerifiedPlayed": null,
+        "officialZeroCases": 0,
+        "onVerifiedDnp": 0,
+        "onVerifiedPlayed": 0,
+        "policyErrorRateOnVerifiedPlayed": null
+      },
+      "released_baseline": {
+        "byOutcomeState": {},
+        "excludedFromMatchedConditionalAccuracy": true,
+        "meanActualFptsOnVerifiedPlayed": null,
+        "officialZeroCases": 0,
+        "onVerifiedDnp": 0,
+        "onVerifiedPlayed": 0,
+        "policyErrorRateOnVerifiedPlayed": null
+      }
+    },
+    "explicitPairs": 8,
+    "pairCounts": {
+      "cases": 8,
+      "distinctOutcomes": 8,
+      "isoWeeks": 1,
+      "weekKeys": [
+        "2026-W53"
+      ],
+      "weightSum": 8.0
+    },
+    "pairs": 8,
+    "playerClusterSensitivity": {
+      "basis": "matched_dry_run",
+      "cases": 8,
+      "method": "player-cluster bootstrap over distinct player ids (week-block bootstrap reported alongside)",
+      "playerCluster": {
+        "blocks": 8,
+        "metrics": {
+          "fptsCrps": {
+            "lower95": 1.0,
+            "point": 1.3749999999999991,
+            "upper95": 1.7499999999999987,
+            "upperOneSided95": 1.6249999999999991
+          },
+          "fptsMedianMae": {
+            "lower95": 1.0,
+            "point": 1.375,
+            "upper95": 1.75,
+            "upperOneSided95": 1.625
+          },
+          "meanBrier": {
+            "lower95": 0.0,
+            "point": 0.09375,
+            "upper95": 0.1875,
+            "upperOneSided95": 0.15625
+          },
+          "minutesMedianMae": {
+            "lower95": -0.75,
+            "point": 0.0,
+            "upper95": 0.75,
+            "upperOneSided95": 0.625
+          }
+        },
+        "replicates": 2000,
+        "seed": 20261220
+      },
+      "playerClusterCount": 8,
+      "replicates": 2000,
+      "seed": 20261220,
+      "weekBlock": {
+        "blocks": 1,
+        "metrics": {
+          "fptsCrps": {
+            "lower95": 1.3749999999999991,
+            "point": 1.3749999999999991,
+            "upper95": 1.3749999999999991,
+            "upperOneSided95": 1.3749999999999991
+          },
+          "fptsMedianMae": {
+            "lower95": 1.375,
+            "point": 1.375,
+            "upper95": 1.375,
+            "upperOneSided95": 1.375
+          },
+          "meanBrier": {
+            "lower95": 0.09375,
+            "point": 0.09375,
+            "upper95": 0.09375,
+            "upperOneSided95": 0.09375
+          },
+          "minutesMedianMae": {
+            "lower95": 0.0,
+            "point": 0.0,
+            "upper95": 0.0,
+            "upperOneSided95": 0.0
+          }
+        },
+        "replicates": 2000,
+        "seed": 20261220
+      }
+    },
+    "releaseArmMetrics": {},
+    "releaseByWeek": null,
+    "releaseContrast": null,
+    "releaseEligible": false,
+    "releaseEligiblePairs": 0,
+    "releaseExplicitPairs": 0,
+    "releaseStandalone": {},
+    "standalone": {
+      "recent_workload": {
+        "counts": {
+          "cases": 9,
+          "distinctOutcomes": 9,
+          "isoWeeks": 1,
+          "weekKeys": [
+            "2026-W53"
+          ],
+          "weightSum": 9.0
+        },
+        "metrics": {
+          "fptsCoverage50": 0.0,
+          "fptsCoverage80": 0.0,
+          "fptsCrps": 8.344444444444443,
+          "fptsMedianMae": 8.344444444444443,
+          "fptsWidth50": 0.0,
+          "fptsWidth80": 0.0,
+          "meanBrier": 0.4444444444444444,
+          "minutesCoverage50": 0.4444444444444444,
+          "minutesCoverage80": 0.4444444444444444,
+          "minutesMedianMae": 1.0,
+          "minutesWidth50": 0.0,
+          "minutesWidth80": 0.0
+        }
+      },
+      "released_baseline": {
+        "counts": {
+          "cases": 8,
+          "distinctOutcomes": 8,
+          "isoWeeks": 1,
+          "weekKeys": [
+            "2026-W53"
+          ],
+          "weightSum": 8.0
+        },
+        "metrics": {
+          "fptsCoverage50": 0.0,
+          "fptsCoverage80": 0.0,
+          "fptsCrps": 7.4875,
+          "fptsMedianMae": 7.487500000000001,
+          "fptsWidth50": 0.0,
+          "fptsWidth80": 0.0,
+          "meanBrier": 0.375,
+          "minutesCoverage50": 0.0,
+          "minutesCoverage80": 0.0,
+          "minutesMedianMae": 1.0,
+          "minutesWidth50": 0.0,
+          "minutesWidth80": 0.0
+        }
+      }
+    }
+  },
+  "notes": [
+    "activationAllowed=false: prospective evidence never activates a model; reviewer owns release decision",
+    "diagnostic / fixture / retrospective_diagnostic provenance cannot qualify an arm for release",
+    "official zeros are policy results reported separately; matched conditional accuracy uses issued and fallback usable forecasts",
+    "secondary lead windows (H3/H48) stay outside H24 primary aggregates"
+  ],
+  "releaseEligibility": {
+    "denied": {
+      "H24@2027-01-01T18:00:00Z": [
+        "2027|0022600492|960001:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960001:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960002:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960002:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960003:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960003:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960004:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960004:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960005:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960005:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960006:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960006:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960007:released_baseline:protocol_not_frozen,protocol_freeze_time_missing,fit_cutoff_not_before_record_origin",
+        "2027|0022600492|960007:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600492|960009:released_baseline:protocol_not_frozen,protocol_freeze_time_missing,publication_commit_outside_origin_window",
+        "2027|0022600492|960009:recent_workload:protocol_not_frozen,protocol_freeze_time_missing"
+      ],
+      "H24@2027-01-02T00:00:00Z": [
+        "2027|0022600493|960011:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600493|960011:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600493|960012:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600493|960012:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600493|960013:released_baseline:protocol_not_frozen,protocol_freeze_time_missing,fit_cutoff_before_declared_floor",
+        "2027|0022600493|960013:recent_workload:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600493|960014:released_baseline:protocol_not_frozen,protocol_freeze_time_missing",
+        "2027|0022600493|960014:recent_workload:protocol_not_frozen,protocol_freeze_time_missing"
+      ]
+    },
+    "fitCutoffPolicy": {
+      "description": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+      "floorUtc": "2026-12-09T12:00:00Z",
+      "mode": "rolling",
+      "perArmFloorUtc": {
+        "recent_workload": "2026-12-09T12:00:00Z",
+        "released_baseline": "2026-12-15T00:00:00Z"
+      },
+      "requireNotAfterCommit": true,
+      "requireNotAfterIssue": true,
+      "requireStrictlyBeforeOrigin": true,
+      "source": "protocol fit-cutoff policy"
+    },
+    "globalReasons": [
+      "protocol_not_frozen"
+    ],
+    "leakage": {
+      "checked": true,
+      "eligible": true,
+      "findings": 0
+    },
+    "packageEligible": false,
+    "protocol": {
+      "consistent": true,
+      "frozenAtUtc": null,
+      "issues": [],
+      "protocolSha256": "cc3d366eb994882844bcfe837b3c9e193fa0b708e38519f1b5641ce371b281d6",
+      "status": "draft"
+    },
+    "slots": {
+      "H24@2027-01-01T18:00:00Z": {
+        "eligible": true,
+        "fitCutoffPolicy": {
+          "description": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+          "floorUtc": "2026-12-09T12:00:00Z",
+          "mode": "rolling",
+          "perArmFloorUtc": {
+            "recent_workload": "2026-12-09T12:00:00Z",
+            "released_baseline": "2026-12-15T00:00:00Z"
+          },
+          "requireNotAfterCommit": true,
+          "requireNotAfterIssue": true,
+          "requireStrictlyBeforeOrigin": true,
+          "source": "protocol fit-cutoff policy"
+        },
+        "manifestSlotPresent": true,
+        "originSlot": "H24@2027-01-01T18:00:00Z",
+        "reasons": [],
+        "records": 16,
+        "universeRows": 8
+      },
+      "H24@2027-01-02T00:00:00Z": {
+        "eligible": true,
+        "fitCutoffPolicy": {
+          "description": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+          "floorUtc": "2026-12-09T12:00:00Z",
+          "mode": "rolling",
+          "perArmFloorUtc": {
+            "recent_workload": "2026-12-09T12:00:00Z",
+            "released_baseline": "2026-12-15T00:00:00Z"
+          },
+          "requireNotAfterCommit": true,
+          "requireNotAfterIssue": true,
+          "requireStrictlyBeforeOrigin": true,
+          "source": "protocol fit-cutoff policy"
+        },
+        "manifestSlotPresent": true,
+        "originSlot": "H24@2027-01-02T00:00:00Z",
+        "reasons": [],
+        "records": 8,
+        "universeRows": 4
+      }
+    }
+  },
+  "schemaVersion": "prospective-pretip-grade-1",
+  "strata": {
+    "byStratum": {
+      "debut": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 1,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 1,
+            "coveredRate": 1.0,
+            "eligibleCases": 1,
+            "usable": 1,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": 0.0,
+            "eligibleCases": 1,
+            "usable": 0,
+            "usableRate": 0.0
+          }
+        },
+        "definition": "verified career debut: zero prior verified played NBA appearances known before the origin slot AND bio firstSeasonYear == 2026-27 season year (trueRookie)",
+        "eligibleCases": 1,
+        "focal": true,
+        "isoWeeks": 1,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "descriptive",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 20,
+          "minIsoWeeks": 2,
+          "observedIsoWeeks": 1,
+          "observedOutcomes": 1
+        },
+        "status": "descriptive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 1,
+        "weekKeys": [
+          "2026-W53"
+        ]
+      },
+      "debutOrNoPriorPlayed": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 1,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 1,
+            "coveredRate": 1.0,
+            "eligibleCases": 1,
+            "usable": 1,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": 0.0,
+            "eligibleCases": 1,
+            "usable": 0,
+            "usableRate": 0.0
+          }
+        },
+        "definition": "audit cohort: zero prior verified played appearances known before origin regardless of bio availability",
+        "eligibleCases": 1,
+        "focal": false,
+        "isoWeeks": 1,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 1,
+          "observedOutcomes": 1
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 1,
+        "weekKeys": [
+          "2026-W53"
+        ]
+      },
+      "firstAppearances": {
+        "definition": "verified true-rookie career appearances 2-5: bio trueRookie and 1..4 prior verified played appearances known before the origin slot",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "hotShootingTrigger": {
+        "definition": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "injuryReturn": {
+        "definition": "verified return from absence: >= 3 prior verified played appearances known before origin, the player's immediately preceding team game before the target was a verified DNP, and the target outcome is verified played (first game back)",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "oneGameSpike": {
+        "definition": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "overtimeTrigger": {
+        "definition": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "roleContraction": {
+        "definition": "origin-known role trigger with contraction direction (same source/rule as roleExpansion)",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "roleExpansion": {
+        "contrast": {
+          "counts": {
+            "cases": 1,
+            "distinctOutcomes": 1,
+            "isoWeeks": 1,
+            "weightSum": 1.0
+          },
+          "metrics": {},
+          "point": {},
+          "relativeFptsCrpsPct": null
+        },
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 1,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 1,
+            "coveredRate": 1.0,
+            "eligibleCases": 1,
+            "usable": 1,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 1,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 1,
+            "coveredRate": 1.0,
+            "eligibleCases": 1,
+            "usable": 1,
+            "usableRate": 1.0
+          }
+        },
+        "definition": "origin-known role trigger with expansion direction: latest role trigger from model.online_cohorts role_event_summary on origin-known verified played rows with roleChange and direction expansion (roleForecastIndex 1..5, >= 8 prior played rows)",
+        "eligibleCases": 1,
+        "focal": false,
+        "isoWeeks": 1,
+        "matchedPairs": 1,
+        "metrics": {
+          "recent_workload": {
+            "fptsCoverage50": 0.0,
+            "fptsCoverage80": 0.0,
+            "fptsCrps": 8.099999999999998,
+            "fptsMedianMae": 8.1,
+            "fptsWidth50": 0.0,
+            "fptsWidth80": 0.0,
+            "meanBrier": 0.25,
+            "minutesCoverage50": 0.0,
+            "minutesCoverage80": 0.0,
+            "minutesMedianMae": 3.0,
+            "minutesWidth50": 0.0,
+            "minutesWidth80": 0.0
+          },
+          "released_baseline": {
+            "fptsCoverage50": 0.0,
+            "fptsCoverage80": 0.0,
+            "fptsCrps": 6.1000000000000005,
+            "fptsMedianMae": 6.1,
+            "fptsWidth50": 0.0,
+            "fptsWidth80": 0.0,
+            "meanBrier": 0.25,
+            "minutesCoverage50": 0.0,
+            "minutesCoverage80": 0.0,
+            "minutesMedianMae": 1.0,
+            "minutesWidth50": 0.0,
+            "minutesWidth80": 0.0
+          }
+        },
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 1,
+          "observedOutcomes": 1
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 1,
+        "weekKeys": [
+          "2026-W53"
+        ]
+      },
+      "stableRole": {
+        "contrast": {
+          "bootstrap": {
+            "playerCluster": {
+              "blocks": 7,
+              "metrics": {
+                "fptsCrps": {
+                  "lower95": 0.9999999999999994,
+                  "point": 1.2857142857142851,
+                  "upper95": 1.571428571428571,
+                  "upperOneSided95": 1.5714285714285707
+                },
+                "fptsMedianMae": {
+                  "lower95": 1.0,
+                  "point": 1.2857142857142858,
+                  "upper95": 1.5714285714285714,
+                  "upperOneSided95": 1.5714285714285714
+                },
+                "meanBrier": {
+                  "lower95": 0.03571428571428571,
+                  "point": 0.10714285714285714,
+                  "upper95": 0.17857142857142858,
+                  "upperOneSided95": 0.17857142857142858
+                },
+                "minutesMedianMae": {
+                  "lower95": -0.8571428571428571,
+                  "point": -0.2857142857142857,
+                  "upper95": 0.42857142857142855,
+                  "upperOneSided95": 0.2857142857142857
+                }
+              },
+              "replicates": 2000,
+              "seed": 20261220
+            },
+            "replicates": 2000,
+            "seed": 20261220,
+            "weekBlock": {
+              "blocks": 1,
+              "metrics": {
+                "fptsCrps": {
+                  "lower95": 1.2857142857142851,
+                  "point": 1.2857142857142851,
+                  "upper95": 1.2857142857142851,
+                  "upperOneSided95": 1.2857142857142851
+                },
+                "fptsMedianMae": {
+                  "lower95": 1.2857142857142858,
+                  "point": 1.2857142857142858,
+                  "upper95": 1.2857142857142858,
+                  "upperOneSided95": 1.2857142857142858
+                },
+                "meanBrier": {
+                  "lower95": 0.10714285714285714,
+                  "point": 0.10714285714285714,
+                  "upper95": 0.10714285714285714,
+                  "upperOneSided95": 0.10714285714285714
+                },
+                "minutesMedianMae": {
+                  "lower95": -0.2857142857142857,
+                  "point": -0.2857142857142857,
+                  "upper95": -0.2857142857142857,
+                  "upperOneSided95": -0.2857142857142857
+                }
+              },
+              "replicates": 2000,
+              "seed": 20261220
+            }
+          },
+          "counts": {
+            "cases": 7,
+            "distinctOutcomes": 7,
+            "isoWeeks": 1,
+            "weekKeys": [
+              "2026-W53"
+            ],
+            "weightSum": 7.0
+          },
+          "leftMetrics": {
+            "fptsCoverage50": 0.0,
+            "fptsCoverage80": 0.0,
+            "fptsCrps": 8.971428571428572,
+            "fptsMedianMae": 8.971428571428573,
+            "fptsWidth50": 0.0,
+            "fptsWidth80": 0.0,
+            "meanBrier": 0.5,
+            "minutesCoverage50": 0.5714285714285714,
+            "minutesCoverage80": 0.5714285714285714,
+            "minutesMedianMae": 0.7142857142857143,
+            "minutesWidth50": 0.0,
+            "minutesWidth80": 0.0
+          },
+          "metrics": {
+            "fptsCoverage50": 0.0,
+            "fptsCoverage80": 0.0,
+            "fptsCrps": 1.2857142857142851,
+            "fptsMedianMae": 1.2857142857142858,
+            "fptsWidth50": 0.0,
+            "fptsWidth80": 0.0,
+            "meanBrier": 0.10714285714285714,
+            "minutesCoverage50": 0.5714285714285714,
+            "minutesCoverage80": 0.5714285714285714,
+            "minutesMedianMae": -0.2857142857142857,
+            "minutesWidth50": 0.0,
+            "minutesWidth80": 0.0
+          },
+          "point": {
+            "fptsCrps": 1.2857142857142851,
+            "fptsMedianMae": 1.2857142857142858,
+            "meanBrier": 0.10714285714285714,
+            "minutesMedianMae": -0.2857142857142857
+          },
+          "relativeFptsCrpsPct": 16.728624535315983,
+          "rightMetrics": {
+            "fptsCoverage50": 0.0,
+            "fptsCoverage80": 0.0,
+            "fptsCrps": 7.685714285714286,
+            "fptsMedianMae": 7.685714285714288,
+            "fptsWidth50": 0.0,
+            "fptsWidth80": 0.0,
+            "meanBrier": 0.39285714285714285,
+            "minutesCoverage50": 0.0,
+            "minutesCoverage80": 0.0,
+            "minutesMedianMae": 1.0,
+            "minutesWidth50": 0.0,
+            "minutesWidth80": 0.0
+          }
+        },
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 11,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 11,
+            "coveredRate": 1.0,
+            "eligibleCases": 11,
+            "usable": 11,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 3,
+              "issued": 7,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 10,
+            "coveredRate": 0.9090909090909091,
+            "eligibleCases": 11,
+            "usable": 10,
+            "usableRate": 0.9090909090909091
+          }
+        },
+        "definition": "no role trigger / roleChange in origin-known history",
+        "eligibleCases": 11,
+        "focal": false,
+        "isoWeeks": 1,
+        "matchedPairs": 7,
+        "metrics": {
+          "recent_workload": {
+            "fptsCoverage50": 0.0,
+            "fptsCoverage80": 0.0,
+            "fptsCrps": 8.971428571428572,
+            "fptsMedianMae": 8.971428571428573,
+            "fptsWidth50": 0.0,
+            "fptsWidth80": 0.0,
+            "meanBrier": 0.5,
+            "minutesCoverage50": 0.5714285714285714,
+            "minutesCoverage80": 0.5714285714285714,
+            "minutesMedianMae": 0.7142857142857143,
+            "minutesWidth50": 0.0,
+            "minutesWidth80": 0.0
+          },
+          "released_baseline": {
+            "fptsCoverage50": 0.0,
+            "fptsCoverage80": 0.0,
+            "fptsCrps": 7.685714285714286,
+            "fptsMedianMae": 7.685714285714288,
+            "fptsWidth50": 0.0,
+            "fptsWidth80": 0.0,
+            "meanBrier": 0.39285714285714285,
+            "minutesCoverage50": 0.0,
+            "minutesCoverage80": 0.0,
+            "minutesMedianMae": 1.0,
+            "minutesWidth50": 0.0,
+            "minutesWidth80": 0.0
+          }
+        },
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 1,
+          "observedOutcomes": 8
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 1,
+        "verifiedPlayedOutcomes": 8,
+        "weekKeys": [
+          "2026-W53"
+        ]
+      },
+      "sustainedContraction": {
+        "definition": "eligible H24 target cases of role-contraction episodes whose I.2 follow-up label is sustained",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "sustainedExpansion": {
+        "definition": "eligible H24 target cases of role-expansion episodes whose I.2 follow-up label is sustained (primary sustained = minutes and opportunity persistence, follow-up >= 3 observed appearances)",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "teammateAbsenceOpening": {
+        "definition": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      }
+    },
+    "focalCohorts": [
+      "debut",
+      "firstAppearances",
+      "injuryReturn",
+      "sustainedExpansion",
+      "sustainedContraction"
+    ],
+    "focalCoverage": {
+      "debut": {
+        "baselineCoveredRate": 0.0,
+        "baselineUsableRate": 0.0,
+        "candidateCoveredRate": 1.0,
+        "candidateUsableRate": 1.0,
+        "eligibleCases": 1,
+        "isoWeeks": 1,
+        "observed": {
+          "isoWeeks": 1,
+          "verifiedPlayedOutcomes": 1
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 1,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 1,
+            "coveredRate": 1.0,
+            "eligible": 1,
+            "usable": 1,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": 0.0,
+            "eligible": 1,
+            "usable": 0,
+            "usableRate": 0.0
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "descriptive",
+          "distinctVerifiedPlayedOutcomes": 20,
+          "isoWeeks": 2
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 1
+      },
+      "firstAppearances": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "descriptive",
+          "distinctVerifiedPlayedOutcomes": 20,
+          "isoWeeks": 2
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      },
+      "injuryReturn": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "inferential",
+          "distinctVerifiedPlayedOutcomes": 50,
+          "isoWeeks": 4
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      },
+      "sustainedContraction": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "inferential",
+          "distinctVerifiedPlayedOutcomes": 50,
+          "isoWeeks": 4
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      },
+      "sustainedExpansion": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "inferential",
+          "distinctVerifiedPlayedOutcomes": 50,
+          "isoWeeks": 4
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      }
+    }
+  },
+  "study": {
+    "activationAllowed": false,
+    "arms": {
+      "candidate": "recent_workload",
+      "control": "released_baseline"
+    },
+    "captureRoot": "data/eval/prospective-2027/capture-v2",
+    "coverageBasis": "capture_conditional",
+    "diagnosticComparatorRule": "A diagnostic comparator cannot qualify an arm for release. The primary contrast is valid for a release recommendation only when the baseline comparator's provenance is serving, non-diagnostic and production-equivalent, and the candidate is serving, non-diagnostic. Fixture or retrospective_diagnostic provenance is reported as a dry-run/diagnostic result and never qualifies release.",
+    "evidenceKind": "dry_run_draft_protocol",
+    "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+    "fitCutoffPolicy": {
+      "description": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+      "floorUtc": "2026-12-09T12:00:00Z",
+      "mode": "rolling",
+      "perArmFloorUtc": {
+        "recent_workload": "2026-12-09T12:00:00Z",
+        "released_baseline": "2026-12-15T00:00:00Z"
+      },
+      "requireNotAfterCommit": true,
+      "requireNotAfterIssue": true,
+      "requireStrictlyBeforeOrigin": true,
+      "source": "protocol fit-cutoff policy"
+    },
+    "missedSlotsPolicy": "missed H24 slots/cases in the declared study window are reported separately under coverage.accountancy and never enter capture-conditional coverage denominators, matched pairs or release gates",
+    "protocolFrozenAtUtc": null,
+    "protocolId": "prospective-workload-2027",
+    "protocolPart": "I.4",
+    "protocolRulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+    "protocolSha256": "cc3d366eb994882844bcfe837b3c9e193fa0b708e38519f1b5641ce371b281d6",
+    "protocolStatus": "draft",
+    "protocolVersion": 2,
+    "releaseConclusion": "pending_no_release_eligible_pairs",
+    "releaseEligible": false,
+    "season": "2027",
+    "seasonType": "regular",
+    "stopDate": "2027-04-11",
+    "storeVersion": "prospective-2027-h24-v2"
+  }
+}

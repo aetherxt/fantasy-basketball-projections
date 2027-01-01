@@ -74,6 +74,19 @@ For a stratum with raw donor weights ``w_i = 0.5 ** (age_days / half_life)``:
 All four values are learned on earlier development folds by the diagnostic
 driver; defaults here are neutral fallbacks for unit tests and callers that do
 not tune.
+
+Update-rule versioning (Fix 5)
+------------------------------
+
+The shared update rule in :func:`model.online_role_eval.build_pooled_profile`
+now contributes the prior pseudo-exposure exactly once for zero-history
+profiles (``online-role-eval-2``, rule ``v2_single_empty``).  This adapter
+inherits that corrected rule by default; ``build_challenger_profile`` accepts
+``prior_update_rule`` and forwards it unchanged to ``oe`` for explicit
+legacy reproduction of the archived ``online-role-eval-1`` predictions
+(``v1_double_empty``).  The prior artifact schema/fit is unaffected, so
+``PRIOR_VERSION`` stays ``opening-role-prior-1`` and the fitted artifacts are
+byte-identical under both rules; only zero-history profile rates/counts change.
 """
 from __future__ import annotations
 
@@ -858,7 +871,8 @@ def build_challenger_profile(rows_used, target_day, team, prior, params, *,
                              player_id=None, cohort=None, use_rookie_pool=False,
                              return_case=False, post_return_appearances=None,
                              as_of_date=None, arm_label="challenger_prior",
-                             position=None, shrinkage=None):
+                             position=None, shrinkage=None,
+                             prior_update_rule=None):
     """Build a challenger profile through the exact broad-arm update rule.
 
     The prior summary, per-minute rates, conversion and donor templates come
@@ -867,6 +881,9 @@ def build_challenger_profile(rows_used, target_day, team, prior, params, *,
     injury-return half-life multipliers and return dispersion are identical to
     the broad arm.  ``coldStartSigmaScale`` adds prior-dispersion uncertainty
     for cold starts after the broad-arm profile is built (no-op at 0.0).
+    ``prior_update_rule`` is forwarded to ``oe.build_pooled_profile``: the
+    default is the corrected ``oe.PRIOR_UPDATE_RULE``; pass
+    ``oe.LEGACY_PRIOR_UPDATE_RULE`` only to reproduce archived v1 artifacts.
     """
     rows_used = list(rows_used or [])
     if player_id is None:
@@ -885,7 +902,8 @@ def build_challenger_profile(rows_used, target_day, team, prior, params, *,
         rows_used, target_day, team, pool, params, cohort=cohort,
         use_rookie_pool=True, return_case=return_case,
         post_return_appearances=post_return_appearances,
-        as_of_date=as_of_date, arm_label=arm_label)
+        as_of_date=as_of_date, arm_label=arm_label,
+        prior_update_rule=prior_update_rule)
     if profile is None:
         return None
     metadata = profile.setdefault("onlineRoleMetadata", {})

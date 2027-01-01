@@ -1475,16 +1475,36 @@ def build_slot_predictions(server: PretipServer, *, origin,
 def records_from_predictions(slot_predictions: dict, manifest: dict, *,
                              actual_issue_utc, consumed_source_cutoff_utc=None,
                              monotonic_started=None, monotonic_ended=None,
-                             extra_slot_provenance=None) -> list[dict]:
+                             extra_slot_provenance=None,
+                             diagnostic_capture=False, clock_mode="live",
+                             audited_timing_override=False,
+                             issue_source=None) -> list[dict]:
     """Build immutable contract records for one slot from slot predictions.
 
     All records in one slot publication share the actual wall-clock issue time
     supplied here; when it postdates the origin-known tipoff each record is
     explicitly flagged ``lateIssuance: true`` (never retro-edited).
+
+    Fix 1 evidence contract:
+
+    * ``actual_issue_utc`` is the pre-write issue evidence.  Live publication
+      always supplies a real wall-clock value; fixture-clock/audited-override
+      captures are diagnostic (``diagnostic=True``,
+      ``provenance.kind='retrospective_diagnostic'``) and never release-eligible.
+    * The real post-append commit time is measured after these immutable rows
+      are appended and is recorded separately in the capture-manifest slot and
+      staging publication (the grader's ``_record_commit_evidence`` fallback);
+      records never carry pre-append commit keys.
+    * Strict pre-tip cutoff: issue at or after the origin-known tipoff is
+      flagged ``lateIssuance=true`` (the grader excludes ``>= tipoff``).
     """
     actual_iso = pc.iso_utc(actual_issue_utc)
     actual_dt = pc.parse_utc(actual_iso)
     origin_slot = slot_predictions["originSlot"]
+    diagnostic_capture = bool(diagnostic_capture)
+    clock_mode = str(clock_mode or "live")
+    issue_source = issue_source or (
+        "fixture_clock" if clock_mode == "fixture" else "live_wall_clock")
     records = []
     for row in slot_predictions["universe"]:
         case = case_from_universe_row(row)
@@ -1493,7 +1513,8 @@ def records_from_predictions(slot_predictions: dict, manifest: dict, *,
         if not tipoff_iso:
             raise PretipServingError(
                 f"universe row {case_key!r} has no origin-known tipoff")
-        late = actual_dt > pc.parse_utc(tipoff_iso)
+        # Strict pre-tip cutoff: issue at or after the tipoff is late.
+        late = actual_dt >= pc.parse_utc(tipoff_iso)
         for arm in ARMS:
             prediction = slot_predictions["predictions"][arm].get(case_key)
             if prediction is None:
@@ -1514,6 +1535,12 @@ def records_from_predictions(slot_predictions: dict, manifest: dict, *,
                     "evidenceIds": list(slot_predictions["evidenceIds"]),
                 }
             provenance = dict(prediction.get("provenance") or {})
+            if diagnostic_capture:
+                provenance["kind"] = "retrospective_diagnostic"
+                provenance["captureClockMode"] = clock_mode
+                provenance["auditedTimingOverride"] = bool(
+                    audited_timing_override)
+                provenance["diagnosticCapture"] = True
             consumed = dict(provenance.get("consumedEvidence") or {})
             consumed["publication"] = {
                 "actualIssueUtc": actual_iso,
@@ -1524,6 +1551,9 @@ def records_from_predictions(slot_predictions: dict, manifest: dict, *,
                     actual_iso, case["scheduledOriginUtc"]),
                 "beforeVerifiedTipoff": not late,
                 "lateIssuance": bool(late),
+                "clockMode": clock_mode,
+                "diagnosticCapture": diagnostic_capture,
+                "auditedTimingOverride": bool(audited_timing_override),
                 "consumedSourceCutoffUtc": (
                     pc.iso_utc(consumed_source_cutoff_utc)
                     if consumed_source_cutoff_utc is not None else None),
@@ -1536,6 +1566,18 @@ def records_from_predictions(slot_predictions: dict, manifest: dict, *,
                     and monotonic_ended is not None else None),
             }
             provenance["consumedEvidence"] = consumed
+            provenance["timing"] = {
+                "actualIssueUtc": actual_iso,
+                "clockMode": clock_mode,
+                "issueSource": issue_source,
+                "diagnosticCapture": diagnostic_capture,
+                "auditedTimingOverride": bool(audited_timing_override),
+                "commitEvidence": "capture-manifest.slot.actualCommitUtc",
+                "note": (
+                    "pre-write issue evidence only; the post-append commit is "
+                    "recorded in the capture-manifest slot and staging "
+                    "publication after the atomic store append"),
+            }
             if extra_slot_provenance:
                 for key, value in extra_slot_provenance.items():
                     if key not in provenance:
@@ -1574,7 +1616,7 @@ def records_from_predictions(slot_predictions: dict, manifest: dict, *,
                 reason=prediction.get("reason"),
                 result=prediction.get("result"),
                 fallback=prediction.get("fallback"),
-                diagnostic=False,
+                diagnostic=diagnostic_capture,
                 extra=extra,
             )
             records.append(record)

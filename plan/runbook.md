@@ -365,34 +365,62 @@ capture writer (`model.pretip_capture`, Part I.3) and the label reader /
 grader (`model.pretip_grade`, Part I.4) are separate. The **main database is
 never written**: every command opens it read-only, and live capture runs
 against a private consistent copy under `data/eval/prospective-2027/working/`.
-The frozen protocol is `implementation/prospective-2027/protocol/protocol.json`
+The current frozen protocol is the successor v2 at
+`implementation/prospective-2027/protocol/protocol.json` (SHA-256
+`5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93`,
+`version=2`, `frozenAtUtc` `2027-01-01T16:19:58Z`, `rulesSha256` `e569279a…`,
+`firstEligibleSlotUtc` `2027-01-01T18:00:00Z`); it targets the new store
+`data/eval/prospective-2027/capture-v2/`. The original v1 protocol is
+archived byte-identically at
+`implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json`
 (SHA-256 `41e92e5db1c17bbb05c3927880f9fcfb03ddf5005304593e969b6802645110cf`,
-`frozenAtUtc` `2026-12-30T22:06:57Z`; rules `11f4fd7f…`). Keep the capture
-store immutable and never hand-edit a record, label package or grade
-directory.
+`frozenAtUtc` `2026-12-30T22:06:57Z`; rules `11f4fd7f…`); the v1 first pair
+stays valid under it and is regraded with explicit v1 store paths. Keep the
+capture stores immutable and never hand-edit a record, label package or grade
+directory. The full successor command set (fresh snapshot, next-slot
+preflight/capture, v2 grading and v1 regrade) is in the
+[Fix 4 runbook v2 commands](../implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md).
+
+**Data availability.** This checkout has no `data/` tree (no main DB, private
+snapshot, v1 capture store/grade, verified finals, replay DB or v2 store), so
+the live commands below were not executed here; Fix 4's frozen-v2 rehearsal
+and Fix 1's synthetic clock exercises ran on temporary roots. Commands below
+are ready for a restored workspace.
 
 Run all commands from the project root:
 
 ```sh
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
 PY=model/.venv/bin/python
-DB=data/eval/prospective-2027/working/pretip-20261230T1400Z.sqlite3   # private snapshot a5ec3230…
+DB=data/eval/prospective-2027/working/pretip-v2-<UTC>.sqlite3   # fresh origin-known snapshot for v2
+CAPTURE_V2=data/eval/prospective-2027/capture-v2
 
 # Protocol identity and validation (frozen; do not edit after first publication)
 $PY -m model.prospective_protocol show
 $PY -m model.prospective_protocol validate --protocol implementation/prospective-2027/protocol/protocol.json
+$PY -m model.prospective_protocol validate \
+  --protocol implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json
 
-# Read-only live preflight for the next H24 slot (no writes; writes a timestamped record only with --write-record)
-$PY -m model.pretip_capture preflight --origin 2026-12-31T22:00:00Z --slot H24 --db "$DB"
+# Read-only live preflight for the next eligible H24 slot (no writes)
+$PY -m model.pretip_capture preflight --origin 2027-01-01T18:00:00Z --slot H24 \
+  --db "$DB" --capture-root "$CAPTURE_V2" \
+  --protocol-file implementation/prospective-2027/protocol/protocol.json --require-frozen
 
 # Capture one H24 slot at its scheduled origin (enumerate origin-known universe,
 # forecast both arms from the same origin-known inputs, append immutable records).
-# Run within +/-30 min of the slot and before tipoff.
-$PY -m model.pretip_capture capture --origin 2026-12-31T22:00:00Z --slot H24 --db "$DB"
+# Run within +/-30 min of the slot and strictly before tipoff on the real wall
+# clock; --now/--fixture-clock are for temporary fixtures only (diagnostic and
+# never release-eligible) and are refused on live roots.
+$PY -m model.pretip_capture capture --origin 2027-01-01T18:00:00Z --slot H24 \
+  --db "$DB" --capture-root "$CAPTURE_V2" \
+  --protocol-file implementation/prospective-2027/protocol/protocol.json \
+  --json-out "$CAPTURE_V2/last-capture.json"
 
 # Safe retry/resume after an interruption or duplicate delivery (idempotent replay;
 # conflicting duplicates are rejected and leave the store unchanged)
-$PY -m model.pretip_capture resume --origin 2026-12-31T22:00:00Z --slot H24
+$PY -m model.pretip_capture resume --origin 2027-01-01T18:00:00Z --slot H24 \
+  --capture-root "$CAPTURE_V2" \
+  --protocol-file implementation/prospective-2027/protocol/protocol.json
 
 # Regenerate the synthetic contract fixture consumed by the grader tests
 $PY -m model.pretip_capture fixture --output model/fixtures/prospective-2027/capture --overwrite
@@ -407,17 +435,18 @@ label revision and a new grade directory while the earlier grade and the
 forecast store are preserved.
 
 ```sh
+# v2 store: ingest verified DB finals and grade under the frozen v2 protocol
 $PY -m model.pretip_grade ingest-labels \
-  --store data/eval/prospective-2027/capture/store \
-  --universe data/eval/prospective-2027/capture/universe.jsonl \
-  --capture-manifest data/eval/prospective-2027/capture/capture-manifest.json \
+  --store data/eval/prospective-2027/capture-v2/store \
+  --universe data/eval/prospective-2027/capture-v2/universe.jsonl \
+  --capture-manifest data/eval/prospective-2027/capture-v2/capture-manifest.json \
   --db data/player-projections.sqlite3 \
   --protocol implementation/prospective-2027/protocol/protocol.json
 
 $PY -m model.pretip_grade grade \
-  --store data/eval/prospective-2027/capture/store \
-  --universe data/eval/prospective-2027/capture/universe.jsonl \
-  --capture-manifest data/eval/prospective-2027/capture/capture-manifest.json \
+  --store data/eval/prospective-2027/capture-v2/store \
+  --universe data/eval/prospective-2027/capture-v2/universe.jsonl \
+  --capture-manifest data/eval/prospective-2027/capture-v2/capture-manifest.json \
   --db data/player-projections.sqlite3 \
   --protocol implementation/prospective-2027/protocol/protocol.json
 
@@ -425,12 +454,37 @@ $PY -m model.pretip_grade grade \
 $PY -m model.pretip_grade show
 $PY -m model.pretip_grade show-labels
 
-# Fixture dry-run (no live store/DB writes) for grader verification
+# v1 original-pair regrade: use the archived v1 protocol and explicit v1 store
+# paths with a DB snapshot containing verified 12/31 finals; the pending grade,
+# original forecasts and earlier label packages stay intact.
+V1_PROTOCOL=implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json
+$PY -m model.pretip_grade ingest-labels \
+  --store data/eval/prospective-2027/capture/store \
+  --universe data/eval/prospective-2027/capture/universe.jsonl \
+  --capture-manifest data/eval/prospective-2027/capture/capture-manifest.json \
+  --db <snapshot-with-verified-finals.sqlite3> --as-of 2027-01-01T12:00:00Z \
+  --protocol "$V1_PROTOCOL"
+$PY -m model.pretip_grade grade \
+  --store data/eval/prospective-2027/capture/store \
+  --universe data/eval/prospective-2027/capture/universe.jsonl \
+  --capture-manifest data/eval/prospective-2027/capture/capture-manifest.json \
+  --db <snapshot-with-verified-finals.sqlite3> --as-of 2027-01-01T12:00:00Z \
+  --protocol "$V1_PROTOCOL"
+
+# Fixture dry-runs (no live store/DB writes) for grader verification
 $PY -m model.pretip_grade grade \
   --fixture model/fixtures/prospective-2027/grading \
   --protocol implementation/prospective-2027/protocol/protocol.draft.json \
   --out-root /tmp/prospective-grading-dry-run
+$PY -m model.pretip_grade grade \
+  --fixture model/fixtures/prospective-2027/successor \
+  --protocol implementation/prospective-2027/protocol/protocol.v2-draft.json \
+  --out-root /tmp/prospective-grading-successor-dry-run
 ```
+
+The first-pair regrade and v2 slot preflight/capture commands require a
+restored DB and capture store; the [runbook v2 commands](../implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md)
+give the pinned `--labels-dir`, snapshot, pinned `--as-of` and replay checks.
 
 **First pair status (2026-12-30/31).** Slot `H24@2026-12-30T23:00:00Z`, game
 `0022600482` (SAC-BKN), issued `2026-12-30T23:01:03Z`, 48 eligible cases / 96
@@ -441,7 +495,13 @@ official zeros from the 14:16Z snapshot. Pre-final grade
 `lbl-53f1c103da8754a4`): 48/48 outcomes pending, 0 matched pairs,
 `releaseConclusion=pending_no_verified_played_outcomes`,
 `activationAllowed=false`, coverage baseline 47/48 = 97.92% usable, candidate
-48/48 = 100%. The pending grade is retained.
+48/48 = 100%. The pending grade and original forecasts are retained. This
+pair was captured under v1 (`41e92e5d…`); the successor v2 protocol
+(`5fd85b11…`) declares a rolling per-record fit-cutoff policy, records missed
+slots separately from capture-conditional coverage, and declares baseline
+component fallback accounting. No v2 slot has been captured in this checkout
+(no `data/` tree); the frozen-v2 rehearsal used the synthetic successor
+fixture only.
 
 **Regrade after verified finals.** The main DB snapshot dated
 `2026-12-30T14:16:42Z` has no verified finals for the 2026-12-31 target games.

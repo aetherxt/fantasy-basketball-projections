@@ -570,31 +570,92 @@ class ProfileAndSimulatorTests(unittest.TestCase):
         self.assertAlmostEqual(metadata["exposureWeight"], 0.0)
         sigma = math.sqrt(5.0 ** 2 + 15.0 ** 2 / 2.0)
         self.assertAlmostEqual(metadata["sigma"], sigma, places=4)
-        # Shared update-rule note: for zero personal rows the broad
-        # ``oe.build_pooled_profile`` empty-rows branch seeds ``totals`` with
-        # e0*prior_rate and then adds e0*prior_rate again, so the prior rate
-        # enters the debut profile at 2x.  The challenger inherits the exact
-        # same update rule, so its stratum rate is likewise scaled by 2; the
-        # broad arm shows the same 2x scaling of its parent prior rate.
-        expected_rates = 2.0 * np.asarray([resolved["rates"]["fga2"],
-                                           resolved["rates"]["fga3"],
-                                           resolved["rates"]["fta"]])
+        # Fix 5: the shared update rule now contributes the prior exposure
+        # exactly once for zero personal rows, so the debut profile's
+        # per-minute rates equal the resolved prior rates (1x), and count
+        # shapes are e0*prior_rate over beta=e0 (expected count mean = prior
+        # rate).  ``online-role-eval-2`` is the corrected default.
+        self.assertEqual(metadata["version"], oe.EVAL_VERSION)
+        self.assertEqual(metadata["version"], "online-role-eval-2")
+        self.assertEqual(metadata["priorUpdateRule"], oe.PRIOR_UPDATE_RULE)
+        e0 = float(TEST_PARAMS["ratePriorMinutes"])
+        expected_rates = np.asarray([resolved["rates"]["fga2"],
+                                     resolved["rates"]["fga3"],
+                                     resolved["rates"]["fta"]])
         np.testing.assert_allclose(profile["rates"][0], expected_rates,
-                                   atol=1e-9)
+                                   atol=1e-12)
         broad = self._broad(ctx)
         parent = self.artifact["parents"]["rookie_pool"]
         np.testing.assert_allclose(
             broad["rates"][0],
-            2.0 * np.asarray([parent["rates"]["fga2"],
-                              parent["rates"]["fga3"],
-                              parent["rates"]["fta"]]), atol=1e-9)
+            np.asarray([parent["rates"]["fga2"],
+                        parent["rates"]["fga3"],
+                        parent["rates"]["fta"]]), atol=1e-12)
+        self.assertEqual(broad["onlineRoleMetadata"]["version"],
+                         oe.EVAL_VERSION)
+        for stat in ("oreb", "dreb", "ast", "stl", "blk", "tov"):
+            prior_rate = float(resolved["rates"][stat])
+            shape, beta = profile["countParameters"][stat]
+            # Non-negativity floor max(0.2, ...) applies in both rules; with
+            # the fixed synthetic rates only blk (prior 0.0) hits it.
+            self.assertAlmostEqual(shape, max(0.2, e0 * prior_rate),
+                                   places=9, msg=f"challenger:{stat}")
+            self.assertAlmostEqual(beta, e0, places=9, msg=f"challenger:{stat}")
+            if e0 * prior_rate >= 0.2:
+                self.assertAlmostEqual(shape / beta, prior_rate, places=12,
+                                       msg=f"challenger:{stat}")
+            parent_rate = float(parent["rates"][stat])
+            b_shape, b_beta = broad["countParameters"][stat]
+            self.assertAlmostEqual(b_shape, max(0.2, e0 * parent_rate),
+                                   places=8, msg=f"broad:{stat}")
+            self.assertAlmostEqual(b_beta, e0, places=9, msg=f"broad:{stat}")
         expected_conv = np.asarray([resolved["conversion"]["fg2"],
                                     resolved["conversion"]["fg3"],
                                     resolved["conversion"]["ft"]])
         np.testing.assert_allclose(profile["conversion"][0], expected_conv,
                                    atol=1e-9)
+        # Archived v1 legacy rule still available explicitly: 2x prior rates
+        # and 2x count shapes, conversion once, crisp metadata version.
+        legacy = cp.build_challenger_profile(
+            ctx["rowsAll"], ctx["target"], ctx["team"], self.artifact,
+            TEST_PARAMS, player_id=ctx["playerId"], cohort=ctx["cohort"],
+            use_rookie_pool=ctx["useRookie"], return_case=ctx["returnCase"],
+            post_return_appearances=ctx["postOnline"],
+            as_of_date=ctx["target"], arm_label="stratified_prior",
+            shrinkage=shrink,
+            prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE)
+        legacy_meta = legacy["onlineRoleMetadata"]
+        self.assertEqual(legacy_meta["version"], oe.LEGACY_EVAL_VERSION)
+        self.assertEqual(legacy_meta["version"], "online-role-eval-1")
+        self.assertEqual(legacy_meta["priorUpdateRule"],
+                         oe.LEGACY_PRIOR_UPDATE_RULE)
+        np.testing.assert_allclose(legacy["rates"][0], 2.0 * expected_rates,
+                                   atol=1e-12)
+        for stat in ("oreb", "dreb", "ast", "stl", "blk", "tov"):
+            prior_rate = float(resolved["rates"][stat])
+            shape, beta = legacy["countParameters"][stat]
+            self.assertAlmostEqual(shape, max(0.2, 2.0 * e0 * prior_rate),
+                                   places=9, msg=f"legacy:{stat}")
+            self.assertAlmostEqual(beta, e0, places=9, msg=f"legacy:{stat}")
+        np.testing.assert_allclose(legacy["conversion"][0], expected_conv,
+                                   atol=1e-9)
+        # mHat/sigma are unchanged by the prior-rule version.
+        self.assertAlmostEqual(legacy_meta["mHat"], metadata["mHat"], places=8)
+        self.assertAlmostEqual(legacy_meta["sigma"], metadata["sigma"],
+                               places=8)
+        broad_legacy = oe.build_pooled_profile(
+            ctx["rowsAll"], ctx["target"], ctx["team"], self.base,
+            TEST_PARAMS, cohort=ctx["cohort"],
+            use_rookie_pool=ctx["useRookie"], return_case=ctx["returnCase"],
+            post_return_appearances=ctx["postOnline"],
+            as_of_date=ctx["target"], arm_label="broad_pool",
+            prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE)
+        np.testing.assert_allclose(
+            broad_legacy["rates"][0],
+            2.0 * np.asarray([parent["rates"]["fga2"],
+                              parent["rates"]["fga3"],
+                              parent["rates"]["fta"]]), atol=1e-12)
         # Debut forecast differs from the broad prior (different prior mean).
-        broad = self._broad(ctx)
         self.assertNotAlmostEqual(broad["onlineRoleMetadata"]["mHat"],
                                   metadata["mHat"], places=3)
 
@@ -666,6 +727,74 @@ class ProfileAndSimulatorTests(unittest.TestCase):
                                float(weights.sum()), places=4)
         self.assertGreater(metadata["exposureWeight"], 0.0)
         self.assertEqual(metadata["rowsUsed"], 2)
+
+    def test_populated_history_profiles_identical_under_both_rules(self):
+        # Fix 5 populated-history parity: the prior exposure enters once under
+        # both the corrected v2 rule and the archived v1 rule when personal
+        # rows exist, so every numeric profile field and the aligned draws are
+        # bit-identical; only the metadata version/rule labels differ.
+        shrink = {"kappaMinutes": 2.0, "kappaRateMinutes": 240.0,
+                  "kappaConversionAttempts": 100.0, "coldStartSigmaScale": 0.0}
+        missing_rows = [dict(row, player="m01")
+                        for row in self.bundle["histories"]["v11"][:10]]
+        contexts = [
+            ("thin", _target_context(
+                playerId="r05", rowsAll=self.bundle["histories"]["r05"][:2],
+                rowsFixed=self.bundle["histories"]["r05"][:2],
+                useRookie=True)),
+            ("return", _target_context(
+                playerId="v01", rowsAll=self.bundle["histories"]["v01"][:10],
+                rowsFixed=self.bundle["histories"]["v01"][:10],
+                useRookie=False, returnCase=True, postOnline=0, team="T2",
+                cohort=0)),
+            ("missing_bio_populated", _target_context(
+                playerId="m01", rowsAll=missing_rows,
+                rowsFixed=missing_rows, useRookie=False, team="T2")),
+        ]
+        for name, ctx in contexts:
+            current = self._challenger(ctx, shrink)
+            legacy = cp.build_challenger_profile(
+                ctx["rowsAll"], ctx["target"], ctx["team"], self.artifact,
+                TEST_PARAMS, player_id=ctx["playerId"], cohort=ctx["cohort"],
+                use_rookie_pool=ctx["useRookie"],
+                return_case=ctx["returnCase"],
+                post_return_appearances=ctx["postOnline"],
+                as_of_date=ctx["target"], arm_label="stratified_prior",
+                shrinkage=shrink,
+                prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE)
+            current_meta = current["onlineRoleMetadata"]
+            legacy_meta = legacy["onlineRoleMetadata"]
+            self.assertEqual(current_meta["version"], oe.EVAL_VERSION)
+            self.assertEqual(legacy_meta["version"], oe.LEGACY_EVAL_VERSION)
+            self.assertEqual(current_meta["priorUpdateRule"],
+                             oe.PRIOR_UPDATE_RULE)
+            self.assertEqual(legacy_meta["priorUpdateRule"],
+                             oe.LEGACY_PRIOR_UPDATE_RULE)
+            for key in ("rowsUsed", "mHat", "sigma", "priorMinutesMean",
+                        "exposureWeight", "rateExposureMinutes",
+                        "priorSource", "stratum"):
+                self.assertEqual(current_meta[key], legacy_meta[key],
+                                 f"{name}:{key}")
+            np.testing.assert_array_equal(current["rates"], legacy["rates"],
+                                          err_msg=f"{name}:rates")
+            np.testing.assert_array_equal(current["conversion"],
+                                          legacy["conversion"],
+                                          err_msg=f"{name}:conversion")
+            for stat in current["countParameters"]:
+                self.assertEqual(current["countParameters"][stat],
+                                 legacy["countParameters"][stat],
+                                 f"{name}:{stat}")
+            a = cp.simulate_challenger_profile(
+                current, player_id=ctx["playerId"], team=ctx["team"],
+                game=ctx["game"], seed=ctx["seed"])
+            b = cp.simulate_challenger_profile(
+                legacy, player_id=ctx["playerId"], team=ctx["team"],
+                game=ctx["game"], seed=ctx["seed"])
+            np.testing.assert_array_equal(a["_draws"], b["_draws"],
+                                          err_msg=f"{name}:draws")
+            np.testing.assert_array_equal(a["_minutesDraws"],
+                                          b["_minutesDraws"],
+                                          err_msg=f"{name}:minutes")
 
     def test_return_keeps_established_rates_with_exposure_shrinkage(self):
         pre = self.bundle["histories"]["v01"][:10]
@@ -927,6 +1056,31 @@ class FixtureTests(unittest.TestCase):
                 self.assertAlmostEqual(metadata[key],
                                        expected["profile"][key], places=4,
                                        msg=f"{name}:{key}")
+            self.assertEqual(metadata["version"],
+                             expected["profile"]["version"], name)
+            self.assertEqual(metadata["priorUpdateRule"],
+                             expected["profile"]["priorUpdateRule"], name)
+            self.assertEqual(metadata["version"], oe.EVAL_VERSION, name)
+            self.assertEqual(metadata["priorUpdateRule"],
+                             oe.PRIOR_UPDATE_RULE, name)
+            profile_rates = np.asarray(profile["rates"])[0]
+            for index, stat in enumerate(("fga2", "fga3", "fta")):
+                self.assertAlmostEqual(
+                    float(profile_rates[index]),
+                    expected["profile"]["ratesRow0"][stat], places=9,
+                    msg=f"{name}:profileRate:{stat}")
+            profile_conv = np.asarray(profile["conversion"])[0]
+            for index, shot in enumerate(("fg2", "fg3", "ft")):
+                self.assertAlmostEqual(
+                    float(profile_conv[index]),
+                    expected["profile"]["conversionRow0"][shot], places=9,
+                    msg=f"{name}:profileConv:{shot}")
+            for stat, values in expected["profile"]["countParameters"].items():
+                shape, beta = profile["countParameters"][stat]
+                self.assertAlmostEqual(shape, values[0], places=9,
+                                       msg=f"{name}:shape:{stat}")
+                self.assertAlmostEqual(beta, values[1], places=9,
+                                       msg=f"{name}:beta:{stat}")
             result = cp.simulate_challenger_profile(
                 profile, player_id=spec["playerId"], team=spec["team"],
                 game={"gameId": spec["gameId"], "targetDate": spec["targetDay"]},
@@ -946,6 +1100,100 @@ class FixtureTests(unittest.TestCase):
                 game={"gameId": spec["gameId"], "targetDate": spec["targetDay"]},
                 seed=spec["seed"])
             np.testing.assert_allclose(fpts, again["_draws"])
+            # Fix 5: zero-history prior contributes exposure once.  The
+            # debut case's profile rates are exactly its resolved prior rates
+            # (1x), and count shapes are e0*prior_rate; populated-history
+            # cases keep identical corrected/archived-v1 rates and counts.
+            archived = expected["archivedV1"]
+            if name == "debut_zero_history":
+                e0 = float(params["ratePriorMinutes"])
+                for stat in ("fga2", "fga3", "fta"):
+                    self.assertAlmostEqual(
+                        expected["profile"]["ratesRow0"][stat],
+                        expected["rates"][stat], places=9,
+                        msg=f"debut prior-once rate {stat}")
+                    self.assertAlmostEqual(
+                        archived["ratesRow0"][stat],
+                        2.0 * expected["rates"][stat], places=9,
+                        msg=f"debut archived 2x rate {stat}")
+                for stat in ("oreb", "dreb", "ast", "stl", "tov"):
+                    prior = float(expected["rates"][stat])
+                    shape, beta = expected["profile"]["countParameters"][stat]
+                    # expected rates are rounded to 10 decimals; shape uses
+                    # the unrounded prior rate, so allow the rounding epsilon.
+                    self.assertAlmostEqual(shape, e0 * prior, places=8)
+                    self.assertAlmostEqual(beta, e0, places=9)
+                    self.assertAlmostEqual(shape / beta, prior, places=8)
+                    archived_shape, archived_beta = \
+                        archived["countParameters"][stat]
+                    self.assertAlmostEqual(archived_shape,
+                                           2.0 * shape, places=9)
+                    self.assertAlmostEqual(archived_beta, e0, places=9)
+                self.assertNotEqual(
+                    expected["forecast"]["fptsMedian"],
+                    archived["forecast"]["fptsMedian"])
+                self.assertEqual(
+                    expected["forecast"]["minutesMedian"],
+                    archived["forecast"]["minutesMedian"])
+            else:
+                for key in ("ratesRow0", "conversionRow0",
+                            "countParameters"):
+                    self.assertEqual(archived[key], expected["profile"][key],
+                                     f"{name}:{key}")
+                self.assertEqual(archived["forecast"]["fptsMedian"],
+                                 expected["forecast"]["fptsMedian"], name)
+                self.assertEqual(archived["forecast"]["minutesMedian"],
+                                 expected["forecast"]["minutesMedian"], name)
+            # Legacy rule path reproduces the archivedV1 block exactly.
+            legacy_profile = cp.build_challenger_profile(
+                rows, spec["targetDay"], spec["team"], self.artifact, params,
+                player_id=spec["playerId"], cohort=spec.get("cohort"),
+                use_rookie_pool=spec["useRookie"],
+                return_case=spec["returnCase"],
+                post_return_appearances=spec.get("postOnline", 0),
+                as_of_date=spec["targetDay"], arm_label="stratified_prior",
+                shrinkage=shrink,
+                prior_update_rule=oe.LEGACY_PRIOR_UPDATE_RULE)
+            legacy_meta = legacy_profile["onlineRoleMetadata"]
+            self.assertEqual(legacy_meta["version"],
+                             archived["profile"]["version"], name)
+            self.assertEqual(legacy_meta["version"],
+                             oe.LEGACY_EVAL_VERSION, name)
+            self.assertEqual(legacy_meta["priorUpdateRule"],
+                             oe.LEGACY_PRIOR_UPDATE_RULE, name)
+            for key in ("mHat", "sigma", "priorMinutesMean",
+                        "exposureWeight"):
+                self.assertAlmostEqual(legacy_meta[key],
+                                       archived["profile"][key], places=4,
+                                       msg=f"{name}:legacy:{key}")
+            legacy_rates = np.asarray(legacy_profile["rates"])[0]
+            for index, stat in enumerate(("fga2", "fga3", "fta")):
+                self.assertAlmostEqual(
+                    float(legacy_rates[index]),
+                    archived["ratesRow0"][stat], places=9,
+                    msg=f"{name}:legacyRate:{stat}")
+            for stat, values in archived["countParameters"].items():
+                shape, beta = legacy_profile["countParameters"][stat]
+                self.assertAlmostEqual(shape, values[0], places=9,
+                                       msg=f"{name}:legacyShape:{stat}")
+                self.assertAlmostEqual(beta, values[1], places=9,
+                                       msg=f"{name}:legacyBeta:{stat}")
+            legacy_result = cp.simulate_challenger_profile(
+                legacy_profile, player_id=spec["playerId"],
+                team=spec["team"],
+                game={"gameId": spec["gameId"],
+                      "targetDate": spec["targetDay"]},
+                seed=spec["seed"])
+            legacy_fpts = np.asarray(legacy_result["_draws"],
+                                     dtype=np.float64)
+            legacy_minutes = np.asarray(legacy_result["_minutesDraws"],
+                                        dtype=np.float64)
+            self.assertAlmostEqual(float(np.median(legacy_fpts)),
+                                   archived["forecast"]["fptsMedian"],
+                                   places=2, msg=f"{name}:legacyFpts")
+            self.assertAlmostEqual(float(np.median(legacy_minutes)),
+                                   archived["forecast"]["minutesMedian"],
+                                   places=2, msg=f"{name}:legacyMinutes")
 
 
 if __name__ == "__main__":

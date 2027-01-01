@@ -16,8 +16,11 @@ Covers the audit cases required by the task brief:
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import math
+import tarfile
+import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
@@ -30,6 +33,35 @@ from . import online_role_eval as oe
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE_DIR = ROOT / "implementation/prospective-2027/part-2-task-5"
+FIX5_DIR = ROOT / "implementation/prospective-2027/part-1-fix-5"
+V1_CODE_DIR = FIX5_DIR / "rotation-v1-code"
+# Version-1 code bytes (git commit c6a4104) preserved for archive verification:
+# the archived evidence hashes.json / SHA256SUMS still pin these three files.
+V1_CODE_SNAPSHOTS = {
+    "model/challenger_rotation.py": V1_CODE_DIR / "challenger_rotation.py",
+    "tests/test_challenger_rotation.py": V1_CODE_DIR / "test_challenger_rotation.py",
+    "implementation/prospective-2027/part-2-task-5/build_diagnostic.py":
+        V1_CODE_DIR / "build_diagnostic.py",
+}
+V1_CODE_SHA256 = {
+    "model/challenger_rotation.py":
+        "6bc1e227b1e73228a8697c5373acdd2a9c45a45b69fe871ed16771a5b8ca1b5c",
+    "tests/test_challenger_rotation.py":
+        "4bd9e76540542186ad8a69de2b84920e4631a43cef55b790817a787c3ddca278",
+    "implementation/prospective-2027/part-2-task-5/build_diagnostic.py":
+        "5e6a7cd114a5a1a7c9b41def399b437faa3b8bbc5de0202a25dcedcd875ebdef",
+}
+V1_MANIFEST_SHA256 = "7373bc82dfa86a20d25bbdc4bc7ea28ef883b87be41a8b36f1d191d3173f1d62"
+V1_FIXTURE_DATA_SHA256 = "bb45a57dac4b4d568c33d47cc1db62f3ce8644adbdabdbd808a2fbddfecb5b7b"
+
+
+def _load_builder_module():
+    """Import the II.5 builder script without touching the replay DB."""
+    path = ROOT / "implementation/prospective-2027/part-2-task-5/build_diagnostic.py"
+    spec = importlib.util.spec_from_file_location("ii5_build_diagnostic_under_test", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 # ---------------------------------------------------------------------------
@@ -142,6 +174,61 @@ def _spec(team="T1", game="0022500999", season="2025", players=None, *,
 
 def _profiles(*player_ids, team="T1", minutes=30.0):
     return {pid: _profile_for(pid, team=team, minutes=minutes) for pid in player_ids}
+
+
+# ---------------------------------------------------------------------------
+# Overtime-inference row builders (Fix 5a: 25 team-minutes per OT period per
+# team, 50 player-minutes across both teams; 5 players on court).
+
+
+def _ot_cell(seconds):
+    return {"seconds": float(seconds), "attempts": [0, 0, 0], "makes": [0, 0, 0]}
+
+
+def _ot_row(player, team, *, regulation_minutes=48.0, overtime_minutes=0.0,
+            minutes=None, quarter=True, status="played", **extra):
+    cells = None
+    if quarter:
+        cells = [_ot_cell(regulation_minutes * 60.0 / 4.0) for _ in range(4)]
+        cells.append(_ot_cell(overtime_minutes * 60.0))
+    if minutes is None:
+        minutes = float(regulation_minutes) + float(overtime_minutes)
+    row = {"player": player, "team": team, "game": f"g-{team}",
+           "date": "2025-11-20", "status": status, "min": float(minutes),
+           "quarter": cells}
+    row.update(extra)
+    return row
+
+
+def _ot_team(team, ot_periods, *, players=5, regulation_minutes=None,
+             quarter=True, **overrides):
+    """Team rows summing to 240 + 25*ot_periods player-minutes.
+
+    The first five players play ``5 * ot_periods`` overtime minutes each, so
+    the team's OT exposure is 25 player-minutes (1500 player-seconds) per
+    period.  With ``players=5`` every player has 48 regulation minutes.
+    """
+    if regulation_minutes is None:
+        regulation_minutes = 240.0 / float(players)
+    full_overtime = 5.0 * float(ot_periods)
+    rows = []
+    for index in range(players):
+        rows.append(_ot_row(
+            f"{team}{index}", team,
+            regulation_minutes=regulation_minutes,
+            overtime_minutes=(full_overtime if index < 5 else 0.0),
+            quarter=quarter, **overrides))
+    return rows
+
+
+def _ot_game(ot_periods, *, home="H", away="A", home_override=None,
+             away_override=None):
+    rows = {}
+    for row in _ot_team(home, ot_periods, **(home_override or {})):
+        rows[row["player"]] = row
+    for row in _ot_team(away, ot_periods, **(away_override or {})):
+        rows[row["player"]] = row
+    return rows
 
 
 class ProjectionTests(unittest.TestCase):
@@ -894,6 +981,308 @@ class RealizedLineupDiagnosticTests(unittest.TestCase):
             self.assertTrue(np.all(np.asarray(player["minutes"]) <= 53.0 + 1e-9))
 
 
+class OvertimeInferenceTests(unittest.TestCase):
+    """Fix 5a: DB-free OT-period inference from appearance rows."""
+
+    def test_zero_one_two_periods_both_teams_fifty_minute_rule(self):
+        for periods in (0, 1, 2):
+            rows = _ot_game(periods)
+            total_ot_seconds = math.fsum(
+                cell["seconds"] for row in rows.values()
+                for cell in row["quarter"][4:])
+            # One OT period = 25 team player-minutes per team = 50 player-
+            # minutes across both teams = 3000 player-seconds.
+            self.assertAlmostEqual(total_ot_seconds, 3000.0 * periods, places=6)
+            self.assertEqual(cr.infer_ot_periods(rows), periods)
+        # Regression for the version-1 double-count: summing both teams' OT
+        # seconds and dividing by 25 reports 2 periods for a 1OT game (and 4
+        # for a 2OT game, which estimate_ot_probabilities folded to 2).
+        one = _ot_game(1)
+        total_one = math.fsum(cell["seconds"] for row in one.values()
+                              for cell in row["quarter"][4:])
+        self.assertEqual(int(round(total_one / 60.0 / 25.0)), 2)
+        self.assertEqual(cr.infer_ot_periods(one), 1)
+        two = _ot_game(2)
+        total_two = math.fsum(cell["seconds"] for row in two.values()
+                              for cell in row["quarter"][4:])
+        self.assertEqual(int(round(total_two / 60.0 / 25.0)), 4)
+        self.assertEqual(cr.infer_ot_periods(two), 2)
+
+    def test_one_complete_team_uses_twenty_five_minute_rule(self):
+        for periods in (1, 2):
+            # Only the home team's quarter cells are usable; the away rows
+            # still carry complete total minutes.  The complete team's own
+            # 25 player-minutes per period decide (never a 50-minute sum).
+            rows = _ot_game(periods, away_override={"quarter": False})
+            self.assertEqual(cr.infer_ot_periods(rows), periods)
+            # Same when the other team's rows are absent entirely.
+            home_only = {row["player"]: row for row in _ot_team("H", periods)}
+            self.assertEqual(cr.infer_ot_periods(home_only), periods)
+        # A six-player complete team: 40 regulation minutes each, only the
+        # first five play 5*OT minutes -> 240 regulation + 25*OT overtime.
+        six = {row["player"]: row for row in _ot_team("H", 2, players=6)}
+        self.assertEqual(cr.infer_ot_periods(six), 2)
+        self.assertAlmostEqual(sum(row["min"] for row in six.values()), 290.0)
+
+    def test_partial_unknown_and_team_minutes_fallback(self):
+        # Both teams lack quarter cells: team totals 265 + 265 -> 1 period.
+        rows = _ot_game(1, home_override={"quarter": False},
+                        away_override={"quarter": False})
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        # Partial team totals: home 262 (3 min short of 265), away 265.
+        for row in _ot_team("H", 1, quarter=False):
+            rows[row["player"]]["min"] = row["min"] - 0.6
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        # 2OT with a partial team total of 278 (12 min short of 290) -> 2.
+        rows = _ot_game(2, home_override={"quarter": False},
+                        away_override={"quarter": False})
+        for row in _ot_team("H", 2, quarter=False):
+            rows[row["player"]]["min"] = row["min"] - 2.4
+        self.assertEqual(cr.infer_ot_periods(rows), 2)
+        # Half-up rounding boundary: 252.5 -> 1 with only one team's rows.
+        rows = {row["player"]: row for row in _ot_team("H", 1, quarter=False)}
+        for row in rows.values():
+            row["min"] = row["min"] - 2.5
+        self.assertAlmostEqual(sum(row["min"] for row in rows.values()), 252.5)
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        # A team missing more than half a period (250 = 240 + 10) -> 0.
+        rows = {row["player"]: row for row in _ot_team("H", 1, quarter=False)}
+        for row in rows.values():
+            row["min"] = row["min"] - 3.0
+        self.assertAlmostEqual(sum(row["min"] for row in rows.values()), 250.0)
+        self.assertEqual(cr.infer_ot_periods(rows), 0)
+        # Unknown/absent exposure -> 0.
+        self.assertEqual(cr.infer_ot_periods({}), 0)
+        self.assertEqual(cr.infer_ot_periods(None), 0)
+        self.assertEqual(cr.infer_ot_periods([]), 0)
+        self.assertEqual(cr.infer_ot_periods([
+            {"team": "H", "status": "dnp", "min": 0, "quarter": []}]), 0)
+        rows = {row["player"]: row for row in _ot_team("H", 1, quarter=False)}
+        for row in rows.values():
+            row["min"] = None
+        self.assertEqual(cr.infer_ot_periods(rows), 0)
+
+    def test_all_zero_and_regulation_games_infer_zero(self):
+        rows = _ot_game(0)
+        self.assertTrue(all(cell["seconds"] == 0.0 for row in rows.values()
+                            for cell in row["quarter"][4:]))
+        self.assertEqual(cr.infer_ot_periods(rows), 0)
+        # Zero quarter cells with complete 240-minute team totals.
+        rows = {row["player"]: row for row in _ot_team("H", 1)}
+        for row in rows.values():
+            row["quarter"] = None
+            row["min"] = 48.0
+        self.assertEqual(cr.infer_ot_periods(rows), 0)
+        # Played rows with zero exposure plus a documented DNP row.
+        rows = {row["player"]: row for row in _ot_team("H", 0)}
+        for row in rows.values():
+            row["min"] = 0.0
+            row["quarter"] = None
+        rows["dnp"] = {"team": "H", "status": "dnp", "min": 0,
+                       "quarter": None}
+        self.assertEqual(cr.infer_ot_periods(rows), 0)
+
+    def test_explicit_verified_period_evidence_precedes_quarter_inference(self):
+        rows = {row["player"]: row for row in _ot_team("H", 0)}
+        for row in rows.values():
+            row["gamePeriod"] = 5
+            row["quarter"] = None
+            row["min"] = 240.0
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        # One row carrying the verified game period is enough; the max wins.
+        rows["H0"]["gamePeriod"] = 6
+        self.assertEqual(cr.infer_ot_periods(rows), 2)
+        # String period fields and reconciled closing periods.
+        rows = {row["player"]: row for row in _ot_team("H", 0)}
+        for row in rows.values():
+            row["gamePeriods"] = "5"
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        rows = {row["player"]: row for row in _ot_team("H", 0)}
+        for row in rows.values():
+            row["closing"] = {"reconciled": True, "periods": 5}
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        rows = {row["player"]: row for row in _ot_team("H", 0)}
+        for row in rows.values():
+            row["closing"] = {"reconciled": True, "overtimePeriods": [5]}
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        # Explicit evidence wins over quarter cells and is clipped to max
+        # (10 periods = 6 overtime periods = MAX_OT_PERIODS).
+        rows = _ot_game(0)
+        for row in rows.values():
+            row["gamePeriod"] = 10
+        self.assertEqual(cr.infer_ot_periods(rows), cr.MAX_OT_PERIODS)
+        self.assertEqual(cr.infer_ot_periods(rows, max_periods=2), 2)
+        # Malformed explicit values are ignored -> quarter inference.
+        rows = _ot_game(1)
+        for row in rows.values():
+            row["gamePeriod"] = "not-a-period"
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+
+    def test_inconsistent_complete_teams_and_unverified_quarters(self):
+        # Complete teams disagree (home 1OT, away 2OT): the combined 4500 OT
+        # seconds is 1.5 periods (not an integer), so the largest complete
+        # count is used.
+        rows = {}
+        rows.update({row["player"]: row for row in _ot_team("H", 1)})
+        rows.update({row["player"]: row for row in _ot_team("A", 2)})
+        total = math.fsum(cell["seconds"] for row in rows.values()
+                          for cell in row["quarter"][4:])
+        self.assertAlmostEqual(total, 4500.0)
+        self.assertEqual(cr.infer_ot_periods(rows), 2)
+        # One home row lacks quarter cells: only the away team is complete.
+        rows = _ot_game(1)
+        rows["H0"]["quarter"] = None
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        # Unverified quarter evidence disqualifies quarter cells for both
+        # teams; the minutes fallback then gives 265 -> 1.
+        rows = _ot_game(1)
+        for row in rows.values():
+            row["periodEvidence"] = {"quarter": {"status": "missing"}}
+        self.assertEqual(cr.infer_ot_periods(rows), 1)
+        # Four complete-looking players are not a complete team (five on
+        # court); the complete away team decides (2OT).
+        rows = {row["player"]: row for row in _ot_team("A", 2)}
+        for index in range(4):
+            rows[f"H{index}"] = _ot_row(
+                f"H{index}", "H", regulation_minutes=60.0,
+                overtime_minutes=10.0)
+        self.assertEqual(cr.infer_ot_periods(rows), 2)
+
+
+class BuilderOtWiringTests(unittest.TestCase):
+    """Fix 5a: builder wrappers use the shared helper and version-2 defaults."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.builder = _load_builder_module()
+
+    def test_version_2_identity_and_archived_v1_identity(self):
+        self.assertEqual(cr.FIXTURE_ID, "prospective-2027-rotation-fixture-2")
+        self.assertEqual(cr.FIXTURE_VERSION, "rotation-fixture-2")
+        self.assertEqual(cr.ARCHIVED_FIXTURE_ID,
+                         "prospective-2027-rotation-fixture-1")
+        self.assertEqual(cr.ARCHIVED_FIXTURE_VERSION, "rotation-fixture-1")
+        self.assertEqual(cr.OT_INFERENCE_VERSION, "ot-period-inference-1")
+        self.assertEqual(cr.OT_MINUTES_PER_PERIOD, 25.0)
+        self.assertEqual(cr.OT_GAME_MINUTES_PER_PERIOD, 50.0)
+        self.assertEqual(self.builder.EDITION,
+                         "part-2-task-5-team-rotation-diagnostic-2")
+        self.assertEqual(
+            self.builder.EVIDENCE_DIR_V2,
+            ROOT / "implementation/prospective-2027/part-2-task-5/diagnostic-2")
+        self.assertEqual(
+            self.builder.DB_PATH,
+            ROOT / "data/eval/20261229/dec16-29/working/coverage.sqlite3")
+
+    def test_game_ot_wrapper_uses_shared_helper(self):
+        for periods in (0, 1, 2):
+            self.assertEqual(
+                self.builder._game_ot_periods(_ot_game(periods)), periods)
+        # The version-1 formula would have returned 2 for a 1OT game and 4
+        # for a 2OT game.
+        one = _ot_game(1)
+        self.assertEqual(self.builder._game_ot_periods(one), 1)
+        # One complete team (away rows carry no quarter cells): 1OT, not 2.
+        rows = _ot_game(1, away_override={"quarter": False})
+        self.assertEqual(self.builder._game_ot_periods(rows), 1)
+
+    def test_realized_team_minutes_uses_one_team_twenty_five_minute_rule(self):
+        for periods in (0, 1, 2):
+            rows = _ot_game(periods)
+            participants, ot = self.builder._realized_team_minutes(rows, "H")
+            self.assertEqual(ot, periods)
+            self.assertEqual(len(participants), 5)
+            self.assertAlmostEqual(
+                sum(participants.values()), 240.0 + 25.0 * periods)
+        # Partial quarter data falls back to the team's own minutes total.
+        rows = _ot_game(1, home_override={"quarter": False})
+        participants, ot = self.builder._realized_team_minutes(rows, "H")
+        self.assertEqual(ot, 1)
+        self.assertAlmostEqual(sum(participants.values()), 265.0)
+
+    def test_replace_fixture_guard_protects_archived_fixture(self):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            fixture_dir = tmp / "fixture"
+            fixture_dir.mkdir()
+            (fixture_dir / "manifest.json").write_text(json.dumps({
+                "fixtureId": cr.ARCHIVED_FIXTURE_ID,
+                "fixtureVersion": cr.ARCHIVED_FIXTURE_VERSION,
+            }), encoding="utf-8")
+            with self.assertRaises(RuntimeError) as caught:
+                self.builder.run_diagnostic(
+                    write=True, out_dir=tmp / "out", fixture_root=fixture_dir,
+                    db_path=tmp / "does-not-exist.sqlite3")
+            self.assertIn("--replace-fixture", str(caught.exception))
+            self.assertIn(cr.ARCHIVED_FIXTURE_ID, str(caught.exception))
+
+
+class V2FixtureGenerationTests(unittest.TestCase):
+    """Fix 5a versioning: the writer emits the new version-2 fixture identity."""
+
+    def _issued_team_game(self):
+        players = [_player("p1", 40.0, n=64), _player("p2", 40.0, n=64)]
+        spec = _spec(team="T1", game="0022700999", players=players,
+                     residual={"mean": 160.0, "sd": 0.0},
+                     ot_probabilities=[0.6, 0.3, 0.1], n=64, seed=20270101)
+        profiles = _profiles("p1", "p2")
+        result = cr.simulate_team_rotation(spec, profiles=profiles,
+                                           keep_box_lines=True)
+        self.assertEqual(result["status"], cr.ISSUED_STATUS)
+        return result
+
+    def test_write_rotation_fixture_emits_version_2_and_round_trips(self):
+        result = self._issued_team_game()
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw) / "rotation"
+            info = cr.write_rotation_fixture(
+                root, [result],
+                audit_cases={"single": [result["teamGameId"]]},
+                metadata={
+                    "diagnosticEdition":
+                        "part-2-task-5-team-rotation-diagnostic-2",
+                    "otInferenceVersion": cr.OT_INFERENCE_VERSION})
+            manifest = info["manifest"]
+            expected = info["expected"]
+            self.assertEqual(manifest["fixtureId"], cr.FIXTURE_ID)
+            self.assertEqual(manifest["fixtureId"],
+                             "prospective-2027-rotation-fixture-2")
+            self.assertEqual(manifest["fixtureVersion"], cr.FIXTURE_VERSION)
+            self.assertEqual(manifest["fixtureVersion"], "rotation-fixture-2")
+            self.assertEqual(manifest["rotationVersion"], cr.ROTATION_VERSION)
+            inference = manifest["otInference"]
+            self.assertEqual(inference["version"], cr.OT_INFERENCE_VERSION)
+            self.assertEqual(inference["teamMinutesPerPeriod"], 25.0)
+            self.assertEqual(inference["gameMinutesPerPeriod"], 50.0)
+            self.assertEqual(inference["teamSecondsPerPeriod"], 1500.0)
+            self.assertEqual(inference["gameSecondsPerPeriod"], 3000.0)
+            self.assertEqual(expected["fixtureId"], cr.FIXTURE_ID)
+            self.assertEqual(expected["fixtureVersion"], cr.FIXTURE_VERSION)
+            manifest_sha = cr._sha256_file(root / "manifest.json")
+            self.assertEqual(expected["manifestSha256"], manifest_sha)
+            self.assertEqual(
+                expected["fixtureDataSha256"],
+                cr.compute_fixture_checksums(root)["fixtureDataSha256"])
+            for name, payload in manifest["files"].items():
+                self.assertEqual(payload["sha256"],
+                                 cr._sha256_file(root / name), name)
+            loaded = cr.load_rotation_fixture(root, verify=True)
+            self.assertEqual(loaded["manifest"]["fixtureId"], cr.FIXTURE_ID)
+            self.assertEqual(len(loaded["teamGames"]), 1)
+            team_game = loaded["teamGames"][0]
+            self.assertEqual(team_game["drawCount"], 64)
+            self.assertEqual(set(team_game["otPeriods"]), {0, 1, 2})
+            for draw, ot in enumerate(team_game["otPeriods"]):
+                self.assertAlmostEqual(
+                    float(team_game["budgetByDraw"][draw]),
+                    240.0 + 25.0 * ot, places=6)
+            player = cr.player_game_draws(
+                loaded, result["players"][0]["playerGameKey"])
+            self.assertEqual(len(player["minutes"]), 64)
+            self.assertEqual(player["teamDrawIds"], team_game["teamDrawIds"])
+            self.assertEqual(player["gameDrawIds"], team_game["gameDrawIds"])
+
+
 class FixtureTests(unittest.TestCase):
     """Round-trip checks for the Part II.6 feasible-rotation fixture."""
 
@@ -909,9 +1298,22 @@ class FixtureTests(unittest.TestCase):
         cls.draws = cls.fixture["drawsByTeamGame"]
 
     def test_manifest_identity_and_hashes(self):
+        # Fix 5a: this directory still holds the ARCHIVED version-1 package
+        # (byte-identical); the code defaults now generate version 2.
         manifest = self.manifest
-        self.assertEqual(manifest["fixtureId"], cr.FIXTURE_ID)
-        self.assertEqual(manifest["fixtureVersion"], cr.FIXTURE_VERSION)
+        self.assertEqual(manifest["fixtureId"], cr.ARCHIVED_FIXTURE_ID)
+        self.assertEqual(manifest["fixtureVersion"], cr.ARCHIVED_FIXTURE_VERSION)
+        self.assertEqual(manifest["fixtureId"],
+                         "prospective-2027-rotation-fixture-1")
+        self.assertEqual(manifest["fixtureVersion"], "rotation-fixture-1")
+        self.assertEqual(cr.FIXTURE_ID, "prospective-2027-rotation-fixture-2")
+        self.assertEqual(cr.FIXTURE_VERSION, "rotation-fixture-2")
+        self.assertEqual(self.manifest_sha, V1_MANIFEST_SHA256)
+        # Version 1 predates the otInference block; it must not claim the
+        # corrected inference policy.
+        self.assertNotIn("otInference", manifest)
+        self.assertEqual(self.fixture["expected"]["manifestSha256"],
+                         V1_MANIFEST_SHA256)
         self.assertEqual(manifest["drawCount"], cr.DRAW_COUNT)
         self.assertEqual(manifest["scoringRevision"], "37f110a6426b573b")
         self.assertEqual(manifest["primaryWeights"], oe.PRIMARY_WEIGHTS)
@@ -1269,7 +1671,16 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(int(np.sum(actual_minutes == realized_minutes[:, 0])), 78)
 
     def test_artifact_checksum_manifest_covers_evidence_and_fixture(self):
-        """F11: SHA256SUMS + hashes.json cover evidence, fixture, code, report."""
+        """F11 + Fix 5a: archived v1 manifests verify against preserved v1 code.
+
+        The archived version-1 evidence directory is left untouched except
+        that ``build_diagnostic.py`` (which lives inside it and is listed in
+        its evidence manifest) was fixed for Fix 5a; ``hashes.json`` also pins
+        the module and tests.  Those version-1 code bytes are preserved under
+        ``implementation/prospective-2027/part-1-fix-5/rotation-v1-code/`` and
+        the archived manifests verify against them; all other evidence and
+        fixture bytes verify directly and are unchanged.
+        """
         evidence_sums: dict[str, str] = {}
         for line in (EVIDENCE_DIR / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
             if line.strip():
@@ -1278,8 +1689,18 @@ class FixtureTests(unittest.TestCase):
         self.assertIn("hashes.json", evidence_sums)
         self.assertIn("diagnostic-summary.json", evidence_sums)
         self.assertIn("handoff.md", evidence_sums)
+        evidence_snapshots = {
+            path.name: relative for relative, path in V1_CODE_SNAPSHOTS.items()}
         for name, digest in evidence_sums.items():
-            self.assertEqual(cr._sha256_file(EVIDENCE_DIR / name), digest, name)
+            if name in evidence_snapshots:
+                relative = evidence_snapshots[name]
+                snapshot = V1_CODE_SNAPSHOTS[relative]
+                self.assertEqual(cr._sha256_file(snapshot), digest, name)
+                self.assertEqual(digest, V1_CODE_SHA256[relative], name)
+                self.assertNotEqual(
+                    cr._sha256_file(EVIDENCE_DIR / name), digest, name)
+            else:
+                self.assertEqual(cr._sha256_file(EVIDENCE_DIR / name), digest, name)
 
         fixture_sums: dict[str, str] = {}
         for line in (cr.FIXTURE_ROOT / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
@@ -1304,12 +1725,50 @@ class FixtureTests(unittest.TestCase):
             "implementation/part-2-task-5-team-rotation-20261230-211358.md",
             payload["groups"]["reports"])
         for relative, meta in payload["entries"].items():
-            self.assertEqual(cr._sha256_file(ROOT / relative), meta["sha256"], relative)
+            if relative in V1_CODE_SNAPSHOTS:
+                self.assertEqual(
+                    cr._sha256_file(V1_CODE_SNAPSHOTS[relative]),
+                    meta["sha256"], relative)
+                self.assertEqual(meta["sha256"], V1_CODE_SHA256[relative], relative)
+                self.assertNotEqual(
+                    cr._sha256_file(ROOT / relative), meta["sha256"], relative)
+            else:
+                self.assertEqual(
+                    cr._sha256_file(ROOT / relative), meta["sha256"], relative)
             self.assertGreater(meta["bytes"], 0)
         digest = hashlib.sha256(json.dumps(
             payload["entries"], sort_keys=True, separators=(",", ":")).encode("utf-8")
         ).hexdigest()
         self.assertEqual(payload["artifactDigest"], digest)
+
+    def test_v1_code_snapshots_match_git_baseline_hashes(self):
+        """Fix 5a: preserved v1 code bytes equal the archived v1 code pins."""
+        for relative, snapshot in V1_CODE_SNAPSHOTS.items():
+            self.assertTrue(snapshot.exists(), relative)
+            self.assertEqual(cr._sha256_file(snapshot),
+                             V1_CODE_SHA256[relative], relative)
+            self.assertNotEqual(cr._sha256_file(ROOT / relative),
+                                V1_CODE_SHA256[relative], relative)
+        # The archived v1 fixture directory was not regenerated in this pass.
+        self.assertEqual(self.manifest_sha, V1_MANIFEST_SHA256)
+        self.assertEqual(self.manifest["fixtureDataSha256"],
+                         V1_FIXTURE_DATA_SHA256)
+        archived_fixture_sums = {
+            name.strip(): digest for digest, name in (
+                line.split(None, 1) for line in
+                (cr.FIXTURE_ROOT / "SHA256SUMS").read_text(
+                    encoding="utf-8").splitlines() if line.strip())}
+        self.assertEqual(
+            archived_fixture_sums["manifest.json"], V1_MANIFEST_SHA256)
+        self.assertEqual(
+            archived_fixture_sums["team-games.json"],
+            "93ecc38aab3c73e817a085890fe3dfef75cd2ef5e78325b41c873608a899ddde")
+        self.assertEqual(
+            archived_fixture_sums["draws.jsonl"],
+            "6faba58e68c095b5a233f48aae37d5d9c5be83f880099e99196a74e29dc5d213")
+        self.assertEqual(
+            archived_fixture_sums["expected.json"],
+            "2a37c6fe95947840e01466e12d511034c9473566ba38575cfaaf23ed4e83740f")
 
     def test_diagnostic_status_and_line_audit_accounting(self):
         """F5/F7/F9: cohort status counts, line-audit breakdown, subgroup FPTS."""
@@ -1356,6 +1815,341 @@ class FixtureTests(unittest.TestCase):
                                places=4)
         self.assertAlmostEqual(unreported["feasible"]["fptsCoverage50"], 0.5671,
                                places=4)
+
+
+class Fix5VersionGateTests(unittest.TestCase):
+    """Fix 5a: version/gate marker, synthetic rehearsal evidence and II.6 note."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.gate_path = FIX5_DIR / "rotation-version-gate.json"
+        if not cls.gate_path.exists():
+            raise unittest.SkipTest("Fix 5a rotation version gate not written yet")
+        cls.gate = json.loads(cls.gate_path.read_text(encoding="utf-8"))
+        cls.summary_path = (FIX5_DIR / "rotation-synthetic" /
+                            "rehearsal-summary.json")
+        cls.summary = json.loads(cls.summary_path.read_text(encoding="utf-8"))
+
+    def test_gate_identity_status_and_blocker_are_honest(self):
+        gate = self.gate
+        self.assertEqual(gate["schemaVersion"],
+                         "part1-fix5-rotation-version-gate-1")
+        self.assertEqual(
+            gate["component"],
+            "Part II.5 rotation OT-period inference / rotation fixture")
+        self.assertIn("Fix 5", gate["planItem"])
+        self.assertFalse(gate["reuseAllowed"])
+        self.assertIn("blocked", gate["status"])
+        prior = gate["priorVersion"]
+        self.assertEqual(prior["fixtureId"], cr.ARCHIVED_FIXTURE_ID)
+        self.assertEqual(prior["fixtureVersion"], cr.ARCHIVED_FIXTURE_VERSION)
+        self.assertEqual(prior["fixtureManifestSha256"], V1_MANIFEST_SHA256)
+        self.assertEqual(prior["fixtureDataSha256"], V1_FIXTURE_DATA_SHA256)
+        self.assertTrue(prior["archivedEvidenceUntouched"])
+        for relative, digest in V1_CODE_SHA256.items():
+            self.assertEqual(prior["codeSnapshotSha256"][relative], digest)
+        nxt = gate["nextVersion"]
+        self.assertEqual(nxt["fixtureId"], cr.FIXTURE_ID)
+        self.assertEqual(nxt["fixtureVersion"], cr.FIXTURE_VERSION)
+        self.assertEqual(nxt["diagnosticEdition"],
+                         "part-2-task-5-team-rotation-diagnostic-2")
+        self.assertEqual(nxt["otInferenceVersion"], cr.OT_INFERENCE_VERSION)
+        self.assertEqual(
+            nxt["evidenceDir"],
+            "implementation/prospective-2027/part-2-task-5/diagnostic-2")
+        self.assertEqual(nxt["status"], "ready-to-run-once-replay-db-restored")
+        blocker = gate["blocker"]
+        self.assertTrue(blocker["blocked"])
+        missing = " ".join(blocker["missing"])
+        self.assertIn("data/eval/20261229/dec16-29/working/coverage.sqlite3",
+                      missing)
+        self.assertIn("data/player-projections.sqlite3", missing)
+        self.assertIn("online-role-updates", missing)
+        self.assertIn("refresh-runs", missing)
+        # The blocker is real in this checkout: those inputs are absent.
+        self.assertFalse(
+            (ROOT / "data/eval/20261229/dec16-29/working/coverage.sqlite3").exists())
+        self.assertFalse((ROOT / "data/player-projections.sqlite3").exists())
+        self.assertFalse(
+            (ROOT / "data/eval/20261230/online-role-updates").exists())
+        commands = gate["reproductionCommands"]
+        self.assertIn("--replace-fixture", commands["realV2Regeneration"])
+        self.assertIn("build_diagnostic.py --check", commands["realV2Check"])
+        self.assertIn("run_diagnostic.py", commands["ii6Rerun"])
+        self.assertIn("run_synthetic_rehearsal.py",
+                      commands["syntheticRehearsal"])
+        for name in ("tests", "fixtureIntegrity", "realV2Regeneration",
+                     "ii6Rerun"):
+            self.assertIn("PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1",
+                          commands[name])
+
+    def test_synthetic_rehearsal_evidence_and_archive_integrity(self):
+        synth = self.gate["syntheticRehearsal"]
+        summary = self.summary
+        self.assertEqual(summary["schemaVersion"],
+                         "fix5-rotation-synthetic-rehearsal-1")
+        self.assertTrue(summary["synthetic"])
+        self.assertTrue(summary["notRealReplayData"])
+        self.assertEqual(synth["summarySha256"],
+                         cr._sha256_file(self.summary_path))
+        archive_path = ROOT / synth["archivePath"]
+        self.assertTrue(archive_path.exists())
+        self.assertEqual(synth["archiveSha256"],
+                         cr._sha256_file(archive_path))
+        self.assertEqual(summary["archive"]["sha256"], synth["archiveSha256"])
+        db_path = ROOT / synth["dbPath"]
+        self.assertEqual(synth["dbSha256"], cr._sha256_file(db_path))
+        self.assertEqual(
+            synth["dbSha256"],
+            "8b60abdc20c9255cf64865885027f79f2af0ba0027ce7c2076fe1f4080391faa")
+        builder = summary["builder"]
+        self.assertEqual(builder["edition"],
+                         "part-2-task-5-team-rotation-diagnostic-2")
+        self.assertEqual(builder["fixtureId"], cr.FIXTURE_ID)
+        self.assertEqual(builder["fixtureVersion"], cr.FIXTURE_VERSION)
+        self.assertEqual(builder["otInferenceVersion"],
+                         "ot-period-inference-1")
+        self.assertEqual(builder["otInferencePolicy"], cr.OT_INFERENCE_POLICY)
+        self.assertEqual(summary["fixture"]["manifestSha256"],
+                         synth["fixtureManifestSha256"])
+        self.assertEqual(summary["fixture"]["fixtureDataSha256"],
+                         synth["fixtureDataSha256"])
+        self.assertEqual(summary["fixture"]["manifestSha256"],
+                         summary["fixture"]["expectedManifestSha256"])
+        self.assertTrue(summary["check"]["reproducible"])
+        self.assertEqual(summary["check"]["mismatchedSections"], [])
+        self.assertTrue(summary["check"]["artifactManifests"]["ok"])
+        self.assertEqual(summary["check"]["fixtureId"], cr.FIXTURE_ID)
+        self.assertEqual(summary["check"]["fixtureVersion"], cr.FIXTURE_VERSION)
+        # Read archive members in memory and verify every recorded hash.
+        with tarfile.open(archive_path, "r:gz") as tar:
+            members = {member.name: tar.extractfile(member).read()
+                       for member in tar.getmembers() if member.isfile()}
+        expected_members = summary["archive"]["members"]
+        # ``archive.members`` lists the files covered by the two SHA256SUMS
+        # manifests; the manifest files themselves are also archived and are
+        # pinned by summary.evidence.manifestSha256 /
+        # summary.fixture.sha256sumsSha256.
+        manifest_members = {"evidence/SHA256SUMS", "fixture/SHA256SUMS"}
+        self.assertEqual(set(members), set(expected_members) | manifest_members)
+        for name, data in members.items():
+            digest = hashlib.sha256(data).hexdigest()
+            if name in expected_members:
+                self.assertEqual(digest, expected_members[name], name)
+        self.assertEqual(
+            hashlib.sha256(members["evidence/SHA256SUMS"]).hexdigest(),
+            summary["evidence"]["manifestSha256"])
+        self.assertEqual(
+            hashlib.sha256(members["fixture/SHA256SUMS"]).hexdigest(),
+            summary["fixture"]["sha256sumsSha256"])
+        manifest_bytes = members["fixture/manifest.json"]
+        self.assertEqual(hashlib.sha256(manifest_bytes).hexdigest(),
+                         synth["fixtureManifestSha256"])
+        manifest = json.loads(manifest_bytes)
+        self.assertEqual(manifest["fixtureId"], cr.FIXTURE_ID)
+        self.assertEqual(manifest["fixtureVersion"], cr.FIXTURE_VERSION)
+        self.assertEqual(manifest["otInference"]["version"],
+                         cr.OT_INFERENCE_VERSION)
+        self.assertEqual(manifest["otInference"]["gameMinutesPerPeriod"], 50.0)
+        self.assertEqual(manifest["otInference"]["teamMinutesPerPeriod"], 25.0)
+        expected = json.loads(members["fixture/expected.json"])
+        self.assertEqual(expected["manifestSha256"],
+                         synth["fixtureManifestSha256"])
+        self.assertEqual(expected["fixtureDataSha256"],
+                         synth["fixtureDataSha256"])
+        hashes_payload = json.loads(members["evidence/hashes.json"])
+        self.assertEqual(hashes_payload["fixtureManifestSha256"],
+                         synth["fixtureManifestSha256"])
+        self.assertEqual(hashes_payload["fixtureDataSha256"],
+                         synth["fixtureDataSha256"])
+        self.assertEqual(hashes_payload["artifactDigest"],
+                         summary["evidence"]["artifactDigest"])
+        self.assertEqual(summary["jointWeeklyLoad"]["source"],
+                         "real_rotation_fixture")
+        self.assertEqual(summary["jointWeeklyLoad"]["fixtureId"], cr.FIXTURE_ID)
+        self.assertEqual(summary["jointWeeklyLoad"]["manifestSha256"],
+                         synth["fixtureManifestSha256"])
+        self.assertEqual(summary["jointWeeklyLoad"]["playerGames"], 114)
+
+    def test_synthetic_rehearsal_ot_zero_one_two_evidence(self):
+        evidence = self.summary["otEvidence"]
+        legacy = evidence["legacyVsFixedInference"]
+        self.assertEqual(legacy["games"], 108)
+        self.assertEqual(legacy["legacyDiffers"], 21)
+        self.assertEqual(
+            legacy["legacyFormula"],
+            "round(sum(all rows quarter[4:].seconds)/60/25)")
+        fallback = evidence["fallbackQuarterMissingGame"]
+        self.assertEqual(fallback["expectedOt"], 1)
+        self.assertEqual(fallback["fixedInference"], 1)
+        self.assertEqual(fallback["legacyInference"], 0)
+        self.assertEqual(evidence["priorOtDistribution"],
+                         {"0": 79, "1": 9, "2": 9, "3": 1})
+        self.assertEqual(evidence["historyCoverage"],
+                         {"teams": 15, "teamsWith1OtInLast10": 15,
+                          "teamsWith2OtInLast10": 15})
+        self.assertEqual(evidence["targetActualOt"]["0022500321"], 1)
+        self.assertEqual(evidence["targetActualOt"]["0022500324"], 2)
+        for target in ("0022500318", "0022500320"):
+            self.assertEqual(evidence["targetActualOt"][target], 0)
+        realized = evidence["realizedOt"]
+        for team_game, payload in realized.items():
+            game_id = team_game.split("|")[1]
+            self.assertEqual(payload["realizedOtPeriods"],
+                             evidence["targetActualOt"][game_id], team_game)
+            self.assertEqual(payload["budget"],
+                             240.0 + 25.0 * payload["realizedOtPeriods"])
+            self.assertAlmostEqual(payload["budgetResidual"], 0.0, places=6)
+        self.assertEqual(realized["2025|0022500321|1610612740"]["budget"],
+                         265.0)
+        self.assertEqual(realized["2025|0022500324|1610612739"]["budget"],
+                         290.0)
+        self.assertEqual(
+            realized["2025|0022501202|1610612752"]["realizedTotalMinutes"],
+            240.0)
+        # Every target game's OT draw distribution includes 0, 1 and 2 draws.
+        for game_id, payload in evidence["targetGameOt"].items():
+            self.assertEqual(set(payload["otPeriodsCounts"]),
+                             {"0", "1", "2"}, game_id)
+            self.assertGreater(payload["otProbabilities"][1], 0.0, game_id)
+            self.assertEqual(payload["otInferenceVersion"],
+                             cr.OT_INFERENCE_VERSION)
+            self.assertIn(1, payload["homeOtHistory"])
+            self.assertIn(2, payload["homeOtHistory"])
+        # Fixture: real games and the shared-OT audit game carry 0/1/2 draws.
+        real = evidence["realFixtureGames"]
+        self.assertEqual(set(real), {
+            "2025|0022500318|1610612755", "2025|0022500318|1610612764",
+            "2025|0022500320|1610612738", "2025|0022500320|1610612752"})
+        for team_game, payload in real.items():
+            self.assertEqual(payload["otSource"], "shared_game_draw")
+            self.assertEqual(set(payload["otPeriodsCounts"]),
+                             {"0", "1", "2"}, team_game)
+            counts = payload["otPeriodsCounts"]
+            self.assertAlmostEqual(
+                payload["budgetMean"],
+                240.0 + 25.0 * (counts["1"] + 2 * counts["2"]) / 320.0,
+                places=6)
+        shared = evidence["syntheticSharedOt"]
+        self.assertEqual(len(shared), 2)
+        for payload in shared.values():
+            self.assertEqual(payload["otPeriodsCounts"],
+                             {"0": 140, "1": 146, "2": 34})
+        first, second = shared.values()
+        self.assertEqual(first["otPeriodsCounts"], second["otPeriodsCounts"])
+        self.assertEqual(first["budgetMean"], second["budgetMean"])
+        # Real fixture game 0022500318: 1OT appears (36/320); version 1 had
+        # {0:294, 2:26} and 1OT probability 0.
+        self.assertEqual(
+            real["2025|0022500318|1610612755"]["otPeriodsCounts"],
+            {"0": 257, "1": 36, "2": 27})
+        self.assertEqual(
+            real["2025|0022500320|1610612738"]["otPeriodsCounts"],
+            {"0": 260, "1": 29, "2": 31})
+        v1 = evidence["version1Contrast"]["archivedRealGameOt"]
+        self.assertEqual(set(v1["0022500318"]["otPeriodsCounts"]), {"0", "2"})
+        self.assertEqual(v1["0022500318"]["otProbabilities"][1], 0.0)
+
+    def test_synthetic_rehearsal_constraints_and_line_audit(self):
+        self.assertEqual(self.summary["counts"]["playerGames"], 347)
+        self.assertEqual(
+            self.summary["counts"]["outcomeStates"],
+            {"verified_played": 219, "verified_dnp": 42, "unverified": 86})
+        self.assertEqual(
+            self.summary["constraints"][
+                "teamTotalEqualsBudgetWithinToleranceRate"], 1.0)
+        self.assertEqual(
+            self.summary["constraints"]["boundsRespectedRate"], 1.0)
+        self.assertEqual(
+            self.summary["constraints"]["residualBoundsRespectedRate"], 1.0)
+        self.assertTrue(
+            self.summary["constraints"]["officialZeroPlayersExactlyZero"])
+        self.assertLessEqual(
+            self.summary["constraints"]["teamTotalMaxAbsError"], 1e-6)
+        serialized = self.summary["constraints"]["serializedFixture"]
+        self.assertEqual(serialized["bucketCountMax"], 19)
+        self.assertEqual(serialized["roundingBoundMinutes"], 9.5e-6)
+        self.assertEqual(serialized["serializedToleranceMinutes"], 1e-5)
+        self.assertLessEqual(serialized["maxAbsBudgetDeviation"],
+                             serialized["serializedToleranceMinutes"])
+        for arm in ("feasibleRotation", "independentExposure"):
+            self.assertEqual(self.summary["lineAudit"][arm]["scoreMismatches"], 0)
+            self.assertEqual(
+                self.summary["lineAudit"][arm]["identityMismatches"], 0)
+            self.assertEqual(self.summary["lineAudit"][arm]["canonicalErrors"], 0)
+        self.assertEqual(
+            self.summary["otEvidence"]["fallbackQuarterMissingGame"]["gameId"],
+            "9012060000")
+        # Synthetic cohort differs from archived due to static prior rosters.
+        self.assertIn("347", self.summary["syntheticCohortNote"])
+        self.assertIn("219", self.summary["syntheticCohortNote"])
+
+    def test_ii6_recheck_note_and_unchanged_outputs(self):
+        ii6 = self.gate["ii6Dependency"]
+        note_path = ROOT / ii6["recheckNote"]
+        self.assertTrue(note_path.exists())
+        note = note_path.read_text(encoding="utf-8")
+        self.assertIn(V1_MANIFEST_SHA256, note)
+        self.assertIn("run_diagnostic.py", note)
+        self.assertIn("test_challenger_joint_weekly.py", note)
+        self.assertIn("rotation-fixture-2", note)
+        self.assertTrue(ii6["outputsUntouched"])
+        ii6_dir = ROOT / "implementation/prospective-2027/part-2-task-6"
+        for name in ("ii5-feasible-real-games.json",
+                     "ii5-feasible-real-games-summary.json"):
+            payload = json.loads((ii6_dir / name).read_text(encoding="utf-8"))
+            self.assertEqual(payload["rotation"]["manifestSha256"],
+                             V1_MANIFEST_SHA256, name)
+        payload = json.loads((ii6_dir / "diagnostic-summary.json").read_text(
+            encoding="utf-8"))
+        self.assertEqual(payload["rotationFixture"]["manifestSha256"],
+                         V1_MANIFEST_SHA256)
+
+    def test_changed_files_manifest_covers_deliverables(self):
+        changed_path = FIX5_DIR / "rotation-changed-files.json"
+        self.assertTrue(changed_path.exists())
+        payload = json.loads(changed_path.read_text(encoding="utf-8"))
+        self.assertEqual(payload["schemaVersion"],
+                         "part1-fix5-rotation-changed-files-1")
+        entries = payload["files"]
+        for relative, meta in entries.items():
+            self.assertNotEqual(
+                relative,
+                "implementation/prospective-2027/part-1-fix-5/"
+                "rotation-changed-files.json")
+            self.assertEqual(cr._sha256_file(ROOT / relative), meta["sha256"],
+                             relative)
+            self.assertEqual((ROOT / relative).stat().st_size, meta["bytes"],
+                             relative)
+        required = {
+            "model/challenger_rotation.py",
+            "tests/test_challenger_rotation.py",
+            "implementation/prospective-2027/part-2-task-5/build_diagnostic.py",
+            "implementation/prospective-2027/part-1-fix-5/rotation-handoff.md",
+            "implementation/prospective-2027/part-1-fix-5/rotation-version-gate.json",
+            "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/"
+            "rehearsal-summary.json",
+            "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/"
+            "rehearsal-outputs.tar.gz",
+            "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/"
+            "synthetic-coverage.sqlite3",
+            "implementation/prospective-2027/part-2-task-6/rotation-ot-fix-recheck.md",
+        }
+        self.assertTrue(required.issubset(set(entries)),
+                        sorted(required - set(entries)))
+        report_path = payload["report"]
+        self.assertIn("implementation/part-1-fix-5-rotation-ot-", report_path)
+        self.assertIn(report_path, entries)
+        # Archived v1 evidence/fixture bytes are unchanged by this pass.
+        self.assertEqual(
+            cr._sha256_file(cr.FIXTURE_ROOT / "manifest.json"),
+            V1_MANIFEST_SHA256)
+        self.assertEqual(
+            cr._sha256_file(EVIDENCE_DIR / "diagnostic-summary.json"),
+            "b29a504a985751ab78b52508e61a611448e099e1b1cd73bd145ee35a57db3bfa")
+        self.assertEqual(
+            cr._sha256_file(EVIDENCE_DIR / "handoff.md"),
+            "6868b6b30cc846192e2d8e948a82ba31551dcdbc8140a410866d22a39f97b9dc")
 
 
 if __name__ == "__main__":

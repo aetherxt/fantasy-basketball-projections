@@ -8,7 +8,12 @@ The prospective-2027 batch published the shared producer/consumer contract and
 evaluation runner, repaired Task 2 reporting and elapsed timing, added the
 role-episode grader, built the pre-tip H24 producer and prospective grader,
 froze the study protocol, captured and graded the first real pair, and ran
-bounded retrospective diagnostics for eight challengers. **No candidate is
+bounded retrospective diagnostics for eight challengers. The Part I.5 audit
+fixes followed: Fixes 1–5 corrected the live capture clock/freeze boundary,
+release provenance and interrupted-slot recovery, the successor H24 protocol
+v2, rotation OT inference and the zero-history prior; live-data steps of
+Fixes 4 and 5 remain data-blocked in this checkout (no `data/` tree) and are
+recorded as pending. **No candidate is
 released; serving stays `quarter-role-closing-6`; `activationAllowed=false`;
 no candidate enters the dashboard.** [Integration merge report](merge-20261231-043000.md) · [Completed work](../plan/next-model-improvements-legacy.md#prospective-2027-workload-study-and-challengers-parts-i-and-ii) · [Open continuation items](../plan/tasks.md#open-items-and-continuation)
 
@@ -27,21 +32,71 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
 | I.1 Task 2 erratum and timing patch | [Erratum](evaluation-run-20261230/online-role-updates/erratum-20261230-181325.md) · [Timed-batch evidence](evaluation-run-20261230/online-role-updates/erratum-timing/) · [Report](part-1-task-1-erratum-and-timing-20261230-181325.md) · `model.test_online_predict_timing` |
 | I.2 Role-episode grading | [Report](part-1-task-2-role-episode-grading-20261230-202751.md) · [Handoff](prospective-2027/part-1-task-2/handoff.md) · `model/episode_grade.py` · `model/fixtures/part1_task2/` · `model.test_episode_grade` |
 | I.3 Pre-tip producer and capture | [Report](part-1-task-3-pretip-producer-20261230-231000Z.md) · [Handoff and runbook addendum](prospective-2027/part-1-task-3/) · [First pair](prospective-2027/part-1-task-3/first-pair/) · `model/pretip_serving.py`, `model/pretip_capture.py` · capture fixture `model/fixtures/prospective-2027/capture/` · `model.test_pretip_capture` |
-| I.4 Prospective grader and frozen protocol | [Report](part-1-task-4-pretip-grader-and-frozen-h24-protocol-20261230-221500.md) · [Handoff and runbook addendum](prospective-2027/part-1-task-4/) · [Frozen protocol](prospective-2027/protocol/protocol.json) (SHA-256 `41e92e5d…`) · [First-pair grade](prospective-2027/part-1-task-4/first-pair/) · grading fixture `model/fixtures/prospective-2027/grading/` · `model.test_pretip_grade` |
+| I.4 Prospective grader and frozen protocol | [Report](part-1-task-4-pretip-grader-and-frozen-h24-protocol-20261230-221500.md) · [Handoff and runbook addendum](prospective-2027/part-1-task-4/) · [Current frozen protocol](prospective-2027/protocol/protocol.json) (v2, SHA-256 `5fd85b11…`) · [Archived v1 protocol](prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json) (SHA-256 `41e92e5d…`) · [First-pair grade](prospective-2027/part-1-task-4/first-pair/) · grading fixture `model/fixtures/prospective-2027/grading/` · `model.test_pretip_grade` |
 
-### Part I.5 audit fixes — completed
+### Part I.5 audit fixes — completed (data-free; live-data steps pending)
 
+[Integration report](merge-20270102-part1-fixes-1-4-5.md) · [Merge/evidence log](prospective-2027/coordinator/merge-log.md)
+
+- Fix 1 live publication clock and freeze boundary:
+  [Report](part-1-fix-1-live-publication-clock-20270101-161705Z.md) ·
+  [Handoff](prospective-2027/part-1-fix-1/handoff.md) ·
+  [Timing contract](prospective-2027/part-1-fix-1/timing-contract.md) ·
+  [Before/after comparison](prospective-2027/part-1-fix-1/reproduction-comparison.json) ·
+  `model/pretip_capture.py`, `model/pretip_serving.py`,
+  `tests/test_pretip_capture.py` (`LivePublicationClockTests`, 10 new tests;
+  25 capture tests total) · `model.test_pretip_grade` (33) unchanged.
 - Fix 2 release provenance and Fix 3 interrupted-slot resume recovery:
   [Report](part-1-fix-2-3-release-provenance-and-resume-recovery-20261231-180925.md)
   · `model/pretip_grade.py`, `model/pretip_capture.py` ·
   `model.test_pretip_grade` (33 tests), `model.test_pretip_capture`
   (21 tests) · `model.fixture_integrity verify` ok.
+- Fix 4 successor H24 protocol v2:
+  [Report](part-1-fix-4-successor-protocol-20270101-161958Z.md) ·
+  [Handoff](prospective-2027/part-1-fix-4/handoff.md) ·
+  [Runbook v2 commands](prospective-2027/part-1-fix-4/runbook-v2-commands.md) ·
+  [Frozen v2 protocol](prospective-2027/protocol/protocol.json)
+  (`5fd85b11…`, `rulesSha256 e569279a…`, `frozenAtUtc 2027-01-01T16:19:58Z`,
+  first eligible slot `2027-01-01T18:00:00Z`) ·
+  [v1 archive](prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json)
+  (`41e92e5d…`) · `model/prospective_protocol.py`, `model/pretip_grade.py`,
+  `tests/test_prospective_protocol_successor.py` (22 tests) · successor
+  fixture `model/fixtures/prospective-2027/successor/` ·
+  [frozen-v2 rehearsal](prospective-2027/part-1-fix-4/frozen-rehearsal-summary.json).
+  Live fresh-snapshot capture, next-slot preflight and the
+  original-pair v1 regrade were not run (no `data/` tree); commands are ready.
+- Fix 5a rotation OT counts:
+  [Report](part-1-fix-5-rotation-ot-20270101-162946.md) ·
+  [Handoff](prospective-2027/part-1-fix-5/rotation-handoff.md) ·
+  [Version gate](prospective-2027/part-1-fix-5/rotation-version-gate.json) ·
+  [II.6 recheck](prospective-2027/part-2-task-6/rotation-ot-fix-recheck.md) ·
+  `model/challenger_rotation.py` (`infer_ot_periods`),
+  `implementation/prospective-2027/part-2-task-5/build_diagnostic.py`,
+  `tests/test_challenger_rotation.py` (67 tests) ·
+  [synthetic rehearsal](prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal-summary.json)
+  (`{0,1,2}` OT draws; archived v1 package untouched, real v2
+  regeneration/re-pin and II.6 rerun data-blocked).
+- Fix 5b zero-history prior:
+  [Report](part-1-fix-5-prior-empty-history-20270101-151653.md) ·
+  [Handoff](prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md) ·
+  [Correction record](evaluation-run-20261230/online-role-updates/fix5-prior/correction-record.json) ·
+  [Parity/impact evidence](prospective-2027/part-1-fix-5/prior-baseline-vs-fixed.json) ·
+  `model/online_role_eval.py` (`online-role-eval-2`, `v2_single_empty`;
+  `v1_double_empty` legacy switch), `model/challenger_prior.py`,
+  `model/fixtures/prospective-2027/prior/` ·
+  `model.test_online_role_eval` (10), `model.test_challenger_prior` (23) ·
+  archived predictors pin legacy; real reruns data-blocked.
 
-First pair (live): slot `H24@2026-12-30T23:00:00Z`, game `0022600482`,
-issued `2026-12-30T23:01:03Z`, 48 eligible cases / 96 immutable records;
-pre-final grade `grade-d0dd6f6d3bf03bd3` with 48/48 outcomes pending and
-`releaseConclusion=pending_no_verified_played_outcomes`. Regrade commands are
-in the [runbook](../plan/runbook.md#prospective-h24-capture-grading-and-first-pair-regrade).
+First pair (live, v1 protocol `41e92e5d…`): slot
+`H24@2026-12-30T23:00:00Z`, game `0022600482`, issued
+`2026-12-30T23:01:03Z`, 48 eligible cases / 96 immutable records; pre-final
+grade `grade-d0dd6f6d3bf03bd3` with 48/48 outcomes pending and
+`releaseConclusion=pending_no_verified_played_outcomes`. The v1 store, grade
+and protocol archive are preserved and the v1 regrade commands are in the
+[runbook](../plan/runbook.md#prospective-h24-capture-grading-and-first-pair-regrade)
+and [Fix 4 runbook v2 commands](prospective-2027/part-1-fix-4/runbook-v2-commands.md).
+Successor v2 capture targets `data/eval/prospective-2027/capture-v2/` and has
+no live records in this checkout (data-blocked).
 
 ### Part II — prospective model challengers (bounded retrospective diagnostics)
 
