@@ -93,7 +93,7 @@ function teamInputs(team, picks) {
   const open = slots.filter(({index}) => !used.has(index));
   const lineup = slots.length && bestLineup(candidates, open);
   if (!lineup || (missing && !lineup.some((player) => player.game))) {
-    return {error: `There isn’t enough coverage to forecast ${team.name}’s legal lineup.`};
+    return {status: "insufficient_coverage"};
   }
   return {
     fixed, lineup, missing,
@@ -110,8 +110,8 @@ function quantile(sorted, probability) {
 
 export function matchupOdds(teams, picks) {
   const inputs = teams.map((team) => teamInputs(team, picks?.[team.rosterId]));
-  const failed = inputs.find((team) => team.error);
-  if (failed) return {error: failed.error};
+  const failed = inputs.find((team) => team.error || team.status === "insufficient_coverage");
+  if (failed) return failed;
   let seed = 737493;
   const sample = (values) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
