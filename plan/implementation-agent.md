@@ -336,13 +336,15 @@ and Task 2 prior-pool pickle are absent. What was done instead:
    (bios absent), 8,891,010 bytes, SHA-256
    `312705d85945ba55d382e3ed76106a8b6e4d71dfee3496e1fbb6b72844e28518`
    (archived Task 2 pool was `2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9`).
-4. Write a local re-pinned metadata file at
-   `/home/aether/Documents/data/priors-local/prior-pools-local.json`
-   (copy of the tracked `prior-pools.json` with `blocks.diagnostic.sha256`
-   updated and an `archivedTask2Sha256` + `localReconstruction` note),
-   copy the pickle to the default path, and pass
-   `--prior-pool data/eval/20261230/online-role-updates/priors/diagnostic.pkl
-   --prior-pool-meta /home/aether/Documents/data/priors-local/prior-pools-local.json`
+4. Write the pickle and a local re-pinned metadata file under
+   `data/eval/prospective-2027/working/priors-local/`
+   (`diagnostic-local.pkl` and `prior-pools-local.json`; the metadata is a
+   copy of the tracked `prior-pools.json` with `blocks.diagnostic.sha256`
+   updated and an `archivedTask2Sha256` + `localReconstruction` note), keep
+   the default archived path absent so nothing pretends to be the pinned
+   Task 2 artifact, and pass
+   `--prior-pool data/eval/prospective-2027/working/priors-local/diagnostic-local.pkl
+   --prior-pool-meta data/eval/prospective-2027/working/priors-local/prior-pools-local.json`
    to `preflight`/`capture`/`resume`.
 
 **Treat this as a locally reconstructed Task 2 prior pool, not the archived
@@ -362,8 +364,8 @@ missed v2 slot; it is not label-derivable while uncaptured (see 6.5).
 ```sh
 DB=data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3
 CAP=data/eval/prospective-2027/capture-v2
-POOL=data/eval/20261230/online-role-updates/priors/diagnostic.pkl
-META=/home/aether/Documents/data/priors-local/prior-pools-local.json
+POOL=data/eval/prospective-2027/working/priors-local/diagnostic-local.pkl
+META=data/eval/prospective-2027/working/priors-local/prior-pools-local.json
 
 $PY -m model.pretip_capture preflight --origin 2027-01-01T22:00:00Z --slot H24 \
   --db "$DB" --capture-root "$CAP" \

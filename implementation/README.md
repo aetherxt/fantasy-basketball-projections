@@ -11,9 +11,16 @@ froze the study protocol, captured and graded the first real pair, and ran
 bounded retrospective diagnostics for eight challengers. The Part I.5 audit
 fixes followed: Fixes 1–5 corrected the live capture clock/freeze boundary,
 release provenance and interrupted-slot recovery, the successor H24 protocol
-v2, rotation OT inference and the zero-history prior; live-data steps of
-Fixes 4 and 5 remain data-blocked in this checkout (no `data/` tree) and are
-recorded as pending. **No candidate is
+v2, rotation OT inference and the zero-history prior. The gitignored local
+data was then rebuilt from reachable public sources, and Fix 4's live steps
+ran: a fresh snapshot, the first v2 H24 capture (`H24@2027-01-01T22:00:00Z`,
+45 cases/90 records, live clock, release-qualified timing/store/universe),
+replay verification, the pending v2 grade and the v1 original-pair regrade
+from tracked evidence (27 verified played/21 missing, 27 release-eligible
+pairs, `pending_headline_minimum`). The live v2 baseline is not
+release-eligible (rebuilt DB lacks archived calibration artifacts), and Fix
+5's real rotation/II.6 and Task 2/Part II.1 reruns remain blocked on
+historical artifacts. **No candidate is
 released; serving stays `quarter-role-closing-6`; `activationAllowed=false`;
 no candidate enters the dashboard.** [Integration merge report](merge-20261231-043000.md) · [Completed work](../plan/next-model-improvements-legacy.md#prospective-2027-workload-study-and-challengers-parts-i-and-ii) · [Open continuation items](../plan/tasks.md#open-items-and-continuation)
 
@@ -34,9 +41,9 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
 | I.3 Pre-tip producer and capture | [Report](part-1-task-3-pretip-producer-20261230-231000Z.md) · [Handoff and runbook addendum](prospective-2027/part-1-task-3/) · [First pair](prospective-2027/part-1-task-3/first-pair/) · `model/pretip_serving.py`, `model/pretip_capture.py` · capture fixture `model/fixtures/prospective-2027/capture/` · `model.test_pretip_capture` |
 | I.4 Prospective grader and frozen protocol | [Report](part-1-task-4-pretip-grader-and-frozen-h24-protocol-20261230-221500.md) · [Handoff and runbook addendum](prospective-2027/part-1-task-4/) · [Current frozen protocol](prospective-2027/protocol/protocol.json) (v2, SHA-256 `5fd85b11…`) · [Archived v1 protocol](prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json) (SHA-256 `41e92e5d…`) · [First-pair grade](prospective-2027/part-1-task-4/first-pair/) · grading fixture `model/fixtures/prospective-2027/grading/` · `model.test_pretip_grade` |
 
-### Part I.5 audit fixes — completed (data-free; live-data steps pending)
+### Part I.5 audit fixes — completed (data-free + live run; historical-artifact gaps noted)
 
-[Integration report](merge-20270102-part1-fixes-1-4-5.md) · [Merge/evidence log](prospective-2027/coordinator/merge-log.md)
+[Integration report](merge-20270102-part1-fixes-1-4-5.md) · [Live-run report](part-1-fix-4-successor-protocol-live-run-20270102.md) · [Merge/evidence log](prospective-2027/coordinator/merge-log.md) · [Data rebuild and workflow notes](../plan/implementation-agent.md)
 
 - Fix 1 live publication clock and freeze boundary:
   [Report](part-1-fix-1-live-publication-clock-20270101-161705Z.md) ·
@@ -63,8 +70,19 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
   `tests/test_prospective_protocol_successor.py` (22 tests) · successor
   fixture `model/fixtures/prospective-2027/successor/` ·
   [frozen-v2 rehearsal](prospective-2027/part-1-fix-4/frozen-rehearsal-summary.json).
-  Live fresh-snapshot capture, next-slot preflight and the
-  original-pair v1 regrade were not run (no `data/` tree); commands are ready.
+  **Live run (2027-01-01T22:26:10Z):** after rebuilding the gitignored local
+  data from Sleeper + the public archive (see
+  [implementation-agent notes](../plan/implementation-agent.md)), preflight
+  passed and the first v2 slot `H24@2027-01-01T22:00:00Z` was captured
+  (45 cases/90 records; issue/commit `22:26:10Z`; `qualifiesForRelease=true`);
+  replay preserved original evidence; the pending v2 grade is
+  `grade-e1c3ff80677e99e8` (45 pending outcomes; baseline calibration
+  provenance denied release because archived calibration artifacts are absent
+  from the rebuilt DB); the v1 original pair regraded from tracked evidence
+  under archived v1 protocol is `grade-7603562ab76bdf77` (27 verified
+  played/21 missing; 27 release-eligible pairs; `pending_headline_minimum`).
+  [Live-run report](part-1-fix-4-successor-protocol-live-run-20270102.md) ·
+  [live evidence](prospective-2027/part-1-fix-4/live-20270101/).
 - Fix 5a rotation OT counts:
   [Report](part-1-fix-5-rotation-ot-20270101-162946.md) ·
   [Handoff](prospective-2027/part-1-fix-5/rotation-handoff.md) ·
@@ -75,7 +93,9 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
   `tests/test_challenger_rotation.py` (67 tests) ·
   [synthetic rehearsal](prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal-summary.json)
   (`{0,1,2}` OT draws; archived v1 package untouched, real v2
-  regeneration/re-pin and II.6 rerun data-blocked).
+  regeneration/re-pin and II.6 rerun still blocked: the rebuilt DB now has
+  archive history, but the Dec 16-29 replay coverage DB and Task 2 artifacts
+  remain absent; the initial live run used the rebuilt DB only where noted).
 - Fix 5b zero-history prior:
   [Report](part-1-fix-5-prior-empty-history-20270101-151653.md) ·
   [Handoff](prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md) ·
@@ -95,8 +115,16 @@ grade `grade-d0dd6f6d3bf03bd3` with 48/48 outcomes pending and
 and protocol archive are preserved and the v1 regrade commands are in the
 [runbook](../plan/runbook.md#prospective-h24-capture-grading-and-first-pair-regrade)
 and [Fix 4 runbook v2 commands](prospective-2027/part-1-fix-4/runbook-v2-commands.md).
-Successor v2 capture targets `data/eval/prospective-2027/capture-v2/` and has
-no live records in this checkout (data-blocked).
+After the local data rebuild, the original pair was regraded from tracked
+first-pair evidence under the archived v1 protocol: `grade-7603562ab76bdf77`
+(label package `lbl-07da86cccbd6b07a`), 48 cases, 27 verified played / 21
+missing (the public archive lacks status rows for those roster players),
+27 release-eligible pairs, `pending_headline_minimum`; tracked pending-grade
+evidence and forecast bytes are unchanged. Successor v2 has one live capture
+in the gitignored `data/eval/prospective-2027/capture-v2/` store
+(`H24@2027-01-01T22:00:00Z`, 45 cases/90 records, grade
+`grade-e1c3ff80677e99e8`, 45 pending outcomes) and evidence copies under
+`prospective-2027/part-1-fix-4/live-20270101/`.
 
 ### Part II — prospective model challengers (bounded retrospective diagnostics)
 

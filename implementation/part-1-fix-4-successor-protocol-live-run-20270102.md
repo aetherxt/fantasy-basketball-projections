@@ -29,8 +29,13 @@ live steps were executed:
    rebuilt DB at the declared prior-fit origin `2026-12-09T12:00:00Z`
    (`known_from` backdated for rows before the origin; bios absent so
    `rookiePoolStatus=fallback_league_pool`). SHA-256
-   `312705d8…` (archived Task 2 pool `2392b9ed…`); a local re-pinned
-   `prior-pools-local.json` records the hash and substitution. This is a
+   `312705d8…` (archived Task 2 pool `2392b9ed…`). The pickle and its
+   re-pinned metadata live under
+   `data/eval/prospective-2027/working/priors-local/`
+   (`diagnostic-local.pkl`, `prior-pools-local.json`, copy in the live
+   evidence directory); the default archived path was left absent so nothing
+   pretends to be the pinned Task 2 artifact, and capture/preflight/resume
+   received explicit `--prior-pool`/`--prior-pool-meta` arguments. This is a
    documented limitation, not the archived Task 2 artifact.
 3. **Live v2 H24 capture** for the next eligible slot
    `H24@2027-01-01T22:00:00Z` (game `0022600493`, target `2027-01-02`):
@@ -90,7 +95,7 @@ live steps were executed:
 
 Live data stays under the gitignored `data/` tree
 (`capture-v2/`, `grading/`, `working/`, `reconstructed-v1/`,
-`data/eval/20261230/online-role-updates/priors/diagnostic.pkl`); the tracked
+`data/eval/prospective-2027/working/priors-local/diagnostic-local.pkl`, with its `prior-pools-local.json`); the tracked
 first-pair evidence under `implementation/prospective-2027/part-1-task-3/first-pair/`
 and `part-1-task-4/first-pair/` is byte-unchanged.
 

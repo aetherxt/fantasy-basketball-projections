@@ -91,7 +91,7 @@ No edits to `plan/*.md`, `implementation/README.md`, `part-2-task-5` evidence/fi
 
 **BLOCKED here (honest):** the real replay DB and dependent inputs are absent from this checkout:
 - `data/eval/20261229/dec16-29/working/coverage.sqlite3` (required for real v2 regeneration);
-- `data/player-projections.sqlite3`, `data/eval/20261230/online-role-updates/{cases,outcomes,predictions}` and `data/eval/20261229/dec16-29/refresh-runs/20261229T070133610379Z/sources` (required by Part II.6 `run_diagnostic.py`).
+- `data/eval/20261230/online-role-updates/{cases,outcomes,predictions}` and `data/eval/20261229/dec16-29/refresh-runs/20261229T070133610379Z/sources` (required by Part II.6 `run_diagnostic.py`). The main DB `data/player-projections.sqlite3` was rebuilt and is present after 2027-01-01/02 (Sleeper + public archive; see output work/plan/implementation-agent.md); it does not replace the Dec 16-29 replay DB or Task 2 artifacts, so real v2 regeneration/II.6 remain blocked.
 
 No real v2 diagnostic/fixture was generated; no fixture hash was re-pinned on real data; no II.6 output was rerun. The synthetic rehearsal v2 hashes are **not** real pins.
 

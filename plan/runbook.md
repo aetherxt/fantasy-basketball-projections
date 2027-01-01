@@ -381,11 +381,20 @@ directory. The full successor command set (fresh snapshot, next-slot
 preflight/capture, v2 grading and v1 regrade) is in the
 [Fix 4 runbook v2 commands](../implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md).
 
-**Data availability.** This checkout has no `data/` tree (no main DB, private
-snapshot, v1 capture store/grade, verified finals, replay DB or v2 store), so
-the live commands below were not executed here; Fix 4's frozen-v2 rehearsal
-and Fix 1's synthetic clock exercises ran on temporary roots. Commands below
-are ready for a restored workspace.
+**Data availability.** The gitignored `data/` tree was rebuilt locally on
+2027-01-01/02 UTC from reachable public sources (Sleeper saved inputs, the
+`basketball-data.billmill.org` Parquet archive through 2026-12-31, and a
+synthesized NBA schedule payload; NBA CDN and injury-report hosts return 403),
+using [fetch_local_data.py](../implementation/scripts/fetch_local_data.py) and
+`model refresh --offline`. The first v2 live H24 slot
+(`H24@2027-01-01T22:00:00Z`) was captured with the real wall clock and the
+pending v2 grade plus the v1 original-pair regrade are recorded in the
+[live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md);
+the exact rebuild/update recipe, digests, timings and limitations are in
+[implementation-agent notes](implementation-agent.md). A fresh checkout still
+has no `data/` tree, so rerun that rebuild before using the live commands
+below; the diagnostic prior pool used in the live run is a locally
+reconstructed, re-pinned pool (archived Task 2 pickle absent).
 
 Run all commands from the project root:
 
@@ -499,9 +508,25 @@ official zeros from the 14:16Z snapshot. Pre-final grade
 pair was captured under v1 (`41e92e5d…`); the successor v2 protocol
 (`5fd85b11…`) declares a rolling per-record fit-cutoff policy, records missed
 slots separately from capture-conditional coverage, and declares baseline
-component fallback accounting. No v2 slot has been captured in this checkout
-(no `data/` tree); the frozen-v2 rehearsal used the synthetic successor
-fixture only.
+component fallback accounting.
+
+**Post-rebuild status (2027-01-01/02 UTC).** The original v1 pair was
+regraded from the tracked first-pair evidence with the rebuilt DB and archived
+v1 protocol: `grade-7603562ab76bdf77` (label package
+`lbl-07da86cccbd6b07a`), 48 cases, 27 verified played / 21 missing (the
+archive has no status rows for those roster players), 27 matched and
+release-eligible pairs, `releaseConclusion=pending_headline_minimum`,
+`activationAllowed=false`. The first live v2 slot
+`H24@2027-01-01T22:00:00Z` (game `0022600493`) was captured at
+`2027-01-01T22:26:10Z` (45 cases/90 records; baseline 44 fallback + 1
+abstained, candidate 45 issued; `clockMode=live`; `qualifiesForRelease=true`)
+with replay preserving the original evidence; its pending grade is
+`grade-e1c3ff80677e99e8` (45 pending outcomes). The live v2 baseline is not
+release-eligible because the rebuilt DB lacks archived calibration
+artifacts/pooled maps (baseline served an uncalibrated fallback); the earlier
+`18:00Z` v2 slot was missed and is not label-derivable while uncaptured.
+Evidence is in `implementation/prospective-2027/part-1-fix-4/live-20270101/`
+and the [live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md).
 
 **Regrade after verified finals.** The main DB snapshot dated
 `2026-12-30T14:16:42Z` has no verified finals for the 2026-12-31 target games.

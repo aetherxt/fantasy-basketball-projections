@@ -1863,13 +1863,21 @@ class Fix5VersionGateTests(unittest.TestCase):
         missing = " ".join(blocker["missing"])
         self.assertIn("data/eval/20261229/dec16-29/working/coverage.sqlite3",
                       missing)
-        self.assertIn("data/player-projections.sqlite3", missing)
         self.assertIn("online-role-updates", missing)
         self.assertIn("refresh-runs", missing)
-        # The blocker is real in this checkout: those inputs are absent.
+        # The blocker is real in this checkout: the replay DB and Task 2
+        # artifacts are absent.  The main DB may be present after a local
+        # public-source rebuild (2027-01-01/02); then the gate must record it
+        # and must not claim it is missing, while real regeneration stays
+        # blocked on the replay DB/Task 2 artifacts.
         self.assertFalse(
             (ROOT / "data/eval/20261229/dec16-29/working/coverage.sqlite3").exists())
-        self.assertFalse((ROOT / "data/player-projections.sqlite3").exists())
+        if (ROOT / "data/player-projections.sqlite3").exists():
+            self.assertNotIn("data/player-projections.sqlite3", missing)
+            self.assertTrue(
+                gate.get("environmentUpdate", {}).get("mainDbPresent"))
+        else:
+            self.assertIn("data/player-projections.sqlite3", missing)
         self.assertFalse(
             (ROOT / "data/eval/20261230/online-role-updates").exists())
         commands = gate["reproductionCommands"]

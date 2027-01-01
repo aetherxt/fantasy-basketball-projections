@@ -209,9 +209,19 @@ replay data**, never written to archived paths; DB SHA-256
 Absent in this checkout, so **no real v2 regeneration, no real fixture hash
 re-pin, no II.6 rerun** was performed:
 - `data/eval/20261229/dec16-29/working/coverage.sqlite3` (replay coverage DB);
-- `data/player-projections.sqlite3`, `data/eval/20261230/online-role-updates/`
-  Task 2 artifacts, and `data/eval/20261229/dec16-29/refresh-runs/.../sources`
+- `data/eval/20261230/online-role-updates/` Task 2 artifacts and
+  `data/eval/20261229/dec16-29/refresh-runs/.../sources`
   (Part II.6 `run_diagnostic.py` inputs).
+
+**Update 2027-01-01/02 UTC:** the main database
+`data/player-projections.sqlite3` was rebuilt from reachable public sources
+(Sleeper + `basketball-data.billmill.org` archive through 2026-12-31; see
+`plan/implementation-agent.md`) and is now present. That satisfies the
+main-DB metadata dependency, but the Dec 16-29 replay coverage DB, Task 2
+retained artifacts and Dec 29 Sleeper run sources remain absent; the rebuilt
+DB is not a replay-DB substitute (different provenance/`known_from` and
+vintage), so real v2 regeneration/fixture re-pin and the II.6 rerun stay
+blocked and the archived v1 fixture is untouched.
 
 **Commands when inputs are restored** (from repo root with the pinned
 interpreter and `PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1

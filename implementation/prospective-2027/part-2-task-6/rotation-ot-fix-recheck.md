@@ -29,7 +29,7 @@
 3. **Runner inspection.** `run_diagnostic.py::main()` takes no arguments and unconditionally runs scenario A (Task 2 real team-weeks), scenario B (`ii5-feasible-real-games`, 4 real fixture team-games = 68 player-games), and the synthetic weekly fixture, then writes `diagnostic-summary.json`, `*-evaluation.json`, `*-summary.json` and `SHA256SUMS`. Scenario B consumes the II.5 fixture through `cj.load_rotation_package()`; scenario A has 0 real-fixture coverage (2025-12-02 vs 2026-12 teams) so its arms are unchanged, but its `rotation` metadata block would report the v2 fixture id/hash. The fixture evaluation has 0 real coverage too (stub fallback) and its `rotation` metadata would similarly change.
 4. **Inputs actually required to rerun II.6 (all absent in this checkout)** —
    - `data/eval/20261230/online-role-updates/cases/cases.jsonl.gz`, `cases/outcomes.jsonl.gz`, `predictions/predictions-merged.npz` (Task 2 retained artifacts);
-   - `data/player-projections.sqlite3` (main DB; `people` mapping);
+   - `data/player-projections.sqlite3` (main DB; `people` mapping) — rebuilt and present since 2027-01-01/02 from public archive/Sleeper (see `plan/implementation-agent.md`); still not a substitute for the replay DB below;
    - `data/eval/20261229/dec16-29/refresh-runs/20261229T070133610379Z/sources` (Sleeper run sources);
    - plus the regenerated real v2 rotation fixture (blocked on `data/eval/20261229/dec16-29/working/coverage.sqlite3`).
    Without these, `run_diagnostic.py` cannot build its cases, and no output was regenerated here. (The weekly fixture itself is present at `model/fixtures/prospective-2027/weekly/`.)

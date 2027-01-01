@@ -2345,6 +2345,12 @@ class PretipServingIntegrationTest(unittest.TestCase):
     def setUpClass(cls):
         if not MAIN_DB.exists():
             raise unittest.SkipTest("main database not present")
+        try:
+            serving.load_recent_artifacts()
+        except serving.PretipServingError as error:
+            raise unittest.SkipTest(
+                "archived Task 2 prior pool/tuning not restored (the local "
+                f"reconstruction is not the pinned artifact): {error}")
         cls.tmp = Path(tempfile.mkdtemp(prefix="pretip-integration-"))
         cls.main_sha_before = pc.sha256_file(MAIN_DB)
         cls.db_copy = cls.tmp / "coverage-copy.sqlite3"

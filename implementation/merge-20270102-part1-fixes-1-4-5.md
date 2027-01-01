@@ -2,9 +2,9 @@
 
 **Date (UTC):** 2027-01-02
 **Baseline:** `c6a4104` (clean tree at start; Fixes 2–3 were `ef58540` + docs `f882490`)
-**Integrated revision:** `43219ed` (Part I integration commit; followed by a
-docs-only commit recording this hash and the final verification run; only Part
-I paths staged)
+**Integrated revision:** `43219ed` (Part I integration commit; followed by
+docs-only commits `4931c8d`, `95b4128` and the live-run commit `b7c1b9b`; only
+Part I paths staged)
 **Coordinator:** lead session (`fix1-clock`, `fix4-protocol`, `fix5-rotation`, `fix5-prior` teammates)
 **Plan:** [Part I Fixes 1, 4, 5](../plan/tasks.md#p5-prospective-capture-and-grading-audit-fixes)
 
@@ -21,17 +21,17 @@ counts and zero-history prior).
 remains `quarter-role-closing-6`; `activationAllowed=false`; no candidate
 advances; the first-pair pending grade and original forecasts are preserved.
 
-**Live-data steps are blocked, not claimed.** This checkout has no `data/`
-directory: no main DB, private origin-known snapshot, v1 capture store or
-grade, verified finals, replay coverage DB, Task 2 artifacts, or v2 store.
-Therefore the following were **not run**: the Fix 4 fresh-snapshot capture,
-live next-eligible-slot preflight/capture, v2 grade and original-pair v1
-regrade; the Fix 5 real rotation v2 regeneration/re-pin and Part II.6 rerun;
-the real online-role-updates predictor/verify and Part II.1 diagnostic reruns;
-and restored-DB write tests / saved API reads / first-pair store-byte checks.
-Exact ready-to-run commands are in
-[the Fix 4 runbook v2 commands](prospective-2027/part-1-fix-4/runbook-v2-commands.md)
-and [the project runbook](../plan/runbook.md#prospective-h24-capture-grading-and-first-pair-regrade).
+**Live-data steps at initial integration.** The initial Part I.5 integration
+started in a checkout with no `data/` directory, so the Fix 4 fresh-snapshot
+capture/preflight/regrade and the Fix 5 real reruns were then blocked and not
+claimed (exact commands were left in
+[the Fix 4 runbook v2 commands](prospective-2027/part-1-fix-4/runbook-v2-commands.md)).
+The gitignored data was subsequently rebuilt from reachable public sources
+and the Fix 4 live steps were executed; see "Post-integration data rebuild and
+live run" below and the
+[live-run report](part-1-fix-4-successor-protocol-live-run-20270102.md). The
+Fix 5 real rotation v2 regeneration/II.6 rerun and Task 2/Part II.1 reruns
+remain blocked on historical artifacts.
 
 ## Integrated artifacts
 
@@ -158,6 +158,12 @@ Run from the project root with the pinned interpreter
 
 ## Remaining work (data-blocked; see task list)
 
+**Update after the 2027-01-01/02 live run:** items 1–2 below were executed
+from the rebuilt data (v2 live capture/replay/pending grade and the v1
+original-pair regrade); the calibration-artifact gap, future v2 outcomes,
+rotation replay DB and Task 2 artifacts remain open. See the next section for
+the executed results.
+
 1. Restore `data/` (DB + fresh origin-known snapshot + v1 capture store/grade
    + verified finals + replay DB + Task 2 artifacts) and rerun the commands in
    `part-1-fix-4/runbook-v2-commands.md`: fresh snapshot, preflight next
@@ -176,3 +182,59 @@ Run from the project root with the pinned interpreter
    and re-tune under v2 if that comparison is to be published.
 4. Reviewer-owned live release decision and continued H24 collection to
    `2027-04-11`.
+
+## Post-integration data rebuild and live run (2027-01-01/02 UTC)
+
+**Data rebuild.** `implementation/scripts/fetch_local_data.py` fetched live
+Sleeper saved inputs, the `basketball-data.billmill.org` Parquet archive
+(through 2026-12-31; NBA CDN/injury-report hosts return 403) and synthesized
+`/home/aether/Documents/data/schedule.json`; `model refresh --offline
+--archive-dir /home/aether/Documents/data/archive` built
+`data/player-projections.sqlite3` (~32 min, 233,627,648 bytes; 45,687
+appearances; game `0022600482` verified final/complete) and a consistent
+snapshot `data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3`
+(`dfc8c5be…`). The complete recipe, timings, digests and gotchas are in
+[plan/implementation-agent.md](../plan/implementation-agent.md).
+
+**Live v2 capture.** `H24@2027-01-01T22:00:00Z` (game `0022600493`):
+preflight `ok=true` (45 eligible cases/90 rows, 23.3 min inside window);
+capture `published` with real wall-clock issue/commit `2027-01-01T22:26:10Z`,
+`clockMode=live`, `diagnostic=false`, `withinPublicationWindow=true`,
+`lateIssuance=false`, `qualifiesForRelease=true`; 90 rows appended (baseline
+44 fallback + 1 abstain, candidate 45 issued, 0 official zeros). Store
+SHA-256s: records `0d901e33…`, capture manifest `1c168f95…`, universe
+`94f3ac22…`, store manifest `a5f8e8a4…`. `resume` replayed with 0 appended,
+same record bytes and original issue/commit evidence preserved. v2 grade
+`grade-e1c3ff80677e99e8` (`lbl-5ac143ad0074a8af`): protocol consistent
+against v2, 45 full/primary eligible cases, 45 pending outcomes, 0
+matched/release pairs, `pending_no_verified_played_outcomes`; accountancy
+captured 1 slot/45 cases, 0 derived missed in-study slots (the earlier
+`18:00Z` slot has no captured cases/labels), predecessor gap 9 uncaptured
+slots/350 known cases. The baseline is **not release-eligible** because the
+rebuilt DB lacks archived calibration artifacts/pooled maps: each baseline
+record is denied on calibration provenance
+(`non_authoritative_uncalibrated_diagnostic`). Live component fallbacks:
+closing 39 applied/6 unavailable, role 44/1, matchup 45/0, injury n/a 45;
+44 fallback + 1 abstained. The diagnostic prior pool is a locally
+reconstructed diagnostic-block pool (`312705d8…`,
+`rookiePoolStatus=fallback_league_pool`) re-pinned in a local metadata copy,
+not the archived Task 2 pickle (`2392b9ed…`).
+
+**v1 original-pair regrade.** Reconstructed a scratch store from the tracked
+immutable first-pair evidence (hashes matched `store-sha256-at-grade.txt`) and
+graded with the rebuilt DB + archived v1 protocol: `grade-7603562ab76bdf77`
+(`lbl-07da86cccbd6b07a`), protocol consistent against v1; 48 cases; 27
+verified played, 21 missing, 0 pending; 27 matched and release-eligible pairs;
+`pending_headline_minimum`; `activationAllowed=false`; no release denials for
+eligible pairs. The 21 missing outcomes are roster players without status/box
+rows in the archive for game `0022600482` (archive status: 35 rows = 27
+played + 8 inactive); the original DB snapshot had broader DNP evidence.
+
+**Evidence:** `implementation/prospective-2027/part-1-fix-4/live-20270101/`
+with `live-run-summary.json`; tracked first-pair and pending-grade evidence is
+byte-unchanged. **Still open:** release-eligible calibrated baseline, future
+v2 outcomes after the archive advances, a fresh snapshot for later v2
+captures, the missed `18:00Z` slot (not label-derivable until a
+capture-manifest expected-slots enhancement or protocol revision), real
+rotation v2 regeneration/II.6 (Dec 16-29 replay DB absent) and Task 2/Part
+II.1 reruns (predictions/prior pickle/run sources absent).

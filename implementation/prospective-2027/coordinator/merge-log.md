@@ -382,3 +382,71 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
   renamed the Task 2 report to its correct UTC timestamp, generated Task 2
   `hashes.json`/`SHA256SUMS`, ran verification, wrote root docs and the merge
   report, and committed/pushed.
+
+## Part I.5 post-integration data rebuild and live run (2027-01-01/02 UTC)
+
+- **Why:** the Part I.5 integration initially recorded the Fix 4 live steps and
+  Fix 5 real reruns as data-blocked because the checkout had no `data/` tree
+  and the sibling data workspace (`/home/aether/Documents/fantasy/data`) was
+  absent. The user asked for the data to be fetched/derived and for the goal
+  to resume.
+- **Data rebuild (`b7c1b9b`):** added
+  `implementation/scripts/fetch_local_data.py` and
+  `plan/implementation-agent.md`. Reachable sources: Sleeper API (200) and
+  `basketball-data.billmill.org` archive (200; season 2027 through
+  2026-12-31); NBA CDN and injury-report PDF hosts return 403. The script
+  wrote saved Sleeper inputs, 14 archive partitions and a synthesized
+  `schedule.json` under `/home/aether/Documents/data/`; `model refresh
+  --offline --archive-dir ...` built `data/player-projections.sqlite3`
+  (~32 min, 233,627,648 bytes; appearances 45,687; team-games 3,470;
+  final-coverage 2,460; game `0022600482` verified final/complete). Snapshot
+  `data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3`
+  (`dfc8c5be…`).
+- **Prior pool:** archived Task 2 diagnostic pickle absent; rebuilt a local
+  diagnostic-block prior pool from the rebuilt DB at prior-fit origin
+  `2026-12-09T12:00:00Z` (`known_from` backdated for pre-origin rows; bios
+  absent → `rookiePoolStatus=fallback_league_pool`), SHA-256 `312705d8…`
+  (archived `2392b9ed…`), re-pinned in a local
+  `/home/aether/Documents/data/priors-local/prior-pools-local.json`; this
+  substitution is disclosed in the live evidence and must not be presented as
+  the archived Task 2 artifact.
+- **Live v2 capture:** `H24@2027-01-01T22:00:00Z` (game `0022600493`),
+  preflight `ok=true` (45 cases/90 rows, 23.3 min inside window); capture
+  published at issue/commit `2027-01-01T22:26:10Z` (`clockMode=live`,
+  `qualifiesForRelease=true`, 90 appended; baseline 44 fallback + 1 abstain,
+  candidate 45 issued, 0 official zeros); store SHA-256s records
+  `0d901e33…`, capture manifest `1c168f95…`, universe `94f3ac22…`, store
+  manifest `a5f8e8a4…`. `resume` replayed with 0 appended and original
+  issue/commit evidence preserved.
+- **v2 grade:** `grade-e1c3ff80677e99e8` / `lbl-5ac143ad0074a8af`; protocol
+  consistent against v2; 45 full/primary eligible cases; 45 pending outcomes;
+  0 matched/release pairs; `pending_no_verified_played_outcomes`. Baseline
+  records denied release on calibration provenance
+  (`non_authoritative_uncalibrated_diagnostic` — rebuilt DB has no archived
+  calibration artifacts/pooled maps). Accountancy: 1 captured slot/45 cases,
+  0 derived in-study missed slots, predecessor gap 10 slots/1 captured/9
+  uncaptured/350 known uncaptured cases.
+- **v1 original-pair regrade:** scratch store reconstructed from tracked
+  first-pair evidence (hashes matched `store-sha256-at-grade.txt`), archived
+  v1 protocol + rebuilt DB: `grade-7603562ab76bdf77` /
+  `lbl-07da86cccbd6b07a`; 48 cases; 27 verified played, 21 missing, 0 pending;
+  27 matched and release-eligible pairs; `pending_headline_minimum`; no
+  release denials for eligible pairs. 21 missing are roster players absent
+  from archive status/box rows (archive `player_game_status`: 35 rows = 27
+  played + 8 inactive).
+- **Evidence:** `implementation/prospective-2027/part-1-fix-4/live-20270101/`
+  (`live-run-summary.json`), report
+  `implementation/part-1-fix-4-successor-protocol-live-run-20270102.md`.
+  Tracked first-pair and pending-grade evidence untouched.
+- **Concurrent Part II Tasks 2-3 batch:** the other coordinator session
+  completed its batch and wrote root docs/merge report
+  (`implementation/merge-20270101-180500.md`) but timed out before committing.
+  The surviving lead committed that batch as `9f0d5a9` (its paths + its root
+  docs edits + reviewer handoff; 94 new tests verified OK) and then layered
+  the Part I live-run doc updates in the follow-up commit. Data blended into
+  the shared docs is preserved in both directions.
+- **Still open:** release-eligible calibrated baseline; future v2 outcomes
+  after archive update; fresh snapshot for later v2 captures; missed
+  `18:00Z` slot enhancement; real rotation v2 regeneration/II.6 (replay DB
+  absent); Task 2/Part II.1 reruns (predictions/prior pickle/run sources
+  absent).

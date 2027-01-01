@@ -3,11 +3,10 @@
     "blocked": true,
     "missing": [
       "data/eval/20261229/dec16-29/working/coverage.sqlite3 (Part II.5 replay coverage DB: required for real v2 regeneration, real OT histories/probabilities, real fixture hashes)",
-      "data/player-projections.sqlite3 (main DB; required by Part II.6 run_diagnostic.py people mapping)",
       "data/eval/20261230/online-role-updates/cases/cases.jsonl.gz, cases/outcomes.jsonl.gz, predictions/predictions-merged.npz (Task 2 retained artifacts; required by Part II.6 run_diagnostic.py)",
       "data/eval/20261229/dec16-29/refresh-runs/20261229T070133610379Z/sources (Sleeper run sources; required by Part II.6 run_diagnostic.py)"
     ],
-    "reason": "missing-replay-db-and-dependent-inputs",
+    "reason": "missing-replay-db-and-task2-artifacts",
     "whatIsBlocked": [
       "real version-2 diagnostic/fixture regeneration and hash re-pin",
       "Part II.6 joint-weekly diagnostic rerun/re-pin",
@@ -17,11 +16,19 @@
       "code fix and unit tests (67 rotation tests, 31 joint-weekly tests)",
       "version-2 identity/OT inference end-to-end rehearsal on a compact synthetic replay DB",
       "archived v1 fixture/evidence byte verification against preserved v1 code",
-      "version-2 fixture loading through challenger_rotation.load_rotation_fixture and challenger_joint_weekly.load_rotation_package (synthetic rehearsal fixture)"
+      "version-2 fixture loading through challenger_rotation.load_rotation_fixture and challenger_joint_weekly.load_rotation_package (synthetic rehearsal fixture)",
+      "main database rebuilt and present (2027-01-01/02) for metadata inspection; it does not substitute for the Dec 16-29 replay coverage DB or Task 2 retained artifacts in a real v2 regeneration/II.6 rerun"
     ]
   },
   "changedFiles": "implementation/prospective-2027/part-1-fix-5/rotation-changed-files.json",
   "component": "Part II.5 rotation OT-period inference / rotation fixture",
+  "environmentUpdate": {
+    "mainDbPresent": true,
+    "note": "The main database was rebuilt on 2027-01-01/02 UTC from reachable public sources (Sleeper + basketball-data archive; see plan/implementation-agent.md) and data/player-projections.sqlite3 is now present (233,627,648 bytes; archive through 2026-12-31). That satisfies the main-DB metadata dependency for a future II.6 rerun, but the original Dec 16-29 replay coverage DB, the Task 2 retained artifacts and the Dec 29 Sleeper run sources are still absent, so real rotation v2 regeneration/fixture re-pin and the II.6 rerun remain blocked. The rebuilt DB was NOT used to replace the replay coverage DB because the two have different provenance/known_from semantics and the archived v1 fixture must stay byte-unchanged until a reviewed v2 regeneration.",
+    "replayDbPresent": false,
+    "sleeperRunSourcesPresent": false,
+    "task2ArtifactsPresent": false
+  },
   "generatedAtUtc": "2027-01-01T16:44:00Z",
   "handoff": "implementation/prospective-2027/part-1-fix-5/rotation-handoff.md",
   "ii6Dependency": {
@@ -128,5 +135,6 @@
     "summaryPath": "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal-summary.json",
     "summarySha256": "7d52bc5a8f314b4cc0e0e98cbafd5c2ed577dccca571e104d8ca73dc65689811",
     "synthetic": true
-  }
+  },
+  "updatedAtUtc": "2027-01-01T23:30:00Z"
 }
