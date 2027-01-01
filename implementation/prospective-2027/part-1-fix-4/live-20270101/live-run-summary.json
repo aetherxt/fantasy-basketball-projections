@@ -1,0 +1,232 @@
+{
+  "dataBuild": {
+    "archiveDir": "/home/aether/Documents/data/archive",
+    "captureSnapshot": "data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3",
+    "captureSnapshotSha256": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+    "fetchScript": "implementation/scripts/fetch_local_data.py",
+    "mainDb": "data/player-projections.sqlite3",
+    "mainDbSha256": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+    "note": "offline refresh rebuilt from public archive (through 2026-12-31) + live Sleeper inputs + synthesized schedule; archive lacks some DNP status rows and archived calibration artifacts, so baseline calibration is uncalibrated/diagnostic fallback and some v1 cases lack final outcomes",
+    "savedSleeper": "/home/aether/Documents/data/sleeper/1411448359499075584",
+    "scheduleJson": "/home/aether/Documents/data/schedule.json"
+  },
+  "priorPool": {
+    "archivedTask2Sha256": "2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9",
+    "note": "locally reconstructed diagnostic prior pool (known_from backdated for rows before 2026-12-09; bios absent -> rookiePoolStatus=fallback_league_pool); bytes differ from archived Task 2 pool and local meta re-pins the hash",
+    "path": "data/eval/20261230/online-role-updates/priors/diagnostic.pkl",
+    "sha256": "312705d85945ba55d382e3ed76106a8b6e4d71dfee3496e1fbb6b72844e28518"
+  },
+  "runAtUtc": "2027-01-01T22:26:10Z",
+  "schemaVersion": "part1-fix-4-live-run-summary-1",
+  "v1Regrade": {
+    "gradeKey": "grade-7603562ab76bdf77",
+    "labelRevisionKey": "lbl-07da86cccbd6b07a",
+    "matchedPairs": 27,
+    "note": "27 verified played (all archived box rows); 21 missing because the public archive player_game_status/logs do not cover the remaining roster players for game 0022600482; original tracked pending grade and forecast bytes unchanged",
+    "outcomeStates": {
+      "missing": 21,
+      "pending": 0,
+      "unverified": 0,
+      "verified_dnp": 0,
+      "verified_played": 27
+    },
+    "primaryEligible": 48,
+    "protocolCheckConsistent": true,
+    "protocolSha256": "41e92e5db1c17bbb05c3927880f9fcfb03ddf5005304593e969b6802645110cf",
+    "releaseConclusion": "pending_headline_minimum",
+    "releaseDenials": {},
+    "releaseEligiblePairs": 27,
+    "storeSource": "implementation/prospective-2027/part-1-task-3/first-pair (tracked immutable evidence; reconstructed scratch store in data/eval/prospective-2027/reconstructed-v1)"
+  },
+  "v2LiveCapture": {
+    "actualCommitUtc": "2027-01-01T22:26:10Z",
+    "actualIssueUtc": "2027-01-01T22:26:10Z",
+    "captureManifestSha256": "1c168f95a672d47c2837a5b0dff75c4f87e9ac4d3b223890c8e6a1c658af9385",
+    "clockMode": "live",
+    "diagnostic": false,
+    "eligibleCaseCount": 45,
+    "grade": {
+      "accountancyCounts": {
+        "captureManifestExpectedMissedSlots": 0,
+        "capturedEligibleCases": 45,
+        "capturedSlots": 1,
+        "capturedSlotsWithoutUniverseEvidence": 0,
+        "declaredMissedCases": 0,
+        "declaredMissedSlots": 0,
+        "declaredMissedSlotsWithCaptureEvidence": 0,
+        "labelDerivedMissedCasesLowerBound": 0,
+        "labelDerivedMissedSlots": 0,
+        "missedCasesKnownLowerBound": 0,
+        "totalMissedSlots": 0
+      },
+      "baselineComponentFallbacks": {
+        "expectedReporting": "scorecard.baselineComponentFallbacks",
+        "note": "v2 live capture/preflight/grade are data-blocked in this checkout: no data/ directory, no DB snapshot and no v2 capture store exist. No live v2 fallback counts are claimed here; the grader reports the actual counts for each graded v2 store in scorecard.baselineComponentFallbacks from provenance.fitComponents and fallback fields.",
+        "status": "pending_data_restore"
+      },
+      "coverageDenominators": {
+        "capturedSlots": 1,
+        "capturedUniverseCases": 45,
+        "fullEligibleCases": 45,
+        "primaryEligibleCases": 45
+      },
+      "fullEligible": 45,
+      "gradeKey": "grade-e1c3ff80677e99e8",
+      "labelRevisionKey": "lbl-5ac143ad0074a8af",
+      "matchedPairs": 0,
+      "missedSlots": 0,
+      "note": "all 45 outcomes pending (games 2027-01-02 not final at archive date); baseline calibration provenance denied release (uncalibrated/not production-equivalent because archived calibration artifacts are absent from the rebuilt DB); the 18:00Z v2 slot was missed before capture and is not derivable from labels (no captured cases), so only the predecessor gap is reported",
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 45,
+        "unverified": 0,
+        "verified_dnp": 0,
+        "verified_played": 0
+      },
+      "predecessorGap": {
+        "capturedCases": 48,
+        "capturedSlots": 1,
+        "declaredSummary": {
+          "capturedFirstPairCases": 48,
+          "capturedFirstPairOriginSlot": "H24@2026-12-30T23:00:00Z",
+          "capturedSlots": 1,
+          "note": "Counts through 2026-12-31T02:00:00Z (354 eligible cases, 306 uncaptured) and the per-slot counts/games are from the pinned schedule evidence in review-i3-i4.md section 7.2; 2026-12-31T22:00Z (game 0022600486, 44 cases) is from the scratch-capture evidence in section 7.3. Counts for the four 2027-01-01 early slots were not pinned in that review and are recorded as null rather than guessed. None of these slots enter v2 capture-conditional denominators; the captured 23:00Z v1 first pair stays in the immutable v1 store.",
+          "preStudyStartSlot": {
+            "gameIds": [
+              "0022600477"
+            ],
+            "originSlot": "H24@2026-12-30T18:00:00Z",
+            "reason": "before_v1_first_eligible_slot_not_eligible",
+            "scheduledOriginUtc": "2026-12-30T18:00:00Z"
+          },
+          "slotsListed": 10,
+          "uncapturedSlots": 9,
+          "v1ContinuationUncapturedCasesKnown": 44,
+          "v1ContinuationUncapturedSlotsWithCountKnown": [
+            "2026-12-31T22:00:00Z"
+          ],
+          "v1ContinuationUncapturedSlotsWithCountNotPinned": [
+            "2027-01-01T00:30:00Z",
+            "2027-01-01T01:00:00Z",
+            "2027-01-01T01:30:00Z",
+            "2027-01-01T02:30:00Z"
+          ],
+          "v1EligibleCasesThrough2026-12-31T02:00:00Z": 354,
+          "v1StudyWindowFirstSlotUtc": "2026-12-30T20:00:00Z",
+          "v1UncapturedCasesThrough2026-12-31T02:00:00Z": 306,
+          "v2StudyWindowFirstSlotUtc": "2027-01-01T18:00:00Z"
+        },
+        "eligibleCasesKnown": 398,
+        "slotsListed": 10,
+        "uncapturedCasesKnown": 350,
+        "uncapturedSlots": 9
+      },
+      "protocolCheckConsistent": true,
+      "releaseConclusion": "pending_no_verified_played_outcomes",
+      "releaseDenialReasons": [
+        "baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "calibration_classification:non_authoritative_uncalibrated_diagnostic",
+        "calibration_diagnostic_only",
+        "calibration_non_authoritative_uncalibrated"
+      ],
+      "releaseEligiblePairs": 0
+    },
+    "originSlot": "H24@2027-01-01T22:00:00Z",
+    "protocolSha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+    "qualifiesForRelease": true,
+    "recordCount": 90,
+    "recordsSha256": "0d901e33f3ee325d1b5893f29e834b5432b7dd22b451bed4a5ec05e0ceb83cb0",
+    "replay": {
+      "action": "replayed",
+      "appended": 0,
+      "originalPublication": {
+        "actualCommitUtc": "2027-01-01T22:26:10Z",
+        "actualIssueUtc": "2027-01-01T22:26:10Z",
+        "auditedTimingOverride": false,
+        "clockMode": "live",
+        "commitEvidence": "captureManifest.slot.actualCommitUtc",
+        "commitEvidenceProblem": null,
+        "consumedSourceCutoffUtc": "2027-01-01T21:27:37Z",
+        "diagnostic": false,
+        "publication": {
+          "actualCommitUtc": "2027-01-01T22:26:10Z",
+          "actualIssueDeltaMinutes": 26.167,
+          "actualIssueUtc": "2027-01-01T22:26:10Z",
+          "auditedOverride": false,
+          "beforeTipoff": true,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": true,
+          "bothWithinWindow": true,
+          "clockMode": "live",
+          "commitAfterFreeze": true,
+          "commitAtOrAfterTipoff": false,
+          "commitBeforeTipoff": true,
+          "commitDeltaMinutes": 26.167,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitWithinWindow": true,
+          "committedAtUtc": "2027-01-01T22:26:10Z",
+          "diagnostic": false,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": true,
+          "issueWithinWindow": true,
+          "lateIssuance": false,
+          "qualifiesForRelease": true,
+          "source": "prospective_live_capture",
+          "timingQualified": true,
+          "timingReleaseReasons": [],
+          "timingViolations": [],
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2027-01-01T22:26:10Z",
+          "withinWindow": true
+        },
+        "publishedAtUtc": "2027-01-01T22:26:10Z",
+        "qualifiesForRelease": true,
+        "releaseReasons": [],
+        "timing": {
+          "actualCommitUtc": "2027-01-01T22:26:10Z",
+          "actualIssueUtc": "2027-01-01T22:26:10Z",
+          "auditedTimingOverride": false,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": true,
+          "bothWithinWindow": true,
+          "clockMode": "live",
+          "commitAfterFreeze": true,
+          "commitBeforeTipoff": true,
+          "commitDeltaMinutes": 26.167,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitSource": "post_append_wall_clock",
+          "commitWithinWindow": true,
+          "diagnostic": false,
+          "fixtureClock": false,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": true,
+          "issueDeltaMinutes": 26.167,
+          "issueSource": "pre_write_wall_clock",
+          "issueWithinWindow": true,
+          "originKnownTipoffUtc": "2027-01-02T22:00:00Z",
+          "protocolFrozenAtUtc": "2027-01-01T16:19:58Z",
+          "qualifiesForRelease": true,
+          "releaseReasons": [],
+          "scheduledOriginUtc": "2027-01-01T22:00:00Z",
+          "timingQualified": true,
+          "toleranceMinutes": 30.0,
+          "violations": []
+        }
+      },
+      "recordsSha256": "0d901e33f3ee325d1b5893f29e834b5432b7dd22b451bed4a5ec05e0ceb83cb0"
+    },
+    "statusCounts": {
+      "recent_workload": {
+        "issued": 45
+      },
+      "released_baseline": {
+        "abstained": 1,
+        "fallback": 44
+      }
+    },
+    "storeManifestSha256": "a5f8e8a403dcd6775c9dacfe7a76ced221d138921569ae1ccef0993aeda046ba",
+    "universeSha256": "94f3ac22201e955630dc4a5710b681f88e83126b38fee76c65755ad07a199d03"
+  }
+}

@@ -1,0 +1,4457 @@
+{
+  "baselineComponentFallbacks": {
+    "arm": "released_baseline",
+    "componentsDeclared": {
+      "closing": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "closing-game tendency component of the released quarter-role-closing baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.closing",
+          "provenance.configuration.applied.closingStatus",
+          "closingStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_closing_windows",
+          "unavailable_no_valid_closing_evidence"
+        ]
+      },
+      "injury": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "origin-known injury/availability adjustment component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.injury"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable"
+        ]
+      },
+      "matchup": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "matchup/opponent adjustment component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.matchup",
+          "provenance.configuration.applied.matchupStatus",
+          "matchupStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_matchup_history",
+          "unavailable_no_valid_matchup"
+        ]
+      },
+      "role": {
+        "appliedStatusValues": [
+          "applied"
+        ],
+        "description": "role/quarter distribution component of the released baseline",
+        "evidenceFields": [
+          "provenance.fitComponents.role",
+          "provenance.configuration.applied.roleStatus",
+          "roleStatus"
+        ],
+        "knownUnavailableReasons": [
+          "unavailable_no_valid_minutes"
+        ]
+      }
+    },
+    "declared": true,
+    "historicalEvidence": {
+      "knownFirstPairEvidence": {
+        "abstainedPlayerIds": [
+          "1627732"
+        ],
+        "abstainedReason": "abstained_no_personal_history",
+        "baselineAbstainedCount": 1,
+        "baselineFallbackCount": 47,
+        "candidateIssuedCount": 48,
+        "caseCount": 48,
+        "componentApplied": {
+          "closing": 42,
+          "matchup": 48,
+          "role": 47
+        },
+        "componentUnavailable": {
+          "closing": 6,
+          "matchup": 0,
+          "role": 1
+        },
+        "componentUnavailablePlayers": {
+          "closing": [
+            "1627732",
+            "1629610",
+            "1641815",
+            "1642284",
+            "1642951",
+            "203967"
+          ],
+          "matchup": [],
+          "role": [
+            "1627732"
+          ]
+        },
+        "evidence": "implementation/prospective-2027/part-1-task-4/first-pair-summary.json; implementation/prospective-2027/coordinator/review-i3-i4.md D3",
+        "fallbackReasons": {
+          "DISCIPLINE_PARTIALLY_VERIFIED": 47
+        },
+        "gameId": "0022600482",
+        "gradeKey": "grade-d0dd6f6d3bf03bd3",
+        "label": "historical_v1_first_pair_evidence_not_v2_live_counts",
+        "note": "Historical v1 first-pair record; not v2 live counts and not a v2 study denominator.",
+        "originSlot": "H24@2026-12-30T23:00:00Z"
+      },
+      "label": "declared_historical_evidence_not_live_v2_counts",
+      "scratchEvidence": {
+        "abstainedPlayerIds": [
+          "1643519"
+        ],
+        "baselineAbstainedCount": 1,
+        "baselineFallbackCount": 43,
+        "caseCount": 44,
+        "componentApplied": {
+          "closing": 35,
+          "matchup": null,
+          "role": null
+        },
+        "componentUnavailable": {
+          "closing": 9,
+          "matchup": null,
+          "role": null
+        },
+        "evidence": "implementation/prospective-2027/coordinator/review-i3-i4.md section 7.3 (scratch /tmp capture; outside the live root, not release-eligible evidence)",
+        "fallbackReasons": {
+          "DISCIPLINE_PARTIALLY_VERIFIED": 42,
+          "GAME_TOTALS_FALLBACK": 1
+        },
+        "gameId": "0022600486",
+        "gameTotalsFallbackPlayerIds": [
+          "1641736"
+        ],
+        "label": "historical_scratch_capture_evidence_not_protocol_eligible",
+        "note": "Recorded to show component fallback rates vary by origin (closing applied 35/44, unavailable 9/44; one GAME_TOTALS_FALLBACK vs zero in the first pair); not v2 evidence.",
+        "originSlot": "H24@2026-12-31T22:00:00Z"
+      }
+    },
+    "liveCounts": {
+      "expectedReporting": "scorecard.baselineComponentFallbacks",
+      "note": "v2 live capture/preflight/grade are data-blocked in this checkout: no data/ directory, no DB snapshot and no v2 capture store exist. No live v2 fallback counts are claimed here; the grader reports the actual counts for each graded v2 store in scorecard.baselineComponentFallbacks from provenance.fitComponents and fallback fields.",
+      "status": "pending_data_restore"
+    },
+    "note": "component counts are extracted per graded store from baseline records; a store without component evidence reports evidenceRecords=0 rather than borrowing the historical first-pair or scratch counts. v2 live counts are pending a fresh-snapshot capture/grade (data-blocked in this checkout).",
+    "policy": {
+      "abstentionSeparate": true,
+      "disclosure": "Baseline component application is disclosed per component (closing, role, matchup, injury) from record provenance.fitComponents and fallback.reason. Component unavailability is not a release exclusion; it is disclosed with counts and reasons.",
+      "fallbackAllowed": true,
+      "fallbackIsDeclaredForecast": true,
+      "fallbackReleaseEligible": true,
+      "fallbackRowCovered": true,
+      "rule": "A baseline fallback row is a declared forecast (status=fallback with fallback.reason/source recorded); it remains covered and release-eligible when provenance is serving/non-diagnostic, calibration is production-equivalent (or a declared uncalibrated candidate artifact for the candidate arm) and timing/fit rules pass. It is reported in coverage.fallback/fallbackReasons and in scorecard.baselineComponentFallbacks; it is never silently treated as issued or dropped. An abstention/error row is not a forecast and is not covered; it is reported separately (abstained/error) and never zero-filled."
+    },
+    "reporting": {
+      "abstainedCount": 1,
+      "abstentionReasons": {
+        "abstained_no_personal_history": 1
+      },
+      "basis": "selected baseline records on the full eligible cohort in this graded store; extracted from provenance.fitComponents and record fallback fields",
+      "buckets": {
+        "abstained": 1,
+        "fallback": 44
+      },
+      "componentEvidenceAvailable": true,
+      "components": {
+        "closing": {
+          "applied": 39,
+          "evidenceAvailable": true,
+          "evidenceRecords": 45,
+          "notApplicable": 0,
+          "statuses": {
+            "applied": 39,
+            "unavailable": 6
+          },
+          "unavailable": 6,
+          "unavailableReasons": {
+            "unavailable": 6
+          }
+        },
+        "injury": {
+          "applied": 0,
+          "evidenceAvailable": true,
+          "evidenceRecords": 45,
+          "notApplicable": 0,
+          "statuses": {
+            "unknown_not_listed": 45
+          },
+          "unavailable": 45,
+          "unavailableReasons": {
+            "unknown_not_listed": 45
+          }
+        },
+        "matchup": {
+          "applied": 45,
+          "evidenceAvailable": true,
+          "evidenceRecords": 45,
+          "notApplicable": 0,
+          "statuses": {
+            "applied": 45
+          },
+          "unavailable": 0,
+          "unavailableReasons": {}
+        },
+        "role": {
+          "applied": 44,
+          "evidenceAvailable": true,
+          "evidenceRecords": 45,
+          "notApplicable": 0,
+          "statuses": {
+            "applied": 44,
+            "unavailable_no_valid_minutes": 1
+          },
+          "unavailable": 1,
+          "unavailableReasons": {
+            "unavailable_no_valid_minutes": 1
+          }
+        }
+      },
+      "eligibleCases": 45,
+      "fallbackCount": 44,
+      "fallbackCountMatchesCoverage": true,
+      "fallbackReasons": {
+        "DISCIPLINE_PARTIALLY_VERIFIED": 44
+      },
+      "recordsWithComponentEvidence": 45
+    }
+  },
+  "cohort": {
+    "excluded": {
+      "byReason": {},
+      "cases": [],
+      "count": 0
+    },
+    "fullEligible": {
+      "distinctOutcomes": 45,
+      "eligibleCases": 45,
+      "games": {
+        "0022600493": {
+          "eligibleCases": 45,
+          "excludedCases": 0,
+          "gameId": "0022600493",
+          "originKnownTipoffUtc": "2027-01-02T22:00:00Z",
+          "originSlot": "H24@2027-01-01T22:00:00Z",
+          "outcomeStates": {
+            "pending": 45
+          },
+          "targetDate": "2027-01-02"
+        }
+      },
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 45,
+        "unverified": 0,
+        "verified_dnp": 0,
+        "verified_played": 0
+      },
+      "weekKeys": [
+        "2026-W53"
+      ]
+    },
+    "originCounts": {
+      "byArm": {
+        "recent_workload": {
+          "records": 45
+        },
+        "released_baseline": {
+          "records": 45
+        }
+      },
+      "extraArms": [],
+      "ineligibleRecordsByReason": {
+        "recent_workload": {},
+        "released_baseline": {}
+      },
+      "originsSeen": {
+        "H24@2027-01-01T22:00:00Z": 90
+      },
+      "records": 90,
+      "selectedOriginCases": 45,
+      "selectedOrigins": {
+        "H24@2027-01-01T22:00:00Z": 45
+      },
+      "supersededCaseCount": 0,
+      "supersededOrigins": {}
+    },
+    "outsideCohort": {
+      "byReason": {},
+      "cases": [],
+      "count": 0
+    },
+    "primaryEligible": {
+      "distinctOutcomes": 45,
+      "eligibleCases": 45,
+      "games": {
+        "0022600493": {
+          "eligibleCases": 45,
+          "excludedCases": 0,
+          "gameId": "0022600493",
+          "originKnownTipoffUtc": "2027-01-02T22:00:00Z",
+          "originSlot": "H24@2027-01-01T22:00:00Z",
+          "outcomeStates": {
+            "pending": 45
+          },
+          "targetDate": "2027-01-02"
+        }
+      },
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 45,
+        "unverified": 0,
+        "verified_dnp": 0,
+        "verified_played": 0
+      },
+      "verifiedPlayedOutcomes": 0,
+      "weekKeys": [
+        "2026-W53"
+      ]
+    },
+    "secondaryWindows": {
+      "bySlot": {},
+      "caseCount": 0,
+      "note": "secondary lead windows are reported here only; they never enter H24 coverage, matched performance or gates"
+    }
+  },
+  "contentSha256": "360a6227bb3a2f11a370698603f33fb0fb9ba9fda4d8bd6bff7a829f99614b88",
+  "coverage": {
+    "accountancy": {
+      "basis": "capture_conditional",
+      "capturedSlots": [
+        {
+          "captureManifestEntry": true,
+          "captureManifestRecordCount": 90,
+          "eligibleCases": 45,
+          "gameIds": [
+            "0022600493"
+          ],
+          "inStudyWindow": true,
+          "originSlot": "H24@2027-01-01T22:00:00Z",
+          "records": 90,
+          "scheduledOriginUtc": "2027-01-01T22:00:00Z",
+          "scheduledTipoffUtc": "2027-01-02T22:00:00Z",
+          "targetDate": "2027-01-02",
+          "universeRows": 45
+        }
+      ],
+      "capturedSlotsWithoutUniverseEvidence": [],
+      "declared": true,
+      "evidenceSources": {
+        "captureManifestExpectedSlots": "optional capture-manifest expectedSlots/scheduleSlots entries listing eligible slots expected in the study window; any entry without capture/universe evidence is reported as missed",
+        "capturedSlots": "originSlot values with universe rows or forecast records/cases; reported with per-slot eligible case counts and manifest status",
+        "declaredMissedSlots": "protocol-declared missed slots inside the v2 study window (empty at freeze; later missed slots are derived by the grader from label/expected-slot evidence)",
+        "declaredPredecessorGap": "protocol-declared H24 slots before firstEligibleSlotUtc; reported for accountancy only and never treated as v2 missed slots or v2 denominators",
+        "labelDerivedSlots": "final-label package entries for regular-season 2027 games in the study window: slot origin = verifiedTipoffUtc - 24 h (H24 rule); revised-schedule labels are excluded; labels cover captured cases plus case-player follow-ups only, so label-derived missed slots and case counts are lower bounds on the true schedule enumeration"
+      },
+      "missedSlotDefinition": "an eligible H24 slot in the declared v2 study window with no capture or universe evidence (no universe rows, records or cases for that originSlot); derived from final-label evidence (label tipoff - 24 h origin in the study window) and/or listed in declaredMissedSlots or capture-manifest expectedSlots; a manifest slot entry with no universe rows is reported as capturedSlotsWithoutUniverseEvidence and is not treated as captured evidence",
+      "missedSlots": {
+        "all": [],
+        "capturedSlotsWithoutUniverseEvidence": [],
+        "counts": {
+          "captureManifestExpectedMissedSlots": 0,
+          "capturedEligibleCases": 45,
+          "capturedSlots": 1,
+          "capturedSlotsWithoutUniverseEvidence": 0,
+          "declaredMissedCases": 0,
+          "declaredMissedSlots": 0,
+          "declaredMissedSlotsWithCaptureEvidence": 0,
+          "labelDerivedMissedCasesLowerBound": 0,
+          "labelDerivedMissedSlots": 0,
+          "missedCasesKnownLowerBound": 0,
+          "totalMissedSlots": 0
+        },
+        "declared": [],
+        "declaredButCaptured": [],
+        "derivedFromCaptureManifestExpectedSlots": [],
+        "derivedFromLabels": [],
+        "note": "missed slots/cases are reported separately from the capture-conditional coverage denominators; label-derived case counts are lower bounds (labels cover captured cases and case-player follow-ups only)",
+        "reasons": {}
+      },
+      "outOfStudyWindowEvidenceSlots": [],
+      "predecessorGap": {
+        "counts": {
+          "capturedCases": 48,
+          "capturedSlots": 1,
+          "declaredSummary": {
+            "capturedFirstPairCases": 48,
+            "capturedFirstPairOriginSlot": "H24@2026-12-30T23:00:00Z",
+            "capturedSlots": 1,
+            "note": "Counts through 2026-12-31T02:00:00Z (354 eligible cases, 306 uncaptured) and the per-slot counts/games are from the pinned schedule evidence in review-i3-i4.md section 7.2; 2026-12-31T22:00Z (game 0022600486, 44 cases) is from the scratch-capture evidence in section 7.3. Counts for the four 2027-01-01 early slots were not pinned in that review and are recorded as null rather than guessed. None of these slots enter v2 capture-conditional denominators; the captured 23:00Z v1 first pair stays in the immutable v1 store.",
+            "preStudyStartSlot": {
+              "gameIds": [
+                "0022600477"
+              ],
+              "originSlot": "H24@2026-12-30T18:00:00Z",
+              "reason": "before_v1_first_eligible_slot_not_eligible",
+              "scheduledOriginUtc": "2026-12-30T18:00:00Z"
+            },
+            "slotsListed": 10,
+            "uncapturedSlots": 9,
+            "v1ContinuationUncapturedCasesKnown": 44,
+            "v1ContinuationUncapturedSlotsWithCountKnown": [
+              "2026-12-31T22:00:00Z"
+            ],
+            "v1ContinuationUncapturedSlotsWithCountNotPinned": [
+              "2027-01-01T00:30:00Z",
+              "2027-01-01T01:00:00Z",
+              "2027-01-01T01:30:00Z",
+              "2027-01-01T02:30:00Z"
+            ],
+            "v1EligibleCasesThrough2026-12-31T02:00:00Z": 354,
+            "v1StudyWindowFirstSlotUtc": "2026-12-30T20:00:00Z",
+            "v1UncapturedCasesThrough2026-12-31T02:00:00Z": 306,
+            "v2StudyWindowFirstSlotUtc": "2027-01-01T18:00:00Z"
+          },
+          "eligibleCasesKnown": 398,
+          "slotsListed": 10,
+          "uncapturedCasesKnown": 350,
+          "uncapturedSlots": 9
+        },
+        "inV2StudyWindow": false,
+        "note": "V1-era H24 slots before 2027-01-01T18:00:00Z, declared at the successor freeze. 2026-12-30T23:00:00Z (game 0022600482, 48 cases) is the captured v1 first pair retained immutably in the v1 store; the other nine slots are uncaptured and cannot be retro-published. 306 of 354 v1-eligible cases through 2026-12-31T02:00:00Z were uncaptured; counts for 2026-12-31T22:00Z and the four 2027-01-01 early slots were not all pinned in the review and are recorded as published.",
+        "scope": "predecessor_gap_before_v2_study_start",
+        "slots": [
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 134,
+            "gameIds": [
+              "0022600478",
+              "0022600479",
+              "0022600480"
+            ],
+            "originSlot": "H24@2026-12-30T20:00:00Z",
+            "reason": "held_for_protocol_freeze_uncaptured",
+            "scheduledOriginUtc": "2026-12-30T20:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 45,
+            "gameIds": [
+              "0022600481"
+            ],
+            "originSlot": "H24@2026-12-30T21:00:00Z",
+            "reason": "held_for_protocol_freeze_uncaptured",
+            "scheduledOriginUtc": "2026-12-30T21:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": "v1",
+            "captured": true,
+            "eligibleCases": 48,
+            "gameIds": [
+              "0022600482"
+            ],
+            "originSlot": "H24@2026-12-30T23:00:00Z",
+            "reason": "captured_v1_first_pair_retained_immutable",
+            "scheduledOriginUtc": "2026-12-30T23:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 84,
+            "gameIds": [
+              "0022600483",
+              "0022600484"
+            ],
+            "originSlot": "H24@2026-12-31T01:00:00Z",
+            "reason": "publication_window_closed_uncaptured",
+            "scheduledOriginUtc": "2026-12-31T01:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 43,
+            "gameIds": [
+              "0022600485"
+            ],
+            "originSlot": "H24@2026-12-31T02:00:00Z",
+            "reason": "publication_window_closed_uncaptured",
+            "scheduledOriginUtc": "2026-12-31T02:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2026-12-31"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": 44,
+            "gameIds": [
+              "0022600486"
+            ],
+            "originSlot": "H24@2026-12-31T22:00:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2026-12-31T22:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600487",
+              "0022600488"
+            ],
+            "originSlot": "H24@2027-01-01T00:30:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T00:30:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600489"
+            ],
+            "originSlot": "H24@2027-01-01T01:00:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T01:00:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600490"
+            ],
+            "originSlot": "H24@2027-01-01T01:30:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T01:30:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          },
+          {
+            "beforeV2StudyStart": true,
+            "captureVersion": null,
+            "captured": false,
+            "eligibleCases": null,
+            "gameIds": [
+              "0022600491"
+            ],
+            "originSlot": "H24@2027-01-01T02:30:00Z",
+            "reason": "v1_continuation_slot_not_captured_before_v2_freeze",
+            "scheduledOriginUtc": "2027-01-01T02:30:00Z",
+            "slotName": "H24",
+            "targetDate": "2027-01-01"
+          }
+        ]
+      },
+      "reconciliation": {
+        "captureConditionalDenominatorsOnly": true,
+        "coverageDenominators": {
+          "capturedSlots": 1,
+          "capturedUniverseCases": 45,
+          "fullEligibleCases": 45,
+          "primaryEligibleCases": 45
+        },
+        "expectedEligibleCasesKnownLowerBound": 45,
+        "formula": "expected eligible slots/cases (captured + missed) are reported side by side; capture-conditional coverage rates, matched pairs and gates use captured universe cases only",
+        "missedSlotsEnterCoverageDenominators": false,
+        "missedSlotsEnterGates": false,
+        "missedSlotsEnterMatchedPairs": false,
+        "missingUniverseEvidence": "a capture-manifest slot with no universe rows is reported under missedSlots.capturedSlotsWithoutUniverseEvidence and is not silently counted as captured coverage",
+        "noSilentDrop": "every manifest slot, universe slot, label-derived slot and declared gap is reported explicitly with a reason",
+        "note": "the full/primary eligible denominators count captured universe cases only; missed slots/cases above are never added to these denominators, matched pairs or gates",
+        "retroactivePublicationAllowed": false
+      },
+      "reporting": {
+        "manifestCountsPath": "counts.coverageAccountancy",
+        "requiredSections": [
+          "capturedSlots",
+          "missedSlots",
+          "predecessorGap",
+          "reconciliation"
+        ],
+        "scorecardPath": "coverage.accountancy"
+      },
+      "schemaVersion": "prospective-coverage-accountancy-1",
+      "statement": "Capture-conditional coverage: coverage rates, matched pairs, standouts and release gates are computed only over the captured origin-known universe (cases with universe/record evidence in the v2 store). Eligible H24 slots in the declared study window with no capture or universe evidence are recorded separately as missed slots, never retro-published, and never added to capture-conditional coverage denominators, matched pairs or gates. Every manifest slot, universe slot, label-derived slot and declared gap is reported explicitly with a reason.",
+      "studyWindow": {
+        "eligibleSlotRule": "regular-season 2027 H24 slots (slotName H24; |scheduledOriginUtc - (origin-known tipoff - 24 h)| <= 30 min) with scheduledOriginUtc >= firstEligibleSlotUtc and targetDate <= stopDate",
+        "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+        "firstSlotRule": "First H24 origin at/after the successor freeze that can be captured cleanly: H24@2027-01-01T18:00:00Z (game 0022600492, origin-known tipoff 2027-01-02T18:00:00Z, target date 2027-01-02), derived from the pinned schedule revision sched-2026-310cc487147829e0 (review-i3-i4.md section 7.2). Earlier slots are predecessor-gap evidence, not v2 eligible denominators: 2026-12-30T20:00Z/21:00Z were held for the v1 freeze, 2026-12-30T23:00Z is the captured v1 first pair, 2026-12-31T01:00Z/02:00Z were missed under v1, and 2026-12-31T22:00Z plus 2027-01-01T00:30Z, 01:00Z, 01:30Z and 02:30Z fell before the successor freeze.",
+        "inclusive": true,
+        "stopDate": "2027-04-11"
+      }
+    },
+    "fullEligible": {
+      "distinctOutcomes": 45,
+      "eligibleCases": 45,
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 45,
+        "unverified": 0,
+        "verified_dnp": 0,
+        "verified_played": 0
+      },
+      "perArm": {
+        "recent_workload": {
+          "absenceReasons": {},
+          "categories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 45,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 45,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 45,
+          "coveredRate": 1.0,
+          "eligibleCases": 45,
+          "fallbackReasons": {},
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 45,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 45,
+          "releaseEligibleCoveredRate": 1.0,
+          "releaseEligibleUsable": 45,
+          "releaseEligibleUsableRate": 1.0,
+          "usable": 45,
+          "usableRate": 1.0
+        },
+        "released_baseline": {
+          "absenceReasons": {
+            "abstained_no_personal_history": 1
+          },
+          "categories": {
+            "abstained": 1,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 44,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 44,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 44,
+          "coveredRate": 0.9777777777777777,
+          "eligibleCases": 45,
+          "fallbackReasons": {
+            "DISCIPLINE_PARTIALLY_VERIFIED": 44
+          },
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 0,
+          "releaseEligibleCoveredRate": 0.0,
+          "releaseEligibleUsable": 0,
+          "releaseEligibleUsableRate": 0.0,
+          "usable": 44,
+          "usableRate": 0.9777777777777777
+        }
+      },
+      "weekKeys": [
+        "2026-W53"
+      ]
+    },
+    "primaryEligible": {
+      "distinctOutcomes": 45,
+      "eligibleCases": 45,
+      "isoWeeks": 1,
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 45,
+        "unverified": 0,
+        "verified_dnp": 0,
+        "verified_played": 0
+      },
+      "perArm": {
+        "recent_workload": {
+          "absenceReasons": {},
+          "categories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 45,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 45,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 45,
+          "coveredRate": 1.0,
+          "eligibleCases": 45,
+          "fallbackReasons": {},
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 45,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 45,
+          "releaseEligibleCoveredRate": 1.0,
+          "releaseEligibleUsable": 45,
+          "releaseEligibleUsableRate": 1.0,
+          "usable": 45,
+          "usableRate": 1.0
+        },
+        "released_baseline": {
+          "absenceReasons": {
+            "abstained_no_personal_history": 1
+          },
+          "categories": {
+            "abstained": 1,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 44,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "categoriesByOutcomeState": {
+            "pending": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 44,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            }
+          },
+          "covered": 44,
+          "coveredRate": 0.9777777777777777,
+          "eligibleCases": 45,
+          "fallbackReasons": {
+            "DISCIPLINE_PARTIALLY_VERIFIED": 44
+          },
+          "releaseEligibleCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "releaseEligibleCovered": 0,
+          "releaseEligibleCoveredRate": 0.0,
+          "releaseEligibleUsable": 0,
+          "releaseEligibleUsableRate": 0.0,
+          "usable": 44,
+          "usableRate": 0.9777777777777777
+        }
+      },
+      "weekKeys": [
+        "2026-W53"
+      ]
+    }
+  },
+  "diagnosticComparators": {
+    "recent_workload": {
+      "categoriesOnPrimary": {
+        "abstained": 0,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 0,
+        "issued": 45,
+        "missing": 0,
+        "official_zero": 0
+      },
+      "protocolArm": true,
+      "qualifiesForRelease": false,
+      "releaseEligible": false
+    },
+    "released_baseline": {
+      "categoriesOnPrimary": {
+        "abstained": 1,
+        "diagnostic": 0,
+        "error": 0,
+        "excluded": 0,
+        "fallback": 44,
+        "issued": 0,
+        "missing": 0,
+        "official_zero": 0
+      },
+      "protocolArm": true,
+      "qualifiesForRelease": false,
+      "releaseEligible": false
+    }
+  },
+  "episodes": {
+    "alertCount": 9,
+    "alertRosterRows": 64,
+    "alertStatusCounts": {
+      "alert": 9,
+      "no_alert": 55
+    },
+    "caseTargetCount": 45,
+    "decisionRule": {
+      "carriedForwardOriginalDecision": "original role-expansion false-breakout gate (<=25%) failed for all arms (60.9-67.0%); no candidate earned a prospective test; serving unchanged",
+      "descriptiveOnly": true,
+      "suggestedConsistencyGateIfReviewerRequires": {
+        "falseAlertRateAmongEvaluableAlertsMax": 0.25,
+        "minEvaluableAlerts": 50,
+        "minSustainedEvaluableEpisodes": 50,
+        "missedRateAmongSustained": "not worse than baseline (no absolute threshold justified by earlier data)"
+      }
+    },
+    "episodeCount": 32,
+    "metrics": {
+      "arms": {},
+      "byBlock": {
+        "hotShootingTrigger": {
+          "arms": {
+            "recent_workload": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.0,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 0,
+                "alertsOnCensoredFollowup": 0,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": null,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 3,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 3,
+                "episodesWithUsableForecast": 3,
+                "usableTargetRows": 3
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 0,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 0,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "targetOrdinal": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                }
+              }
+            },
+            "released_baseline": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.3333333333333333,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 1,
+                "alertsOnCensoredFollowup": 1,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": 0.0,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 3,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 3,
+                "episodesWithUsableForecast": 3,
+                "usableTargetRows": 3
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 1,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 1,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 1,
+                  "max": 2.0,
+                  "mean": 2.0,
+                  "median": 2.0,
+                  "min": 2.0,
+                  "p25": 2.0,
+                  "p75": 2.0
+                },
+                "targetOrdinal": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                }
+              }
+            }
+          },
+          "episodes": {
+            "baselineFptsFinite": 0,
+            "baselineMinutesFinite": 3,
+            "baselineNone": 0,
+            "baselineOpportunityFinite": 3,
+            "censoredLt3": 3,
+            "complete5": 0,
+            "episodes": 3,
+            "episodesWithDnpSkips": 0,
+            "evaluable": 0,
+            "followupObservedDistribution": {
+              "0": 3,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            },
+            "followupStateCounts": {
+              "authoritativeObserved": 0,
+              "dnpSkipped": 0,
+              "missingSkipped": 0,
+              "otherSkipped": 0,
+              "pendingSkipped": 3,
+              "provisionalObserved": 0
+            },
+            "partial3to4": 0,
+            "sustainedAll": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedComplete5": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedPartial3to4": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            }
+          }
+        },
+        "oneGameSpike": {
+          "arms": {
+            "recent_workload": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.0,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 0,
+                "alertsOnCensoredFollowup": 0,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": null,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 5,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 5,
+                "episodesWithUsableForecast": 5,
+                "usableTargetRows": 5
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 0,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 0,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "targetOrdinal": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                }
+              }
+            },
+            "released_baseline": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.2,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 1,
+                "alertsOnCensoredFollowup": 1,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": 0.0,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 5,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 5,
+                "episodesWithUsableForecast": 5,
+                "usableTargetRows": 5
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 1,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 1,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 1,
+                  "max": 2.0,
+                  "mean": 2.0,
+                  "median": 2.0,
+                  "min": 2.0,
+                  "p25": 2.0,
+                  "p75": 2.0
+                },
+                "targetOrdinal": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                }
+              }
+            }
+          },
+          "episodes": {
+            "baselineFptsFinite": 0,
+            "baselineMinutesFinite": 5,
+            "baselineNone": 0,
+            "baselineOpportunityFinite": 5,
+            "censoredLt3": 5,
+            "complete5": 0,
+            "episodes": 5,
+            "episodesWithDnpSkips": 0,
+            "evaluable": 0,
+            "followupObservedDistribution": {
+              "0": 5,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            },
+            "followupStateCounts": {
+              "authoritativeObserved": 0,
+              "dnpSkipped": 0,
+              "missingSkipped": 0,
+              "otherSkipped": 0,
+              "pendingSkipped": 5,
+              "provisionalObserved": 0
+            },
+            "partial3to4": 0,
+            "sustainedAll": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedComplete5": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedPartial3to4": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            }
+          }
+        },
+        "overtimeTrigger": {
+          "arms": {
+            "recent_workload": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.05,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 1,
+                "alertsOnCensoredFollowup": 1,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": 0.0,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 20,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 20,
+                "episodesWithUsableForecast": 20,
+                "usableTargetRows": 20
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 1,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 1,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 1,
+                  "max": 2.0,
+                  "mean": 2.0,
+                  "median": 2.0,
+                  "min": 2.0,
+                  "p25": 2.0,
+                  "p75": 2.0
+                },
+                "targetOrdinal": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                }
+              }
+            },
+            "released_baseline": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.2,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 4,
+                "alertsOnCensoredFollowup": 4,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": 0.0,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 20,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 20,
+                "episodesWithUsableForecast": 20,
+                "usableTargetRows": 20
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 4,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 4,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 4,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 4,
+                  "max": 2.0,
+                  "mean": 2.0,
+                  "median": 2.0,
+                  "min": 2.0,
+                  "p25": 2.0,
+                  "p75": 2.0
+                },
+                "targetOrdinal": {
+                  "count": 4,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                }
+              }
+            }
+          },
+          "episodes": {
+            "baselineFptsFinite": 0,
+            "baselineMinutesFinite": 20,
+            "baselineNone": 0,
+            "baselineOpportunityFinite": 20,
+            "censoredLt3": 20,
+            "complete5": 0,
+            "episodes": 20,
+            "episodesWithDnpSkips": 0,
+            "evaluable": 0,
+            "followupObservedDistribution": {
+              "0": 20,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            },
+            "followupStateCounts": {
+              "authoritativeObserved": 0,
+              "dnpSkipped": 0,
+              "missingSkipped": 0,
+              "otherSkipped": 0,
+              "pendingSkipped": 20,
+              "provisionalObserved": 0
+            },
+            "partial3to4": 0,
+            "sustainedAll": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedComplete5": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedPartial3to4": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            }
+          }
+        },
+        "roleExpansion": {
+          "arms": {
+            "recent_workload": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.25,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 1,
+                "alertsOnCensoredFollowup": 1,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": 0.0,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 4,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 4,
+                "episodesWithUsableForecast": 4,
+                "usableTargetRows": 4
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 1,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 1,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 1,
+                  "max": 2.0,
+                  "mean": 2.0,
+                  "median": 2.0,
+                  "min": 2.0,
+                  "p25": 2.0,
+                  "p75": 2.0
+                },
+                "targetOrdinal": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                }
+              }
+            },
+            "released_baseline": {
+              "alerts": {
+                "alertRateAmongEpisodesWithUsableForecast": 0.25,
+                "alertRateAmongEvaluableEpisodesWithUsableForecast": null,
+                "alerts": 1,
+                "alertsOnCensoredFollowup": 1,
+                "alertsOnMissingBaseline": 0,
+                "alertsWithEvaluableFollowup": 0
+              },
+              "byFollowupCompleteness": {
+                "complete5": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                },
+                "partial3to4": {
+                  "alerts": 0,
+                  "episodes": 0,
+                  "episodesWithUsableForecast": 0,
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "missedRateAmongSustained": null,
+                  "missedSustained": 0,
+                  "sustained": 0,
+                  "sustainedWithUsableForecast": 0
+                }
+              },
+              "falseAlerts": {
+                "evaluableAlerts": 0,
+                "falseAlertRateAmongAllAlerts": 0.0,
+                "falseAlertRateAmongEvaluableAlerts": null,
+                "falseAlerts": 0,
+                "sensitivityAlertChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "sensitivityEitherChannel": {
+                  "falseAlertRateAmongEvaluableAlerts": null,
+                  "falseAlerts": 0,
+                  "trueSustainedAlerts": 0
+                },
+                "trueSustainedAlerts": 0
+              },
+              "forecastCoverage": {
+                "eligibleTargetRows": 4,
+                "episodesEvaluableWithUsableForecast": 0,
+                "episodesNoUsableForecast": 0,
+                "episodesWithEligibleTargets": 4,
+                "episodesWithUsableForecast": 4,
+                "usableTargetRows": 4
+              },
+              "responseDelay": {
+                "alertChannels": {
+                  "both": 0,
+                  "minutesOnly": 1,
+                  "opportunityOnly": 0
+                },
+                "crossBlockAlerts": 0,
+                "elapsedDays": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                },
+                "elapsedOver30Days": 0,
+                "forecastIndex": {
+                  "count": 0,
+                  "max": null,
+                  "mean": null,
+                  "median": null,
+                  "min": null,
+                  "p25": null,
+                  "p75": null
+                },
+                "medianElapsedDaysFalseAlerts": null,
+                "medianElapsedDaysTrueAlerts": null,
+                "ordinalDistribution": {
+                  "1": 1,
+                  "2": 0,
+                  "3": 0,
+                  "4": 0,
+                  "5": 0
+                },
+                "targetElapsedDays": {
+                  "count": 1,
+                  "max": 2.0,
+                  "mean": 2.0,
+                  "median": 2.0,
+                  "min": 2.0,
+                  "p25": 2.0,
+                  "p75": 2.0
+                },
+                "targetOrdinal": {
+                  "count": 1,
+                  "max": 1.0,
+                  "mean": 1.0,
+                  "median": 1.0,
+                  "min": 1.0,
+                  "p25": 1.0,
+                  "p75": 1.0
+                }
+              }
+            }
+          },
+          "episodes": {
+            "baselineFptsFinite": 0,
+            "baselineMinutesFinite": 4,
+            "baselineNone": 0,
+            "baselineOpportunityFinite": 4,
+            "censoredLt3": 4,
+            "complete5": 0,
+            "episodes": 4,
+            "episodesWithDnpSkips": 0,
+            "evaluable": 0,
+            "followupObservedDistribution": {
+              "0": 4,
+              "1": 0,
+              "2": 0,
+              "3": 0,
+              "4": 0,
+              "5": 0
+            },
+            "followupStateCounts": {
+              "authoritativeObserved": 0,
+              "dnpSkipped": 0,
+              "missingSkipped": 0,
+              "otherSkipped": 0,
+              "pendingSkipped": 4,
+              "provisionalObserved": 0
+            },
+            "partial3to4": 0,
+            "sustainedAll": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedComplete5": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            },
+            "sustainedPartial3to4": {
+              "evaluable": 0,
+              "notSustained": 0,
+              "notSustainedBothChannels": 0,
+              "sustained": 0,
+              "sustainedBoth": 0,
+              "sustainedEither": 0,
+              "sustainedMinutes": 0,
+              "sustainedMinutesOnly": 0,
+              "sustainedOpportunity": 0,
+              "sustainedOpportunityDelta": 0,
+              "sustainedOpportunityOnly": 0
+            }
+          }
+        }
+      },
+      "followup": {
+        "followupCensoredEpisodes": 32,
+        "followupEpisodes": 32,
+        "followupObservedDistribution": {
+          "0": 32,
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": 0
+        }
+      },
+      "schemaVersion": "role-episode-grade-1"
+    },
+    "module": "model.episode_grade",
+    "outcomeRows": 965,
+    "policy": {
+      "followup_requires_authoritative": false,
+      "followup_season_scope": "any",
+      "followup_window": 5,
+      "fpts_sustain_min_delta": null,
+      "horizon_mode": "first_targets",
+      "label_as_of": null,
+      "max_targets": 5,
+      "min_followup_observed": 3,
+      "minutes_early_movement": 2.0,
+      "minutes_forecast_trigger": 3.0,
+      "minutes_realized_cutoff": 4.0,
+      "opportunity_early_movement": 2.0,
+      "opportunity_forecast_trigger": 2.0,
+      "opportunity_realized_cutoff": 2.0,
+      "primary_lead_offset_days": 1,
+      "require_trigger_verified": true,
+      "sustained_minutes_delta": 4.0,
+      "sustained_opportunity_delta": 2.0,
+      "sustained_opportunity_multiplier": 1.15,
+      "trigger_known_rule": "timestamp"
+    },
+    "role": "secondary/descriptive; never qualifies an arm for release",
+    "schemaVersion": "role-episode-grade-1",
+    "status": "ok",
+    "targetCount": 32
+  },
+  "gates": {
+    "activationAllowed": false,
+    "checks": {
+      "coverageAccountancy": {
+        "observed": {
+          "basis": "capture_conditional",
+          "capturedEligibleCases": 45,
+          "capturedSlots": 1,
+          "missedCasesKnownLowerBound": 0,
+          "missedSlots": 0,
+          "missedSlotsEnterCoverageDenominators": false,
+          "missedSlotsEnterGates": false,
+          "predecessorGapUncapturedSlots": 9
+        },
+        "reportingOnly": true,
+        "rule": "missed H24 slots/cases are reported separately in coverage.accountancy and never enter capture-conditional coverage denominators, matched pairs or release gates",
+        "status": "pass"
+      },
+      "episodeEndpoint": {
+        "observed": {
+          "alertCount": 9,
+          "episodeCount": 32,
+          "status": "ok"
+        },
+        "rule": "episode endpoint is secondary and descriptive-only; carried forward original decision as issued",
+        "status": "descriptive"
+      },
+      "fptsCrpsImprovement": {
+        "observed": {
+          "baselineCrps": null,
+          "candidateCrps": null,
+          "lower95": null,
+          "pointDifference": null,
+          "relativeImprovement": null,
+          "upper95": null
+        },
+        "rule": "relative improvement >= 1.0% AND paired 95% week-block upper bound < 0",
+        "status": "pending"
+      },
+      "headlineSampleMinimum": {
+        "observed": {
+          "distinctVerifiedPlayedOutcomes": 0,
+          "isoWeeks": 0,
+          "matchedPairs": 0
+        },
+        "rule": ">= 500 distinct verified played outcomes over >= 8 ISO weeks",
+        "status": "pending"
+      },
+      "intervalCoverageTolerance": {
+        "observed": {
+          "fptsCoverage50": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.5,
+            "status": "pending"
+          },
+          "fptsCoverage80": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.8,
+            "status": "pending"
+          },
+          "minutesCoverage50": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.5,
+            "status": "pending"
+          },
+          "minutesCoverage80": {
+            "baseline": null,
+            "candidate": null,
+            "nominal": 0.8,
+            "status": "pending"
+          }
+        },
+        "rule": "50% and 80% coverage error versus nominal no more than 2 percentage points worse than baseline (FPTS and minutes)",
+        "status": "pending"
+      },
+      "leakageClean": {
+        "observed": {
+          "checked": true,
+          "findingCount": 0,
+          "tokensChecked": 2897
+        },
+        "rule": "no final-label evidence id, label revision id or outcome field may appear in forecast records",
+        "status": "pass"
+      },
+      "meanBrierTolerance": {
+        "observed": {
+          "baseline": null,
+          "candidate": null,
+          "difference": null
+        },
+        "rule": "mean strict-threshold Brier deterioration <= +0.001 absolute",
+        "status": "pending"
+      },
+      "minutesMedianMaeTolerance": {
+        "observed": {
+          "baseline": null,
+          "candidate": null,
+          "pointDifference": null,
+          "relativeDeterioration": null
+        },
+        "rule": "minutes median MAE relative deterioration <= 0.5%",
+        "status": "pending"
+      },
+      "releaseProvenanceConsistent": {
+        "observed": {
+          "packageEligible": true,
+          "packageReasons": [],
+          "releaseEligiblePairs": 0,
+          "slots": {}
+        },
+        "rule": "frozen protocol identity/hashes, store manifest and record integrity, published slot universe/roster, and actual issue/commit timing agree before a pair may be release-eligible",
+        "status": "pass"
+      },
+      "usableCoverageFocalCohorts": {
+        "observed": {
+          "debut": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "firstAppearances": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "injuryReturn": {
+            "baselineUsableRate": 1.0,
+            "candidateUsableRate": 1.0,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "sustainedContraction": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          },
+          "sustainedExpansion": {
+            "baselineUsableRate": null,
+            "candidateUsableRate": null,
+            "observed": {
+              "isoWeeks": 0,
+              "verifiedPlayedOutcomes": 0
+            },
+            "reason": "below_predeclared_focal_minimum",
+            "sampleMinimumMet": false,
+            "status": "inconclusive"
+          }
+        },
+        "rule": "candidate usable coverage >= baseline usable coverage in each focal cohort with an adequate sample",
+        "status": "inconclusive"
+      },
+      "usableCoverageOverall": {
+        "observed": {
+          "baselineCategories": {
+            "abstained": 1,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 44,
+            "issued": 0,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "baselineCoveredRate": 0.0,
+          "candidateCategories": {
+            "abstained": 0,
+            "diagnostic": 0,
+            "error": 0,
+            "excluded": 0,
+            "fallback": 0,
+            "issued": 45,
+            "missing": 0,
+            "official_zero": 0
+          },
+          "candidateCoveredRate": 1.0,
+          "candidateUsableRate": 1.0
+        },
+        "rule": "eligible covered rate (issued+fallback+official_zero) >= 90% of the primary eligible cohort",
+        "status": "pass"
+      },
+      "validComparatorAndProvenance": {
+        "observed": {
+          "candidateReasons": [
+            "no_candidate_usable_forecasts_on_verified_played_cases"
+          ],
+          "comparatorValid": null,
+          "reasons": [
+            "no_verified_played_outcomes_yet"
+          ],
+          "verifiedPlayedCases": 0
+        },
+        "rule": "baseline comparator production-equivalent and valid; both arms serving, non-diagnostic; no diagnostic arm may qualify release",
+        "status": "pending"
+      }
+    },
+    "comparator": {
+      "baseline": {
+        "arm": "released_baseline",
+        "calibrationClassifications": {},
+        "invalidReasons": {},
+        "provenanceKinds": {},
+        "releaseEligible": 0,
+        "usableOnVerifiedPlayed": 0
+      },
+      "calibration": {
+        "baselineClassifications": {},
+        "candidateClassifications": {}
+      },
+      "candidate": {
+        "arm": "recent_workload",
+        "calibrationClassifications": {},
+        "invalidReasons": {},
+        "releaseEligible": 0,
+        "usableOnVerifiedPlayed": 0
+      },
+      "candidateReasons": [
+        "no_candidate_usable_forecasts_on_verified_played_cases"
+      ],
+      "candidateReleaseEligible": false,
+      "reasons": [
+        "no_verified_played_outcomes_yet"
+      ],
+      "valid": null,
+      "verifiedPlayedCases": 0
+    },
+    "failedChecks": [],
+    "pendingChecks": [
+      "headlineSampleMinimum",
+      "fptsCrpsImprovement",
+      "meanBrierTolerance",
+      "minutesMedianMaeTolerance",
+      "intervalCoverageTolerance",
+      "usableCoverageFocalCohorts",
+      "validComparatorAndProvenance"
+    ],
+    "releaseConclusion": "pending_no_verified_played_outcomes",
+    "releaseEligible": false,
+    "reviewerOwnsReleaseDecision": true
+  },
+  "generatedAtUtc": "2027-01-01T22:28:24Z",
+  "gradeKey": "grade-e1c3ff80677e99e8",
+  "grader": {
+    "module": "model.pretip_grade",
+    "note": "post-freeze grader patches change sourceSha256 and therefore gradeKey; the frozen protocol bytes and rules are unchanged",
+    "schemaVersion": "prospective-pretip-grade-1",
+    "sourceSha256": "7ce814fc0e84c1f5b58077cebde0c6d1dcd8918d6a623dae8b83f1773d9beaa6"
+  },
+  "inputs": {
+    "captureManifest": {
+      "path": "data/eval/prospective-2027/capture-v2/capture-manifest.json",
+      "sha256": "1c168f95a672d47c2837a5b0dff75c4f87e9ac4d3b223890c8e6a1c658af9385"
+    },
+    "cohorts": {
+      "caseCount": 45,
+      "sha256": "a917e135b363479db1ce01b5f797abf12b81f8e2f86df8700330f0db42b7a043",
+      "source": "derived:data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3"
+    },
+    "episodes": {
+      "episodeCount": 32,
+      "sha256": "4bb5b791c661750aad11942029d2e2d0979ec6e5b4f7f3d483a452466f5be01b",
+      "source": "derived:data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3"
+    },
+    "labels": {
+      "directory": "/home/aether/Documents/fantasy-basketball-projections/data/eval/prospective-2027/grading/final-labels/lbl-5ac143ad0074a8af",
+      "labelCount": 965,
+      "labelRevisionIds": [
+        "dbfinal-0025549e8ff6e930",
+        "dbfinal-00d864f5ab8fb883",
+        "dbfinal-017feed5c59c88d0",
+        "dbfinal-01df2feeb91c9f8e",
+        "dbfinal-03448475416b3cfd",
+        "dbfinal-03561bd97ab4f942",
+        "dbfinal-0387f1cae9d1b578",
+        "dbfinal-03e0486fd3714ec2",
+        "dbfinal-04000db30e978995",
+        "dbfinal-042bc48355e7935b",
+        "dbfinal-0467add42a4650f2",
+        "dbfinal-04842c0a7990e24f",
+        "dbfinal-04dd7e2da619458c",
+        "dbfinal-053b01bce0fbf08b",
+        "dbfinal-053c60d50f76188c",
+        "dbfinal-064948549970b3f2",
+        "dbfinal-066dc20029ae28f4",
+        "dbfinal-06f60f17f6b97267",
+        "dbfinal-070ad930147992a9",
+        "dbfinal-070b2c523eadc9b9",
+        "dbfinal-070e7de6f43731a1",
+        "dbfinal-071ba7f11b93c81b",
+        "dbfinal-07327139b5ff0b3b",
+        "dbfinal-083cb5a54b92d896",
+        "dbfinal-08482887a60951a4",
+        "dbfinal-0852bc05337a9c9a",
+        "dbfinal-0950a02ef6702a5a",
+        "dbfinal-09e9e90c70f3d2b5",
+        "dbfinal-0a08fa77e4dbd2a4",
+        "dbfinal-0a0c5c6e008279d1",
+        "dbfinal-0a8fde157e94faa3",
+        "dbfinal-0b2bb4f8d24769c3",
+        "dbfinal-0b339f1029029ae7",
+        "dbfinal-0b3f277b85fe535e",
+        "dbfinal-0be3a7f61a759c09",
+        "dbfinal-0c3dfb580b35eabf",
+        "dbfinal-0c80782a7efa6e98",
+        "dbfinal-0c99e71b925627e1",
+        "dbfinal-0ca74c1bf8ecf8f8",
+        "dbfinal-0cafdff95e6d33e7",
+        "dbfinal-0ccb27d710fee395",
+        "dbfinal-0cd18f24b8c45024",
+        "dbfinal-0cd5c8407b9f5146",
+        "dbfinal-0ce6b64ca2540d0a",
+        "dbfinal-0d0ceea12bf2cc8d",
+        "dbfinal-0d3059c2b3b3a08e",
+        "dbfinal-0d6af506b581c2c3",
+        "dbfinal-0d74fe7c50f33f8e",
+        "dbfinal-0d8ca6712d1bc7d2",
+        "dbfinal-0de1de247cde52dc",
+        "dbfinal-0e1069b100992182",
+        "dbfinal-0e6dfaadfd007fbd",
+        "dbfinal-0e86f33c17366916",
+        "dbfinal-0e957f17692274d7",
+        "dbfinal-0ea5ae5f75fe636a",
+        "dbfinal-0eaf44ec5c9a9349",
+        "dbfinal-0f56d7bb952530c6",
+        "dbfinal-0f71571cfc0d99e2",
+        "dbfinal-0fc35d7361166361",
+        "dbfinal-10470aae71ee47e1",
+        "dbfinal-10dde8611d7fa852",
+        "dbfinal-10e2a07d4976be4b",
+        "dbfinal-1124afc8fad2606f",
+        "dbfinal-11caa699e9ccf6c6",
+        "dbfinal-120f426059511df4",
+        "dbfinal-122934990558668a",
+        "dbfinal-127e99e92bd3bad4",
+        "dbfinal-12dac65af35d27ab",
+        "dbfinal-130e1cf17f4e4836",
+        "dbfinal-131869bea6e5ac68",
+        "dbfinal-132f3d0f21c3b771",
+        "dbfinal-135478dd1ab3edec",
+        "dbfinal-13f760b4d6998da1",
+        "dbfinal-1403fc6d1b2a5b6b",
+        "dbfinal-14dd91f5e450c671",
+        "dbfinal-14f2e333ae2a0d4d",
+        "dbfinal-15f04f9154c64308",
+        "dbfinal-163da6f91007abda",
+        "dbfinal-168a3955f2ddb031",
+        "dbfinal-16d27949a0811e6f",
+        "dbfinal-17920a15e58cb7d3",
+        "dbfinal-17dfa1c460b7ac47",
+        "dbfinal-18199a2557e7c8ce",
+        "dbfinal-1869b50928207c3d",
+        "dbfinal-18970ceefa7d3ee7",
+        "dbfinal-189b10b01c757f25",
+        "dbfinal-190061d0f8a752d5",
+        "dbfinal-192bcc43bf8f0a65",
+        "dbfinal-1944d9933ae694bf",
+        "dbfinal-196003db1d6cebad",
+        "dbfinal-199b4259fb217400",
+        "dbfinal-1aeffb9a3ee4f13a",
+        "dbfinal-1b1937431f425bbe",
+        "dbfinal-1ba870487cf98aa8",
+        "dbfinal-1c1e27591f43ac5a",
+        "dbfinal-1c759587f28b2ad1",
+        "dbfinal-1c8b5194fff33b95",
+        "dbfinal-1cd7f93ef2231d8f",
+        "dbfinal-1d07b1c4ab95dd5a",
+        "dbfinal-1d8477cc7de8dcda",
+        "dbfinal-1d9b8df05100f1f3",
+        "dbfinal-1dfa58a2f1e38222",
+        "dbfinal-1eae5d5428400ee6",
+        "dbfinal-1eb6d2a741e4075e",
+        "dbfinal-1ee4fdfcc501da75",
+        "dbfinal-1f127d4e16d07d9b",
+        "dbfinal-1f6a8dede2bd28b3",
+        "dbfinal-1f92fe3b3111fbab",
+        "dbfinal-1fd49bc975cf278b",
+        "dbfinal-1ff5284ebaaeae17",
+        "dbfinal-20c5bc0354233dfe",
+        "dbfinal-2106994cdaa7d1c4",
+        "dbfinal-211efef38eeedd77",
+        "dbfinal-2123241269a98aea",
+        "dbfinal-215c89110870a077",
+        "dbfinal-2167ca352d7c1eed",
+        "dbfinal-217c3f3a1fa50936",
+        "dbfinal-21bf131ef1d09b49",
+        "dbfinal-21ff3d5848f4db61",
+        "dbfinal-225cfb5bf1134576",
+        "dbfinal-2371e9dd66c48cd9",
+        "dbfinal-237beaab4830723f",
+        "dbfinal-23a4baa6cb8e95b7",
+        "dbfinal-240a99d7681201fd",
+        "dbfinal-243823f7262bc453",
+        "dbfinal-2441c463ad3f8e34",
+        "dbfinal-247fd6db2f82c99f",
+        "dbfinal-24e9d8b4d8b8e47e",
+        "dbfinal-24f85b05273febb4",
+        "dbfinal-2536cd972973c777",
+        "dbfinal-253eafd071940187",
+        "dbfinal-2551e6f08ce34ae4",
+        "dbfinal-257382f61e3f9147",
+        "dbfinal-25edf1477eba2262",
+        "dbfinal-2611a67e3f2c0f14",
+        "dbfinal-262a68ad6354d3c2",
+        "dbfinal-264c714a5a54846f",
+        "dbfinal-265c6c034b29d27f",
+        "dbfinal-266e4db528884a4b",
+        "dbfinal-267151e4550bd273",
+        "dbfinal-268dc542b56b779a",
+        "dbfinal-26974c5984bbe498",
+        "dbfinal-26c007398d558828",
+        "dbfinal-26c6895d6426646c",
+        "dbfinal-271f2348a79b5232",
+        "dbfinal-27639fff621f8cc0",
+        "dbfinal-276b9a07a538ea00",
+        "dbfinal-278a72b7fc563a96",
+        "dbfinal-2792c0928ce3424c",
+        "dbfinal-27e6fe1f8cc44e5a",
+        "dbfinal-27e734855fa128c3",
+        "dbfinal-27ff57ea72fdfdea",
+        "dbfinal-28a1699f9f288e42",
+        "dbfinal-28ad7659d6d80a14",
+        "dbfinal-28e09b79e67ffad3",
+        "dbfinal-2944d72f1771fab2",
+        "dbfinal-29b9cfb9c5c0b965",
+        "dbfinal-2a33251dea49246b",
+        "dbfinal-2a3e0492f91c878a",
+        "dbfinal-2a468462355cafb5",
+        "dbfinal-2a70e9f758ef759b",
+        "dbfinal-2afe9c7e84d4f9c0",
+        "dbfinal-2b6094c8dab7abae",
+        "dbfinal-2b7fcb87407b0ee3",
+        "dbfinal-2bcff494ef21f837",
+        "dbfinal-2bdbfd0d559b438d",
+        "dbfinal-2c04fc9fcd3b2576",
+        "dbfinal-2c30802d6f788f18",
+        "dbfinal-2c4a262088eccc65",
+        "dbfinal-2c6dc6dda812f632",
+        "dbfinal-2c7cba6319353846",
+        "dbfinal-2c89682983da5551",
+        "dbfinal-2c8d9b25dadb45bf",
+        "dbfinal-2cc1a27a39c384dd",
+        "dbfinal-2d120ac16675c2ec",
+        "dbfinal-2d1cf07989714e37",
+        "dbfinal-2d724716e7274227",
+        "dbfinal-2da628dfddf68c1c",
+        "dbfinal-2dbf752977277cb3",
+        "dbfinal-2dc08bc6b76e33b6",
+        "dbfinal-2dc29d196a2086d1",
+        "dbfinal-2dfcece074e7bac7",
+        "dbfinal-2e392be3918a753f",
+        "dbfinal-2e91e02b3583048a",
+        "dbfinal-2f2927e09d4c067d",
+        "dbfinal-2f52d8dd7d51085f",
+        "dbfinal-2f6d3e7a9360b4db",
+        "dbfinal-2fdb10a64ed68432",
+        "dbfinal-30a70acb054d3d49",
+        "dbfinal-30aaad981902b991",
+        "dbfinal-3138ab49e5aa450e",
+        "dbfinal-316ea1bd0af4abf0",
+        "dbfinal-31f1094b715d1e93",
+        "dbfinal-31f6e428e0e1bf56",
+        "dbfinal-323c36a457d82f67",
+        "dbfinal-325fcd5ec78faa0f",
+        "dbfinal-3276f97af31b0342",
+        "dbfinal-34d891d9316dee1b",
+        "dbfinal-3579d240c3242444",
+        "dbfinal-35aa89dfcabbfb13",
+        "dbfinal-35c942e9a627878f",
+        "dbfinal-3618237235749113",
+        "dbfinal-367a4858e333eefb",
+        "dbfinal-369ce6adce714a7d",
+        "dbfinal-36a0bc0ebf1fc492",
+        "dbfinal-36b6c8c1561f44da",
+        "dbfinal-374279c925566888",
+        "dbfinal-37a96529baf342e3",
+        "dbfinal-37ff0e7b6fa48897",
+        "dbfinal-38187dd77eef4a98",
+        "dbfinal-384b13b78da6e53a",
+        "dbfinal-389a6bcda17eb0e5",
+        "dbfinal-38c7cbce6e80abe3",
+        "dbfinal-393acdfbdf1df5ce",
+        "dbfinal-394b56cc3c0b0d0f",
+        "dbfinal-39a0c59674fc4029",
+        "dbfinal-3a2e14f21072dcf1",
+        "dbfinal-3a30f50cb79ab4cd",
+        "dbfinal-3a362653a9b21e58",
+        "dbfinal-3a56e07fe2fe719a",
+        "dbfinal-3a6269eeaae33d4a",
+        "dbfinal-3a87de226d550103",
+        "dbfinal-3ac02783a017621a",
+        "dbfinal-3ac141fd85bb51bc",
+        "dbfinal-3ac81ecbce176a67",
+        "dbfinal-3ac9452398fedfa4",
+        "dbfinal-3b5f645e25199e7c",
+        "dbfinal-3b7d865bc572b436",
+        "dbfinal-3c8966577e5a4b67",
+        "dbfinal-3cb8a43b8cae2aa3",
+        "dbfinal-3d366e5c1c8a014f",
+        "dbfinal-3e0fccf183066654",
+        "dbfinal-3e4048ca601a67ec",
+        "dbfinal-3e827de960b46f8a",
+        "dbfinal-3e88f155648fe4d7",
+        "dbfinal-3e90665acc4bc6d4",
+        "dbfinal-3eb7d8170626f1d4",
+        "dbfinal-3ed773a1e3ea9151",
+        "dbfinal-3f344f5e84627eb3",
+        "dbfinal-3fb97b24071055e5",
+        "dbfinal-408806bac5525604",
+        "dbfinal-40fd4897071912ac",
+        "dbfinal-4112cc2dc3ad919b",
+        "dbfinal-4146c0c772e1c3c6",
+        "dbfinal-4282d1483ad83555",
+        "dbfinal-42a9ca9b11094552",
+        "dbfinal-42f3499d67118e1e",
+        "dbfinal-4315fb429e5bdcd7",
+        "dbfinal-43283c4d8e450438",
+        "dbfinal-4356ffe18dd4078a",
+        "dbfinal-43805d7ddf966332",
+        "dbfinal-43c4d0df4cf7cdef",
+        "dbfinal-4507bfa51236f6a2",
+        "dbfinal-45e0fbf2bfcbc088",
+        "dbfinal-45e950d1ff9819be",
+        "dbfinal-4658103063e1de37",
+        "dbfinal-465c6a16fbc6b524",
+        "dbfinal-4660dbc89dd8b0c7",
+        "dbfinal-46646cbd142b757a",
+        "dbfinal-46a7886d6cc65138",
+        "dbfinal-46df2a6e5c934059",
+        "dbfinal-470a9cae72dc0657",
+        "dbfinal-476bd00a8dd905e3",
+        "dbfinal-48395386e55bf3c3",
+        "dbfinal-4861431519736997",
+        "dbfinal-487d097e91768fa9",
+        "dbfinal-48ee94ce0ea06252",
+        "dbfinal-48f0b564d92dbcd5",
+        "dbfinal-48ff712b11ea8927",
+        "dbfinal-490484ae26d4adf5",
+        "dbfinal-4921ba88b1df3a82",
+        "dbfinal-4933ec64d5079235",
+        "dbfinal-494afbe188c0225c",
+        "dbfinal-49674970de580814",
+        "dbfinal-4a0916251accfb66",
+        "dbfinal-4a565ba9cec73770",
+        "dbfinal-4aaa2c0fd4a16a85",
+        "dbfinal-4aac46b7800910a2",
+        "dbfinal-4b4081c8ea4a7b83",
+        "dbfinal-4b4e8b5a98c4be80",
+        "dbfinal-4b8bb1cf114b5aad",
+        "dbfinal-4bbd0f04a194e45a",
+        "dbfinal-4be15f456be5b318",
+        "dbfinal-4bf8fea5770476fb",
+        "dbfinal-4c6aa170a9b7d846",
+        "dbfinal-4cb429901651c9f6",
+        "dbfinal-4ce47fe764d770bc",
+        "dbfinal-4cfe86bd535a7411",
+        "dbfinal-4d0e9c622521a3e0",
+        "dbfinal-4d8b16349c5b81a7",
+        "dbfinal-4dab4a8bbc036453",
+        "dbfinal-4db47f143af62556",
+        "dbfinal-4e8d6735129edbe9",
+        "dbfinal-4eac19a87ae8f0d4",
+        "dbfinal-4ee839363833fc26",
+        "dbfinal-4f8aa660bb2085f0",
+        "dbfinal-4fa39e54a80085d9",
+        "dbfinal-50202ceb4ac0ddce",
+        "dbfinal-503bf135d623b356",
+        "dbfinal-504fb7c2e00cbc96",
+        "dbfinal-505cb8951810d9c0",
+        "dbfinal-50a77843dee40fb3",
+        "dbfinal-50b64e31d2abd4b9",
+        "dbfinal-50e426f60e418f1d",
+        "dbfinal-50ebaa78f0823eb3",
+        "dbfinal-50ffa571fd1eed0c",
+        "dbfinal-51232390943e73d7",
+        "dbfinal-51265f5ff0dbc187",
+        "dbfinal-514f8949482745d9",
+        "dbfinal-519b2a0bda4900a4",
+        "dbfinal-51aaf3617eac2ae9",
+        "dbfinal-51cb120f614d2390",
+        "dbfinal-52469047e9982a32",
+        "dbfinal-52623211e1fa4685",
+        "dbfinal-53444c5d5c0329f5",
+        "dbfinal-5384bda86eb03d70",
+        "dbfinal-5457979ade439bc4",
+        "dbfinal-54951974b1222e7e",
+        "dbfinal-5536f817547947f6",
+        "dbfinal-556a478dbeefc4b5",
+        "dbfinal-5688848a214fa9b9",
+        "dbfinal-56b8da576150494b",
+        "dbfinal-56cc09b04bd01163",
+        "dbfinal-57152a06a08bf1f7",
+        "dbfinal-57a5928c164ebe88",
+        "dbfinal-57c55e7f49e69165",
+        "dbfinal-57d5dfd42fc98b21",
+        "dbfinal-581a3d5712d91453",
+        "dbfinal-583a4a0f75fcc81e",
+        "dbfinal-586ec436cf14318c",
+        "dbfinal-5870debfc5dcb867",
+        "dbfinal-58ea9ea56d0f3d65",
+        "dbfinal-58f805f12e2011f3",
+        "dbfinal-593812a5024a9b63",
+        "dbfinal-595eeddeeb372798",
+        "dbfinal-59625288ceebb3f9",
+        "dbfinal-5977958c6215d231",
+        "dbfinal-59bb9d2d9bee2d2f",
+        "dbfinal-59bb9fea8e542ec6",
+        "dbfinal-5a06951c657305b0",
+        "dbfinal-5aaf5762b3a94621",
+        "dbfinal-5b1be06d0b34e3b4",
+        "dbfinal-5bb27406f308343e",
+        "dbfinal-5c4bb0c6e1ab5a2b",
+        "dbfinal-5c9d6a22d30c1097",
+        "dbfinal-5cd5652a20fe4b2e",
+        "dbfinal-5d1a3d73ffe1891c",
+        "dbfinal-5d4d9dbb22c50608",
+        "dbfinal-5d88b765568695ba",
+        "dbfinal-5da8736391125fa7",
+        "dbfinal-5df8045c38e56ad9",
+        "dbfinal-5e1fc9e3105d5e60",
+        "dbfinal-5e23e70c2ce5aece",
+        "dbfinal-5e2ad84cf5fd0839",
+        "dbfinal-5e59d8f2ab74cf2c",
+        "dbfinal-5f1e5d3918094588",
+        "dbfinal-5f5cc25712f01a5c",
+        "dbfinal-5f6a755389b21c21",
+        "dbfinal-5f8a7243042ecd81",
+        "dbfinal-5ffc9740155ecced",
+        "dbfinal-6026748913ff0787",
+        "dbfinal-6029453da80e1a15",
+        "dbfinal-603ab27679e37cee",
+        "dbfinal-60bc065eda82a089",
+        "dbfinal-60e4e0cd184ded63",
+        "dbfinal-60ef978813761726",
+        "dbfinal-60f928476e6e0947",
+        "dbfinal-616ca1f24e517b40",
+        "dbfinal-6172bd6ea4877499",
+        "dbfinal-61cff3d93a94889b",
+        "dbfinal-62c2a10130b7f6ec",
+        "dbfinal-62cfc1f4bbefbafd",
+        "dbfinal-62d28a9727400685",
+        "dbfinal-62e30f7c1035982e",
+        "dbfinal-6334002739169a8d",
+        "dbfinal-63d492169c9eb797",
+        "dbfinal-6433f98a1db5abc9",
+        "dbfinal-6518c6c54dc5ab54",
+        "dbfinal-652f099f2da6e969",
+        "dbfinal-658be5938ca0771c",
+        "dbfinal-65edb75d5f612890",
+        "dbfinal-66a2ee22037a0945",
+        "dbfinal-66e256f2bd04c674",
+        "dbfinal-6706390a8de4ba0a",
+        "dbfinal-672afa3ca22fe198",
+        "dbfinal-674e2778997bcce4",
+        "dbfinal-678dbc453558b4d2",
+        "dbfinal-679a68517101b91e",
+        "dbfinal-67b4d8379953adf3",
+        "dbfinal-67c2275a5e0d8922",
+        "dbfinal-680683ec0bee2ed6",
+        "dbfinal-6852afb5fe5b58b9",
+        "dbfinal-68b20bb4db44c2c9",
+        "dbfinal-68e45c6ae6c70c44",
+        "dbfinal-690caf78bc2b4c1c",
+        "dbfinal-699880915b28a04e",
+        "dbfinal-699dcb02b0cabff3",
+        "dbfinal-69bca9693e18fa48",
+        "dbfinal-69dd983e54c37d72",
+        "dbfinal-6a10085c90d43607",
+        "dbfinal-6a2c8054438771b2",
+        "dbfinal-6a467cc27481b2e7",
+        "dbfinal-6ae3408df92f96e4",
+        "dbfinal-6b39b8370a20d435",
+        "dbfinal-6b426163878eddeb",
+        "dbfinal-6b8fa1d2343e094f",
+        "dbfinal-6bc96330a71da6da",
+        "dbfinal-6c0f3231a8fb5a46",
+        "dbfinal-6caddcdd2bff58e1",
+        "dbfinal-6e4df36d38526027",
+        "dbfinal-6e8425766e6f973d",
+        "dbfinal-6ec254c3173c7f72",
+        "dbfinal-6ed870de90d1d7a1",
+        "dbfinal-6f442f8800d4d68d",
+        "dbfinal-702bd4c4e0537088",
+        "dbfinal-705be25297bba07b",
+        "dbfinal-709ce8cea26155f0",
+        "dbfinal-70bfa3ed638688eb",
+        "dbfinal-70e5a2d6eb33916d",
+        "dbfinal-70f85f274f6d9268",
+        "dbfinal-7159dced5df56782",
+        "dbfinal-716273cd920d2e97",
+        "dbfinal-71673d481e5a42a8",
+        "dbfinal-71ce24b1c526a6d3",
+        "dbfinal-72162fe687d27755",
+        "dbfinal-729ab3474e3ddfcc",
+        "dbfinal-72abf87389256148",
+        "dbfinal-72c2e080210901c8",
+        "dbfinal-73019f2dd6d7bce9",
+        "dbfinal-7307e21562021c88",
+        "dbfinal-731850e1d6d34b15",
+        "dbfinal-7340dd9c7ab05d6b",
+        "dbfinal-744de3f6ec0eabf9",
+        "dbfinal-74ccd92cb9b70694",
+        "dbfinal-752cc6471ff9c0e5",
+        "dbfinal-7539a8564348eafd",
+        "dbfinal-760a5fbc82f737f1",
+        "dbfinal-760eb709bfd8df63",
+        "dbfinal-76766cad8edb9350",
+        "dbfinal-769cfc4c631ace33",
+        "dbfinal-76fef9c443288655",
+        "dbfinal-7707c1da1eeef7b2",
+        "dbfinal-772c1d006fcbdb1a",
+        "dbfinal-776959920caa83ea",
+        "dbfinal-777bedf426123b2b",
+        "dbfinal-7829ccf0c8173496",
+        "dbfinal-78612f1635fd3977",
+        "dbfinal-7886e5e33bd1a54b",
+        "dbfinal-78b524619238e460",
+        "dbfinal-78e2277fd309e03b",
+        "dbfinal-78f6bf38d2e5b3d8",
+        "dbfinal-7953a04c2b0c8c26",
+        "dbfinal-796dbab797516a4b",
+        "dbfinal-797eb075266eae25",
+        "dbfinal-797f29c2ff233da8",
+        "dbfinal-798eb6b214b6b312",
+        "dbfinal-79ea0e199b74c553",
+        "dbfinal-79fcaab9b8132490",
+        "dbfinal-7a3e904958681044",
+        "dbfinal-7a58ad901efef1d3",
+        "dbfinal-7a8c9b9eca358b48",
+        "dbfinal-7aa001f4d22b6dc8",
+        "dbfinal-7ac454a38ab189aa",
+        "dbfinal-7ade10e8eac013cc",
+        "dbfinal-7b14249d86f81e5c",
+        "dbfinal-7b2038fb5d29e6f7",
+        "dbfinal-7bf3604e9c3a92d0",
+        "dbfinal-7dc466070803f760",
+        "dbfinal-7dd1debb5009aa53",
+        "dbfinal-7ddc021cbc724870",
+        "dbfinal-7e58ae49a5bad2a6",
+        "dbfinal-7e8ace72e7ac1aa3",
+        "dbfinal-7efa576f46e36096",
+        "dbfinal-7f270399237f46f2",
+        "dbfinal-7f7e484aebcbed3c",
+        "dbfinal-7f869bdd71d6681b",
+        "dbfinal-7f9ef9da3c7caabb",
+        "dbfinal-7fa9d539db2f1041",
+        "dbfinal-7fd62b51655aa71b",
+        "dbfinal-8007e3e47f325692",
+        "dbfinal-800fdb2d1eb77732",
+        "dbfinal-809da3ef6d69e424",
+        "dbfinal-80b5498ec53aa217",
+        "dbfinal-80d7605190194f98",
+        "dbfinal-80db0bbffa8e41ac",
+        "dbfinal-811c698c45d6ee16",
+        "dbfinal-8138cd0f86b8e266",
+        "dbfinal-82712832fe7a6539",
+        "dbfinal-82a0f3491d6aa365",
+        "dbfinal-82ad0bbbc3ccf1fb",
+        "dbfinal-82dfdb3f9a4a9f16",
+        "dbfinal-839de4d60528b9c0",
+        "dbfinal-839eb955924f67cf",
+        "dbfinal-83dca651a3c3de6a",
+        "dbfinal-83f79182c39cddbb",
+        "dbfinal-8463a4bc6c1f4446",
+        "dbfinal-84e6feacf80cbada",
+        "dbfinal-850428648db7b6d2",
+        "dbfinal-8528f8201a14172e",
+        "dbfinal-8543d96d945e8640",
+        "dbfinal-8595bea7ec85bbaf",
+        "dbfinal-86066e5a5fc429c3",
+        "dbfinal-86433f45126f0f72",
+        "dbfinal-8680a7594c49931b",
+        "dbfinal-86b458c5696f005b",
+        "dbfinal-86bb65a8ad24a393",
+        "dbfinal-875c1a505b308244",
+        "dbfinal-876be9834840bd69",
+        "dbfinal-87ed223e6e25fefe",
+        "dbfinal-884e7fa59bfbd41d",
+        "dbfinal-88a12d4fe551bbd6",
+        "dbfinal-8910bf9367008aa8",
+        "dbfinal-8939b820cb10f6f4",
+        "dbfinal-8a03419b58894d8f",
+        "dbfinal-8a9cba305a22990f",
+        "dbfinal-8afb13a2c2c796a4",
+        "dbfinal-8b1cff6cff286159",
+        "dbfinal-8ba5e635f8c7c7fd",
+        "dbfinal-8bb81c45e8e63adf",
+        "dbfinal-8c2244f614fd840f",
+        "dbfinal-8ce74f7b8596571b",
+        "dbfinal-8d9c909b93f2a85b",
+        "dbfinal-8da191d88521ceba",
+        "dbfinal-8dcebf2dc18a9f82",
+        "dbfinal-8dcf0f13ceb97efd",
+        "dbfinal-8e61396c59184450",
+        "dbfinal-8e8bb141c2db6650",
+        "dbfinal-8e98a8efdfaa2451",
+        "dbfinal-8ebffee866549e5c",
+        "dbfinal-8ecae75fbd2c1747",
+        "dbfinal-8ed396c6414369ab",
+        "dbfinal-8ed7688a61a448aa",
+        "dbfinal-8ed8fd51b816e270",
+        "dbfinal-8ee5b04839bc8375",
+        "dbfinal-8f8cd8010980030c",
+        "dbfinal-8fa6b02fd621c928",
+        "dbfinal-8febbfd7b40ea780",
+        "dbfinal-90136160353c8c2a",
+        "dbfinal-90916d652045bfdc",
+        "dbfinal-90a8b3b8678b6e03",
+        "dbfinal-90b4277f21d7c321",
+        "dbfinal-9161c17b4da3a38a",
+        "dbfinal-91b46cd3aec42cf8",
+        "dbfinal-9235a804de405317",
+        "dbfinal-929610bdce36a7b8",
+        "dbfinal-92f8b2ef1f87c935",
+        "dbfinal-92ff9d46ea632087",
+        "dbfinal-931c4c1521151777",
+        "dbfinal-9326c0f2582538c0",
+        "dbfinal-932f7aff011c0e03",
+        "dbfinal-93da684c2ebeff42",
+        "dbfinal-93f0aa6ec2a7aa66",
+        "dbfinal-9439286e3ba41323",
+        "dbfinal-94a85fb776cd3128",
+        "dbfinal-94b1b6a49ab91445",
+        "dbfinal-94d954507d384394",
+        "dbfinal-94e9d460396bb03b",
+        "dbfinal-9540c6e061173c84",
+        "dbfinal-95a42a84edf7998b",
+        "dbfinal-961955049db49398",
+        "dbfinal-96754e467c465d74",
+        "dbfinal-96bab99ea963f387",
+        "dbfinal-96d3ad1456188c59",
+        "dbfinal-972ccc6fac275246",
+        "dbfinal-9736b2b4aeb4565c",
+        "dbfinal-973d1791783e7ec2",
+        "dbfinal-9759f3d8e74117a2",
+        "dbfinal-97d8fef3b1c2e0ee",
+        "dbfinal-97fb79ccf5d0e3de",
+        "dbfinal-981a8ddb95100523",
+        "dbfinal-981dfbcd8ab3c0bb",
+        "dbfinal-981fb84608d5c95b",
+        "dbfinal-984cd14fb2d361da",
+        "dbfinal-986b99f91e9358c5",
+        "dbfinal-987f825d0fce2710",
+        "dbfinal-98f49420454e5ae5",
+        "dbfinal-9903b8d62d4774df",
+        "dbfinal-991ca8976f53dc88",
+        "dbfinal-99552effce7c179d",
+        "dbfinal-995bc7538501c662",
+        "dbfinal-996ed6d42710dd92",
+        "dbfinal-998d5d3ddd917f59",
+        "dbfinal-99939a824fd6bdba",
+        "dbfinal-9a1916bfb3434d51",
+        "dbfinal-9ae2f24d64d398a3",
+        "dbfinal-9bab856f9b2ebc53",
+        "dbfinal-9bb7ceb0bcacfc66",
+        "dbfinal-9c19eed5f73f7b43",
+        "dbfinal-9c9fa421909a2cc3",
+        "dbfinal-9cab73ef9a1ad89f",
+        "dbfinal-9cc95c5c65afae2e",
+        "dbfinal-9d67be019db292cf",
+        "dbfinal-9d6f16649dd6d6e3",
+        "dbfinal-9d6ffdf95d26760b",
+        "dbfinal-9d72ee2d4f2f4c18",
+        "dbfinal-9d9cf79de6aed3d4",
+        "dbfinal-9da5d369ec2c950e",
+        "dbfinal-9ed72bf6a916d94e",
+        "dbfinal-9f06b4f618353d28",
+        "dbfinal-9f263e61aaf8c1c0",
+        "dbfinal-9f7b8194f461c043",
+        "dbfinal-9f8ae76dfb0a48a7",
+        "dbfinal-9fd92d563ef008b7",
+        "dbfinal-a0595d26aeb9f5ab",
+        "dbfinal-a062f62d0324175d",
+        "dbfinal-a0972b380896f9e8",
+        "dbfinal-a11db2e3f7db3f7d",
+        "dbfinal-a11f2418011d16d9",
+        "dbfinal-a19887660a82fd61",
+        "dbfinal-a22102537a8db099",
+        "dbfinal-a2fa2bea60991980",
+        "dbfinal-a3333f72fbddcc8e",
+        "dbfinal-a3341fbc877dfc86",
+        "dbfinal-a34946891eb45a5c",
+        "dbfinal-a3518d17bb27f964",
+        "dbfinal-a38f73ac56698d85",
+        "dbfinal-a3b5c90628158709",
+        "dbfinal-a4c2f06ad688ec4f",
+        "dbfinal-a50f8c8f2ab5bc17",
+        "dbfinal-a5409b269f8f9e7c",
+        "dbfinal-a5570e7f5aaf8fe9",
+        "dbfinal-a5854b1ac9b62d11",
+        "dbfinal-a5a79112db1d50ca",
+        "dbfinal-a6d14a3528af2fb1",
+        "dbfinal-a73d5e501bc9e59b",
+        "dbfinal-a79a156a4893805e",
+        "dbfinal-a7cb90c85dfdd2b1",
+        "dbfinal-a8264a93a0031884",
+        "dbfinal-a85261bf5709a751",
+        "dbfinal-a858c6dbda95d641",
+        "dbfinal-a8bf8754fd999471",
+        "dbfinal-a963b8a1f3b83fee",
+        "dbfinal-a9a791588318d5fb",
+        "dbfinal-a9b99cfdb459b0f0",
+        "dbfinal-a9f5fa32e1d39e54",
+        "dbfinal-a9fe500d003c6c1a",
+        "dbfinal-a9ff7499584f1e3e",
+        "dbfinal-aa0a3632e1a07dd3",
+        "dbfinal-aa778ca04f334624",
+        "dbfinal-aa871926fb6cff4b",
+        "dbfinal-abb2357001336e60",
+        "dbfinal-abb6c48afcf322c7",
+        "dbfinal-abd6ae878a492a98",
+        "dbfinal-ac43160c4cf5ae9e",
+        "dbfinal-ac6e405950e3a79f",
+        "dbfinal-acd44c0ba7916928",
+        "dbfinal-aced24a68f52034f",
+        "dbfinal-acf956e1855ed314",
+        "dbfinal-ad172a0fe6cbfc25",
+        "dbfinal-ad2c7891c04e1e9a",
+        "dbfinal-ad7ae33edd4b507c",
+        "dbfinal-aee2483d255454bc",
+        "dbfinal-af0961edab70d5a7",
+        "dbfinal-afd04c22b8956dcb",
+        "dbfinal-afdc88793a99daf0",
+        "dbfinal-b07ea6fe9884ad66",
+        "dbfinal-b095cac387678567",
+        "dbfinal-b098ddefb276bc5f",
+        "dbfinal-b0e16d035d2cde53",
+        "dbfinal-b1363f1cd0a29a98",
+        "dbfinal-b171724325844a35",
+        "dbfinal-b1c23828217f3bc2",
+        "dbfinal-b2075ff33ccb6e1b",
+        "dbfinal-b218e0154119a8d2",
+        "dbfinal-b23ff4e991a5a626",
+        "dbfinal-b25f775fc4fa442c",
+        "dbfinal-b26b3fa7846cb25f",
+        "dbfinal-b298c6d304ba7b1f",
+        "dbfinal-b2ace801210524ac",
+        "dbfinal-b2dd13a0f7be2bd9",
+        "dbfinal-b302775baf39575f",
+        "dbfinal-b32f5746bea405b5",
+        "dbfinal-b33892ce450992bd",
+        "dbfinal-b3a4b1427e7df32d",
+        "dbfinal-b3bb439d21ff462d",
+        "dbfinal-b3dcf16ff5f149da",
+        "dbfinal-b413a4b79b6b0304",
+        "dbfinal-b41be16388e43cb9",
+        "dbfinal-b421c791c45fa278",
+        "dbfinal-b44ee2f61128e778",
+        "dbfinal-b4aa06c86bcc8980",
+        "dbfinal-b4e2a992882fcc2b",
+        "dbfinal-b52342246604cb12",
+        "dbfinal-b53ff281baacfc12",
+        "dbfinal-b557b6b88b64f05f",
+        "dbfinal-b557d45093d35022",
+        "dbfinal-b57fa93aae22d899",
+        "dbfinal-b59f9c3bdb9c0efb",
+        "dbfinal-b5bd73b6f3a8b7c5",
+        "dbfinal-b5c54fa759cd859c",
+        "dbfinal-b61ee34251a3c164",
+        "dbfinal-b68a6d29a620d851",
+        "dbfinal-b69be68994ef4a87",
+        "dbfinal-b6eaf0e598c2d214",
+        "dbfinal-b73a0a84c14d1066",
+        "dbfinal-b7950c452ef96325",
+        "dbfinal-b82d0a09d5e2bf34",
+        "dbfinal-b85524941d3d58ad",
+        "dbfinal-b859da17be707fe8",
+        "dbfinal-b8e32ecc8084ca71",
+        "dbfinal-b8e69794d1a1e12d",
+        "dbfinal-b8eaedae3668c5c1",
+        "dbfinal-b90d1e0d6ea0b1d3",
+        "dbfinal-b99f5d8d140e0248",
+        "dbfinal-ba3c238c5f3e325e",
+        "dbfinal-ba6758355607eac7",
+        "dbfinal-bae921c8247a3b86",
+        "dbfinal-bb3b93e3b9f924ee",
+        "dbfinal-bb8b93ddb6e4cfbc",
+        "dbfinal-bbcc1422cf7e4ba5",
+        "dbfinal-bbd62c595153a98c",
+        "dbfinal-bc5521574dececcb",
+        "dbfinal-bc9a874c25d14c04",
+        "dbfinal-bd23ac8aae206759",
+        "dbfinal-be6647fec3505393",
+        "dbfinal-bf734848a8003014",
+        "dbfinal-bfb448e91bf72a77",
+        "dbfinal-bfd10a26c47ee420",
+        "dbfinal-c0787e1a71d92b1a",
+        "dbfinal-c15496e498a07706",
+        "dbfinal-c1c5aafa09cbbeec",
+        "dbfinal-c1ff71f8407fedee",
+        "dbfinal-c22688aa83c4a1de",
+        "dbfinal-c23a95ff958a472b",
+        "dbfinal-c2a5cfcd567c3e71",
+        "dbfinal-c2d33558587ca4e9",
+        "dbfinal-c3034b9feb886f1b",
+        "dbfinal-c3c88a4fdf36680a",
+        "dbfinal-c4190b7eb94ae187",
+        "dbfinal-c486ebc3ee33f7f8",
+        "dbfinal-c4a09a87749cf7ef",
+        "dbfinal-c4dd665f3816560f",
+        "dbfinal-c4e83c23786dbded",
+        "dbfinal-c570119e1de36db4",
+        "dbfinal-c57cff9ab2ab4488",
+        "dbfinal-c5a01fdadda2fd45",
+        "dbfinal-c61df8a23f980e87",
+        "dbfinal-c62188d655ee6ee1",
+        "dbfinal-c664461f4fa3fa3e",
+        "dbfinal-c67fe9af9592ee27",
+        "dbfinal-c6aa7508be0bf4f9",
+        "dbfinal-c6e15c0bae914985",
+        "dbfinal-c71173b7db25f600",
+        "dbfinal-c77b665281d0f097",
+        "dbfinal-c79690d7c9e0dbee",
+        "dbfinal-c7a71cbc2938666a",
+        "dbfinal-c81fb863b1c890cb",
+        "dbfinal-c821609ed8e6a455",
+        "dbfinal-c82b548084918568",
+        "dbfinal-c84c1a307477ef83",
+        "dbfinal-c85442e747282367",
+        "dbfinal-c864c3150c422b78",
+        "dbfinal-c87e1abf57969ad6",
+        "dbfinal-c92a2a29820e85ad",
+        "dbfinal-c9a7457586a46139",
+        "dbfinal-c9ff6298e180fdb3",
+        "dbfinal-ca3652ac4c4edfbe",
+        "dbfinal-cac4e598379606a0",
+        "dbfinal-cacc4d712c889226",
+        "dbfinal-cb0dbf79a37e33a5",
+        "dbfinal-cb6142c96e4e9159",
+        "dbfinal-cbbda00a9af153e6",
+        "dbfinal-cbbe386898a31d5f",
+        "dbfinal-cc661fcbe9c2f3a5",
+        "dbfinal-cc80593bb25515fa",
+        "dbfinal-ccbb23f43cfffc87",
+        "dbfinal-ccd230fce4313b86",
+        "dbfinal-ce0643e8121cf531",
+        "dbfinal-ce69e0ce78ac46d9",
+        "dbfinal-cf098a79c437fc92",
+        "dbfinal-cf6bae66b484e70a",
+        "dbfinal-cfd655cae0bf7d56",
+        "dbfinal-cfe3dbebaf0b1c20",
+        "dbfinal-d0bc6c411f242ec1",
+        "dbfinal-d0e686a38d88af56",
+        "dbfinal-d0e71b500935ba42",
+        "dbfinal-d13a9a38562fda6d",
+        "dbfinal-d13bdd226b72f5b2",
+        "dbfinal-d146d2dab227e3e3",
+        "dbfinal-d1af498101ce2a22",
+        "dbfinal-d1fc11e84f479c21",
+        "dbfinal-d251d3bc3b359a04",
+        "dbfinal-d25c9719a75b9cb3",
+        "dbfinal-d26d6a047e1b28d1",
+        "dbfinal-d2af642cb24e34e9",
+        "dbfinal-d2cd20792592a18e",
+        "dbfinal-d2d18f80876ea5ce",
+        "dbfinal-d323bdca9ed17a6b",
+        "dbfinal-d335e2a2370211b8",
+        "dbfinal-d33a7f3247cc9e7d",
+        "dbfinal-d371ff1f156bd0d1",
+        "dbfinal-d391e2483aec4750",
+        "dbfinal-d3f848d1a74b7247",
+        "dbfinal-d46c4ebd79975906",
+        "dbfinal-d47fa61c39542dd1",
+        "dbfinal-d48d046099968dd9",
+        "dbfinal-d4d47c95167dd424",
+        "dbfinal-d50d67895859dce5",
+        "dbfinal-d55eeb0f620ad2e5",
+        "dbfinal-d5b491b655af91cc",
+        "dbfinal-d5c18d0f4846777c",
+        "dbfinal-d5d018648fbab8a9",
+        "dbfinal-d5e327d8e8872fce",
+        "dbfinal-d637a8370a879e03",
+        "dbfinal-d69e4f48b37967a2",
+        "dbfinal-d6a5c925eeb334a0",
+        "dbfinal-d6b6c215ee14a117",
+        "dbfinal-d6f373df7448c9f1",
+        "dbfinal-d73d9570f976ff32",
+        "dbfinal-d73e513c0dfb2374",
+        "dbfinal-d77128823b356fdf",
+        "dbfinal-d7803ac41f7e29df",
+        "dbfinal-d785057c9ae9fc7e",
+        "dbfinal-d78520036ede8b9f",
+        "dbfinal-d78cd7cc2b484cb9",
+        "dbfinal-d9282e5ca428fbf9",
+        "dbfinal-d981ca2c9eef2138",
+        "dbfinal-da127fef3046f3e3",
+        "dbfinal-da705c6e5a80d2f1",
+        "dbfinal-dab4dd3cec76ff69",
+        "dbfinal-dabfbf9f379efd0c",
+        "dbfinal-dac3168b28b46795",
+        "dbfinal-dac7291e02d74f51",
+        "dbfinal-db30a803fc77e233",
+        "dbfinal-db484971b7bfd77f",
+        "dbfinal-db987ff88f2faf40",
+        "dbfinal-dc05e71908ed962b",
+        "dbfinal-dc3331e3187fe271",
+        "dbfinal-dc34457b2e57b1d7",
+        "dbfinal-dc6b9c861e3d448f",
+        "dbfinal-dc900f3582389cea",
+        "dbfinal-dce01bf1fa9bd90e",
+        "dbfinal-dd03fd0971f30d11",
+        "dbfinal-de27ad271af26fa3",
+        "dbfinal-de3ae8d14dff0440",
+        "dbfinal-dec9643efc0e69ae",
+        "dbfinal-ded7f46ae6a2979f",
+        "dbfinal-dfa4a5ea3b71a54f",
+        "dbfinal-e0242a1c11344b97",
+        "dbfinal-e0689f88ddd6a2ef",
+        "dbfinal-e07b5897f2dbb4ad",
+        "dbfinal-e088819b295887d4",
+        "dbfinal-e093632715959979",
+        "dbfinal-e0e107bba549270f",
+        "dbfinal-e0e649b74fb103db",
+        "dbfinal-e13794f9878a69f8",
+        "dbfinal-e151f837f99266e6",
+        "dbfinal-e21e970b665a37fe",
+        "dbfinal-e23c3e6d6be740aa",
+        "dbfinal-e2532289801f07a8",
+        "dbfinal-e29892ccb75a51e4",
+        "dbfinal-e3711eeb38a0bdce",
+        "dbfinal-e38094ffc11c7341",
+        "dbfinal-e3efc01e6c0e9d33",
+        "dbfinal-e4811812290f5c7c",
+        "dbfinal-e4c49bdc881c3810",
+        "dbfinal-e5bf8ff2d1918fcf",
+        "dbfinal-e6443de12a0f6359",
+        "dbfinal-e64e8f920eef9e87",
+        "dbfinal-e6fd78a3df5615c8",
+        "dbfinal-e75a2b7c7a3585e6",
+        "dbfinal-e761d76fae4ede92",
+        "dbfinal-e7675f575e14ba39",
+        "dbfinal-e7848df9ff9677b2",
+        "dbfinal-e7860aaf899ce07d",
+        "dbfinal-e78c52829051d87a",
+        "dbfinal-e7dd4bcfa60b8844",
+        "dbfinal-e7e8be443210870e",
+        "dbfinal-e81e470b4e3d4dd6",
+        "dbfinal-e842a41a0544d8e8",
+        "dbfinal-e86aca197dabb969",
+        "dbfinal-e87d4221e54bf012",
+        "dbfinal-e8a465368c219b48",
+        "dbfinal-e8af0fb79242aa6a",
+        "dbfinal-e8b40ac7eb0b5e70",
+        "dbfinal-e8ba5afe658f0e25",
+        "dbfinal-e913396d69b34fab",
+        "dbfinal-e9299530db9ed1a9",
+        "dbfinal-e950004dd4dcb041",
+        "dbfinal-e966d10231887646",
+        "dbfinal-e9a95d19c1648623",
+        "dbfinal-e9db02a85eacbf73",
+        "dbfinal-e9dedf15d8ae997d",
+        "dbfinal-e9efa5583b1b9696",
+        "dbfinal-ea608adc95f3ca1c",
+        "dbfinal-ea73bba1f8930f42",
+        "dbfinal-eac9d925ee436881",
+        "dbfinal-eb632ed73e1afc7f",
+        "dbfinal-eb64372d89b831c9",
+        "dbfinal-eb71df8f53165852",
+        "dbfinal-ebe01ea8cdff9c46",
+        "dbfinal-ec7bdec445acd936",
+        "dbfinal-ec8078554df0db0d",
+        "dbfinal-ed1fe24663f5ca97",
+        "dbfinal-ed26e9b04fd5570c",
+        "dbfinal-ed7bd81e3e947860",
+        "dbfinal-edb685ef1dd7e2c5",
+        "dbfinal-edd39336af095615",
+        "dbfinal-edd7f7c793fedf73",
+        "dbfinal-ee5f8e8e805f93c4",
+        "dbfinal-ee7c60401eb61089",
+        "dbfinal-eea3be987a959ab9",
+        "dbfinal-eea6972504374f82",
+        "dbfinal-eefd30992400b9ce",
+        "dbfinal-ef242885d81f56db",
+        "dbfinal-efc18ca8f1b019fa",
+        "dbfinal-efc584355c9b0842",
+        "dbfinal-efff12f3509cfd3c",
+        "dbfinal-efffdbb1e1dda2be",
+        "dbfinal-f04a38f2a0e53609",
+        "dbfinal-f0a61f86e4305990",
+        "dbfinal-f1aa796d834ba769",
+        "dbfinal-f2117ca46fb0dad4",
+        "dbfinal-f2156fa99b64df09",
+        "dbfinal-f21fcdcf60434067",
+        "dbfinal-f22a58bd841405b7",
+        "dbfinal-f259de16ed286ed4",
+        "dbfinal-f2cade54871ada69",
+        "dbfinal-f2caf7f9e43d571d",
+        "dbfinal-f2de8d380a0cf985",
+        "dbfinal-f305cd0f0956e821",
+        "dbfinal-f36e26bd250307e6",
+        "dbfinal-f3dfe26aaccb4554",
+        "dbfinal-f46c5d8ea9976fde",
+        "dbfinal-f4b6b848eae695d3",
+        "dbfinal-f4f4b5362da77660",
+        "dbfinal-f50faace2ce7ff46",
+        "dbfinal-f52362bb6572d275",
+        "dbfinal-f52f61262d74d4ad",
+        "dbfinal-f55cfddb4ea5ea27",
+        "dbfinal-f59400eef55137a0",
+        "dbfinal-f5e236d041fc2dce",
+        "dbfinal-f675390a47bd9d90",
+        "dbfinal-f6af88251033564f",
+        "dbfinal-f6d244891966eb9b",
+        "dbfinal-f6df1bd1e5b54312",
+        "dbfinal-f78b599c4f2cd81f",
+        "dbfinal-f80a52515facde75",
+        "dbfinal-f818aaacdab08b0e",
+        "dbfinal-f8560eb6901df012",
+        "dbfinal-f91d660165e6112c",
+        "dbfinal-f9c7ef48b7171b66",
+        "dbfinal-fa2ad6b99e618369",
+        "dbfinal-faa74b5f45a44d63",
+        "dbfinal-fabad25155d0dd58",
+        "dbfinal-fac32eb0707d40ba",
+        "dbfinal-faecf0d73bee5175",
+        "dbfinal-fb190423febaa904",
+        "dbfinal-fb6a3bc98e00ef37",
+        "dbfinal-fbc3582d619dbb48",
+        "dbfinal-fc00dc0c9b03572f",
+        "dbfinal-fc10fd8f29b3b927",
+        "dbfinal-fca23c316c52632a",
+        "dbfinal-fca61e87f91c9396",
+        "dbfinal-fcd7393eb036908d",
+        "dbfinal-fd080b372e6ead65",
+        "dbfinal-fd0cc925af12363c",
+        "dbfinal-fd42516049bc7858",
+        "dbfinal-fdc57dde3da76e91",
+        "dbfinal-fe1bca28f9954a4b",
+        "dbfinal-fe625246a3baeea6",
+        "dbfinal-fe6ec054e80e5a62",
+        "dbfinal-ff08cf716d4f23ff",
+        "dbfinal-ff6f5634fc9feec9",
+        "dbfinal-ffbcbea656a4fd6d"
+      ],
+      "labelRevisionKey": "lbl-5ac143ad0074a8af",
+      "labelsSha256": "0323cc58f7adf56a01d1d63ad9645967a83c3d258e9c7893fd9ffa134a743a6f",
+      "manifestSha256": "5bdeb7e1e718bf143d1be75df73c541ea1a0b9dad11b096ec3e1c56d80976583"
+    },
+    "protocolCheck": {
+      "consistent": true,
+      "expectedProtocolSha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+      "issues": [],
+      "protocolId": "prospective-workload-2027",
+      "protocolRulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+      "protocolSha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+      "protocolStatus": "frozen",
+      "protocolVersion": 2,
+      "storeProtocol": {
+        "frozenAtUtc": "2027-01-01T16:19:58Z",
+        "id": "prospective-workload-2027",
+        "sha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+        "status": "frozen",
+        "version": 2
+      }
+    },
+    "store": {
+      "manifestSha256": "233fe2caf36ce6a16354628cee284387735d82abd1714ac697bb6efec7f7fc31",
+      "protocol": {
+        "frozenAtUtc": "2027-01-01T16:19:58Z",
+        "id": "prospective-workload-2027",
+        "name": "Prospective workload comparison: released_baseline vs recent_workload (H24 primary, successor v2)",
+        "part": "I.4",
+        "path": "implementation/prospective-2027/protocol/protocol.json",
+        "rulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+        "sha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+        "status": "frozen",
+        "version": 2
+      },
+      "recordCount": 90,
+      "recordsSha256": "0d901e33f3ee325d1b5893f29e834b5432b7dd22b451bed4a5ec05e0ceb83cb0",
+      "storeDir": "data/eval/prospective-2027/capture-v2/store"
+    },
+    "universe": {
+      "caseCount": 45,
+      "notInUniverse": [],
+      "rowCount": 45,
+      "sha256": "94f3ac22201e955630dc4a5710b681f88e83126b38fee76c65755ad07a199d03",
+      "source": "data/eval/prospective-2027/capture-v2/universe.jsonl"
+    },
+    "warnings": []
+  },
+  "leakage": {
+    "checked": true,
+    "findings": [],
+    "tokensChecked": 2897
+  },
+  "matched": {
+    "armMetrics": {
+      "recent_workload": {},
+      "released_baseline": {}
+    },
+    "basis": "usable (issued or fallback) eligible forecasts from both arms on common verified_played outcomes in the primary eligible cohort",
+    "byWeek": null,
+    "contrast": {
+      "counts": {
+        "cases": 0,
+        "distinctOutcomes": 0,
+        "isoWeeks": 0,
+        "weightSum": 0.0
+      },
+      "metrics": {},
+      "point": {},
+      "relativeFptsCrpsPct": null
+    },
+    "counterfactualOfficialZeroPolicy": {
+      "recent_workload": {
+        "byOutcomeState": {},
+        "excludedFromMatchedConditionalAccuracy": true,
+        "meanActualFptsOnVerifiedPlayed": null,
+        "officialZeroCases": 0,
+        "onVerifiedDnp": 0,
+        "onVerifiedPlayed": 0,
+        "policyErrorRateOnVerifiedPlayed": null
+      },
+      "released_baseline": {
+        "byOutcomeState": {},
+        "excludedFromMatchedConditionalAccuracy": true,
+        "meanActualFptsOnVerifiedPlayed": null,
+        "officialZeroCases": 0,
+        "onVerifiedDnp": 0,
+        "onVerifiedPlayed": 0,
+        "policyErrorRateOnVerifiedPlayed": null
+      }
+    },
+    "explicitPairs": 0,
+    "pairCounts": {
+      "cases": 0,
+      "distinctOutcomes": 0,
+      "isoWeeks": 0,
+      "weightSum": 0.0
+    },
+    "pairs": 0,
+    "playerClusterSensitivity": {
+      "available": false,
+      "basis": "matched_dry_run"
+    },
+    "releaseArmMetrics": {},
+    "releaseByWeek": null,
+    "releaseContrast": null,
+    "releaseEligible": false,
+    "releaseEligiblePairs": 0,
+    "releaseExplicitPairs": 0,
+    "releaseStandalone": {},
+    "standalone": {
+      "recent_workload": {
+        "counts": {
+          "cases": 0,
+          "distinctOutcomes": 0,
+          "isoWeeks": 0,
+          "weightSum": 0.0
+        },
+        "metrics": {}
+      },
+      "released_baseline": {
+        "counts": {
+          "cases": 0,
+          "distinctOutcomes": 0,
+          "isoWeeks": 0,
+          "weightSum": 0.0
+        },
+        "metrics": {}
+      }
+    }
+  },
+  "notes": [
+    "activationAllowed=false: prospective evidence never activates a model; reviewer owns release decision",
+    "diagnostic / fixture / retrospective_diagnostic provenance cannot qualify an arm for release",
+    "official zeros are policy results reported separately; matched conditional accuracy uses issued and fallback usable forecasts",
+    "secondary lead windows (H3/H48) stay outside H24 primary aggregates"
+  ],
+  "releaseEligibility": {
+    "denied": {
+      "H24@2027-01-01T22:00:00Z": [
+        "2027|0022600493|1626145:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1626157:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1627739:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1627750:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1627884:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1628384:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1628404:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1628963:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1628969:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1628971:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1628973:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1629013:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1629060:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1629661:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1630164:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1630540:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1630631:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1631110:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1631124:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1631128:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1631223:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1641715:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1641747:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1641794:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1641816:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1641998:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642261:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642278:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642350:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642354:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642359:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642461:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642885:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642926:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642938:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1642948:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1643022:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1643589:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1643624:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|1643813:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|201942:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|202685:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|203083:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|203903:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "2027|0022600493|203999:released_baseline:calibration_diagnostic_only,calibration_non_authoritative_uncalibrated,calibration_classification:non_authoritative_uncalibrated_diagnostic,baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic"
+      ]
+    },
+    "fitCutoffPolicy": {
+      "description": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+      "floorUtc": "2026-12-09T12:00:00Z",
+      "mode": "rolling",
+      "perArmFloorUtc": {
+        "recent_workload": "2026-12-09T12:00:00Z",
+        "released_baseline": "2026-12-15T00:00:00Z"
+      },
+      "requireNotAfterCommit": true,
+      "requireNotAfterIssue": true,
+      "requireStrictlyBeforeOrigin": true,
+      "source": "protocol fit-cutoff policy"
+    },
+    "globalReasons": [],
+    "leakage": {
+      "checked": true,
+      "eligible": true,
+      "findings": 0
+    },
+    "packageEligible": true,
+    "protocol": {
+      "consistent": true,
+      "frozenAtUtc": "2027-01-01T16:19:58Z",
+      "issues": [],
+      "protocolSha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+      "status": "frozen"
+    },
+    "slots": {
+      "H24@2027-01-01T22:00:00Z": {
+        "eligible": true,
+        "fitCutoffPolicy": {
+          "description": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+          "floorUtc": "2026-12-09T12:00:00Z",
+          "mode": "rolling",
+          "perArmFloorUtc": {
+            "recent_workload": "2026-12-09T12:00:00Z",
+            "released_baseline": "2026-12-15T00:00:00Z"
+          },
+          "requireNotAfterCommit": true,
+          "requireNotAfterIssue": true,
+          "requireStrictlyBeforeOrigin": true,
+          "source": "protocol fit-cutoff policy"
+        },
+        "manifestSlotPresent": true,
+        "originSlot": "H24@2027-01-01T22:00:00Z",
+        "reasons": [],
+        "records": 90,
+        "universeRows": 45
+      }
+    }
+  },
+  "schemaVersion": "prospective-pretip-grade-1",
+  "strata": {
+    "byStratum": {
+      "debut": {
+        "definition": "verified career debut: zero prior verified played NBA appearances known before the origin slot AND bio firstSeasonYear == 2026-27 season year (trueRookie)",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "debutOrNoPriorPlayed": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 1,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 1,
+            "coveredRate": 1.0,
+            "eligibleCases": 1,
+            "usable": 1,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": 0.0,
+            "eligibleCases": 1,
+            "usable": 0,
+            "usableRate": 0.0
+          }
+        },
+        "definition": "audit cohort: zero prior verified played appearances known before origin regardless of bio availability",
+        "eligibleCases": 1,
+        "focal": false,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "firstAppearances": {
+        "definition": "verified true-rookie career appearances 2-5: bio trueRookie and 1..4 prior verified played appearances known before the origin slot",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "hotShootingTrigger": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 4,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 4,
+            "coveredRate": 1.0,
+            "eligibleCases": 4,
+            "usable": 4,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 4,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 4,
+            "coveredRate": 1.0,
+            "eligibleCases": 4,
+            "usable": 4,
+            "usableRate": 1.0
+          }
+        },
+        "definition": null,
+        "eligibleCases": 4,
+        "focal": false,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "injuryReturn": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 4,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 4,
+            "coveredRate": 1.0,
+            "eligibleCases": 4,
+            "usable": 4,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 4,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 4,
+            "coveredRate": 1.0,
+            "eligibleCases": 4,
+            "usable": 4,
+            "usableRate": 1.0
+          }
+        },
+        "definition": "verified return from absence: >= 3 prior verified played appearances known before origin, the player's immediately preceding team game before the target was a verified DNP, and the target outcome is verified played (first game back)",
+        "eligibleCases": 4,
+        "focal": true,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "oneGameSpike": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 8,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 8,
+            "coveredRate": 1.0,
+            "eligibleCases": 8,
+            "usable": 8,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 8,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 8,
+            "coveredRate": 1.0,
+            "eligibleCases": 8,
+            "usable": 8,
+            "usableRate": 1.0
+          }
+        },
+        "definition": null,
+        "eligibleCases": 8,
+        "focal": false,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "overtimeTrigger": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 37,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 37,
+            "coveredRate": 1.0,
+            "eligibleCases": 37,
+            "usable": 37,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 37,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 37,
+            "coveredRate": 1.0,
+            "eligibleCases": 37,
+            "usable": 37,
+            "usableRate": 1.0
+          }
+        },
+        "definition": null,
+        "eligibleCases": 37,
+        "focal": false,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "roleContraction": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 2,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 2,
+            "coveredRate": 1.0,
+            "eligibleCases": 2,
+            "usable": 2,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 2,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 2,
+            "coveredRate": 1.0,
+            "eligibleCases": 2,
+            "usable": 2,
+            "usableRate": 1.0
+          }
+        },
+        "definition": "origin-known role trigger with contraction direction (same source/rule as roleExpansion)",
+        "eligibleCases": 2,
+        "focal": false,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "roleExpansion": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 11,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 11,
+            "coveredRate": 1.0,
+            "eligibleCases": 11,
+            "usable": 11,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 11,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 11,
+            "coveredRate": 1.0,
+            "eligibleCases": 11,
+            "usable": 11,
+            "usableRate": 1.0
+          }
+        },
+        "definition": "origin-known role trigger with expansion direction: latest role trigger from model.online_cohorts role_event_summary on origin-known verified played rows with roleChange and direction expansion (roleForecastIndex 1..5, >= 8 prior played rows)",
+        "eligibleCases": 11,
+        "focal": false,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "stableRole": {
+        "contrast": null,
+        "coverage": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 32,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 32,
+            "coveredRate": 1.0,
+            "eligibleCases": 32,
+            "usable": 32,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 1,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 31,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 31,
+            "coveredRate": 0.96875,
+            "eligibleCases": 32,
+            "usable": 31,
+            "usableRate": 0.96875
+          }
+        },
+        "definition": "no role trigger / roleChange in origin-known history",
+        "eligibleCases": 32,
+        "focal": false,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "metrics": {},
+        "sampleMinimum": {
+          "claimLevel": "inferential",
+          "met": false,
+          "minDistinctVerifiedPlayedOutcomes": 50,
+          "minIsoWeeks": 4,
+          "observedIsoWeeks": 0,
+          "observedOutcomes": 0
+        },
+        "status": "inconclusive",
+        "verifiedDnpOutcomes": 0,
+        "verifiedPlayedOutcomes": 0,
+        "weekKeys": []
+      },
+      "sustainedContraction": {
+        "definition": "eligible H24 target cases of role-contraction episodes whose I.2 follow-up label is sustained",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "sustainedExpansion": {
+        "definition": "eligible H24 target cases of role-expansion episodes whose I.2 follow-up label is sustained (primary sustained = minutes and opportunity persistence, follow-up >= 3 observed appearances)",
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      },
+      "teammateAbsenceOpening": {
+        "definition": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "matchedPairs": 0,
+        "sampleMinimum": {
+          "met": false,
+          "reason": "cohort_absent"
+        },
+        "status": "not_applicable",
+        "verifiedPlayedOutcomes": 0
+      }
+    },
+    "focalCohorts": [
+      "debut",
+      "firstAppearances",
+      "injuryReturn",
+      "sustainedExpansion",
+      "sustainedContraction"
+    ],
+    "focalCoverage": {
+      "debut": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "descriptive",
+          "distinctVerifiedPlayedOutcomes": 20,
+          "isoWeeks": 2
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      },
+      "firstAppearances": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "descriptive",
+          "distinctVerifiedPlayedOutcomes": 20,
+          "isoWeeks": 2
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      },
+      "injuryReturn": {
+        "baselineCoveredRate": 1.0,
+        "baselineUsableRate": 1.0,
+        "candidateCoveredRate": 1.0,
+        "candidateUsableRate": 1.0,
+        "eligibleCases": 4,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 4,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 4,
+            "coveredRate": 1.0,
+            "eligible": 4,
+            "usable": 4,
+            "usableRate": 1.0
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 4,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 4,
+            "coveredRate": 1.0,
+            "eligible": 4,
+            "usable": 4,
+            "usableRate": 1.0
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "inferential",
+          "distinctVerifiedPlayedOutcomes": 50,
+          "isoWeeks": 4
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      },
+      "sustainedContraction": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "inferential",
+          "distinctVerifiedPlayedOutcomes": 50,
+          "isoWeeks": 4
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      },
+      "sustainedExpansion": {
+        "baselineCoveredRate": null,
+        "baselineUsableRate": null,
+        "candidateCoveredRate": null,
+        "candidateUsableRate": null,
+        "eligibleCases": 0,
+        "isoWeeks": 0,
+        "observed": {
+          "isoWeeks": 0,
+          "verifiedPlayedOutcomes": 0
+        },
+        "perArm": {
+          "recent_workload": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          },
+          "released_baseline": {
+            "categories": {
+              "abstained": 0,
+              "diagnostic": 0,
+              "error": 0,
+              "excluded": 0,
+              "fallback": 0,
+              "issued": 0,
+              "missing": 0,
+              "official_zero": 0
+            },
+            "covered": 0,
+            "coveredRate": null,
+            "eligible": 0,
+            "usable": 0,
+            "usableRate": null
+          }
+        },
+        "predeclaredMinimum": {
+          "claimLevel": "inferential",
+          "distinctVerifiedPlayedOutcomes": 50,
+          "isoWeeks": 4
+        },
+        "sampleMinimumMet": false,
+        "verifiedPlayedOutcomes": 0
+      }
+    }
+  },
+  "study": {
+    "activationAllowed": false,
+    "arms": {
+      "candidate": "recent_workload",
+      "control": "released_baseline"
+    },
+    "captureRoot": "data/eval/prospective-2027/capture-v2",
+    "coverageBasis": "capture_conditional",
+    "diagnosticComparatorRule": "A diagnostic comparator cannot qualify an arm for release. The primary contrast is valid for a release recommendation only when the baseline comparator's provenance is serving, non-diagnostic and production-equivalent, and the candidate is serving, non-diagnostic. Fixture or retrospective_diagnostic provenance is reported as a dry-run/diagnostic result and never qualifies release.",
+    "evidenceKind": "prospective_h24",
+    "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+    "fitCutoffPolicy": {
+      "description": "Rolling per-origin fit cutoff: every record's fitCutoffUtc must be strictly before its own scheduledOriginUtc, not before the arm's declared fit floor, and not after the record's actualIssueUtc or the publication commit time. Baseline: released calibration artifact fit cutoff 2026-12-15T00:00:00Z plus prefix-fitted role/closing/prior components at the origin's known-date bound; effective fitCutoffUtc = max(component cutoffs), recorded per record (for example 2026-12-31T00:00:00Z for a 2027-01-01 origin and 2027-01-01T00:00:00Z for a 2027-01-02 origin). Candidate: pinned Task 2 recent-workload artifact fit cutoff 2026-12-09T12:00:00Z; no prospective refit.",
+      "floorUtc": "2026-12-09T12:00:00Z",
+      "mode": "rolling",
+      "perArmFloorUtc": {
+        "recent_workload": "2026-12-09T12:00:00Z",
+        "released_baseline": "2026-12-15T00:00:00Z"
+      },
+      "requireNotAfterCommit": true,
+      "requireNotAfterIssue": true,
+      "requireStrictlyBeforeOrigin": true,
+      "source": "protocol fit-cutoff policy"
+    },
+    "missedSlotsPolicy": "missed H24 slots/cases in the declared study window are reported separately under coverage.accountancy and never enter capture-conditional coverage denominators, matched pairs or release gates",
+    "protocolFrozenAtUtc": "2027-01-01T16:19:58Z",
+    "protocolId": "prospective-workload-2027",
+    "protocolPart": "I.4",
+    "protocolRulesSha256": "e569279a0febf82582bc65cfe59958c8419d1bc565e7b098897305fbaacdfa4b",
+    "protocolSha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+    "protocolStatus": "frozen",
+    "protocolVersion": 2,
+    "releaseConclusion": "pending_no_verified_played_outcomes",
+    "releaseEligible": false,
+    "season": "2027",
+    "seasonType": "regular",
+    "stopDate": "2027-04-11",
+    "storeVersion": "prospective-2027-h24-v2"
+  }
+}

@@ -1,0 +1,192 @@
+{
+  "checkedAtUtc": "2027-01-01T22:23:19Z",
+  "checks": {
+    "arms": {
+      "arms": [
+        "released_baseline",
+        "recent_workload"
+      ],
+      "baseline": {
+        "calibrationMode": "artifact_then_uncalibrated",
+        "fitSha256": "5f7e76658f0a33b6379572975712a8c277bf5c5946aef5c459306c57a31913fd",
+        "historicalReference": true,
+        "modelVersion": "quarter-role-closing-6",
+        "providerId": "released_production_comparator",
+        "providerVersion": "a03b-released-comparator-1"
+      },
+      "candidate": {
+        "artifactVersion": "recent-workload-task2-diagnostic-prior-1",
+        "fitSha256": "813fcfc86b0b87053cb8f4e7f3875b1dc9b9852c6782e6e27cdc71667d805072",
+        "priorFitCutoffUtc": "2026-12-09T12:00:00Z",
+        "priorPoolBlock": "diagnostic",
+        "priorPoolSha256": "312705d85945ba55d382e3ed76106a8b6e4d71dfee3496e1fbb6b72844e28518",
+        "tuningSha256": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+      },
+      "drawCount": 320,
+      "ok": true,
+      "scoringRevision": "37f110a6426b573b"
+    },
+    "database": {
+      "ok": true,
+      "opened": "read-only (mode=ro, PRAGMA query_only=ON)",
+      "path": "data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3",
+      "sha256": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+      "tables": 80,
+      "writableByProducer": false
+    },
+    "origin": {
+      "eligibleCaseCount": 45,
+      "eligiblePlayers": [
+        "1626145",
+        "1626157",
+        "1627739",
+        "1627750",
+        "1627884",
+        "1628384",
+        "1628404",
+        "1628963",
+        "1628969",
+        "1628971",
+        "1628973",
+        "1629013",
+        "1629060",
+        "1629661",
+        "1630164",
+        "1630540",
+        "1630631",
+        "1631110",
+        "1631124",
+        "1631128",
+        "1631223",
+        "1641715",
+        "1641747",
+        "1641794",
+        "1641816",
+        "1641998",
+        "1642261",
+        "1642278",
+        "1642350",
+        "1642354",
+        "1642359",
+        "1642461",
+        "1642885",
+        "1642926",
+        "1642938",
+        "1642948",
+        "1643022",
+        "1643589",
+        "1643624",
+        "1643813",
+        "201942",
+        "202685",
+        "203083",
+        "203903",
+        "203999"
+      ],
+      "excludedGames": [],
+      "existingRows": 0,
+      "expectedRows": 90,
+      "gameIds": [
+        "0022600493"
+      ],
+      "games": [
+        {
+          "gameId": "0022600493",
+          "rescheduled": false,
+          "scheduledTipoffUtc": "2027-01-02T22:00:00Z",
+          "targetDate": "2027-01-02"
+        }
+      ],
+      "knownDateBound": "2027-01-01",
+      "missingRows": 90,
+      "observedSourceCutoffUtc": "2027-01-01T21:27:37Z",
+      "offsetHours": 24.0,
+      "ok": true,
+      "origin": "2027-01-01T22:00:00Z",
+      "originSlot": "H24@2027-01-01T22:00:00Z",
+      "publication": {
+        "beforeTipoff": true,
+        "clockMode": "live",
+        "deltaMinutes": 23.317,
+        "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+        "frozenBoundaryOk": true,
+        "lateIssuance": false,
+        "note": "preflight is read-only and uses the real wall clock; publication requires issue AND post-append commit inside the window, after freeze and strictly before the origin-known tipoff",
+        "nowUtc": "2027-01-01T22:23:19Z",
+        "protocolFrozenAtUtc": "2027-01-01T16:19:58Z",
+        "toleranceMinutes": 30.0,
+        "withinWindow": true
+      },
+      "scheduleKnownFrom": "2027-01-01T21:27:37.572674+00:00",
+      "scheduleRevision": "sched-2026-da355b4e5b342b0a",
+      "scheduleSource": "task5_schedule_revisions",
+      "scheduledTipoffUtc": "2027-01-02T22:00:00Z",
+      "slotName": "H24",
+      "targetDates": [
+        "2027-01-02"
+      ],
+      "universeStatuses": [
+        "authoritative_with_unknown_identity_candidates"
+      ],
+      "unknownCandidates": 1
+    },
+    "protocol": {
+      "clockMode": "live",
+      "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+      "frozenAtUtc": "2027-01-01T16:19:58Z",
+      "frozenBoundaryOk": true,
+      "id": "prospective-workload-2027",
+      "ok": true,
+      "path": "implementation/prospective-2027/protocol/protocol.json",
+      "publicationToleranceMinutes": 30.0,
+      "sha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+      "status": "frozen",
+      "version": 2
+    },
+    "readOnlyProof": {
+      "changed": [],
+      "databaseSha256After": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+      "databaseSha256Before": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+      "note": "no database, store or protocol bytes changed during preflight",
+      "ok": true,
+      "watched": [
+        "captureManifest",
+        "database",
+        "protocol",
+        "storeAppendLog",
+        "storeManifest",
+        "storeRecords",
+        "universe"
+      ]
+    },
+    "storage": {
+      "captureRoot": "data/eval/prospective-2027/capture-v2",
+      "captureRootWritable": true,
+      "freeBytes": 177225912320,
+      "minFreeBytes": 104857600,
+      "note": "preflight writes nothing; headroom checked read-only",
+      "ok": true
+    },
+    "store": {
+      "exists": false,
+      "note": "store not yet created (first publication)",
+      "ok": true
+    }
+  },
+  "clockMode": "live",
+  "errors": [],
+  "ok": true,
+  "paths": {
+    "captureManifest": "data/eval/prospective-2027/capture-v2/capture-manifest.json",
+    "captureRoot": "data/eval/prospective-2027/capture-v2",
+    "database": "data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3",
+    "protocol": "implementation/prospective-2027/protocol/protocol.json",
+    "store": "data/eval/prospective-2027/capture-v2/store",
+    "universe": "data/eval/prospective-2027/capture-v2/universe.jsonl"
+  },
+  "readOnly": true,
+  "schemaVersion": "prospective-2027-pretip-preflight-1",
+  "warnings": [
+    "90 expected rows not yet published for H24@2027-01-01T22:00:00Z (capture pending)"
+  ]
+}
