@@ -134,6 +134,14 @@ Run from the project root with the pinned interpreter
   protocol byte-identical; rotation v1 fixture/evidence, prior artifacts and
   Task 2 frozen evidence byte-unchanged; `git diff` over the archived evidence
   directories clean.
+- Independent lead re-runs on the committed tree (2027-01-01T17:56Z):
+  `part-1-fix-1/reproduce_fix1.py --label fixed` reproduced all six
+  before/after scenarios with identical decisions, evidence fields and grader
+  results (only the live-wall-clock scenario's timestamps moved, as expected);
+  `part-1-fix-4/verify_successor_frozen.py` reproduced the frozen-v2
+  rehearsal with 162/163 recorded fields identical (only `runAtUtc` changed)
+  and protocol SHA `5fd85b11…`; artifact manifests re-verified (protocol
+  24/24, Fix 4 40/40, Fix 1 4/4, prior 19/19, rotation 16/16).
 
 ## Coordination and clean-up
 
