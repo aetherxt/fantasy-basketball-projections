@@ -120,7 +120,12 @@ bootstrap constants, `challenger_dispersion.full_metrics_for_draws` /
   `r_m*S`, FTA with `r_m*F`, other counts with `r_m`, and `pts` is rebuilt from
   made shots. Lines are coherent integer 16-count box scores; scores are
   `fast_score_lines` with exact `scoring_line` / `model.score` parity audits.
-  No conversion parameter is fitted or updated.
+  No conversion parameter is fitted or updated. Realized per-draw conversion
+  is preserved only up to integer rounding (`round(attempts·p)` clipped to
+  attempts): low-attempt draws and attempts-weighted cohort conversion can
+  drift slightly, and no conversion-drift audit field is included in the
+  evaluation audits (fixture tests check exact preservation where
+  `attempts·p` is representable).
 - **Metrics/uncertainty.** `case_metrics` (Task 4/II.4 conventions for FPTS
   CRPS, minutes CRPS/median MAE, 50%/80% coverage and width, strict-threshold
   Brier, tails, plus signed/absolute minutes/attempts/assists/FTA count and
@@ -358,7 +363,7 @@ including raw):
   and +2.10 (diagnostic); max |mean shift| 3.97 / 3.82; cases with |mean shift|
   > 0.5: 756/789 and 848/854. `attempts`/`assists`/`raw` have zero minutes
   drift. Attempts/assists arms change only shooting/assist counts (conversion
-  preserved; `pts` rebuilt).
+  preserved up to integer rounding; `pts` rebuilt).
 - No case reached a multiplier cap; the predeclared caps are therefore a
   safety bound only on these blocks (the synthetic fixture exercises them).
 
@@ -477,7 +482,10 @@ collapsed out 66).
 6. **Proxy labels.** Assists are a box-derived `ast/min` proxy; actual potential
    assists are unavailable in retained evidence and not claimed. Attempts are
    `fga` (2PT+3PT); FTA is a secondary rate only. Shooting conversion is
-   preserved per draw and never fitted/updated.
+   never fitted/updated and is preserved per draw up to integer rounding
+   (`round(attempts·p)`, clipped to attempts); low-attempt rounding can shift
+   realized or aggregate conversion slightly. No pooled conversion-drift audit
+   is claimed.
 7. **Played-only cohorts.** Retained slices exclude DNP/unverified outcomes;
    metrics estimate accuracy on played outcomes only. DNP handling is
    fixture-tested, not evaluated here.

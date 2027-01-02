@@ -8,7 +8,7 @@
   `anyArmRecommended=false`; no serving default, dashboard, protocol or
   main-database change.** No git commit or push by this agent.
 - **Report:** [implementation/part-2-task-3-absence-redistribution-20270101-171520.md](../../part-2-task-3-absence-redistribution-20270101-171520.md)
-  (SHA-256 `4b9c513607bc1e9ed491f31e0fd44e4ff0215559eb0463e3f184a11712707aba`,
+  (SHA-256 `084c61b9895ab4fd204328e548ee76bedb96fbda69be49b78bca270010a62162`,
   UTC creation `2027-01-01T17:15:20Z`).
 - **Evidence dir:** `implementation/prospective-2027/part-2-task-3-absence/`
   (the pre-existing `implementation/prospective-2027/part-2-task-3/` tree holds

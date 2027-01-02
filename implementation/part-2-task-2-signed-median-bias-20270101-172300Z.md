@@ -6,7 +6,7 @@
   candidate status changed. No arm is advanced or activated.
 - **Owner / task:** Task 2 agent (`ii2-bias`), shared task board `task-1`
   (claimed and completed with this report).
-- **Report date (UTC):** 2027-01-02T01:25:00Z (file timestamp label); content/evidence generated 2027-01-01T15:23Z–17:20Z UTC. **Baseline commit:** `c6a4104`
+- **Report date (UTC):** 2027-01-01T17:23:00Z (filename label `20270101-172300Z`; local 2027-01-02 01:25 HKT); content/evidence generated 2027-01-01T15:23Z–17:20Z UTC. **Baseline commit:** `c6a4104`
   (`c6a4104f6aae1accc4d4d7bdbb517d0a66dafe6f`); the working tree also carries
   unrelated concurrent Part I Fix 1/4/5 edits that this task did not touch.
 - **Predeclaration (written before opening `diagnostic_repeat`):**
@@ -273,10 +273,13 @@ fewer than 50 distinct outcomes or fewer than 4 ISO weeks are descriptive only
   manifest; none enters the retained slices, histories or any metric. No
   provisional outcome was used.
 - **Base artifact parity.** Exact `baseScores` = `fast_score_lines` parity on
-  all usable cases (max |diff| 0.0). Retained base draws below 0.5 minutes:
-  6,541 draws fit, 2,633 confirmation_late, 33 diagnostic_repeat; base draws
-  above 48 minutes: 26 / 17 / 0 draws (the `hmm_current` core is not clipped at
-  0.5; the adjustment transform would clip only adjusted draws).
+  all usable cases (max |diff| 0.0). Retained **usable-case** base draws below
+  0.5 minutes: 141 draws fit, 73 confirmation_late, 33 diagnostic_repeat; the
+  raw slice-wide counts 6,541 / 2,633 / 33 also include the 20×320 fit and
+  8×320 confirmation_late zero-minute placeholder rows for base-unavailable
+  cases (diagnostic_repeat has no unusable rows). Base draws above 48 minutes:
+  26 / 17 / 0 draws (the `hmm_current` core is not clipped at 0.5; the
+  adjustment transform would clip only adjusted draws).
 - **Jamal Murray (player ID `1627750`; name from
   `model/nba-player-names.json`).** 15 retained cases (9 fit, 3
   confirmation_late, 3 diagnostic_repeat). `prior` = origin-known career
@@ -423,6 +426,9 @@ model/.venv/bin/python implementation/prospective-2027/part-2-task-2-bias/run_di
 
 # fixture/manifest integrity (read-only)
 model/.venv/bin/python -m model.fixture_integrity verify
+
+# evidence byte hashes (paths are relative to the project root; run from root)
+sha256sum -c implementation/prospective-2027/part-2-task-2-bias/SHA256SUMS
 ```
 
 A second full `all` run produced byte-identical `probe.json`,

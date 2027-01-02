@@ -128,7 +128,10 @@ and report-timing audit; do not treat its `unverified` rows as zeros.
 - **Chronology (both tasks):**
   - `fit` slice: targets 2026-03-20..2026-03-29, 2,328 cases / 776 outcomes,
     2,308 usable base cases, ISO weeks 2026-W12..W13 — fit/development.
-  - `confirmation_late` slice: targets 2026-04-05..2026-04-15, 960 cases /
+  - `confirmation_late` slice: targets 2026-04-05..2026-04-12 in the retained
+    Task 4 cases (the Task 4 report/plan label "late" extends through
+    2026-04-15, but the retained `cases.jsonl` spans 04-05..04-12; the Task 2
+    report uses the actual max date), 960 cases /
     320 outcomes, 952 usable, weeks 2026-W14..W15 — intermediate
     validation/diagnostic.
   - `diagnostic_repeat` slice: targets 2026-12-16..2026-12-28, 960 cases /

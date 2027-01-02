@@ -61,7 +61,7 @@ core, labelled as such.
 | `.../part-2-task-2-bias/adjustment.json` | attempt-gate decision, passed/failed channels, evidence-insufficient finding | `d0b9b5fbd95250d5d9d775227d06d9d9ec94aa3eee7876fe5e7352e984d7a947` |
 | `.../part-2-task-2-bias/run.log` | stage stdout (5 lines) | in `hashes.json` |
 | `.../part-2-task-2-bias/handoff.md` | this note | in `hashes.json` |
-| `implementation/part-2-task-2-signed-median-bias-20270101-172300Z.md` | report | `5f878fe6bc3dadc534850cfac2902dc06131e5b72b4d1eae755e8c3d58e6fb60` |
+| `implementation/part-2-task-2-signed-median-bias-20270101-172300Z.md` | report (reviewer findings 1/3/5 applied: UTC date label, usable-case/placeholder base-draw counts, root-relative `sha256sum -c` command) | `1a54ffb2c82d1dc25aa202e4c02d069dfdb66bdca2f36def8773e498051769c1` |
 
 No changes to shared modules (`online_role_eval.py` etc.), root docs, the
 coordinator brief/manifest, `data/`, the prior `part-2-task-2/` directory or

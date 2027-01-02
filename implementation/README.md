@@ -168,7 +168,8 @@ the Task 5 E1 cohort for the timing audit. Every record is
 advanced**. No serving default, dashboard, protocol or main database changed.
 [Coordinator brief](prospective-2027/coordinator/part-2-tasks-2-3-brief.md) ·
 [Input manifest](prospective-2027/coordinator/part-2-tasks-2-3-input-manifest.json) ·
-[Merge report](merge-20270101-180500.md)
+[Merge report](merge-20270101-180500.md) ·
+[Independent review](prospective-2027/coordinator/review-ii-tasks-2-3-20270101-190917Z.md)
 
 | Task | Report | Adapter / tests | Fixture | Diagnostic evidence |
 | --- | --- | --- | --- | --- |
