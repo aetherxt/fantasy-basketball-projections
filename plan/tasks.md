@@ -2,10 +2,24 @@
 
 ## Start here
 
+**Keep this file open-work only.** In the same change that closes a task,
+write its outcome and evidence links in [completed work](next-model-improvements-legacy.md),
+remove its brief and completed status from this file, and update the dispatch
+order and merge instructions. If implementation is complete but a live check,
+data dependency or rerun remains, archive the implementation and leave a
+short, separate task for the outstanding check. Keep the original IDs of
+open tasks.
+
+Before dispatch, inventory and hash the required inputs on the machine that
+will run the work. Transfer the original gitignored artifacts for an exact
+rerun. Use the [rebuild guide](implementation-agent.md) for a new data
+vintage. Report code verification, historical diagnostics, genuine pre-tip
+evidence and release eligibility separately.
+
 | To reproduce | Read or run from the project root |
 | --- | --- |
 | See what the prospective-2027 batch delivered | [Merge report](../implementation/merge-20261231-043000.md) · [Completed work](next-model-improvements-legacy.md#prospective-2027-workload-study-and-challengers-parts-i-and-ii) · [Implementation index](../implementation/README.md#prospective-2027-workload-study-and-challengers) |
-| Collect the next H24 pair or regrade the first one | [Runbook: prospective H24 capture and grading](runbook.md#prospective-h24-capture-grading-and-first-pair-regrade) · [Frozen protocol](../implementation/prospective-2027/protocol/protocol.json) |
+| Regrade archived H24 evidence or prepare the next study | [Runbook: prospective H24 capture and grading](runbook.md#prospective-h24-capture-grading-and-first-pair-regrade) · [Frozen protocol](../implementation/prospective-2027/protocol/protocol.json) |
 | Find the pipeline and its inputs | [Directory map](directory.md#main-pipeline) · [Project plan](plan.md) |
 | Serve the local API or read a saved forecast | [Runbook](runbook.md#run) · [CLI and API usage](../usage.md) · [OpenAPI contract](../model/openapi.json) |
 | Trace refresh, prediction, or a historical read | [CLI and HTTP entry point](../model/__main__.py) · [Refresh and saved reads](../model/service.py) · [Origin-scoped evidence and replay](../model/replay_origin.py) · [Forecast model](../model/model.py) |
@@ -13,104 +27,169 @@
 | Review the model evaluation method | [Archived evaluation protocol](next-model-improvements-legacy.md#evaluation-protocol) · [Algorithm research](../research-notes/algorithm-research.md) · [Source and data methodology](../research-notes/data-acquisition.md) |
 | Trace why a contract or test exists | [Implementation records index](../implementation/README.md) · [Completed task index](next-model-improvements-legacy.md) |
 
+<a id="fix-1-enforce-the-live-publication-clock-and-freeze-boundary"></a>
+<a id="fix-4-verify-the-successor-h24-protocol-before-live-capture"></a>
+
+[Completed capture and protocol fixes](next-model-improvements-legacy.md#prospective-2027-audit-fixes-part-i5-fixes-1-4-and-5)
+
 <a id="open-items-and-continuation"></a>
-
-## Part I. Fixes
-
 <a id="p5-prospective-capture-and-grading-audit-fixes"></a>
 
-Use the first-pair evidence as a read-only control. The saved pair records actual issue at `2026-12-30T23:01:03Z` and publication one second later, after the freeze and inside the H24 window. Reproduce failures with existing synthetic helpers in private scratch. Preserve the frozen protocol, original forecasts and previous grades.
+<a id="part-i-remaining-verification-and-fixes"></a>
 
-**Completed in this cycle (2027-01-01/02 UTC).** Fixes 1, 2, 3, 4 and 5 are complete as code, tests, protocol/fixture artifacts and synthetic evidence; see [completed work](next-model-improvements-legacy.md#prospective-2027-audit-fixes-part-i5-fixes-1-4-and-5) and the [integration report](../implementation/merge-20270102-part1-fixes-1-4-5.md). The gitignored local data tree was then rebuilt from reachable public sources (Sleeper + basketball-data archive; NBA CDN/injury hosts return 403), and Fix 4's live steps were executed: a fresh origin-known snapshot, the first v2 live H24 capture (`H24@2027-01-01T22:00:00Z`, 45 cases/90 records), replay verification, the pending v2 grade, and the original-pair regrade under the archived v1 protocol from tracked evidence (27 verified played/21 missing, 27 release-eligible pairs, `pending_headline_minimum`). See the [live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md) and [implementation-agent notes](implementation-agent.md). Remaining pending/data-blocked: a release-eligible calibrated baseline (rebuilt DB lacks archived calibration artifacts; current baseline is uncalibrated fallback), future v2 outcomes after the archive advances, the missed uncaptured `18:00Z` slot (not label-derivable), the full Part II.6 rerun/re-pin (Task 2 predictions + Sleeper sources absent; rotation v2 was regenerated from the rebuilt DB and the two runnable II.6 scenarios were rechecked) and the real Task 2/Part II.1 reruns (predictions/prior pickle/run sources absent). The v1 first-pair records, archived v1 protocol, tracked pending grade evidence and archived comparison evidence were not modified.
+## Part I. Debugging
 
-### Fix 1. Enforce the live publication clock and freeze boundary
+### Fix 6. Enforce model artifact availability before the origin
 
-- **Owner and reproduction.** Own the capture clock and freeze checks in [pretip_capture.py](../model/pretip_capture.py:1045) and the corresponding capture tests. Point the default capture root at scratch and use a frozen fixture declaring `20:15Z`. With a `20:00Z` H24 origin and `--now 20:01Z`, the live command currently saves the records with `withinPublicationWindow=true`, despite the issue timestamp predating the freeze and the actual write happening later.
-- **Fix.** Use the actual wall clock for live publication, with a separate fixture-only clock path whose output is ineligible for release. Apply the live rules to new stores and alternate paths as well as the default path. Require a valid frozen protocol before issue and enforce the frozen H24 window and strict pre-tip cutoff. Retain the real commit time as distinct evidence. Account for a write crossing the window or tipoff so it cannot qualify based only on a pre-write timestamp. Treat an audited timing override as diagnostic. Pass the timing contract and tested boundary cases to Fix 2 and Fix 3.
-- **Acceptance.** Exercise a normal H24 commit, a forged clock, issue before or equal to freeze, a commit crossing the window or at tipoff, and an already-ineligible diagnostic capture. Verify a rejected live attempt leaves the prospective store unchanged. Verify replay keeps the original issue and commit evidence.
+The first v2 slot started at `22:00Z`, but its substitute prior was built at
+`22:20:47Z` after freeze, from archives assigned assumed historical
+availability in scratch. The same capture used an uncalibrated baseline.
+Keep those captures available for diagnostic grading.
 
-**Completed in this cycle:** Fix 1 live wall-clock/freeze enforcement; Fix 2 (consistent capture provenance for release eligibility); Fix 3 (recover metadata for the specific interrupted slot). See [Fix 1 report](../implementation/part-1-fix-1-live-publication-clock-20270101-161705Z.md), [timing contract](../implementation/prospective-2027/part-1-fix-1/timing-contract.md), [Fix 2-3 report](../implementation/part-1-fix-2-3-release-provenance-and-resume-recovery-20261231-180925.md) and [completed work](next-model-improvements-legacy.md#prospective-2027-audit-fixes-part-i5-fixes-1-4-and-5).
+- Bind the exact baseline calibration and candidate artifact hashes, their actual fit/creation times, training cutoffs, and source availability evidence into the next freeze. Use the verified original prior or a new fit with a new identity. Validate at preflight and grading. A nominal fit cutoff alone does not establish that a fit existed at the origin.
+- Reproduce the late-built substitute. Verify that a legitimate earlier artifact qualifies, while the substitute, a hash mismatch, a post-origin fit, unknown availability and an ineligible calibration fallback are denied release credit with specific reasons. Keep separate timing eligibility and model comparison eligibility. Freeze a new protocol and store before the next qualifying origin. [Rebuild guide and provenance](implementation-agent.md#4-regrade-and-restore-evaluation-artifacts)
 
-### Fix 4. Verify the successor H24 protocol before live capture
+### Fix 7. Verify earlier slots against their own publication prefix
 
-- Freeze a new protocol and store with a fresh origin-known snapshot. Declare the first eligible slot, record missed slots separately from capture-conditional coverage, and choose a fixed fit cutoff or an explicit rolling-fit rule. Enforce the declared rule and leakage checks in the grader. Refresh the dry-run pins and record baseline component fallbacks. Preflight the next eligible slot using the current schedule.
-- Regrade the original pair under its original protocol once verified finals exist. Keep the pending grade and original forecasts intact. [Frozen protocol](../implementation/prospective-2027/protocol/protocol.json) · [Runbook](runbook.md#prospective-h24-capture-grading-and-first-pair-regrade)
+After a later slot appends, `resume --check-only` currently returns
+`metadata_conflict` for an earlier valid slot. The earlier slot pins the
+store prefix at its publication. Validate against that prefix and its append
+evidence. Keep the current whole-store hash as a separate check. Verify two
+successive slots, the earlier slot after a healthy append, an actual prefix
+mismatch, and interrupted metadata recovery. A valid replay must preserve
+records, metadata and original issue/commit evidence.
+[Known resume behavior](db-consolidation.md#what-resume---check-only-does-and-does-not-check)
 
-**Completed in this cycle (data-free, then live):** the [report](../implementation/part-1-fix-4-successor-protocol-20270101-161958Z.md), [handoff](../implementation/prospective-2027/part-1-fix-4/handoff.md) and [runbook v2 commands](../implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md) record the frozen successor protocol v2 (`5fd85b11…`, `rulesSha256 e569279a…`, `frozenAtUtc 2027-01-01T16:19:58Z`, `firstEligibleSlotUtc 2027-01-01T18:00:00Z`, store `prospective-2027-h24-v2` at `data/eval/prospective-2027/capture-v2`), the byte-identical archived v1 protocol (`41e92e5d…`), the declared rolling fit-cutoff policy (`floorUtc 2026-12-09T12:00:00Z`; per-arm floors baseline `2026-12-15T00:00:00Z` / candidate `2026-12-09T12:00:00Z`), missed-slot accountancy separate from capture-conditional coverage, baseline component fallback accounting, recursive leakage hard gate, refreshed dry-run pins, deterministic successor fixture and 22 new tests. After rebuilding the local data from public sources, the live steps ran: preflight `ok=true` for `H24@2027-01-01T22:00:00Z` (game `0022600493`, 45 cases/90 rows), live capture published with real wall-clock issue/commit `2027-01-01T22:26:10Z` (`clockMode=live`, `qualifiesForRelease=true`, 44 baseline fallback + 1 abstain, 45 candidate issued), replay preserved original evidence, the v2 grade is `grade-e1c3ff80677e99e8` with 45 pending outcomes and `pending_no_verified_played_outcomes`; a second live slot `H24@2027-01-02T00:00:00Z` was then captured (85 cases/170 rows, issue/commit `2027-01-01T23:52:00Z`, `qualifiesForRelease=true`) and replay-verified, then two further windows `H24@2027-01-02T00:30:00Z` (48 cases/96 rows, issue/commit `2027-01-02T00:51:45Z`) and `H24@2027-01-02T01:00:00Z` (99 cases/198 rows, distinct issue `00:55:24Z`/commit `00:55:25Z`), all live-clock `qualifiesForRelease=true`, with cumulative four-slot grade `grade-ae2c936830217551` (277 pending outcomes); the original v1 pair regraded from tracked evidence under archived v1 protocol is `grade-7603562ab76bdf77` (27 verified played/21 missing, 27 release-eligible pairs, `pending_headline_minimum`). The live v2 baseline is **not release-eligible** because the rebuilt DB lacks archived calibration artifacts (baseline served its uncalibrated fallback); no release is claimed. [Frozen v2 protocol](../implementation/prospective-2027/protocol/protocol.json) · [Live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md) · [Live evidence](../implementation/prospective-2027/part-1-fix-4/live-20270101/) · [Implementation-agent notes](implementation-agent.md)
+### Fix 8. Make data-dependent checks portable
 
-### Fix 5. Correct diagnostic inputs before reusing them
+The rotation version-gate test fails on the original machine because it
+asserts two historical paths are absent. Verify the recorded historical
+blocker as run metadata. Use controlled temporary roots to test absent and
+present inputs, and independently verify restored artifacts when supplied.
+Report real-data skips with the exact input and reason. Run the relevant
+tests on a clean-data root and with the verified retained inputs.
+[Failing assertions](../tests/test_challenger_rotation.py:1931) · [Transfer and hash checks](implementation-agent.md#transfer-the-original-historical-dataset)
 
-- **Rotation OT counts.** The [rotation diagnostic](../implementation/prospective-2027/part-2-task-5/build_diagnostic.py:289) sums overtime across both teams. Use 50 total player-minutes per OT period, or infer periods from one complete team at 25 player-minutes per period. Verify zero, one, and two OT periods. Before reusing the rotation package, regenerate it under a new version, re-pin its fixture hashes, and recheck the dependent joint-weekly diagnostic.
-- **Zero-history prior.** Before fitting a new opening-role prior, correct the [pooled profile](../model/online_role_eval.py:561) path that adds the same prior contribution twice for empty histories. Verify the prior contributes its specified exposure once in the empty-history case and check parity for a populated history. Version affected artifacts and keep the archived comparison reproducible.
+### Verification 9. Grade outstanding captures and use restored evaluation inputs
 
-**Completed in this cycle (code/tests/fixtures; real-data reruns blocked):** the [rotation report](../implementation/part-1-fix-5-rotation-ot-20270101-162946.md) and [handoff](../implementation/prospective-2027/part-1-fix-5/rotation-handoff.md) record the DB-free `infer_ot_periods` helper (both-team 50-minute/period rule, one-complete-team 25-minute/period rule, explicit verified-period evidence, team-minutes fallback), verified 0/1/2 OT periods, 12 new tests (67 in `model.test_challenger_rotation`), a version-2 fixture/diagnostic identity with `--replace-fixture` guard, and a deterministic synthetic-DB rehearsal reproducing the fixed pipeline with drawn OT `{0,1,2}`. After the local data rebuild, the **real** v2 rotation package was regenerated from the rebuilt archive-derived DB (`--db data/player-projections.sqlite3 --replace-fixture`; 68.24 s; `--check` reproducible; active fixture `prospective-2027-rotation-fixture-2`, `manifest.json` `fb442881…`, `fixtureDataSha256` `0174711d…`, real-game OT draws `{0,1,2}`), the active fixture was replaced and the v1 fixture archived byte-identically under `part-1-fix-5/rotation-fixture-v1/` (`7373bc82…`), with tests updated and green (98 rotation/joint-weekly tests). A partial Part II.6 v2 recheck ran (`rotation_v2_recheck.py` → `rotation-v2-recheck/`): fixture-evaluation counts/arms unchanged; `ii5-feasible-real-games` reproduces 68 player-games/44 supported with all 5 arms changed slightly (weekly-high CRPS 3.104713→3.113891, meanBrier 0.084984→0.085152; matchup home-win Brier changes per arm). The full rerun/re-pin (scenario A `task2-real-team-weeks` + diagnostic summary) remains blocked on missing Task 2 `predictions-merged.npz` and Dec 29 Sleeper run sources; archived II.6 outputs stay valid only for the archived v1 fixture (see the [II.6 recheck note](../implementation/prospective-2027/part-2-task-6/rotation-ot-fix-recheck.md)); the original Dec 16-29 replay DB remains absent, so v2 used the rebuilt DB (provenance disclosed). The [zero-history prior report](../implementation/part-1-fix-5-prior-empty-history-20270101-151653.md) and [handoff](../implementation/prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md) record the 2x→1x correction, populated-history parity, `online-role-eval-2`/`v2_single_empty` default, the `v1_double_empty` legacy switch preserving archived reproducibility, regenerated synthetic prior fixtures, and the data-blocked real predictor/diagnostic reruns (not claimed).
+- Regrade the four archived v2 slots when verified finals become available. Use a separate label snapshot, preserve the pending grades and captures, and keep the results diagnostic under their original provenance. Report pending, missing, verified and excluded outcomes separately. Reconcile missed slots against origin-known schedule evidence rather than inferring coverage from captured rows. [Live-run evidence](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md)
+- The original machine has checksum-matched Dec. 29 replay data, the Task 2 prior and predictions, and retained refresh inputs. Verify the full required manifests on the execution machine, then run the outstanding Task 2/Part II.1 zero-history-prior impact comparisons and the full Part II.6 rotation v2 recheck. Reproduce the archived controls with their original versions, write new hashes and outputs for changed arms, and record exactly which real scenarios ran. If an input is unavailable on that machine, name it and complete independent checks. [Exact inputs and transfer steps](implementation-agent.md#transfer-the-original-historical-dataset) · [Rotation recheck](../implementation/prospective-2027/part-2-task-6/rotation-ot-fix-recheck.md)
+
+### Fix 10. Wire the fresh dispersion study through capture and grading
+
+The H24 producer currently builds only `released_baseline` and
+`recent_workload`, and the protocol builder supports v1 and v2. A new SQLite
+database cannot add a third model to that study. Add versioned arm selection
+for the released simulator, its pooled minutes-dispersion variant, and
+`recent_workload`. Validate the same IDs in preflight, universe row counts,
+append, resume and scorecard. Grade widened-vs-raw as the primary comparison,
+and report recent-workload as a reference on its matched subset. Verify the
+same cases, seeds and league weights and exact rescoring. Rehearse a
+three-arm two-slot capture with a missing arm and ensure the existing
+two-arm historical stores remain readable. Freeze this study only after
+Fix 6 passes. [Current capture arms](../model/pretip_serving.py:59) · [Protocol versions](../model/prospective_protocol.py:50)
+
+### Fix 11. Resolve dated data revisions before experimental replay
+
+**11a. Advanced cohort priors.** The advanced replay pools the latest
+feature rows filtered by observation date. A later correction to an older
+game can change the earlier prior. The fixture reproduction moved pooled
+assists per 36 from 3.6 to 4.2; resolving at the original cutoff held it
+steady. Fit or resolve priors using the declared fit cutoff and resolve
+inputs independently at each forecast origin. Inner validation folds need
+their own eligible priors. Include both prior and rolling sources in the
+consumed-evidence ledger. Check that late corrections and an explicitly
+post-origin fit cutoff cannot enter an earlier fit. In the same replay,
+resolve team and opponent from origin evidence; the current collector
+takes them from the target result row. Test a later roster correction and
+an unresolved team. Keep archive-based timing approximations diagnostic.
+[Prior fit](../model/advanced_validation.py:741) · [Target-row identity](../model/advanced_validation.py:510)
+
+**11b. Opportunity revisions.** The opportunity CLI resolves features at
+latest, then filters that list at each origin. With one feature active
+before the origin and a correction arriving after it, the correction makes
+the earlier list empty. The as-of resolver still returns the original
+rate. Resolve opportunity and appearance revisions at each origin before
+building rolling profiles and training samples. Reuse revision indexes to
+avoid repeated full scans. Test that the original rate survives at the early
+origin, the correction applies later, and an unknown availability time
+cannot count as verified evidence. Exercise the CLI on an isolated fixture.
+[Opportunity CLI](../model/opportunity_validation.py:571) · [As-of feature loader](../model/opportunities.py:470)
+
+
+### Merge instructions for debugging
+
+1. Dispatch Fixes 6–8 and 11a/11b independently on a common baseline. Assign Fix 10 alongside Fix 6 with a shared artifact/arm contract and a fixture clock. The coordinator reconciles the capture/grade modules and integrates 6 and 7 before 10. Verification 9 can check the retained inputs and regrade archived captures independently.
+2. Verify the integrated producer, resume and grader through real entry points on isolated two-arm and three-arm stores. Cover a healthy older slot, damaged prefix, interrupted recovery, missing arm and wrong or late artifact. For Fix 11, run a replay before and after a future revision arrives and compare earlier fits, draws and eligibility. Include a later roster revision and historic rows missing availability. Rerun targeted suites and saved forecast reads. Preserve frozen bytes.
+3. Archive the checked work and record remaining diagnostic or live evidence separately under the [workflow](workflow.md#editing-and-update-instructions).
 
 <a id="part-iii-forecast-calibration-and-role-modeling"></a>
 
-## Part II. Further modeling
+<a id="part-ii-further-modeling"></a>
 
-Run Task 1 first and prepare Task 4 in parallel. **Tasks 2 and 3 are complete as bounded retained-evidence diagnostics (2027-01-01 UTC)** and archived in [completed work](next-model-improvements-legacy.md#part-ii-follow-up-signed-median-bias-and-teammate-absence-redistribution); see the [merge report](../implementation/merge-20270101-180500.md). This checkout has no raw `data/` tree, so their evidence is limited to already-inspected retained slices; fresh-outcome confirmation for Tasks 1 and 4 and any future rerun of Tasks 2–3 remains open. Freeze all fits, feature availability rules, sample minima and decision criteria before grading fresh outcomes. Use the released path under the reference league scoring. Keep the original H24 study and forecasts intact. [Part II.4 evidence](../implementation/merge-20261231-043000.md#part-ii--bounded-retrospective-diagnostics-descriptive-only)
+## Part II. Modeling
 
-### 1. Confirm pooled minutes dispersion on fresh forecasts
+### Forecast calibration and closing
+
+Prepare Forecast Tasks 1 and 4 in parallel. Fresh capture for Task 1 depends on Debugging Fixes 6 and 10. Use the released path under the reference league scoring. Freeze fits, input availability rules, sample minima and gates before collecting fresh evaluation forecasts. [Earlier diagnostics](next-model-improvements-legacy.md#part-ii-follow-up-signed-median-bias-and-teammate-absence-redistribution)
+
+#### 1. Confirm pooled minutes dispersion on fresh forecasts
 
 **Owner and design.** Compare the released simulator, the same simulator with pooled minutes widening, and `recent_workload` as a reference. Start with Part II.4's pooled multiplier of about 1.55. Freeze the exact multiplier and any change to it using earlier data only. Scale minutes deviations around the original draw median. Keep the original center and per-minute production model fixed as far as exposure bounds permit. Regenerate coherent stat lines conditional on adjusted minutes and apply the same Sleeper scoring within each draw. Use verified lead time and compare the raw and widened arms on the same player-games and seeds. [Part II.4 report](../implementation/part-2-task-4-minutes-dispersion-20261230-210531.md)
 
 **Audit and decision.** Verify zero-dispersion behavior, exposure caps, regulation and OT bounds (including a baseline draw above 48 minutes), and exact rescoring. Report median drift, 50% and 80% coverage and width, lower and upper misses, minutes and FPTS CRPS, median MAE, and strict-threshold Brier scores. Predeclare the minimum coverage gain and tolerances for width and accuracy. Include a positive control that widens genuinely undercovered draws and a control where an already calibrated distribution should gain nothing. Use fresh, pre-tip evidence for a release recommendation.
 
-### 4. Isolate the value of closing-game tendencies
+#### 4. Isolate the value of closing-game tendencies
 
 **Owner and design.** Compare the released quarter and closing path with a closing-off ablation that keeps the ordinary quarter features, role weights, scoring and shared simulation inputs fixed. Use reconciled on-court windows to estimate player closing exposure and per-minute opportunities. Separate shot volume from conversion. Any probability of a close finish must come from pre-tip inputs. Use the realized score margin only for grading or a separately labelled diagnostic. Compare all eligible cases and the matched subset with enough verified closing history. Include Murray as a traceable example alongside other players.
 
+**Replay handoff.** Reuse [role_validation.py](../model/role_validation.py:477)
+in an explicitly named incremental comparison. Its legacy `currentModel`
+turns both role and closing off. The released-vs-closing-off comparison
+uses `fastRoleAndClosing` versus `fastRole`, or an equivalent pair produced
+through the serving adapter. Verify parity with a saved release forecast for
+the same frozen inputs where available. The old closing gate can recommend
+promotion from one pair, so use the new predeclared distinct-game and
+week minima and paired uncertainty. Verify insufficient samples cannot
+produce a release recommendation.
+
 **Audit and decision.** Check close and lopsided games, overtime, mismatched substitutions or quarter totals, sparse history, and no closing evidence. Ensure the closing-off comparison uses the same eligible donors and records any unavoidable changes to exposure. Grade fourth-quarter minutes and volume to explain any effect, then judge the change on full-game FPTS CRPS, MAE, coverage, and strict-threshold Brier. Keep dashboard projections at full-game granularity. [Current closing path](../model/model.py:1328)
 
-## Part III. Additional NBA player data experiments
+<a id="part-iii-additional-nba-player-data-experiments"></a>
+
+### Additional NBA player data experiments
 
 Test five NBA data groups as independent additions to the current forecast. Start with lineup exposure and rotation, then add tracking groups as source coverage permits. A read-only inventory found **zero** rows in both `player_advanced_features` and `opportunity_features`. The closing archive has **1,712 reconciled games and 8 rejected games**. Audit when those inputs were available for each forecast before relying on them in a replay. Begin with local archives and the existing Python extractors. Use a bounded sample of dated public NBA and play-by-play sources when local coverage is missing. [Source inventory and methodology](../research-notes/data-acquisition.md) · [Advanced feature extractor](../model/advanced_stats.py)
 
-**Shared comparison.** Before grading, freeze the cohort, feature definitions, chronological fit cutoffs, scoring, sample minima and gates. For every feature group, compare the released model with the same model plus that group on the same player-games, using paired draws where supported. Test effects on the Monte Carlo path and the role scenario separately when a feature applies to both. Retain a local-data fallback. Count usable inputs and fallback reasons on the full eligible population, then report paired results on the supported subset. Grade stat- and minutes-level error, FPTS CRPS and median MAE, 50% and 80% interval coverage and width, and strict-threshold Brier. Use provider, unit, game/player identity and availability timestamp in the compact feature records. Distinguish recorded zero, missing and rejected source data. An inspected historical window supports diagnostics. A genuine fresh forecast comparison follows the Part I capture checks.
+**Shared comparison.** Before grading, freeze the cohort, feature definitions, chronological fit cutoffs, scoring, sample minima and gates. For every feature group, compare the released model with the same model plus that group on the same player-games, using paired draws where supported. Test effects on the Monte Carlo path and the role scenario separately when a feature applies to both. Retain a local-data fallback. Count usable inputs and fallback reasons on the full eligible population, then report paired results on the supported subset. Grade stat- and minutes-level error, FPTS CRPS and median MAE, 50% and 80% interval coverage and width, and strict-threshold Brier. Use provider, unit, game/player identity and availability timestamp in the compact feature records. Distinguish recorded zero, missing and rejected source data. An inspected historical window supports diagnostics. Inventory and fixture work can proceed alongside debugging. Before generating advanced or opportunity scorecards with the existing replay paths, complete Debugging Fix 11. Genuine fresh forecasts follow the capture checks.
 
-### 1. Lineup stints and on-court possessions
+#### 1. Lineup stints and on-court possessions
 
 - Derive five-player lineups, stint durations, offensive and defensive on-court possessions, and teammate overlap from reconciled rotations and play-by-play. Reuse the possession denominator contract. Record possession definition and overtime separately. Verify five players per team per valid interval, player exposure against the official box, team-minute totals and possession boundaries. Reject or flag games with ambiguous substitutions.
-- Compare minutes-based rates with possession-based exposure first. Then test a separate lineup-conditioned arm using historical teammate overlap, shots and assists with partial pooling. At a forecast origin, use available lineup and confirmed absence evidence with a pooled fallback. The actual target lineup can appear in an oracle diagnostic only. Hand off exposure and lineup fixtures to Tasks 2–5 and the Part II teammate-absence comparison.
+- Compare minutes-based rates with possession-based exposure first. Then test a separate lineup-conditioned arm using historical teammate overlap, shots and assists with partial pooling. At a forecast origin, use available lineup and confirmed absence evidence with a pooled fallback. The actual target lineup can appear in an oracle diagnostic only. Hand off exposure and lineup fixtures to Tasks 2–5 and retain the documented artifact for a future teammate-absence comparison.
 
-### 2. Touches, possession time, drives, and shot volume
+#### 2. Touches, possession time, drives, and shot volume
 
 - Verify source-native touches, possession time in seconds, drives, and attempts by 2PT, 3PT and FT. Compare the existing box-score opportunity rates with rates augmented by those recent usage signals. Test touches, seconds and drives as separate groups first. Use reconciled shot attempts alone as a separately named box/play-by-play arm where tracking is missing.
 - Use an earlier-only fit to estimate whether those signals predict sustained workload changes. Grade next-game shot volume and FPTS plus the episode grader's false alerts and delays. Include hot shooting at unchanged volume, increased volume at unchanged conversion, and a legitimate recorded zero.
 
-### 3. Potential assists and rebound chances
+#### 3. Potential assists and rebound chances
 
 - Use genuine provider opportunity counts as denominators. Fit opportunity volume separately from conversion, and preserve the league's separate offensive and defensive rebound scoring. Fit side-specific chances only when the provider reports them. When only total rebound chances exist, use the documented shared-denominator contract and check that observed or simulated side totals respect available chances.
 - Compare per-minute or per-possession box counts against direct potential-assist and rebound-chance arms, one stat family at a time. If tracking is sparse, test on-court missed-shot or possession proxies as separately named arms. Credited assists on made shots alone cannot identify potential assists. Test zero opportunities, a missing denominator, and a real counted conversion. Verify full-line rescoring. [Opportunity denominator contract](../model/opportunity_denominator.py)
 
-### 4. Shot location and contest context
+#### 4. Shot location and contest context
 
 - Test shot zones from reconciled event locations first. If verified tracking is available, add contest distance and catch-and-shoot versus pull-up classification in separate ablations. Use earlier shots to estimate pooled conversion by shot type and shot mix. Feed forecast attempts and makes into the same box-score scorer so that missed attempts and made threes carry the correct league weights.
 - Check coordinate orientation, units, made and missed shot coverage, including shots with unknown location or tracking. Compare volume and conversion calibration separately, then FPTS and upper-tail accuracy. Keep the features derived from actual target-game defenders or shot mix confined to grading or an explicitly labelled oracle.
 
-### 5. Rotation by score margin and foul count
+#### 5. Rotation by score margin and foul count
 
-- Extend the Part II closing ablation with reconciled substitution and personal-foul timing. Derive first substitution, fourth-quarter re-entry, minutes by score-margin state, and minutes after a player enters foul trouble. Keep separate regulation and OT exposure. Estimate the frequency and impact of those states from earlier games. Simulate possible states from pre-tip evidence. Reserve realized margin and fouls for grading or oracle comparisons.
+- Extend Forecast Task 4’s closing ablation with reconciled substitution and personal-foul timing. Derive first substitution, fourth-quarter re-entry, minutes by score-margin state, and minutes after a player enters foul trouble. Keep separate regulation and OT exposure. Estimate the frequency and impact of those states from earlier games. Simulate possible states from pre-tip evidence. Reserve realized margin and fouls for grading or oracle comparisons.
 - Compare the existing closing model, score-margin rotations, foul-sensitive rotations, and their combination only if the standalone arms are supported. Verify an early foul-related exit, normal fourth-quarter return, blowout rest, an ambiguous substitution, and overtime. Grade minutes downside and FPTS tail calibration alongside paired overall accuracy.
 
-## Merge instructions for Part I
+### Merge instructions for modeling
 
-1. Fixes 1, 2, 3 and 5 are complete; Fix 4's protocol/grader/fixture deliverables are complete and the successor protocol v2 is frozen. The coordinator integrated the Fix 1 clock contract first and reran the Fix 3 resume-recovery and Fix 2 grader-validation checks. See the [integration log](../implementation/prospective-2027/coordinator/merge-log.md) and the Fix 1, 4 and 5 reports.
-2. The two-slot interruption/recovery flow was exercised through the capture helpers and grader on temporary roots (`test_recovered_and_unrecoverable_slots_flow_through_grader`, `test_interruption_before_publication_resume_and_replay`, `LivePublicationClockTests`): bad timing, forged/fixture clocks, audited overrides and mismatched provenance produce zero release-eligible pairs; replay preserves forecast record bytes and the original issue/commit evidence. A live-store run of the normal CLI commands remains pending restored data.
-3. `model.test_pretip_capture` (25 tests, 1 data-dependent skip), `model.test_pretip_grade` (33), `model.test_prospective_protocol_successor` (22), `model.test_prospective_contract` (18), `model.test_prospective_eval` (18, 2 skips) and `model.test_prospective_capture` (22) pass with the pinned interpreter; the broader Part I/II integration run passed 418 tests (5 data-dependent skips). `model.fixture_integrity verify` is ok with 0 problems. After the data rebuild, the tracked first-pair evidence was regraded from a reconstructed scratch store with the rebuilt DB and archived v1 protocol (see the [live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md) and [implementation-agent notes](implementation-agent.md)); `model.test_model_readiness` passes (30 tests, 2 skips). The original live first-pair store directory and saved API reads are still absent from this checkout, and the rebuilt DB's baseline calibration provenance is uncalibrated fallback, so a release-eligible v2 baseline and fresh-outcome validation remain open.
-4. Fix 4 was completed after the capture and grading checks passed: the frozen v2 protocol/manifest, dry-run pins, synthetic successor fixture, test results, changed-file hashes and the live run are recorded in the [Fix 4 handoff](../implementation/prospective-2027/part-1-fix-4/handoff.md), [live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md) and [integration log](../implementation/prospective-2027/coordinator/merge-log.md). The rebuilt data lives under this checkout's gitignored `data/` tree (DB, `data/archive/`, `data/sleeper/`, `data/schedule.json`, snapshots and capture/grading stores; moved into the workspace on 2027-01-02); durable evidence copies and rebuild instructions are in `implementation/prospective-2027/part-1-fix-4/live-20270101/`, [implementation-agent notes](implementation-agent.md) and the Fix 4 runbook. Remaining blocked: release-eligible calibrated baseline, future v2 outcomes, real rotation v2 regeneration + II.6, and Task 2/Part II.1 reruns.
-
-## Merge instructions for Part II
-
-**Status (2027-01-01 UTC).** Tasks 2 and 3 are complete as bounded retrospective diagnostics on the retained Part II.4 `hmm_current`/`released_simulator_core` draws, the Task 2 manifest/outcomes/episodes, the retained frozen `recent_workload` stores and the Task 5 E1 cohort; raw `data/` was absent, so no fresh-outcome or full serving-path claim is possible. Both are integrated on top of Part I commit `43219ed` (local commit recorded in the [merge report](../implementation/merge-20270101-180500.md)); all results are `retrospective_diagnostic`, `activationAllowed=false`, and **no arm advanced**. Task 2 found FPTS underprojection in the retained core but the predeclared recurrence gate failed (confirmation-week sign flip and sub-threshold opportunity-rate magnitude), so no center adjustment was fitted or evaluated. Task 3 found that the minutes adjustment overcorrects and that the attempts-only signal passes five of six gates but fails the primary ISO-week uncertainty gate; the feasible-rotation ablation remains deferred. Tasks 1 and 4 remain open.
-
-1. The coordinator owns the exported case identity, draw format, scoring revision, origin rules and holdout manifest. Dispatch Task 1 and Task 4 as independent first-wave briefs; Tasks 2 and 3 are already integrated as retained-evidence diagnostics and should be rerun only against fresh data under a new predeclaration. Use separate experimental adapters and targeted tests. The coordinator reconciles shared simulator and scorecard changes.
-2. Integrate the raw and recent-workload controls first. Verify fixed-seed parity and a same-case scorecard. Merge Task 1 independently so width changes have a standalone comparison; Task 2's center-adjustment transform remains test-covered code, not an evaluated arm. Grade any width+center combination as a separate predeclared arm only if both stand-alone tests merit it. Integrate Task 4 independently with controls for sparse or missing source evidence. Keep already inspected samples diagnostic.
-3. Start fresh capture only after the Part I checks pass and the applicable protocol is frozen. Each handoff includes exact commands, data vintages and fit cutoffs, manifests, fallback counts, matched scores, and an explicit blocked reason for unsupported sources. Verify coherent rescoring, no post-origin inputs, and normal serving reads from the integrated copy. Reviewer approval and sufficient fresh evidence are required before promoting any arm. Use the [workflow](workflow.md#editing-and-update-instructions) for documentation, cleanup and milestone commits.
-
-## Merge instructions for Part III
-
-1. The coordinator publishes the feature record, exposure definition, shared case manifest and scoring contract. Dispatch all five source inventories and fixture builds in parallel. Task 1 owns the exposure export. Tasks 2–5 build against versioned fixtures until reconciled real exports are ready. Coordinate shared extractor edits through the integration owner.
-2. Integrate the Task 1 provider first. Wire Task 5's rotation adapter into the existing Part II closing ablation. Integrate Tasks 2–4 independently with source-native and proxy inputs kept distinct. Assert that missing tracking triggers the declared fallback and that late additions cannot backfill an earlier forecast. Verify releases from the same frozen comparator and record results and usable counts per feature group.
-3. Run existing advanced, opportunity, closing and period regressions plus an end-to-end replay through the normal experimental runner. Validate score and minute alignment, exact rescoring and full-cohort coverage from integrated artifacts. Record source gaps with verified counts and continue other tracks. Keep raw archive pulls temporary and retain only compact features, fit manifests and enough forecast evidence to reproduce scores. Use the [project workflow](workflow.md#editing-and-update-instructions) for verification, cleanup and milestone commits.
+1. The coordinator owns shared case and draw formats, feature timing, scoring and the holdout manifest. Integrate matched controls first. Keep lineup exposure and tracking providers independent until their fixtures agree. Wire the score-margin/foul track to the verified closing comparison.
+2. Test every feature group and its fallback separately on the same frozen cohorts. Freeze fresh capture only after the relevant debugging checks pass. Run the advanced, opportunity, closing and period regressions plus end-to-end replays. Verify full-cohort denominators, paired uncertainty, exposure bounds, exact rescoring and ordinary saved reads.
+3. Record source gaps and their impact on matched samples. Retain compact feature, fit and score evidence with reproducible commands. Archive completed diagnostics and keep the outstanding fresh comparisons active. A release recommendation requires independent review.

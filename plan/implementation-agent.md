@@ -66,153 +66,186 @@ Consequences:
   DB snapshot for a later regrade needs the archive to have advanced (rerun
   the fetch + refresh then).
 
-## 3. Rebuilding the local data from scratch
+## 3. Rebuild the working database on a clean checkout
 
-Run from the project root with the pinned interpreter:
+This procedure builds current NBA history and a working Sleeper forecast.
+To reproduce an older evaluation, [transfer its original artifacts](#4-regrade-and-restore-evaluation-artifacts).
+
+Run from anywhere inside the project checkout. For exact archival reproduction,
+use the source machine's Python and package versions.
 
 ```sh
-cd /home/aether/Documents/fantasy-basketball-projections
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+test -f implementation/scripts/fetch_local_data.py
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+if [ ! -x model/.venv/bin/python ]; then
+  python3 -m venv model/.venv
+  model/.venv/bin/python -m pip install -r requirements.txt
+fi
 PY=model/.venv/bin/python
+LEAGUE=1411448359499075584
+USERNAME=aetherxt
+STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+DB="data/player-projections-rebuild-${STAMP}.sqlite3"
+FETCH_REPORT="data/fetch-report-${STAMP}.json"
+mkdir -p data
+test ! -e "$DB"
+git rev-parse HEAD
+"$PY" -c 'import sys, numpy, pyarrow; print(sys.version, numpy.__version__, pyarrow.__version__)'
+df -h data
+free -h
 
-# 1. Fetch Sleeper saved inputs, archive Parquet partitions and synthesize the
-#    NBA schedule payload; everything is written under this project's
-#    gitignored data/ tree.
-$PY implementation/scripts/fetch_local_data.py \
-  --json-out data/fetch-report.json
-
-# 2. Build a fresh database through the normal offline refresh path.
-$PY -m model --db data/player-projections.sqlite3 refresh \
-  --league 1411448359499075584 --username aetherxt \
-  --offline --archive-dir data/archive
+"$PY" implementation/scripts/fetch_local_data.py \
+  --league "$LEAGUE" --username "$USERNAME" --force --json-out "$FETCH_REPORT"
+"$PY" -m model --db "$DB" refresh \
+  --league "$LEAGUE" --username "$USERNAME" --offline --archive-dir data/archive
 ```
 
-Nothing is written to `data`; all data folders live in
-`<project>/data/`.
+- The fetch writes inside this checkout's gitignored `data/` tree. It saves
+  league settings and a roster snapshot under `data/sleeper/<league>/`, six
+  input tables and raw schedule data per season under `data/archive/`, and a
+  synthesized NBA schedule at `data/schedule.json`. Keep the fetch report with
+  the downloaded files for that run.
+- The fetch defaults to the current and previous NBA seasons. Sleeper labels
+  2026–27 as `2026`; the archive uses the end year `2027`. The synthesized
+  schedule has Monday-based NBA weeks. Treat Sleeper matchup boundaries as
+  provisional until independently verified.
+- `--force` replaces the raw inputs. On a machine that already has data,
+  preserve any unique input vintage before the fetch. Finish the whole fetch
+  before starting refresh. The reference two-season refresh took about 32
+  minutes. Budget disk for the downloads, DB and WAL.
+- Offline refresh uses archived injury/status records. Missing coverage
+  stays missing. A verified final can still lack labels for some members of
+  an earlier forecast universe.
+- Keep the timestamped DB separate until verified. On an empty target, place
+  a consistent copy at `data/player-projections.sqlite3` after refresh exits.
+  On an existing target, take a consistent SQLite backup and follow the
+  [consolidation plan](db-consolidation.md) before changing the serving path.
+  Use the explicit `--db "$DB"` path for isolated testing.
 
-`fetch_local_data.py` writes:
+### Verify the inputs and database
 
-- `data/sleeper/1411448359499075584/league-2026.json`
-  and `rosters.json` (the `saved_inputs` shape: `{"rosters":[{roster_id,
-  owner_id, username, players:[{player_id,name,nba_team,roster_slot}]}]}`;
-  Sleeper user IDs map to `display_name` such as `aetherxt`).
-- `data/archive/fantasy-{table}-{season}.parquet` for
-  `player_game_logs`, `player_game_status`, `game_rotations`, `game_events`,
-  `injury_report`, `team_game_logs` (the `--archive-dir` contract), plus
-  `raw-schedule-{season}.parquet`.
-- `data/schedule.json` in the
-  `leagueSchedule.{seasonYear,weeks,gameDates[].games[]}` shape expected by
-  `model.schedule.parse_nba_schedule`: regular-season `002...` games, UTC
-  tipoff, ET game date, status (`final`=3, `scheduled`=1), Monday-anchored
-  `weekNumber`/`weeks` (week 1 = Monday of the first regular-season week;
-  verified against `model/fixtures/task5/nba_schedule_raw.json`: week 8 starts
-  2026-12-07 and week 11 covers 2026-12-28..2027-01-04 for 2026-27), and team
-  blocks built from `model.advanced_stats.TEAM_ABBR_TO_ID` plus the static
-  team-name table in the script.
-- `data/fetch-report.json`: paths (project-relative), byte counts,
-  SHA-256 digests and counts for every fetched/built input.
-
-Notes and caveats:
-
-- `fetch_local_data.py` skips existing archive files unless `--force` is
-  passed. For a **data update**, re-run with `--force` (or delete the target
-  `fantasy-*.parquet` / `raw-schedule-*.parquet` files) and re-run refresh.
-- Season labels: archive `season=2027` is the NBA 2026-27 season (started
-  2026-10-20, ends 2027-04-11); Sleeper league `season` is the start year
-  `"2026"`, so `seasonEndYear = int(season) + 1 = 2027`. A new season needs
-  `--seasons <end-1> <end>` and a fresh lease on the league/username inputs.
-- The offline refresh imports archive seasons `(2027-1, 2027)` = 2026 and 2027
-  by default (`_import_archive`), plus all regular-season games from
-  `schedule.json`; it skips NBA CDN and injury-PDF fetches and skips live
-  Sleeper injury snapshots. Injury replay therefore comes from the archive
-  `injury_report` table plus durable replay rows. Official zeros may be sparse
-  if archived reports do not link to games; do not fabricate them.
-- Refresh is heavy (archive import for two seasons: ~13k+30k player rows,
-  ~16 MB events, closing/period reconciliation) and took several minutes;
-  watch `data/player-projections.sqlite3-wal` growth rather than assuming a
-  hang. The refresh lock file is `data/player-projections.refresh.lock`.
-- Do not reuse the v1 private snapshot hash (`a5ec3230…`) or the first-pair
-  store pin for v2 capture: a rebuilt DB has a new SHA-256. `capture` checks
-  the store's pinned DB snapshot (`_check_db_pinned`), so v2 capture must use
-  the new `capture-v2/` store (or a new protocol/store version); never mix
-  snapshots into the old store.
-
-### Verifying the rebuilt database
+Keep the output with the code revision and fetch report. Run this from the
+same shell as the rebuild so the variables point to the new files.
 
 ```sh
-$PY - <<'EOF'
-import sqlite3
-con = sqlite3.connect("data/player-projections.sqlite3")
-for table in ("appearances", "team_games", "final_game_coverage",
-              "schedule_revisions", "snapshots", "people"):
-    try:
-        n = con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-    except sqlite3.Error as error:
-        n = f"missing: {error}"
-    print(f"{table}: {n}")
-print("verified finals sample:",
-      con.execute("SELECT game, date, verified_final, box_complete, "
-                  "player_coverage_complete FROM final_game_coverage "
-                  "WHERE game='0022600482'").fetchall())
-print("max appearance date:",
-      con.execute("SELECT MAX(date) FROM appearances").fetchone())
+"$PY" - "$FETCH_REPORT" "$DB" "$LEAGUE" <<'PY'
+import hashlib
+import json
+import sys
+from contextlib import closing
+from pathlib import Path
+
+from model import service
+
+report_path, database, league = sys.argv[1:]
+report = json.loads(Path(report_path).read_text())
+assert report["readyForOfflineRefresh"], "fetch did not complete"
+sleeper = report["sleeper"]
+artifacts = [(row["path"], row["sha256"]) for row in report["archive"]["files"].values()]
+artifacts += [
+    (report["schedule"]["path"], report["schedule"]["sha256"]),
+    (sleeper["settingsPath"], sleeper["settingsSha256"]),
+    (sleeper["rostersPath"], sleeper["rostersSha256"]),
+]
+for path, expected in artifacts:
+    with Path(path).open("rb") as handle:
+        assert hashlib.file_digest(handle, "sha256").hexdigest() == expected, path
+print(f"Verified {len(artifacts)} source hashes")
+
+with closing(service.connect_readonly(database)) as db:
+    assert [row[0] for row in db.execute("PRAGMA integrity_check")] == ["ok"]
+    assert db.execute("PRAGMA foreign_key_check").fetchone() is None
+    for table in ("appearances", "team_games", "final_game_coverage",
+                  "schedule_revisions", "snapshots", "injury_report_editions"):
+        print(table, db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+    assert db.execute("SELECT COUNT(*) FROM appearances").fetchone()[0] > 0
+    print("latest appearance", db.execute("SELECT MAX(date) FROM appearances").fetchone()[0])
+    print("verified finals", tuple(db.execute(
+        "SELECT COUNT(*), MAX(date) FROM final_game_coverage WHERE verified_final=1"
+    ).fetchone()))
+    snapshot = service.snapshot(db, league)
+    view = service.roster_view(snapshot, db=db)
+    assert view["players"], "saved forecast has no roster players"
+    print("saved forecast", snapshot["issuedAt"], snapshot["modelVersion"],
+          snapshot["scoringVersion"], "roster players", len(view["players"]))
+with Path(database).open("rb") as handle:
+    print("database file SHA-256", hashlib.file_digest(handle, "sha256").hexdigest())
+PY
+```
+
+Check that the latest verified final and appearance dates agree with the
+fetched archive. The Jan. 1/2 reference rebuild reached **2026-12-31** with
+**45,687 appearances**, **3,470 team-game rows**, **one saved snapshot**, and
+**1,283 injury-report editions**. Counts will change as the archive advances.
+
+## 4. Regrade and restore evaluation artifacts
+
+### Regrade the original v1 capture
+
+This rebuilds a copy of the tracked v1 store and writes the new label package
+and grade under a dedicated output root. It reads the rebuilt DB read-only.
+
+```sh
+PAIR=implementation/prospective-2027/part-1-task-3/first-pair
+V1=implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json
+REPLAY="data/eval/prospective-2027/regrade-v1-${STAMP}"
+(cd "$PAIR" && sha256sum -c SHA256SUMS.txt)
+mkdir -p "$REPLAY/store"
+cp "$PAIR/store-manifest.json" "$REPLAY/store/manifest.json"
+cp "$PAIR/forecast-records.jsonl" "$PAIR/append-log.jsonl" "$REPLAY/store/"
+"$PY" -m model.pretip_grade grade \
+  --store "$REPLAY/store" --universe "$PAIR/universe.jsonl" \
+  --capture-manifest "$PAIR/capture-manifest.json" \
+  --protocol "$V1" --db "$DB" --out-root "$REPLAY/grading"
+```
+
+The reference regrade and the independent rerun both yielded **27 matched
+and release-eligible pairs** from 48 forecast cases. The reference grade had
+**21 missing labels**. Game `0022600482` had a verified final. Game-level
+completion does not establish an individual DNP for an absent player row.
+A newer label vintage can change counts and grade keys.
+
+### Transfer the original historical dataset
+
+The original machine still has the historical files listed below. Copy the
+full `data/eval/20261229/dec16-29/` and
+`data/eval/20261230/online-role-updates/` directories for an exact rerun,
+including the saved refresh inputs, case manifests, career-start bios, fit
+artifacts and predictions. Verify these known hashes from the project root:
+
+```sh
+sha256sum -c <<'EOF'
+af3dfb9077372fdd2f6a40fff18cbf3cdc76a9b9d8d346f741a1f0af7b35493d  data/eval/20261229/dec16-29/working/coverage.sqlite3
+2392b9ed164294d5ba61290f48a5c64b764828e41eed18b4d574697f1b8087c9  data/eval/20261230/online-role-updates/priors/diagnostic.pkl
+1ae132e0d7d08e96faae08830fb00e8255c73acffaea856c2789700749d395f0  data/eval/20261230/online-role-updates/predictions/predictions-merged.npz
 EOF
 ```
 
-Expected after the 2027-01-02 rebuild: appearances cover through 2026-12-31;
-game `0022600482` (target 2026-12-31, the v1 first-pair game) is
-`verified_final=1` with complete box/player coverage; `schedule.json` carries
-the 2027-01-01/02 games so the next H24 slot can be preflighted.
+An exact historical rerun uses the archived source revision, inputs and
+`v1_double_empty` rule. A new run with the corrected prior needs separately
+versioned fit and prediction outputs. Preserve timestamps and checksums
+when moving the files. The rotation gate test written on the clean
+checkout asserts that the original directories are absent. If it fails on
+that assertion after transfer, report the test portability bug and retain
+the verified data. [Transfer workflow](db-consolidation.md)
 
-## 4. Using the rebuilt data for the blocked Part I steps
+### Live capture and calibration
 
-Once `data/player-projections.sqlite3` exists, the Fix 4 commands in
-[prospective-2027/part-1-fix-4/runbook-v2-commands.md](../implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md)
-apply, with two practical notes:
+A working DB can still lack release-eligible baseline calibration. Before
+using a rebuilt database for a new live comparison, verify calibration and
+candidate fit provenance. Use the original verified prior or a newly fitted
+prior with documented input availability and actual fit creation time. Freeze
+those artifacts and the successor protocol before the first eligible origin.
+Use an actual wall-clock H24 preflight and publication window.
 
-1. **Original-pair v1 regrade (no live v1 store needed).** The v1 first-pair
-   records/universe/manifests are tracked under
-   `implementation/prospective-2027/part-1-task-3/first-pair/`. Reconstruct a
-   scratch v1 store by copying `store-manifest.json` →
-   `store/manifest.json`, `forecast-records.jsonl` and `append-log.jsonl` into
-   a `store/` directory, then run `pretip_grade ingest-labels` and `grade`
-   with `--store <scratch>/store --universe <tracked universe.jsonl>
-   --capture-manifest <tracked capture-manifest.json> --db
-   data/player-projections.sqlite3 --protocol
-   implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json`.
-   Do **not** overwrite the tracked capture copies; if the tracked
-   capture-manifest's `storeDir` points at the absent live path, grading uses
-   the explicit `--store`/`--universe`/`--capture-manifest` arguments and
-   `load_capture_inputs` hashes the supplied bytes. Expect 48 played outcomes
-   for the 48 cases, 47 matched/release pairs (baseline has one abstained
-   debut), and `pending_headline_minimum`; the original pending grade evidence
-   is preserved in `implementation/prospective-2027/part-1-task-4/first-pair/`.
-2. **v2 live capture.** Use a **fresh copy** of the rebuilt DB as the
-   consistent snapshot (store pins its SHA); do not write to the DB used for
-   capture. The frozen v2 protocol declares `firstEligibleSlotUtc =
-   2027-01-01T18:00:00Z`; capture must use the actual wall clock within
-   ±30 min of the chosen slot origin and strictly before tipoff, with no
-   `--now`, `--fixture-clock` or `--allow-outside-window`. Check the next H24
-   origins from `data/schedule.json` or the archive schedule table
-   (`origin = tipoff - 24h`); if the nominal first slot has passed, any later
-   H24 origin ≥ `firstEligibleSlotUtc` is eligible without re-freezing, and
-   uncaptured earlier slots are reported as missed in
-   `scorecard.coverage.accountancy` (never backfilled).
-3. **Rotation v2 regeneration + II.6.** Needs the replay coverage DB at
-   `data/eval/20261229/dec16-29/working/coverage.sqlite3` (a historical
-   snapshot built from the Dec 16-29 evaluation; not the fresh DB). That
-   snapshot is not reconstructible from the current archive because it
-   reflects the Dec 29 refresh vintage; if it is unavailable, keep the
-   archived v1 rotation package untouched (`reuseAllowed=false`) and record
-   the blocker. The builder accepts `--db`, `--out`, `--fixture-root` and
-   `--replace-fixture`; see
-   `implementation/prospective-2027/part-1-fix-5/rotation-version-gate.json`.
-4. **Task 2 / Part II.1 reruns.** Need `data/eval/20261230/online-role-updates/`
-   (`priors/diagnostic.pkl`, `predictions/predictions-merged.npz`,
-   `cases/*.jsonl.gz`) and the `data/eval/20261229/dec16-29/refresh-runs/...`
-   sources; those are historical run artifacts, not rebuilt by the fresh
-   archive. The legacy/archived reproduction path is pinned with
-   `--prior-update-rule v1_double_empty` (default in the archived scripts).
+The existing v2 store pins the agent machine's specific database snapshot
+and substitute prior. Transfer those exact artifacts to reproduce that store.
+Use a separate, newer DB to grade its already issued forecasts when verified
+finals arrive. The first v2 capture used a substitute assembled after its
+scheduled origin, and the baseline used an uncalibrated fallback. Treat the
+earlier v2 run as diagnostic. [Capture and grading commands](../implementation/prospective-2027/part-1-fix-4/runbook-v2-commands.md)
 
 ## 5. Workflow-adjacent notes for future sessions
 
@@ -353,12 +386,12 @@ and Task 2 prior-pool pickle are absent. What was done instead:
    --prior-pool-meta data/eval/prospective-2027/working/priors-local/prior-pools-local.json`
    to `preflight`/`capture`/`resume`.
 
-**Treat this as a locally reconstructed Task 2 prior pool, not the archived
-one.** The store manifest records the new hash; the v2 protocol's candidate
-fit-cutoff floor (`2026-12-09T12:00Z`) is satisfied and no post-cutoff data
-enters the fit, but a release claim should disclose the substitution and the
-missing rookie pool. If the original pickle or Task 2 artifacts are restored,
-use them instead and re-pin accordingly.
+**Historical diagnostic only.** The substitute was built at
+`2027-01-01T22:20:47Z`, after the protocol freeze and the first scheduled
+origin at `22:00Z`. The nominal Dec. 9 fit cutoff and scratch backdating do
+not establish that the inputs or fitted artifact were available at that
+origin. Preserve the earlier evidence and hashes. Use the transfer and
+fresh-fit rules in Section 4 for new work.
 
 ### 6.3 Live v2 capture, replay and grade
 

@@ -401,44 +401,30 @@ Moving or reconciling the local `data/` tree between machines (export,
 verification, pointer rebasing and rollback) is covered by the
 [DB and data consolidation plan](db-consolidation.md).
 
-Run all commands from the project root:
+### Verify archived protocols and stores
+
+Use v1 and v2 to verify and grade their existing captures. A new
+release-eligible capture requires the artifact, timing and provenance checks
+in [Debugging](tasks.md#part-i-debugging) and a successor freeze with the
+actual upcoming schedule and intended arm set. The v2 timing verdict
+`qualifiesForRelease=true` only describes the capture clock. Its rebuilt
+baseline was uncalibrated and the substitute prior for the first slot was
+built after its scheduled origin. Keep these captures diagnostic.
+
+Run from the project root:
 
 ```sh
 export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1
 PY=model/.venv/bin/python
-DB=data/eval/prospective-2027/working/pretip-v2-<UTC>.sqlite3   # fresh origin-known snapshot for v2
-CAPTURE_V2=data/eval/prospective-2027/capture-v2
-
-# Protocol identity and validation (frozen; do not edit after first publication)
-$PY -m model.prospective_protocol show
 $PY -m model.prospective_protocol validate --protocol implementation/prospective-2027/protocol/protocol.json
 $PY -m model.prospective_protocol validate \
   --protocol implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json
-
-# Read-only live preflight for the next eligible H24 slot (no writes)
-$PY -m model.pretip_capture preflight --origin 2027-01-01T18:00:00Z --slot H24 \
-  --db "$DB" --capture-root "$CAPTURE_V2" \
-  --protocol-file implementation/prospective-2027/protocol/protocol.json --require-frozen
-
-# Capture one H24 slot at its scheduled origin (enumerate origin-known universe,
-# forecast both arms from the same origin-known inputs, append immutable records).
-# Run within +/-30 min of the slot and strictly before tipoff on the real wall
-# clock; --now/--fixture-clock are for temporary fixtures only (diagnostic and
-# never release-eligible) and are refused on live roots.
-$PY -m model.pretip_capture capture --origin 2027-01-01T18:00:00Z --slot H24 \
-  --db "$DB" --capture-root "$CAPTURE_V2" \
-  --protocol-file implementation/prospective-2027/protocol/protocol.json \
-  --json-out "$CAPTURE_V2/last-capture.json"
-
-# Safe retry/resume after an interruption or duplicate delivery (idempotent replay;
-# conflicting duplicates are rejected and leave the store unchanged)
-$PY -m model.pretip_capture resume --origin 2027-01-01T18:00:00Z --slot H24 \
-  --capture-root "$CAPTURE_V2" \
-  --protocol-file implementation/prospective-2027/protocol/protocol.json
-
-# Regenerate the synthetic contract fixture consumed by the grader tests
-$PY -m model.pretip_capture fixture --output model/fixtures/prospective-2027/capture --overwrite
 ```
+
+Check the restored store against its own pinned inputs. Newer finals belong
+in a distinct grading snapshot. See the [rebuild guide](implementation-agent.md#4-regrade-and-restore-evaluation-artifacts)
+for exact v1 regrade and transfer commands. The linked Fix 4 command set
+records the earlier run and its slots.
 
 ### Grade and regrade
 
@@ -550,20 +536,13 @@ Dec 29 Sleeper run sources.
 Once a DB snapshot with verified finals exists (for example a refreshed
 snapshot or later main DB), rerun `ingest-labels` and `grade` with `--db`
 pointing at that snapshot; optionally pin `--as-of` for reproducibility.
-Do not edit label packages or grades by hand. The 48 target games are
-expected to become final after `2026-12-31T23:00:00Z`; the same two commands
+Do not edit label packages or grades by hand. The 48 forecast cases share the game that tipped at `2026-12-31T23:00:00Z`; the same two commands
 produce the first matched scorecard and gate table.
 
-**Next slots.** The 01:00Z (games 483/484) and 02:00Z (485) H24 windows on
-2026-12-31 were not captured by this batch. The next eligible H24 windows are
-`2026-12-31T22:00:00Z` (game 486, tipoff 2027-01-01T22:00Z) and
-`2027-01-01T00:30:00Z` (487/488), `01:00:00Z` (489), `01:30:00Z` (490) and
-`2027-01-02T02:30:00Z` (491), then `2027-01-01T18:00:00Z` and later for the
-2027-01-02 games; use `preflight` to confirm the eligible universe before
-capture. Target dates after 2026-12-31, or a fresher origin snapshot, need a
-new protocol/store version and manifest before publication; previously issued
-forecasts remain immutable. Collection continues until the frozen protocol's
-500-outcome / 8-ISO-week minimum and stop date are met.
+**Future slots.** Derive H24 slots from the current verified schedule
+after the successor study has been frozen. Record elapsed uncaptured slots
+as missed using origin-known schedule evidence. Apply the sample minimum and
+stop date declared by that study.
 
 [Frozen protocol](../implementation/prospective-2027/protocol/protocol.json) · [I.3 runbook addendum](../implementation/prospective-2027/part-1-task-3/runbook-addendum.md) · [I.4 runbook addendum](../implementation/prospective-2027/part-1-task-4/runbook-addendum.md) · [Open continuation items](tasks.md#open-items-and-continuation)
 
