@@ -397,6 +397,10 @@ so rerun that rebuild before using the live commands below; the diagnostic
 prior pool used in the live run is a locally reconstructed, re-pinned pool
 (archived Task 2 pickle absent).
 
+Moving or reconciling the local `data/` tree between machines (export,
+verification, pointer rebasing and rollback) is covered by the
+[DB and data consolidation plan](db-consolidation.md).
+
 Run all commands from the project root:
 
 ```sh

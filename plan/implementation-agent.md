@@ -4,13 +4,15 @@ Audience: the implementing agent working in this checkout (and any future agent
 asked to refresh or rebuild the project's local data). Keep this file next to
 [workflow.md](workflow.md) and [runbook.md](runbook.md); it records the
 data-acquisition path that actually works from this environment plus
-workflow-adjacent notes worth carrying between sessions.
+workflow-adjacent notes worth carrying between sessions. For moving or
+reconciling the local tree between machines, use the [DB and data
+consolidation plan](db-consolidation.md).
 
 ## 1. What is local-only (gitignored) and why the checkout starts empty
 
-The project's runtime data lives under the gitignored `data/` tree and the
-sibling workspace; a fresh checkout therefore has **no** database, capture
-store, replay database or Task 2 artifacts.
+The project's runtime data lives under the gitignored `data/` tree inside this
+checkout; a fresh checkout therefore has **no** database, capture store,
+replay database or Task 2 artifacts.
 
 - `.gitignore` ignores `/data/` and `*.sqlite3` (plus `*.sqlite3-wal`,
   `*.sqlite3-shm`). `git check-ignore` confirms every live path under
