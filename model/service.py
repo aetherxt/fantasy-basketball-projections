@@ -4224,7 +4224,8 @@ def _refresh_build(db, league, username, *, offline, archive_dir, pdf, roster, n
             observedAt=schedule_observed_text)
     except (OSError, KeyError, ValueError) as error:
         cached_schedule = _get(db, "schedule")
-        schedule, time = cached_schedule or [sources.read_json(sources.WORKSPACE_ROOT / "data" / "schedule.json"), None]
+        schedule, time = cached_schedule or [
+            sources.read_json(sources.DATA_ROOT / "schedule.json"), None]
         parsed_schedule = schedule_model.parse_nba_schedule(schedule)
         schedule_known = time or issued
         source_status["schedule"] = _source("saved" if offline else "stale", fetchedAt=time, error=str(error))

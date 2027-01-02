@@ -376,12 +376,21 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
   `finalize_artifacts.py --check` 43/43 ok; both evidence `SHA256SUMS`
   verified; Task 2/3 input hashes match manifest; reproducibility checks
   recorded. Independent review `ii23-review` in
-  `coordinator/review-ii-tasks-2-3-<UTC>.md` (see final docs commit).
+  `coordinator/review-ii-tasks-2-3-20270101-190917Z.md` (Task 2 PASS, Task 3
+  PASS WITH MINOR FINDINGS; no gate-changing issues).
 - **Agent timeout note:** both modeling teammates delivered modules, fixtures,
   tests, diagnostics, reports and handoffs before session timeout; the lead
   renamed the Task 2 report to its correct UTC timestamp, generated Task 2
   `hashes.json`/`SHA256SUMS`, ran verification, wrote root docs and the merge
-  report, and committed/pushed.
+  report, and integrated the batch.
+- **Integration commit:** `9f0d5a9` (first integration commit, made by the
+  coordinating session after this Part II session timed out; includes all
+  Task 2/3 code, tests, fixtures, evidence, reports, brief, independent review
+  and root docs). A follow-up docs/evidence commit applies the reviewer
+  findings 1/3/5/6/7 (UTC date label, usable-case base-draw counts,
+  root-relative `sha256sum -c`, Task 3 conversion-rounding caveat,
+  confirmation-late target end 2026-04-12), refreshes Task 2/3
+  report/handoff/hash/SHA bytes and records final verification.
 
 ## Part I.5 post-integration data rebuild and live run (2027-01-01/02 UTC)
 
@@ -396,7 +405,7 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
   `basketball-data.billmill.org` archive (200; season 2027 through
   2026-12-31); NBA CDN and injury-report PDF hosts return 403. The script
   wrote saved Sleeper inputs, 14 archive partitions and a synthesized
-  `schedule.json` under `/home/aether/Documents/data/`; `model refresh
+  `schedule.json` under `data/` (initially fetched to the parent Documents folder, then moved into the workspace `data/` tree on 2027-01-02); `model refresh
   --offline --archive-dir ...` built `data/player-projections.sqlite3`
   (~32 min, 233,627,648 bytes; appearances 45,687; team-games 3,470;
   final-coverage 2,460; game `0022600482` verified final/complete). Snapshot
@@ -407,7 +416,7 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
   `2026-12-09T12:00:00Z` (`known_from` backdated for pre-origin rows; bios
   absent → `rookiePoolStatus=fallback_league_pool`), SHA-256 `312705d8…`
   (archived `2392b9ed…`), re-pinned in a local
-  `/home/aether/Documents/data/priors-local/prior-pools-local.json`; this
+  `data/eval/prospective-2027/working/priors-local/prior-pools-local.json` (initially under the parent Documents folder, moved into the workspace); this
   substitution is disclosed in the live evidence and must not be presented as
   the archived Task 2 artifact.
 - **Live v2 capture:** `H24@2027-01-01T22:00:00Z` (game `0022600493`),
@@ -530,3 +539,42 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
 - Docs updated: tasks, legacy completed work, implementation README, runbook,
   plan, directory, implementation-agent, live-run report, merge report, gate,
   rotation handoff/recheck note, rotation changed-files manifest.
+
+
+## Workspace data-location cleanup (2027-01-02 UTC)
+
+- Per operator instruction, **all local data folders now live inside the
+  session workspace under this checkout's gitignored `data/` tree**, not in
+  `/home/aether/Documents/data`:
+  - `data/archive/` (14 Parquet partitions), `data/sleeper/1411448359499075584/`
+    (`league-2026.json`, `rosters.json`), `data/schedule.json`,
+    `data/fetch-report.json` (paths rewritten project-relative; hashes/bytes
+    unchanged; `relocatedFrom`/`relocatedAtUtc` recorded).
+  - `data/eval/prospective-2027/` snapshots/capture-v2 store/grading plus
+    `data/eval/prospective-2027/working/priors-local/` (local prior pool and
+    meta); the old external `priors-local` duplicate and the parent
+    `/home/aether/Documents/data` directory were removed.
+- Code now resolves project data directly: `model.sources.DATA_ROOT =
+  PROJECT_ROOT / "data"` (used by `saved_inputs`), `model.service` schedule
+  fallback reads `data/schedule.json`, `fetch_local_data.py` defaults its
+  workspace root to this checkout, and `model/subagent_work/data` was
+  repointed from the old external path to `../../data` (resolves to
+  `data/`). `tests/test_schedule_import.py` reads `sources.DATA_ROOT`.
+  `plan/implementation-agent.md`, `plan/runbook.md`, `plan/directory.md`,
+  `plan/tasks.md`, legacy completed-work notes, live-run/merge reports and the
+  II.6 recheck script/notes were updated accordingly.
+- Verification (2027-01-02T04:50Z): `sources.saved_inputs` loads 8 rosters /
+  133 roster players from `data/sleeper/1411448359499075584/`; `data/schedule.json`
+  loads via `sources.DATA_ROOT` (1,230 regular-season games, seasonYear
+  `2026-27`); all 18 `fetch-report.json` paths exist and archive/sleeper
+  SHA-256s match the recorded digests; `model/subagent_work/data` resolves to
+  `/home/aether/Documents/fantasy-basketball-projections/data`;
+  `model.test_schedule_import` 25 OK; `model.test_pretip_capture
+  model.test_pretip_grade model.test_model_readiness model.test_prospective_capture
+  model.test_challenger_rotation model.test_challenger_joint_weekly` 208 OK
+  (1 skip); `rotation_v2_recheck.py` reran in 14.2 s with the same comparison
+  (fixture counts/arms equal; real-games arms changed slightly);
+  `model.fixture_integrity verify` ok; no `data/` content is tracked (still
+  gitignored) and `/home/aether/Documents/data` is gone.
+- Commit: docs/code/evidence relocation in the follow-up commit recorded in
+  `git log` (on top of `ff68e52`).

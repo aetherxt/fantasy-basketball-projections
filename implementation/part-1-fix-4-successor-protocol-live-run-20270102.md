@@ -17,11 +17,16 @@ live steps were executed:
 1. **Data fetch and offline refresh** via
    [fetch_local_data.py](scripts/fetch_local_data.py) (Sleeper saved inputs +
    archive Parquet + synthesized `schedule.json`) and
-   `python -m model refresh --offline --archive-dir /home/aether/Documents/data/archive`.
-   Result: `data/player-projections.sqlite3` (233,627,648 bytes; 45,687
-   appearances, 3,470 team-games, 2,460 final-coverage rows, archive through
-   2026-12-31; game `0022600482` verified final and complete). The consistent
-   capture snapshot is
+   `python -m model refresh --offline --archive-dir data/archive`.
+   All local data now lives inside this checkout's gitignored `data/` tree
+   (`data/archive/`, `data/sleeper/`, `data/schedule.json`,
+   `data/fetch-report.json`, `data/player-projections.sqlite3`, snapshots and
+   stores); the inputs were initially fetched to the parent Documents folder
+   and moved into `data/` on 2027-01-02. Result:
+   `data/player-projections.sqlite3` (233,627,648 bytes; 45,687 appearances,
+   3,470 team-games, 2,460 final-coverage rows, archive through 2026-12-31;
+   game `0022600482` verified final and complete). The consistent capture
+   snapshot is
    `data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3`
    (SHA-256 `dfc8c5be…`).
 2. **Locally reconstructed diagnostic prior pool.** The archived Task 2 prior
@@ -156,11 +161,12 @@ snapshot/store/prior pool:
 
 Live data stays under the gitignored `data/` tree
 (`capture-v2/`, `grading/`, `working/`, `reconstructed-v1/`,
-`data/eval/prospective-2027/working/priors-local/diagnostic-local.pkl`, with its `prior-pools-local.json`); the tracked
+`data/eval/prospective-2027/working/priors-local/diagnostic-local.pkl`, with
+its `prior-pools-local.json`); the tracked
 first-pair evidence under `implementation/prospective-2027/part-1-task-3/first-pair/`
 and `part-1-task-4/first-pair/` is byte-unchanged.
 
-## Remaining data-blocked items
+## Remaining open items (external artifacts / future events)
 
 - A **release-eligible v2 baseline** needs the archived calibration
   artifacts/pooled maps (or the original DB history that produced them); the

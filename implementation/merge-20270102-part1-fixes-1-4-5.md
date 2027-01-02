@@ -156,7 +156,7 @@ Run from the project root with the pinned interpreter
   (`synthetic-coverage.sqlite3` 1.16 MB, archive 2.01 MB), clearly labelled
   synthetic and not real replay data.
 
-## Remaining work (data-blocked; see task list)
+## Remaining work (external-artifact/future blockers; see task list)
 
 **Update after the 2027-01-01/02 live run:** items 1–2 below were executed
 from the rebuilt data (v2 live capture/replay/pending grade and the v1
@@ -188,13 +188,17 @@ the executed results.
 **Data rebuild.** `implementation/scripts/fetch_local_data.py` fetched live
 Sleeper saved inputs, the `basketball-data.billmill.org` Parquet archive
 (through 2026-12-31; NBA CDN/injury-report hosts return 403) and synthesized
-`/home/aether/Documents/data/schedule.json`; `model refresh --offline
---archive-dir /home/aether/Documents/data/archive` built
+`data/schedule.json`; `model refresh --offline
+--archive-dir data/archive` built
 `data/player-projections.sqlite3` (~32 min, 233,627,648 bytes; 45,687
 appearances; game `0022600482` verified final/complete) and a consistent
 snapshot `data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3`
 (`dfc8c5be…`). The complete recipe, timings, digests and gotchas are in
-[plan/implementation-agent.md](../plan/implementation-agent.md).
+[plan/implementation-agent.md](../plan/implementation-agent.md). **All local
+data now lives inside this checkout's gitignored `data/` tree** (DB, archive,
+saved Sleeper inputs, schedule, fetch report, snapshots and stores); the
+inputs were initially fetched to the parent Documents folder and relocated
+into `data/` on 2027-01-02, with the old external folder removed.
 
 **Live v2 capture.** `H24@2027-01-01T22:00:00Z` (game `0022600493`):
 preflight `ok=true` (45 eligible cases/90 rows, 23.3 min inside window);

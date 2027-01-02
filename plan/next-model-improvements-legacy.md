@@ -133,11 +133,13 @@ unrecoverable packages were exercised through the grader. [Report](../implementa
 Completed 2027-01-01/02 UTC from baseline commit `c6a4104` as the final Part I
 audit-fix batch (Fix 1 live publication clock and freeze boundary, Fix 4
 successor H24 protocol v2, Fix 5 rotation OT counts and zero-history prior).
-All code, tests, protocol/fixture artifacts and synthetic evidence are
-complete; every live-data step is blocked by the absent `data/` tree in this
-checkout (no main DB, private snapshot, v1 capture store or grade, verified
-finals, replay coverage DB, Task 2 artifacts or v2 store), so no live artifact
-or new predictive metric is claimed. The serving model remains
+All code, tests, protocol/fixture artifacts and synthetic evidence were
+completed first; the gitignored local data was then rebuilt from reachable
+public sources inside this checkout's `data/` tree, and the live Fix 4 run,
+v1 regrade and rotation v2 regeneration were executed (details below). The
+original replay coverage DB, Task 2 predictions/prior pickle and archived
+calibration history remain absent, so no release-eligible baseline or full
+Task 2 rerun is claimed. The serving model remains
 `quarter-role-closing-6`; `activationAllowed=false`; no candidate advances.
 [Integration log](../implementation/prospective-2027/coordinator/merge-log.md) · [Active tasks](tasks.md#p5-prospective-capture-and-grading-audit-fixes)
 
@@ -163,8 +165,9 @@ v1 `41e92e5d…`/`11f4fd7f…`); the tracked first-pair evidence and the archive
 rotation fixture/evidence, prior artifacts and Task 2 frozen evidence are
 byte-unchanged. The two-slot interruption/recovery and grader flow, bad
 timing and mismatched provenance denials, and replay byte/evidence
-preservation were exercised on temporary roots; live-DB reruns remain
-data-blocked as stated above.
+preservation were exercised on temporary roots; the live run and v1 regrade
+were subsequently executed from the rebuilt workspace `data/` tree as
+described below.
 
 **Post-integration data rebuild and live run (2027-01-01/02 UTC).** The
 gitignored local data was rebuilt from reachable public sources (Sleeper saved
@@ -210,11 +213,14 @@ and `implementation/prospective-2027/part-1-fix-4/live-20270101/`.
 ## Part II follow-up: signed median bias and teammate-absence redistribution
 
 Completed 2027-01-01 UTC on baseline `c6a4104` (integrated on top of Part I
-commit `43219ed`) as bounded **retained-evidence** diagnostics. The local
-raw-data workspace is absent in this checkout
-(`model/subagent_work/data -> /home/aether/Documents/fantasy/data` is a broken
-symlink; there is no `data/player-projections.sqlite3`, replay DB, prior-pool
-pickle or Task 2 `predictions-merged.npz`), so no fresh prospective outcomes or
+commit `43219ed`) as bounded **retained-evidence** diagnostics. At the time
+of that run the local raw-data workspace was absent in this checkout
+(`model/subagent_work/data` was a broken symlink; there was no
+`data/player-projections.sqlite3`, replay DB, prior-pool pickle or Task 2
+`predictions-merged.npz`); the Part I data rebuild later placed a rebuilt
+main DB under this checkout's `data/` tree and repointed
+`model/subagent_work/data -> ../../data`, but the retained-evidence Task 2
+artifacts used here remain absent, so no fresh prospective outcomes or
 full `quarter-role-closing-6` serving-path replay could be generated. Both
 tasks used the retained Part II.4 `hmm_current` (`released_simulator_core`)
 base draws, the Task 2 manifest/outcomes/episodes, the retained frozen
@@ -224,6 +230,7 @@ default, dashboard, protocol or main database changed; **no arm advanced**.
 [Coordinator brief](../implementation/prospective-2027/coordinator/part-2-tasks-2-3-brief.md) ·
 [Input manifest](../implementation/prospective-2027/coordinator/part-2-tasks-2-3-input-manifest.json) ·
 [Merge report](../implementation/merge-20270101-180500.md) ·
+[Independent review](../implementation/prospective-2027/coordinator/review-ii-tasks-2-3-20270101-190917Z.md) ·
 [Active tasks](tasks.md#open-items-and-continuation)
 
 | Work | Outcome and retained evidence |
@@ -256,7 +263,7 @@ These are the gates for the earlier main-model challenger comparison. Freeze the
 | A–C corrective merges | Fixed point-in-time evidence selection, source authority, grading, candidate artifact provenance and portable fixtures. Reports in Git include `merge-20261222-210553.md`, `merge-20261223-101609.md`, and `merge-20261224-192318.md`. |
 | D promotion and debugging | Promoted the integrated correction batch to main, repaired remaining fixture and code failures, and optimized repeat snapshot reads in D51. Reports in Git include `merge-20261226-163115.md`, `merge-20261227-051122.md`, and `merge-20261227-083143.md`. |
 | Prospective-2027 batch | Published the producer/consumer contract and envelope, reconciled Task 2 reporting and elapsed timing, added the role-episode grader and H24 pre-tip producer/grader, froze the H24 protocol, captured and graded the first prospective pair, and ran bounded retrospective diagnostics for eight challengers (no arm advanced). [Merge report](../implementation/merge-20261231-043000.md) · [Outcomes](#prospective-2027-workload-study-and-challengers-parts-i-and-ii) |
-| Part I.5 audit fixes (Fixes 1–5) | Enforced the live publication clock/freeze boundary and commit evidence (Fix 1), added release provenance and interrupted-slot recovery (Fixes 2–3), froze successor H24 protocol v2 with missed-slot accountancy, rolling fit policy, fallback accounting and leakage gate (Fix 4), and corrected rotation OT counts plus the zero-history prior with versioned compatibility (Fix 5). All data-free deliverables, tests and synthetic evidence are complete; live-data regeneration/preflight/regrade steps are data-blocked in this checkout (no `data/` tree). [Completed work](#prospective-2027-audit-fixes-part-i5-fixes-1-4-and-5) · [Integration log](../implementation/prospective-2027/coordinator/merge-log.md) |
+| Part I.5 audit fixes (Fixes 1–5) | Enforced the live publication clock/freeze boundary and commit evidence (Fix 1), added release provenance and interrupted-slot recovery (Fixes 2–3), froze successor H24 protocol v2 with missed-slot accountancy, rolling fit policy, fallback accounting and leakage gate (Fix 4), and corrected rotation OT counts plus the zero-history prior with versioned compatibility (Fix 5). Deliverables, tests and synthetic evidence are complete; after the local `data/` tree was rebuilt inside the workspace from public sources, the live Fix 4 run, v1 regrade and rotation v2 regeneration executed; original replay DB/Task 2 artifacts/calibration history remain absent. [Completed work](#prospective-2027-audit-fixes-part-i5-fixes-1-4-and-5) · [Integration log](../implementation/prospective-2027/coordinator/merge-log.md) |
 | Part II follow-up Tasks 2 and 3 | Completed a signed median bias scorecard with a conditional center adjustment (not justified: recurrence gate failed) and a confirmed-teammate-absence opportunity-redistribution evaluation (attempts-only passed five of six gates but failed the primary ISO-week uncertainty gate; no arm advanced). Both are bounded retained-evidence diagnostics because the raw `data/` tree is absent; 44 + 50 tests and synthetic fixtures are delivered. [Completed work](#part-ii-follow-up-signed-median-bias-and-teammate-absence-redistribution) · [Merge report](../implementation/merge-20270101-180500.md) |
 
 ## Recover older reports

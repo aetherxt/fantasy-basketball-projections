@@ -25,6 +25,10 @@ from .model import COUNTS, PERIOD_COUNTS
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WORKSPACE_ROOT = PROJECT_ROOT.parent
+# All local runtime data (database, archive, saved Sleeper inputs, synthesized
+# schedule) lives inside the session workspace under <project>/data; the
+# gitignored `data/` tree never sits in the parent Documents folder.
+DATA_ROOT = PROJECT_ROOT / "data"
 SLEEPER = "https://api.sleeper.app/v1"
 NBA = "https://cdn.nba.com/static/json"
 ARCHIVE = "https://basketball-data.billmill.org/nba/stats"
@@ -889,7 +893,7 @@ def discover(username, season=None):
 
 
 def saved_inputs(league, username):
-    directory = WORKSPACE_ROOT / "data" / "sleeper" / league
+    directory = DATA_ROOT / "sleeper" / league
     files = sorted(directory.glob("league-*.json"))
     if not files:
         raise ValueError("No saved settings for this Sleeper league")

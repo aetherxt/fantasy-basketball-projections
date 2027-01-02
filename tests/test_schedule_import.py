@@ -647,7 +647,7 @@ class RecurringNBAScheduleContentTest(unittest.TestCase):
         username = "aetherxt"
         game_id = "0022601229"
         raw_a = sources.read_json(
-            sources.WORKSPACE_ROOT / "data" / "schedule.json")
+            sources.DATA_ROOT / "schedule.json")
         raw_b = copy.deepcopy(raw_a)
         changed = False
         for group in raw_b["leagueSchedule"]["gameDates"]:

@@ -21,7 +21,7 @@ Inputs used (all local/tracked except the live Sleeper player directory):
 - tracked Task 2 outcomes:
   ``implementation/evaluation-run-20261230/online-role-updates/case-manifest/outcomes.jsonl.gz``
 - league/roster settings: saved Sleeper inputs under
-  ``/home/aether/Documents/data/sleeper/1411448359499075584/`` or live Sleeper
+  ``<project>/data/sleeper/1411448359499075584/`` or live Sleeper
 - players: live ``/v1/players/nba`` (or ``--players`` JSON file)
 - NBA name mapping: ``model/nba-player-names.json``
 
@@ -60,7 +60,7 @@ TASK2_OUTCOMES = (
     / "implementation/evaluation-run-20261230/online-role-updates/case-manifest/outcomes.jsonl.gz"
 )
 LEAGUE = "1411448359499075584"
-SLEEPER_SAVED = Path("/home/aether/Documents/data/sleeper") / LEAGUE
+SLEEPER_SAVED = ROOT / "data" / "sleeper" / LEAGUE
 PLAYER_NAMES = ROOT / "model" / "nba-player-names.json"
 
 

@@ -391,10 +391,11 @@ using [fetch_local_data.py](../implementation/scripts/fetch_local_data.py) and
 pending v2 grade plus the v1 original-pair regrade are recorded in the
 [live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md);
 the exact rebuild/update recipe, digests, timings and limitations are in
-[implementation-agent notes](implementation-agent.md). A fresh checkout still
-has no `data/` tree, so rerun that rebuild before using the live commands
-below; the diagnostic prior pool used in the live run is a locally
-reconstructed, re-pinned pool (archived Task 2 pickle absent).
+[implementation-agent notes](implementation-agent.md). All local data now lives under this checkout's gitignored `data/` tree
+(relocated there on 2027-01-02); a fresh checkout still has no `data/` tree,
+so rerun that rebuild before using the live commands below; the diagnostic
+prior pool used in the live run is a locally reconstructed, re-pinned pool
+(archived Task 2 pickle absent).
 
 Run all commands from the project root:
 
@@ -564,8 +565,10 @@ forecasts remain immutable. Collection continues until the frozen protocol's
 
 ## Part II follow-up retained-evidence diagnostics (Tasks 2 and 3)
 
-The local raw-data workspace is absent in this checkout (no `data/` tree or
-main/replay database), so follow-up Tasks 2 and 3 run only on retained tracked
+The local raw-data workspace was absent when follow-up Tasks 2 and 3 ran
+(no `data/` tree or main/replay database; a main DB and archive-derived data
+were rebuilt later for Part I Fix 4, but the Task 2 replay/prediction
+artifacts used here remain absent), so they run only on retained tracked
 artifacts: Part II.4 `hmm_current` base draws for `fit`,
 `confirmation_late` and `diagnostic_repeat`; the Task 2 manifest, outcomes and
 episodes; the retained frozen `recent_workload` stores; and the Task 5 E1

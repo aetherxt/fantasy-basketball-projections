@@ -2,26 +2,25 @@
 """Fetch the local raw inputs used to rebuild the project database.
 
 The project's live database and normal refresh inputs are gitignored local
-state (`/data/`, `*.sqlite3`), and the historical sibling workspace
-(`/home/aether/Documents/fantasy`) is not part of the checkout.  This script
-rebuilds what the ``--offline`` refresh path needs from reachable public
-sources:
+state (`/data/`, `*.sqlite3`).  All fetched data is stored inside the session
+workspace under ``<project>/data/`` (``model.sources.DATA_ROOT``); nothing is
+written to the parent Documents directory.  This script rebuilds what the
+``--offline`` refresh path needs from reachable public sources:
 
 * **Sleeper** (`https://api.sleeper.app/v1`): league settings, rosters, users,
   user identity and the NBA player directory.  Written in the shape expected
   by ``model.sources.saved_inputs`` under
-  ``<workspace>/data/sleeper/<league>/`` (`league-<season>.json`,
-  `rosters.json`).
+  ``data/sleeper/<league>/`` (`league-<season>.json`, `rosters.json`).
 * **basketball-data.billmill.org** (`ARCHIVE` in ``model.sources``): the
   public NBA Parquet archive.  Season partitions are written as
-  ``<workspace>/data/archive/fantasy-{table}-{season}.parquet`` (the
+  ``data/archive/fantasy-{table}-{season}.parquet`` (the
   ``--archive-dir`` contract of ``model refresh``).  The archive updates
   daily and currently carries finals through the previous ET day.
 * **NBA official schedule** (``cdn.nba.com``): returns HTTP 403 from this
   environment.  The script therefore synthesizes the
   ``scheduleLeagueV2_1.json`` payload shape expected by
   ``model.schedule.parse_nba_schedule`` from the archive ``schedule`` table
-  and writes it to ``<workspace>/data/schedule.json``, which the refresh
+  and writes it to ``data/schedule.json``, which the refresh
   fallback reads.  Games are regular-season ``002...`` rows with UTC tipoff,
   ET game date, status (final=3, scheduled=1) and Monday-anchored week
   numbers.  Team tricodes come from ``model.advanced_stats.TEAM_ABBR_TO_ID``.
@@ -38,11 +37,11 @@ Then rebuild the database with the offline refresh (see
     PYTHONDONTWRITEBYTECODE=1 model/.venv/bin/python -m model \\
         --db data/player-projections.sqlite3 refresh \\
         --league 1411448359499075584 --username aetherxt --offline \\
-        --archive-dir /home/aether/Documents/data/archive
+        --archive-dir data/archive
 
-The script is read-only with respect to the project checkout: it writes only
-under the workspace data directory (default ``/home/aether/Documents/data``)
-and prints a JSON summary of fetched files, byte counts and SHA-256 digests.
+The script writes only under the project's gitignored `data/` directory
+(default data root ``<project>/data``) and prints a JSON summary of fetched
+files, byte counts and SHA-256 digests.
 """
 
 from __future__ import annotations
@@ -71,7 +70,7 @@ TABLES = (
 )
 DEFAULT_LEAGUE = "1411448359499075584"
 DEFAULT_USERNAME = "aetherxt"
-DEFAULT_WORKSPACE = "/home/aether/Documents"
+DEFAULT_WORKSPACE = str(ROOT)
 
 # Static team metadata (team id is the canonical NBA id used by the archive
 # and by model.advanced_stats.TEAM_ABBR_TO_ID).
@@ -341,7 +340,8 @@ def _team_block(team_id, seen: set) -> dict:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace-root", type=Path,
-                        default=Path(DEFAULT_WORKSPACE))
+                        default=Path(DEFAULT_WORKSPACE),
+                        help="project root whose data/ tree receives the inputs (default: this checkout)")
     parser.add_argument("--league", default=DEFAULT_LEAGUE)
     parser.add_argument("--username", default=DEFAULT_USERNAME)
     parser.add_argument("--seasons", nargs="*", type=int, default=None,
@@ -355,6 +355,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     workspace = args.workspace_root.resolve()
     report = {"workspaceRoot": str(workspace),
+              "dataRoot": str(workspace / "data"),
               "generatedAtUtc": datetime.now(timezone.utc).isoformat()}
     sleeper = None
     if not args.skip_sleeper:

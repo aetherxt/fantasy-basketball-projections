@@ -17,15 +17,21 @@ store, replay database or Task 2 artifacts.
   `data/eval/...` and `data/player-projections.sqlite3` is ignored by
   `/data/`; no `data/` file was ever committed (`git log --all -- data/` is
   empty).
-- `sources.PROJECT_ROOT` is this checkout; `sources.WORKSPACE_ROOT` is its
-  parent (`/home/aether/Documents`). The offline refresh reads saved Sleeper
-  inputs from `<workspace>/data/sleeper/<league>/` and the schedule fallback
-  from `<workspace>/data/schedule.json`. The tracked symlinks under
-  `model/subagent_work/` (`data -> /home/aether/Documents/fantasy/data`,
-  `fantasy-web`, `research`) point at the older sibling workspace that is not
-  present in this environment. Creating `/home/aether/Documents/fantasy/data`
-  as a symlink to `/home/aether/Documents/data` makes those links resolve to
-  the same rebuilt data tree.
+- **Data-location rule (2027-01-02): all local data lives inside the session
+  workspace under `<project>/data/` (gitignored), never in the parent
+  `/home/aether/Documents` folder.** `sources.PROJECT_ROOT` is this checkout;
+  `sources.DATA_ROOT = PROJECT_ROOT / "data"` is the canonical data root;
+  `sources.WORKSPACE_ROOT` remains the parent path only for historical
+  sibling-workspace links (`fantasy-web`, `research`), which are not data.
+  The offline refresh reads saved Sleeper inputs from
+  `data/sleeper/<league>/` and the schedule fallback from
+  `data/schedule.json`; the archive directory is `data/archive/`. The
+  `model/subagent_work/data` symlink points to `../../data` (this checkout's
+  data tree). Loaded layout: `data/player-projections.sqlite3`,
+  `data/archive/`, `data/sleeper/1411448359499075584/`, `data/schedule.json`,
+  `data/fetch-report.json`, `data/eval/...`. (The initial 2027-01-01 fetch
+  happened in the parent Documents folder; everything was moved into
+  `<project>/data/` on 2027-01-02 and the old external folder removed.)
 - Historical evidence copies are tracked and immutable: the first-pair
   records/manifests/universe are under
   `implementation/prospective-2027/part-1-task-3/first-pair/`
@@ -48,8 +54,8 @@ store, replay database or Task 2 artifacts.
 
 Consequences:
 
-- Use `--offline` refresh with the archive directory plus a synthesized
-  `<workspace>/data/schedule.json`; do not rely on `cdn.nba.com` or the
+- Use `--offline` refresh with the archive directory (`data/archive`) plus
+  the synthesized `data/schedule.json`; do not rely on `cdn.nba.com` or the
   injury-report PDF endpoints.
 - The archive is current **through the previous Eastern day**; games played
   after its latest partition date are not final yet. For a same-day live
@@ -68,33 +74,31 @@ export PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 PY=model/.venv/bin/python
 
 # 1. Fetch Sleeper saved inputs, archive Parquet partitions and synthesize the
-#    NBA schedule payload under /home/aether/Documents/data/.
+#    NBA schedule payload; everything is written under this project's
+#    gitignored data/ tree.
 $PY implementation/scripts/fetch_local_data.py \
-  --json-out /home/aether/Documents/data/fetch-report.json
+  --json-out data/fetch-report.json
 
-# 2. Optionally repair the historical sibling-workspace symlinks so
-#    model/subagent_work/data resolves to the same tree.
-mkdir -p /home/aether/Documents/fantasy
-[ -e /home/aether/Documents/fantasy/data ] || \
-  ln -s ../data /home/aether/Documents/fantasy/data
-
-# 3. Build a fresh database through the normal offline refresh path.
+# 2. Build a fresh database through the normal offline refresh path.
 $PY -m model --db data/player-projections.sqlite3 refresh \
   --league 1411448359499075584 --username aetherxt \
-  --offline --archive-dir /home/aether/Documents/data/archive
+  --offline --archive-dir data/archive
 ```
+
+Nothing is written to `data`; all data folders live in
+`<project>/data/`.
 
 `fetch_local_data.py` writes:
 
-- `/home/aether/Documents/data/sleeper/1411448359499075584/league-2026.json`
+- `data/sleeper/1411448359499075584/league-2026.json`
   and `rosters.json` (the `saved_inputs` shape: `{"rosters":[{roster_id,
   owner_id, username, players:[{player_id,name,nba_team,roster_slot}]}]}`;
   Sleeper user IDs map to `display_name` such as `aetherxt`).
-- `/home/aether/Documents/data/archive/fantasy-{table}-{season}.parquet` for
+- `data/archive/fantasy-{table}-{season}.parquet` for
   `player_game_logs`, `player_game_status`, `game_rotations`, `game_events`,
   `injury_report`, `team_game_logs` (the `--archive-dir` contract), plus
   `raw-schedule-{season}.parquet`.
-- `/home/aether/Documents/data/schedule.json` in the
+- `data/schedule.json` in the
   `leagueSchedule.{seasonYear,weeks,gameDates[].games[]}` shape expected by
   `model.schedule.parse_nba_schedule`: regular-season `002...` games, UTC
   tipoff, ET game date, status (`final`=3, `scheduled`=1), Monday-anchored
@@ -103,7 +107,7 @@ $PY -m model --db data/player-projections.sqlite3 refresh \
   2026-12-07 and week 11 covers 2026-12-28..2027-01-04 for 2026-27), and team
   blocks built from `model.advanced_stats.TEAM_ABBR_TO_ID` plus the static
   team-name table in the script.
-- `/home/aether/Documents/data/fetch-report.json`: paths, byte counts,
+- `data/fetch-report.json`: paths (project-relative), byte counts,
   SHA-256 digests and counts for every fetched/built input.
 
 Notes and caveats:
@@ -292,11 +296,11 @@ commands for future updates; expect the same gotchas.
 ### 6.1 Inputs fetched and digests
 
 - `implementation/scripts/fetch_local_data.py --json-out
-  /home/aether/Documents/data/fetch-report.json` — wrote 14 archive
+  data/fetch-report.json` — wrote 14 archive
   partitions (`player_game_logs`, `player_game_status`, `game_rotations`,
   `game_events`, `injury_report`, `team_game_logs`, plus raw `schedule`, for
   seasons 2026 and 2027), saved Sleeper inputs (league `season="2026"`,
-  8 rosters, 2,177 players in the directory) and `/home/aether/Documents/data/schedule.json`
+  8 rosters, 2,177 players in the directory) and `data/schedule.json`
   (1,230 regular-season games: 505 final, 725 scheduled, first 2026-10-20,
   last 2027-04-11, 26 Monday-anchored weeks; SHA-256
   `e24b9a116ba54b804e4e679974d3cd31129d1fde8f860265684e4841e9052d26`).
@@ -305,7 +309,7 @@ commands for future updates; expect the same gotchas.
   `player_coverage_complete=1`, `coverage_status=complete`.
 - Offline refresh: `model --db data/player-projections.sqlite3 refresh
   --league 1411448359499075584 --username aetherxt --offline
-  --archive-dir /home/aether/Documents/data/archive` ran **~32 minutes**
+  --archive-dir data/archive` ran **~32 minutes**
   (21:27→21:59Z), peak WAL ~222 MB, final DB 233,627,648 bytes; wrote
   `appearances` 45,687, `team_games` 3,470, `final_game_coverage` 2,460,
   `schedule_revisions` 1 (`sched-2026-da355b4e5b342b0a`, known from
