@@ -43,7 +43,7 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
 
 ### Part I.5 audit fixes — completed (data-free + live run; historical-artifact gaps noted)
 
-[Integration report](merge-20270102-part1-fixes-1-4-5.md) · [Live-run report](part-1-fix-4-successor-protocol-live-run-20270102.md) · [Merge/evidence log](prospective-2027/coordinator/merge-log.md) · [Data rebuild and workflow notes](../plan/implementation-agent.md)
+[Integration report](merge-20270102-part1-fixes-1-4-5.md) · [Live-run report](part-1-fix-4-successor-protocol-live-run-20270102.md) · [Clean rebuild (2027-01-02)](clean-db-rebuild-20270102.md) · [Merge/evidence log](prospective-2027/coordinator/merge-log.md) · [Data rebuild and workflow notes](../plan/implementation-agent.md)
 
 - Fix 1 live publication clock and freeze boundary:
   [Report](part-1-fix-1-live-publication-clock-20270101-161705Z.md) ·

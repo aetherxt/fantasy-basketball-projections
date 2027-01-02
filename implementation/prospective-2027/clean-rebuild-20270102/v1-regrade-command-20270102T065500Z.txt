@@ -1,0 +1,14 @@
+# Clean rebuild guide section 4 v1 regrade command, run from project root for this rebuild.
+STAMP=20270102T065500Z
+DB="data/player-projections-rebuild-${STAMP}.sqlite3"
+PAIR=implementation/prospective-2027/part-1-task-3/first-pair
+V1=implementation/prospective-2027/protocol/protocol.v1-frozen-20261230T220657Z.json
+REPLAY="data/eval/prospective-2027/regrade-v1-${STAMP}"
+(cd "$PAIR" && sha256sum -c SHA256SUMS.txt)
+mkdir -p "$REPLAY/store"
+cp "$PAIR/store-manifest.json" "$REPLAY/store/manifest.json"
+cp "$PAIR/forecast-records.jsonl" "$PAIR/append-log.jsonl" "$REPLAY/store/"
+model/.venv/bin/python -m model.pretip_grade grade \
+  --store "$REPLAY/store" --universe "$PAIR/universe.jsonl" \
+  --capture-manifest "$PAIR/capture-manifest.json" \
+  --protocol "$V1" --db "$DB" --out-root "$REPLAY/grading"

@@ -50,7 +50,7 @@ replay database or Task 2 artifacts.
 | Source | Status | Notes |
 | --- | --- | --- |
 | `https://api.sleeper.app/v1` | reachable (200) | league `1411448359499075584`, users/rosters, `/players/nba` (~2.5 MB), `/user/aetherxt`. Current league `season` is `"2026"` (NBA season end year `2027`). |
-| `https://basketball-data.billmill.org/nba/stats` | reachable (200) | Public NBA Parquet archive: `player_game_logs`, `player_game_status`, `game_rotations`, `game_events`, `injury_report`, `team_game_logs`, plus `games` and `schedule` per `season=<end-year>`. Season partitions 2025/2026/2027 exist; 2027 data was current through **2026-12-31** (verified finals for game `0022600482` are present), `schedule` through `2027-04-11`. |
+| `https://basketball-data.billmill.org/nba/stats` | reachable (200) | Public NBA Parquet archive: `player_game_logs`, `player_game_status`, `game_rotations`, `game_events`, `injury_report`, `team_game_logs`, plus `games` and `schedule` per `season=<end-year>`. Season partitions 2025/2026/2027 exist; at the 2027-01-02T06:51Z fetch, 2027 data was current through **2027-01-01** (verified finals through that date, including game `0022600482`), `schedule` through `2027-04-11`. |
 | `https://cdn.nba.com/static/json/...` | **403** | Blocks official schedule (`staticData/scheduleLeagueV2_1.json`), scoreboard and box scores from this IP. |
 | `https://www.nba.com/players/injury-report` and `https://ak-static.cms.nba.com/...` | **403** | Official injury-report HTML/PDF fetch is unavailable; online refresh treats this as `source_unavailable` and falls back to archive/durable reports. |
 
@@ -179,6 +179,11 @@ Check that the latest verified final and appearance dates agree with the
 fetched archive. The Jan. 1/2 reference rebuild reached **2026-12-31** with
 **45,687 appearances**, **3,470 team-game rows**, **one saved snapshot**, and
 **1,283 injury-report editions**. Counts will change as the archive advances.
+A later clean rebuild applied on 2027-01-02T06:51Z reached **2027-01-01** with
+**45,837 appearances**, **3,482 team-game rows**, 2,460 final-coverage rows,
+**1,291 injury-report editions**, and DB SHA-256 `4963e0fc…`; the previous
+vintage is preserved under `data/backups/pre-rebuild-20270102T064900Z/`. See
+the [clean rebuild report](../implementation/clean-db-rebuild-20270102.md).
 
 ## 4. Regrade and restore evaluation artifacts
 
@@ -542,8 +547,9 @@ grader defect; do not fabricate DNP rows.
   slots. A future protocol/store enhancement (capture-manifest `expectedSlots`
   from the origin-known schedule) would let the grader derive in-study missed
   slots before their labels exist.
-- **v2 grading is pending.** Target games are `2027-01-02`, after the archive's
-  `2026-12-31` cutoff, so the 45 outcomes are pending. Re-run the fetch with
+- **v2 grading is pending.** Target games are `2027-01-02`/`2027-01-03`, after
+  the current archive's `2027-01-01` cutoff, so all captured outcomes remain
+  pending. Re-run the fetch with
   `--force` and refresh a fresh snapshot once the archive advances, then
   regrade the same v2 store; also refresh the DB to make later v2 captures.
 - **Rotation v2 regenerated from the rebuilt DB (2027-01-02 UTC).** With the
@@ -570,3 +576,44 @@ grader defect; do not fabricate DNP rows.
   reconstructible from the current archive vintage. Everything else (v2 live
   capture/replay/grade for two slots, v1 regrade and rotation v2 regeneration)
   is executed and recorded.
+
+### 6.6 Clean rebuild applied on the agent machine — 2027-01-02T06:51Z fetch
+
+The new clean-rebuild and v1-regrade instructions in §3–§4 were applied at
+commit `26ea4e0` (2027-01-02 UTC):
+
+- Preserved the old vintage first under
+  `data/backups/pre-rebuild-20270102T064900Z/` (raw old main DB
+  `dfc8c5be…` = pinned snapshot; consistent `.backup` `7c6f5c09…`; old
+  archive/Sleeper/schedule and old `fetch-report.json` `7011028b…`).
+- Forced a new fetch: `data/fetch-report-20270102T065500Z.json` (5,724 bytes,
+  SHA-256 `ef9fcdd1…`; archive now through 2027-01-01; 14 files /
+  20,542,197 bytes; schedule 1,230 games, 511 final, SHA-256 `9220065f…`;
+  Sleeper settings/rosters `dd787b…`/`9570d7…`).
+- Recomputed into `data/player-projections-rebuild-20270102T065500Z.sqlite3`
+  (234,086,400 bytes, SHA-256
+  `4963e0fc077bc0db85044811ad1d75fa22d2759bd1ff013925a0a17699027c9d`); the
+  refresh ran 06:51:47→07:31:50Z (~40 min). Verification: 17/17 source
+  hashes; `integrity_check=ok`; no FK violations; appearances 45,837;
+  team_games 3,482; final_game_coverage 2,460; injury_report_editions 1,291;
+  latest appearance/verified final 2027-01-01; snapshot issued
+  `2027-01-02T06:51:47.708950+00:00`; 17 roster players.
+- Promoted the verified DB and fetch report to the canonical serving paths
+  per the consolidation plan; the old live DB was copied to the backup first.
+  The pinned v2 snapshot `dfc8c5be…`, `capture-v2` store, grading pointers/
+  dirs, priors-local and `reconstructed-v1/` are byte-unchanged. The
+  canonical DB is now newer than the pinned snapshot.
+- Regraded the tracked original v1 pair against the rebuilt DB under
+  `data/eval/prospective-2027/regrade-v1-20270102T065500Z/`: label package
+  `lbl-71099a3a11b06196`, grade `grade-9086890e3a5138ee`, 48 cases,
+  27 verified_played / 21 missing, 27 matched and release-eligible pairs,
+  `pending_headline_minimum`, `releaseEligible=false`. Existing canonical
+  v1 grade `grade-7603562ab76bdf77` was not modified.
+- The original-machine artifacts (§4 transfer list) were checked by hash and
+  are absent here; no transfer or historical rerun was possible.
+- Tests: 155 targeted OK (2 skips), 178 broader prospective/rotation OK
+  (2 skips), `fixture_integrity verify` ok; latest v2 slot
+  `resume --check-only` replays cleanly.
+
+Evidence: [clean rebuild report](../implementation/clean-db-rebuild-20270102.md)
+and [evidence copies](../implementation/prospective-2027/clean-rebuild-20270102/).

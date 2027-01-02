@@ -8,8 +8,10 @@ is local-only and the rebuild/update recipe), [runbook](runbook.md#prospective-h
 [directory map](directory.md), [workflow](workflow.md), and the
 [successor live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md).
 
-Inventory in §3 was captured on 2027-01-02 UTC at commit `a7890fd` with a clean
-working tree.
+Inventory in §3 reflects the canonical state after the 2027-01-02T06:51Z clean
+rebuild applied at commit `26ea4e0`; the pre-rebuild vintage is preserved in
+`data/backups/pre-rebuild-20270102T064900Z/`. See the
+[clean rebuild report](../implementation/clean-db-rebuild-20270102.md).
 
 ## 1. Rules
 
@@ -85,34 +87,42 @@ because later slots have appended since; that is expected and is not evidence
 of corruption. Verify earlier slots through the manifest/append-log prefix
 chain in Appendix A instead.
 
-## 3. Current inventory (machine A, 2027-01-02 UTC, commit `a7890fd`)
+## 3. Current inventory (machine A, 2027-01-02 UTC, commit `26ea4e0`)
 
 ### 3.1 Main database and snapshots
 
 | Artifact | Bytes | SHA-256 | Notes |
 | --- | ---: | --- | --- |
-| `data/player-projections.sqlite3` | 233,627,648 | `dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea` | 80 tables; `integrity_check=ok`; no FK violations; appearances 45,687; team_games 3,470; final_game_coverage 2,460; final_player_coverage 45,687; injury_report_editions 1,283; source_revision_meta 49,157; `snapshots=1`, `publication_identity=1` (issued `2027-01-01T21:27:37.572674+00:00`). |
-| `data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3` | 233,627,648 | `dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea` | Pinned capture-v2 snapshot. Currently byte-identical to the main DB. Keep immutable. |
+| `data/player-projections.sqlite3` | 234,086,400 | `4963e0fc077bc0db85044811ad1d75fa22d2759bd1ff013925a0a17699027c9d` | 80 tables; `integrity_check=ok`; no FK violations; appearances 45,837; team_games 3,482; final_game_coverage 2,460; final_player_coverage 45,837; injury_report_editions 1,291; source_revision_meta 49,319; `snapshots=1`, `publication_identity=1` (issued/published `2027-01-02T06:51:47.708950+00:00`). |
+| `data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3` | 233,627,648 | `dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea` | Pinned capture-v2 snapshot from the earlier 2027-01-01 rebuild. Now an older vintage than the canonical main DB (`dfc8c5be…` vs `4963e0fc…`). Keep immutable. |
 | `data/eval/prospective-2027/working/pretip-v2-20270101T2300Z.sqlite3` | 233,627,648 | `dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea` | Duplicate copy of the 2200Z snapshot, referenced by nothing under `data/`. Optional dedupe: remove it (and its sidecars) to save 223 MiB before bundling. |
 | `data/eval/prospective-2027/working/priors-local/diagnostic-local.pkl` | 8,891,010 | `312705d85945ba55d382e3ed76106a8b6e4d71dfee3496e1fbb6b72844e28518` | Pinned by `capture-v2/store/manifest.json` `sourceHashes.priorPool`. |
 | `data/eval/prospective-2027/working/priors-local/prior-pools-local.json` | 7,244 | `e0b38a7c408088a30fc2be77df1f2bbf6a2facd93592b85ab743b009f2ccdd99` | Pinned by `sourceHashes.priorPoolMeta`. |
 
 Export note: a SQLite `.backup` produces a consistent standalone copy but its
 SHA-256 can differ from the live file even when the logical content is
-identical (a test export here produced `7c6f5c09…`). Record `mainDb.live` and
-`mainDb.bundle` separately in the bundle manifest; do not expect the bundle
-copy to equal `dfc8c5be…`. The pinned snapshot itself is copied as raw bytes
-and must stay `dfc8c5be…`.
+identical (for the pre-rebuild DB the raw file/snapshot was `dfc8c5be…` while
+`.backup` produced `7c6f5c09…`). Record `mainDb.live` and `mainDb.bundle`
+separately in the bundle manifest; do not expect the bundle copy to equal a
+raw DB or snapshot hash. The pinned snapshot is copied as raw bytes and must
+stay `dfc8c5be…`.
+
+**Pre-rebuild backup (2027-01-02T06:51Z rebuild).** The previous canonical
+vintage is preserved under `data/backups/pre-rebuild-20270102T064900Z/`:
+`player-projections.sqlite3` (`.backup`, `7c6f5c09…`), raw old main DB
+`player-projections-live-dfc8c5be.sqlite3` (`dfc8c5be…`), `raw/archive/`,
+`raw/sleeper/`, `raw/schedule.json` (`e24b9a11…`) and `raw/fetch-report.json`
+(`7011028b…`), with `SHA256SUMS`. Restore from there to roll back the rebuild.
 
 ### 3.2 Raw inputs
 
 | Artifact | Bytes | Verification |
 | --- | ---: | --- |
-| `data/archive/` (14 files) | 20,481,240 total | All 14 SHA-256s match `data/fetch-report.json`. |
-| `data/sleeper/1411448359499075584/league-2026.json` | 2,572 | `eadce027cb13ea0b141b2e28bc458395c65304cd06402d41ea9efd1793a14e02` |
-| `data/sleeper/1411448359499075584/rosters.json` | 21,201 | `23ce22e019e98b44320c44c5b91db046e35e76f43f0e90088b40e67dd6ea45a5` |
-| `data/schedule.json` | 850,372 | `e24b9a116ba54b804e4e679974d3cd31129d1fde8f860265684e4841e9052d26` |
-| `data/fetch-report.json` | 5,011 | `7011028b04b5b92fd99ac4f6e0faaa3302e98882f5ed24161c99a201bfbaaa37`; contains source-machine absolute paths (informational). |
+| `data/archive/` (14 files) | 20,542,197 total | All 14 SHA-256s match `data/fetch-report.json` (2027-01-01 coverage). |
+| `data/sleeper/1411448359499075584/league-2026.json` | 2,609 | `dd787bf72bb8fdb8414ccd83b17386f126de8f5cb047497f2f2470375facc7ba` |
+| `data/sleeper/1411448359499075584/rosters.json` | 21,059 | `9570d73e2abec6528d2723983786eb8e118d620909e5949be3dba09248207054` |
+| `data/schedule.json` | 850,348 | `9220065f7ee3845840f314df6acaf02678973e3dd55ab65b54cf752ba1219bb6` (1,230 games, 511 final, 719 scheduled) |
+| `data/fetch-report.json` | 5,724 | `ef9fcdd1a879ba62ba8044258b453abf77aba1b703c3ac0e26bea3cbb04d1383`; identical to the retained `data/fetch-report-20270102T065500Z.json`; contains workspace absolute paths (informational). The old report is in the pre-rebuild backup. |
 
 ### 3.3 v2 capture store (`capture-v2`)
 
@@ -178,7 +188,8 @@ different checkout path can report a content-hash difference (see §5.4).
 - Original v1 capture store `data/eval/prospective-2027/capture/` and the
   original pending grade/label package (`grade-d0dd6f6d3bf03bd3`,
   `lbl-53f1c103da8754a4`).
-- Retained restore points under `data/backups/` (none currently here).
+- Original-machine retained restore points under `data/backups/` (none here;
+  the only local backup is the pre-rebuild vintage described in §3.1).
 - `reconstructed-v1/` is a local substitute for the v1 store, not the original
   evidence.
 
@@ -523,7 +534,7 @@ from the store manifest.
 1. Verify the imported payload checksums, then run the verification snippet in
    Appendix A. Expected results include:
    - main DB `integrity_check=ok`, no FK violations, 80 tables, key row counts
-     `(45687, 3470, 1, 1)`;
+     `(45837, 3482, 1, 1)`;
    - pinned snapshot SHA `dfc8c5be…`; store canonical hash `233fe2ca…` and
      records SHA `32adb9b3…`; all four slots present in order;
    - prior pool `312705d8…` and prior metadata `e0b38a7c…` match store pins;
@@ -743,7 +754,7 @@ check("main DB tables=80", con.execute("SELECT COUNT(*) FROM sqlite_master WHERE
 counts = con.execute(
     "SELECT (SELECT COUNT(*) FROM appearances),(SELECT COUNT(*) FROM team_games),"
     "(SELECT COUNT(*) FROM snapshots),(SELECT COUNT(*) FROM publication_identity)").fetchone()
-check("main DB row counts", counts == (45687, 3470, 1, 1), str(counts))
+check("main DB row counts", counts == (45837, 3482, 1, 1), str(counts))
 con.close()
 
 snap = Path("data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3")

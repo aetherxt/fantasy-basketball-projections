@@ -578,3 +578,41 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
   gitignored) and `/home/aether/Documents/data` is gone.
 - Commit: docs/code/evidence relocation in the follow-up commit recorded in
   `git log` (on top of `ff68e52`).
+
+## Clean rebuild applied on this machine (2027-01-02T06:51Z fetch)
+
+- Applied the new clean-rebuild and v1-regrade instructions added in commit
+  `26ea4e0` (`plan/implementation-agent.md` §3–§4). Preserved the previous
+  vintage under `data/backups/pre-rebuild-20270102T064900Z/` (raw old main DB
+  `dfc8c5be…`, `.backup` `7c6f5c09…`, old archive/Sleeper/schedule and old
+  fetch report `7011028b…`).
+- Forced fetch → `data/fetch-report-20270102T065500Z.json` (SHA-256
+  `ef9fcdd1…`; archive 14 files / 20,542,197 bytes through 2027-01-01;
+  schedule 1,230 games / 511 final, SHA-256 `9220065f…`; Sleeper
+  `dd787b…`/`9570d7…`). Offline refresh ran 06:51:47→07:31:50Z (~40 min) into
+  `data/player-projections-rebuild-20270102T065500Z.sqlite3` (234,086,400
+  bytes, SHA-256 `4963e0fc077bc0db85044811ad1d75fa22d2759bd1ff013925a0a17699027c9d`).
+- Verified with the guide's script: 17/17 source hashes; `integrity_check=ok`;
+  no FK violations; appearances 45,837; team_games 3,482; final_game_coverage
+  2,460; injury_report_editions 1,291; latest appearance/verified final
+  2027-01-01; snapshot issued `2027-01-02T06:51:47.708950+00:00`.
+- Promoted the verified DB and report to `data/player-projections.sqlite3` and
+  `data/fetch-report.json` per the consolidation plan; the old live DB was
+  copied to the backup first. Pinned v2 snapshot `dfc8c5be…`, capture-v2
+  store, grading pointers/dirs, priors-local and `reconstructed-v1/` are
+  unchanged.
+- v1 regrade on the rebuilt DB under
+  `data/eval/prospective-2027/regrade-v1-20270102T065500Z/`: label
+  `lbl-71099a3a11b06196`, grade `grade-9086890e3a5138ee`, 48 cases,
+  27 verified_played / 21 missing, 27 matched/release-eligible pairs,
+  `pending_headline_minimum`, `releaseEligible=false`. Canonical v1 grade
+  `grade-7603562ab76bdf77` untouched.
+- Original-machine transfer-list hashes were checked; all three historical
+  paths are absent on this machine, so no transfer/original rerun was
+  performed.
+- Verification: 155 targeted tests OK (2 skips), 178 broader
+  prospective/rotation tests OK (2 skips), `fixture_integrity verify` ok,
+  latest v2 slot `resume --check-only` replayed, `pretip_grade show` summary
+  unchanged (`grade-ae2c936830217551`, 277 eligible, 0 matched).
+- Evidence: [clean rebuild report](../../clean-db-rebuild-20270102.md) and
+  [evidence copies](../clean-rebuild-20270102/).

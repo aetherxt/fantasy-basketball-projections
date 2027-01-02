@@ -386,7 +386,13 @@ preflight/capture, v2 grading and v1 regrade) is in the
 `basketball-data.billmill.org` Parquet archive through 2026-12-31, and a
 synthesized NBA schedule payload; NBA CDN and injury-report hosts return 403),
 using [fetch_local_data.py](../implementation/scripts/fetch_local_data.py) and
-`model refresh --offline`. The first v2 live H24 slot
+`model refresh --offline`. A clean rebuild on 2027-01-02T06:51Z then advanced
+the working DB and raw inputs through 2027-01-01 (DB SHA-256 `4963e0fc…`; old
+vintage backed up under `data/backups/pre-rebuild-20270102T064900Z/`) while
+leaving the pinned capture snapshot `dfc8c5be…` and all existing capture/grade
+evidence unchanged; see the
+[clean rebuild report](../implementation/clean-db-rebuild-20270102.md). The
+first v2 live H24 slot
 (`H24@2027-01-01T22:00:00Z`) was captured with the real wall clock and the
 pending v2 grade plus the v1 original-pair regrade are recorded in the
 [live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md);
