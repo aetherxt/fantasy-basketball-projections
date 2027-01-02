@@ -498,3 +498,35 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
 - Commits: live-run evidence/docs and data-fetch tooling in `b7c1b9b`; docs
   update in `85d0908`; this round's second-slot + rotation v2 changes in the
   follow-up commit recorded in `git log`.
+
+## Part I.5 round-5 addendum — slots 3-4 and partial II.6 v2 recheck (2027-01-02 UTC)
+
+- **Slots 3 and 4 captured:** `H24@2027-01-02T00:30:00Z` (game
+  `0022600496`; preflight ok, 48 cases/96 rows; issue/commit
+  `2027-01-02T00:51:45Z`; baseline 46 fallback + 2 abstained, candidate 48
+  issued; records `4be59770…`) and `H24@2027-01-02T01:00:00Z` (games
+  `0022600497`/`0022600498`; preflight ok, 99 cases/198 rows; distinct issue
+  `00:55:24Z` / commit `00:55:25Z`; baseline 95 fallback + 4 abstained,
+  candidate 99 issued; records `32adb9b3…`). Both live-clock
+  `qualifiesForRelease=true`; slot 4 replay-preserved with 0 appended.
+  Cumulative four-slot grade `grade-ae2c936830217551`
+  (`lbl-a4e7a47e1a67752c`): 277 primary eligible cases / 277 pending
+  outcomes, 0 matched/release pairs, accountancy captured 4 slots/277 cases,
+  0 derived missed in-study slots; baseline calibration provenance still
+  denies release. Evidence: `part-1-fix-4/live-20270101/v2-slot3-4/` and
+  `live-run-summary.json` (`v2LiveCaptureSlot3/4/Multi`).
+- **Partial II.6 v2 recheck:** new `part-2-task-6/rotation_v2_recheck.py`
+  ran the two scenarios that do not need Task 2 merged predictions against
+  the active v2 fixture (14 s), evidence in
+  `part-2-task-6/rotation-v2-recheck/` (`recheck-summary.json` etc.):
+  fixture evaluation counts and armRows unchanged; `ii5-feasible-real-games`
+  reproduces 68 player-games / 44 supported / 68 one-game weeks with all five
+  arms changed slightly (weekly-high CRPS 3.104713→3.113891, meanBrier
+  0.084984→0.085152; matchup home-win Brier e.g. independent
+  0.037754→0.036216, feasible_team_combined 0.036758→0.035352). Scenario A
+  (`task2-real-team-weeks`) not rerun: `predictions-merged.npz` and Dec 29
+  Sleeper run sources absent. Archived II.6 outputs remain untouched/v1-only;
+  gate `ii6Dependency.recheckPerformed` records the recheck.
+- Docs updated: tasks, legacy completed work, implementation README, runbook,
+  plan, directory, implementation-agent, live-run report, merge report, gate,
+  rotation handoff/recheck note, rotation changed-files manifest.

@@ -103,6 +103,36 @@ calibration provenance still denies release
 `live-20270101/v2-slot2/` and `live-run-summary.json` (`v2LiveCaptureSlot2`);
 the first-slot artifacts remain for history.
 
+## Slots 3 and 4 — `2027-01-02T00:30:00Z` and `2027-01-02T01:00:00Z`
+
+Two further eligible windows were captured while open, reusing the pinned
+snapshot/store/prior pool:
+
+- **`H24@2027-01-02T00:30:00Z`** (game `0022600496`, target `2027-01-03`):
+  preflight `ok=true` (48 cases/96 rows, 19.75 min after origin, within
+  window); capture published at issue/commit `2027-01-02T00:51:45Z`
+  (`clockMode=live`, `qualifiesForRelease=true`, 96 rows; baseline 46 fallback
+  + 2 abstained, candidate 48 issued; records SHA-256 `4be59770…`). No
+  separate resume run was recorded for this slot; the cumulative store replay
+  and grade covered it.
+- **`H24@2027-01-02T01:00:00Z`** (games `0022600497`/`0022600498`, target
+  `2027-01-03`): preflight `ok=true` (99 cases/198 rows, 7.35 min before
+  origin, within window); capture published with **distinct** issue
+  `2027-01-02T00:55:24Z` and commit `2027-01-02T00:55:25Z`
+  (`clockMode=live`, `qualifiesForRelease=true`, 198 rows; baseline 95
+  fallback + 4 abstained, candidate 99 issued; records SHA-256
+  `32adb9b3…`); resume replayed with 0 appended and original issue/commit
+  preserved.
+- **Cumulative four-slot grade:** `grade-ae2c936830217551`
+  (`lbl-a4e7a47e1a67752c`), protocol consistent against v2; captured slots
+  `22:00Z`, `00:00Z`, `00:30Z`, `01:00Z`; **277** primary eligible cases /
+  277 pending outcomes; 0 matched/release pairs; accountancy captured 4
+  slots/277 cases, 0 derived missed in-study slots, predecessor gap unchanged;
+  baseline calibration provenance still denies release
+  (`non_authoritative_uncalibrated_diagnostic`). Evidence:
+  `live-20270101/v2-slot3-4/` and `live-run-summary.json`
+  (`v2LiveCaptureSlot3`, `v2LiveCaptureSlot4`, `v2LiveCaptureMulti`).
+
 ## Evidence retained
 
 `implementation/prospective-2027/part-1-fix-4/live-20270101/`
@@ -117,6 +147,10 @@ the first-slot artifacts remain for history.
   replay reports; cumulative two-slot capture manifest, universe, store
   manifest/records/append-log; cumulative grade manifest, scorecard and
   tables, label manifest, logs.
+- `v2-slot3-4/` — third/fourth-slot (`00:30Z`, `01:00Z`) preflight, capture
+  and replay reports; cumulative four-slot capture manifest, universe, store
+  manifest/records/append-log; cumulative four-slot grade manifest, scorecard
+  and tables, label manifest, logs.
 - `v1/` — ingest/grade logs, grade manifest, scorecard and tables, label
   manifest.
 

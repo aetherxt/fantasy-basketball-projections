@@ -232,6 +232,51 @@
     "storeManifestSha256": "a5f8e8a403dcd6775c9dacfe7a76ced221d138921569ae1ccef0993aeda046ba",
     "universeSha256": "94f3ac22201e955630dc4a5710b681f88e83126b38fee76c65755ad07a199d03"
   },
+  "v2LiveCaptureMulti": {
+    "captureManifestSha256": "b83bc1c8eab8f6407db1f189edf0ce85c9e62afbf0c3f7280a0a0b08f65b7f96",
+    "evidenceDir": "implementation/prospective-2027/part-1-fix-4/live-20270101/v2-slot3-4/",
+    "grade": {
+      "capturedEligibleCases": 277,
+      "capturedSlots": [
+        "H24@2027-01-01T22:00:00Z",
+        "H24@2027-01-02T00:00:00Z",
+        "H24@2027-01-02T00:30:00Z",
+        "H24@2027-01-02T01:00:00Z"
+      ],
+      "fullEligible": 277,
+      "gradeKey": "grade-ae2c936830217551",
+      "labelRevisionKey": "lbl-a4e7a47e1a67752c",
+      "matchedPairs": 0,
+      "missedSlotsDerived": 0,
+      "note": "cumulative four-slot v2 store (22:00Z, 00:00Z, 00:30Z, 01:00Z); 277 pending outcomes; baseline calibration provenance still denies release; missed 18:00Z slot still not label-derivable",
+      "outcomeStates": {
+        "missing": 0,
+        "pending": 277,
+        "unverified": 0,
+        "verified_dnp": 0,
+        "verified_played": 0
+      },
+      "primaryEligible": 277,
+      "protocolCheckConsistent": true,
+      "releaseConclusion": "pending_no_verified_played_outcomes",
+      "releaseDenialReasons": [
+        "baseline_calibration_not_production_equivalent:non_authoritative_uncalibrated_diagnostic",
+        "calibration_classification:non_authoritative_uncalibrated_diagnostic",
+        "calibration_diagnostic_only",
+        "calibration_non_authoritative_uncalibrated"
+      ],
+      "releaseEligiblePairs": 0
+    },
+    "recordsSha256": "32adb9b39eb9acf1a0e6f0b2cfa22f0776ae7de1acb82c8ef81568298bca8db3",
+    "storeManifestSha256": "a5f8e8a403dcd6775c9dacfe7a76ced221d138921569ae1ccef0993aeda046ba",
+    "storeSlots": [
+      "H24@2027-01-01T22:00:00Z",
+      "H24@2027-01-02T00:00:00Z",
+      "H24@2027-01-02T00:30:00Z",
+      "H24@2027-01-02T01:00:00Z"
+    ],
+    "universeSha256": "f77975a1cbf2edb9bf040460fdc283efa97eb1b1c23d4e7453cbd862ec8dcba9"
+  },
   "v2LiveCaptureSlot2": {
     "actualCommitUtc": "2027-01-01T23:52:00Z",
     "actualIssueUtc": "2027-01-01T23:52:00Z",
@@ -269,6 +314,7 @@
       ],
       "releaseEligiblePairs": 0
     },
+    "note": "second live v2 slot; superseded by v2LiveCaptureMulti cumulative four-slot grade (see v2-slot3-4/)",
     "originSlot": "H24@2027-01-02T00:00:00Z",
     "protocolSha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
     "qualifiesForRelease": true,
@@ -366,5 +412,142 @@
     },
     "storeManifestSha256": "a5f8e8a403dcd6775c9dacfe7a76ced221d138921569ae1ccef0993aeda046ba",
     "universeSha256": "bba6992a4e8652a31f3667522cff172ccc90cf5ab58c4df113cc45724649ca19"
+  },
+  "v2LiveCaptureSlot3": {
+    "actualCommitUtc": "2027-01-02T00:51:45Z",
+    "actualIssueUtc": "2027-01-02T00:51:45Z",
+    "clockMode": "live",
+    "diagnostic": false,
+    "eligibleCaseCount": 48,
+    "originSlot": "H24@2027-01-02T00:30:00Z",
+    "preflight": {
+      "deltaMinutes": 19.75,
+      "ok": true,
+      "withinWindow": true
+    },
+    "qualifiesForRelease": true,
+    "recordCount": 96,
+    "recordsSha256": "4be59770ac2fc87ae64b9c233cf0085b98b40d04ac0644c7c06eb8eab9102fd5",
+    "replay": {
+      "action": null,
+      "appended": null,
+      "originalPublication": null,
+      "recordsSha256": null
+    },
+    "statusCounts": {
+      "recent_workload": {
+        "issued": 48
+      },
+      "released_baseline": {
+        "abstained": 2,
+        "fallback": 46
+      }
+    }
+  },
+  "v2LiveCaptureSlot4": {
+    "actualCommitUtc": "2027-01-02T00:55:25Z",
+    "actualIssueUtc": "2027-01-02T00:55:24Z",
+    "clockMode": "live",
+    "diagnostic": false,
+    "eligibleCaseCount": 99,
+    "originSlot": "H24@2027-01-02T01:00:00Z",
+    "preflight": {
+      "deltaMinutes": -7.35,
+      "ok": true,
+      "withinWindow": true
+    },
+    "qualifiesForRelease": true,
+    "recordCount": 198,
+    "recordsSha256": "32adb9b39eb9acf1a0e6f0b2cfa22f0776ae7de1acb82c8ef81568298bca8db3",
+    "replay": {
+      "action": "replayed",
+      "appended": 0,
+      "originalPublication": {
+        "actualCommitUtc": "2027-01-02T00:55:25Z",
+        "actualIssueUtc": "2027-01-02T00:55:24Z",
+        "auditedTimingOverride": false,
+        "clockMode": "live",
+        "commitEvidence": "captureManifest.slot.actualCommitUtc",
+        "commitEvidenceProblem": null,
+        "consumedSourceCutoffUtc": "2027-01-01T21:27:37Z",
+        "diagnostic": false,
+        "publication": {
+          "actualCommitUtc": "2027-01-02T00:55:25Z",
+          "actualIssueDeltaMinutes": -4.6,
+          "actualIssueUtc": "2027-01-02T00:55:24Z",
+          "auditedOverride": false,
+          "beforeTipoff": true,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": true,
+          "bothWithinWindow": true,
+          "clockMode": "live",
+          "commitAfterFreeze": true,
+          "commitAtOrAfterTipoff": false,
+          "commitBeforeTipoff": true,
+          "commitDeltaMinutes": -4.583,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitWithinWindow": true,
+          "committedAtUtc": "2027-01-02T00:55:25Z",
+          "diagnostic": false,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": true,
+          "issueWithinWindow": true,
+          "lateIssuance": false,
+          "qualifiesForRelease": true,
+          "source": "prospective_live_capture",
+          "timingQualified": true,
+          "timingReleaseReasons": [],
+          "timingViolations": [],
+          "toleranceMinutes": 30.0,
+          "wallClockUtc": "2027-01-02T00:55:24Z",
+          "withinWindow": true
+        },
+        "publishedAtUtc": "2027-01-02T00:55:25Z",
+        "qualifiesForRelease": true,
+        "releaseReasons": [],
+        "timing": {
+          "actualCommitUtc": "2027-01-02T00:55:25Z",
+          "actualIssueUtc": "2027-01-02T00:55:24Z",
+          "auditedTimingOverride": false,
+          "bothAfterFreeze": true,
+          "bothBeforeTipoff": true,
+          "bothWithinWindow": true,
+          "clockMode": "live",
+          "commitAfterFreeze": true,
+          "commitBeforeTipoff": true,
+          "commitDeltaMinutes": -4.583,
+          "commitEvidencePresent": true,
+          "commitNotBeforeIssue": true,
+          "commitSource": "post_append_wall_clock",
+          "commitWithinWindow": true,
+          "diagnostic": false,
+          "fixtureClock": false,
+          "issueAfterFreeze": true,
+          "issueBeforeTipoff": true,
+          "issueDeltaMinutes": -4.6,
+          "issueSource": "pre_write_wall_clock",
+          "issueWithinWindow": true,
+          "originKnownTipoffUtc": "2027-01-03T01:00:00Z",
+          "protocolFrozenAtUtc": "2027-01-01T16:19:58Z",
+          "qualifiesForRelease": true,
+          "releaseReasons": [],
+          "scheduledOriginUtc": "2027-01-02T01:00:00Z",
+          "timingQualified": true,
+          "toleranceMinutes": 30.0,
+          "violations": []
+        }
+      },
+      "recordsSha256": "32adb9b39eb9acf1a0e6f0b2cfa22f0776ae7de1acb82c8ef81568298bca8db3"
+    },
+    "statusCounts": {
+      "recent_workload": {
+        "issued": 99
+      },
+      "released_baseline": {
+        "abstained": 4,
+        "fallback": 95
+      }
+    }
   }
 }

@@ -105,10 +105,13 @@ real team-game vs v1 `{0:294,2:26}` / `{0:318,2:2}`; constraints 1.0; line
 audit 0 mismatches. **Provenance caveat:** the original
 `data/eval/20261229/dec16-29/working/coverage.sqlite3` remains absent, so the
 regeneration used the rebuilt archive-derived DB (different
-provenance/`known_from`/vintage); disclose this in any use. Part II.6 rerun
-and re-pin remains blocked on missing Task 2 `predictions-merged.npz` and Dec
-29 Sleeper run sources; archived II.6 outputs stay valid only for the archived
-v1 fixture. `rotation-version-gate.json` records the regeneration and the
+provenance/`known_from`/vintage); disclose this in any use. A partial II.6 v2 recheck ran
+(`part-2-task-6/rotation-v2-recheck/`: fixture arms unchanged;
+`ii5-feasible-real-games` 68 player-games/44 supported with all 5 arms
+slightly changed, e.g. weekly-high CRPS 3.104713→3.113891). Full Part II.6
+rerun/re-pin (scenario A + diagnostic summary) remains blocked on missing
+Task 2 `predictions-merged.npz` and Dec 29 Sleeper run sources; archived II.6
+outputs stay valid only for the archived v1 fixture. `rotation-version-gate.json` records the regeneration and the
 remaining blocker.
 
 No real v2 diagnostic/fixture was generated; no fixture hash was re-pinned on real data; no II.6 output was rerun. The synthetic rehearsal v2 hashes are **not** real pins.

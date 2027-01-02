@@ -422,6 +422,17 @@ Observed (2027-01-01T22:23–22:29Z):
   cases; missed slots do not enter denominators/gates.
 - Evidence copies: `implementation/prospective-2027/part-1-fix-4/live-20270101/v2/`
   and `live-run-summary.json`.
+- **Slots 3 and 4** while their windows were open: `H24@2027-01-02T00:30:00Z`
+  (game `0022600496`; 48 cases/96 rows; issue/commit `2027-01-02T00:51:45Z`;
+  baseline 46 fallback + 2 abstained; records `4be59770…`) and
+  `H24@2027-01-02T01:00:00Z` (games `0022600497`/`0022600498`; 99 cases/198
+  rows; distinct issue `00:55:24Z` / commit `00:55:25Z`; baseline 95 fallback
+  + 4 abstained; records `32adb9b3…`). Both live-clock
+  `qualifiesForRelease=true`; cumulative four-slot grade
+  `grade-ae2c936830217551` (277 pending outcomes, 277 primary eligible cases,
+  accountancy captured 4 slots/277 cases); evidence
+  `live-20270101/v2-slot3-4/`. The store pinned the same snapshot for all four
+  slots (same DB sha); a fresh snapshot is needed before later captures.
 - **Second live slot `H24@2027-01-02T00:00:00Z`** (after the first capture;
   next eligible origin = H24 of games `0022600494`/`0022600495`, target
   `2027-01-03`): preflight `ok=true` (85 cases/170 rows, 10.8 min before
@@ -510,7 +521,11 @@ grader defect; do not fabricate DNP rows.
   still absent, so this is a rebuilt-archive-DB run, not the original replay
   vintage. The full Part II.6 rerun/re-pin still needs Task 2
   `predictions-merged.npz` and Dec 29 Sleeper run sources; archived II.6
-  outputs remain v1-only.
+  outputs remain v1-only. A partial v2 recheck was run with
+  `part-2-task-6/rotation_v2_recheck.py` (fixture evaluation unchanged;
+  `ii5-feasible-real-games` reproduces 68 player-games/44 supported with all 5
+  arms slightly changed: weekly-high CRPS 3.104713→3.113891, meanBrier
+  0.084984→0.085152; scenario A blocked on Task 2 predictions/Sleeper sources).
 - **Task 2/Part II.1 reruns remain blocked on historical artifacts:** Task 2
   predictions merged/prior pickle and Dec 29 Sleeper run sources are not
   reconstructible from the current archive vintage. Everything else (v2 live

@@ -1,0 +1,1307 @@
+{
+ "scenario": "ii5-feasible-real-games-v2-recheck",
+ "caseSetId": "ii5-feasible-real-games-2025-12-02",
+ "evidenceRole": "diagnostic",
+ "diagnostic": true,
+ "releaseEligible": false,
+ "labels": {
+  "activationAllowed": false,
+  "authoritative": false,
+  "retrospective": true,
+  "gradingDeferred": "real locked-choice grading remains deferred"
+ },
+ "drawCount": 320,
+ "seed": "prospective-2027-part2-task6",
+ "factorCorrelation": 0.45,
+ "scoring": {
+  "league": "1411448359499075584",
+  "scoringRevision": "37f110a6426b573b",
+  "weights": {
+   "ast": 0.75,
+   "blk": 1.5,
+   "bonus_ast_15p": 3.0,
+   "bonus_pt_40p": 2.5,
+   "bonus_pt_50p": 5.0,
+   "bonus_reb_20p": 3.0,
+   "dd": 1.25,
+   "dreb": 0.5,
+   "ff": -1.0,
+   "fga": 0.15,
+   "fgmi": -0.2,
+   "oreb": 0.7,
+   "pts": 0.5,
+   "reb": 0.0,
+   "stl": 1.5,
+   "td": 2.5,
+   "tf": -0.5,
+   "to": -0.5,
+   "tpm": 0.4
+  }
+ },
+ "arms": [
+  "independent",
+  "joint_same_game",
+  "joint_role_persistence",
+  "joint_combined",
+  "feasible_team_combined"
+ ],
+ "counts": {
+  "playerGames": 68,
+  "players": 68,
+  "teams": 4,
+  "matchups": 2,
+  "supportedMatchups": 2,
+  "playerWeeks": 68,
+  "supportedPlayerWeeks": 44,
+  "oneGameWeeks": 44,
+  "multiGameWeeks": 0,
+  "selectedPlayers": 40,
+  "decisions": 0,
+  "supportedDecisions": 0,
+  "settledSlots": 0
+ },
+ "rotation": {
+  "source": "real_rotation_fixture",
+  "rotationSource": "real_rotation_fixture",
+  "fixtureId": "prospective-2027-rotation-fixture-2",
+  "manifestSha256": "fb44288140520644e1d38801658825dbfe21f56e9f2840738d78bb7327c3fdab",
+  "realCoveredPlayerGames": 68,
+  "stubFallbackPlayerGames": 0,
+  "missingPlayerGames": 0,
+  "stubPlayerGamesAvailable": 0,
+  "fixtureMode": false
+ },
+ "armRows": {
+  "independent": {
+   "matchup": {
+    "n": 2,
+    "homeWinBrier": 0.036216,
+    "awayWinBrier": 0.036216,
+    "tieBrier": 0.0,
+    "meanPredictedHomeWin": 0.601562,
+    "realizedHomeWinRate": 0.5,
+    "meanPredictedTie": 0.0,
+    "realizedTieRate": 0.0,
+    "winReliability": [
+     {
+      "bin": "[0.2,0.4)",
+      "n": 1,
+      "meanPredicted": 0.2625,
+      "realizedRate": 0.0,
+      "absGap": 0.2625
+     },
+     {
+      "bin": "[0.8,1.0)",
+      "n": 1,
+      "meanPredicted": 0.940625,
+      "realizedRate": 1.0,
+      "absGap": 0.059375
+     }
+    ],
+    "tieReliability": [
+     {
+      "bin": "[0.0,0.2)",
+      "n": 2,
+      "meanPredicted": 0.0,
+      "realizedRate": 0.0,
+      "absGap": 0.0
+     }
+    ]
+   },
+   "weeklyHigh": {
+    "all": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": 0.085152,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "oneGameWeek": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": 0.085152,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "multiGameWeek": {
+     "n": 0,
+     "available": false
+    },
+    "selectedLineup": {
+     "n": 40,
+     "crps": 3.17579,
+     "crps320": 3.17579,
+     "meanBrier": 0.088202,
+     "meanBrierExact": 0.088202,
+     "meanPBeatsAtActual": 0.400391,
+     "brierByThreshold": {
+      "10.6": 0.195518,
+      "16.5": 0.084819,
+      "19.95": 0.036305,
+      "22.35": 0.036165
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.390156,
+      "16.5": 0.212344,
+      "19.95": 0.142109,
+      "22.35": 0.104531
+     }
+    }
+   },
+   "dependence": {
+    "sameGameAll": {
+     "pairs": 874,
+     "meanSpearman": -0.007837,
+     "positivePairs": 32,
+     "skippedConstant": 249
+    },
+    "sameGameTeammates": {
+     "pairs": 426,
+     "meanSpearman": -0.020023,
+     "positivePairs": 9,
+     "skippedConstant": 249
+    },
+    "sameGameOpponents": {
+     "pairs": 448,
+     "meanSpearman": 0.003751,
+     "positivePairs": 23,
+     "skippedConstant": 249
+    },
+    "crossGameSamePlayer": {
+     "pairs": 0,
+     "meanSpearman": null,
+     "positivePairs": 0,
+     "skippedConstant": 249
+    }
+   },
+   "marginals": {
+    "playerGamesChecked": 68,
+    "marginalsPreserved": true,
+    "fptsMismatches": 0,
+    "lineMultisetMismatches": 0,
+    "maxAbsFptsDiff": 0.0,
+    "baselineSource": "as_issued_marginals"
+   }
+  },
+  "joint_same_game": {
+   "matchup": {
+    "n": 2,
+    "homeWinBrier": 0.033525,
+    "awayWinBrier": 0.033525,
+    "tieBrier": 0.0,
+    "meanPredictedHomeWin": 0.584375,
+    "realizedHomeWinRate": 0.5,
+    "meanPredictedTie": 0.0,
+    "realizedTieRate": 0.0,
+    "winReliability": [
+     {
+      "bin": "[0.2,0.4)",
+      "n": 1,
+      "meanPredicted": 0.246875,
+      "realizedRate": 0.0,
+      "absGap": 0.246875
+     },
+     {
+      "bin": "[0.8,1.0)",
+      "n": 1,
+      "meanPredicted": 0.921875,
+      "realizedRate": 1.0,
+      "absGap": 0.078125
+     }
+    ],
+    "tieReliability": [
+     {
+      "bin": "[0.0,0.2)",
+      "n": 2,
+      "meanPredicted": 0.0,
+      "realizedRate": 0.0,
+      "absGap": 0.0
+     }
+    ]
+   },
+   "weeklyHigh": {
+    "all": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "oneGameWeek": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "multiGameWeek": {
+     "n": 0,
+     "available": false
+    },
+    "selectedLineup": {
+     "n": 40,
+     "crps": 3.17579,
+     "crps320": 3.17579,
+     "meanBrier": 0.088202,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.400391,
+     "brierByThreshold": {
+      "10.6": 0.195518,
+      "16.5": 0.084819,
+      "19.95": 0.036305,
+      "22.35": 0.036165
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.390156,
+      "16.5": 0.212344,
+      "19.95": 0.142109,
+      "22.35": 0.104531
+     }
+    }
+   },
+   "dependence": {
+    "sameGameAll": {
+     "pairs": 874,
+     "meanSpearman": 0.400603,
+     "positivePairs": 874,
+     "skippedConstant": 249
+    },
+    "sameGameTeammates": {
+     "pairs": 426,
+     "meanSpearman": 0.400544,
+     "positivePairs": 426,
+     "skippedConstant": 249
+    },
+    "sameGameOpponents": {
+     "pairs": 448,
+     "meanSpearman": 0.40066,
+     "positivePairs": 448,
+     "skippedConstant": 249
+    },
+    "crossGameSamePlayer": {
+     "pairs": 0,
+     "meanSpearman": null,
+     "positivePairs": 0,
+     "skippedConstant": 249
+    }
+   },
+   "marginals": {
+    "playerGamesChecked": 68,
+    "marginalsPreserved": true,
+    "fptsMismatches": 0,
+    "lineMultisetMismatches": 0,
+    "maxAbsFptsDiff": 0.0,
+    "baselineSource": "as_issued_marginals"
+   }
+  },
+  "joint_role_persistence": {
+   "matchup": {
+    "n": 2,
+    "homeWinBrier": 0.04876,
+    "awayWinBrier": 0.04876,
+    "tieBrier": 0.0,
+    "meanPredictedHomeWin": 0.6,
+    "realizedHomeWinRate": 0.5,
+    "meanPredictedTie": 0.0,
+    "realizedTieRate": 0.0,
+    "winReliability": [
+     {
+      "bin": "[0.2,0.4)",
+      "n": 1,
+      "meanPredicted": 0.296875,
+      "realizedRate": 0.0,
+      "absGap": 0.296875
+     },
+     {
+      "bin": "[0.8,1.0)",
+      "n": 1,
+      "meanPredicted": 0.903125,
+      "realizedRate": 1.0,
+      "absGap": 0.096875
+     }
+    ],
+    "tieReliability": [
+     {
+      "bin": "[0.0,0.2)",
+      "n": 2,
+      "meanPredicted": 0.0,
+      "realizedRate": 0.0,
+      "absGap": 0.0
+     }
+    ]
+   },
+   "weeklyHigh": {
+    "all": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "oneGameWeek": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "multiGameWeek": {
+     "n": 0,
+     "available": false
+    },
+    "selectedLineup": {
+     "n": 40,
+     "crps": 3.17579,
+     "crps320": 3.17579,
+     "meanBrier": 0.088202,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.400391,
+     "brierByThreshold": {
+      "10.6": 0.195518,
+      "16.5": 0.084819,
+      "19.95": 0.036305,
+      "22.35": 0.036165
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.390156,
+      "16.5": 0.212344,
+      "19.95": 0.142109,
+      "22.35": 0.104531
+     }
+    }
+   },
+   "dependence": {
+    "sameGameAll": {
+     "pairs": 874,
+     "meanSpearman": 0.001114,
+     "positivePairs": 28,
+     "skippedConstant": 249
+    },
+    "sameGameTeammates": {
+     "pairs": 426,
+     "meanSpearman": 0.002063,
+     "positivePairs": 14,
+     "skippedConstant": 249
+    },
+    "sameGameOpponents": {
+     "pairs": 448,
+     "meanSpearman": 0.000211,
+     "positivePairs": 14,
+     "skippedConstant": 249
+    },
+    "crossGameSamePlayer": {
+     "pairs": 0,
+     "meanSpearman": null,
+     "positivePairs": 0,
+     "skippedConstant": 249
+    }
+   },
+   "marginals": {
+    "playerGamesChecked": 68,
+    "marginalsPreserved": true,
+    "fptsMismatches": 0,
+    "lineMultisetMismatches": 0,
+    "maxAbsFptsDiff": 0.0,
+    "baselineSource": "as_issued_marginals"
+   }
+  },
+  "joint_combined": {
+   "matchup": {
+    "n": 2,
+    "homeWinBrier": 0.035791,
+    "awayWinBrier": 0.035791,
+    "tieBrier": 0.0,
+    "meanPredictedHomeWin": 0.571875,
+    "realizedHomeWinRate": 0.5,
+    "meanPredictedTie": 0.0,
+    "realizedTieRate": 0.0,
+    "winReliability": [
+     {
+      "bin": "[0.2,0.4)",
+      "n": 1,
+      "meanPredicted": 0.246875,
+      "realizedRate": 0.0,
+      "absGap": 0.246875
+     },
+     {
+      "bin": "[0.8,1.0)",
+      "n": 1,
+      "meanPredicted": 0.896875,
+      "realizedRate": 1.0,
+      "absGap": 0.103125
+     }
+    ],
+    "tieReliability": [
+     {
+      "bin": "[0.0,0.2)",
+      "n": 2,
+      "meanPredicted": 0.0,
+      "realizedRate": 0.0,
+      "absGap": 0.0
+     }
+    ]
+   },
+   "weeklyHigh": {
+    "all": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "oneGameWeek": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "multiGameWeek": {
+     "n": 0,
+     "available": false
+    },
+    "selectedLineup": {
+     "n": 40,
+     "crps": 3.17579,
+     "crps320": 3.17579,
+     "meanBrier": 0.088202,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.400391,
+     "brierByThreshold": {
+      "10.6": 0.195518,
+      "16.5": 0.084819,
+      "19.95": 0.036305,
+      "22.35": 0.036165
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.390156,
+      "16.5": 0.212344,
+      "19.95": 0.142109,
+      "22.35": 0.104531
+     }
+    }
+   },
+   "dependence": {
+    "sameGameAll": {
+     "pairs": 874,
+     "meanSpearman": 0.417758,
+     "positivePairs": 874,
+     "skippedConstant": 249
+    },
+    "sameGameTeammates": {
+     "pairs": 426,
+     "meanSpearman": 0.416945,
+     "positivePairs": 426,
+     "skippedConstant": 249
+    },
+    "sameGameOpponents": {
+     "pairs": 448,
+     "meanSpearman": 0.418532,
+     "positivePairs": 448,
+     "skippedConstant": 249
+    },
+    "crossGameSamePlayer": {
+     "pairs": 0,
+     "meanSpearman": null,
+     "positivePairs": 0,
+     "skippedConstant": 249
+    }
+   },
+   "marginals": {
+    "playerGamesChecked": 68,
+    "marginalsPreserved": true,
+    "fptsMismatches": 0,
+    "lineMultisetMismatches": 0,
+    "maxAbsFptsDiff": 0.0,
+    "baselineSource": "as_issued_marginals"
+   }
+  },
+  "feasible_team_combined": {
+   "matchup": {
+    "n": 2,
+    "homeWinBrier": 0.035352,
+    "awayWinBrier": 0.035352,
+    "tieBrier": 0.0,
+    "meanPredictedHomeWin": 0.56875,
+    "realizedHomeWinRate": 0.5,
+    "meanPredictedTie": 0.0,
+    "realizedTieRate": 0.0,
+    "winReliability": [
+     {
+      "bin": "[0.2,0.4)",
+      "n": 1,
+      "meanPredicted": 0.24375,
+      "realizedRate": 0.0,
+      "absGap": 0.24375
+     },
+     {
+      "bin": "[0.8,1.0)",
+      "n": 1,
+      "meanPredicted": 0.89375,
+      "realizedRate": 1.0,
+      "absGap": 0.10625
+     }
+    ],
+    "tieReliability": [
+     {
+      "bin": "[0.0,0.2)",
+      "n": 2,
+      "meanPredicted": 0.0,
+      "realizedRate": 0.0,
+      "absGap": 0.0
+     }
+    ]
+   },
+   "weeklyHigh": {
+    "all": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "oneGameWeek": {
+     "n": 44,
+     "crps": 3.113891,
+     "crps320": 3.113891,
+     "meanBrier": 0.085152,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.39652,
+     "brierByThreshold": {
+      "10.6": 0.197617,
+      "16.5": 0.077109,
+      "19.95": 0.033005,
+      "22.35": 0.032878
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.357386,
+      "16.5": 0.193111,
+      "19.95": 0.129261,
+      "22.35": 0.095099
+     }
+    },
+    "multiGameWeek": {
+     "n": 0,
+     "available": false
+    },
+    "selectedLineup": {
+     "n": 40,
+     "crps": 3.17579,
+     "crps320": 3.17579,
+     "meanBrier": 0.088202,
+     "meanBrierExact": null,
+     "meanPBeatsAtActual": 0.400391,
+     "brierByThreshold": {
+      "10.6": 0.195518,
+      "16.5": 0.084819,
+      "19.95": 0.036305,
+      "22.35": 0.036165
+     },
+     "exactBrierByThreshold": {
+      "10.6": 0.390156,
+      "16.5": 0.212344,
+      "19.95": 0.142109,
+      "22.35": 0.104531
+     }
+    }
+   },
+   "dependence": {
+    "sameGameAll": {
+     "pairs": 874,
+     "meanSpearman": 0.425274,
+     "positivePairs": 874,
+     "skippedConstant": 249
+    },
+    "sameGameTeammates": {
+     "pairs": 426,
+     "meanSpearman": 0.423905,
+     "positivePairs": 426,
+     "skippedConstant": 249
+    },
+    "sameGameOpponents": {
+     "pairs": 448,
+     "meanSpearman": 0.426576,
+     "positivePairs": 448,
+     "skippedConstant": 249
+    },
+    "crossGameSamePlayer": {
+     "pairs": 0,
+     "meanSpearman": null,
+     "positivePairs": 0,
+     "skippedConstant": 249
+    }
+   },
+   "marginals": {
+    "playerGamesChecked": 68,
+    "marginalsPreserved": true,
+    "fptsMismatches": 0,
+    "lineMultisetMismatches": 0,
+    "maxAbsFptsDiff": 0.0,
+    "baselineSource": "real_rotation_fixture"
+   }
+  }
+ },
+ "matchupRows": [
+  {
+   "matchupId": "realgame-0022500318-1610612755-vs-1610612764",
+   "week": 10,
+   "supported": true,
+   "unsupportedReasons": [],
+   "realizedTotals": {
+    "home": 140.25,
+    "away": 106.7
+   },
+   "realizedOutcome": "home",
+   "settledScores": {
+    "home": 0.0,
+    "away": 0.0
+   },
+   "lineups": {
+    "home": {
+     "assignment": {
+      "PG": "1642845",
+      "SG": "202331",
+      "G": "1642272",
+      "SF": "1642348",
+      "PF": "1631133",
+      "F": "1631230",
+      "C": "1641737",
+      "UTIL#0": "1641780",
+      "UTIL#1": "1630178",
+      "UTIL#2": "203083"
+     },
+     "totalProjected": 96.25,
+     "benchPlayers": [
+      "1642282",
+      "201569"
+     ],
+     "settledSlots": []
+    },
+    "away": {
+     "assignment": {
+      "PG": "1642267",
+      "SG": "1631103",
+      "G": "1642273",
+      "SF": "1641731",
+      "PF": "1630551",
+      "F": "1641715",
+      "C": "1630264",
+      "UTIL#0": "1642860",
+      "UTIL#1": "203468",
+      "UTIL#2": "1628963"
+     },
+     "totalProjected": 63.95,
+     "benchPlayers": [
+      "1641774"
+     ],
+     "settledSlots": []
+    }
+   },
+   "arms": {
+    "independent": {
+     "homeWinCount": 301,
+     "awayWinCount": 19,
+     "tieCount": 0,
+     "homeWin": 0.940625,
+     "awayWin": 0.059375,
+     "tie": 0.0,
+     "meanHome": 101.800469,
+     "meanAway": 69.016875,
+     "stdHome": 18.62564,
+     "stdAway": 13.203264,
+     "homeQuantiles": {
+      "p10": 78.95,
+      "p25": 88.59,
+      "p50": 99.6,
+      "p75": 115.1,
+      "p90": 126.26
+     },
+     "awayQuantiles": {
+      "p10": 53.2,
+      "p25": 58.87,
+      "p50": 68.53,
+      "p75": 77.6,
+      "p90": 85.19
+     }
+    },
+    "joint_same_game": {
+     "homeWinCount": 295,
+     "awayWinCount": 25,
+     "tieCount": 0,
+     "homeWin": 0.921875,
+     "awayWin": 0.078125,
+     "tie": 0.0,
+     "meanHome": 101.800469,
+     "meanAway": 69.016875,
+     "stdHome": 46.452559,
+     "stdAway": 28.658373,
+     "homeQuantiles": {
+      "p10": 48.45,
+      "p25": 68.23,
+      "p50": 97.12,
+      "p75": 129.64,
+      "p90": 165.27
+     },
+     "awayQuantiles": {
+      "p10": 34.95,
+      "p25": 49.4,
+      "p50": 66.55,
+      "p75": 86.0,
+      "p90": 106.56
+     }
+    },
+    "joint_role_persistence": {
+     "homeWinCount": 289,
+     "awayWinCount": 31,
+     "tieCount": 0,
+     "homeWin": 0.903125,
+     "awayWin": 0.096875,
+     "tie": 0.0,
+     "meanHome": 101.800469,
+     "meanAway": 69.016875,
+     "stdHome": 22.980008,
+     "stdAway": 14.33799,
+     "homeQuantiles": {
+      "p10": 73.68,
+      "p25": 85.55,
+      "p50": 100.38,
+      "p75": 116.6,
+      "p90": 133.53
+     },
+     "awayQuantiles": {
+      "p10": 49.83,
+      "p25": 59.31,
+      "p50": 69.4,
+      "p75": 78.88,
+      "p90": 86.5
+     }
+    },
+    "joint_combined": {
+     "homeWinCount": 287,
+     "awayWinCount": 33,
+     "tieCount": 0,
+     "homeWin": 0.896875,
+     "awayWin": 0.103125,
+     "tie": 0.0,
+     "meanHome": 101.800469,
+     "meanAway": 69.016875,
+     "stdHome": 46.704238,
+     "stdAway": 30.077901,
+     "homeQuantiles": {
+      "p10": 43.63,
+      "p25": 67.55,
+      "p50": 98.45,
+      "p75": 133.12,
+      "p90": 160.23
+     },
+     "awayQuantiles": {
+      "p10": 32.24,
+      "p25": 47.24,
+      "p50": 69.0,
+      "p75": 90.44,
+      "p90": 104.91
+     }
+    },
+    "feasible_team_combined": {
+     "homeWinCount": 286,
+     "awayWinCount": 34,
+     "tieCount": 0,
+     "homeWin": 0.89375,
+     "awayWin": 0.10625,
+     "tie": 0.0,
+     "meanHome": 101.800469,
+     "meanAway": 69.016875,
+     "stdHome": 47.869101,
+     "stdAway": 30.459597,
+     "homeQuantiles": {
+      "p10": 46.31,
+      "p25": 65.44,
+      "p50": 96.8,
+      "p75": 132.25,
+      "p90": 163.67
+     },
+     "awayQuantiles": {
+      "p10": 33.48,
+      "p25": 45.34,
+      "p50": 66.42,
+      "p75": 89.5,
+      "p90": 106.88
+     }
+    }
+   },
+   "armAvailability": {
+    "independent": {
+     "available": true
+    },
+    "joint_same_game": {
+     "available": true
+    },
+    "joint_role_persistence": {
+     "available": true
+    },
+    "joint_combined": {
+     "available": true
+    },
+    "feasible_team_combined": {
+     "available": true,
+     "rotationSource": "real_rotation_fixture",
+     "fixtureId": "prospective-2027-rotation-fixture-2",
+     "manifestSha256": "fb44288140520644e1d38801658825dbfe21f56e9f2840738d78bb7327c3fdab",
+     "realCoveredPlayerGames": 68,
+     "stubFallbackPlayerGames": 0
+    }
+   }
+  },
+  {
+   "matchupId": "realgame-0022500320-1610612738-vs-1610612752",
+   "week": 10,
+   "supported": true,
+   "unsupportedReasons": [],
+   "realizedTotals": {
+    "home": 116.85,
+    "away": 117.45
+   },
+   "realizedOutcome": "away",
+   "settledScores": {
+    "home": 0.0,
+    "away": 0.0
+   },
+   "lineups": {
+    "home": {
+     "assignment": {
+      "PG": "1630202",
+      "SG": "1629014",
+      "G": "1627759",
+      "SF": "1641775",
+      "PF": "1631169",
+      "F": "1630573",
+      "C": "1629674",
+      "UTIL#0": "1628401",
+      "UTIL#1": "1631248",
+      "UTIL#2": "1642864"
+     },
+     "totalProjected": 105.05,
+     "benchPlayers": [
+      "1642873"
+     ],
+     "settledSlots": []
+    },
+    "away": {
+     "assignment": {
+      "PG": "1630540",
+      "SG": "1642278",
+      "G": "1628973",
+      "SF": "1628969",
+      "PF": "1626157",
+      "F": "1628404",
+      "C": "1629011",
+      "UTIL#0": "1627824",
+      "UTIL#1": "203903",
+      "UTIL#2": "1642885"
+     },
+     "totalProjected": 119.55,
+     "benchPlayers": [],
+     "settledSlots": []
+    }
+   },
+   "arms": {
+    "independent": {
+     "homeWinCount": 84,
+     "awayWinCount": 236,
+     "tieCount": 0,
+     "homeWin": 0.2625,
+     "awayWin": 0.7375,
+     "tie": 0.0,
+     "meanHome": 108.377187,
+     "meanAway": 123.380625,
+     "stdHome": 17.231076,
+     "stdAway": 17.020173,
+     "homeQuantiles": {
+      "p10": 86.9,
+      "p25": 96.78,
+      "p50": 106.68,
+      "p75": 119.78,
+      "p90": 129.77
+     },
+     "awayQuantiles": {
+      "p10": 101.87,
+      "p25": 112.12,
+      "p50": 122.83,
+      "p75": 135.01,
+      "p90": 145.93
+     }
+    },
+    "joint_same_game": {
+     "homeWinCount": 79,
+     "awayWinCount": 241,
+     "tieCount": 0,
+     "homeWin": 0.246875,
+     "awayWin": 0.753125,
+     "tie": 0.0,
+     "meanHome": 108.377187,
+     "meanAway": 123.380625,
+     "stdHome": 42.899225,
+     "stdAway": 39.213622,
+     "homeQuantiles": {
+      "p10": 51.73,
+      "p25": 76.99,
+      "p50": 108.82,
+      "p75": 137.85,
+      "p90": 158.88
+     },
+     "awayQuantiles": {
+      "p10": 73.81,
+      "p25": 94.74,
+      "p50": 124.33,
+      "p75": 145.35,
+      "p90": 174.1
+     }
+    },
+    "joint_role_persistence": {
+     "homeWinCount": 95,
+     "awayWinCount": 225,
+     "tieCount": 0,
+     "homeWin": 0.296875,
+     "awayWin": 0.703125,
+     "tie": 0.0,
+     "meanHome": 108.377187,
+     "meanAway": 123.380625,
+     "stdHome": 19.994092,
+     "stdAway": 19.144391,
+     "homeQuantiles": {
+      "p10": 80.89,
+      "p25": 94.64,
+      "p50": 110.4,
+      "p75": 122.16,
+      "p90": 133.75
+     },
+     "awayQuantiles": {
+      "p10": 99.91,
+      "p25": 111.49,
+      "p50": 123.03,
+      "p75": 135.34,
+      "p90": 147.52
+     }
+    },
+    "joint_combined": {
+     "homeWinCount": 79,
+     "awayWinCount": 241,
+     "tieCount": 0,
+     "homeWin": 0.246875,
+     "awayWin": 0.753125,
+     "tie": 0.0,
+     "meanHome": 108.377187,
+     "meanAway": 123.380625,
+     "stdHome": 42.058701,
+     "stdAway": 40.27068,
+     "homeQuantiles": {
+      "p10": 53.19,
+      "p25": 79.95,
+      "p50": 106.67,
+      "p75": 138.36,
+      "p90": 162.27
+     },
+     "awayQuantiles": {
+      "p10": 72.64,
+      "p25": 96.84,
+      "p50": 122.03,
+      "p75": 149.19,
+      "p90": 177.85
+     }
+    },
+    "feasible_team_combined": {
+     "homeWinCount": 78,
+     "awayWinCount": 242,
+     "tieCount": 0,
+     "homeWin": 0.24375,
+     "awayWin": 0.75625,
+     "tie": 0.0,
+     "meanHome": 108.377187,
+     "meanAway": 123.380625,
+     "stdHome": 42.245649,
+     "stdAway": 39.855969,
+     "homeQuantiles": {
+      "p10": 57.67,
+      "p25": 78.25,
+      "p50": 110.12,
+      "p75": 131.47,
+      "p90": 167.05
+     },
+     "awayQuantiles": {
+      "p10": 71.14,
+      "p25": 97.32,
+      "p50": 123.62,
+      "p75": 144.75,
+      "p90": 172.0
+     }
+    }
+   },
+   "armAvailability": {
+    "independent": {
+     "available": true
+    },
+    "joint_same_game": {
+     "available": true
+    },
+    "joint_role_persistence": {
+     "available": true
+    },
+    "joint_combined": {
+     "available": true
+    },
+    "feasible_team_combined": {
+     "available": true,
+     "rotationSource": "real_rotation_fixture",
+     "fixtureId": "prospective-2027-rotation-fixture-2",
+     "manifestSha256": "fb44288140520644e1d38801658825dbfe21f56e9f2840738d78bb7327c3fdab",
+     "realCoveredPlayerGames": 68,
+     "stubFallbackPlayerGames": 0
+    }
+   }
+  }
+ ],
+ "unsupported": {
+  "playerWeeks": [
+   {
+    "playerId": "1626162",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1628369",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1628384",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1628449",
+    "week": 10,
+    "reason": "all_verified_dnp"
+   },
+   {
+    "playerId": "1629013",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1629656",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1630214",
+    "week": 10,
+    "reason": "all_verified_dnp"
+   },
+   {
+    "playerId": "1630536",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1630557",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1630568",
+    "week": 10,
+    "reason": "all_verified_dnp"
+   },
+   {
+    "playerId": "1630570",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1630574",
+    "week": 10,
+    "reason": "all_verified_dnp"
+   },
+   {
+    "playerId": "1631199",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1641787",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1641998",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1642259",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1642358",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1642359",
+    "week": 10,
+    "reason": "all_verified_dnp"
+   },
+   {
+    "playerId": "1642364",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1642848",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "1642917",
+    "week": 10,
+    "reason": "pending_final"
+   },
+   {
+    "playerId": "200768",
+    "week": 10,
+    "reason": "all_verified_dnp"
+   },
+   {
+    "playerId": "203114",
+    "week": 10,
+    "reason": "all_verified_dnp"
+   },
+   {
+    "playerId": "203954",
+    "week": 10,
+    "reason": "pending_final"
+   }
+  ],
+  "matchups": [],
+  "decisions": []
+ },
+ "notes": "Real 2025-12-02 games from the regenerated v2 rotation fixture; complete feasible box lines exactly rescored; NBA teams as diagnostic rosters; tracked Task 2 outcome manifest; v2 recheck (2027-01-02). Scenario A (task2-real-team-weeks) not rerun: Task 2 merged predictions/Sleeper run sources are absent."
+}

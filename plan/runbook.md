@@ -522,9 +522,11 @@ release-eligible pairs, `releaseConclusion=pending_headline_minimum`,
 abstained, candidate 45 issued; `clockMode=live`; `qualifiesForRelease=true`)
 and a second slot `H24@2027-01-02T00:00:00Z` (games `0022600494`/`0022600495`)
 at `2027-01-01T23:52:00Z` (85 cases/170 records; baseline 82 fallback + 3
-abstained, candidate 85 issued; `qualifiesForRelease=true`), with replay
-preserving the original evidence. The cumulative two-slot pending grade is
-`grade-951f961f5b9d0f81` (130 pending outcomes). The live v2 baseline is not
+abstained, candidate 85 issued; `qualifiesForRelease=true`), then `00:30Z`
+(48 cases/96 rows, issue/commit `2027-01-02T00:51:45Z`) and `01:00Z` (99
+cases/198 rows, distinct issue `00:55:24Z`/commit `00:55:25Z`), with replay
+preserving the original evidence. The cumulative four-slot pending grade is
+`grade-ae2c936830217551` (277 pending outcomes). The live v2 baseline is not
 release-eligible because the rebuilt DB lacks archived calibration
 artifacts/pooled maps (baseline served an uncalibrated fallback); the earlier
 `18:00Z` v2 slot was missed and is not label-derivable while uncaptured.
@@ -532,8 +534,11 @@ Evidence is in `implementation/prospective-2027/part-1-fix-4/live-20270101/`
 and the [live-run report](../implementation/part-1-fix-4-successor-protocol-live-run-20270102.md).
 The real rotation v2 package was also regenerated from the rebuilt DB
 (`part-2-task-5/diagnostic-2/`; active fixture `fb442881…`, v1 archived under
-`part-1-fix-5/rotation-fixture-v1/`); full Part II.6 rerun/re-pin still needs
-Task 2 predictions and Dec 29 Sleeper run sources.
+`part-1-fix-5/rotation-fixture-v1/`); a partial II.6 v2 recheck ran
+(`part-2-task-6/rotation-v2-recheck/`: fixture arms unchanged,
+`ii5-feasible-real-games` 68 player-games/44 supported with small arm shifts),
+while the full rerun/re-pin (scenario A) still needs Task 2 predictions and
+Dec 29 Sleeper run sources.
 
 **Regrade after verified finals.** The main DB snapshot dated
 `2026-12-30T14:16:42Z` has no verified finals for the 2026-12-31 target games.

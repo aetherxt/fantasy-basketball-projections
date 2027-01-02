@@ -1,0 +1,213 @@
+{
+  "checkedAtUtc": "2027-01-02T00:49:45Z",
+  "checks": {
+    "arms": {
+      "arms": [
+        "released_baseline",
+        "recent_workload"
+      ],
+      "baseline": {
+        "calibrationMode": "artifact_then_uncalibrated",
+        "fitSha256": "5f7e76658f0a33b6379572975712a8c277bf5c5946aef5c459306c57a31913fd",
+        "historicalReference": true,
+        "modelVersion": "quarter-role-closing-6",
+        "providerId": "released_production_comparator",
+        "providerVersion": "a03b-released-comparator-1"
+      },
+      "candidate": {
+        "artifactVersion": "recent-workload-task2-diagnostic-prior-1",
+        "fitSha256": "813fcfc86b0b87053cb8f4e7f3875b1dc9b9852c6782e6e27cdc71667d805072",
+        "priorFitCutoffUtc": "2026-12-09T12:00:00Z",
+        "priorPoolBlock": "diagnostic",
+        "priorPoolSha256": "312705d85945ba55d382e3ed76106a8b6e4d71dfee3496e1fbb6b72844e28518",
+        "tuningSha256": "acd01da54e24a1fe190f0d596014a8b6a7d9efe84275d43c880aaffa9f82e924"
+      },
+      "drawCount": 320,
+      "ok": true,
+      "scoringRevision": "37f110a6426b573b"
+    },
+    "database": {
+      "ok": true,
+      "opened": "read-only (mode=ro, PRAGMA query_only=ON)",
+      "path": "data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3",
+      "sha256": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+      "tables": 80,
+      "writableByProducer": false
+    },
+    "origin": {
+      "eligibleCaseCount": 48,
+      "eligiblePlayers": [
+        "1626156",
+        "1627827",
+        "1628997",
+        "1629023",
+        "1629111",
+        "1629638",
+        "1629652",
+        "1629655",
+        "1630168",
+        "1630230",
+        "1630526",
+        "1630552",
+        "1630557",
+        "1630583",
+        "1630592",
+        "1630598",
+        "1630619",
+        "1630700",
+        "1630811",
+        "1631108",
+        "1631132",
+        "1631204",
+        "1631210",
+        "1631216",
+        "1631243",
+        "1641724",
+        "1641726",
+        "1641844",
+        "1641890",
+        "1642258",
+        "1642368",
+        "1642383",
+        "1642484",
+        "1642843",
+        "1642854",
+        "1642933",
+        "1642939",
+        "1642967",
+        "1643412",
+        "1643516",
+        "1643539",
+        "1643544",
+        "1643547",
+        "1643572",
+        "1643588",
+        "202681",
+        "203468",
+        "203939"
+      ],
+      "excludedGames": [],
+      "existingRows": 0,
+      "expectedRows": 96,
+      "gameIds": [
+        "0022600496"
+      ],
+      "games": [
+        {
+          "gameId": "0022600496",
+          "rescheduled": false,
+          "scheduledTipoffUtc": "2027-01-03T00:30:00Z",
+          "targetDate": "2027-01-02"
+        }
+      ],
+      "knownDateBound": "2027-01-01",
+      "missingRows": 96,
+      "observedSourceCutoffUtc": "2027-01-01T21:27:37Z",
+      "offsetHours": 24.0,
+      "ok": true,
+      "origin": "2027-01-02T00:30:00Z",
+      "originSlot": "H24@2027-01-02T00:30:00Z",
+      "publication": {
+        "beforeTipoff": true,
+        "clockMode": "live",
+        "deltaMinutes": 19.75,
+        "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+        "frozenBoundaryOk": true,
+        "lateIssuance": false,
+        "note": "preflight is read-only and uses the real wall clock; publication requires issue AND post-append commit inside the window, after freeze and strictly before the origin-known tipoff",
+        "nowUtc": "2027-01-02T00:49:45Z",
+        "protocolFrozenAtUtc": "2027-01-01T16:19:58Z",
+        "toleranceMinutes": 30.0,
+        "withinWindow": true
+      },
+      "scheduleKnownFrom": "2027-01-01T21:27:37.572674+00:00",
+      "scheduleRevision": "sched-2026-da355b4e5b342b0a",
+      "scheduleSource": "task5_schedule_revisions",
+      "scheduledTipoffUtc": "2027-01-03T00:30:00Z",
+      "slotName": "H24",
+      "targetDates": [
+        "2027-01-02"
+      ],
+      "universeStatuses": [
+        "authoritative_with_unknown_identity_candidates"
+      ],
+      "unknownCandidates": 1
+    },
+    "protocol": {
+      "clockMode": "live",
+      "firstEligibleSlotUtc": "2027-01-01T18:00:00Z",
+      "frozenAtUtc": "2027-01-01T16:19:58Z",
+      "frozenBoundaryOk": true,
+      "id": "prospective-workload-2027",
+      "ok": true,
+      "path": "implementation/prospective-2027/protocol/protocol.json",
+      "publicationToleranceMinutes": 30.0,
+      "sha256": "5fd85b119a4096ef984f0afe238e732d67c4558029949e0caf20ae079e52bb93",
+      "status": "frozen",
+      "version": 2
+    },
+    "readOnlyProof": {
+      "changed": [],
+      "databaseSha256After": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+      "databaseSha256Before": "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea",
+      "note": "no database, store or protocol bytes changed during preflight",
+      "ok": true,
+      "watched": [
+        "captureManifest",
+        "database",
+        "protocol",
+        "storeAppendLog",
+        "storeManifest",
+        "storeRecords",
+        "universe"
+      ]
+    },
+    "storage": {
+      "captureRoot": "data/eval/prospective-2027/capture-v2",
+      "captureRootWritable": true,
+      "freeBytes": 177210249216,
+      "minFreeBytes": 104857600,
+      "note": "preflight writes nothing; headroom checked read-only",
+      "ok": true
+    },
+    "store": {
+      "databasePinned": true,
+      "exists": true,
+      "ok": true,
+      "protocolMatches": true,
+      "validation": {
+        "armCounts": {
+          "recent_workload": 130,
+          "released_baseline": 130
+        },
+        "distinctRowKeys": 260,
+        "manifestSha256": "233fe2caf36ce6a16354628cee284387735d82abd1714ac697bb6efec7f7fc31",
+        "recordCount": 260,
+        "recordsSha256": "78e0b24e6e08563ef8e5d55cb30187fca0be449ea1c4d207dd9bc51ace81d6ea",
+        "statusCounts": {
+          "abstained": 4,
+          "fallback": 126,
+          "issued": 130
+        },
+        "storeDir": "/home/aether/Documents/fantasy-basketball-projections/data/eval/prospective-2027/capture-v2/store",
+        "storeVersion": "prospective-2027-forecast-store-1"
+      }
+    }
+  },
+  "clockMode": "live",
+  "errors": [],
+  "ok": true,
+  "paths": {
+    "captureManifest": "data/eval/prospective-2027/capture-v2/capture-manifest.json",
+    "captureRoot": "data/eval/prospective-2027/capture-v2",
+    "database": "data/eval/prospective-2027/working/pretip-v2-20270101T2200Z.sqlite3",
+    "protocol": "implementation/prospective-2027/protocol/protocol.json",
+    "store": "data/eval/prospective-2027/capture-v2/store",
+    "universe": "data/eval/prospective-2027/capture-v2/universe.jsonl"
+  },
+  "readOnly": true,
+  "schemaVersion": "prospective-2027-pretip-preflight-1",
+  "warnings": [
+    "96 expected rows not yet published for H24@2027-01-02T00:30:00Z (capture pending)"
+  ]
+}

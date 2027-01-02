@@ -75,11 +75,12 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
   [implementation-agent notes](../plan/implementation-agent.md)), preflight
   passed and the first v2 slot `H24@2027-01-01T22:00:00Z` was captured
   (45 cases/90 records; issue/commit `22:26:10Z`; `qualifiesForRelease=true`),
-  then a second slot `H24@2027-01-02T00:00:00Z` at `2027-01-01T23:52:00Z`
-  (85 cases/170 records; baseline 82 fallback + 3 abstained, candidate 85
-  issued; `qualifiesForRelease=true`); replay preserved original evidence for
-  both; the cumulative two-slot pending v2 grade is
-  `grade-951f961f5b9d0f81` (130 pending outcomes; baseline calibration
+  then slots `H24@2027-01-02T00:00:00Z` at `2027-01-01T23:52:00Z` (85
+  cases/170 records), `00:30Z` (48 cases/96 records, issue/commit
+  `2027-01-02T00:51:45Z`) and `01:00Z` (99 cases/198 records, distinct issue
+  `00:55:24Z`/commit `00:55:25Z`), all `qualifiesForRelease=true`; replay
+  preserved original evidence; the cumulative four-slot pending v2 grade is
+  `grade-ae2c936830217551` (277 pending outcomes; baseline calibration
   provenance denied release because archived calibration artifacts are absent
   from the rebuilt DB); the v1 original pair regraded from tracked evidence
   under archived v1 protocol is `grade-7603562ab76bdf77` (27 verified
@@ -102,7 +103,10 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
   `part-1-fix-5/rotation-fixture-v1/`), tests updated and green (98
   rotation/joint-weekly). Full Part II.6 rerun/re-pin remains blocked on
   Task 2 `predictions-merged.npz` and Dec 29 Sleeper sources; the original
-  Dec 16-29 replay DB remains absent (provenance disclosed).
+  Dec 16-29 replay DB remains absent (provenance disclosed). Partial II.6 v2
+  recheck: [rotation-v2-recheck](prospective-2027/part-2-task-6/rotation-v2-recheck/recheck-summary.json)
+  (fixture arms unchanged; `ii5-feasible-real-games` 68 player-games/44
+  supported, all 5 arms slightly changed; scenario A blocked).
 - Fix 5b zero-history prior:
   [Report](part-1-fix-5-prior-empty-history-20270101-151653.md) ·
   [Handoff](prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md) ·

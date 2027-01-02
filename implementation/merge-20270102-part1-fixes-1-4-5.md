@@ -242,6 +242,18 @@ primary eligible cases, 130 pending outcomes, 0 matched/release pairs,
 `pending_no_verified_played_outcomes`; accountancy captured 2 slots/130 cases;
 baseline calibration provenance still denies release.
 
+**Slots 3 and 4 (2027-01-02T00:30:00Z / 01:00:00Z).** Two further windows
+were captured: `00:30Z` (game `0022600496`; 48 cases/96 rows; issue/commit
+`2027-01-02T00:51:45Z`; baseline 46 fallback + 2 abstained, candidate 48
+issued; records `4be59770…`) and `01:00Z` (games `0022600497`/`0022600498`;
+99 cases/198 rows; distinct issue `00:55:24Z` / commit `00:55:25Z`; baseline
+95 fallback + 4 abstained, candidate 99 issued; records `32adb9b3…`), both
+live-clock `qualifiesForRelease=true` with replay preserving evidence.
+Cumulative four-slot grade `grade-ae2c936830217551`
+(`lbl-a4e7a47e1a67752c`): 277 primary eligible cases, 277 pending outcomes,
+0 matched/release pairs; accountancy captured 4 slots/277 cases, 0 derived
+missed; baseline calibration provenance still denies release.
+
 **Rotation v2 regenerated and re-pinned (Fix 5a).** Using the rebuilt
 archive-derived DB (`dfc8c5be…`; original Dec 16-29 replay DB absent),
 `build_diagnostic.py --db data/player-projections.sqlite3 --out
@@ -254,14 +266,21 @@ real v2 package (68.24 s): active fixture now
 reproducible (`reproducible=true`, 24 artifact entries ok, saved/current/fresh
 manifest match); archived v1 fixture preserved byte-identically under
 `part-1-fix-5/rotation-fixture-v1/` (`7373bc82…`). Tests updated for active v2
-and archived v1; 98 rotation/joint-weekly tests OK. Full Part II.6 rerun/re-pin
-remains blocked on missing Task 2 `predictions-merged.npz` and Dec 29 Sleeper
-run sources; archived II.6 outputs remain v1-only. Provenance caveat: v2 used
+and archived v1; 98 rotation/joint-weekly tests OK. Partial Part II.6 recheck
+performed (`part-2-task-6/rotation_v2_recheck.py` → `rotation-v2-recheck/`):
+fixture evaluation counts and arms unchanged; `ii5-feasible-real-games`
+reproduces 68 player-games / 44 supported with all 5 arms changed slightly
+(weekly-high CRPS 3.104713→3.113891, meanBrier 0.084984→0.085152; matchup
+home-win Brier changes per arm, e.g. independent 0.037754→0.036216); scenario
+A (`task2-real-team-weeks`) was not rerun because Task 2
+`predictions-merged.npz` and Dec 29 Sleeper run sources are absent, so the
+archived II.6 outputs remain untouched and v1-only. Provenance caveat: v2 used
 the rebuilt archive DB, not the original Dec 16-29 replay DB vintage.
 
 **Still open:** release-eligible calibrated baseline, future
 v2 outcomes after the archive advances, a fresh snapshot for later v2
 captures, the missed `18:00Z` slot (not label-derivable until a
 capture-manifest expected-slots enhancement or protocol revision), full
-Part II.6 rerun/re-pin (Task 2 predictions + Sleeper sources absent), and
-Task 2/Part II.1 reruns (predictions/prior pickle/run sources absent).
+Part II.6 scenario-A/regrade re-pin (Task 2 predictions + Sleeper sources
+absent; partial v2 recheck recorded), and Task 2/Part II.1 reruns
+(predictions/prior pickle/run sources absent).
