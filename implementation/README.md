@@ -74,9 +74,12 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
   data from Sleeper + the public archive (see
   [implementation-agent notes](../plan/implementation-agent.md)), preflight
   passed and the first v2 slot `H24@2027-01-01T22:00:00Z` was captured
-  (45 cases/90 records; issue/commit `22:26:10Z`; `qualifiesForRelease=true`);
-  replay preserved original evidence; the pending v2 grade is
-  `grade-e1c3ff80677e99e8` (45 pending outcomes; baseline calibration
+  (45 cases/90 records; issue/commit `22:26:10Z`; `qualifiesForRelease=true`),
+  then a second slot `H24@2027-01-02T00:00:00Z` at `2027-01-01T23:52:00Z`
+  (85 cases/170 records; baseline 82 fallback + 3 abstained, candidate 85
+  issued; `qualifiesForRelease=true`); replay preserved original evidence for
+  both; the cumulative two-slot pending v2 grade is
+  `grade-951f961f5b9d0f81` (130 pending outcomes; baseline calibration
   provenance denied release because archived calibration artifacts are absent
   from the rebuilt DB); the v1 original pair regraded from tracked evidence
   under archived v1 protocol is `grade-7603562ab76bdf77` (27 verified
@@ -92,10 +95,14 @@ no candidate enters the dashboard.** [Integration merge report](merge-20261231-0
   `implementation/prospective-2027/part-2-task-5/build_diagnostic.py`,
   `tests/test_challenger_rotation.py` (67 tests) ·
   [synthetic rehearsal](prospective-2027/part-1-fix-5/rotation-synthetic/rehearsal-summary.json)
-  (`{0,1,2}` OT draws; archived v1 package untouched, real v2
-  regeneration/re-pin and II.6 rerun still blocked: the rebuilt DB now has
-  archive history, but the Dec 16-29 replay coverage DB and Task 2 artifacts
-  remain absent; the initial live run used the rebuilt DB only where noted).
+  (`{0,1,2}` OT draws). After the data rebuild, the real v2 package was
+  regenerated from the rebuilt archive-derived DB
+  ([v2 evidence](prospective-2027/part-2-task-5/diagnostic-2/);
+  active fixture `fb442881…`/`0174711d…`; v1 archived byte-identically under
+  `part-1-fix-5/rotation-fixture-v1/`), tests updated and green (98
+  rotation/joint-weekly). Full Part II.6 rerun/re-pin remains blocked on
+  Task 2 `predictions-merged.npz` and Dec 29 Sleeper sources; the original
+  Dec 16-29 replay DB remains absent (provenance disclosed).
 - Fix 5b zero-history prior:
   [Report](part-1-fix-5-prior-empty-history-20270101-151653.md) ·
   [Handoff](prospective-2027/part-1-fix-5/prior-empty-history-fix-handoff.md) ·

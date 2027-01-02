@@ -89,9 +89,27 @@ No edits to `plan/*.md`, `implementation/README.md`, `part-2-task-5` evidence/fi
 
 ## 5. Regeneration status and exact commands
 
-**BLOCKED here (honest):** the real replay DB and dependent inputs are absent from this checkout:
-- `data/eval/20261229/dec16-29/working/coverage.sqlite3` (required for real v2 regeneration);
-- `data/eval/20261230/online-role-updates/{cases,outcomes,predictions}` and `data/eval/20261229/dec16-29/refresh-runs/20261229T070133610379Z/sources` (required by Part II.6 `run_diagnostic.py`). The main DB `data/player-projections.sqlite3` was rebuilt and is present after 2027-01-01/02 (Sleeper + public archive; see output work/plan/implementation-agent.md); it does not replace the Dec 16-29 replay DB or Task 2 artifacts, so real v2 regeneration/II.6 remain blocked.
+**Update 2027-01-02 UTC — real v2 regenerated and active; II.6 rerun still blocked.**
+The main DB `data/player-projections.sqlite3` was rebuilt on 2027-01-01/02 from
+Sleeper + public archive (see `plan/implementation-agent.md`; snapshot
+`dfc8c5be…`). The fixed runner was run against it with
+`--out implementation/prospective-2027/part-2-task-5/diagnostic-2
+--fixture-root model/fixtures/prospective-2027/rotation --replace-fixture`
+(68.24 s): v2 evidence written to `diagnostic-2/`, active fixture replaced
+with `prospective-2027-rotation-fixture-2` (`manifest.json` `fb442881…`,
+`fixtureDataSha256` `0174711d…`), `--check` reproducible (24 artifact entries
+ok, saved/current/fresh manifest match), archived v1 fixture copied
+byte-identically to `part-1-fix-5/rotation-fixture-v1/` (`7373bc82…`) before
+replacement. OT draws are now `{0:294,1:17,2:9}` / `{0:318,1:2}` per
+real team-game vs v1 `{0:294,2:26}` / `{0:318,2:2}`; constraints 1.0; line
+audit 0 mismatches. **Provenance caveat:** the original
+`data/eval/20261229/dec16-29/working/coverage.sqlite3` remains absent, so the
+regeneration used the rebuilt archive-derived DB (different
+provenance/`known_from`/vintage); disclose this in any use. Part II.6 rerun
+and re-pin remains blocked on missing Task 2 `predictions-merged.npz` and Dec
+29 Sleeper run sources; archived II.6 outputs stay valid only for the archived
+v1 fixture. `rotation-version-gate.json` records the regeneration and the
+remaining blocker.
 
 No real v2 diagnostic/fixture was generated; no fixture hash was re-pinned on real data; no II.6 output was rerun. The synthetic rehearsal v2 hashes are **not** real pins.
 

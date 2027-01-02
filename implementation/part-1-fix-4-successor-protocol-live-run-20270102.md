@@ -80,6 +80,29 @@ live steps were executed:
    rows for game `0022600482` (archive status has 35 rows: 27 played,
    8 inactive); the original DB snapshot had broader DNP evidence.
 
+## Second v2 live slot — `H24@2027-01-02T00:00:00Z`
+
+After the first capture, the next eligible H24 origin was
+`2027-01-02T00:00:00Z` (games `0022600494`/`0022600495`, target `2027-01-03`).
+Preflight `ok=true` (85 eligible cases / 170 rows, 10.8 min before origin,
+within window, before tipoff). Capture published at issue/commit
+`2027-01-01T23:52:00Z` on the live wall clock (`clockMode=live`,
+`diagnostic=false`, `withinPublicationWindow=true`, `lateIssuance=false`,
+`qualifiesForRelease=true`; 170 rows appended; baseline 82 fallback + 3
+abstained, candidate 85 issued, 0 official zeros; records SHA-256
+`78e0b24e…`). Resume replayed with 0 appended, same record bytes and original
+issue/commit evidence preserved.
+
+Cumulative v2 grade for the two-slot store: `grade-951f961f5b9d0f81`
+(`lbl-de38f20263c1e6d0`), protocol consistent against v2; 130 full/primary
+eligible cases (45 + 85), 130 pending outcomes, 0 matched/release pairs,
+`pending_no_verified_played_outcomes`; accountancy captured 2 slots/130 cases,
+0 derived missed in-study slots, predecessor gap unchanged; baseline
+calibration provenance still denies release
+(`non_authoritative_uncalibrated_diagnostic`). Evidence is in
+`live-20270101/v2-slot2/` and `live-run-summary.json` (`v2LiveCaptureSlot2`);
+the first-slot artifacts remain for history.
+
 ## Evidence retained
 
 `implementation/prospective-2027/part-1-fix-4/live-20270101/`
@@ -87,9 +110,13 @@ live steps were executed:
 
 - `fetch-report.json` — fetched archive/Sleeper/schedule inputs and digests.
 - `prior-pools-local.json` — locally re-pinned prior-pool metadata.
-- `v2/` — preflight, capture and replay reports; capture manifest, universe,
-  store manifest/records/append-log; grade manifest, scorecard and tables,
-  label manifest, grade log.
+- `v2/` — first-slot (`22:00Z`) preflight, capture and replay reports; capture
+  manifest, universe, store manifest/records/append-log; first-slot grade
+  manifest, scorecard and tables, label manifest, grade log.
+- `v2-slot2/` — second-slot (`2027-01-02T00:00:00Z`) preflight, capture and
+  replay reports; cumulative two-slot capture manifest, universe, store
+  manifest/records/append-log; cumulative grade manifest, scorecard and
+  tables, label manifest, logs.
 - `v1/` — ingest/grade logs, grade manifest, scorecard and tables, label
   manifest.
 

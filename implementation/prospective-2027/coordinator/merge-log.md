@@ -450,3 +450,51 @@ change; **no arm advanced**. [Merge report](../../merge-20270101-180500.md) ·
   `18:00Z` slot enhancement; real rotation v2 regeneration/II.6 (replay DB
   absent); Task 2/Part II.1 reruns (predictions/prior pickle/run sources
   absent).
+
+## Part I.5 round-4 addendum — second v2 live slot and real rotation v2 regeneration (2027-01-02 UTC)
+
+- **Second v2 live H24 slot `H24@2027-01-02T00:00:00Z`** (games
+  `0022600494`/`0022600495`, target `2027-01-03`): preflight `ok=true` (85
+  cases/170 rows, 10.8 min before origin); capture published at issue/commit
+  `2027-01-01T23:52:00Z` on the live wall clock (`clockMode=live`,
+  `diagnostic=false`, `qualifiesForRelease=true`, 170 appended; baseline 82
+  fallback + 3 abstained, candidate 85 issued, 0 official zeros; records
+  SHA-256 `78e0b24e…`); `resume` replayed with 0 appended and original
+  issue/commit evidence preserved. Cumulative two-slot v2 grade
+  `grade-951f961f5b9d0f81` (`lbl-de38f20263c1e6d0`): protocol consistent
+  against v2; 130 full/primary eligible cases, 130 pending outcomes, 0
+  matched/release pairs, `pending_no_verified_played_outcomes`; accountancy
+  captured 2 slots/130 cases, 0 derived missed in-study slots; baseline
+  calibration provenance still denies release (uncalibrated fallback).
+  Evidence: `implementation/prospective-2027/part-1-fix-4/live-20270101/v2-slot2/`
+  and `live-run-summary.json` (`v2LiveCaptureSlot2`).
+- **Real rotation v2 regeneration + re-pin (Fix 5a).** Run against the rebuilt
+  archive-derived DB (`data/player-projections.sqlite3`, snapshot
+  `dfc8c5be…`): `build_diagnostic.py --db ... --out
+  implementation/prospective-2027/part-2-task-5/diagnostic-2 --fixture-root
+  model/fixtures/prospective-2027/rotation --replace-fixture` (68.24 s;
+  `--check` reproducible true, 24 artifact entries ok, saved/current/fresh
+  fixture manifest `fb442881…`). Active fixture is now
+  `prospective-2027-rotation-fixture-2` (`manifest.json` `fb442881…`,
+  `fixtureDataSha256` `0174711d…`; real-game OT draws `{0:294,1:17,2:9}` for
+  `0022500318` and `{0:318,1:2}` for `0022500320` per team vs v1
+  `{0:294,2:26}` / `{0:318,2:2}`; constraints 1.0; 0 line-audit mismatches).
+  Archived v1 fixture copied byte-identically to
+  `implementation/prospective-2027/part-1-fix-5/rotation-fixture-v1/`
+  (`7373bc82…`, `bb45a57d…`) before replacement; v1 evidence under
+  `part-2-task-5/` remains untouched. Tests updated for active v2 + archived
+  v1 (`tests/test_challenger_rotation.py`, `tests/test_challenger_joint_weekly.py`
+  hard-coded ids); rotation/joint-weekly suites 98 tests OK; broad Part I/II
+  integration run 512 tests OK (3 data-dependent skips);
+  `model.fixture_integrity verify` ok. Gate updated to
+  `real-v2-regenerated-from-rebuilt-archive-db; ii6-rerun-blocked`.
+  **Provenance caveat:** the original Dec 16-29 replay coverage DB remains
+  absent; v2 used the rebuilt archive DB (disclosed in gate/evidence), so it
+  is not an exact original-vintage rerun. **Still blocked:** full Part II.6
+  rerun/re-pin (Task 2 `predictions-merged.npz` + Dec 29 Sleeper run sources
+  absent; archived II.6 outputs stay v1-only), Task 2/Part II.1 reruns,
+  release-eligible calibrated baseline, future v2 outcomes after archive
+  update, fresh snapshot for later captures, missed `18:00Z` slot.
+- Commits: live-run evidence/docs and data-fetch tooling in `b7c1b9b`; docs
+  update in `85d0908`; this round's second-slot + rotation v2 changes in the
+  follow-up commit recorded in `git log`.

@@ -1,0 +1,40 @@
+# Prospective-2027 retrospective/diagnostic scorecard
+
+**Retrospective/diagnostic only; `activationAllowed=false`.** Inspected Task 2 blocks are labelled development/diagnostic.
+
+- Cases: 338 (259 authoritative played; 338 distinct outcomes; 2 ISO weeks)
+- Arms: independent_exposure, feasible_rotation; control: independent_exposure
+- Draw count: 320; bootstrap: 2,000 week-block replicates, seed 20261220
+
+## Coverage (full eligible cohort)
+
+| Arm | Cases | Auth played | Forecast available | Release-eligible | Issued | Fallback | Official zero | Diagnostic | Abstained | Error | Missing | Verified DNP | Pending | Missing outcome | Unverified |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| independent_exposure | 338 | 259 | 100.00% | 0.00% | 0 | 0 | 0 | 338 | 0 | 0 | 0 | 0 | 0 | 0 | 79 |
+| feasible_rotation | 338 | 259 | 100.00% | 0.00% | 0 | 0 | 0 | 338 | 0 | 0 | 0 | 0 | 0 | 0 | 79 |
+
+## Matched performance on authoritative played outcomes
+
+| Arm | Set | Cases | Outcomes | Weeks | FPTS CRPS | FPTS med MAE | FPTS cov50 | FPTS cov80 | FPTS w80 | Mean Brier | Min med MAE | Min cov50 | Min cov80 | Min w80 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| independent_exposure | common | 259 | 259 | 2 | 2.5999 | 3.5701 | 0.4556 | 0.7645 | 11.3977 | 0.07825 | 4.7538 | 0.3629 | 0.5637 | 10.3209 |
+| independent_exposure | standalone | 259 | 259 | 2 | 2.5999 | 3.5701 | 0.4556 | 0.7645 | 11.3977 | 0.07825 | 4.7538 | 0.3629 | 0.5637 | 10.3209 |
+| feasible_rotation | common | 259 | 259 | 2 | 2.7239 | 3.8613 | 0.5907 | 0.8340 | 12.7778 | 0.08105 | 5.1058 | 0.4749 | 0.7761 | 14.6310 |
+| feasible_rotation | standalone | 259 | 259 | 2 | 2.7239 | 3.8613 | 0.5907 | 0.8340 | 12.7778 | 0.08105 | 5.1058 | 0.4749 | 0.7761 | 14.6310 |
+
+## Paired contrasts (left minus right; negative is better)
+
+| Contrast | Cases | Outcomes | Weeks | FPTS CRPS Δ (95% week CI) | Relative CRPS % | Mean Brier Δ | Minutes MAE Δ |
+|---|---:|---:|---:|---|---:|---:|---:|
+| feasible_rotation - independent_exposure | 259 | 259 | 2 | +0.12405 [+0.06992, +0.13765] | 4.77 | +0.00280 [+0.00113, +0.00322] | +0.35199 [+0.33430, +0.35643] |
+
+## By block
+
+### development
+
+| Arm | Cases | Outcomes | Weeks | FPTS CRPS | Mean Brier | FPTS cov50 | FPTS cov80 | Min med MAE | Min cov50 | Min cov80 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| independent_exposure | 259 | 259 | 2 | 2.5999 | 0.07825 | 0.4556 | 0.7645 | 4.7538 | 0.3629 | 0.5637 |
+| feasible_rotation | 259 | 259 | 2 | 2.7239 | 0.08105 | 0.5907 | 0.8340 | 5.1058 | 0.4749 | 0.7761 |
+
+- feasible_rotation - independent_exposure: n=259, outcomes=259; FPTS CRPS Δ +0.12405 [+0.06992, +0.13765]; relative 4.77%

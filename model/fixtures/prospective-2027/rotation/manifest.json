@@ -36,17 +36,17 @@
   "drawCount": 320,
   "files": {
     "draws.jsonl": {
-      "bytes": 8524635,
-      "sha256": "6faba58e68c095b5a233f48aae37d5d9c5be83f880099e99196a74e29dc5d213"
+      "bytes": 8524491,
+      "sha256": "8644fe99d644c0b0cb92f250624d336a45eec69dd3e20d30006c5ac3f62d26be"
     },
     "team-games.json": {
-      "bytes": 4511447,
-      "sha256": "93ecc38aab3c73e817a085890fe3dfef75cd2ef5e78325b41c873608a899ddde"
+      "bytes": 4511441,
+      "sha256": "148f1c31690b67feb38b7f33c18d940968effbfc6a05e7481c48856062e7ce60"
     }
   },
-  "fixtureDataSha256": "bb45a57dac4b4d568c33d47cc1db62f3ce8644adbdabdbd808a2fbddfecb5b7b",
-  "fixtureId": "prospective-2027-rotation-fixture-1",
-  "fixtureVersion": "rotation-fixture-1",
+  "fixtureDataSha256": "0174711d90b480dd1b51a7364ba3d16ef538b85a546888472d559fa665a2bfbe",
+  "fixtureId": "prospective-2027-rotation-fixture-2",
+  "fixtureVersion": "rotation-fixture-2",
   "idPolicy": {
     "drawIndex": "0..319 aligned position in every player array",
     "gameDrawId": "season|gameId|d{drawIndex:03d} (shared by both teams of the game)",
@@ -62,9 +62,11 @@
       "no_ot": "OT probability [1,0,0]; budget 240 on every draw",
       "shared_ot": "both teams of one game share the same game-level OT draws (0/1/2 periods) and gameDrawId at each draw index"
     },
-    "diagnosticEdition": "part-2-task-5-team-rotation-diagnostic-1",
+    "diagnosticEdition": "part-2-task-5-team-rotation-diagnostic-2",
     "evidenceRole": "development",
     "fixtureDeterministic": true,
+    "otInferencePolicy": "1) explicit verified game period evidence (row gamePeriods/gamePeriod or reconciled closing periods; max across played rows, OT = periods - 4); 2) quarter OT exposure (quarter[:4] regulation, quarter[4:] overtime, periodEvidence.quarter.status verified/absent): when both teams' quarter data are complete, both teams' OT player-seconds divided by 50 player-minutes (3000 s) per period; when exactly one team is complete, that team's OT player-seconds divided by 25 player-minutes (1500 s) per period; 3) otherwise team total minutes round-half-up((teamMinutes - 240) / 25), most common team candidate, ties to the larger count; 4) unknown/absent data -> 0. A team's quarter data are complete only when it has >= 5 played rows, every active row carries valid nonnegative quarter cells, team regulation quarter player-minutes are within 2.0 of 240, team OT player-seconds are within 0.02 periods of a 25-minute multiple, and each active row's quarter minutes are within 1.0 of min.",
+    "otInferenceVersion": "ot-period-inference-1",
     "realGames": [
       {
         "awayTeam": "1610612764",
@@ -104,6 +106,15 @@
       "2027|0022700006|9900000011",
       "2027|0022700006|9900000012"
     ]
+  },
+  "otInference": {
+    "gameMinutesPerPeriod": 50.0,
+    "gameSecondsPerPeriod": 3000.0,
+    "policy": "1) explicit verified game period evidence (row gamePeriods/gamePeriod or reconciled closing periods; max across played rows, OT = periods - 4); 2) quarter OT exposure (quarter[:4] regulation, quarter[4:] overtime, periodEvidence.quarter.status verified/absent): when both teams' quarter data are complete, both teams' OT player-seconds divided by 50 player-minutes (3000 s) per period; when exactly one team is complete, that team's OT player-seconds divided by 25 player-minutes (1500 s) per period; 3) otherwise team total minutes round-half-up((teamMinutes - 240) / 25), most common team candidate, ties to the larger count; 4) unknown/absent data -> 0. A team's quarter data are complete only when it has >= 5 played rows, every active row carries valid nonnegative quarter cells, team regulation quarter player-minutes are within 2.0 of 240, team OT player-seconds are within 0.02 periods of a 25-minute multiple, and each active row's quarter minutes are within 1.0 of min.",
+    "teamMinutesPerPeriod": 25.0,
+    "teamSecondsPerPeriod": 1500.0,
+    "unknownFallback": "0 periods",
+    "version": "ot-period-inference-1"
   },
   "playerGameKeys": [
     "2025|0022500318|1626162",

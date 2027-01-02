@@ -53,6 +53,10 @@ V1_CODE_SHA256 = {
 }
 V1_MANIFEST_SHA256 = "7373bc82dfa86a20d25bbdc4bc7ea28ef883b87be41a8b36f1d191d3173f1d62"
 V1_FIXTURE_DATA_SHA256 = "bb45a57dac4b4d568c33d47cc1db62f3ce8644adbdabdbd808a2fbddfecb5b7b"
+V1_FIXTURE_DIR = FIX5_DIR / "rotation-fixture-v1"
+V2_EVIDENCE_DIR = EVIDENCE_DIR / "diagnostic-2"
+V2_MANIFEST_SHA256 = "fb44288140520644e1d38801658825dbfe21f56e9f2840738d78bb7327c3fdab"
+V2_FIXTURE_DATA_SHA256 = "0174711d90b480dd1b51a7364ba3d16ef538b85a546888472d559fa665a2bfbe"
 
 
 def _load_builder_module():
@@ -1298,22 +1302,35 @@ class FixtureTests(unittest.TestCase):
         cls.draws = cls.fixture["drawsByTeamGame"]
 
     def test_manifest_identity_and_hashes(self):
-        # Fix 5a: this directory still holds the ARCHIVED version-1 package
-        # (byte-identical); the code defaults now generate version 2.
+        # Fix 5a: the active fixture is the regenerated version-2 package
+        # (OT inference corrected); version 1 is archived byte-identically
+        # under implementation/prospective-2027/part-1-fix-5/rotation-fixture-v1.
         manifest = self.manifest
-        self.assertEqual(manifest["fixtureId"], cr.ARCHIVED_FIXTURE_ID)
-        self.assertEqual(manifest["fixtureVersion"], cr.ARCHIVED_FIXTURE_VERSION)
+        self.assertEqual(manifest["fixtureId"], cr.FIXTURE_ID)
+        self.assertEqual(manifest["fixtureVersion"], cr.FIXTURE_VERSION)
         self.assertEqual(manifest["fixtureId"],
-                         "prospective-2027-rotation-fixture-1")
-        self.assertEqual(manifest["fixtureVersion"], "rotation-fixture-1")
-        self.assertEqual(cr.FIXTURE_ID, "prospective-2027-rotation-fixture-2")
-        self.assertEqual(cr.FIXTURE_VERSION, "rotation-fixture-2")
-        self.assertEqual(self.manifest_sha, V1_MANIFEST_SHA256)
-        # Version 1 predates the otInference block; it must not claim the
-        # corrected inference policy.
-        self.assertNotIn("otInference", manifest)
+                         "prospective-2027-rotation-fixture-2")
+        self.assertEqual(manifest["fixtureVersion"], "rotation-fixture-2")
+        self.assertEqual(self.manifest_sha, V2_MANIFEST_SHA256)
+        self.assertEqual(manifest["fixtureDataSha256"], V2_FIXTURE_DATA_SHA256)
+        self.assertIn("otInference", manifest)
+        self.assertEqual(manifest["otInference"]["version"],
+                         cr.OT_INFERENCE_VERSION)
+        self.assertEqual(manifest["otInference"]["gameMinutesPerPeriod"], 50.0)
+        self.assertEqual(manifest["otInference"]["teamMinutesPerPeriod"], 25.0)
+        # Archived version 1 remains byte-identical and loadable.
+        v1_manifest_path = V1_FIXTURE_DIR / "manifest.json"
+        self.assertEqual(cr._sha256_file(v1_manifest_path), V1_MANIFEST_SHA256)
+        v1_manifest = json.loads(v1_manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(v1_manifest["fixtureId"], cr.ARCHIVED_FIXTURE_ID)
+        self.assertEqual(v1_manifest["fixtureVersion"], cr.ARCHIVED_FIXTURE_VERSION)
+        self.assertEqual(v1_manifest["fixtureDataSha256"], V1_FIXTURE_DATA_SHA256)
+        self.assertNotIn("otInference", v1_manifest)
+        v1_fixture = cr.load_rotation_fixture(V1_FIXTURE_DIR)
+        self.assertEqual(v1_fixture["manifest"]["fixtureId"],
+                         cr.ARCHIVED_FIXTURE_ID)
         self.assertEqual(self.fixture["expected"]["manifestSha256"],
-                         V1_MANIFEST_SHA256)
+                         V2_MANIFEST_SHA256)
         self.assertEqual(manifest["drawCount"], cr.DRAW_COUNT)
         self.assertEqual(manifest["scoringRevision"], "37f110a6426b573b")
         self.assertEqual(manifest["primaryWeights"], oe.PRIMARY_WEIGHTS)
@@ -1538,7 +1555,7 @@ class FixtureTests(unittest.TestCase):
         for team_game_id in real_ids:
             team_game = self.team_games[team_game_id]
             by_game.setdefault(team_game["gameId"], []).append(team_game)
-        expected_counts = {"0022500318": {0: 294, 2: 26}, "0022500320": {0: 318, 2: 2}}
+        expected_counts = {"0022500318": {0: 294, 1: 17, 2: 9}, "0022500320": {0: 318, 1: 2}}
         self.assertEqual(set(by_game), set(expected_counts))
         for game_id, teams in by_game.items():
             self.assertEqual(len(teams), 2)
@@ -1576,9 +1593,9 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(len(deviations), 11 * 320)
         self.assertLessEqual(max(deviations), 1e-5)
         self.assertGreater(max(deviations), 1e-6)
-        self.assertEqual(sum(1 for value in deviations if value >= 5e-7), 1332)
-        self.assertEqual(sum(1 for value in deviations if value >= 1e-6), 782)
-        summary = json.loads((EVIDENCE_DIR / "diagnostic-summary.json").read_text(
+        self.assertEqual(sum(1 for value in deviations if value >= 5e-7), 1337)
+        self.assertEqual(sum(1 for value in deviations if value >= 1e-6), 787)
+        summary = json.loads((V2_EVIDENCE_DIR / "diagnostic-summary.json").read_text(
             encoding="utf-8"))
         serialized = summary["constraints"]["serializedFixture"]
         self.assertEqual(serialized["serializedPrecisionDecimals"], 6)
@@ -1587,8 +1604,8 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(serialized["draws"], 11 * 320)
         self.assertAlmostEqual(serialized["maxAbsBudgetDeviation"], max(deviations),
                                places=12)
-        self.assertEqual(serialized["drawsAtLeastHalfRoundingUnit"], 1332)
-        self.assertEqual(serialized["drawsAtLeast1e-6"], 782)
+        self.assertEqual(serialized["drawsAtLeastHalfRoundingUnit"], 1337)
+        self.assertEqual(serialized["drawsAtLeast1e-6"], 787)
         # The in-memory/pre-rounding constraints remain at 1e-6 / ~1e-13.
         self.assertEqual(
             summary["constraints"]["teamTotalEqualsBudgetWithinToleranceRate"], 1.0)
@@ -1671,24 +1688,20 @@ class FixtureTests(unittest.TestCase):
         self.assertEqual(int(np.sum(actual_minutes == realized_minutes[:, 0])), 78)
 
     def test_artifact_checksum_manifest_covers_evidence_and_fixture(self):
-        """F11 + Fix 5a: archived v1 manifests verify against preserved v1 code.
+        """F11 + Fix 5a: archived v1 and regenerated v2 manifests both verify."""
+        def sums(directory):
+            out = {}
+            for line in (directory / "SHA256SUMS").read_text(
+                    encoding="utf-8").splitlines():
+                if line.strip():
+                    digest, name = line.split(None, 1)
+                    out[name.strip()] = digest
+            return out
 
-        The archived version-1 evidence directory is left untouched except
-        that ``build_diagnostic.py`` (which lives inside it and is listed in
-        its evidence manifest) was fixed for Fix 5a; ``hashes.json`` also pins
-        the module and tests.  Those version-1 code bytes are preserved under
-        ``implementation/prospective-2027/part-1-fix-5/rotation-v1-code/`` and
-        the archived manifests verify against them; all other evidence and
-        fixture bytes verify directly and are unchanged.
-        """
-        evidence_sums: dict[str, str] = {}
-        for line in (EVIDENCE_DIR / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                digest, name = line.split(None, 1)
-                evidence_sums[name.strip()] = digest
-        self.assertIn("hashes.json", evidence_sums)
-        self.assertIn("diagnostic-summary.json", evidence_sums)
-        self.assertIn("handoff.md", evidence_sums)
+        # --- archived version-1 evidence + archived v1 fixture (untouched) ---
+        evidence_sums = sums(EVIDENCE_DIR)
+        for name in ("hashes.json", "diagnostic-summary.json", "handoff.md"):
+            self.assertIn(name, evidence_sums)
         evidence_snapshots = {
             path.name: relative for relative, path in V1_CODE_SNAPSHOTS.items()}
         for name, digest in evidence_sums.items():
@@ -1701,30 +1714,20 @@ class FixtureTests(unittest.TestCase):
                     cr._sha256_file(EVIDENCE_DIR / name), digest, name)
             else:
                 self.assertEqual(cr._sha256_file(EVIDENCE_DIR / name), digest, name)
-
-        fixture_sums: dict[str, str] = {}
-        for line in (cr.FIXTURE_ROOT / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                digest, name = line.split(None, 1)
-                fixture_sums[name.strip()] = digest
+        v1_fixture_sums = sums(V1_FIXTURE_DIR)
         for expected_name in ("manifest.json", "team-games.json", "draws.jsonl",
                               "expected.json", "README.md"):
-            self.assertIn(expected_name, fixture_sums)
-        for name, digest in fixture_sums.items():
-            self.assertEqual(cr._sha256_file(cr.FIXTURE_ROOT / name), digest, name)
-
-        payload = json.loads((EVIDENCE_DIR / "hashes.json").read_text(encoding="utf-8"))
-        self.assertEqual(payload["manifestVersion"], "part2-task5-artifact-hashes-1")
-        self.assertEqual(payload["fixtureManifestSha256"], self.manifest_sha)
-        self.assertEqual(payload["fixtureDataSha256"], self.manifest["fixtureDataSha256"])
-        for group in ("evidence", "fixture", "code", "reports"):
-            self.assertTrue(payload["groups"][group], group)
-        self.assertIn("model/challenger_rotation.py", payload["groups"]["code"])
-        self.assertIn("tests/test_challenger_rotation.py", payload["groups"]["code"])
-        self.assertIn(
-            "implementation/part-2-task-5-team-rotation-20261230-211358.md",
-            payload["groups"]["reports"])
-        for relative, meta in payload["entries"].items():
+            self.assertIn(expected_name, v1_fixture_sums)
+        for name, digest in v1_fixture_sums.items():
+            self.assertEqual(cr._sha256_file(V1_FIXTURE_DIR / name), digest, name)
+        v1_payload = json.loads((EVIDENCE_DIR / "hashes.json").read_text(
+            encoding="utf-8"))
+        self.assertEqual(v1_payload["manifestVersion"],
+                         "part2-task5-artifact-hashes-1")
+        self.assertEqual(v1_payload["fixtureManifestSha256"], V1_MANIFEST_SHA256)
+        self.assertEqual(v1_payload["fixtureDataSha256"],
+                         V1_FIXTURE_DATA_SHA256)
+        for relative, meta in v1_payload["entries"].items():
             if relative in V1_CODE_SNAPSHOTS:
                 self.assertEqual(
                     cr._sha256_file(V1_CODE_SNAPSHOTS[relative]),
@@ -1732,9 +1735,45 @@ class FixtureTests(unittest.TestCase):
                 self.assertEqual(meta["sha256"], V1_CODE_SHA256[relative], relative)
                 self.assertNotEqual(
                     cr._sha256_file(ROOT / relative), meta["sha256"], relative)
+            elif relative.startswith("model/fixtures/prospective-2027/rotation/"):
+                archived = V1_FIXTURE_DIR / relative.rsplit("/", 1)[-1]
+                self.assertEqual(cr._sha256_file(archived),
+                                 meta["sha256"], relative)
             else:
                 self.assertEqual(
                     cr._sha256_file(ROOT / relative), meta["sha256"], relative)
+            self.assertGreater(meta["bytes"], 0)
+
+        # --- regenerated version-2 evidence + active v2 fixture ---
+        v2_sums = sums(V2_EVIDENCE_DIR)
+        for name, digest in v2_sums.items():
+            self.assertEqual(cr._sha256_file(V2_EVIDENCE_DIR / name), digest, name)
+        fixture_sums = sums(cr.FIXTURE_ROOT)
+        for expected_name in ("manifest.json", "team-games.json", "draws.jsonl",
+                              "expected.json", "README.md"):
+            self.assertIn(expected_name, fixture_sums)
+        for name, digest in fixture_sums.items():
+            self.assertEqual(cr._sha256_file(cr.FIXTURE_ROOT / name), digest, name)
+        payload = json.loads((V2_EVIDENCE_DIR / "hashes.json").read_text(
+            encoding="utf-8"))
+        self.assertEqual(payload["manifestVersion"],
+                         "part2-task5-artifact-hashes-1")
+        self.assertEqual(payload["fixtureManifestSha256"], V2_MANIFEST_SHA256)
+        self.assertEqual(payload["fixtureDataSha256"], V2_FIXTURE_DATA_SHA256)
+        self.assertEqual(payload["fixtureId"], cr.FIXTURE_ID)
+        for group in ("evidence", "fixture", "code", "reports"):
+            self.assertTrue(payload["groups"][group], group)
+        self.assertIn("model/challenger_rotation.py", payload["groups"]["code"])
+        self.assertIn("tests/test_challenger_rotation.py", payload["groups"]["code"])
+        self.assertIn(
+            "implementation/prospective-2027/part-2-task-5/build_diagnostic.py",
+            payload["groups"]["code"])
+        self.assertIn(
+            "implementation/part-2-task-5-team-rotation-20261230-211358.md",
+            payload["groups"]["reports"])
+        for relative, meta in payload["entries"].items():
+            self.assertEqual(
+                cr._sha256_file(ROOT / relative), meta["sha256"], relative)
             self.assertGreater(meta["bytes"], 0)
         digest = hashlib.sha256(json.dumps(
             payload["entries"], sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -1749,14 +1788,18 @@ class FixtureTests(unittest.TestCase):
                              V1_CODE_SHA256[relative], relative)
             self.assertNotEqual(cr._sha256_file(ROOT / relative),
                                 V1_CODE_SHA256[relative], relative)
-        # The archived v1 fixture directory was not regenerated in this pass.
-        self.assertEqual(self.manifest_sha, V1_MANIFEST_SHA256)
+        # Active fixture is version 2; archived v1 copy stays byte-identical.
+        self.assertEqual(self.manifest_sha, V2_MANIFEST_SHA256)
         self.assertEqual(self.manifest["fixtureDataSha256"],
+                         V2_FIXTURE_DATA_SHA256)
+        v1_manifest = json.loads((V1_FIXTURE_DIR / "manifest.json").read_text(
+            encoding="utf-8"))
+        self.assertEqual(v1_manifest["fixtureDataSha256"],
                          V1_FIXTURE_DATA_SHA256)
         archived_fixture_sums = {
             name.strip(): digest for digest, name in (
                 line.split(None, 1) for line in
-                (cr.FIXTURE_ROOT / "SHA256SUMS").read_text(
+                (V1_FIXTURE_DIR / "SHA256SUMS").read_text(
                     encoding="utf-8").splitlines() if line.strip())}
         self.assertEqual(
             archived_fixture_sums["manifest.json"], V1_MANIFEST_SHA256)
@@ -1838,8 +1881,10 @@ class Fix5VersionGateTests(unittest.TestCase):
             gate["component"],
             "Part II.5 rotation OT-period inference / rotation fixture")
         self.assertIn("Fix 5", gate["planItem"])
+        # Archived v1 remains not reusable; v2 is regenerated and active.
         self.assertFalse(gate["reuseAllowed"])
-        self.assertIn("blocked", gate["status"])
+        self.assertIn("regenerated", gate["status"])
+        self.assertIn("ii6-rerun-blocked", gate["status"])
         prior = gate["priorVersion"]
         self.assertEqual(prior["fixtureId"], cr.ARCHIVED_FIXTURE_ID)
         self.assertEqual(prior["fixtureVersion"], cr.ARCHIVED_FIXTURE_VERSION)
@@ -1851,33 +1896,40 @@ class Fix5VersionGateTests(unittest.TestCase):
         nxt = gate["nextVersion"]
         self.assertEqual(nxt["fixtureId"], cr.FIXTURE_ID)
         self.assertEqual(nxt["fixtureVersion"], cr.FIXTURE_VERSION)
+        self.assertEqual(nxt["fixtureManifestSha256"], V2_MANIFEST_SHA256)
+        self.assertEqual(nxt["fixtureDataSha256"], V2_FIXTURE_DATA_SHA256)
         self.assertEqual(nxt["diagnosticEdition"],
                          "part-2-task-5-team-rotation-diagnostic-2")
         self.assertEqual(nxt["otInferenceVersion"], cr.OT_INFERENCE_VERSION)
         self.assertEqual(
             nxt["evidenceDir"],
             "implementation/prospective-2027/part-2-task-5/diagnostic-2")
-        self.assertEqual(nxt["status"], "ready-to-run-once-replay-db-restored")
+        self.assertEqual(nxt["status"],
+                         "regenerated-real-from-rebuilt-archive-db")
+        regen = gate["regeneration"]
+        self.assertEqual(
+            regen["databaseSha256"],
+            "dfc8c5be4117d71d6658cff4480b1d42999a17330421d361f9a437b5072415ea")
+        self.assertTrue(regen["reproducibleCheck"])
+        self.assertEqual(regen["fixtureManifestSha256"], V2_MANIFEST_SHA256)
+        self.assertEqual(regen["fixtureDataSha256"], V2_FIXTURE_DATA_SHA256)
+        self.assertEqual(gate["blocker"]["reason"],
+                         "ii6-rerun-blocked-missing-task2-artifacts")
         blocker = gate["blocker"]
         self.assertTrue(blocker["blocked"])
         missing = " ".join(blocker["missing"])
-        self.assertIn("data/eval/20261229/dec16-29/working/coverage.sqlite3",
-                      missing)
         self.assertIn("online-role-updates", missing)
         self.assertIn("refresh-runs", missing)
-        # The blocker is real in this checkout: the replay DB and Task 2
-        # artifacts are absent.  The main DB may be present after a local
-        # public-source rebuild (2027-01-01/02); then the gate must record it
-        # and must not claim it is missing, while real regeneration stays
-        # blocked on the replay DB/Task 2 artifacts.
+        self.assertNotIn("data/player-projections.sqlite3", missing)
+        # Active fixture is v2; archived v1 copy is preserved.
+        self.assertEqual(
+            cr._sha256_file(cr.FIXTURE_ROOT / "manifest.json"),
+            V2_MANIFEST_SHA256)
+        self.assertEqual(
+            cr._sha256_file(V1_FIXTURE_DIR / "manifest.json"),
+            V1_MANIFEST_SHA256)
         self.assertFalse(
             (ROOT / "data/eval/20261229/dec16-29/working/coverage.sqlite3").exists())
-        if (ROOT / "data/player-projections.sqlite3").exists():
-            self.assertNotIn("data/player-projections.sqlite3", missing)
-            self.assertTrue(
-                gate.get("environmentUpdate", {}).get("mainDbPresent"))
-        else:
-            self.assertIn("data/player-projections.sqlite3", missing)
         self.assertFalse(
             (ROOT / "data/eval/20261230/online-role-updates").exists())
         commands = gate["reproductionCommands"]
@@ -2142,15 +2194,23 @@ class Fix5VersionGateTests(unittest.TestCase):
             "implementation/prospective-2027/part-1-fix-5/rotation-synthetic/"
             "synthetic-coverage.sqlite3",
             "implementation/prospective-2027/part-2-task-6/rotation-ot-fix-recheck.md",
+            "implementation/prospective-2027/part-1-fix-5/rotation-fixture-v1/manifest.json",
+            "implementation/prospective-2027/part-2-task-5/diagnostic-2/diagnostic-summary.json",
+            "model/fixtures/prospective-2027/rotation/manifest.json",
+            "model/fixtures/prospective-2027/rotation/README.md",
         }
         self.assertTrue(required.issubset(set(entries)),
                         sorted(required - set(entries)))
         report_path = payload["report"]
         self.assertIn("implementation/part-1-fix-5-rotation-ot-", report_path)
         self.assertIn(report_path, entries)
-        # Archived v1 evidence/fixture bytes are unchanged by this pass.
+        # Active fixture is the regenerated v2 package; archived v1 fixture
+        # and the v1 evidence directory bytes remain unchanged.
         self.assertEqual(
             cr._sha256_file(cr.FIXTURE_ROOT / "manifest.json"),
+            V2_MANIFEST_SHA256)
+        self.assertEqual(
+            cr._sha256_file(V1_FIXTURE_DIR / "manifest.json"),
             V1_MANIFEST_SHA256)
         self.assertEqual(
             cr._sha256_file(EVIDENCE_DIR / "diagnostic-summary.json"),

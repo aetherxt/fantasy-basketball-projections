@@ -1,9 +1,12 @@
 # Part I Fix 5a — rotation OT-period inference (50 team-minutes per OT period, version 2)
 
-**Status: code fix + tests + synthetic end-to-end rehearsal complete; real
-version-2 regeneration, real fixture hash re-pin and Part II.6 rerun are
-BLOCKED by missing data inputs. No archived version-1 evidence/fixture byte was
-modified; no Part II.6 output was modified; no git commit/push performed.**
+**Status: code fix + tests + synthetic rehearsal complete; real version-2
+diagnostic/fixture regenerated and re-pinned from the rebuilt archive-derived
+database (2027-01-02 UTC), active fixture is now v2 with the archived v1
+fixture preserved byte-identically; full Part II.6 rerun remains BLOCKED on
+missing Task 2 predictions and Dec 29 Sleeper run sources. No archived
+version-1 evidence byte was modified; no Part II.6 output was modified; final
+integration commits are recorded in the merge log.**
 
 - Task: shared `task-2` (`/home/aether/Documents/fantasy-basketball-projections`,
   baseline commit `c6a4104`; owner `fix5-rotation`).
@@ -213,15 +216,33 @@ re-pin, no II.6 rerun** was performed:
   `data/eval/20261229/dec16-29/refresh-runs/.../sources`
   (Part II.6 `run_diagnostic.py` inputs).
 
-**Update 2027-01-01/02 UTC:** the main database
-`data/player-projections.sqlite3` was rebuilt from reachable public sources
-(Sleeper + `basketball-data.billmill.org` archive through 2026-12-31; see
-`plan/implementation-agent.md`) and is now present. That satisfies the
-main-DB metadata dependency, but the Dec 16-29 replay coverage DB, Task 2
-retained artifacts and Dec 29 Sleeper run sources remain absent; the rebuilt
-DB is not a replay-DB substitute (different provenance/`known_from` and
-vintage), so real v2 regeneration/fixture re-pin and the II.6 rerun stay
-blocked and the archived v1 fixture is untouched.
+**Update 2027-01-02 UTC — v2 regenerated from the rebuilt archive-derived DB.**
+The main database `data/player-projections.sqlite3` was rebuilt from reachable
+public sources (Sleeper + `basketball-data.billmill.org` archive through
+2026-12-31; see `plan/implementation-agent.md`; snapshot SHA-256
+`dfc8c5be…`). With it, the fixed runner regenerated the real v2 package
+(`--db data/player-projections.sqlite3 --out
+implementation/prospective-2027/part-2-task-5/diagnostic-2 --fixture-root
+model/fixtures/prospective-2027/rotation --replace-fixture`; 68.24 s):
+`fixtureId=prospective-2027-rotation-fixture-2`,
+`fixtureVersion=rotation-fixture-2`, `manifest.json` SHA-256 `fb442881…`,
+`fixtureDataSha256` `0174711d…`, `--check` reproducible (`reproducible=true`,
+24 artifact entries ok, saved/current/fresh fixture manifest all `fb442881…`),
+OT draws now `{0:294,1:17,2:9}` (0022500318) and `{0:318,1:2}`
+(0022500320) per team (v1: `{0:294,2:26}` / `{0:318,2:2}`), constraints 1.0,
+line audit 0 mismatches. The archived v1 fixture was copied byte-identically
+to `implementation/prospective-2027/part-1-fix-5/rotation-fixture-v1/`
+(manifest `7373bc82…`) before replacement; the active fixture README/SHA256SUMS
+were updated and manifests refreshed. **Provenance caveat:** this is a real
+archive-derived run, not the original Dec 16-29 replay coverage DB vintage
+(that DB and Task 2 predictions/Sleeper sources remain absent), so the exact
+original-vintage numbers cannot be claimed; the rebuilt DB is disclosed in
+the evidence. The Part II.6 rerun/re-pin of its archived v1 outputs remains
+blocked (scenario A needs `predictions-merged.npz` and Sleeper run sources);
+the v2 fixture loads through `challenger_joint_weekly.load_rotation_package`
+with no code change, and hard-coded v1 ids in
+`tests/test_challenger_joint_weekly.py` were updated to v2. `rotation-version-gate.json`
+records status `real-v2-regenerated-from-rebuilt-archive-db; ii6-rerun-blocked`.
 
 **Commands when inputs are restored** (from repo root with the pinned
 interpreter and `PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1

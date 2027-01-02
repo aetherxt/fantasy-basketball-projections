@@ -422,6 +422,19 @@ Observed (2027-01-01T22:23–22:29Z):
   cases; missed slots do not enter denominators/gates.
 - Evidence copies: `implementation/prospective-2027/part-1-fix-4/live-20270101/v2/`
   and `live-run-summary.json`.
+- **Second live slot `H24@2027-01-02T00:00:00Z`** (after the first capture;
+  next eligible origin = H24 of games `0022600494`/`0022600495`, target
+  `2027-01-03`): preflight `ok=true` (85 cases/170 rows, 10.8 min before
+  origin); capture published at issue/commit `2027-01-01T23:52:00Z`
+  (`clockMode=live`, `qualifiesForRelease=true`, 170 appended; baseline 82
+  fallback + 3 abstained, candidate 85 issued; records SHA-256 `78e0b24e…`);
+  replay preserved evidence. Cumulative v2 grade
+  `grade-951f961f5b9d0f81` (`lbl-de38f20263c1e6d0`): 130 primary eligible
+  cases, 130 pending outcomes, 0 matched/release pairs; evidence in
+  `live-20270101/v2-slot2/`. Same snapshot/store/prior pool were reused; the
+  store pins the snapshot so later captures still need a fresh snapshot or
+  new store. Capture takes ~1–3 min and must start within ±30 min of the
+  origin (both runs used live-wall-clock issue/commit and passed).
 
 ### 6.4 Original-pair v1 regrade from tracked evidence
 
@@ -483,8 +496,23 @@ grader defect; do not fabricate DNP rows.
   `2026-12-31` cutoff, so the 45 outcomes are pending. Re-run the fetch with
   `--force` and refresh a fresh snapshot once the archive advances, then
   regrade the same v2 store; also refresh the DB to make later v2 captures.
-- **Rotation v2 regeneration and Task 2/Part II.1 reruns remain blocked on
-  historical artifacts:** the Dec 16-29 replay coverage DB, Task 2
-  predictions/prior pickle and Dec 29 Sleeper run sources are not reconstructible
-  from the current archive vintage. Everything else (v2 live capture/replay/
-  grade and the v1 regrade) is now executed and recorded.
+- **Rotation v2 regenerated from the rebuilt DB (2027-01-02 UTC).** With the
+  main DB rebuilt, the real v2 diagnostic/fixture ran successfully with
+  `build_diagnostic.py --db data/player-projections.sqlite3 --out
+  implementation/prospective-2027/part-2-task-5/diagnostic-2 --fixture-root
+  model/fixtures/prospective-2027/rotation --replace-fixture` (68.24 s;
+  `--check` reproducible, 24 artifact entries ok). Active fixture is now
+  `prospective-2027-rotation-fixture-2` (`manifest.json` `fb442881…`,
+  `fixtureDataSha256` `0174711d…`; real-game OT draws `{0:294,1:17,2:9}` and
+  `{0:318,1:2}` per team), and v1 was copied byte-identically to
+  `implementation/prospective-2027/part-1-fix-5/rotation-fixture-v1/`
+  (`7373bc82…`) first. Provenance caveat: the original Dec 16-29 replay DB is
+  still absent, so this is a rebuilt-archive-DB run, not the original replay
+  vintage. The full Part II.6 rerun/re-pin still needs Task 2
+  `predictions-merged.npz` and Dec 29 Sleeper run sources; archived II.6
+  outputs remain v1-only.
+- **Task 2/Part II.1 reruns remain blocked on historical artifacts:** Task 2
+  predictions merged/prior pickle and Dec 29 Sleeper run sources are not
+  reconstructible from the current archive vintage. Everything else (v2 live
+  capture/replay/grade for two slots, v1 regrade and rotation v2 regeneration)
+  is executed and recorded.

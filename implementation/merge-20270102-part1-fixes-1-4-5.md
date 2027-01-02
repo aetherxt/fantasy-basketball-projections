@@ -232,9 +232,36 @@ played + 8 inactive); the original DB snapshot had broader DNP evidence.
 
 **Evidence:** `implementation/prospective-2027/part-1-fix-4/live-20270101/`
 with `live-run-summary.json`; tracked first-pair and pending-grade evidence is
-byte-unchanged. **Still open:** release-eligible calibrated baseline, future
+byte-unchanged. **Second v2 live slot (2027-01-02T00:00:00Z).** Preflight `ok=true` (85
+cases/170 rows, 10.8 min before origin); capture published at issue/commit
+`2027-01-01T23:52:00Z` (`clockMode=live`, `qualifiesForRelease=true`, 170
+rows; baseline 82 fallback + 3 abstained, candidate 85 issued, 0 official
+zeros; records SHA-256 `78e0b24e…`); replay preserved evidence. Cumulative
+two-slot v2 grade `grade-951f961f5b9d0f81` (`lbl-de38f20263c1e6d0`): 130
+primary eligible cases, 130 pending outcomes, 0 matched/release pairs,
+`pending_no_verified_played_outcomes`; accountancy captured 2 slots/130 cases;
+baseline calibration provenance still denies release.
+
+**Rotation v2 regenerated and re-pinned (Fix 5a).** Using the rebuilt
+archive-derived DB (`dfc8c5be…`; original Dec 16-29 replay DB absent),
+`build_diagnostic.py --db data/player-projections.sqlite3 --out
+implementation/prospective-2027/part-2-task-5/diagnostic-2 --fixture-root
+model/fixtures/prospective-2027/rotation --replace-fixture` regenerated the
+real v2 package (68.24 s): active fixture now
+`prospective-2027-rotation-fixture-2` (`manifest.json` `fb442881…`,
+`fixtureDataSha256` `0174711d…`; real-game OT draws `{0:294,1:17,2:9}` /
+`{0:318,1:2}` per team vs v1 `{0:294,2:26}` / `{0:318,2:2}`), `--check`
+reproducible (`reproducible=true`, 24 artifact entries ok, saved/current/fresh
+manifest match); archived v1 fixture preserved byte-identically under
+`part-1-fix-5/rotation-fixture-v1/` (`7373bc82…`). Tests updated for active v2
+and archived v1; 98 rotation/joint-weekly tests OK. Full Part II.6 rerun/re-pin
+remains blocked on missing Task 2 `predictions-merged.npz` and Dec 29 Sleeper
+run sources; archived II.6 outputs remain v1-only. Provenance caveat: v2 used
+the rebuilt archive DB, not the original Dec 16-29 replay DB vintage.
+
+**Still open:** release-eligible calibrated baseline, future
 v2 outcomes after the archive advances, a fresh snapshot for later v2
 captures, the missed `18:00Z` slot (not label-derivable until a
-capture-manifest expected-slots enhancement or protocol revision), real
-rotation v2 regeneration/II.6 (Dec 16-29 replay DB absent) and Task 2/Part
-II.1 reruns (predictions/prior pickle/run sources absent).
+capture-manifest expected-slots enhancement or protocol revision), full
+Part II.6 rerun/re-pin (Task 2 predictions + Sleeper sources absent), and
+Task 2/Part II.1 reruns (predictions/prior pickle/run sources absent).

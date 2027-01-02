@@ -569,7 +569,7 @@ class CouplingTest(unittest.TestCase):
                       ("stub_identity_independent", "real_rotation_fixture"))
         if (cj.ROTATION_FIXTURE_DIR / "manifest.json").exists():
             self.assertEqual(rotation["rotationSource"], "real_rotation_fixture")
-            self.assertEqual(rotation["fixtureId"], "prospective-2027-rotation-fixture-1")
+            self.assertEqual(rotation["fixtureId"], "prospective-2027-rotation-fixture-2")
             self.assertEqual(rotation["manifestSha256"],
                              cj.sha256_file(cj.ROTATION_FIXTURE_DIR / "manifest.json"))
         self.assertEqual(result["marginals"]["feasible_team_combined"]["baselineSource"],
@@ -1229,7 +1229,7 @@ class FeasibleTeamArmTest(unittest.TestCase):
         expected = json.loads((rotation_dir / "expected.json").read_text())
         package = cj.load_rotation_package()
         self.assertEqual(package["source"], "real_rotation_fixture")
-        self.assertEqual(package["fixtureId"], "prospective-2027-rotation-fixture-1")
+        self.assertEqual(package["fixtureId"], "prospective-2027-rotation-fixture-2")
         self.assertEqual(package["manifestSha256"], cj.sha256_file(manifest_path))
         self.assertEqual(package["manifestSha256"], expected["manifestSha256"])
         self.assertEqual(set(package["playerGames"]),
